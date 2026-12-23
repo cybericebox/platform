@@ -37,6 +37,7 @@ func bcIDs(rs []broadcastModel.Recipient) map[uuid.UUID]bool {
 
 func TestBroadcastAudience_PlatformScope(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	repo := broadcastRepo.New(db.Queries)
 	a := mustSeedUser(t, db, "bc-plat-a@test.test")
@@ -92,7 +93,7 @@ func TestBroadcastAudience_EventScope(t *testing.T) {
 	rtExec(t, db, `INSERT INTO event_participants (event_id, user_id, status, created_at, team_id, team_role) VALUES ($1, $2, 2, $3, $4, 1)`, event.ID, member, rtNow, team)
 	rtExec(t, db, `INSERT INTO event_participants (event_id, user_id, status, created_at) VALUES ($1, $2, 1, $3)`, event.ID, pending, rtNow)
 	rtExec(t, db, `INSERT INTO event_participants (event_id, user_id, status, created_at) VALUES ($1, $2, 3, $3)`, event.ID, rejected, rtNow)
-	rtExec(t, db, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, $3)`, event.ID, staff, rtNow)
+	rtExec(t, db, `INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_moderator', $3)`, event.ID, staff, rtNow)
 
 	cases := []struct {
 		name string

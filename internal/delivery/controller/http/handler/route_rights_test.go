@@ -8,6 +8,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
+	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
 // asksAKey reports whether the declaration names a key beyond the ones every signed-in person or visitor holds.
@@ -28,6 +29,13 @@ func TestEveryRouteWithAKeyNamesItsRights(t *testing.T) {
 		id := s.method + " " + strings.TrimPrefix(s.path, "/api")
 		need, listed := routerights.Of(s.method, s.path)
 		delete(table, id)
+		// The sign-in gate only names a permission: what a signed-in caller may do is the line of the table. A route
+		// without a line may ask nothing but a session or a public read.
+		if !listed && slices.ContainsFunc(s.gates, func(p rbac.Permission) bool {
+			return p != rbac.PermSelf && p != rbac.PermNotificationsSelf && p.RequireAuthentication()
+		}) {
+			t.Errorf("%s: gated by %v and not listed in routerights: any signed-in caller would pass", id, s.gates)
+		}
 		if asks := asksAKey(s.decl); asks != listed {
 			t.Errorf("%s: asks a key = %v, listed in routerights = %v", id, asks, listed)
 		}

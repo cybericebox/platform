@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"time"
 
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
@@ -38,10 +37,29 @@ func (u *AuthUseCase) PromoteSuperAdminIfDesignated(ctx context.Context) error {
 	if !user.EmailConfirmed {
 		return nil
 	}
-	if user.Role == rbac.RoleSuperAdmin {
-		return nil
+	// The address is given full access only while nobody holds it: afterwards access is given by those who have it.
+	if held, hErr := u.fullAccessHeld(ctx); hErr != nil || held {
+		return hErr
 	}
-	return u.mutateUser(ctx, user.ID, func(target *userModel.User) error {
-		return target.ChangeRole(rbac.RoleSuperAdmin, time.Now())
-	})
+	if err = u.users.SetPlatformRole(ctx, user.ID, rbac.RoleSuperAdmin); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to give full access to the designated account").Err()
+	}
+	return nil
+}
+
+// holderReader answers whether somebody holds full access.
+type holderReader interface {
+	PermanentFullAccessExists(context.Context) (bool, error)
+}
+
+// fullAccessHeld reports whether an account in use holds full access for good.
+func (u *AuthUseCase) fullAccessHeld(ctx context.Context) (bool, error) {
+	if u.holders == nil {
+		return false, nil
+	}
+	held, err := u.holders.PermanentFullAccessExists(ctx)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check who holds full access").Err()
+	}
+	return held, nil
 }

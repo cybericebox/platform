@@ -410,94 +410,6 @@ const docTemplate = `{
                         }
                     }
                 }
-            },
-            "post": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "access"
-                ],
-                "summary": "Give a built-in role to a group at the platform or at one event (delegation rule; never event_owner)",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "group",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "the grant",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/accessGroup.grantRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/access/groups/{id}/grants/{grantID}": {
-            "delete": {
-                "tags": [
-                    "access"
-                ],
-                "summary": "Take a grant away from a group",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "group",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "grant",
-                        "name": "grantID",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
             }
         },
         "/access/groups/{id}/members/{userID}": {
@@ -569,6 +481,75 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/access/journal": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "access"
+                ],
+                "summary": "The journal of the roles given and taken back, newest first",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "one event",
+                        "name": "eventID",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "one module",
+                        "name": "moduleID",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "one person",
+                        "name": "personID",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "the last entry of the page before",
+                        "name": "before",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "one role",
+                        "name": "role",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/accessRole.journalResponse"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     },
                     "403": {
@@ -2560,44 +2541,6 @@ const docTemplate = `{
                                     }
                                 }
                             ]
-                        }
-                    }
-                }
-            }
-        },
-        "/auth/access": {
-            "get": {
-                "description": "The expanded set the frontends test membership in; wildcards and the platform-scope rule are resolved by the server. Events reached only through a platform grant are not enumerated.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "auth"
-                ],
-                "summary": "The effective access keys of the caller",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/auth.accessResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -27698,6 +27641,55 @@ const docTemplate = `{
                 }
             }
         },
+        "/exercises/{id}/roles": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "access"
+                ],
+                "summary": "The roles that can be given on a module",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "module",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/accessRole.roleResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/exercises/{id}/unarchive": {
             "post": {
                 "produces": [
@@ -35407,6 +35399,55 @@ const docTemplate = `{
                 }
             }
         },
+        "/users/{userID}/grants": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "access"
+                ],
+                "summary": "Every role a person holds, their own and through groups",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "person",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/accessRole.personGrantResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/users/{userID}/invitation/resend": {
             "post": {
                 "description": "Only for status incomplete; the old link stops working.",
@@ -35643,28 +35684,11 @@ const docTemplate = `{
                 "ID": {
                     "type": "string"
                 },
-                "Reason": {
+                "ModuleID": {
+                    "description": "Scope \"module\" names ModuleID; ObjectName is the name of the event or the module.",
                     "type": "string"
                 },
-                "Role": {
-                    "type": "string"
-                },
-                "Scope": {
-                    "type": "string"
-                }
-            }
-        },
-        "accessGroup.grantRequest": {
-            "type": "object",
-            "required": [
-                "Role",
-                "Scope"
-            ],
-            "properties": {
-                "EventID": {
-                    "type": "string"
-                },
-                "ExpiresAt": {
+                "ObjectName": {
                     "type": "string"
                 },
                 "Reason": {
@@ -35673,12 +35697,11 @@ const docTemplate = `{
                 "Role": {
                     "type": "string"
                 },
+                "RoleName": {
+                    "type": "string"
+                },
                 "Scope": {
-                    "type": "string",
-                    "enum": [
-                        "platform",
-                        "event"
-                    ]
+                    "type": "string"
                 }
             }
         },
@@ -35796,10 +35819,13 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "Role",
-                "SubjectID",
                 "SubjectType"
             ],
             "properties": {
+                "Email": {
+                    "description": "Email names a person by their exact address instead of SubjectID. At an event an address without an account gets\nan invitation (the answer is the same); elsewhere it is refused.",
+                    "type": "string"
+                },
                 "ExpiresAt": {
                     "type": "string"
                 },
@@ -35870,6 +35896,94 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                },
+                "Name": {
+                    "description": "Name of the event or the module.",
+                    "type": "string"
+                }
+            }
+        },
+        "accessRole.journalEntryResponse": {
+            "type": "object",
+            "properties": {
+                "Action": {
+                    "type": "string"
+                },
+                "ActorID": {
+                    "type": "string"
+                },
+                "ActorName": {
+                    "type": "string"
+                },
+                "AddedRights": {
+                    "description": "AddedRights and RemovedRights are what a change of a role did to its rights.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "At": {
+                    "type": "string"
+                },
+                "EventID": {
+                    "type": "string"
+                },
+                "GroupID": {
+                    "type": "string"
+                },
+                "GroupName": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "integer"
+                },
+                "ModuleID": {
+                    "type": "string"
+                },
+                "ObjectName": {
+                    "type": "string"
+                },
+                "Reason": {
+                    "type": "string"
+                },
+                "RemovedRights": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Role": {
+                    "type": "string"
+                },
+                "RoleName": {
+                    "type": "string"
+                },
+                "Scope": {
+                    "type": "string"
+                },
+                "SubjectID": {
+                    "type": "string"
+                },
+                "SubjectName": {
+                    "type": "string"
+                },
+                "SubjectType": {
+                    "type": "string"
+                }
+            }
+        },
+        "accessRole.journalResponse": {
+            "type": "object",
+            "properties": {
+                "Entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/accessRole.journalEntryResponse"
+                    }
+                },
+                "More": {
+                    "description": "More reports that an older page follows: ask with before = the ID of the last entry.",
+                    "type": "boolean"
                 }
             }
         },
@@ -35916,6 +36030,42 @@ const docTemplate = `{
                 }
             }
         },
+        "accessRole.personGrantResponse": {
+            "type": "object",
+            "properties": {
+                "EventID": {
+                    "type": "string"
+                },
+                "ExpiresAt": {
+                    "type": "string"
+                },
+                "GrantedAt": {
+                    "type": "string"
+                },
+                "GroupID": {
+                    "description": "GroupID and GroupName name the group the role comes through; empty for the person's own.",
+                    "type": "string"
+                },
+                "GroupName": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "ModuleID": {
+                    "type": "string"
+                },
+                "ObjectName": {
+                    "type": "string"
+                },
+                "Role": {
+                    "type": "string"
+                },
+                "RoleName": {
+                    "type": "string"
+                }
+            }
+        },
         "accessRole.rightResponse": {
             "type": "object",
             "properties": {
@@ -35939,6 +36089,10 @@ const docTemplate = `{
                 },
                 "SecondFactor": {
                     "type": "boolean"
+                },
+                "Section": {
+                    "description": "Section is the part of the screen of roles the right belongs to.",
+                    "type": "string"
                 }
             }
         },
@@ -35977,6 +36131,13 @@ const docTemplate = `{
                 },
                 "EventID": {
                     "type": "string"
+                },
+                "HoldersGroups": {
+                    "type": "integer"
+                },
+                "HoldersPeople": {
+                    "description": "HoldersPeople and HoldersGroups are who holds the role now: anywhere for the list of the platform, on the event or\nthe module for their lists.",
+                    "type": "integer"
                 },
                 "Key": {
                     "type": "string"
@@ -36209,33 +36370,6 @@ const docTemplate = `{
                     "items": {
                         "type": "integer"
                     }
-                }
-            }
-        },
-        "auth.accessResponse": {
-            "type": "object",
-            "properties": {
-                "events": {
-                    "description": "Events lists the events where the caller holds a grant, with the expanded keys effective there.",
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/definitions/authz.Key"
-                        }
-                    }
-                },
-                "platform": {
-                    "description": "Platform is the expanded effective set at the platform (and the event keys effective in every event).",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/authz.Key"
-                    }
-                },
-                "version": {
-                    "description": "Version is users.access_version: it changes with every change of the caller's grants (also the ETag).",
-                    "type": "integer",
-                    "format": "int64"
                 }
             }
         },
@@ -36680,7 +36814,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "EnrolmentRequired": {
-                    "description": "EnrolmentRequired: the account (a platform super administrator) must set up a passkey or an authenticator app and\nhas none; until then every other route answers 403 SECOND_FACTOR_ENROLMENT_REQUIRED.",
+                    "description": "EnrolmentRequired is always false: no account is held at the enrolment. It stays until the ID site stops\nreading it.",
                     "type": "boolean"
                 },
                 "HasPassword": {
@@ -36920,281 +37054,6 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
-        },
-        "authz.Key": {
-            "type": "string",
-            "enum": [
-                "*",
-                "self",
-                "notifications.self",
-                "banners.view",
-                "users.list",
-                "users.read",
-                "users.invite",
-                "users.status.update",
-                "users.delete",
-                "roles.manage",
-                "access.groups.manage",
-                "access.grants.read",
-                "access.grants.create",
-                "access.grants.delete",
-                "access.audit.read",
-                "platform.settings.read",
-                "platform.settings.update",
-                "platform.settings.delete",
-                "platform.audit.read",
-                "platform.addresses.read",
-                "platform.errors.read",
-                "platform.errors.update",
-                "notifications.templates.read",
-                "notifications.templates.update",
-                "notifications.templates.delete",
-                "notifications.settings.read",
-                "notifications.settings.update",
-                "notifications.test",
-                "notifications.broadcast",
-                "notifications.broadcast.delete",
-                "notifications.banners.read",
-                "notifications.banners.update",
-                "notifications.banners.delete",
-                "analytics.read",
-                "analytics.users.read",
-                "infrastructure.read",
-                "infrastructure.update",
-                "infrastructure.delete",
-                "events.list",
-                "events.read",
-                "events.create",
-                "events.settings.update",
-                "events.staff.update",
-                "events.staff.delete",
-                "events.owner.transfer",
-                "events.stats_source.update",
-                "events.archive",
-                "events.archived.read",
-                "events.archived.update",
-                "events.delete",
-                "exercises.list",
-                "exercises.read",
-                "exercises.all.read",
-                "exercises.create",
-                "exercises.update",
-                "exercises.delete",
-                "exercises.publish",
-                "exercises.flags.read",
-                "exercises.export",
-                "exercises.secrets.read",
-                "exercises.audiences.update",
-                "exercises.link",
-                "exercises.testlab.start",
-                "exercises.elevations.read",
-                "exercises.elevations.update",
-                "cyberbrain.chat.use",
-                "cyberbrain.sessions.read",
-                "cyberbrain.runs.start",
-                "cyberbrain.runs.read",
-                "cyberbrain.stats.read",
-                "cyberbrain.stats.update",
-                "cyberbrain.settings.read",
-                "cyberbrain.settings.update",
-                "event.read",
-                "event.settings.read",
-                "event.settings.update",
-                "event.pages.read",
-                "event.pages.update",
-                "event.pages.delete",
-                "event.participants.list",
-                "event.participants.read",
-                "event.participants.update",
-                "event.participants.delete",
-                "event.personal-data.read",
-                "event.teams.read",
-                "event.teams.update",
-                "event.teams.delete",
-                "event.forms.read",
-                "event.forms.update",
-                "event.requirements.review",
-                "event.tasks.list",
-                "event.tasks.read",
-                "event.tasks.update",
-                "event.tasks.delete",
-                "event.tasks.export",
-                "event.run.control",
-                "event.exercises.list",
-                "event.exercises.read",
-                "event.exercises.create",
-                "event.exercises.update",
-                "event.exercises.delete",
-                "event.exercises.publish",
-                "event.flags.read",
-                "event.attempts.read",
-                "event.attempts.answers.read",
-                "event.attempts.update",
-                "event.scoreboard.read",
-                "event.scoreboard.update",
-                "event.labs.read",
-                "event.labs.update",
-                "event.labs.moderator-team.use",
-                "event.registry.images.read",
-                "event.registry.read",
-                "event.registry.update",
-                "event.registry.delete",
-                "event.comms.read",
-                "event.comms.update",
-                "event.comms.delete",
-                "event.stats.read",
-                "event.stats.sensitive.read",
-                "event.stats.sensitive.update",
-                "event.stats.people.read",
-                "event.export",
-                "event.staff.read",
-                "event.staff.update",
-                "event.staff.delete",
-                "event.owner.transfer",
-                "event.preview.participant",
-                "event.access.audit.read",
-                "event.journal.read",
-                "event.verdicts.decide",
-                "event.exercises.request",
-                "event.archive",
-                "event.archived.read"
-            ],
-            "x-enum-varnames": [
-                "All",
-                "Self",
-                "NotificationsSelf",
-                "BannersView",
-                "UsersList",
-                "UsersRead",
-                "UsersInvite",
-                "UsersStatusUpdate",
-                "UsersDelete",
-                "RolesManage",
-                "AccessGroupsManage",
-                "AccessGrantsRead",
-                "AccessGrantsCreate",
-                "AccessGrantsDelete",
-                "AccessAuditRead",
-                "PlatformSettingsRead",
-                "PlatformSettingsUpdate",
-                "PlatformSettingsDelete",
-                "PlatformAuditRead",
-                "PlatformAddressesRead",
-                "PlatformErrorsRead",
-                "PlatformErrorsUpdate",
-                "NotificationsTemplatesRead",
-                "NotificationsTemplatesUpdate",
-                "NotificationsTemplatesDelete",
-                "NotificationsSettingsRead",
-                "NotificationsSettingsUpdate",
-                "NotificationsTest",
-                "NotificationsBroadcast",
-                "NotificationsBroadcastDelete",
-                "NotificationsBannersRead",
-                "NotificationsBannersUpdate",
-                "NotificationsBannersDelete",
-                "AnalyticsRead",
-                "AnalyticsUsersRead",
-                "InfrastructureRead",
-                "InfrastructureUpdate",
-                "InfrastructureDelete",
-                "EventsList",
-                "EventsRead",
-                "EventsCreate",
-                "EventsSettingsUpdate",
-                "EventsStaffUpdate",
-                "EventsStaffDelete",
-                "EventsOwnerTransfer",
-                "EventsStatsSourceUpdate",
-                "EventsArchive",
-                "EventsArchivedRead",
-                "EventsArchivedUpdate",
-                "EventsDelete",
-                "ExercisesList",
-                "ExercisesRead",
-                "ExercisesAllRead",
-                "ExercisesCreate",
-                "ExercisesUpdate",
-                "ExercisesDelete",
-                "ExercisesPublish",
-                "ExercisesFlagsRead",
-                "ExercisesExport",
-                "ExercisesSecretsRead",
-                "ExercisesAudiencesUpdate",
-                "ExercisesLink",
-                "ExercisesTestlabStart",
-                "ExercisesElevationsRead",
-                "ExercisesElevationsUpdate",
-                "CyberbrainChatUse",
-                "CyberbrainSessionsRead",
-                "CyberbrainRunsStart",
-                "CyberbrainRunsRead",
-                "CyberbrainStatsRead",
-                "CyberbrainStatsUpdate",
-                "CyberbrainSettingsRead",
-                "CyberbrainSettingsUpdate",
-                "EventRead",
-                "EventSettingsRead",
-                "EventSettingsUpdate",
-                "EventPagesRead",
-                "EventPagesUpdate",
-                "EventPagesDelete",
-                "EventParticipantsList",
-                "EventParticipantsRead",
-                "EventParticipantsUpdate",
-                "EventParticipantsDelete",
-                "EventPersonalDataRead",
-                "EventTeamsRead",
-                "EventTeamsUpdate",
-                "EventTeamsDelete",
-                "EventFormsRead",
-                "EventFormsUpdate",
-                "EventRequirementsReview",
-                "EventTasksList",
-                "EventTasksRead",
-                "EventTasksUpdate",
-                "EventTasksDelete",
-                "EventTasksExport",
-                "EventRunControl",
-                "EventExercisesList",
-                "EventExercisesRead",
-                "EventExercisesCreate",
-                "EventExercisesUpdate",
-                "EventExercisesDelete",
-                "EventExercisesPublish",
-                "EventFlagsRead",
-                "EventAttemptsRead",
-                "EventAttemptsAnswersRead",
-                "EventAttemptsUpdate",
-                "EventScoreboardRead",
-                "EventScoreboardUpdate",
-                "EventLabsRead",
-                "EventLabsUpdate",
-                "EventLabsModeratorTeamUse",
-                "EventRegistryImagesRead",
-                "EventRegistryRead",
-                "EventRegistryUpdate",
-                "EventRegistryDelete",
-                "EventCommsRead",
-                "EventCommsUpdate",
-                "EventCommsDelete",
-                "EventStatsRead",
-                "EventStatsSensitiveRead",
-                "EventStatsSensitiveUpdate",
-                "EventStatsPeopleRead",
-                "EventExport",
-                "EventStaffRead",
-                "EventStaffUpdate",
-                "EventStaffDelete",
-                "EventOwnerTransfer",
-                "EventPreviewParticipant",
-                "EventAccessAuditRead",
-                "EventJournalRead",
-                "EventVerdictsDecide",
-                "EventExercisesRequest",
-                "EventArchive",
-                "EventArchivedRead"
-            ]
         },
         "catalog.typeResponse": {
             "type": "object",
@@ -60701,6 +60560,12 @@ const docTemplate = `{
                 "Role": {
                     "$ref": "#/definitions/rbac.Role"
                 },
+                "Roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "SignInMethods": {
                     "type": "array",
                     "items": {
@@ -60782,6 +60647,13 @@ const docTemplate = `{
                 },
                 "Role": {
                     "$ref": "#/definitions/rbac.Role"
+                },
+                "Roles": {
+                    "description": "Roles are the keys of the roles held on everything; [\"user\"] when none.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "SignInMethods": {
                     "description": "SignInMethods: email (a password) and the linked providers; filled in the offset (page) list.",

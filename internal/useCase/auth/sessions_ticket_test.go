@@ -15,6 +15,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
+	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/session"
 	"github.com/cybericebox/backend/internal/useCase/auth"
 	"github.com/cybericebox/backend/pkg/password"
@@ -80,7 +81,7 @@ func TestOpenSession_FailsClosedWhenTheRevocationListIsNotLoaded(t *testing.T) {
 	}
 }
 
-// LoadCaller is the one query of a request: the role and status, nothing else.
+// LoadCaller is the one query of a request: the status of the account, nothing else.
 func TestLoadCaller_ReadsRoleAndRefusesBlockedAndGone(t *testing.T) {
 	rt := testSessions(t)
 	uc, repo := sessionUC(t, rt)
@@ -88,13 +89,13 @@ func TestLoadCaller_ReadsRoleAndRefusesBlockedAndGone(t *testing.T) {
 	uid, sid := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	pass := auth.SessionPass{Ticket: session.NewTicket(sid, uid, time.Now(), testLifetimes)}
 
-	repo.EXPECT().GetUserAccess(gomock.Any(), uid).Return(postgres.GetUserAccessRow{Role: "admin", Status: "active"}, nil)
+	repo.EXPECT().GetUserAccess(gomock.Any(), uid).Return(postgres.GetUserAccessRow{Status: "active"}, nil)
 	claims, err := uc.LoadCaller(context.Background(), pass)
-	if err != nil || claims.UserID != uid || claims.SessionID != sid || claims.Role != "admin" {
+	if err != nil || claims.UserID != uid || claims.SessionID != sid || claims.Role != rbac.RoleUser {
 		t.Fatalf("claims %+v err %v", claims, err)
 	}
 
-	repo.EXPECT().GetUserAccess(gomock.Any(), uid).Return(postgres.GetUserAccessRow{Role: "user", Status: "blocked"}, nil)
+	repo.EXPECT().GetUserAccess(gomock.Any(), uid).Return(postgres.GetUserAccessRow{Status: "blocked"}, nil)
 	if _, err = uc.LoadCaller(context.Background(), pass); !errors.Is(err, authModel.ErrAuthInvalidSession.Err()) {
 		t.Fatalf("blocked: want 401 ErrAuthInvalidSession, got %v", err)
 	}

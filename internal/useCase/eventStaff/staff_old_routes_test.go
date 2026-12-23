@@ -9,7 +9,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
@@ -20,7 +20,7 @@ import (
 // write of the old model in the same transaction.
 
 func (f *fixture) managerRows(user uuid.UUID) int {
-	return f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2`, f.event.ID, user)
+	return f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1 AND user_id = $2`, f.event.ID, user)
 }
 
 // The old route made a deleted or a blocked account a moderator; the page invites the address and waits for a person who can hold access.
@@ -53,14 +53,14 @@ func TestOldRoute_TheRulesOfThePage(t *testing.T) {
 	mod := f.user("mod@x.test", "active", "user")
 	require.NoError(t, f.uc.SetManager(ctx, f.event.ID, mod, false))
 	requireErr(t, f.withoutDeleteKey().SetManager(ctx, f.event.ID, mod, true), accessGroupModel.ErrNotHeld)
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE user_id = $1 AND role = 1`, mod), "the moderator was made an observer by a caller without the delete key")
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE user_id = $1 AND role = 1`, mod), "the moderator was made an observer by a caller without the delete key")
 	require.NoError(t, f.uc.SetManager(ctx, f.event.ID, mod, true))
 
 	// A caller who is no staff, or who does not hold the keys of the role, gives nothing.
 	stranger := f.user("stranger@x.test", "active", "user")
 	other := f.user("other@x.test", "active", "user")
 	requireErr(t, f.uc.SetManager(f.as(stranger), f.event.ID, other, false), accessGroupModel.ErrNotHeld)
-	requireErr(t, f.build(denyKeys{Authorizer: f.ev, deny: []authz.Key{authz.EventsRead}}).SetManager(f.as(stranger), f.event.ID, other, false), accessGroupModel.ErrNotHeld)
+	requireErr(t, f.without(rights.EventStaffView).SetManager(f.as(stranger), f.event.ID, other, false), accessGroupModel.ErrNotHeld)
 	require.Zero(t, f.managerRows(other))
 
 	requireErr(t, f.uc.RemoveManagerOf(ctx, f.event.ID, f.owner), eventStaffModel.ErrOwnerProtected)
@@ -81,9 +81,9 @@ func TestOldRoute_TheWriteOfTheOldModelIsInTheTransactionOfTheChecks(t *testing.
 	// By the page, by address.
 	f.user("page@x.test", "active", "user")
 	f.old.failAfter = errors.New("the old model fails after its write")
-	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "page@x.test", Role: authz.EventModerator})
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "page@x.test", Role: rights.RoleEventModerator})
 	require.Error(t, err)
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1`, f.event.ID), "only the owner")
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1`, f.event.ID), "only the owner")
 }
 
 // The lock of the event staff is taken before the checks: a change that waits for it does not run its checks on stale rows, and the
@@ -113,7 +113,7 @@ func TestOldRoute_TakesTheLockOfTheEventStaff(t *testing.T) {
 func TestClaim_ARoleOfTheOldModelIsMadeInTheTransactionOfTheClaim(t *testing.T) {
 	f := newFixture(t)
 	ctx := f.as(f.owner)
-	for _, in := range []eventStaff.GrantInput{{Email: "late@x.test", Role: authz.EventObserver}, {Email: "late@x.test", Role: authz.EventJury}} {
+	for _, in := range []eventStaff.GrantInput{{Email: "late@x.test", Role: rights.RoleEventObserver}, {Email: "late@x.test", Role: rights.RoleEventJury}} {
 		_, err := f.uc.GrantStaff(ctx, f.event.ID, in)
 		require.NoError(t, err)
 	}
@@ -126,9 +126,9 @@ func TestClaim_ARoleOfTheOldModelIsMadeInTheTransactionOfTheClaim(t *testing.T) 
 
 	// A failure after the write undoes the claim of the whole address.
 	f.old.refuse = nil
-	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "other@x.test", Role: authz.EventModerator})
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "other@x.test", Role: rights.RoleEventModerator})
 	require.NoError(t, err)
-	_, err = f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "other@x.test", Role: authz.EventJury})
+	_, err = f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "other@x.test", Role: rights.RoleEventJury})
 	require.NoError(t, err)
 	other := f.user("other@x.test", "active", "user")
 	f.old.failAfter = errors.New("boom")

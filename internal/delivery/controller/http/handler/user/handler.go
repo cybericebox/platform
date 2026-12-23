@@ -98,16 +98,18 @@ type (
 	}
 
 	userResponse struct {
-		EmailConfirmed bool                 `json:"EmailConfirmed"`
-		ID             uuid.UUID            `json:"ID"`
-		FirstName      string               `json:"FirstName"`
-		LastName       string               `json:"LastName"`
-		Email          string               `json:"Email"`
-		Picture        string               `json:"Picture"`
-		Role           rbac.Role            `json:"Role"`
-		Status         userModel.UserStatus `json:"Status"`
-		LastSeen       time.Time            `json:"LastSeen"`
-		CreatedAt      time.Time            `json:"CreatedAt"`
+		EmailConfirmed bool      `json:"EmailConfirmed"`
+		ID             uuid.UUID `json:"ID"`
+		FirstName      string    `json:"FirstName"`
+		LastName       string    `json:"LastName"`
+		Email          string    `json:"Email"`
+		Picture        string    `json:"Picture"`
+		Role           rbac.Role `json:"Role"`
+		// Roles are the keys of the roles held on everything; ["user"] when none.
+		Roles     []string             `json:"Roles"`
+		Status    userModel.UserStatus `json:"Status"`
+		LastSeen  time.Time            `json:"LastSeen"`
+		CreatedAt time.Time            `json:"CreatedAt"`
 		// SignInMethods: email (a password) and the linked providers; filled in the offset (page) list.
 		SignInMethods []string `json:"SignInMethods"`
 	}
@@ -136,6 +138,7 @@ type (
 		LastName       string               `json:"LastName"`
 		Email          string               `json:"Email"`
 		Role           rbac.Role            `json:"Role"`
+		Roles          []string             `json:"Roles"`
 		Status         userModel.UserStatus `json:"Status"`
 		EmailConfirmed bool                 `json:"EmailConfirmed"`
 		Picture        string               `json:"Picture"`
@@ -245,6 +248,7 @@ func (h *Handler) listUsers(ctx *gin.Context) {
 					Picture:        x.Picture,
 					EmailConfirmed: x.EmailConfirmed,
 					Role:           x.Role,
+					Roles:          x.Roles,
 					Status:         x.Status,
 					LastSeen:       x.LastSeen,
 					CreatedAt:      x.CreatedAt,
@@ -280,6 +284,7 @@ func (h *Handler) listUsers(ctx *gin.Context) {
 			Email:          x.Email,
 			EmailConfirmed: x.EmailConfirmed,
 			Role:           x.Role,
+			Roles:          x.Roles,
 			Status:         x.Status,
 			LastSeen:       x.LastSeen,
 			CreatedAt:      x.CreatedAt,
@@ -344,6 +349,7 @@ func (h *Handler) getUser(ctx *gin.Context) {
 		LastName:       d.LastName,
 		Email:          d.Email,
 		Role:           d.Role,
+		Roles:          d.Roles,
 		Status:         d.Status,
 		EmailConfirmed: d.EmailConfirmed,
 		Picture:        d.Picture,

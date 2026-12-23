@@ -14,6 +14,8 @@ import (
 
 type Querier interface {
 	AcceptEventFormDelivery(ctx context.Context, arg AcceptEventFormDeliveryParams) (int64, error)
+	// The person, when they can hold access (no row: not found, blocked or deleted).
+	AccessActiveUser(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	AccessEventExists(ctx context.Context, id uuid.UUID) (bool, error)
 	AccessModuleExists(ctx context.Context, id uuid.UUID) (bool, error)
 	// Whether the person holds the role anywhere, their own or through a group.
@@ -23,12 +25,11 @@ type Querier interface {
 	AccessUserByEmail(ctx context.Context, email string) (AccessUserByEmailRow, error)
 	// An account by its id: its status. Only the status and the id leave the use case.
 	AccessUserByID(ctx context.Context, id uuid.UUID) (AccessUserByIDRow, error)
-	// The stored role of an active person (no row: not found or cannot hold access).
-	AccessUserRole(ctx context.Context, id uuid.UUID) (string, error)
-	// The stored role of a person whatever their status (a blocked person still holds their role).
-	AccessUserStoredRole(ctx context.Context, id uuid.UUID) (string, error)
 	// The current access_version of a person: the caller of a request carries the version of the request's start.
 	AccessUserVersion(ctx context.Context, id uuid.UUID) (int64, error)
+	// Whether an account can be given the role: a role of the platform, not of one event, and no owner role (an event and a
+	// module get their owner their own way).
+	AccountRoleExists(ctx context.Context, key string) (bool, error)
 	AddAccessGroupMember(ctx context.Context, arg AddAccessGroupMemberParams) (int64, error)
 	AddAccessRoleRights(ctx context.Context, arg AddAccessRoleRightsParams) error
 	AddErrorNotFound(ctx context.Context, arg AddErrorNotFoundParams) error
@@ -153,6 +154,9 @@ type Querier interface {
 	CopyEventPages(ctx context.Context, arg CopyEventPagesParams) error
 	// Copy of an event into a new one (docs/specs/ADMIN.md §2): settings, theme, pages, never people or results.
 	CopyEventSettings(ctx context.Context, arg CopyEventSettingsParams) error
+	// How many people, groups and objects hold each role: on one event, on one module, or anywhere with both ids null. With
+	// live, grants that ran out are left out.
+	CountAccessRoleHolders(ctx context.Context, arg CountAccessRoleHoldersParams) ([]CountAccessRoleHoldersRow, error)
 	CountActiveAssistantRunsOfActor(ctx context.Context, actorID uuid.UUID) (int64, error)
 	CountActiveExerciseTestDeploys(ctx context.Context, arg CountActiveExerciseTestDeploysParams) (int64, error)
 	// How many journal rows the filters match (no cursor, no limit).
@@ -240,6 +244,7 @@ type Querier interface {
 	CountLiveEventsWithTag(ctx context.Context, arg CountLiveEventsWithTagParams) (int64, error)
 	CountNotificationBroadcasts(ctx context.Context, arg CountNotificationBroadcastsParams) (int64, error)
 	CountOpenFairPlayReportsOfTeam(ctx context.Context, teamID uuid.UUID) (int32, error)
+	CountOpenRoleInvitations(ctx context.Context, roleKey string) (int64, error)
 	// The active runs of a lab other than one of them (the runs of several opponents share one lab).
 	CountOtherActiveAssistantRunsOnDeploy(ctx context.Context, arg CountOtherActiveAssistantRunsOnDeployParams) (int64, error)
 	CountPendingExerciseResourceElevations(ctx context.Context) (int64, error)
@@ -269,6 +274,7 @@ type Querier interface {
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
 	CountUsersActiveSince(ctx context.Context, lastSeen time.Time) (int64, error)
 	CountUsersByRole(ctx context.Context, role string) (int64, error)
+	// A person with several roles counts once for each.
 	CountUsersByRoleAll(ctx context.Context) ([]CountUsersByRoleAllRow, error)
 	CountUsersByStatus(ctx context.Context, status string) (int64, error)
 	CountUsersCreatedSince(ctx context.Context, createdAt time.Time) (int64, error)
@@ -325,7 +331,9 @@ type Querier interface {
 	CreateEventLabObservation(ctx context.Context, arg CreateEventLabObservationParams) (EventLabObservation, error)
 	// A new screen goes last.
 	CreateEventLiveScreen(ctx context.Context, arg CreateEventLiveScreenParams) (EventLiveScreen, error)
-	CreateEventManager(ctx context.Context, arg CreateEventManagerParams) (EventManager, error)
+	// The staff of an event as the staff page knows it: the person's own grant of the owner (0), moderator (1) or observer (2)
+	// role in event_access_grants. A grant that ran out is none.
+	CreateEventManager(ctx context.Context, arg CreateEventManagerParams) (CreateEventManagerRow, error)
 	// A new page is unpublished: its columns mirror the draft (reserving the slug).
 	CreateEventPage(ctx context.Context, arg CreateEventPageParams) (EventPage, error)
 	CreateEventResultChange(ctx context.Context, arg CreateEventResultChangeParams) (EventResultChange, error)
@@ -492,8 +500,6 @@ type Querier interface {
 	DeleteFileReferences(ctx context.Context, arg DeleteFileReferencesParams) (int64, error)
 	DeleteFileReferencesBatch(ctx context.Context, arg DeleteFileReferencesBatchParams) (int64, error)
 	DeleteGoogleLinkTicket(ctx context.Context, id uuid.UUID) (int64, error)
-	DeleteGroupEventGrant(ctx context.Context, arg DeleteGroupEventGrantParams) (DeleteGroupEventGrantRow, error)
-	DeleteGroupPlatformGrant(ctx context.Context, arg DeleteGroupPlatformGrantParams) (string, error)
 	DeleteImageBlobPush(ctx context.Context, digest string) error
 	DeleteImageRegistrySettings(ctx context.Context) error
 	DeleteInAppTemplate(ctx context.Context, id uuid.UUID) (int64, error)
@@ -800,7 +806,7 @@ type Querier interface {
 	GetEventLiveScreen(ctx context.Context, arg GetEventLiveScreenParams) (EventLiveScreen, error)
 	GetEventLiveScreenLinkByTokenHash(ctx context.Context, tokenHash []byte) (EventLiveScreenLink, error)
 	GetEventMailIdentity(ctx context.Context, scopeEventID uuid.NullUUID) (MailIdentity, error)
-	GetEventManager(ctx context.Context, arg GetEventManagerParams) (EventManager, error)
+	GetEventManager(ctx context.Context, arg GetEventManagerParams) (GetEventManagerRow, error)
 	GetEventMinTeamSize(ctx context.Context, eventID uuid.UUID) (int32, error)
 	GetEventPageBySlug(ctx context.Context, arg GetEventPageBySlugParams) (EventPage, error)
 	GetEventPageGate(ctx context.Context, arg GetEventPageGateParams) (EventPageGate, error)
@@ -1080,7 +1086,7 @@ type Querier interface {
 	// moment and whether every prerequisite is solved by the team.
 	GetTeamTaskAccessFacts(ctx context.Context, arg GetTeamTaskAccessFactsParams) (GetTeamTaskAccessFactsRow, error)
 	GetTemporalCodeByCode(ctx context.Context, code string) (TemporalCode, error)
-	// The one query per signed-in request: the global role and the status (blocked) of the caller.
+	// The one query per signed-in request: the status (blocked) of the caller and the version of what they were given.
 	GetUserAccess(ctx context.Context, id uuid.UUID) (GetUserAccessRow, error)
 	// The address arrives normalized (trimmed, lower case): the plain unique
 	// index on email does the lookup.
@@ -1110,6 +1116,8 @@ type Querier interface {
 	InsertAccessGroupLog(ctx context.Context, arg InsertAccessGroupLogParams) error
 	InsertAccessLog(ctx context.Context, arg InsertAccessLogParams) error
 	InsertAccessRole(ctx context.Context, arg InsertAccessRoleParams) error
+	// A change of a role itself.
+	InsertAccessRoleLog(ctx context.Context, arg InsertAccessRoleLogParams) error
 	// The judgement of one answer event; an answer seen again is ignored (the judgement stays).
 	InsertAssistantRunAnswer(ctx context.Context, arg InsertAssistantRunAnswerParams) (int64, error)
 	// Stores one brain frame verbatim; a frame seen again (a resumed stream) is ignored.
@@ -1124,8 +1132,6 @@ type Querier interface {
 	InsertEventStaffFieldChange(ctx context.Context, arg InsertEventStaffFieldChangeParams) error
 	InsertExerciseEventAccess(ctx context.Context, arg InsertExerciseEventAccessParams) error
 	InsertFactorJournal(ctx context.Context, arg InsertFactorJournalParams) error
-	InsertGroupEventGrant(ctx context.Context, arg InsertGroupEventGrantParams) (uuid.UUID, error)
-	InsertGroupPlatformGrant(ctx context.Context, arg InsertGroupPlatformGrantParams) (uuid.UUID, error)
 	InsertImportedExerciseVersion(ctx context.Context, arg InsertImportedExerciseVersionParams) (ExerciseVersion, error)
 	// A person left the moderators: their VPN client is to be removed (done by the pass of the lab access).
 	InsertLabClientDrop(ctx context.Context, arg InsertLabClientDropParams) error
@@ -1165,10 +1171,14 @@ type Querier interface {
 	LinkFairPlayReportCase(ctx context.Context, arg LinkFairPlayReportCaseParams) (int64, error)
 	// The grants made on everything (both ids null), on one event or on one module, with whom they name.
 	ListAccessGrantsOn(ctx context.Context, arg ListAccessGrantsOnParams) ([]ListAccessGrantsOnRow, error)
-	// Every grant of a group, platform and event, newest first.
+	// Every grant of a group (platform, event and module), newest first, with the names of the role and of the object.
 	ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListAccessGroupGrantsRow, error)
 	ListAccessGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListAccessGroupMembersRow, error)
 	ListAccessGroups(ctx context.Context, includeArchived bool) ([]ListAccessGroupsRow, error)
+	// The changes of the grants, newest first; before_id is the last entry of the page before.
+	ListAccessJournal(ctx context.Context, arg ListAccessJournalParams) ([]ListAccessJournalRow, error)
+	// What the access screens read: the roles of one person, the journal of the grants and the names of the objects.
+	ListAccessObjectNames(ctx context.Context, arg ListAccessObjectNamesParams) ([]ListAccessObjectNamesRow, error)
 	// The roles of the platform (event_id is null) and, when an event is asked, those composed for it.
 	ListAccessRoles(ctx context.Context, eventID uuid.NullUUID) ([]ListAccessRolesRow, error)
 	// The runs the leader drives: starting, running or closing.
@@ -1285,7 +1295,6 @@ type Querier interface {
 	ListErrorNotificationDeliveries(ctx context.Context, groupID uuid.UUID) ([]ErrorNotificationDelivery, error)
 	ListErrorSamples(ctx context.Context, arg ListErrorSamplesParams) ([]ErrorSample, error)
 	ListErrorTelegramChats(ctx context.Context) ([]ErrorJournalTelegramChat, error)
-	ListEventAccessGrants(ctx context.Context, arg ListEventAccessGrantsParams) ([]ListEventAccessGrantsRow, error)
 	// The event-wide 5-minute series in [from_at, to_at), of the competing teams.
 	ListEventActivitySeries(ctx context.Context, arg ListEventActivitySeriesParams) ([]ListEventActivitySeriesRow, error)
 	// Event analytics "Tasks" and "Progress" (docs/EVENT-ANALYTICS.md §6.3, §6.4).
@@ -1431,7 +1440,6 @@ type Querier interface {
 	ListEventFormWaitingChecks(ctx context.Context, eventID uuid.UUID) ([]ListEventFormWaitingChecksRow, error)
 	ListEventForms(ctx context.Context, eventID uuid.UUID) ([]ListEventFormsRow, error)
 	ListEventGroupAllocations(ctx context.Context, eventID uuid.UUID) ([]EventTeamGroupAllocation, error)
-	// Every role 0 row of the event, the holder of the grant last: removing in this order promotes nobody in passing.
 	ListEventHeadRows(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	// The head of each of the events that has one, and the invitation of a head that waits.
 	ListEventHeads(ctx context.Context, eventIds []uuid.UUID) ([]ListEventHeadsRow, error)
@@ -1510,7 +1518,7 @@ type Querier interface {
 	// The event's screens in the editor order; the first one is "Screen 1" of the
 	// old single-screen routes.
 	ListEventLiveScreens(ctx context.Context, eventID uuid.UUID) ([]EventLiveScreen, error)
-	ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]EventManager, error)
+	ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]ListEventManagersRow, error)
 	// Every active module of the event with what says whether participants see it: the setting, the moment it shows (NULL:
 	// not known yet) and how many of its tasks are not hidden one by one.
 	ListEventModuleShowing(ctx context.Context, eventID uuid.UUID) ([]ListEventModuleShowingRow, error)
@@ -1708,6 +1716,8 @@ type Querier interface {
 	// Recorded answers per board challenge of the active attachments of an exercise: every attempt, and the teams that
 	// solved it (a correct attempt).
 	ListExerciseChallengeAnswerCounts(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseChallengeAnswerCountsRow, error)
+	// The events of the exercises app rights summary.
+	ListExerciseEventsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListExerciseEventsByIDsRow, error)
 	// Which of the files the task stores as its copy of a content (a co-author's upload found by the hash lookup).
 	ListExerciseHeldFiles(ctx context.Context, arg ListExerciseHeldFilesParams) ([]uuid.UUID, error)
 	ListExerciseProposals(ctx context.Context, status pgtype.Int2) ([]ListExerciseProposalsRow, error)
@@ -1867,7 +1877,8 @@ type Querier interface {
 	// Bindings still on a per-challenge Lab name (c-<challenge>), with what the
 	// shared name is derived from.
 	ListLegacyLabBindings(ctx context.Context, eventID uuid.UUID) ([]ListLegacyLabBindingsRow, error)
-	// The grants of a group that reach its members now: platform (event_id NULL) and event.
+	// The grants of a group that reach its members now: platform (both ids NULL), event and module (with the event that
+	// owns the module, if one does).
 	ListLiveAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListLiveAccessGroupGrantsRow, error)
 	// Hints opened per team and the points they cost. Without the balance mode a
 	// hint is charged only from the reward of a later solve of its challenge.
@@ -1880,9 +1891,6 @@ type Querier interface {
 	// moderator needs: hidden, admitted, and for individual events the real name
 	// and pseudonym of the participant behind the solo team.
 	ListManageScoreboard(ctx context.Context, eventID uuid.UUID) ([]ListManageScoreboardRow, error)
-	// The active attachments of the exercise in the events the user belongs to, with the user's role there: what a
-	// non-admin reader may see the fixed flags of.
-	ListManagedExerciseAttachments(ctx context.Context, arg ListManagedExerciseAttachmentsParams) ([]ListManagedExerciseAttachmentsRow, error)
 	// (team, active exercise) pairs the engine still has to prepare: an admitted
 	// team (or the moderators team) lacks a team challenge, or has a preparing
 	// one without its Lab binding while infrastructure is allowed. A team that is
@@ -1950,12 +1958,11 @@ type Querier interface {
 	ListPendingLabGroupCleanupRequests(ctx context.Context) ([]string, error)
 	ListPendingStoppedEventTeamLabs(ctx context.Context, arg ListPendingStoppedEventTeamLabsParams) ([]EventTeamLab, error)
 	ListPendingTeamInvitations(ctx context.Context, arg ListPendingTeamInvitationsParams) ([]ListPendingTeamInvitationsRow, error)
+	// Every role in force a person holds, their own and through groups that are not archived, with what it is held on.
+	ListPersonAccessGrants(ctx context.Context, userID uuid.UUID) ([]ListPersonAccessGrantsRow, error)
 	// The blobs still stored plain that the encryption pass has to move, after the cursor: every plain blob except one that
 	// only public images use (some file of it is referenced by a public kind and none by any other).
 	ListPlainBlobs(ctx context.Context, arg ListPlainBlobsParams) ([]ListPlainBlobsRow, error)
-	// The platform grants of a user, their own and those of the groups they are in (an archived group grants nothing).
-	// Expired ones are included: the evaluator drops them by the clock.
-	ListPlatformAccessGrants(ctx context.Context, subjectID uuid.UUID) ([]ListPlatformAccessGrantsRow, error)
 	// Platform analytics "Events" (docs/EVENT-ANALYTICS.md §8). Aggregates only,
 	// across events; the moderators team and hidden teams are never counted, and the competing
 	// figures (teams, solves) count admitted teams only (see the head of event_analytics.sql). Period bounds are
@@ -2279,10 +2286,8 @@ type Querier interface {
 	ListUnsettledAssistantSaves(ctx context.Context, arg ListUnsettledAssistantSavesParams) ([]ListUnsettledAssistantSavesRow, error)
 	// (a part holding back a shrink is sent again: the admin may force it, or the labs may be gone.)
 	ListUnsyncedClusterReservationAgents(ctx context.Context) ([]uuid.UUID, error)
-	// Every event grant of a user, their own and those of their groups, for the events a key is held in (ScopesWith).
-	ListUserEventAccessGrants(ctx context.Context, subjectID uuid.UUID) ([]ListUserEventAccessGrantsRow, error)
-	// The events a user is a member of, for the exercises app rights summary.
-	ListUserEventMemberships(ctx context.Context, userID uuid.UUID) ([]ListUserEventMembershipsRow, error)
+	// The roles given to the person themself on everything, expired ones too: what SetUserPlatformRole takes away.
+	ListUserDirectRoles(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// Every user, deleted ones too, after the cursor: the pass that moves legacy avatars probes avatars/<id> for each.
 	ListUserIDsAfter(ctx context.Context, arg ListUserIDsAfterParams) ([]ListUserIDsAfterRow, error)
 	// First and last name of the authors an exercise response shows (never the email).
@@ -2292,10 +2297,15 @@ type Querier interface {
 	ListUserParticipations(ctx context.Context, userID uuid.UUID) ([]ListUserParticipationsRow, error)
 	ListUserPasskeys(ctx context.Context, userID uuid.UUID) ([]UserPasskey, error)
 	ListUserProvidersForUsers(ctx context.Context, userIds []uuid.UUID) ([]ListUserProvidersForUsersRow, error)
+	// ListUserRoleGrants whatever the state of the account: what a person was given, for the rule of who may act on their
+	// account. A blocked person keeps their grants.
+	ListUserRoleGrantRecords(ctx context.Context, userID uuid.UUID) ([]ListUserRoleGrantRecordsRow, error)
 	// Every role a person holds, their own and through groups (an archived group gives nothing), on all objects (both
 	// ids null), on single events and on single modules, with what each role holds. Expired ones are included: the checker
-	// drops them by the clock.
+	// drops them by the clock. An account that is not in use (blocked, deleted, not set up yet) holds nothing, as in
+	// access_holdings.
 	ListUserRoleGrants(ctx context.Context, userID uuid.UUID) ([]ListUserRoleGrantsRow, error)
+	ListUserRolesOf(ctx context.Context, ids []uuid.UUID) ([]ListUserRolesOfRow, error)
 	ListUserSettings(ctx context.Context, userID uuid.UUID) ([]NotificationUserSetting, error)
 	ListUserSignInAttempts(ctx context.Context, userID uuid.UUID) ([]ListUserSignInAttemptsRow, error)
 	ListUserVPNConfigs(ctx context.Context, userID uuid.UUID) ([]UserVpnConfig, error)
@@ -2910,7 +2920,8 @@ type Querier interface {
 	SetEventExerciseStage(ctx context.Context, arg SetEventExerciseStageParams) (EventExercise, error)
 	SetEventFormAssignmentBlocks(ctx context.Context, arg SetEventFormAssignmentBlocksParams) (int64, error)
 	SetEventFormAssignmentRemind(ctx context.Context, arg SetEventFormAssignmentRemindParams) (int64, error)
-	// The head of an event: event_managers role 0, mirrored into the grant event_owner.
+	// The head of an event: the grant event_owner, one per event.
+	// The caller removes the former owner first: a second owner is refused by the index.
 	SetEventHeadRow(ctx context.Context, arg SetEventHeadRowParams) error
 	// The one switch: every task of the active sets that has hints follows it. Costs and opened hints stay.
 	SetEventHintsEnabled(ctx context.Context, arg SetEventHintsEnabledParams) (int64, error)
@@ -2973,6 +2984,9 @@ type Querier interface {
 	SetResourceCalendarSettings(ctx context.Context, arg SetResourceCalendarSettingsParams) error
 	SetSessionStepUp(ctx context.Context, arg SetSessionStepUpParams) (int64, error)
 	SetStaffInvitationHead(ctx context.Context, arg SetStaffInvitationHeadParams) error
+	// The role of an account: the one role the person is given directly on everything; 'user' leaves none. Roles through a
+	// group are changed in the group.
+	SetUserPlatformRole(ctx context.Context, arg SetUserPlatformRoleParams) error
 	// A person who has finished a newer version of a form is finished with the older ones: they could not answer them any more
 	// (an answer goes to the newest delivery) and nothing else would ever let them go.
 	SettleSupersededEventFormDeliveries(ctx context.Context, arg SettleSupersededEventFormDeliveriesParams) (int64, error)
@@ -3122,7 +3136,7 @@ type Querier interface {
 	// Whole-aggregate write for the User entity: the repository maps the full
 	// domain model here. Deliberately excludes last_seen (owned by the async
 	// touch hot path — including it would race and lose updates) and created_at
-	// (immutable). updated_at comes from the domain (touch), not now().
+	// (immutable), role (written only with the grant, SetUserPlatformRole). updated_at comes from the domain (touch), not now().
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (int64, error)
 	UpdateUserLastSeen(ctx context.Context, arg UpdateUserLastSeenParams) (int64, error)
 	// Sets the platform default mode of a source.
@@ -3139,7 +3153,9 @@ type Querier interface {
 	UpsertEventGrant(ctx context.Context, arg UpsertEventGrantParams) (uuid.UUID, error)
 	UpsertEventListColumns(ctx context.Context, arg UpsertEventListColumnsParams) (EventListColumn, error)
 	UpsertEventMailIdentity(ctx context.Context, arg UpsertEventMailIdentityParams) (MailIdentity, error)
-	UpsertEventManager(ctx context.Context, arg UpsertEventManagerParams) (EventManager, error)
+	// Makes the person a moderator or an observer, one of the two. Nothing is stored (no row) for the owner of the event; role
+	// 0 takes the owner grant when nobody else has it and is a moderator otherwise.
+	UpsertEventManager(ctx context.Context, arg UpsertEventManagerParams) (UpsertEventManagerRow, error)
 	// The version moves only when the organiser asks everybody to confirm again.
 	UpsertEventPageGate(ctx context.Context, arg UpsertEventPageGateParams) (EventPageGate, error)
 	// Join creates the row; a conflicting (event,user) row is left untouched and

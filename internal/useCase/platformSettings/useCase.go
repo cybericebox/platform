@@ -6,13 +6,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/platformSettingsRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	preview "github.com/cybericebox/backend/internal/model/participantPreview"
-	"github.com/cybericebox/backend/internal/model/platformSettings"
+	platformSettingsModel "github.com/cybericebox/backend/internal/model/platformSettings"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	retentionModel "github.com/cybericebox/backend/internal/model/retention"
 )
@@ -147,13 +147,16 @@ func (u *PlatformSettingsUseCase) UpsertPlatformSetting(
 	return &saved, nil
 }
 
-// canReadSetting is the row filter of the settings: the read permission of the setting (today), the key of that level
-// under AUTHZ_MODE keys (platform.settings.read, or platform.settings.update for a setting that only writers read).
+// canReadSetting is the row filter of the settings: a setting only writers read needs the right to edit them.
 func canReadSetting(ctx context.Context, s platformSettingsModel.PlatformSetting) bool {
-	old := rbac.HasPermissionInContext(ctx, rbac.Permission(s.ReadPermission()))
-	key := authz.PlatformSettingsRead
-	if s.ReadPermission() == string(rbac.PermPlatformSettingsWrite) {
-		key = authz.PlatformSettingsUpdate
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx)
+	if !ok {
+		return false
 	}
-	return authz.PlatformKey(ctx, "platformSettings.read", old, key)
+	right := rights.SettingsView
+	if s.ReadPermission() == string(rbac.PermPlatformSettingsWrite) {
+		right = rights.SettingsEdit
+	}
+	held, err := rights.Can(ctx, claims.UserID, right, rights.All())
+	return err == nil && held
 }

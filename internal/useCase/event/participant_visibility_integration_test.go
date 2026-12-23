@@ -10,9 +10,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
@@ -119,7 +121,7 @@ func (v *visibilityFixture) apply(t *testing.T, c visibilityCase, freeze bool) {
 
 func TestParticipantVisibilityOnTheBoardAndTheSolvesList(t *testing.T) {
 	v := newVisibilityFixture(t)
-	ctx := context.Background()
+	ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(v.f.db.Queries), rights.FactorsOff, nil))
 	cases := []struct {
 		name       string
 		c          visibilityCase
@@ -169,7 +171,7 @@ func TestParticipantVisibilityOnTheBoardAndTheSolvesList(t *testing.T) {
 
 func TestParticipantVisibilityLastAnswerIsOnlyTheOwnTeams(t *testing.T) {
 	v := newVisibilityFixture(t)
-	ctx := context.Background()
+	ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(v.f.db.Queries), rights.FactorsOff, nil))
 	v.apply(t, visibilityCase{eventConfigModel.SolvesNames, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, false)
 	extras, err := v.uc.GetSubmitExtras(ctx, v.f.eventID, v.captainID, v.f.staticChallenge)
 	require.NoError(t, err)
@@ -186,7 +188,7 @@ func TestParticipantVisibilityLastAnswerIsOnlyTheOwnTeams(t *testing.T) {
 
 func TestParticipantVisibilityOnTheResults(t *testing.T) {
 	v := newVisibilityFixture(t)
-	ctx := context.Background()
+	ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(v.f.db.Queries), rights.FactorsOff, nil))
 	reader := event.ResultsAccess{UserID: &v.captainID, Block: v.readerBlock(t)}
 	ownerAccess := event.ResultsAccess{UserID: &v.f.ownerID}
 	screen := v.screenLinkAccess(t)
@@ -291,7 +293,7 @@ func ptr[T any](v T) *T { return &v }
 // and staff get every change whatever is set.
 func TestParticipantVisibilityOnTheChangeStream(t *testing.T) {
 	v := newVisibilityFixture(t)
-	ctx := context.Background()
+	ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(v.f.db.Queries), rights.FactorsOff, nil))
 	results := eventResultRepo.New(v.f.db.Queries)
 	advance := func() int64 {
 		payload, err := json.Marshal(map[string]any{"TeamID": v.f.redID, "EventChallengeID": v.f.staticChallenge, "SolvedAt": time.Now()})
@@ -341,7 +343,7 @@ func TestParticipantVisibilityOnTheChangeStream(t *testing.T) {
 // moderators' own results stay complete.
 func TestParticipantVisibilityOnThePreview(t *testing.T) {
 	v := newVisibilityFixture(t)
-	ctx := context.Background()
+	ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(v.f.db.Queries), rights.FactorsOff, nil))
 	for _, tc := range []struct {
 		name      string
 		c         visibilityCase
@@ -378,7 +380,7 @@ func TestParticipantVisibilityOnThePreview(t *testing.T) {
 
 func TestTeamDetailLevels(t *testing.T) {
 	v := newVisibilityFixture(t)
-	ctx := context.Background()
+	ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(v.f.db.Queries), rights.FactorsOff, nil))
 	for _, tc := range []struct {
 		detail                 eventConfigModel.TeamDetail
 		wantLast, wantAttempts bool
@@ -425,7 +427,7 @@ func TestTeamDetailLevels(t *testing.T) {
 // by the own-points setting.
 func TestOwnTeamResultsFollowTheSettings(t *testing.T) {
 	v := newVisibilityFixture(t)
-	ctx := context.Background()
+	ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(v.f.db.Queries), rights.FactorsOff, nil))
 	full := eventConfigModel.TeamDetailFull
 	for _, tc := range []struct {
 		name       string

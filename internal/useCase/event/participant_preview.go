@@ -6,13 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	"io"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
+	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
+
 	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/participantPreviewRepo"
@@ -309,7 +310,7 @@ func (u *EventUseCase) previewSelectionViews(ctx context.Context, event uuid.UUI
 	return out
 }
 func (u *EventUseCase) GetPreviewSettings(ctx context.Context, event, user uuid.UUID) (PreviewSettings, error) {
-	if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
+	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return PreviewSettings{}, err
 	}
 	config, err := participantPreviewRepo.New(u.repo).Configuration(ctx, event)
@@ -343,8 +344,11 @@ func (u *EventUseCase) GetPreviewSettings(ctx context.Context, event, user uuid.
 	return PreviewSettings{Inherit: config.Inherit, Selections: selected, EffectiveSelections: effective, DefaultSelections: u.previewSelectionViews(ctx, event, defaults.Selections), DynamicAllocated: allocated}, nil
 }
 func (u *EventUseCase) PutPreviewSettings(ctx context.Context, event, user uuid.UUID, in PreviewSettingsInput) (PreviewSettings, error) {
-	if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
-		return PreviewSettings{}, err
+	// The list is a setting of the event: walking through the preview does not let anybody change it.
+	for _, right := range []rights.Right{rights.EventPreview, rights.EventSettingsEdit} {
+		if err := u.RequireEventRight(ctx, event, user, right); err != nil {
+			return PreviewSettings{}, err
+		}
 	}
 	if err := u.RequireEventWritable(ctx, event); err != nil {
 		return PreviewSettings{}, err
@@ -413,11 +417,17 @@ type previewCandidate struct {
 	reason     string
 }
 
+// seesCatalog: the person may list every task of the catalog, not only those given to them.
+func (u *EventUseCase) seesCatalog(ctx context.Context, user uuid.UUID) bool {
+	ok, err := rights.Can(ctx, user, rights.ModuleList, rights.All())
+	return err == nil && ok
+}
+
 // listPreviewCatalogRows pages the catalog-scope tasks matching search; archived is "exclude" or "only".
 // Users without exercises.read only see tasks they may already read.
 func (u *EventUseCase) listPreviewCatalogRows(ctx context.Context, user uuid.UUID, search, archived string) ([]exerciseRepo.Listed, error) {
 	visibility := exerciseRepo.Visibility{Scope: "catalog"}
-	if !authz.PlatformKey(ctx, "event.preview.catalog", rbac.HasPermissionInContext(ctx, rbac.PermExercisesRead), authz.ExercisesAllRead) {
+	if !u.seesCatalog(ctx, user) {
 		visibility.ViewerID = uuid.NullUUID{UUID: user, Valid: true}
 	}
 	var out []exerciseRepo.Listed
@@ -442,7 +452,7 @@ func (u *EventUseCase) listPreviewCatalogRows(ctx context.Context, user uuid.UUI
 func (u *EventUseCase) ListPreviewCatalog(ctx context.Context, event, user uuid.UUID, search string) ([]PreviewCatalogItem, error) {
 	search = strings.TrimSpace(search)
 	if event != uuid.Nil {
-		if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
+		if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 			return nil, err
 		}
 	}
@@ -469,7 +479,7 @@ func (u *EventUseCase) ListPreviewCatalog(ctx context.Context, event, user uuid.
 		}
 	}
 	passes := []string{"exclude"}
-	if authz.PlatformKey(ctx, "event.preview.catalog", rbac.HasPermissionInContext(ctx, rbac.PermExercisesRead), authz.ExercisesAllRead) {
+	if u.seesCatalog(ctx, user) {
 		// Archived tasks are listed for platform staff only.
 		passes = append(passes, "only")
 	}
@@ -558,7 +568,7 @@ func (u *EventUseCase) previewCatalogItem(ctx context.Context, event uuid.UUID, 
 	return PreviewCatalogItem{}, PreviewReasonNoPreviewVariant, nil
 }
 func (u *EventUseCase) selectedPreview(ctx context.Context, event, user, selection uuid.UUID) (PreviewSelection, exerciseModel.Variant, error) {
-	if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
+	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return PreviewSelection{}, exerciseModel.Variant{}, err
 	}
 	items, _, err := u.previewSelections(ctx, event)
@@ -826,7 +836,7 @@ func (u *EventUseCase) UnlockPreviewHint(ctx context.Context, event, user, selec
 	return result, err
 }
 func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) (PreviewBoard, error) {
-	if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
+	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return PreviewBoard{}, err
 	}
 	settings, err := u.GetPreviewSettings(ctx, event, user)
@@ -969,7 +979,7 @@ func (u *EventUseCase) PreviewProxyLink(ctx context.Context, event, user, select
 }
 func (u *EventUseCase) EndPreviewRun(ctx context.Context, event, user, selection uuid.UUID) error {
 	// Selection authorization intentionally omitted: removing a selection must not prevent owned cleanup.
-	if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
+	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return err
 	}
 	txCtx, repo, tx, err := u.uow.UnitOfWork(ctx)
@@ -1048,7 +1058,7 @@ func (u *EventUseCase) StreamPreviewFile(ctx context.Context, event, user, selec
 
 // StreamPreviewModuleFile opens a file of the whole module of a selection of the preview.
 func (u *EventUseCase) StreamPreviewModuleFile(ctx context.Context, event, user, selection, fileID uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
-	if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
+	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return nil, mediaModel.File{}, err
 	}
 	items, _, err := u.previewSelections(ctx, event)
@@ -1073,7 +1083,7 @@ func (u *EventUseCase) StreamPreviewModuleFile(ctx context.Context, event, user,
 
 // StreamPreviewCover opens the cover of the big task of a selection of the preview, for a person who may preview.
 func (u *EventUseCase) StreamPreviewCover(ctx context.Context, event, user, selection uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
-	if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
+	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return nil, mediaModel.File{}, err
 	}
 	items, _, err := u.previewSelections(ctx, event)
@@ -1098,7 +1108,7 @@ func (u *EventUseCase) StreamPreviewCover(ctx context.Context, event, user, sele
 
 // EndPreviewRuns also cleans removed selections; the owner lock prevents racing starts.
 func (u *EventUseCase) EndPreviewRuns(ctx context.Context, event, user uuid.UUID) error {
-	if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
+	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return err
 	}
 	txCtx, repo, tx, err := u.uow.UnitOfWork(ctx)
@@ -1133,7 +1143,7 @@ func (u *EventUseCase) EndPreviewRuns(ctx context.Context, event, user uuid.UUID
 // StopOwnTestLab ends one of the caller's own test labs (a studio test lab or a preview lab) from the event site, so
 // a user at the test-lab cap can free a place deliberately; the preview runs of this event that used it are dropped.
 func (u *EventUseCase) StopOwnTestLab(ctx context.Context, event, user, deployID uuid.UUID) error {
-	if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
+	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return err
 	}
 	txCtx, repo, tx, err := u.uow.UnitOfWork(ctx)

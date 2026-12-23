@@ -10,7 +10,6 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 )
@@ -37,7 +36,7 @@ func mailUser(t *testing.T, db *testhelpers.TestDB, email string) uuid.UUID {
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
 	if _, err := db.Queries.CreateUser(context.Background(), postgres.CreateUserParams{
-		ID: id, Email: email, Role: string(rbac.RoleUser), Status: string(userModel.UserStatusActive),
+		ID: id, Email: email, Status: string(userModel.UserStatusActive),
 	}); err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}

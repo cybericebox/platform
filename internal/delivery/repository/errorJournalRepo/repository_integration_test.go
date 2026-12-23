@@ -22,6 +22,7 @@ var t0 = time.Date(2026, 10, 2, 12, 0, 0, 0, time.UTC)
 func newRepo(t *testing.T) (*errorJournalRepo.Repository, *testhelpers.TestDB) {
 	t.Helper()
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	return errorJournalRepo.New(db.Queries, db.Pool), db
 }
 

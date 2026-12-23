@@ -20,7 +20,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/assistantRunRepo"
 	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/useCase/assistant"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -654,7 +653,7 @@ func newRunRig(t *testing.T, mutate func(*assistant.Dependencies)) *runRig {
 	t.Helper()
 	runs, labs := newMemRuns(), newFakeLabs()
 	runs.labPresent = labs.isPresent
-	users := &memUsers{users: map[uuid.UUID]userModel.User{runActor.UserID: {ID: runActor.UserID, Role: rbac.RoleUser, Status: userModel.UserStatusActive}}}
+	users := &memUsers{users: map[uuid.UUID]userModel.User{runActor.UserID: {ID: runActor.UserID, Status: userModel.UserStatusActive}}}
 	r := newRig(t, func(d *assistant.Dependencies) {
 		d.Runs, d.Labs, d.Users = runs, labs, users
 		d.RunPoll, d.RunPause = 3*time.Millisecond, time.Millisecond

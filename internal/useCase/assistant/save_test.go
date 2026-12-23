@@ -31,7 +31,7 @@ var (
 	jobID   = uuid.FromStringOrNil("44444444-4444-4444-8444-444444444444")
 	fileID  = uuid.FromStringOrNil("55555555-5555-4555-8555-555555555555")
 	archive = []byte("PK-the-finished-task")
-	actor   = exerciseUseCase.Actor{UserID: userOne, Role: rbac.Role("")}
+	actor   = exerciseUseCase.Actor{UserID: userOne}
 )
 
 // timeline records the order of everything the save flow does, at the brain and at the importer.
@@ -404,7 +404,7 @@ func TestSaveFetchesImportsThenTellsTheBrainTheExerciseID(t *testing.T) {
 	if err != nil || !done {
 		t.Fatalf("done=%v err=%v", done, err)
 	}
-	if got := s.line.list(); len(got) != 3 || got[0] != "brain:archive" || got[1] != "import" || got[2] != "brain:save" {
+	if got := s.line.list(); len(got) != 4 || got[0] != "brain:archive" || got[1] != "authorize" || got[2] != "import" || got[3] != "brain:save" {
 		t.Fatalf("order: %v", got)
 	}
 	if id := bodyID(t, s.savedBodies()[0]); id != taskID.String() {
@@ -430,7 +430,7 @@ func TestSaveDoesNotTellTheBrainWhenTheImportFails(t *testing.T) {
 	if !errors.Is(err, exerciseModel.ErrExerciseForbidden.Err()) {
 		t.Fatalf("the import's own error must come back, got %v", err)
 	}
-	if got := s.line.list(); len(got) != 3 || got[1] != "import" || got[2] != "brain:save_failed" || len(s.savedBodies()) != 0 {
+	if got := s.line.list(); len(got) != 4 || got[2] != "import" || got[3] != "brain:save_failed" || len(s.savedBodies()) != 0 {
 		t.Fatalf("the brain is told of the failure, not of a task: %v", got)
 	}
 	if r, _ := s.saves.row("s1"); r.State != assistantModel.SaveFailed || r.ExerciseID != uuid.Nil {
@@ -504,7 +504,7 @@ func TestRepeatedSaveSkipsFetchAndImportAndTellsTheBrainTheStoredID(t *testing.T
 			t.Fatalf("done=%v err=%v", done, err)
 		}
 	}
-	if got := s.line.list(); len(got) != 4 || got[0] != "brain:archive" || got[1] != "import" || got[2] != "brain:save" || got[3] != "brain:save" {
+	if got := s.line.list(); len(got) != 5 || got[0] != "brain:archive" || got[1] != "authorize" || got[2] != "import" || got[3] != "brain:save" || got[4] != "brain:save" {
 		t.Fatalf("order: %v", got)
 	}
 	saved := s.savedBodies()

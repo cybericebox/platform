@@ -2,17 +2,17 @@ package useCase
 
 import (
 	"context"
-	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 	"time"
+
+	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/advisory"
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/repository"
-	"github.com/cybericebox/backend/internal/delivery/repository/accessGrantRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/assistantRunRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/assistantSaveRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/assistantStatsRepo"
@@ -46,6 +46,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/resourceCalendarRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/revealDeclineRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/signalOutboxRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/testDeployRepo"
@@ -82,15 +83,15 @@ import (
 	mediaUseCase "github.com/cybericebox/backend/internal/useCase/media"
 	bannerUseCase "github.com/cybericebox/backend/internal/useCase/notification/banner"
 	broadcastUseCase "github.com/cybericebox/backend/internal/useCase/notification/broadcast"
-	"github.com/cybericebox/backend/internal/useCase/notification/channels/email"
-	"github.com/cybericebox/backend/internal/useCase/notification/channels/inapp"
-	"github.com/cybericebox/backend/internal/useCase/notification/dispatcher"
-	"github.com/cybericebox/backend/internal/useCase/notification/inbox"
+	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
+	inAppUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/inapp"
+	dispatcherUseCase "github.com/cybericebox/backend/internal/useCase/notification/dispatcher"
+	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
 	pulseUseCase "github.com/cybericebox/backend/internal/useCase/notification/pulse"
-	"github.com/cybericebox/backend/internal/useCase/notification/settings"
+	settingsUseCase "github.com/cybericebox/backend/internal/useCase/notification/settings"
 	statsUseCase "github.com/cybericebox/backend/internal/useCase/notification/stats"
 	platformAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/platformAnalytics"
-	"github.com/cybericebox/backend/internal/useCase/platformSettings"
+	platformSettingsUseCase "github.com/cybericebox/backend/internal/useCase/platformSettings"
 	calendarUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
 	retentionUseCase "github.com/cybericebox/backend/internal/useCase/retention"
 	signalUseCase "github.com/cybericebox/backend/internal/useCase/signal"
@@ -194,8 +195,6 @@ type (
 		// Brain is the connection to cyber-brain (BRAIN_*); an empty endpoint switches the assistant off. It uses
 		// PlatformCipher to seal its client key.
 		Brain config.BrainConfig
-		// Authorizer is the key check of the access model (the evaluator); nil: one over the grants of Repo.
-		Authorizer authz.Authorizer
 	}
 )
 
@@ -282,11 +281,14 @@ func (t testDeployExpiry) ScheduleTestDeployRemovalCheck(ctx context.Context, ow
 	return t.enq.EnqueueUniqueAt(ctx, jobsModel.TestDeployRemovalCheckArgs{DeployID: deployID, OwnerID: ownerID, Attempt: attempt}, at)
 }
 
+// lateFactors answers who has a second factor once the auth use case is built.
+type lateFactors struct{ auth *authUseCase.AuthUseCase }
+
+func (f *lateFactors) HasSecondFactor(ctx context.Context, userID uuid.UUID) (bool, error) {
+	return f.auth.HasSecondFactor(ctx, userID)
+}
+
 func NewUseCase(deps Dependencies) *UseCase {
-	authorizer := deps.Authorizer
-	if authorizer == nil {
-		authorizer = authz.NewEvaluator(authz.NewCachedStore(accessGrantRepo.New(deps.Repo), 0), nil)
-	}
 	// Which node profiles an agent can run now: the fleet knows, a test double without it reports none.
 	profiles, _ := deps.LabAgent.(platformSettingsUseCase.IProfileAvailability)
 	// The platform settings come first: the retention periods, the archive limits and the test run leases saved in
@@ -316,6 +318,14 @@ func NewUseCase(deps Dependencies) *UseCase {
 		vpnUseCase.Dependencies{Repo: deps.Repo, Cipher: deps.VPNCipher},
 	)
 
+	// The checker of work outside a request (jobs); the second factors come from the auth use case built below.
+	factors := &lateFactors{}
+	var jobFactors rights.Factors = factors
+	if !deps.AuthConfig.Authz.SecondFactorRequired {
+		jobFactors = rights.FactorsOff
+	}
+	jobRights := rights.NewChecker(rightsRepo.New(deps.Repo), jobFactors, nil)
+
 	// The same issuer signs the test-deploy tokens; nil when no proxy key is set.
 	testSessions, _ := deps.LabSessions.(exerciseUseCase.ITestSessions)
 	exerciseUC := exerciseUseCase.NewExerciseUseCase(
@@ -336,6 +346,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 			// The per-task file store follows the media GC: a file past this window with no reference is gone soon.
 			FileGCGrace: deps.MediaConfig.GCGrace,
 			Settings:    platformSettingsUC,
+			Rights:      jobRights,
 		},
 	)
 	exerciseUC.SetVPNConfigAudit(eventActivityRepo.New(deps.Repo))
@@ -534,6 +545,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 
 	authUC := authUseCase.NewAuthUseCase(
 		authUseCase.Dependencies{
+			Accounts: rights.NewAccounts(jobRights, rightsRepo.New(deps.Repo)),
 			Repo:     deps.Repo,
 			Token:    deps.Token,
 			Password: deps.Password,
@@ -550,6 +562,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 		},
 	)
 	authUC.SetDeliveryQueue(deps.EnqueuerFactory.NewEnqueuer(), deps.PlatformCipher, postgres.NewUnitOfWorker[authUseCase.IRepository](deps.Repo.UoWFactory()))
+	factors.auth = authUC
 	authUC.SetInboxRequests(inboxRequests)
 	// The entry codes of events: their HMAC keys come from the session keyring; the organizer's side ends sessions here.
 	if ring, ringErr := secret.New(deps.AuthConfig.SessionEncryptionKey); ringErr == nil {
@@ -627,10 +640,10 @@ func NewUseCase(deps Dependencies) *UseCase {
 		OpponentBudget: assistantModel.RunBudget{Actions: deps.Brain.OpponentActions, Tokens: deps.Brain.OpponentTokens, Time: deps.Brain.OpponentSeconds},
 	})
 	// The staff page of an event; the claim of its invitations runs when a person signs in.
-	authzMode, _ := authz.ParseMode(deps.AuthConfig.Authz.Mode)
+
 	eventStaffUC := eventStaffUseCase.New(eventStaffUseCase.Dependencies{
-		Repo: deps.Repo.Queries, UoW: postgres.NewUnitOfWorker[eventStaffUseCase.Repository](deps.Repo.UoWFactory()), Authz: authorizer,
-		Old: oldStaffRoles{events: eventUC}, Mail: mailUC, Mode: authzMode, EventDomain: deps.AuthConfig.Hosts.EventDomain,
+		Repo: deps.Repo.Queries, UoW: postgres.NewUnitOfWorker[eventStaffUseCase.Repository](deps.Repo.UoWFactory()), Rights: jobRights,
+		Old: oldStaffRoles{events: eventUC}, Mail: mailUC, EventDomain: deps.AuthConfig.Hosts.EventDomain,
 	})
 	authUC.SetStaffInvitations(eventStaffUC)
 	// The head of a new event is appointed by the staff of the event, in the transaction of the creation.
@@ -703,7 +716,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 		assistantUC,
 		labActivityUC,
 		clientAddressUseCase.New(deps.Repo),
-		accessGroupUseCase.New(deps.Repo, postgres.NewUnitOfWorker[accessGroupUseCase.Repository](deps.Repo.UoWFactory()), authorizer, nil),
+		accessGroupUseCase.New(deps.Repo, postgres.NewUnitOfWorker[accessGroupUseCase.Repository](deps.Repo.UoWFactory()), jobRights, rightsRepo.New(deps.Repo), nil),
 		fairplayUseCase.NewScanner(deps.Repo, nil),
 		fairplayUseCase.NewFindings(deps.Repo),
 		eventStaffUC,

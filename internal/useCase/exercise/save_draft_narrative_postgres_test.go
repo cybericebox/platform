@@ -35,7 +35,7 @@ func narrativeFile(t *testing.T, db *testhelpers.TestDB, owner uuid.UUID, conten
 func narrativeUseCase(db *testhelpers.TestDB) *exercise.ExerciseUseCase {
 	media := newFakeMedia()
 	base := postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))
-	return exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: media, CatalogUoW: base})
+	return exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: media, CatalogUoW: base})
 }
 
 // referenced lists the files a version references (what keeps them from the media GC).

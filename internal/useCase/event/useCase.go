@@ -6,10 +6,12 @@ package event
 import (
 	"context"
 	"errors"
-	"github.com/cybericebox/backend/internal/authz"
-	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
 	"io"
 	"time"
+
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
+	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/autoRecreateRepo"
 
@@ -58,6 +60,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/delivery/repository/requestIdempotencyRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/revealDeclineRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/signalOutboxRepo"
@@ -90,6 +93,8 @@ import (
 // (each now including its list/count shapes), so the use case holds no postgres.*
 // types. The gomock Querier and the real Queries both satisfy it structurally.
 type IRepository interface {
+	// The grants of a person, for the checker that reads them inside a change (rightsRepo).
+	rightsRepo.Queries
 	eventCopyQueries
 	// The head of an event (head.go).
 	ListEventHeads(context.Context, []uuid.UUID) ([]postgres.ListEventHeadsRow, error)
@@ -178,16 +183,10 @@ func NewOutboxSignalPublisherFactory(now func() time.Time) SignalPublisherFactor
 	}
 }
 
-// RequireManageEvent authorizes the authenticated user for the explicit event
-// ID supplied by a management route. Origin and host never participate.
-func (u *EventUseCase) RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error {
-	return eventManagerUseCase.NewAccessUseCase(u.managers).RequireManage(ctx, eventID, userID)
-}
-
-// RequireManageEventFor is RequireManageEvent for a decision that needs a more specific key than the route: under
-// AUTHZ_MODE keys the key decides, whatever the route's own declaration admitted.
-func (u *EventUseCase) RequireManageEventFor(ctx context.Context, eventID, userID uuid.UUID, key authz.Key) error {
-	return eventManagerUseCase.NewAccessUseCase(u.managers).RequireManageFor(ctx, eventID, userID, key, false)
+// RequireEventRight refuses a person who does not hold the right at the event a management route names. Origin and
+// host never participate.
+func (u *EventUseCase) RequireEventRight(ctx context.Context, eventID, userID uuid.UUID, right rights.Right) error {
+	return eventManagerUseCase.Require(ctx, eventID, userID, right)
 }
 
 // RequireEventWritable refuses a write to an archived event: an archived event is read-only for its managers (reads,
@@ -206,13 +205,14 @@ func (u *EventUseCase) RequireEventWritable(ctx context.Context, eventID uuid.UU
 	return nil
 }
 
-// EventKeys lists the event keys the caller holds in one event (see eventManager.AccessUseCase.EventKeys).
+// EventKeys lists the event keys of the panel that the caller's rights stand for.
 func (u *EventUseCase) EventKeys(ctx context.Context, eventID uuid.UUID, claims rbac.Claims) ([]authz.Key, error) {
-	return eventManagerUseCase.NewAccessUseCase(u.managers).EventKeys(ctx, eventID, claims)
+	return eventManagerUseCase.EventKeys(ctx, eventID, claims.UserID)
 }
 
+// RequireReadEvent refuses a person who may not open the management of the event.
 func (u *EventUseCase) RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error {
-	return eventManagerUseCase.NewAccessUseCase(u.managers).RequireRead(ctx, eventID, userID)
+	return eventManagerUseCase.RequireRead(ctx, eventID, userID)
 }
 
 type EventUseCase struct {

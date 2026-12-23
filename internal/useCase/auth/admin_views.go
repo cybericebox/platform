@@ -14,6 +14,8 @@ import (
 type (
 	// UserInfo is the admin list / self-profile row view.
 	UserInfo struct {
+		// Permissions are those the sites show (see SelfAccess); only the own profile carries them.
+		Permissions    []rbac.Permission
 		ID             uuid.UUID
 		FirstName      string
 		LastName       string
@@ -21,9 +23,11 @@ type (
 		Email          string
 		EmailConfirmed bool
 		Role           rbac.Role
-		Status         userModel.UserStatus
-		LastSeen       time.Time
-		CreatedAt      time.Time
+		// Roles are the keys of the roles held on everything, their own and through groups; {user} when none.
+		Roles     []string
+		Status    userModel.UserStatus
+		LastSeen  time.Time
+		CreatedAt time.Time
 		// SignInMethods: email (a password) and the linked providers, as in UserDetail; filled in the offset list.
 		SignInMethods []string
 	}
@@ -35,6 +39,7 @@ type (
 		LastName       string
 		Email          string
 		Role           rbac.Role
+		Roles          []string
 		Status         userModel.UserStatus
 		EmailConfirmed bool
 		Picture        string

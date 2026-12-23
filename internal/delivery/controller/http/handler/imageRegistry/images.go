@@ -29,7 +29,7 @@ type (
 
 func (h *Handler) initEventImages(router *gin.RouterGroup) {
 	images := router.Group("events/:id/manage/images", h.prot.RequirePermission(rbac.PermSelf))
-	images.GET("availability", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRegistryImagesRead), nil), h.requireRead, h.eventImagesAvailability)
+	images.GET("availability", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRegistryImagesRead), nil), h.eventImagesAvailability)
 }
 
 // eventImagesAvailability godoc

@@ -173,12 +173,21 @@ func (u *AuthUseCase) CompleteRegistration(
 		}
 	}
 
+	// The configured address is given full access only while nobody holds it.
+	held := false
+	if u.cfg.SuperAdminEmail != "" {
+		if held, err = u.fullAccessHeld(ctx); err != nil {
+			return "", "", err
+		}
+	}
+
 	// Setup speaks the anti-enumeration ErrInvalidToken (never reveal a user
 	// existed behind the token) for both a read miss and a lost-race re-read miss;
 	// a row still present on the re-read yields ErrUserModified from the helper.
 	// mutateUserReturning owns the optimistic lock (snapshot BEFORE the mutation),
-	// so the CompleteSetup/ChangeRole touches can't leak into the guard.
+	// so the touches of CompleteSetup can't leak into the guard.
 	tokenUserGone := authModel.ErrInvalidToken.WithError(errors.New("complete-registration: user behind setup token no longer exists")).Err()
+	promote := false
 	user, err := u.mutateUserReturning(ctx, userID, tokenUserGone, func(user *userModel.User) error {
 		// The address was proven before this set-up (the provider verified it, an admin invited it) or the link itself proves it
 		// (it went to the mailbox); read before CompleteSetup, which confirms the address for any link.
@@ -192,13 +201,19 @@ func (u *AuthUseCase) CompleteRegistration(
 		}
 		// The designated super admin role goes only with a proven address, whatever kind of link finished the set-up: a link that
 		// somebody else handed over proves nothing about the mailbox, and a role must never follow the address alone.
-		if addressProven && u.isDesignatedSuperAdmin(user.Email) {
-			return user.ChangeRole(rbac.RoleSuperAdmin, time.Now())
+		if addressProven && !held && u.isDesignatedSuperAdmin(user.Email) {
+			promote = true
 		}
 		return nil
 	})
 	if err != nil {
 		return "", "", err
+	}
+
+	if promote {
+		if err = u.users.SetPlatformRole(ctx, user.ID, rbac.RoleSuperAdmin); err != nil {
+			return "", "", model.ErrPlatform.WithError(err).WithMessage("Failed to give full access to the designated account").Err()
+		}
 	}
 
 	// The link is spent: a second use (or a stolen copy) finds nothing.

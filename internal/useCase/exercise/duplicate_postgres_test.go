@@ -10,7 +10,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -20,9 +19,9 @@ func TestDuplicateExerciseMakesAClosedDraft(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
 	user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "duplicate@test.test", importJobT0)
-	user.Role = rbac.RoleSuperAdmin
 	_, err := userRepo.New(db.Queries).Create(ctx, user)
 	require.NoError(t, err)
+	testhelpers.GiveRole(t, db, user.ID, "super_admin")
 	repo := exerciseRepo.New(db.Queries)
 	source, err := exerciseModel.NewExercise("Incident day", "card text", []string{"web"}, user.ID, importJobT0)
 	require.NoError(t, err)
@@ -34,8 +33,8 @@ func TestDuplicateExerciseMakesAClosedDraft(t *testing.T) {
 	_, err = repo.ForceUpsertDraft(ctx, source.ID, uuid.Must(uuid.NewV7()), exerciseModel.ExerciseVersion{AdminNote: "note", Variants: []exerciseModel.Variant{secret}}, importJobT0, uuid.NullUUID{})
 	require.NoError(t, err)
 
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: newFakeMedia()})
-	actor := exercise.Actor{UserID: user.ID, Role: user.Role}
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: newFakeMedia()})
+	actor := exercise.Actor{UserID: user.ID}
 	for i, want := range []string{"Incident day (copy)", "Incident day (copy) 2"} {
 		view, err := uc.DuplicateExercise(ctx, actor, source.ID, "Incident day (copy)")
 		require.NoError(t, err)
@@ -50,6 +49,7 @@ func TestDuplicateExerciseMakesAClosedDraft(t *testing.T) {
 		require.Equal(t, "kept", draft.Variants[0].Topology.Devices[0].Bootstrap.Env[0].Value, "the one who may write the original keeps its secrets")
 	}
 
-	_, err = uc.DuplicateExercise(ctx, exercise.Actor{UserID: user.ID, Role: rbac.RoleAdminViewer}, source.ID, "x copy")
+	reader := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: onlyViews(), Repo: db.Queries, Media: newFakeMedia()})
+	_, err = reader.DuplicateExercise(ctx, actor, source.ID, "x copy")
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseForbidden.Err(), "reading is not enough to create")
 }

@@ -43,9 +43,6 @@ func TestOverviewExportCSV(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
-	if len(uc.levels) != 1 || uc.levels[0] != eventAnalyticsUseCase.LevelExport {
-		t.Fatalf("access levels checked: %v", uc.levels)
-	}
 	if uc.from == nil || !uc.from.Equal(start) {
 		t.Fatalf("period from = %v", uc.from)
 	}

@@ -87,7 +87,7 @@ func (h *Handler) deployDossier(ctx *gin.Context) {
 	}
 	// The dossier carries operator credentials.
 	ctx.Header("Cache-Control", "private, no-store")
-	view, err := h.useCase.TestDeployDossier(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, deployID)
+	view, err := h.useCase.TestDeployDossier(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, deployID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

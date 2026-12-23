@@ -1,5 +1,5 @@
 // Package accessGroup serves the admin API of the access groups (access-control spec A.3.14, N9 to N14, and the grants of
-// a group). No UI uses it yet.
+// a group). Grants are given and taken away through /access/grants.
 package accessGroup
 
 import (
@@ -25,8 +25,6 @@ type IUseCase interface {
 	AddMember(ctx context.Context, groupID, userID uuid.UUID) error
 	RemoveMember(ctx context.Context, groupID, userID uuid.UUID) error
 	ListGroupGrants(ctx context.Context, groupID uuid.UUID) ([]accessGroupUseCase.Grant, error)
-	GrantToGroup(ctx context.Context, groupID uuid.UUID, in accessGroupUseCase.GrantInput) (uuid.UUID, error)
-	RevokeFromGroup(ctx context.Context, groupID, grantID uuid.UUID) error
 }
 
 type IProtection interface {
@@ -44,8 +42,7 @@ func New(useCase IUseCase, prot IProtection) *Handler { return &Handler{useCase,
 
 // Init mounts the routes. Reading needs one of the platform keys that pick a group to grant (A.3.14 N9; the fourth key
 // of the row, event.staff.update at any event, has no scope source yet, so event staff do not reach the list); every change needs
-// access.groups.manage, a step-up (§6.6) and, for the grants, the grant keys of the scope, which the use case checks
-// against the body. The legacy gate of a change is the super admin: no other role held a right over groups.
+// access.groups.manage, a step-up (§6.6) and, for the members, the rights the group holds, which the use case checks. The legacy gate of a change is the super admin: no other role held a right over groups.
 func (h *Handler) Init(r *gin.RouterGroup) {
 	pick := authz.AnyOf(authz.SourcePlatform, authz.AccessGroupsManage, authz.AccessGrantsCreate, authz.EventsStaffUpdate)
 	read := h.prot.Route(pick, h.prot.RequirePermission(rbac.PermUsersRoleWrite))
@@ -61,8 +58,6 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	groups.PUT(":id/members/:userID", manage, stepUp, h.addMember)
 	groups.DELETE(":id/members/:userID", manage, stepUp, h.removeMember)
 	groups.GET(":id/grants", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.AccessGroupsManage, authz.AccessGrantsRead), h.prot.RequirePermission(rbac.PermUsersRoleWrite)), h.listGrants)
-	groups.POST(":id/grants", manage, stepUp, h.grant)
-	groups.DELETE(":id/grants/:grantID", manage, stepUp, h.revoke)
 }
 
 type groupItem struct {
@@ -100,19 +95,15 @@ type grantItem struct {
 	GrantedAt time.Time  `json:"GrantedAt"`
 	ExpiresAt *time.Time `json:"ExpiresAt"`
 	Reason    string     `json:"Reason"`
+	// Scope "module" names ModuleID; ObjectName is the name of the event or the module.
+	ModuleID   *uuid.UUID `json:"ModuleID"`
+	RoleName   string     `json:"RoleName"`
+	ObjectName string     `json:"ObjectName"`
 }
 
 type groupRequest struct {
 	Name        string `json:"Name" binding:"required"`
 	Description string `json:"Description"`
-}
-
-type grantRequest struct {
-	Role      string     `json:"Role" binding:"required"`
-	Scope     string     `json:"Scope" binding:"required,oneof=platform event"`
-	EventID   *uuid.UUID `json:"EventID"`
-	ExpiresAt *time.Time `json:"ExpiresAt"`
-	Reason    string     `json:"Reason"`
 }
 
 func toGroupItem(g accessGroupUseCase.Group) groupItem {
@@ -315,63 +306,8 @@ func (h *Handler) listGrants(c *gin.Context) {
 	}
 	out := make([]grantItem, len(grants))
 	for i, g := range grants {
-		out[i] = grantItem{g.ID, string(g.Scope), g.EventID, string(g.Role), g.GrantedBy, g.GrantedAt, g.ExpiresAt, g.Reason}
+		out[i] = grantItem{ID: g.ID, Scope: g.Scope, EventID: g.EventID, ModuleID: g.ModuleID, Role: g.Role, RoleName: g.RoleName,
+			ObjectName: g.ObjectName, GrantedBy: g.GrantedBy, GrantedAt: g.GrantedAt, ExpiresAt: g.ExpiresAt, Reason: g.Reason}
 	}
 	response.AbortWithData(c, out)
-}
-
-// grant godoc
-// @Summary  Give a built-in role to a group at the platform or at one event (delegation rule; never event_owner)
-// @Tags     access
-// @Accept   json
-// @Produce  json
-// @Param    id    path  string        true  "group"
-// @Param    body  body  grantRequest  true  "the grant"
-// @Success  200  {object}  response.Response
-// @Failure  403  {object}  response.Response
-// @Failure  409  {object}  response.Response
-// @Router   /access/groups/{id}/grants [post]
-func (h *Handler) grant(c *gin.Context) {
-	id, ok := param(c, "id")
-	if !ok {
-		return
-	}
-	var req grantRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.AbortWithBadRequest(c, err)
-		return
-	}
-	in := accessGroupUseCase.GrantInput{Role: authz.RoleName(req.Role), Scope: authz.ScopeType(req.Scope), ExpiresAt: req.ExpiresAt, Reason: req.Reason}
-	if req.EventID != nil {
-		in.EventID = *req.EventID
-	}
-	if _, err := h.useCase.GrantToGroup(c.Request.Context(), id, in); err != nil {
-		response.AbortWithError(c, err)
-		return
-	}
-	response.AbortWithSuccess(c)
-}
-
-// revoke godoc
-// @Summary  Take a grant away from a group
-// @Tags     access
-// @Param    id       path  string  true  "group"
-// @Param    grantID  path  string  true  "grant"
-// @Success  200  {object}  response.Response
-// @Failure  404  {object}  response.Response
-// @Router   /access/groups/{id}/grants/{grantID} [delete]
-func (h *Handler) revoke(c *gin.Context) {
-	id, ok := param(c, "id")
-	if !ok {
-		return
-	}
-	grantID, ok := param(c, "grantID")
-	if !ok {
-		return
-	}
-	if err := h.useCase.RevokeFromGroup(c.Request.Context(), id, grantID); err != nil {
-		response.AbortWithError(c, err)
-		return
-	}
-	response.AbortWithSuccess(c)
 }

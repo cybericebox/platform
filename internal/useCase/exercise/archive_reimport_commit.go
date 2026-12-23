@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
-	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
 	"slices"
 	"time"
+
+	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
+	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -15,7 +16,6 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/gofrs/uuid"
 )
@@ -99,7 +99,7 @@ func (u *ExerciseUseCase) currentImportActor(ctx context.Context, q interface {
 	if row.Status == string(userModel.UserStatusBlocked) || row.Status == string(userModel.UserStatusDeleted) {
 		return Actor{}, exerciseModel.ErrExerciseForbidden.Err()
 	}
-	return Actor{UserID: id, Role: rbac.Role(row.Role)}, nil
+	return Actor{UserID: id}, nil
 }
 
 // confirmImportTargets performs no writes and is repeated under sorted parent

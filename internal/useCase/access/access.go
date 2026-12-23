@@ -36,6 +36,9 @@ const (
 type Repository interface {
 	rightsRepo.Queries
 	ListAccessRoles(context.Context, uuid.NullUUID) ([]postgres.ListAccessRolesRow, error)
+	CountAccessRoleHolders(context.Context, postgres.CountAccessRoleHoldersParams) ([]postgres.CountAccessRoleHoldersRow, error)
+	InsertAccessRoleLog(context.Context, postgres.InsertAccessRoleLogParams) error
+	CountOpenRoleInvitations(context.Context, string) (int64, error)
 	GetAccessRole(context.Context, string) (postgres.GetAccessRoleRow, error)
 	InsertAccessRole(context.Context, postgres.InsertAccessRoleParams) error
 	UpdateAccessRole(context.Context, postgres.UpdateAccessRoleParams) error
@@ -46,6 +49,9 @@ type Repository interface {
 	AccessPersonHoldsRole(context.Context, postgres.AccessPersonHoldsRoleParams) (bool, error)
 	ListAccessGrantsOn(context.Context, postgres.ListAccessGrantsOnParams) ([]postgres.ListAccessGrantsOnRow, error)
 	ListOwnAccessGrants(context.Context, uuid.UUID) ([]postgres.ListOwnAccessGrantsRow, error)
+	ListAccessObjectNames(context.Context, postgres.ListAccessObjectNamesParams) ([]postgres.ListAccessObjectNamesRow, error)
+	ListPersonAccessGrants(context.Context, uuid.UUID) ([]postgres.ListPersonAccessGrantsRow, error)
+	ListAccessJournal(context.Context, postgres.ListAccessJournalParams) ([]postgres.ListAccessJournalRow, error)
 	UpsertPlatformGrant(context.Context, postgres.UpsertPlatformGrantParams) (uuid.UUID, error)
 	UpsertEventGrant(context.Context, postgres.UpsertEventGrantParams) (uuid.UUID, error)
 	UpsertModuleGrant(context.Context, postgres.UpsertModuleGrantParams) (uuid.UUID, error)
@@ -54,9 +60,8 @@ type Repository interface {
 	DeleteModuleGrant(context.Context, uuid.UUID) error
 	AccessModuleExists(context.Context, uuid.UUID) (bool, error)
 	AccessEventExists(context.Context, uuid.UUID) (bool, error)
-	AccessUserRole(context.Context, uuid.UUID) (string, error)
-	AccessUserStoredRole(context.Context, uuid.UUID) (string, error)
-	GetEventManager(context.Context, postgres.GetEventManagerParams) (postgres.EventManager, error)
+	AccessActiveUser(context.Context, uuid.UUID) (uuid.UUID, error)
+	AccessUserByEmail(context.Context, string) (postgres.AccessUserByEmailRow, error)
 	LockAccessGroup(context.Context, uuid.UUID) (postgres.LockAccessGroupRow, error)
 	ListAccessGroupMembers(context.Context, uuid.UUID) ([]postgres.ListAccessGroupMembersRow, error)
 	FindPlatformGrantEnd(context.Context, postgres.FindPlatformGrantEndParams) (pgtype.Timestamptz, error)
@@ -204,6 +209,8 @@ type Role struct {
 	Builtin     bool
 	System      bool
 	Rights      []rights.Right
+	// HoldersPeople and HoldersGroups are filled by the lists and the change of a role.
+	HoldersPeople, HoldersGroups int64
 }
 
 // held is the set the role gives; the role of full access gives every right.
@@ -274,7 +281,60 @@ func (u *Roles) ListAccessRoles(ctx context.Context, eventID uuid.UUID) ([]Role,
 		}
 		out = append(out, roleOf(row.Key, row.Name, row.Description, row.Kind, row.EventID, row.Builtin, row.System, row.Rights))
 	}
+	return out, u.withHolders(ctx, u.repo, Object{EventID: eventID}, out)
+}
+
+// ListModuleRoles lists the roles that can be given on a module, for whoever gives access to it.
+func (u *Roles) ListModuleRoles(ctx context.Context, moduleID uuid.UUID) ([]Role, error) {
+	actor, err := actorID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	on, err := u.target(ctx, u.repo, Object{ModuleID: moduleID})
+	if err != nil {
+		return nil, err
+	}
+	if err = u.require(ctx, u.repo, actor, rights.ModuleAccessGrant, on); err != nil {
+		return nil, err
+	}
+	rows, err := u.repo.ListAccessRoles(ctx, uuid.NullUUID{})
+	if err != nil {
+		return nil, platformErr(err, "Failed to list the roles")
+	}
+	var out []Role
+	for _, row := range rows {
+		if rights.Kind(row.Kind) != rights.KindModule || row.Key == rights.RoleModuleOwner {
+			continue
+		}
+		out = append(out, roleOf(row.Key, row.Name, row.Description, row.Kind, row.EventID, row.Builtin, row.System, row.Rights))
+	}
+	return out, u.withHolders(ctx, u.repo, Object{ModuleID: moduleID}, out)
+}
+
+// holders counts who holds each role on the object (anywhere for the platform); with live, grants that ran out are
+// not counted.
+func (u *Roles) holders(ctx context.Context, repo Repository, o Object, live bool) (map[string]postgres.CountAccessRoleHoldersRow, error) {
+	rows, err := repo.CountAccessRoleHolders(ctx, postgres.CountAccessRoleHoldersParams{EventID: nullable(o.EventID), ModuleID: nullable(o.ModuleID), Live: live})
+	if err != nil {
+		return nil, platformErr(err, "Failed to count who holds the roles")
+	}
+	out := make(map[string]postgres.CountAccessRoleHoldersRow, len(rows))
+	for _, row := range rows {
+		out[row.RoleKey] = row
+	}
 	return out, nil
+}
+
+func (u *Roles) withHolders(ctx context.Context, repo Repository, o Object, roles []Role) error {
+	counts, err := u.holders(ctx, repo, o, true)
+	if err != nil {
+		return err
+	}
+	for i := range roles {
+		c := counts[roles[i].Key]
+		roles[i].HoldersPeople, roles[i].HoldersGroups = c.People, c.Groups
+	}
+	return nil
 }
 
 // RoleInput is a role to compose or change. The kind of a role never changes.
@@ -323,10 +383,12 @@ func (u *Roles) requireComposer(ctx context.Context, repo Repository, actor uuid
 	return on, u.require(ctx, repo, actor, right, on)
 }
 
-func (u *Roles) logRole(ctx context.Context, repo Repository, actor uuid.UUID, action string, eventID uuid.UUID, key string) error {
+// logRole writes a change of a role with the name it has and the rights it gained and lost, so a role is not widened
+// unnoticed.
+func (u *Roles) logRole(ctx context.Context, repo Repository, actor uuid.UUID, action string, eventID uuid.UUID, key, name string, added, removed []rights.Right) error {
 	scope := Object{EventID: eventID}.scopeType()
-	if err := repo.InsertAccessLog(ctx, postgres.InsertAccessLogParams{ActorID: actor, Action: action, ScopeType: scope,
-		EventID: nullable(eventID), SubjectType: "user", RoleKey: key}); err != nil {
+	if err := repo.InsertAccessRoleLog(ctx, postgres.InsertAccessRoleLogParams{ActorID: actor, Action: action, ScopeType: scope,
+		EventID: nullable(eventID), RoleKey: key, RoleName: name, AddedRights: names(added), RemovedRights: names(removed)}); err != nil {
 		return platformErr(err, "Failed to journal the change")
 	}
 	return nil
@@ -380,7 +442,7 @@ func (u *Roles) CreateAccessRole(ctx context.Context, eventID uuid.UUID, in Role
 	if err = repo.AddAccessRoleRights(txCtx, postgres.AddAccessRoleRightsParams{RoleKey: key, RightKeys: names(set.List())}); err != nil {
 		return Role{}, platformErr(err, "Failed to store the rights of the role")
 	}
-	if err = u.logRole(txCtx, repo, actor, "role.create", eventID, key); err != nil {
+	if err = u.logRole(txCtx, repo, actor, "role.create", eventID, key, in.Name, set.List(), nil); err != nil {
 		return Role{}, err
 	}
 	out, err := u.loadRole(txCtx, repo, key)
@@ -461,27 +523,32 @@ func (u *Roles) UpdateAccessRole(ctx context.Context, eventID uuid.UUID, key str
 		return Role{}, platformErr(err, "Failed to update the role")
 	}
 	old := role.held()
-	if gone := next.Missing(old); len(gone) > 0 {
+	gone, added := next.Missing(old), old.Missing(next)
+	if len(gone) > 0 {
 		if err = repo.RemoveAccessRoleRights(txCtx, postgres.RemoveAccessRoleRightsParams{RoleKey: key, RightKeys: names(gone)}); err != nil {
 			return Role{}, platformErr(err, "Failed to take rights out of the role")
 		}
 	}
-	if added := old.Missing(next); len(added) > 0 {
+	if len(added) > 0 {
 		if err = repo.AddAccessRoleRights(txCtx, postgres.AddAccessRoleRightsParams{RoleKey: key, RightKeys: names(added)}); err != nil {
 			return Role{}, platformErr(err, "Failed to add rights to the role")
 		}
 	}
-	if err = u.logRole(txCtx, repo, actor, "role.update", eventID, key); err != nil {
+	if err = u.logRole(txCtx, repo, actor, "role.update", eventID, key, in.Name, added, gone); err != nil {
 		return Role{}, err
 	}
 	out, err := u.loadRole(txCtx, repo, key)
 	if err != nil {
 		return Role{}, err
 	}
+	counted := []Role{out}
+	if err = u.withHolders(txCtx, repo, Object{EventID: eventID}, counted); err != nil {
+		return Role{}, err
+	}
 	if err = unit.Save(); err != nil {
 		return Role{}, platformErr(err, "Failed to save the role")
 	}
-	return out, nil
+	return counted[0], nil
 }
 
 // DeleteAccessRole removes a role nobody holds.
@@ -507,12 +574,23 @@ func (u *Roles) DeleteAccessRole(ctx context.Context, eventID uuid.UUID, key str
 		return platformErr(err, "Failed to check who holds the role")
 	}
 	if granted {
-		return accessRoleModel.ErrRoleInUse.Err()
+		// Who holds it, run-out grants and invitations included: all of them keep the role.
+		counts, countErr := u.holders(txCtx, repo, Object{}, false)
+		if countErr != nil {
+			return countErr
+		}
+		invited, countErr := repo.CountOpenRoleInvitations(txCtx, key)
+		if countErr != nil {
+			return platformErr(countErr, "Failed to count the invitations of the role")
+		}
+		held := counts[key]
+		return accessRoleModel.ErrRoleInUse.WithPublicContext("people", held.People).WithPublicContext("groups", held.Groups).
+			WithPublicContext("objects", held.Objects).WithPublicContext("invitations", invited).Err()
 	}
 	if err = repo.DeleteAccessRole(txCtx, key); err != nil {
 		return platformErr(err, "Failed to delete the role")
 	}
-	if err = u.logRole(txCtx, repo, actor, "role.delete", eventID, key); err != nil {
+	if err = u.logRole(txCtx, repo, actor, "role.delete", eventID, key, role.Name, nil, role.Rights); err != nil {
 		return err
 	}
 	if err = unit.Save(); err != nil {

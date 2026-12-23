@@ -8,7 +8,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
@@ -19,10 +19,9 @@ type readinessHTTPUC struct {
 	mayReadTasks bool
 }
 
-func (u *readinessHTTPUC) RequireManageEvent(context.Context, uuid.UUID, uuid.UUID) error { return nil }
-func (u *readinessHTTPUC) RequireReadEvent(context.Context, uuid.UUID, uuid.UUID) error   { return nil }
-func (u *readinessHTTPUC) RequireManageEventFor(_ context.Context, _, _ uuid.UUID, key authz.Key) error {
-	if key == authz.EventTasksRead && !u.mayReadTasks {
+func (u *readinessHTTPUC) RequireReadEvent(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+func (u *readinessHTTPUC) RequireEventRight(_ context.Context, _, _ uuid.UUID, right rights.Right) error {
+	if right == rights.EventTasksView && !u.mayReadTasks {
 		return eventManagerModel.ErrEventManagementForbidden.Err()
 	}
 	return nil

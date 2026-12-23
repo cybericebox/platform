@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -107,6 +108,8 @@ type IAvatarStorage interface {
 }
 
 type AuthUseCase struct {
+	accounts AccountRule
+	holders  holderReader
 	sessions *sessionRepo.Repository
 	// entryCodes and entryKeys are the sign-in by the entry code of an event.
 	entryCodes *eventSignInRepo.Repository
@@ -117,8 +120,6 @@ type AuthUseCase struct {
 	factors    *secondFactorRepo.Repository
 	// factorCipher seals the authenticator secrets at rest; nil when PLATFORM_SECRETS_KEY is unset.
 	factorCipher *secret.Cipher
-	// factorKeys says who holds a second-factor key (stub until the key catalogue and grants land).
-	factorKeys ISecondFactorKeys
 	// factorJournal records the second-factor events (the log until the grant journal lands).
 	factorJournal IFactorJournal
 	// factorUnit gives the factor changes their transaction (nil: none, isolated tests).
@@ -225,6 +226,8 @@ type Dependencies struct {
 	AttemptLog func(func())
 	// SetupTokens is shared with the event invitations; nil builds one from Repo and Token.
 	SetupTokens *SetupTokenStore
+	// Accounts is the rule of what may be done to the account of somebody else; nil refuses all of it.
+	Accounts AccountRule
 }
 
 // isOAuthConfigured returns true only when deps.OAuth is a non-nil interface
@@ -248,6 +251,8 @@ func NewAuthUseCase(deps Dependencies) *AuthUseCase {
 		setupTokens = NewSetupTokenStore(deps.Repo, deps.Token)
 	}
 	uc := &AuthUseCase{
+		accounts:          deps.Accounts,
+		holders:           deps.Repo,
 		setupTokens:       setupTokens,
 		sessions:          sessionRepo.New(deps.Repo),
 		entryCodes:        eventSignInRepo.New(deps.Repo),
@@ -255,7 +260,6 @@ func NewAuthUseCase(deps Dependencies) *AuthUseCase {
 		codes:             temporalCodeRepo.New(deps.Repo),
 		passkeys:          passkeyRepo.New(deps.Repo),
 		factors:           secondFactorRepo.New(deps.Repo),
-		factorKeys:        noSecondFactorKeys{},
 		factorJournal:     logFactorJournal{},
 		exports:           userExportRepo.New(deps.Repo),
 		tablePrefs:        tablePrefsRepo.New(deps.Repo),
@@ -377,6 +381,34 @@ func (u *AuthUseCase) keepingFullAccess(ctx context.Context, change func(ctx con
 	return nil
 }
 
+// mayGiveAccountRole refuses an actor who may not make role the one role of the account: they give it and take away every
+// role this removes. The grant tables say what is removed, not the role column of the account.
+func (u *AuthUseCase) mayGiveAccountRole(ctx context.Context, users *userRepo.Repository, actorID, userID uuid.UUID, role rbac.Role) error {
+	held, err := users.DirectRoles(ctx, userID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the roles of the user").Err()
+	}
+	changed := []rbac.Role{}
+	for _, key := range held {
+		if key != string(role) {
+			changed = append(changed, rbac.Role(key))
+		}
+	}
+	if !slices.Contains(held, string(role)) {
+		changed = append(changed, role)
+	}
+	return u.requireMayGive(ctx, actorID, changed...)
+}
+
+// setAccountRole writes the role in the transaction of users. It is safe to repeat: only real changes are written and
+// journaled.
+func setAccountRole(ctx context.Context, users *userRepo.Repository, userID uuid.UUID, role rbac.Role) error {
+	if err := users.SetPlatformRole(ctx, userID, role); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to set the role of the user").Err()
+	}
+	return nil
+}
+
 // deleteUserCascade is the single removal path shared by self-service
 // DeleteAccount and admin DeleteUser: soft-delete the aggregate (PII scrub),
 // then cut sessions and provider links so the freed email and identities can
@@ -394,10 +426,8 @@ func (u *AuthUseCase) deleteUserCascade(ctx context.Context, userID uuid.UUID, a
 					return err
 				}
 			}
-			if user.Role == rbac.RoleSuperAdmin {
-				if err := u.guardLastSuperAdmin(ctx, user); err != nil {
-					return err
-				}
+			if err := u.guardLastSuperAdmin(ctx, users, user); err != nil {
+				return err
 			}
 			return user.SoftDelete(time.Now())
 		}); err != nil || repo == nil {

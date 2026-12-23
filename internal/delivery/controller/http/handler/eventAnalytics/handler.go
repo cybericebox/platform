@@ -30,7 +30,6 @@ type (
 	}
 
 	IUseCase interface {
-		RequireEventAnalytics(ctx context.Context, eventID uuid.UUID, viewer rbac.Claims, level eventAnalyticsUseCase.Level) error
 		EventAnalyticsAccess(ctx context.Context, eventID uuid.UUID, viewer rbac.Claims) (eventAnalyticsModel.Access, error)
 		TasksUseCase
 		StandsUseCase
@@ -51,9 +50,9 @@ func NewEventAnalyticsAPIHandler(useCase IUseCase, prot IProtection) *Handler {
 func (h *Handler) Init(router *gin.RouterGroup) {
 	analytics := router.Group("events/:id/manage/analytics", h.prot.RequirePermission(rbac.PermSelf))
 	{
-		analytics.GET("access", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead, authz.EventStatsSensitiveRead), nil), h.requireSections, h.access)
-		analytics.GET("overview", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.requireSections, h.overview)
-		analytics.GET("overview/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventStatsPeopleRead), nil), h.requireExport, h.exportOverview)
+		analytics.GET("access", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead, authz.EventStatsSensitiveRead), nil), h.access)
+		analytics.GET("overview", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.overview)
+		analytics.GET("overview/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventStatsPeopleRead), nil), h.exportOverview)
 		h.initTasks(router)
 		h.initStands(router)
 		h.initLabTelemetry(router)
@@ -62,40 +61,6 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		h.initReport(router)
 		h.initParticipants(router)
 		h.initProgress(router)
-	}
-}
-
-// requireSections admits the event staff who may see the analytics sections
-// (§7: owner, every moderator, platform staff).
-func (h *Handler) requireSections(ctx *gin.Context) {
-	h.require(ctx, eventAnalyticsUseCase.LevelSections)
-}
-
-// requireExport admits only the staff who may take the data out of the system:
-// every CSV export and the report download. A read-only moderator (observer)
-// reads the sections on the screen and exports nothing.
-func (h *Handler) requireExport(ctx *gin.Context) {
-	h.require(ctx, eventAnalyticsUseCase.LevelExport)
-}
-
-// requireSensitive admits only the viewers of wrong answers and integrity
-// signals (§7: owner, write moderators, platform admins).
-func (h *Handler) requireSensitive(ctx *gin.Context) {
-	h.require(ctx, eventAnalyticsUseCase.LevelSensitive)
-}
-
-func (h *Handler) require(ctx *gin.Context, level eventAnalyticsUseCase.Level) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	if err := h.useCase.RequireEventAnalytics(ctx, eventID, claims, level); err != nil {
-		response.AbortWithError(ctx, err)
 	}
 }
 

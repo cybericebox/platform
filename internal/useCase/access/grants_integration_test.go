@@ -79,10 +79,13 @@ func TestAnEarlierEndNeedsTheRightToTake(t *testing.T) {
 			accessRoleModel.ErrRoleSetElsewhere.Err())
 	}
 	root := f.holder("root@test.test", rights.RoleFullAccess)
-	for _, role := range []string{rights.RoleFullAccess, rights.RoleAdministrator, rights.RoleObserver} {
-		is(t, errOf(f.uc.GrantAccessRole(as(root), access.Object{}, access.GrantInput{SubjectType: "user", SubjectID: person, Role: role, ExpiresAt: at(0)})),
-			accessRoleModel.ErrRoleSetElsewhere.Err())
+	// The roles on everything are given here like any other, and the account shows them.
+	for _, role := range []string{rights.RoleObserver, rights.RoleAdministrator} {
+		require.NoError(t, errOf(f.uc.GrantAccessRole(as(root), access.Object{}, access.GrantInput{SubjectType: "user", SubjectID: person, Role: role, ExpiresAt: at(96)})), role)
 	}
+	var shown string
+	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT access_user_role($1)`, person).Scan(&shown))
+	require.Equal(t, rights.RoleAdministrator, shown)
 }
 
 func errOf(_ uuid.UUID, err error) error { return err }
@@ -94,6 +97,8 @@ func TestAGroupGrantWaitsForAMemberWhoIsBeingApproved(t *testing.T) {
 	event := f.event()
 	owner, member := f.user("owner@test.test"), f.user("member@test.test")
 	f.exec(`INSERT INTO event_access_grants (event_id, subject_id, role_key) VALUES ($1, $2, 'event_owner')`, event, owner)
+	// Giving a role to a group is for who handles groups.
+	f.exec(`INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'admin')`, owner)
 	group := uuid.Must(uuid.NewV7())
 	f.exec(`INSERT INTO access_groups (id, name) VALUES ($1, 'Jury')`, group)
 	f.exec(`INSERT INTO access_group_members (group_id, user_id) VALUES ($1, $2)`, group, member)

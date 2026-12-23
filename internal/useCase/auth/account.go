@@ -24,6 +24,10 @@ func (u *AuthUseCase) GetAccount(ctx context.Context, userID uuid.UUID) (*Accoun
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get user providers").Err()
 	}
+	role, err := u.users.RoleOf(ctx, userID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the roles of the user").Err()
+	}
 	return &AccountInfo{
 		ID:             user.ID,
 		FirstName:      user.FirstName,
@@ -31,7 +35,7 @@ func (u *AuthUseCase) GetAccount(ctx context.Context, userID uuid.UUID) (*Accoun
 		Email:          user.Email,
 		Picture:        user.Picture,
 		EmailConfirmed: user.EmailConfirmed,
-		Role:           rbac.Role(user.Role),
+		Role:           role,
 		Providers:      names,
 		HasPassword:    user.HasPassword(),
 		CreatedAt:      user.CreatedAt,

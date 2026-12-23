@@ -52,6 +52,7 @@ func newCodeEnv(t *testing.T) *codeEnv {
 	t.Helper()
 	e := &codeEnv{t: t, db: testhelpers.SetupTestDB(t),
 		cfg: config.AuthConfig{SessionIdleTTL: time.Hour, SessionAbsoluteTTL: 48 * time.Hour, Hosts: testHosts("example.test")}}
+	testhelpers.GrantAccountRoles(t, e.db)
 	e.auth = e.instance()
 	e.events = event.NewEventUseCase(event.Dependencies{Repo: e.db.Queries, UoW: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(e.db.Pool))})
 	e.events.SetEntryCodes(testEntryKeys, e.auth)
@@ -200,7 +201,7 @@ func TestIssueSignInCode_Refusals(t *testing.T) {
 	require.ErrorIs(t, issue(e.organizer), authModel.ErrAuthEntryCodeForSelf.Err())
 
 	manager := e.participant(eventID)
-	e.exec(`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, now())`, eventID, manager)
+	e.exec(`INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_moderator', now())`, eventID, manager)
 	require.ErrorIs(t, issue(manager), authModel.ErrAuthEventSessionStaff.Err())
 
 	for name, c := range map[string]struct {

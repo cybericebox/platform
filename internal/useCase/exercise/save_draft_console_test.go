@@ -39,7 +39,7 @@ func TestSaveDraft_RefusesAConsoleCableTurnedIntoANetworkConnection(t *testing.T
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
 			cipher, _ := secret.New(testKey)
-			uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: newFakeMedia()})
+			uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 			exID := uuid.Must(uuid.NewV7())
 			q.EXPECT().GetDraftVersion(gomock.Any(), exID).Return(postgres.ExerciseVersion{}, errNoRows()).AnyTimes()
 			q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID}, nil).AnyTimes()

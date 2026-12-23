@@ -34,7 +34,7 @@ func TestJoinEvent_StaffGrantedAfterTheFirstLookIsRefusedUnderTheLock(t *testing
 	uc, unit := signalUC(q)
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	expectJoinInfoEvent(q, eventID)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows).Times(2)
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).Times(2)
 	first := q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(false, nil)
 	lock := q.EXPECT().LockEventUserAccess(gomock.Any(), postgres.LockEventUserAccessParams{EventID: eventID, UserID: userID}).Return(nil).After(first)
 	q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(true, nil).After(lock)
@@ -55,7 +55,7 @@ func TestAcceptParticipantInvitation_StaffGrantedAfterTheInvitationIsRefusedUnde
 			}, nil)
 			q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil).AnyTimes()
 			lock := q.EXPECT().LockEventUserAccess(gomock.Any(), postgres.LockEventUserAccessParams{EventID: eventID, UserID: userID}).Return(nil)
-			q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows).After(lock)
+			q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).After(lock)
 			q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(true, nil).After(lock)
 
 			var err error
@@ -77,7 +77,7 @@ func TestInviteParticipants_StaffThroughAGrantIsRefusedUnderTheLock(t *testing.T
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
 	q.EXPECT().GetUserByEmail(gomock.Any(), "helper@example.test").Return(postgres.User{ID: userID, Email: "helper@example.test", Status: "active"}, nil)
 	lock := q.EXPECT().LockEventUserAccess(gomock.Any(), postgres.LockEventUserAccessParams{EventID: eventID, UserID: userID}).Return(nil)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows).After(lock)
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).After(lock)
 	q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(true, nil).After(lock)
 
 	results, err := uc.InviteParticipants(context.Background(), eventID, managerID, []event.ParticipantInvitationInput{{Email: "helper@example.test"}}, true)

@@ -17,6 +17,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
 	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
+	userModel "github.com/cybericebox/backend/internal/model/user"
 )
 
 const (
@@ -44,9 +45,11 @@ type Grant struct {
 type GrantInput struct {
 	SubjectType string
 	SubjectID   uuid.UUID
-	Role        string
-	ExpiresAt   *time.Time
-	Reason      string
+	// Email names a person by their exact address instead of SubjectID.
+	Email     string
+	Role      string
+	ExpiresAt *time.Time
+	Reason    string
 }
 
 // The rights of the three kinds of object: to see who holds what, to give and to take back.
@@ -70,8 +73,14 @@ func (u *Roles) ListAccessGrants(ctx context.Context, o Object) ([]Grant, error)
 	if err != nil {
 		return nil, err
 	}
-	view, _, _ := grantRights(o)
+	view, give, _ := grantRights(o)
 	if err = u.require(ctx, u.repo, actor, view, on); err != nil {
+		return nil, err
+	}
+	// Addresses and the reasons, a free text, are personal data, as on the staff page: for who gives roles here or
+	// holds the right to personal data.
+	personal, err := u.mayReadAddresses(ctx, actor, give, on)
+	if err != nil {
 		return nil, err
 	}
 	rows, err := u.repo.ListAccessGrantsOn(ctx, postgres.ListAccessGrantsOnParams{EventID: nullable(o.EventID), ModuleID: nullable(o.ModuleID)})
@@ -85,8 +94,27 @@ func (u *Roles) ListAccessGrants(ctx context.Context, o Object) ([]Grant, error)
 		if r.ExpiresAt.Valid {
 			out[i].ExpiresAt = &r.ExpiresAt.Time
 		}
+		if !personal {
+			out[i].SubjectEmail, out[i].Reason = "", ""
+			// A person without a name is listed under the address.
+			if r.SubjectType == subjectUser && strings.Contains(out[i].SubjectName, "@") {
+				out[i].SubjectName = ""
+			}
+		}
 	}
 	return out, nil
+}
+
+func (u *Roles) mayReadAddresses(ctx context.Context, actor uuid.UUID, give rights.Right, on rights.Object) (bool, error) {
+	checker := u.checker(u.repo)
+	ok, err := checker.Check(ctx, actor, give, on)
+	if err == nil && !ok {
+		ok, err = checker.Check(ctx, actor, rights.UsersPersonal, rights.All())
+	}
+	if err != nil {
+		return false, platformErr(err, "Failed to read your rights")
+	}
+	return ok, nil
 }
 
 // roleFits says whether the role can be given on the object. The owner of an event changes by replacing them, and the
@@ -108,36 +136,11 @@ func roleFits(role Role, o Object) error {
 	return nil
 }
 
-// setElsewhere: until the switch to the new model, these roles of a person are still written on the account or on the
-// staff page of the event, and the grant tables mirror them.
-func (u *Roles) mirrored(ctx context.Context, repo Repository, userID uuid.UUID, o Object, roleKey string) (bool, error) {
-	if !setElsewhere(subjectUser, o, roleKey) {
-		return false, nil
-	}
-	if o.EventID == uuid.Nil {
-		stored, err := repo.AccessUserStoredRole(ctx, userID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return false, platformErr(err, "Failed to read the person")
-		}
-		return stored == roleKey, nil
-	}
-	membership, err := repo.GetEventManager(ctx, postgres.GetEventManagerParams{EventID: o.EventID, UserID: userID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, platformErr(err, "Failed to read the staff of the event")
-	}
-	return membership.Role == 1 && roleKey == rights.RoleEventModerator || membership.Role == 2 && roleKey == rights.RoleEventObserver, nil
-}
+// setElsewhere: the moderator and the observer of an event are given and taken on the staff page of the event, which also
+// keeps their laboratory access and the rule that staff never take part.
 func setElsewhere(subjectType string, o Object, roleKey string) bool {
-	if subjectType != subjectUser || o.ModuleID != uuid.Nil {
-		return false
-	}
-	if o.EventID != uuid.Nil {
-		return roleKey == rights.RoleEventModerator || roleKey == rights.RoleEventObserver
-	}
-	return roleKey == rights.RoleFullAccess || roleKey == rights.RoleAdministrator || roleKey == rights.RoleObserver
+	return subjectType == subjectUser && o.EventID != uuid.Nil && o.ModuleID == uuid.Nil &&
+		(roleKey == rights.RoleEventModerator || roleKey == rights.RoleEventObserver)
 }
 
 // ownRights refuses a change of the caller's own rights: a grant to them or to a group they are in.
@@ -163,7 +166,7 @@ func (u *Roles) ownRights(ctx context.Context, repo Repository, actor uuid.UUID,
 func (u *Roles) subject(ctx context.Context, repo Repository, o Object, subjectType string, id uuid.UUID) error {
 	switch subjectType {
 	case subjectUser:
-		if _, err := repo.AccessUserRole(ctx, id); err != nil {
+		if _, err := repo.AccessActiveUser(ctx, id); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return accessRoleModel.ErrSubjectNotFound.Err()
 			}
@@ -291,6 +294,40 @@ func LockMembersAtEvent(ctx context.Context, repo interface {
 }
 
 // lockGroup locks the group for the transaction, so its members and its archiving stay as they are read.
+// requireGroupsHandler answers as for a group that is not there to a caller without the right to handle groups.
+func (u *Roles) requireGroupsHandler(ctx context.Context, repo Repository, actor uuid.UUID) error {
+	held, err := u.checker(repo).Access(ctx, actor, rights.All())
+	if err != nil {
+		return err
+	}
+	switch {
+	case held.Active.Has(rights.GroupsManage):
+		return nil
+	case held.Inactive.Has(rights.GroupsManage):
+		return secondFactorNeeded()
+	}
+	return accessRoleModel.ErrSubjectNotFound.Err()
+}
+
+// accountByEmail is the account in use of the exact address; a role is given to nobody else by address.
+func accountByEmail(ctx context.Context, repo Repository, in GrantInput) (uuid.UUID, error) {
+	noAccount := accessRoleModel.ErrNoAccountForEmail.WithPublicContext("field", "Email").Err()
+	if in.SubjectType != subjectUser {
+		return uuid.Nil, noAccount
+	}
+	account, err := repo.AccessUserByEmail(ctx, userModel.NormalizeEmail(in.Email))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, noAccount
+	}
+	if err != nil {
+		return uuid.Nil, platformErr(err, "Failed to look the address up")
+	}
+	if account.Status != string(userModel.UserStatusActive) {
+		return uuid.Nil, noAccount
+	}
+	return account.ID, nil
+}
+
 func lockGroup(ctx context.Context, repo Repository, id uuid.UUID) error {
 	group, err := repo.LockAccessGroup(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && group.ArchivedAt.Valid {
@@ -341,10 +378,19 @@ func (u *Roles) GrantAccessRole(ctx context.Context, o Object, in GrantInput) (u
 	if err != nil {
 		return uuid.Nil, err
 	}
+	if in.Email != "" {
+		if in.SubjectID, err = accountByEmail(txCtx, repo, in); err != nil {
+			return uuid.Nil, err
+		}
+	}
 	if err = roleFits(role, o); err != nil {
 		return uuid.Nil, err
 	}
 	if in.SubjectType == subjectGroup {
+		// Names of groups can name customers: who does not handle groups learns nothing about them, not even that one exists.
+		if err = u.requireGroupsHandler(txCtx, repo, actor); err != nil {
+			return uuid.Nil, err
+		}
 		// Before the membership is read, so nobody joins the group between the checks and the grant.
 		if err = lockGroup(txCtx, repo, in.SubjectID); err != nil {
 			return uuid.Nil, err
@@ -471,12 +517,8 @@ func (u *Roles) RevokeAccessGrant(ctx context.Context, o Object, id uuid.UUID) e
 	if err = u.requireHolds(txCtx, repo, actor, role.held(), on); err != nil {
 		return err
 	}
-	if grant.SubjectType == subjectUser {
-		if mirrored, mErr := u.mirrored(txCtx, repo, grant.SubjectID, o, role.Key); mErr != nil {
-			return mErr
-		} else if mirrored {
-			return accessRoleModel.ErrRoleSetElsewhere.Err()
-		}
+	if setElsewhere(grant.SubjectType, o, role.Key) {
+		return accessRoleModel.ErrRoleSetElsewhere.Err()
 	}
 	if err = u.remove(txCtx, repo, o, id); err != nil {
 		return err
@@ -514,9 +556,7 @@ func (u *Roles) LeaveAccessGrant(ctx context.Context, id uuid.UUID) error {
 	if own[i].RoleKey == rights.RoleEventOwner {
 		return accessRoleModel.ErrRoleNotForObject.Err()
 	}
-	if mirrored, mErr := u.mirrored(txCtx, repo, actor, o, own[i].RoleKey); mErr != nil {
-		return mErr
-	} else if mirrored {
+	if setElsewhere(subjectUser, o, own[i].RoleKey) {
 		return accessRoleModel.ErrRoleSetElsewhere.Err()
 	}
 	if err = u.remove(txCtx, repo, o, id); err != nil {
@@ -533,6 +573,8 @@ func (u *Roles) LeaveAccessGrant(ctx context.Context, id uuid.UUID) error {
 
 // Held is what a person holds on one object: the rights that act and those that wait for a second factor.
 type Held struct {
+	// Name is the name of the event or the module; empty for what is held on everything.
+	Name     string
 	Active   []rights.Right
 	Inactive []rights.Right
 }
@@ -551,6 +593,12 @@ type OwnGrant struct {
 	Role     string
 	EventID  *uuid.UUID
 	ModuleID *uuid.UUID
+}
+
+func heldOn(name string, a rights.Access) Held {
+	out := held(a)
+	out.Name = name
+	return out
 }
 
 func held(a rights.Access) Held { return Held{Active: a.Active.List(), Inactive: a.Inactive.List()} }
@@ -578,12 +626,16 @@ func (u *Roles) MyRights(ctx context.Context) (Mine, error) {
 	if err != nil {
 		return Mine{}, err
 	}
+	named, err := u.objectNames(ctx, events, modules)
+	if err != nil {
+		return Mine{}, err
+	}
 	for _, id := range events {
 		a, err := checker.Access(ctx, actor, rights.Event(id))
 		if err != nil {
 			return Mine{}, platformErr(err, "Failed to read your rights")
 		}
-		out.Events[id] = held(a)
+		out.Events[id] = heldOn(named[id], a)
 	}
 	for _, id := range modules {
 		owner, err := rightsRepo.New(u.repo).ModuleOwner(ctx, id)
@@ -594,7 +646,7 @@ func (u *Roles) MyRights(ctx context.Context) (Mine, error) {
 		if err != nil {
 			return Mine{}, platformErr(err, "Failed to read your rights")
 		}
-		out.Modules[id] = held(a)
+		out.Modules[id] = heldOn(named[id], a)
 	}
 	return out, nil
 }

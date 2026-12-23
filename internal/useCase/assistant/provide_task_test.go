@@ -16,7 +16,6 @@ import (
 	"google.golang.org/grpc/codes"
 
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/useCase/assistant"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -63,7 +62,7 @@ func (p *provideRig) ask(id string) outboxFrame {
 func TestProvideTaskDeliversTheArchiveOfAnEditorAsAnUploadAndAnswers(t *testing.T) {
 	tasks := &fakeTasks{archive: []byte("PK-the-archive")}
 	p := newTaskRig(t, tasks)
-	p.users.users[runActor.UserID] = userModel.User{ID: runActor.UserID, Role: rbac.RoleAdmin, Status: userModel.UserStatusActive}
+	p.users.users[runActor.UserID] = userModel.User{ID: runActor.UserID, Status: userModel.UserStatusActive}
 	p.brain.frames = []outboxFrame{p.ask("t1")}
 	p.serve(t)
 	answer := p.answeredOnce(t, "t1")
@@ -82,7 +81,7 @@ func TestProvideTaskDeliversTheArchiveOfAnEditorAsAnUploadAndAnswers(t *testing.
 
 	// it is authorized as the user the subject belongs to, for that task and version
 	require.Len(t, tasks.asked, 1)
-	assert.Equal(t, exerciseUseCase.Actor{UserID: runActor.UserID, Role: rbac.RoleAdmin}, tasks.asked[0].Actor)
+	assert.Equal(t, exerciseUseCase.Actor{UserID: runActor.UserID}, tasks.asked[0].Actor)
 	assert.Equal(t, runExercise, tasks.asked[0].Exercise)
 	assert.Equal(t, runVersion, tasks.asked[0].Version)
 }

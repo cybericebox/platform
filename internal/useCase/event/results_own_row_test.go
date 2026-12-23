@@ -32,7 +32,7 @@ func TestBlockTableAddsTheOwnTeamBelowItsLastPlace(t *testing.T) {
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(publicConfig(eventID, now), nil).AnyTimes()
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil).AnyTimes()
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 3, UpdatedAt: now}, nil).AnyTimes()
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows).AnyTimes()
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, CreatedAt: now, TeamID: uuid.NullUUID{UUID: teams[4], Valid: true}}, nil).AnyTimes()
 	q.EXPECT().ListEventScoreboard(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, postgres.ListEventScoreboardParams) ([]postgres.ListEventScoreboardRow, error) {
 		rows := make([]postgres.ListEventScoreboardRow, 0, len(teams))

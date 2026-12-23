@@ -772,7 +772,7 @@ func TestSetIndividualParticipantHiddenUpdatesPersonalTeam(t *testing.T) {
 // allowNonStaff answers the event-staff lookup of a join, invitation or
 // participation read: the user holds no event-local management membership.
 func allowNonStaff(q *postgresMocks.MockQuerier) {
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows).AnyTimes()
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
 	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 }
@@ -784,7 +784,7 @@ func TestJoinEvent_StaffThroughAGrantIsRejected(t *testing.T) {
 	uc := newUC(q)
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	expectJoinInfoEvent(q, eventID)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows)
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows)
 	q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), postgres.HasLiveEventAccessGrantParams{EventID: eventID, UserID: userID}).Return(true, nil)
 
 	_, err := uc.JoinEvent(context.Background(), eventID, userID)
@@ -799,7 +799,7 @@ func TestApproveParticipant_StaffThroughAGrantIsRefused(t *testing.T) {
 	uc := newUC(q)
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().LockEventUserAccess(gomock.Any(), postgres.LockEventUserAccessParams{EventID: eventID, UserID: userID}).Return(nil)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows)
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows)
 	q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(true, nil)
 
 	err := uc.ApproveParticipant(context.Background(), eventID, userID, uuid.Must(uuid.NewV7()))
@@ -814,7 +814,7 @@ func TestGetJoinInfo_StaffThroughAGrantCannotRegister(t *testing.T) {
 	uc := newUC(q)
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows)
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows)
 	q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(true, nil)
 	expectJoinInfoEvent(q, eventID)
 
@@ -865,7 +865,7 @@ func TestGetJoinInfo_StaffCannotRegister(t *testing.T) {
 	uc := newUC(q)
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: 0}, nil)
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{EventID: eventID, UserID: userID, Role: 0}, nil)
 	expectJoinInfoEvent(q, eventID)
 
 	v, err := uc.GetJoinInfo(context.Background(), eventID, userID)
@@ -886,7 +886,7 @@ func TestJoinEvent_StaffIsRejectedWithClearCode(t *testing.T) {
 		uc := newUC(q)
 		eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 		expectJoinInfoEvent(q, eventID)
-		q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: role}, nil)
+		q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{EventID: eventID, UserID: userID, Role: role}, nil)
 
 		_, err := uc.JoinEvent(context.Background(), eventID, userID)
 		if !errors.Is(err, participantModel.ErrStaffCannotParticipate.Err()) {

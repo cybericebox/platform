@@ -2,11 +2,12 @@ package event
 
 import (
 	"encoding/json"
-	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 	"os"
 	"strings"
 	"testing"
+
+	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
+	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
 func TestLabPolicySwaggerMatchesPascalCaseResponse(t *testing.T) {

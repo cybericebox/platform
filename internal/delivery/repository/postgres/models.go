@@ -549,13 +549,6 @@ type EventLiveScreenLink struct {
 	ScreenID  uuid.UUID          `json:"screen_id"`
 }
 
-type EventManager struct {
-	EventID   uuid.UUID `json:"event_id"`
-	UserID    uuid.UUID `json:"user_id"`
-	Role      int16     `json:"role"`
-	CreatedAt time.Time `json:"created_at"`
-}
-
 type EventPage struct {
 	ID              uuid.UUID          `json:"id"`
 	EventID         uuid.UUID          `json:"event_id"`

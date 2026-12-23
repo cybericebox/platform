@@ -237,7 +237,7 @@ func elevationUC(t *testing.T, working []exerciseModel.Variant) (*ExerciseUseCas
 	q.EXPECT().GetDraftVersion(gomock.Any(), exerciseID).Return(postgres.ExerciseVersion{ID: draftID, ExerciseID: exerciseID, Status: "draft", Variants: body}, nil).AnyTimes()
 	q.EXPECT().ListUserNames(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	store, inbox := &fakeElevations{}, &fakeElevationInbox{}
-	u := NewExerciseUseCase(Dependencies{Repo: q, Elevations: store})
+	u := NewExerciseUseCase(Dependencies{Rights: everyRight(), Repo: q, Elevations: store})
 	u.SetElevationInbox(inbox)
 	return u, store, inbox, exerciseID
 }
@@ -360,7 +360,7 @@ func TestDeleteExerciseWithdrawsItsPendingElevationRequests(t *testing.T) {
 	decided := resourcesModel.Elevation{ID: uuid.Must(uuid.NewV7()), ExerciseID: exerciseID, Status: resourcesModel.ElevationRejected}
 	otherPending := resourcesModel.Elevation{ID: uuid.Must(uuid.NewV7()), ExerciseID: other, Status: resourcesModel.ElevationPending}
 	store, inbox := &fakeElevations{items: []resourcesModel.Elevation{decided, pending, otherPending}}, &fakeElevationInbox{}
-	u := NewExerciseUseCase(Dependencies{Repo: q, Elevations: store, Media: noMedia{}, CatalogUoW: noTxCatalog{q}})
+	u := NewExerciseUseCase(Dependencies{Rights: everyRight(), Repo: q, Elevations: store, Media: noMedia{}, CatalogUoW: noTxCatalog{q}})
 	u.SetElevationInbox(inbox)
 
 	q.EXPECT().ListExerciseUsageEvents(gomock.Any(), gomock.Any()).Return([]postgres.ListExerciseUsageEventsRow{}, nil)
@@ -378,7 +378,7 @@ func TestDeleteExerciseThatFailsWithdrawsNothing(t *testing.T) {
 	exerciseID := uuid.Must(uuid.NewV7())
 	store := &fakeElevations{items: []resourcesModel.Elevation{{ID: uuid.Must(uuid.NewV7()), ExerciseID: exerciseID, Status: resourcesModel.ElevationPending}}}
 	inbox := &fakeElevationInbox{}
-	u := NewExerciseUseCase(Dependencies{Repo: q, Elevations: store, Media: noMedia{}, CatalogUoW: noTxCatalog{q}})
+	u := NewExerciseUseCase(Dependencies{Rights: everyRight(), Repo: q, Elevations: store, Media: noMedia{}, CatalogUoW: noTxCatalog{q}})
 	u.SetElevationInbox(inbox)
 
 	q.EXPECT().ListExerciseUsageEvents(gomock.Any(), gomock.Any()).Return([]postgres.ListExerciseUsageEventsRow{}, nil)

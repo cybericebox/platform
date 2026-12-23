@@ -37,12 +37,10 @@ func liveState() postgres.GetEventSessionStateRow {
 // everything that keeps a person out of an event-only session: the change to a live state or account, and the error
 // the issue of a session answers with.
 var eventSessionRefusals = map[string]struct {
-	role, status string
-	state        func(*postgres.GetEventSessionStateRow)
-	want         error
+	status string
+	state  func(*postgres.GetEventSessionStateRow)
+	want   error
 }{
-	"platform role":    {role: "admin", want: authModel.ErrAuthEventSessionStaff.Err()},
-	"super admin":      {role: "super_admin", want: authModel.ErrAuthEventSessionStaff.Err()},
 	"staff somewhere":  {state: func(s *postgres.GetEventSessionStateRow) { s.IsStaff = true }, want: authModel.ErrAuthEventSessionStaff.Err()},
 	"blocked":          {status: "blocked", want: authModel.ErrAuthEventSessionBlocked.Err()},
 	"not in the event": {state: func(s *postgres.GetEventSessionStateRow) { s.ParticipantStatus = 0 }, want: authModel.ErrAuthEventSessionNotMember.Err()},
@@ -84,7 +82,7 @@ func TestLoadCaller_EventSession(t *testing.T) {
 	invited := liveState()
 	invited.ParticipantStatus, invited.Invited = int16(participantModel.StatusPending), true
 	for _, state := range []postgres.GetEventSessionStateRow{liveState(), invited} {
-		repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Role: "user", Status: "active"}, nil)
+		repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Status: "active"}, nil)
 		repo.EXPECT().GetEventSessionState(gomock.Any(), params).Return(state, nil)
 		claims, err := uc.LoadCaller(context.Background(), pass)
 		if err != nil || claims.EventID != eventID || claims.EventTag != "ctf" {
@@ -100,7 +98,7 @@ func TestLoadCaller_EventSession(t *testing.T) {
 				c.state(&state)
 			}
 			status := orDefault(c.status, "active")
-			repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Role: orDefault(c.role, "user"), Status: status}, nil)
+			repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Status: status}, nil)
 			if status != "blocked" { // refused before the event is read
 				repo.EXPECT().GetEventSessionState(gomock.Any(), params).Return(state, nil)
 			}
@@ -110,7 +108,7 @@ func TestLoadCaller_EventSession(t *testing.T) {
 		})
 	}
 
-	repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Role: "user", Status: "active"}, nil)
+	repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Status: "active"}, nil)
 	repo.EXPECT().GetEventSessionState(gomock.Any(), params).Return(postgres.GetEventSessionStateRow{}, pgx.ErrNoRows)
 	if _, err := uc.LoadCaller(context.Background(), pass); !errors.Is(err, authModel.ErrAuthInvalidSession.Err()) {
 		t.Fatalf("event gone: %v", err)
@@ -130,7 +128,7 @@ func TestEventSession_AfterTheFinish(t *testing.T) {
 	}{{time.Minute, true}, {authModel.EventSessionAfterFinish - time.Minute, true}, {authModel.EventSessionAfterFinish + time.Minute, false}} {
 		state := liveState()
 		state.FinishAt = ago(c.finished)
-		repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Role: "user", Status: "active"}, nil)
+		repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Status: "active"}, nil)
 		repo.EXPECT().GetEventSessionState(gomock.Any(), gomock.Any()).Return(state, nil).Times(2)
 		if _, err := uc.LoadCaller(context.Background(), eventPass(userID, eventID)); (err == nil) != c.open {
 			t.Errorf("finished %v ago: open session allowed %v, want %v (%v)", c.finished, err == nil, c.open, err)
@@ -147,7 +145,7 @@ func TestValidateSessionCookie_RefusesAnEventSession(t *testing.T) {
 	uc, repo := sessionUC(t, rt)
 	rt.Seen.SetWriter(noSeenWrites{})
 	userID, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Role: "user", Status: "active"}, nil)
+	repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Status: "active"}, nil)
 	repo.EXPECT().GetEventSessionState(gomock.Any(), gomock.Any()).Return(liveState(), nil)
 	cookie := sealTicket(t, rt, eventPass(userID, eventID).Ticket)
 	if _, err := uc.ValidateSessionCookie(context.Background(), cookie); !errors.Is(err, authModel.ErrAuthEventSessionElsewhere.Err()) {
@@ -165,7 +163,7 @@ func TestLoadCaller_UnfinishedAccount(t *testing.T) {
 		first   string
 		pending bool
 	}{{"", true}, {"Ann", false}} { // no documents are configured here, so the name is the step
-		repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Role: "user", Status: "incomplete"}, nil)
+		repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Status: "incomplete"}, nil)
 		repo.EXPECT().GetEventSessionState(gomock.Any(), gomock.Any()).Return(liveState(), nil)
 		repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: "user", Status: "incomplete",
 			FirstName: c.first, LastName: "Lee"}, nil)
@@ -186,7 +184,7 @@ func TestCreateEventSession_Refusals(t *testing.T) {
 			if c.state != nil {
 				c.state(&state)
 			}
-			repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: orDefault(c.role, "user"), Status: orDefault(c.status, "active")}, nil)
+			repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Status: orDefault(c.status, "active")}, nil)
 			repo.EXPECT().GetEventSessionState(gomock.Any(), gomock.Any()).Return(state, nil)
 			cookie, err := uc.CreateEventSession(context.Background(), userID, eventID, authModel.SessionMetadata{})
 			if cookie != "" || !errors.Is(err, c.want) {

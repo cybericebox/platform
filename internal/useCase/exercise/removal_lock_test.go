@@ -52,7 +52,7 @@ func lockFixture(t *testing.T, groupExists bool) (*exercise.ExerciseUseCase, *po
 	unit := &lockUnit{}
 	infra := &presenceInfra{fakeInfra: &fakeInfra{}, groupExists: groupExists}
 	checks := &orderedCheck{unit: unit}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, DeployUoW: lockWorker{q: q, unit: unit}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra, DeployUoW: lockWorker{q: q, unit: unit}})
 	uc.SetClock(func() time.Time { return now })
 	uc.SetTestDeployRemovalCheck(checks)
 	return uc, q, infra, checks, owner, id

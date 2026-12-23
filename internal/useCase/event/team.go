@@ -551,7 +551,7 @@ func (u *EventUseCase) SetTeamHidden(ctx context.Context, eventID, teamID uuid.U
 		return TeamView{}, err
 	}
 	defer unit.Restore()
-	if moderators, mErr := u.stands.GetModeratorsTeam(txCtx, eventID); mErr == nil && moderators.ID == teamID {
+	if moderators, mErr := u.withTx(txRepo).stands.GetModeratorsTeam(txCtx, eventID); mErr == nil && moderators.ID == teamID {
 		return TeamView{}, eventTeamModel.ErrEventTeamModeratorsLocked.Err()
 	}
 	teams := eventTeamRepo.New(txRepo)

@@ -88,7 +88,7 @@ var ownerRights = slices.Concat(inEvent(EventDelete, EventLimitsEdit, EventStats
 
 var managerRights = without(ownerRights, EventOwnerReplace, EventArchive, EventVerdictsDecide)
 
-var moderatorRights = without(managerRights, EventBasicsEdit, EventStaffView, EventStaffGrant, EventStaffRevoke)
+var moderatorRights = without(managerRights, EventBasicsEdit, EventStaffGrant, EventStaffRevoke)
 
 // eventObserverRights show an event without answers, flags and personal data.
 var eventObserverRights = []Right{EventSee, EventOpen, EventSettingsView, EventPagesView, EventFormsView, EventParticipantsView, EventTeamsView, EventTasksView, EventAttemptsView, EventFairplayView, EventResultsView, EventLabsView, EventRegistryView, EventStatsView, EventJournalView, EventStaffView}
@@ -112,7 +112,7 @@ var roles = []Role{
 
 	{Key: RoleEventOwner, Name: "Owner", Description: "Every right on the event, and hands them out", Kind: KindEvent, System: true, Rights: ownerRights},
 	{Key: RoleEventManager, Name: "Manager", Description: "As the owner, without replacing the owner, archiving and verdicts", Kind: KindEvent, Rights: managerRights},
-	{Key: RoleEventModerator, Name: "Moderator", Description: "Works in every section, does not handle the staff", Kind: KindEvent, Rights: moderatorRights},
+	{Key: RoleEventModerator, Name: "Moderator", Description: "Works in every section, sees the staff and does not change it", Kind: KindEvent, Rights: moderatorRights},
 	{Key: RoleEventJury, Name: "Jury", Description: "Sees tasks, attempts and right answers, and gives verdicts", Kind: KindEvent,
 		Rights: []Right{EventSee, EventOpen, EventTasksView, EventAttemptsView, EventAnswersView, EventFairplayView, EventResultsView, EventVerdictsDecide}},
 	{Key: RoleEventTeams, Name: "Teams", Description: "Participants, their personal data and teams", Kind: KindEvent,

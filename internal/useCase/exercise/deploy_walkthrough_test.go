@@ -26,7 +26,7 @@ func TestDeployVariantWalkthroughNeedsNoLaboratory(t *testing.T) {
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	var created postgres.CreateExerciseTestDeployParams
 	expectStaticCreate(q, &created)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: nil})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: nil})
 
 	handle, err := uc.DeployVariantWalkthrough(context.Background(), owner, versionID, variantID, 0)
 

@@ -175,7 +175,7 @@ func newExportFixture(t *testing.T) *imageExportFixture {
 	}
 	f.exporter.images[f.web.reference("web")] = f.web
 	f.exporter.images[f.tool.reference("tool")] = f.tool
-	f.uc = exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	f.uc = exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	f.uc.SetClock(func() time.Time { return f.now })
 	f.uc.SetArchiveExport(exercise.ArchiveExportDependencies{
 		Images: f.exporter, Files: f.files, Sealer: cipher,
@@ -482,7 +482,7 @@ func TestExportStartFailures(t *testing.T) {
 		require.NotContains(t, string(j.Error), "10.0.0.5", "the user is never told the cause")
 	}
 
-	bare := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: f.q, Media: newFakeMedia()})
+	bare := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: f.q, Media: newFakeMedia()})
 	_, err = bare.StartArchiveExport(context.Background(), exercise.StartExportInput{IDs: []uuid.UUID{exportTaskA}, FileName: "x.zip", CreatedBy: importer})
 	require.Error(t, err)
 }

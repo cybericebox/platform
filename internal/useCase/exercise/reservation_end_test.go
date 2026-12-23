@@ -45,7 +45,7 @@ func TestTestRunEndingRecordedAndToldOnce(t *testing.T) {
 	q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID, Name: "Web basics"}, nil)
 	q.EXPECT().SetExerciseTestDeployEndingAt(gomock.Any(), postgres.SetExerciseTestDeployEndingAtParams{ID: id, CreatedBy: owner, EndingAt: pgtype.Timestamptz{Time: endsAt, Valid: true}}).Return(int64(1), nil)
 	notices := &labNotices{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	uc.SetTestLabNotifier(notices)
 	if err := uc.TestRunEnding(context.Background(), owner, id, endsAt); err != nil {
 		t.Fatal(err)
@@ -72,7 +72,7 @@ func TestFailedEndIsNotToldAsEnded(t *testing.T) {
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), owner).Return(nil, errors.New("db down"))
 	notices := &labNotices{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	uc.SetTestLabNotifier(notices)
 	if err := uc.EndTestDeployByReservation(context.Background(), owner, id); err == nil {
 		t.Fatal("the failed end must be returned")
@@ -100,7 +100,7 @@ func TestTestRunEndingOfAWaitingLabMovesTheEnd(t *testing.T) {
 		})
 	notices := &labNotices{}
 	infra := &fakeInfra{status: exerciseModel.LabDeployStatus{Phase: exerciseModel.DeployPhaseProvisioning, Queue: &exerciseModel.LabQueue{Reason: exerciseModel.QueueReasonNodeStarting}}}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetClock(func() time.Time { return now })
 	uc.SetTestLabNotifier(notices)
 	if err := uc.TestRunEnding(context.Background(), owner, id, now.Add(5*time.Minute)); err != nil {

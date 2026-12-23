@@ -46,14 +46,20 @@ func seedInbox(t *testing.T, q *postgres.Queries, s inboxSeed) uuid.UUID {
 	return id
 }
 
+// newInboxUser makes a person; a role other than the user role is given as a grant.
 func newInboxUser(t *testing.T, q *postgres.Queries, first, last string, role rbac.Role) uuid.UUID {
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
 	if _, err := q.CreateUser(context.Background(), postgres.CreateUserParams{
 		ID: id, Email: id.String() + "@inbox.test", FirstName: first, LastName: last,
-		Role: string(role), Status: string(userModel.UserStatusActive), CreatedAt: time.Now(),
+		Status: string(userModel.UserStatusActive), CreatedAt: time.Now(),
 	}); err != nil {
 		t.Fatalf("CreateUser: %v", err)
+	}
+	if role != rbac.RoleUser {
+		if err := q.SetUserPlatformRole(context.Background(), postgres.SetUserPlatformRoleParams{UserID: id, Role: string(role)}); err != nil {
+			t.Fatalf("SetUserPlatformRole: %v", err)
+		}
 	}
 	return id
 }
@@ -177,6 +183,7 @@ func TestInbox_ActionRequiredOnlyForRequests(t *testing.T) {
 
 func TestInbox_RecipientsAreHoldersOfTheRight(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	q := db.Queries
 	admin := newInboxUser(t, q, "A", "", rbac.RoleAdmin)
 	super := newInboxUser(t, q, "S", "", rbac.RoleSuperAdmin)

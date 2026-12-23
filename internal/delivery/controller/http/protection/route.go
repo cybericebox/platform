@@ -9,15 +9,17 @@ import (
 // declContextKey holds the authz declaration of the route on the gin context.
 const declContextKey = "authz.decl"
 
-// Route declares the keys and the scope source of a route (plan P1b, spec owner decision 1) in front of its legacy
-// gate. In P1 the declaration is only recorded on the request (DeclFromContext): legacy, today's gate, still decides
-// alone and runs unchanged. A nil legacy is a route without a gate (public flows): the request passes through.
-func (p *Protection) Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
+// Route declares a route: its scope source and relation, which the admission by rights reads (the rights themselves
+// are in routerights). gate is the sign-in gate of the route; nil is a route behind the gate of its group, or a public
+// flow without one. The admission happens here or in the gate, after the caller is known and before the next layer.
+func (p *Protection) Route(decl authz.Decl, gate gin.HandlerFunc) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		ctx.Set(declContextKey, decl)
-		if legacy != nil {
-			legacy(ctx)
+		if gate != nil {
+			gate(ctx)
+			return
 		}
+		p.admit(ctx, decl)
 	}
 }
 

@@ -4,6 +4,7 @@ package accessRole
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,11 +20,16 @@ import (
 	"github.com/cybericebox/backend/internal/model/rbac"
 	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	accessUseCase "github.com/cybericebox/backend/internal/useCase/access"
+	eventStaffUseCase "github.com/cybericebox/backend/internal/useCase/eventStaff"
 )
 
 type IUseCase interface {
 	MyRights(ctx context.Context) (accessUseCase.Mine, error)
 	LeaveAccessGrant(ctx context.Context, id uuid.UUID) error
+	ListModuleRoles(ctx context.Context, moduleID uuid.UUID) ([]accessUseCase.Role, error)
+	PersonAccessGrants(ctx context.Context, userID uuid.UUID) ([]accessUseCase.PersonGrant, error)
+	AccessJournal(ctx context.Context, f accessUseCase.JournalFilter) (accessUseCase.Journal, error)
+	GrantStaff(ctx context.Context, eventID uuid.UUID, in eventStaffUseCase.GrantInput) (eventStaffUseCase.GrantResult, error)
 	ListAccessRoles(ctx context.Context, eventID uuid.UUID) ([]accessUseCase.Role, error)
 	CreateAccessRole(ctx context.Context, eventID uuid.UUID, in accessUseCase.RoleInput) (accessUseCase.Role, error)
 	UpdateAccessRole(ctx context.Context, eventID uuid.UUID, key string, in accessUseCase.RoleInput) (accessUseCase.Role, error)
@@ -40,6 +46,9 @@ type IProtection interface {
 	Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	RequireStepUp(maxAge time.Duration, requireFactor bool) gin.HandlerFunc
 }
+
+// grantsPerMinute is how many roles one person gives in a minute on the platform or on modules.
+const grantsPerMinute = 20
 
 type Handler struct {
 	useCase IUseCase
@@ -72,10 +81,16 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	roles.PATCH(":key", platform(authz.RolesManage), h.requireManage, stepUp, h.updateRole)
 	roles.DELETE(":key", platform(authz.RolesManage), h.requireManage, stepUp, h.deleteRole)
 
+	byAddress := middleware.RateLimitPerUser(grantsPerMinute, time.Minute)
 	grants := r.Group("access/grants", signedIn)
 	grants.GET("", platform(authz.AccessGrantsRead), h.requireRead, h.listGrants)
-	grants.POST("", platform(authz.AccessGrantsCreate), h.requireManage, stepUp, h.grant)
+	grants.POST("", platform(authz.AccessGrantsCreate), h.requireManage, byAddress, stepUp, h.grant)
 	grants.DELETE(":grantID", platform(authz.AccessGrantsDelete), h.requireManage, stepUp, h.revoke)
+
+	journal := r.Group("access/journal", signedIn)
+	journal.GET("", platform(authz.AccessAuditRead), h.requireRead, h.journal)
+	person := r.Group("users/:userID/grants", signedIn)
+	person.GET("", platform(authz.AccessGrantsRead), h.requireRead, h.personGrants)
 
 	scope := authz.SourceEventParam("id")
 	read := h.prot.Route(authz.AnyOf(scope, authz.EventStaffRead, authz.EventsRead), nil)
@@ -91,9 +106,11 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	event.DELETE("grants/:grantID", remove, h.requireManage, h.writable, stepUp, h.revoke)
 
 	module := h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesAudiencesUpdate), nil)
+	moduleRoles := r.Group("exercises/:id/roles", signedIn)
+	moduleRoles.GET("", module, h.requireRead, h.moduleRoles)
 	modules := r.Group("exercises/:id/grants", signedIn)
 	modules.GET("", module, h.requireRead, h.listGrants)
-	modules.POST("", module, h.requireManage, stepUp, h.grant)
+	modules.POST("", module, h.requireManage, byAddress, stepUp, h.grant)
 	modules.DELETE(":grantID", module, h.requireManage, stepUp, h.revoke)
 }
 
@@ -156,6 +173,8 @@ func object(c *gin.Context) (accessUseCase.Object, bool) {
 type rightResponse struct {
 	Right        string   `json:"Right"`
 	Object       string   `json:"Object"`
+	// Section is the part of the screen of roles the right belongs to.
+	Section      string   `json:"Section"`
 	AllOnly      bool     `json:"AllOnly"`
 	Requires     []string `json:"Requires"`
 	SecondFactor bool     `json:"SecondFactor"`
@@ -182,13 +201,15 @@ func (h *Handler) catalogue(c *gin.Context) {
 	specs := rights.Catalogue()
 	out := make([]rightResponse, len(specs))
 	for i, s := range specs {
-		out[i] = rightResponse{Right: string(s.Right), Object: classNames[s.Class], AllOnly: s.AllOnly, Requires: names(s.Requires),
+		out[i] = rightResponse{Right: string(s.Right), Object: classNames[s.Class], Section: rights.Section(s.Right), AllOnly: s.AllOnly, Requires: names(s.Requires),
 			SecondFactor: s.RequiresSecondFactor, Dangerous: s.Dangerous()}
 	}
 	response.AbortWithData(c, out)
 }
 
 type heldResponse struct {
+	// Name of the event or the module.
+	Name     string   `json:"Name,omitempty"`
 	Active   []string `json:"Active"`
 	Inactive []string `json:"Inactive"`
 }
@@ -208,7 +229,7 @@ type mineResponse struct {
 }
 
 func heldOf(h accessUseCase.Held) heldResponse {
-	return heldResponse{Active: names(h.Active), Inactive: names(h.Inactive)}
+	return heldResponse{Name: h.Name, Active: names(h.Active), Inactive: names(h.Inactive)}
 }
 
 // mine godoc
@@ -265,11 +286,15 @@ type roleResponse struct {
 	Builtin     bool       `json:"Builtin"`
 	System      bool       `json:"System"`
 	Rights      []string   `json:"Rights"`
+	// HoldersPeople and HoldersGroups are who holds the role now: anywhere for the list of the platform, on the event or
+	// the module for their lists.
+	HoldersPeople int64 `json:"HoldersPeople"`
+	HoldersGroups int64 `json:"HoldersGroups"`
 }
 
 func roleOf(r accessUseCase.Role) roleResponse {
 	return roleResponse{Key: r.Key, Name: r.Name, Description: r.Description, Kind: string(r.Kind), EventID: r.EventID,
-		Builtin: r.Builtin, System: r.System, Rights: names(r.Rights)}
+		Builtin: r.Builtin, System: r.System, Rights: names(r.Rights), HoldersPeople: r.HoldersPeople, HoldersGroups: r.HoldersGroups}
 }
 
 type roleRequest struct {
@@ -323,6 +348,31 @@ func roleInput(c *gin.Context) (accessUseCase.RoleInput, bool) {
 		in.Rights = append(in.Rights, rights.Right(r))
 	}
 	return in, true
+}
+
+// moduleRoles godoc
+// @Summary  The roles that can be given on a module
+// @Tags     access
+// @Produce  json
+// @Param    id  path  string  true  "module"
+// @Success  200  {object}  response.Response{data=[]roleResponse}
+// @Failure  403  {object}  response.Response
+// @Router   /exercises/{id}/roles [get]
+func (h *Handler) moduleRoles(c *gin.Context) {
+	id, ok := param(c, "id")
+	if !ok {
+		return
+	}
+	list, err := h.useCase.ListModuleRoles(c.Request.Context(), id)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	out := make([]roleResponse, len(list))
+	for i, r := range list {
+		out[i] = roleOf(r)
+	}
+	response.AbortWithData(c, out)
 }
 
 // createRole godoc
@@ -415,11 +465,14 @@ type grantResponse struct {
 }
 
 type grantRequest struct {
-	SubjectType string     `json:"SubjectType" binding:"required,oneof=user group"`
-	SubjectID   uuid.UUID  `json:"SubjectID" binding:"required"`
-	Role        string     `json:"Role" binding:"required"`
-	ExpiresAt   *time.Time `json:"ExpiresAt"`
-	Reason      string     `json:"Reason"`
+	SubjectType string    `json:"SubjectType" binding:"required,oneof=user group"`
+	SubjectID   uuid.UUID `json:"SubjectID" binding:"required_without=Email"`
+	// Email names a person by their exact address instead of SubjectID. At an event an address without an account gets
+	// an invitation (the answer is the same); elsewhere it is refused.
+	Email     string     `json:"Email"`
+	Role      string     `json:"Role" binding:"required"`
+	ExpiresAt *time.Time `json:"ExpiresAt"`
+	Reason    string     `json:"Reason"`
 }
 
 type createdResponse struct {
@@ -480,8 +533,16 @@ func (h *Handler) grant(c *gin.Context) {
 			return
 		}
 	}
+	if req.Email != "" && o.EventID != uuid.Nil && req.SubjectType == "user" {
+		if _, err := h.useCase.GrantStaff(c.Request.Context(), o.EventID, eventStaffUseCase.GrantInput{Email: req.Email, Role: req.Role, Until: req.ExpiresAt}); err != nil {
+			response.AbortWithError(c, err)
+			return
+		}
+		response.AbortWithSuccess(c)
+		return
+	}
 	id, err := h.useCase.GrantAccessRole(c.Request.Context(), o, accessUseCase.GrantInput{SubjectType: req.SubjectType,
-		SubjectID: req.SubjectID, Role: req.Role, ExpiresAt: req.ExpiresAt, Reason: req.Reason})
+		SubjectID: req.SubjectID, Email: req.Email, Role: req.Role, ExpiresAt: req.ExpiresAt, Reason: req.Reason})
 	if err != nil {
 		response.AbortWithError(c, err)
 		return
@@ -512,4 +573,121 @@ func (h *Handler) revoke(c *gin.Context) {
 		return
 	}
 	response.AbortWithSuccess(c)
+}
+
+type personGrantResponse struct {
+	ID         uuid.UUID  `json:"ID"`
+	EventID    *uuid.UUID `json:"EventID"`
+	ModuleID   *uuid.UUID `json:"ModuleID"`
+	ObjectName string     `json:"ObjectName"`
+	Role       string     `json:"Role"`
+	RoleName   string     `json:"RoleName"`
+	ExpiresAt  *time.Time `json:"ExpiresAt"`
+	GrantedAt  time.Time  `json:"GrantedAt"`
+	// GroupID and GroupName name the group the role comes through; empty for the person's own.
+	GroupID   *uuid.UUID `json:"GroupID"`
+	GroupName string     `json:"GroupName"`
+}
+
+// personGrants godoc
+// @Summary  Every role a person holds, their own and through groups
+// @Tags     access
+// @Produce  json
+// @Param    userID  path  string  true  "person"
+// @Success  200  {object}  response.Response{data=[]personGrantResponse}
+// @Failure  403  {object}  response.Response
+// @Router   /users/{userID}/grants [get]
+func (h *Handler) personGrants(c *gin.Context) {
+	id, ok := param(c, "userID")
+	if !ok {
+		return
+	}
+	list, err := h.useCase.PersonAccessGrants(c.Request.Context(), id)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	out := make([]personGrantResponse, len(list))
+	for i, g := range list {
+		out[i] = personGrantResponse{ID: g.ID, EventID: g.EventID, ModuleID: g.ModuleID, ObjectName: g.ObjectName, Role: g.Role,
+			RoleName: g.RoleName, ExpiresAt: g.ExpiresAt, GrantedAt: g.GrantedAt, GroupID: g.GroupID, GroupName: g.GroupName}
+	}
+	response.AbortWithData(c, out)
+}
+
+type journalEntryResponse struct {
+	ID          int64      `json:"ID"`
+	At          time.Time  `json:"At"`
+	ActorID     *uuid.UUID `json:"ActorID"`
+	ActorName   string     `json:"ActorName"`
+	Action      string     `json:"Action"`
+	Scope       string     `json:"Scope"`
+	EventID     *uuid.UUID `json:"EventID"`
+	ModuleID    *uuid.UUID `json:"ModuleID"`
+	ObjectName  string     `json:"ObjectName"`
+	SubjectType string     `json:"SubjectType"`
+	SubjectID   *uuid.UUID `json:"SubjectID"`
+	SubjectName string     `json:"SubjectName"`
+	GroupID     *uuid.UUID `json:"GroupID"`
+	GroupName   string     `json:"GroupName"`
+	// AddedRights and RemovedRights are what a change of a role did to its rights.
+	AddedRights   []string `json:"AddedRights"`
+	RemovedRights []string `json:"RemovedRights"`
+	Role        string     `json:"Role"`
+	RoleName    string     `json:"RoleName"`
+	Reason      string     `json:"Reason"`
+}
+
+type journalResponse struct {
+	Entries []journalEntryResponse `json:"Entries"`
+	// More reports that an older page follows: ask with before = the ID of the last entry.
+	More bool `json:"More"`
+}
+
+// journal godoc
+// @Summary  The journal of the roles given and taken back, newest first
+// @Tags     access
+// @Produce  json
+// @Param    eventID   query  string  false  "one event"
+// @Param    moduleID  query  string  false  "one module"
+// @Param    personID  query  string  false  "one person"
+// @Param    before    query  int     false  "the last entry of the page before"
+// @Param    role      query  string  false  "one role"
+// @Success  200  {object}  response.Response{data=journalResponse}
+// @Failure  403  {object}  response.Response
+// @Router   /access/journal [get]
+func (h *Handler) journal(c *gin.Context) {
+	f := accessUseCase.JournalFilter{Role: c.Query("role")}
+	for name, to := range map[string]*uuid.UUID{"eventID": &f.EventID, "moduleID": &f.ModuleID, "personID": &f.PersonID} {
+		if raw := c.Query(name); raw != "" {
+			id, err := uuid.FromString(raw)
+			if err != nil {
+				response.AbortWithBadRequest(c, err)
+				return
+			}
+			*to = id
+		}
+	}
+	if raw := c.Query("before"); raw != "" {
+		before, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			response.AbortWithBadRequest(c, err)
+			return
+		}
+		f.Before = before
+	}
+	page, err := h.useCase.AccessJournal(c.Request.Context(), f)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	out := journalResponse{Entries: make([]journalEntryResponse, len(page.Entries)), More: page.More}
+	for i, e := range page.Entries {
+		out.Entries[i] = journalEntryResponse{ID: e.ID, At: e.At, ActorID: e.ActorID, ActorName: e.ActorName, Action: e.Action, Scope: e.Scope,
+			EventID: e.EventID, ModuleID: e.ModuleID, ObjectName: e.ObjectName, SubjectType: e.SubjectType, SubjectID: e.SubjectID,
+			SubjectName: e.SubjectName, GroupID: e.GroupID, GroupName: e.GroupName, AddedRights: e.AddedRights,
+			RemovedRights: e.RemovedRights, Role: e.Role, RoleName: e.RoleName, Reason: e.Reason}
+	}
+	c.Header("Cache-Control", "private, no-store")
+	response.AbortWithData(c, out)
 }

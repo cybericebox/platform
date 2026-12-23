@@ -80,9 +80,6 @@ type Status struct {
 	HasPassword bool
 	// Pending is the first factor of this session that waits for the confirmation from the mailbox; nil when none.
 	Pending *Pending
-	// EnrolmentRequired is true for an account that must have a second factor (a platform super administrator) and has
-	// none yet: the session can do nothing but enrol one (ErrSecondFactorEnrolmentRequired).
-	EnrolmentRequired bool
 	// StepUp is the last confirmation of the current session; nil when there is none.
 	StepUp *StepUp
 }

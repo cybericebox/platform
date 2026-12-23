@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
@@ -65,7 +65,7 @@ func (h *Handler) listManageSolutionAttempts(ctx *gin.Context) {
 		response.AbortWithUnauthenticated(ctx)
 		return
 	}
-	err := h.requireManageFor(ctx, eventID, claims.UserID, authz.EventAttemptsAnswersRead)
+	err := h.requireRight(ctx, eventID, claims.UserID, rights.EventAnswersView)
 	if err != nil && !errors.Is(err, eventManagerModel.ErrEventManagementForbidden.Err()) {
 		response.AbortWithError(ctx, err)
 		return

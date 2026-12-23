@@ -2,7 +2,7 @@ package app
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/delivery/repository/accessGrantRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
 	"github.com/cybericebox/backend/internal/useCase/keyrotation"
 	"github.com/cybericebox/backend/internal/useCase/notification/startupdefaults"
@@ -15,7 +15,6 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/advisory"
-	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller"
 	"github.com/cybericebox/backend/internal/delivery/infrastructure/agentfleet"
@@ -128,12 +127,10 @@ func Run(cfg *config.Config) {
 	// The key check of AUTHZ_MODE compare and keys: the grants of the database (a person's own and their groups'),
 	// cached per access_version. Always built: GET /auth/access reads it in every mode, and the access groups use it
 	// for the delegation rule.
-	authorizer := authz.NewEvaluator(authz.NewCachedStore(accessGrantRepo.New(repo.Queries), 0), nil)
 
 	// ── useCases ──
 	deps := useCase.Dependencies{
 		Repo:               repo,
-		Authorizer:         authorizer,
 		EnqueuerFactory:    wc,
 		SMTPEnv:            cfg.Infrastructure.SMTP,
 		OAuth:              cls.oauthClient,
@@ -320,10 +317,6 @@ func Run(cfg *config.Config) {
 	}()
 
 	// ── delivery ──
-	// Only compare and keys let the key check decide a route.
-	if mode, _ := authz.ParseMode(cfg.Auth.Authz.Mode); mode != authz.ModeGate {
-		log.Info().Str("mode", string(mode)).Msg("Access control: key check on")
-	}
 	ctrl := controller.NewController(
 		controller.Dependencies{
 			UseCase:              ucs,
@@ -332,7 +325,8 @@ func Run(cfg *config.Config) {
 			RateLimit:            cfg.RateLimit,
 			Inflight:             cfg.Inflight,
 			ErrorJournal:         ucs.Journal,
-			Authorizer:           authorizer,
+			Rights:               rightsRepo.New(repo.Queries),
+			Factors:              factorsOf(cfg.Auth, ucs),
 		},
 	)
 	ctrl.Start()

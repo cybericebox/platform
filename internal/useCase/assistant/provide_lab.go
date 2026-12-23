@@ -171,7 +171,7 @@ func (u *UseCase) authorizeLab(ctx context.Context, user, exercise, version, var
 	if account.IsBlocked() || account.IsDeleted() {
 		return forbidden
 	}
-	actor := exerciseUseCase.Actor{UserID: user, Role: account.Role}
+	actor := exerciseUseCase.Actor{UserID: user}
 	err = u.labs.AuthorizeTestDeploy(ctx, actor, exercise, version, variant)
 	if err == nil {
 		return nil

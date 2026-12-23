@@ -71,7 +71,7 @@ func (f *fakeMedia) RemoveReferencesBatch(_ context.Context, _ string, refIDs []
 }
 
 func newUC(q exercise.IRepository, m exercise.IMedia) *exercise.ExerciseUseCase {
-	return newTestExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: nil, Media: m})
+	return newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: nil, Media: m})
 }
 
 // expectEditableExercise stubs the loadEditable pre-read (exists, active,

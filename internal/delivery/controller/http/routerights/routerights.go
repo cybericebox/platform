@@ -1,5 +1,5 @@
-// Package routerights is the one table of the rights the routes of the API need. Nothing decides by it yet: the gates
-// of the route declarations still do. A route whose caller is admitted by a relation (participant, captain, team
+// Package routerights is the one table of the rights the routes of the API need, and the admission of a request by
+// them. A route whose caller is admitted by a relation (participant, captain, team
 // member, owner of the object) has that relation in its declaration and, without a right, no line here.
 package routerights
 

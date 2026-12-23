@@ -15,11 +15,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/clientaddr"
-	"github.com/cybericebox/backend/internal/delivery/controller/http/errjournal"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	"github.com/cybericebox/backend/internal/model/clientip"
@@ -42,9 +41,6 @@ type IUseCase interface {
 	RecordAdminAction(ctx context.Context, entry adminAuditUseCase.Entry) error
 	// StepUpState is the last step-up of a session (RequireStepUp); read only on the routes that need one.
 	StepUpState(ctx context.Context, sessionID uuid.UUID) (secondFactorModel.StepUp, error)
-	// EnrolmentRequired: the caller is a platform super administrator without a second factor, who must enrol one
-	// before anything else (see enrolmentRoutes).
-	EnrolmentRequired(ctx context.Context, claims authModel.AuthClaims) (bool, error)
 }
 
 // Limiter is the general request limiter; the gate asks it once the caller is known. A request without
@@ -65,9 +61,10 @@ type Protection struct {
 	streamRecheck time.Duration
 	// stepUpRequired is AUTHZ_STEP_UP_REQUIRED: off, RequireStepUp lets every request through.
 	stepUpRequired bool
-	// mode is AUTHZ_MODE; authz answers the key check (nil: the gate always decides).
-	mode  authz.Mode
-	authz authz.Authorizer
+	// rights reads the grants the admission of a route asks for (nil: no listed route opens); factors says who has a
+	// second factor.
+	rights  RightsStore
+	factors rights.Factors
 
 	recaptchaMu     sync.Mutex
 	recaptchaClient *recaptcha.Client
@@ -82,8 +79,10 @@ type Dependencies struct {
 	Captcha CaptchaVerifier
 	// StreamRecheck is how often an open stream of an event-only session is checked again; zero: 15 seconds.
 	StreamRecheck time.Duration
-	// Authorizer answers the key check of AUTHZ_MODE compare and keys; nil keeps the gate in charge.
-	Authorizer authz.Authorizer
+	// Rights reads the grants the routes ask for; nil opens no route that asks for a right.
+	Rights RightsStore
+	// Factors says who has a second factor; nil: nobody.
+	Factors rights.Factors
 }
 
 func New(deps Dependencies) *Protection {
@@ -95,12 +94,12 @@ func New(deps Dependencies) *Protection {
 		recaptcha: deps.Config.Recaptcha,
 
 		stepUpRequired: deps.Config.Authz.StepUpRequired,
-		authz:          deps.Authorizer,
+		rights:         deps.Rights,
+		factors:        deps.Factors,
 	}
 	if p.streamRecheck = deps.StreamRecheck; p.streamRecheck <= 0 {
 		p.streamRecheck = defaultStreamRecheck
 	}
-	p.mode, _ = authz.ParseMode(deps.Config.Authz.Mode)
 	p.captcha = deps.Captcha
 	if p.captcha == nil {
 		p.captcha = p.newCaptchaVerifier(deps.Config)
@@ -128,11 +127,9 @@ func (p *Protection) RequireAPIHost(ctx *gin.Context) {
 	ctx.Next()
 }
 
-// RequirePermission is the single entry point that gates a route: it runs
-// checkAuthentication internally (hard-401 if required.RequireAuthentication()
-// is true, i.e. the permission is not public-optional; silent otherwise),
-// which injects the role into the request context. An unauthenticated caller
-// uses RolePublic only for permissions explicitly granted to that role.
+// RequirePermission is the sign-in gate of a route: required says only whether an anonymous caller may pass (a
+// public-optional permission) and names the line of the admin audit. What a signed-in caller may do on the route is
+// its rights (admit), asked here or in Route.
 func (p *Protection) RequirePermission(required rbac.Permission) gin.HandlerFunc {
 	silentAuthCheck := required.RequireAuthentication() == false
 	return func(ctx *gin.Context) {
@@ -143,32 +140,17 @@ func (p *Protection) RequirePermission(required rbac.Permission) gin.HandlerFunc
 			return
 		}
 
-		_, authenticated := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-		if p.authz != nil && p.mode != authz.ModeGate {
-			// The checks inside handlers and use cases follow the same mode (authz.Decide).
-			ctx.Request = ctx.Request.WithContext(authz.WithGuard(ctx.Request.Context(), authz.NewGuard(p.mode, p.authz)))
-		}
-		legacyAllowed := rbac.HasPermissionInContext(ctx.Request.Context(), required) ||
-			(!authenticated && rbac.RolePublic.HasPermission(required))
-		refused, after := p.keyGate(ctx, required, legacyAllowed)
-		if refused && ctx.IsAborted() {
-			return
-		}
-		if refused {
-			// The journal records which permission refused: refusals point at wrong permissions.
-			errjournal.SetPermission(ctx, string(required))
-			response.AbortWithForbidden(ctx)
-			// A refused administrative action by a signed-in user is worth a
-			// line too (probing shows up as a run of 403s).
+		p.withChecker(ctx)
+		// A route that declares itself with this gate is admitted here; a route behind a group gate, in Route.
+		if decl, ok := DeclFromContext(ctx); ok && !p.admit(ctx, decl) {
+			// A refused administrative action by a signed-in user is worth a line too (probing shows up as a run
+			// of 403s).
 			p.recordAudit(ctx, required, http.StatusForbidden)
 			return
 		}
 		stop := p.guardEventStream(ctx)
 		defer stop()
 		ctx.Next()
-		if after != nil {
-			after()
-		}
 		p.recordAudit(ctx, required, response.FinalStatus(ctx))
 	}
 }
@@ -182,26 +164,32 @@ func (p *Protection) RequirePermission(required rbac.Permission) gin.HandlerFunc
 // AUTHZ_STEP_UP_REQUIRED off it lets every request through and reads nothing.
 func (p *Protection) RequireStepUp(maxAge time.Duration, requireFactor bool) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		if !p.stepUpRequired {
+		if p.stepUp(ctx, maxAge, requireFactor) {
 			ctx.Next()
-			return
 		}
-		claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-		if !ok || claims.SessionID == uuid.Nil {
-			response.AbortWithError(ctx, secondFactorModel.ErrStepUpRequired.Err())
-			return
-		}
-		s, err := p.useCase.StepUpState(ctx.Request.Context(), claims.SessionID)
-		if err != nil {
-			response.AbortWithError(ctx, err)
-			return
-		}
-		if !s.Fresh(time.Now(), maxAge) || (requireFactor && !s.Method.IsSecondFactor()) {
-			response.AbortWithError(ctx, secondFactorModel.ErrStepUpRequired.Err())
-			return
-		}
-		ctx.Next()
 	}
+}
+
+// stepUp reports whether the session was confirmed recently enough; if not, it has answered the request.
+func (p *Protection) stepUp(ctx *gin.Context, maxAge time.Duration, requireFactor bool) bool {
+	if !p.stepUpRequired {
+		return true
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok || claims.SessionID == uuid.Nil {
+		response.AbortWithError(ctx, secondFactorModel.ErrStepUpRequired.Err())
+		return false
+	}
+	s, err := p.useCase.StepUpState(ctx.Request.Context(), claims.SessionID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return false
+	}
+	if !s.Fresh(time.Now(), maxAge) || (requireFactor && !s.Method.IsSecondFactor()) {
+		response.AbortWithError(ctx, secondFactorModel.ErrStepUpRequired.Err())
+		return false
+	}
+	return true
 }
 
 // auditRecordTimeout bounds writing one audit entry, detached from the request.
@@ -346,18 +334,6 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 		}
 		return p.refuse(ctx, refusal)
 	}
-	if claims.Role == rbac.RoleSuperAdmin && !enrolmentRoute(ctx) {
-		required, eErr := p.useCase.EnrolmentRequired(ctx.Request.Context(), claims)
-		switch {
-		case eErr != nil:
-			return p.failed(ctx, eErr, false)
-		case required && silent:
-			// A public-optional page of a super administrator who has not enrolled: shown as to an anonymous visitor.
-			return p.failedSilently(ctx, secondFactorModel.ErrSecondFactorEnrolmentRequired.Err())
-		case required:
-			return p.refuse(ctx, secondFactorModel.ErrSecondFactorEnrolmentRequired.Err())
-		}
-	}
 	ctx.Request = ctx.Request.WithContext(rbac.ContextWithCurrentUserSession(ctx.Request.Context(), claims))
 	if value, ok := p.useCase.ReissueCookie(pass); ok {
 		setCookie(ctx, authModel.SessionCookie, value, http.SameSiteStrictMode, p.ttl)
@@ -367,28 +343,6 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 		}
 	}
 	return true
-}
-
-// enrolmentRoutes are the only routes a platform super administrator without a second factor can use: the status page
-// of the factors, enrolling a passkey or an authenticator app, the step-up that confirms it (POST /auth/step-up, with
-// the account view its dialog reads), the profile (so the client can show who is signed in), and sign-out. Paths are the registered routes (gin FullPath) without the /api prefix.
-var enrolmentRoutes = map[string]bool{
-	"GET /auth/second-factor":                 true,
-	"GET /auth/me":                            true,
-	"GET /auth/account":                       true,
-	"POST /auth/step-up":                      true,
-	"GET /auth/passkeys":                      true,
-	"POST /auth/passkeys/registration/begin":  true,
-	"POST /auth/passkeys/registration/finish": true,
-	"POST /auth/totp/begin":                   true,
-	"POST /auth/totp/finish":                  true,
-	"POST /auth/second-factor/confirm":        true,
-	"POST /auth/second-factor/resend":         true,
-	"POST /auth/sign-out":                     true,
-}
-
-func enrolmentRoute(ctx *gin.Context) bool {
-	return enrolmentRoutes[ctx.Request.Method+" "+strings.TrimPrefix(ctx.FullPath(), "/api")]
 }
 
 // SessionKey names the caller's session for the in-flight limiter when the session cookie opens (decrypt,

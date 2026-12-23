@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -194,12 +194,12 @@ func (h *Handler) answerFairPlayReport(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	mayProblem, err := h.holdsEventKey(ctx, eventID, "event.attempts.update", authz.EventAttemptsUpdate)
+	mayProblem, err := h.holds(ctx.Request.Context(), eventID, rights.EventAttemptsDecide)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	mayDecide, err := h.verdictAllowed(ctx, eventID, claims)
+	mayDecide, err := h.holds(ctx.Request.Context(), eventID, rights.EventVerdictsDecide)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -256,32 +256,4 @@ func (h *Handler) openFairPlayCaseFromReport(ctx *gin.Context) {
 		return
 	}
 	response.AbortWithData(ctx, out)
-}
-
-// requireReportAnswer admits who answers a report or opens a case from it: an organiser (event.attempts.update) or the jury
-// (event.verdicts.decide). The answer itself is checked again by the kind of the report.
-func (h *Handler) requireReportAnswer(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	allowed, err := authz.Decide(ctx.Request.Context(), "event.reports.answer", func() (bool, error) { return h.gateManages(ctx, eventID, claims) },
-		func(k authz.Holds) (bool, error) {
-			if held, err := k.Event(authz.EventAttemptsUpdate, eventID); err != nil || held {
-				return held, err
-			}
-			return k.Event(authz.EventVerdictsDecide, eventID)
-		})
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	if !allowed && !h.holdsJuryRole(ctx, eventID) {
-		response.AbortWithError(ctx, eventManagerForbidden())
-	}
 }

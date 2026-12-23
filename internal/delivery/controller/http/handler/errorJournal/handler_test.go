@@ -134,12 +134,6 @@ func TestEveryRouteIsGatedAndWritesNeedTheWritePermission(t *testing.T) {
 		call(r, rt.method, rt.path, "{}")
 		require.Equal(t, []rbac.Permission{rt.want}, gate.hit, rt.method+" "+rt.path)
 	}
-	// nobody holds them except through "*", which only a super admin has
-	for _, role := range []rbac.Role{rbac.RoleAdmin, rbac.RoleAdminViewer, rbac.RoleUser, rbac.RolePublic} {
-		assert.False(t, role.HasPermission(rbac.PermPlatformErrorsRead), role)
-		assert.False(t, role.HasPermission(rbac.PermPlatformErrorsWrite), role)
-	}
-	assert.True(t, rbac.RoleSuperAdmin.HasPermission(rbac.PermPlatformErrorsWrite))
 }
 
 func TestListParsesFiltersAndReturnsGroups(t *testing.T) {

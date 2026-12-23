@@ -70,7 +70,7 @@ func variantIDs(c *gin.Context) (actor exerciseUseCase.Actor, exerciseID, versio
 		response.AbortWithBadRequest(c)
 		return
 	}
-	return exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, exerciseID, versionID, variantID, true
+	return exerciseUseCase.Actor{UserID: claims.UserID}, exerciseID, versionID, variantID, true
 }
 
 // ids reads the actor, the variant's path and the opponent's position; false means the response is already written.

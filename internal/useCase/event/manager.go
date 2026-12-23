@@ -16,12 +16,11 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	vpnModel "github.com/cybericebox/backend/internal/model/vpn"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	signalModel "github.com/cybericebox/backend/internal/model/signal"
 	"github.com/cybericebox/backend/internal/model/usertext"
+	vpnModel "github.com/cybericebox/backend/internal/model/vpn"
 )
 
 // ListEventManagers lists every event-local management membership. The event
@@ -59,11 +58,6 @@ func (u *EventUseCase) SetEventManager(ctx context.Context, eventID uuid.UUID, i
 	if u.signalPublishers == nil {
 		if err = u.rejectApprovedParticipant(ctx, eventID, in.UserID); err != nil {
 			return EventManagerView{}, err
-		}
-		if role == eventManagerModel.RoleViewer {
-			if err = u.rejectRedundantViewer(ctx, in.UserID); err != nil {
-				return EventManagerView{}, err
-			}
 		}
 		prev, prevErr := u.managers.Get(ctx, eventID, in.UserID)
 		var value eventManagerModel.EventManager
@@ -132,11 +126,6 @@ func (u *EventUseCase) SetEventManagerIn(ctx context.Context, txRepo IRepository
 	}
 	if err = u.rejectApprovedParticipant(ctx, eventID, in.UserID); err != nil {
 		return EventManagerView{}, nil, err
-	}
-	if role == eventManagerModel.RoleViewer {
-		if err = u.rejectRedundantViewer(ctx, in.UserID); err != nil {
-			return EventManagerView{}, nil, err
-		}
 	}
 	txCtx := context.WithValue(ctx, unitRepoKey{}, txRepo)
 	managers := eventManagerRepo.New(txRepo)
@@ -311,7 +300,12 @@ func (u *EventUseCase) rejectApprovedParticipant(ctx context.Context, eventID, u
 	if u.participants == nil {
 		return nil
 	}
-	p, err := u.participants.Get(ctx, eventID, userID)
+	// The claim of an invitation asks this from inside its transaction: then it reads through it.
+	participants := u.participants
+	if q, ok := postgres.QueriesOfTransaction(ctx); ok {
+		participants = participantRepo.New(q)
+	}
+	p, err := participants.Get(ctx, eventID, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return nil
@@ -320,25 +314,6 @@ func (u *EventUseCase) rejectApprovedParticipant(ctx context.Context, eventID, u
 	}
 	if p.Status == participantModel.StatusApproved {
 		return eventManagerModel.ErrEventManagerIsParticipant.Err()
-	}
-	return nil
-}
-
-// rejectRedundantViewer refuses the viewer role for platform staff with
-// events.read: they already read every event, so the assignment adds nothing.
-func (u *EventUseCase) rejectRedundantViewer(ctx context.Context, userID uuid.UUID) error {
-	if u.userProfiles == nil {
-		return nil
-	}
-	user, err := u.userProfiles.GetUserByID(ctx, userID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return nil
-		}
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event manager user").Err()
-	}
-	if rbac.Role(user.Role).HasPermission(rbac.PermEventsRead) {
-		return eventManagerModel.ErrEventManagerViewerRedundant.Err()
 	}
 	return nil
 }

@@ -13,6 +13,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const accessActiveUser = `-- name: AccessActiveUser :one
+SELECT id FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL
+`
+
+// The person, when they can hold access (no row: not found, blocked or deleted).
+func (q *Queries) AccessActiveUser(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, accessActiveUser, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const accessEventExists = `-- name: AccessEventExists :one
 SELECT EXISTS (SELECT 1 FROM events WHERE id = $1)::boolean
 `
@@ -22,30 +34,6 @@ func (q *Queries) AccessEventExists(ctx context.Context, id uuid.UUID) (bool, er
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
-}
-
-const accessUserRole = `-- name: AccessUserRole :one
-SELECT role::text AS role FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL
-`
-
-// The stored role of an active person (no row: not found or cannot hold access).
-func (q *Queries) AccessUserRole(ctx context.Context, id uuid.UUID) (string, error) {
-	row := q.db.QueryRow(ctx, accessUserRole, id)
-	var role string
-	err := row.Scan(&role)
-	return role, err
-}
-
-const accessUserStoredRole = `-- name: AccessUserStoredRole :one
-SELECT role::text AS role FROM users WHERE id = $1
-`
-
-// The stored role of a person whatever their status (a blocked person still holds their role).
-func (q *Queries) AccessUserStoredRole(ctx context.Context, id uuid.UUID) (string, error) {
-	row := q.db.QueryRow(ctx, accessUserStoredRole, id)
-	var role string
-	err := row.Scan(&role)
-	return role, err
 }
 
 const addAccessGroupMember = `-- name: AddAccessGroupMember :execrows
@@ -120,53 +108,6 @@ func (q *Queries) CreateAccessGroup(ctx context.Context, arg CreateAccessGroupPa
 		&i.MemberCount,
 	)
 	return i, err
-}
-
-const deleteGroupEventGrant = `-- name: DeleteGroupEventGrant :one
-DELETE
-FROM event_access_grants
-WHERE id = $1
-  AND subject_type = 'group'
-  AND subject_id = $2
-RETURNING event_id, role_key
-`
-
-type DeleteGroupEventGrantParams struct {
-	ID      uuid.UUID `json:"id"`
-	GroupID uuid.UUID `json:"group_id"`
-}
-
-type DeleteGroupEventGrantRow struct {
-	EventID uuid.UUID `json:"event_id"`
-	RoleKey string    `json:"role_key"`
-}
-
-func (q *Queries) DeleteGroupEventGrant(ctx context.Context, arg DeleteGroupEventGrantParams) (DeleteGroupEventGrantRow, error) {
-	row := q.db.QueryRow(ctx, deleteGroupEventGrant, arg.ID, arg.GroupID)
-	var i DeleteGroupEventGrantRow
-	err := row.Scan(&i.EventID, &i.RoleKey)
-	return i, err
-}
-
-const deleteGroupPlatformGrant = `-- name: DeleteGroupPlatformGrant :one
-DELETE
-FROM access_grants
-WHERE id = $1
-  AND subject_type = 'group'
-  AND subject_id = $2
-RETURNING role_key
-`
-
-type DeleteGroupPlatformGrantParams struct {
-	ID      uuid.UUID `json:"id"`
-	GroupID uuid.UUID `json:"group_id"`
-}
-
-func (q *Queries) DeleteGroupPlatformGrant(ctx context.Context, arg DeleteGroupPlatformGrantParams) (string, error) {
-	row := q.db.QueryRow(ctx, deleteGroupPlatformGrant, arg.ID, arg.GroupID)
-	var role_key string
-	err := row.Scan(&role_key)
-	return role_key, err
 }
 
 const getAccessGroup = `-- name: GetAccessGroup :one
@@ -266,71 +207,6 @@ func (q *Queries) InsertAccessGroupLog(ctx context.Context, arg InsertAccessGrou
 	return err
 }
 
-const insertGroupEventGrant = `-- name: InsertGroupEventGrant :one
-INSERT INTO event_access_grants (event_id, subject_type, subject_id, role_key, granted_by, expires_at, reason)
-VALUES ($1, 'group', $2, $3, $4, $5,
-        $6)
-ON CONFLICT (event_id, subject_type, subject_id, role_key) DO UPDATE SET expires_at = EXCLUDED.expires_at,
-                                                                         reason     = EXCLUDED.reason,
-                                                                         granted_by = EXCLUDED.granted_by,
-                                                                         granted_at = now()
-RETURNING id
-`
-
-type InsertGroupEventGrantParams struct {
-	EventID   uuid.UUID          `json:"event_id"`
-	GroupID   uuid.UUID          `json:"group_id"`
-	RoleKey   string             `json:"role_key"`
-	GrantedBy uuid.NullUUID      `json:"granted_by"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
-	Reason    string             `json:"reason"`
-}
-
-func (q *Queries) InsertGroupEventGrant(ctx context.Context, arg InsertGroupEventGrantParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, insertGroupEventGrant,
-		arg.EventID,
-		arg.GroupID,
-		arg.RoleKey,
-		arg.GrantedBy,
-		arg.ExpiresAt,
-		arg.Reason,
-	)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
-}
-
-const insertGroupPlatformGrant = `-- name: InsertGroupPlatformGrant :one
-INSERT INTO access_grants (subject_type, subject_id, role_key, granted_by, expires_at, reason)
-VALUES ('group', $1, $2, $3, $4, $5)
-ON CONFLICT (subject_type, subject_id, role_key) DO UPDATE SET expires_at = EXCLUDED.expires_at,
-                                                               reason     = EXCLUDED.reason,
-                                                               granted_by = EXCLUDED.granted_by,
-                                                               granted_at = now()
-RETURNING id
-`
-
-type InsertGroupPlatformGrantParams struct {
-	GroupID   uuid.UUID          `json:"group_id"`
-	RoleKey   string             `json:"role_key"`
-	GrantedBy uuid.NullUUID      `json:"granted_by"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
-	Reason    string             `json:"reason"`
-}
-
-func (q *Queries) InsertGroupPlatformGrant(ctx context.Context, arg InsertGroupPlatformGrantParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, insertGroupPlatformGrant,
-		arg.GroupID,
-		arg.RoleKey,
-		arg.GrantedBy,
-		arg.ExpiresAt,
-		arg.Reason,
-	)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
-}
-
 const isAccessGroupMember = `-- name: IsAccessGroupMember :one
 SELECT EXISTS (SELECT 1 FROM access_group_members WHERE group_id = $1 AND user_id = $2)::boolean
 `
@@ -364,30 +240,41 @@ func (q *Queries) IsApprovedParticipant(ctx context.Context, arg IsApprovedParti
 }
 
 const listAccessGroupGrants = `-- name: ListAccessGroupGrants :many
-SELECT p.id, 'platform'::text AS scope_type, NULL::uuid AS event_id, p.role_key, p.granted_by, p.granted_at, p.expires_at, p.reason
-FROM access_grants p
-WHERE p.subject_type = 'group'
-  AND p.subject_id = $1
-UNION ALL
-SELECT e.id, 'event'::text, e.event_id, e.role_key, e.granted_by, e.granted_at, e.expires_at, e.reason
-FROM event_access_grants e
-WHERE e.subject_type = 'group'
-  AND e.subject_id = $1
-ORDER BY granted_at DESC, id
+SELECT held.id, held.scope_type, held.event_id, held.module_id, held.role_key, held.granted_by, held.granted_at, held.expires_at, held.reason,
+       COALESCE(r.name, '')::text AS role_name,
+       COALESCE(NULLIF(ev.internal_name, ''), ev.name, x.name, '')::text AS object_name
+FROM (SELECT id, 'platform'::text AS scope_type, NULL::uuid AS event_id, NULL::uuid AS module_id, subject_type, subject_id,
+             role_key, granted_by, granted_at, expires_at, reason
+      FROM access_grants
+      UNION ALL
+      SELECT id, 'event'::text, event_id, NULL::uuid, subject_type, subject_id, role_key, granted_by, granted_at, expires_at, reason
+      FROM event_access_grants
+      UNION ALL
+      SELECT id, 'module'::text, NULL::uuid, exercise_id, subject_type, subject_id, role_key, granted_by, granted_at, expires_at, reason
+      FROM module_access_grants) held
+         LEFT JOIN access_roles r ON r.key = held.role_key
+         LEFT JOIN events ev ON ev.id = held.event_id
+         LEFT JOIN exercises x ON x.id = held.module_id
+WHERE held.subject_type = 'group'
+  AND held.subject_id = $1::uuid
+ORDER BY held.granted_at DESC, held.id
 `
 
 type ListAccessGroupGrantsRow struct {
-	ID        uuid.UUID          `json:"id"`
-	ScopeType string             `json:"scope_type"`
-	EventID   uuid.NullUUID      `json:"event_id"`
-	RoleKey   string             `json:"role_key"`
-	GrantedBy uuid.NullUUID      `json:"granted_by"`
-	GrantedAt time.Time          `json:"granted_at"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
-	Reason    string             `json:"reason"`
+	ID         uuid.UUID          `json:"id"`
+	ScopeType  string             `json:"scope_type"`
+	EventID    uuid.NullUUID      `json:"event_id"`
+	ModuleID   uuid.NullUUID      `json:"module_id"`
+	RoleKey    string             `json:"role_key"`
+	GrantedBy  uuid.NullUUID      `json:"granted_by"`
+	GrantedAt  time.Time          `json:"granted_at"`
+	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+	Reason     string             `json:"reason"`
+	RoleName   string             `json:"role_name"`
+	ObjectName string             `json:"object_name"`
 }
 
-// Every grant of a group, platform and event, newest first.
+// Every grant of a group (platform, event and module), newest first, with the names of the role and of the object.
 func (q *Queries) ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListAccessGroupGrantsRow, error) {
 	rows, err := q.db.Query(ctx, listAccessGroupGrants, subjectID)
 	if err != nil {
@@ -401,11 +288,14 @@ func (q *Queries) ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID
 			&i.ID,
 			&i.ScopeType,
 			&i.EventID,
+			&i.ModuleID,
 			&i.RoleKey,
 			&i.GrantedBy,
 			&i.GrantedAt,
 			&i.ExpiresAt,
 			&i.Reason,
+			&i.RoleName,
+			&i.ObjectName,
 		); err != nil {
 			return nil, err
 		}
@@ -581,25 +471,34 @@ func (q *Queries) ListGroupsOfUser(ctx context.Context, userID uuid.UUID) ([]Lis
 }
 
 const listLiveAccessGroupGrants = `-- name: ListLiveAccessGroupGrants :many
-SELECT NULL::uuid AS event_id, p.role_key
+SELECT NULL::uuid AS event_id, NULL::uuid AS exercise_id, p.role_key
 FROM access_grants p
 WHERE p.subject_type = 'group'
   AND p.subject_id = $1
   AND (p.expires_at IS NULL OR p.expires_at > now())
 UNION ALL
-SELECT e.event_id, e.role_key
+SELECT e.event_id, NULL::uuid, e.role_key
 FROM event_access_grants e
 WHERE e.subject_type = 'group'
   AND e.subject_id = $1
   AND (e.expires_at IS NULL OR e.expires_at > now())
+UNION ALL
+SELECT x.owner_event_id, m.exercise_id, m.role_key
+FROM module_access_grants m
+         JOIN exercises x ON x.id = m.exercise_id
+WHERE m.subject_type = 'group'
+  AND m.subject_id = $1
+  AND (m.expires_at IS NULL OR m.expires_at > now())
 `
 
 type ListLiveAccessGroupGrantsRow struct {
-	EventID uuid.NullUUID `json:"event_id"`
-	RoleKey string        `json:"role_key"`
+	EventID    uuid.NullUUID `json:"event_id"`
+	ExerciseID uuid.NullUUID `json:"exercise_id"`
+	RoleKey    string        `json:"role_key"`
 }
 
-// The grants of a group that reach its members now: platform (event_id NULL) and event.
+// The grants of a group that reach its members now: platform (both ids NULL), event and module (with the event that
+// owns the module, if one does).
 func (q *Queries) ListLiveAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListLiveAccessGroupGrantsRow, error) {
 	rows, err := q.db.Query(ctx, listLiveAccessGroupGrants, subjectID)
 	if err != nil {
@@ -609,7 +508,7 @@ func (q *Queries) ListLiveAccessGroupGrants(ctx context.Context, subjectID uuid.
 	items := []ListLiveAccessGroupGrantsRow{}
 	for rows.Next() {
 		var i ListLiveAccessGroupGrantsRow
-		if err := rows.Scan(&i.EventID, &i.RoleKey); err != nil {
+		if err := rows.Scan(&i.EventID, &i.ExerciseID, &i.RoleKey); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

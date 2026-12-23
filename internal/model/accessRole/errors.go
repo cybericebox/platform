@@ -9,7 +9,7 @@ import (
 
 // Error-code convention: see internal/model/auth/errors.go. Enforced by `mise run lint:errors`.
 //
-// AccessRoleObjectCode — next free detail code: 18.
+// AccessRoleObjectCode — next free detail code: 19.
 //
 //nolint:gochecknoglobals,mnd // the error registry: one var per code, parsed by tools/errorcatalog
 var (
@@ -47,4 +47,6 @@ var (
 				WithMessage("A participant of the event cannot be given a role at it").WithDetailCode(16)
 	ErrExpiryInvalid = err.ErrInvalidData.WithObjectCode(model.AccessRoleObjectCode).
 				WithMessage("The end of the grant must be in the future").WithDetailCode(17)
+	ErrNoAccountForEmail = err.ErrObjectNotFound.WithObjectCode(model.AccessRoleObjectCode).
+				WithMessage("There is no account with this email").WithDetailCode(18)
 )

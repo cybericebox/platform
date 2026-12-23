@@ -199,7 +199,7 @@ CROSS JOIN LATERAL (
            COALESCE(max(ev.start_at), 'epoch'::timestamptz)::timestamptz AS last_shown_at,
            COALESCE(array_agg(COALESCE(NULLIF(ev.internal_name, ''), ev.name) ORDER BY ev.start_at DESC, ev.id)
                         FILTER (WHERE EXISTS (SELECT 1
-                                              FROM event_managers member
+                                              FROM access_granted member
                                               WHERE member.event_id = ev.id
                                                 AND member.user_id = sqlc.arg(viewer_id))), '{}')::text[] AS shown_event_names
     FROM events ev

@@ -110,7 +110,7 @@ func TestDeployVariantTest_UnavailableImageRefusesBeforeAnythingIsCreated(t *tes
 	images := &fakeImageAccess{unavailable: []imageRegistryModel.Availability{{
 		Image: "platform:web@sha256:" + strings.Repeat("2", 64), Status: imageRegistryModel.StatusUnavailable, Reason: imageRegistryModel.ReasonNotFound,
 	}}}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetTestLabGate(gate)
 	uc.SetImageAccess(images)
 
@@ -127,7 +127,7 @@ func TestDeployVariantTest_SendsTheRewrittenTopologyAndThePlatformCredential(t *
 	createdDeploy(q)
 	infra := &fakeInfra{}
 	images := &fakeImageAccess{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetImageAccess(images)
 
 	_, err := uc.DeployVariantTest(context.Background(), ownerID, versionID, variantID, 0)
@@ -153,7 +153,7 @@ func TestDeployVariantTest_UsesTheExerciseImageScope(t *testing.T) {
 			q, variantID, versionID, ownerID := imageFixture(t, exerciseID, "nginx:1")
 			createdDeploy(q)
 			images := &fakeImageAccess{ownerEvent: tc.owner}
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{}})
+			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 			uc.SetImageAccess(images)
 
 			_, err := uc.DeployVariantTest(context.Background(), ownerID, versionID, variantID, 0)
@@ -172,7 +172,7 @@ func TestEventPreviewDeploy_UsesTheEventScope(t *testing.T) {
 	createdDeploy(q)
 	infra := &eventPreviewInfra{fakeInfra: fakeInfra{status: exerciseModel.LabDeployStatus{VPNConfig: "event-config"}}}
 	images := &fakeImageAccess{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}})
 	uc.SetTestLabGate(&eventPreviewGate{until: time.Now().Add(time.Hour)})
 	uc.SetImageAccess(images)
 
@@ -204,7 +204,7 @@ func TestDeployVariantTest_LinkedVariantRunsItsOwnImage(t *testing.T) {
 	createdDeploy(q)
 	infra := &fakeInfra{}
 	images := &fakeImageAccess{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetImageAccess(images)
 
 	_, err = uc.DeployVariantTest(context.Background(), ownerID, versionID, linkedID, 0)

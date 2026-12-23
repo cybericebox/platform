@@ -15,29 +15,28 @@ WHERE id = $1
 -- name: CreateUser :one
 -- Timestamps come from the domain factory, not DB defaults — one source of
 -- truth for entity defaults.
-INSERT INTO users (id, email, first_name, last_name, hashed_password, picture, role, status,
+INSERT INTO users (id, email, first_name, last_name, hashed_password, picture, status,
                    email_confirmed, last_seen, updated_at, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *;
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *;
 
 -- name: UpdateUser :execrows
 -- Whole-aggregate write for the User entity: the repository maps the full
 -- domain model here. Deliberately excludes last_seen (owned by the async
 -- touch hot path — including it would race and lose updates) and created_at
--- (immutable). updated_at comes from the domain (touch), not now().
+-- (immutable), role (written only with the grant, SetUserPlatformRole). updated_at comes from the domain (touch), not now().
 UPDATE users
 SET email           = $2,
     first_name      = $3,
     last_name       = $4,
     hashed_password = $5,
     picture         = $6,
-    role            = $7,
-    status          = $8,
-    email_confirmed = $9,
-    tos_accepted_at = $10,
-    legal_documents = $11,
-    updated_at      = $12,
-    updated_by      = $13,
-    deleted_at      = $14
+    status          = $7,
+    email_confirmed = $8,
+    tos_accepted_at = $9,
+    legal_documents = $10,
+    updated_at      = $11,
+    updated_by      = $12,
+    deleted_at      = $13
 WHERE id = $1
   -- Optimistic lock: the caller sends the updated_at it loaded; a concurrent
   -- write moved it, so 0 rows means "modified since read" (or gone).
@@ -49,8 +48,8 @@ SET last_seen = GREATEST(last_seen, sqlc.arg(seen_at))
 WHERE id = sqlc.arg(id);
 
 -- name: GetUserAccess :one
--- The one query per signed-in request: the global role and the status (blocked) of the caller.
-SELECT role, status, access_version
+-- The one query per signed-in request: the status (blocked) of the caller and the version of what they were given.
+SELECT status, access_version
 FROM users
 WHERE id = $1
   AND deleted_at IS NULL;
@@ -78,7 +77,7 @@ WHERE deleted_at IS NULL
   AND (sqlc.arg(search)::text = '' OR email ILIKE '%' || sqlc.arg(search)::text || '%'
        OR first_name ILIKE '%' || sqlc.arg(search)::text || '%'
        OR last_name ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR role = ANY (sqlc.arg(roles)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR access_user_roles(users.id) && sqlc.arg(roles)::text[])
   AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
   AND (created_at, id) < (sqlc.arg(cursor_created_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
 ORDER BY created_at DESC, id DESC LIMIT sqlc.arg(limit_val);
@@ -90,7 +89,7 @@ WHERE deleted_at IS NULL
   AND (sqlc.arg(search)::text = '' OR email ILIKE '%' || sqlc.arg(search)::text || '%'
        OR first_name ILIKE '%' || sqlc.arg(search)::text || '%'
        OR last_name ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR role = ANY (sqlc.arg(roles)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR access_user_roles(users.id) && sqlc.arg(roles)::text[])
   AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
   AND (sqlc.arg(email_confirmed)::text = '' OR email_confirmed = (sqlc.arg(email_confirmed)::text = 'true'))
   AND (sqlc.arg(sign_in)::text = ''
@@ -107,7 +106,7 @@ WHERE deleted_at IS NULL
   AND (sqlc.arg(search)::text = '' OR email ILIKE '%' || sqlc.arg(search)::text || '%'
        OR first_name ILIKE '%' || sqlc.arg(search)::text || '%'
        OR last_name ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR role = ANY (sqlc.arg(roles)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR access_user_roles(users.id) && sqlc.arg(roles)::text[])
   AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
   AND (sqlc.arg(email_confirmed)::text = '' OR email_confirmed = (sqlc.arg(email_confirmed)::text = 'true'))
   AND (sqlc.arg(sign_in)::text = ''
@@ -117,8 +116,8 @@ WHERE deleted_at IS NULL
 ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'name' AND sqlc.arg(sort_dir)::text = 'asc' THEN lower(coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email)) END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'name' AND sqlc.arg(sort_dir)::text = 'desc' THEN lower(coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email)) END DESC,
-  CASE WHEN sqlc.arg(sort_by)::text = 'role' AND sqlc.arg(sort_dir)::text = 'asc' THEN role END ASC,
-  CASE WHEN sqlc.arg(sort_by)::text = 'role' AND sqlc.arg(sort_dir)::text = 'desc' THEN role END DESC,
+  CASE WHEN sqlc.arg(sort_by)::text = 'role' AND sqlc.arg(sort_dir)::text = 'asc' THEN array_to_string(access_user_roles(users.id), ',') END ASC,
+  CASE WHEN sqlc.arg(sort_by)::text = 'role' AND sqlc.arg(sort_dir)::text = 'desc' THEN array_to_string(access_user_roles(users.id), ',') END DESC,
   CASE WHEN sqlc.arg(sort_by)::text = 'status' AND sqlc.arg(sort_dir)::text = 'asc' THEN status END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'status' AND sqlc.arg(sort_dir)::text = 'desc' THEN status END DESC,
   CASE WHEN sqlc.arg(sort_by)::text = 'created' AND sqlc.arg(sort_dir)::text = 'asc' THEN created_at END ASC,
@@ -135,14 +134,60 @@ LIMIT sqlc.arg(limit_val) OFFSET sqlc.arg(offset_val);
 -- name: CountUsersByRole :one
 SELECT count(*)
 FROM users
-WHERE role = $1
+WHERE access_user_roles(users.id) && ARRAY [sqlc.arg(role)::text]
   AND deleted_at IS NULL;
 
 -- name: CountUsersByRoleAll :many
-SELECT role, count(*) ::bigint AS count
+-- A person with several roles counts once for each.
+SELECT r.role_key::text AS role, count(*) ::bigint AS count
 FROM users
+         CROSS JOIN LATERAL unnest(access_user_roles(users.id)) AS r(role_key)
 WHERE deleted_at IS NULL
-GROUP BY role;
+GROUP BY 1;
+
+-- name: AccountRoleExists :one
+-- Whether an account can be given the role: a role of the platform, not of one event, and no owner role (an event and a
+-- module get their owner their own way).
+SELECT EXISTS (SELECT 1
+               FROM access_roles
+               WHERE key = sqlc.arg(key)
+                 AND event_id IS NULL
+                 AND key NOT IN ('event_owner', 'module_owner'))::boolean;
+
+-- name: ListUserRolesOf :many
+SELECT id, access_user_roles(id)::text[] AS roles
+FROM users
+WHERE id = ANY (sqlc.arg(ids)::uuid[]);
+
+-- name: ListUserDirectRoles :many
+-- The roles given to the person themself on everything, expired ones too: what SetUserPlatformRole takes away.
+SELECT role_key
+FROM access_grants
+WHERE subject_type = 'user'
+  AND subject_id = sqlc.arg(user_id);
+
+-- name: SetUserPlatformRole :exec
+-- The role of an account: the one role the person is given directly on everything; 'user' leaves none. Roles through a
+-- group are changed in the group.
+WITH gone AS (
+    DELETE FROM access_grants
+        WHERE access_grants.subject_type = 'user'
+            AND access_grants.subject_id = sqlc.arg(user_id)
+            AND access_grants.role_key <> sqlc.arg(role)::text
+        RETURNING subject_id, role_key),
+     stored AS (INSERT INTO access_grants (subject_id, role_key, reason)
+         SELECT sqlc.arg(user_id), sqlc.arg(role)::text, 'account'
+         WHERE sqlc.arg(role)::text <> 'user'
+         ON CONFLICT (subject_type, subject_id, role_key) DO UPDATE SET expires_at = NULL
+         RETURNING subject_id, role_key, (xmax = 0) AS inserted)
+INSERT
+INTO access_grant_log (action, scope_type, subject_id, role_key, reason)
+SELECT 'revoke', 'platform', gone.subject_id, gone.role_key, 'account'
+FROM gone
+UNION ALL
+SELECT 'grant', 'platform', stored.subject_id, stored.role_key, 'account'
+FROM stored
+WHERE inserted;
 
 -- name: CountUsersByStatus :one
 SELECT count(*)
@@ -214,7 +259,7 @@ SELECT v.value::text AS value, count(*)::bigint AS total
 FROM users
 CROSS JOIN LATERAL (
     SELECT unnest(CASE sqlc.arg(field)::text
-        WHEN 'role' THEN ARRAY[users.role]
+        WHEN 'role' THEN access_user_roles(users.id)
         WHEN 'status' THEN ARRAY[users.status]
         WHEN 'emailConfirmed' THEN ARRAY[users.email_confirmed::text]
         WHEN 'signIn' THEN array_remove(ARRAY[
@@ -225,7 +270,7 @@ WHERE deleted_at IS NULL
   AND (sqlc.arg(search)::text = '' OR email ILIKE '%' || sqlc.arg(search)::text || '%'
        OR first_name ILIKE '%' || sqlc.arg(search)::text || '%'
        OR last_name ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR role = ANY (sqlc.arg(roles)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR access_user_roles(users.id) && sqlc.arg(roles)::text[])
   AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
   AND (sqlc.arg(email_confirmed)::text = '' OR email_confirmed = (sqlc.arg(email_confirmed)::text = 'true'))
   AND (sqlc.arg(sign_in)::text = ''

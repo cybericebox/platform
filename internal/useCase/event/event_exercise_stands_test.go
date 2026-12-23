@@ -210,11 +210,11 @@ func TestForkEventExercise_RunningStandsNeedConfirmation(t *testing.T) {
 	f := newStandUpdateFixture(t, true, nil)
 	f.q.EXPECT().FindEventFork(gomock.Any(), gomock.Any()).Return(postgres.Exercise{ID: uuid.Must(uuid.NewV7()), PublishedVersionID: uuid.NullUUID{UUID: f.nextID, Valid: true}}, nil).AnyTimes()
 	by := uuid.Must(uuid.NewV7())
-	_, err := f.uc.ForkEventExercise(context.Background(), f.eventID, f.attachmentID, by, false)
+	_, err := f.uc.ForkEventExercise(withAnyStaff(context.Background(), f.eventID), f.eventID, f.attachmentID, by, false)
 	if !errors.Is(err, eventExerciseModel.ErrEventExerciseStandsRunning.Err()) || f.unit.saved || f.recreated != nil {
 		t.Fatalf("want ErrEventExerciseStandsRunning without changes, got %v", err)
 	}
-	if _, err = f.uc.ForkEventExercise(context.Background(), f.eventID, f.attachmentID, by, true); err != nil {
+	if _, err = f.uc.ForkEventExercise(withAnyStaff(context.Background(), f.eventID), f.eventID, f.attachmentID, by, true); err != nil {
 		t.Fatalf("ForkEventExercise confirmed: %v", err)
 	}
 	f.requireRecreated(t)

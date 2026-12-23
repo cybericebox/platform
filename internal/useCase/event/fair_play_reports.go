@@ -12,10 +12,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/repository/accessGrantRepo"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
@@ -196,10 +196,7 @@ type FairPlayReportFilter struct {
 
 // ListFairPlayReports lists the reports of an event, the open and the newest first.
 func (u *EventUseCase) ListFairPlayReports(ctx context.Context, eventID uuid.UUID, f FairPlayReportFilter, limit int) ([]FairPlayReportView, error) {
-	if limit <= 0 || limit > MaxFairPlayCasePage {
-		limit = MaxFairPlayCasePage
-	}
-	rows, err := u.repo.ListFairPlayReports(ctx, postgres.ListFairPlayReportsParams{EventID: eventID, Kind: f.Kind, Status: f.Status, TeamID: f.TeamID, TiedOnly: f.JuryView, RowLimit: int32(limit)})
+	rows, err := u.repo.ListFairPlayReports(ctx, postgres.ListFairPlayReportsParams{EventID: eventID, Kind: f.Kind, Status: f.Status, TeamID: f.TeamID, TiedOnly: f.JuryView, RowLimit: fairPlayRowLimit(limit)})
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the reports").Err()
 	}
@@ -374,18 +371,18 @@ func (u *EventUseCase) OpenFairPlayCaseFromReport(ctx context.Context, eventID, 
 }
 
 // anotherJuror reports whether a person other than by holds the jury key at the event: by their own grant, through a group, or by a
-// platform grant. The evaluator reads the grants without a cache, so a grant given a moment ago counts.
+// grant on everything. The checker reads the grants without a cache, so a grant given a moment ago counts.
 func anotherJuror(ctx context.Context, repo IRepository, eventID, by uuid.UUID, now time.Time) (bool, error) {
 	candidates, err := repo.ListEventJuryCandidates(ctx, eventID)
 	if err != nil {
 		return false, err
 	}
-	evaluator := authz.NewEvaluator(accessGrantRepo.New(repo), func() time.Time { return now })
+	checker := rights.NewChecker(rightsRepo.New(repo), rights.FactorsOff, func() time.Time { return now })
 	for _, id := range candidates {
 		if id == by {
 			continue
 		}
-		held, checkErr := evaluator.Check(ctx, authz.Subject{UserID: id, SignedIn: true}, authz.EventVerdictsDecide, authz.EventScope(eventID))
+		held, checkErr := checker.Check(ctx, id, rights.EventVerdictsDecide, rights.Event(eventID))
 		if checkErr != nil {
 			return false, checkErr
 		}

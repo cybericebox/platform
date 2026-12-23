@@ -36,8 +36,6 @@ type (
 		UpdateEventRegistrySecret(ctx context.Context, eventID, secretID uuid.UUID, in imageRegistryUseCase.EventSecretInput) (imageRegistryUseCase.EventSecretView, error)
 		DeleteEventRegistrySecret(ctx context.Context, eventID, secretID uuid.UUID) error
 		CheckEventRegistrySecret(ctx context.Context, eventID, secretID uuid.UUID) (imageRegistryUseCase.EventSecretView, error)
-		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
-		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
 
 		// Image availability of an event's tasks (Event panel).
 		EventImagesAvailability(ctx context.Context, eventID uuid.UUID) ([]imageRegistryUseCase.EventExerciseImages, error)

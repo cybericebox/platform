@@ -29,6 +29,7 @@ func TestExerciseCatalogList(t *testing.T) {
 	if _, err := db.Queries.CreateEventManager(ctx, postgres.CreateEventManagerParams{EventID: eventA.ID, UserID: manager, Role: 1, CreatedAt: itNow}); err != nil {
 		t.Fatal(err)
 	}
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, manager)
 
 	create := func(e exerciseModel.Exercise, err error) exerciseModel.Exercise {
 		t.Helper()
@@ -213,6 +214,7 @@ func TestExerciseAccessNone(t *testing.T) {
 	if _, err := db.Queries.CreateEventManager(ctx, postgres.CreateEventManagerParams{EventID: event.ID, UserID: manager, Role: 1, CreatedAt: itNow}); err != nil {
 		t.Fatal(err)
 	}
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, manager)
 	e, err := exerciseModel.NewExercise("Nobody may use", "", nil, uuid.Nil, itNow)
 	if err != nil {
 		t.Fatal(err)

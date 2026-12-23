@@ -8,7 +8,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/useCase/eventStaff"
 )
 
@@ -19,7 +19,7 @@ import (
 func TestClaim_WaitsForTheLockOfTheEventBeforeItTakesTheRow(t *testing.T) {
 	f := newFixture(t)
 	ctx := f.as(f.owner)
-	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: authz.EventJury})
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: rights.RoleEventJury})
 	require.NoError(t, err)
 	var invID uuid.UUID
 	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT id FROM event_staff_invitations WHERE event_id = $1`, f.event.ID).Scan(&invID))
@@ -46,14 +46,14 @@ func TestClaim_WaitsForTheLockOfTheEventBeforeItTakesTheRow(t *testing.T) {
 
 	require.NoError(t, holder.Rollback(context.Background()))
 	require.NoError(t, <-claimed)
-	require.True(t, f.holds(late, authz.EventVerdictsDecide))
+	require.True(t, f.holds(late, rights.EventVerdictsDecide))
 }
 
 // An invitation withdrawn while the claim waited for the lock is not claimed: the row is read again under the lock.
 func TestClaim_ReadsTheInvitationAgainUnderTheLock(t *testing.T) {
 	f := newFixture(t)
 	ctx := f.as(f.owner)
-	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: authz.EventJury})
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: rights.RoleEventJury})
 	require.NoError(t, err)
 	late := f.user("late@x.test", "active", "user")
 
@@ -70,5 +70,5 @@ func TestClaim_ReadsTheInvitationAgainUnderTheLock(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, holder.Commit(context.Background()))
 	require.NoError(t, <-claimed)
-	require.False(t, f.holds(late, authz.EventVerdictsDecide), "a withdrawn invitation was claimed")
+	require.False(t, f.holds(late, rights.EventVerdictsDecide), "a withdrawn invitation was claimed")
 }

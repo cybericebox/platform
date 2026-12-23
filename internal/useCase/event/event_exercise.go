@@ -4,14 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/cybericebox/backend/pkg/safeconv"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/cybericebox/backend/pkg/safeconv"
+
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
@@ -396,6 +398,10 @@ func (u *EventUseCase) UpdateEventExercise(ctx context.Context, eventID, eventEx
 // event's own copy of its catalog exercise: an existing fork is reused, else
 // one is created with the pinned content as its first published version.
 func (u *EventUseCase) ForkEventExercise(ctx context.Context, eventID, eventExerciseID, by uuid.UUID, recreateStands bool) (EventExerciseView, error) {
+	// The copy changes what the event holds: a right to copy modules alone does not reach into an event.
+	if err := u.RequireEventRight(ctx, eventID, by, rights.EventTasksEdit); err != nil {
+		return EventExerciseView{}, err
+	}
 	link, err := u.activeAttachment(ctx, eventID, eventExerciseID)
 	if err != nil {
 		return EventExerciseView{}, err

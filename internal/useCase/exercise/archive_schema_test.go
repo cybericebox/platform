@@ -126,7 +126,7 @@ func TestStaticTaskArchiveImportsAsADraft(t *testing.T) {
 
 	parsed, err := exercise.ParseExerciseArchive(archive, "", exercise.DefaultLimits())
 	require.NoError(t, err)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight()})
 	require.NoError(t, exercise.ValidateImportContentForTest(t.Context(), uc, &parsed, false))
 	require.Len(t, parsed.Versions, 1)
 	require.Equal(t, exerciseModel.VersionStatusDraft, parsed.Versions[0].Status)

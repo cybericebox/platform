@@ -40,7 +40,7 @@ func (s *Seeder) ensureUser(ctx context.Context, spec userSpec, plain, hash stri
 		if !repositoryTools.IsObjectNotFoundError(err) {
 			return userModel.User{}, false, fmt.Errorf("get user %s: %w", spec.Email, err)
 		}
-		created, createErr := s.users.Create(ctx, userModel.NewInvitedUser(uuid.Must(uuid.NewV7()), spec.Email, spec.FirstName, spec.LastName, spec.Role, now))
+		created, createErr := s.users.Create(ctx, userModel.NewInvitedUser(uuid.Must(uuid.NewV7()), spec.Email, spec.FirstName, spec.LastName, now))
 		if createErr != nil {
 			return userModel.User{}, false, fmt.Errorf("create user %s: %w", spec.Email, createErr)
 		}
@@ -50,6 +50,9 @@ func (s *Seeder) ensureUser(ctx context.Context, spec userSpec, plain, hash stri
 		}
 		if affected, updateErr := s.users.Update(ctx, created, expected); updateErr != nil || affected == 0 {
 			return userModel.User{}, false, fmt.Errorf("activate user %s: affected=%d err=%v", spec.Email, affected, updateErr)
+		}
+		if err = s.users.SetPlatformRole(ctx, created.ID, spec.Role); err != nil {
+			return userModel.User{}, false, fmt.Errorf("set the role of %s: %w", spec.Email, err)
 		}
 		return created, true, nil
 	}
@@ -68,12 +71,6 @@ func (s *Seeder) ensureUser(ctx context.Context, spec userSpec, plain, hash stri
 		}
 		changed = true
 	}
-	if existing.Role != spec.Role {
-		if err = existing.ChangeRole(spec.Role, now); err != nil {
-			return userModel.User{}, false, err
-		}
-		changed = true
-	}
 	if !existing.EmailConfirmed {
 		existing.ConfirmEmail(now)
 		changed = true
@@ -86,6 +83,10 @@ func (s *Seeder) ensureUser(ctx context.Context, spec userSpec, plain, hash stri
 		if affected, updateErr := s.users.Update(ctx, existing, expected); updateErr != nil || affected == 0 {
 			return userModel.User{}, false, fmt.Errorf("update user %s: affected=%d err=%v", spec.Email, affected, updateErr)
 		}
+	}
+	// The grants decide the role, not the column: it is set on every run (nothing changes when it is already held).
+	if err = s.users.SetPlatformRole(ctx, existing.ID, spec.Role); err != nil {
+		return userModel.User{}, false, fmt.Errorf("set the role of %s: %w", spec.Email, err)
 	}
 	return existing, false, nil
 }

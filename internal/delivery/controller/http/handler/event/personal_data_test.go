@@ -10,7 +10,6 @@ import (
 	"github.com/gofrs/uuid"
 
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -100,18 +99,16 @@ func TestTeamAndFormAnswerEmailsAreMaskedForObservers(t *testing.T) {
 	for name, route := range routes {
 		for _, tc := range []struct {
 			name      string
-			role      rbac.Role
 			manageErr error
 			want      string
 		}{
-			{name: "write moderator", role: rbac.RoleUser, want: participantEmail},
-			{name: "observer", role: rbac.RoleUser, manageErr: forbidden, want: "o***@example.com"},
-			{name: "admin viewer", role: rbac.RoleAdminViewer, manageErr: forbidden, want: participantEmail},
+			{name: "write moderator", want: participantEmail},
+			{name: "observer", manageErr: forbidden, want: "o***@example.com"},
 		} {
 			t.Run(name+" "+tc.name, func(t *testing.T) {
 				u := personalDataUC{accessContractUC: &accessContractUC{manageErr: tc.manageErr}, hideEmails: map[string]bool{}}
 				w := httptest.NewRecorder()
-				routerAs(u, actor, tc.role).ServeHTTP(w, httptest.NewRequest(http.MethodGet, route.url, nil))
+				routerAs(u, u.accessContractUC, actor).ServeHTTP(w, httptest.NewRequest(http.MethodGet, route.url, nil))
 				if w.Code != http.StatusOK {
 					t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 				}
@@ -146,18 +143,16 @@ func TestManageListsKeepEmailsOutOfQueriesForObservers(t *testing.T) {
 	} {
 		for _, tc := range []struct {
 			name      string
-			role      rbac.Role
 			manageErr error
 			hide      bool
 		}{
-			{name: "write moderator", role: rbac.RoleUser},
-			{name: "observer", role: rbac.RoleUser, manageErr: forbidden, hide: true},
-			{name: "admin viewer", role: rbac.RoleAdminViewer, manageErr: forbidden},
+			{name: "write moderator"},
+			{name: "observer", manageErr: forbidden, hide: true},
 		} {
 			t.Run(name+" "+tc.name, func(t *testing.T) {
 				u := personalDataUC{accessContractUC: &accessContractUC{manageErr: tc.manageErr}, hideEmails: map[string]bool{}}
 				w := httptest.NewRecorder()
-				routerAs(u, actor, tc.role).ServeHTTP(w, httptest.NewRequest(http.MethodGet, url, nil))
+				routerAs(u, u.accessContractUC, actor).ServeHTTP(w, httptest.NewRequest(http.MethodGet, url, nil))
 				if w.Code != http.StatusOK {
 					t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 				}

@@ -607,6 +607,48 @@ func (q *Queries) ListExerciseCardExtras(ctx context.Context, ids []uuid.UUID) (
 	return items, nil
 }
 
+const listExerciseEventsByIDs = `-- name: ListExerciseEventsByIDs :many
+SELECT ev.id,
+       COALESCE(NULLIF(ev.internal_name, ''), ev.name)::text AS name,
+       ev.tag, ev.infrastructure_allowed
+FROM events ev
+WHERE ev.id = ANY ($1::uuid[])
+ORDER BY lower(COALESCE(NULLIF(ev.internal_name, ''), ev.name)), ev.id
+`
+
+type ListExerciseEventsByIDsRow struct {
+	ID                    uuid.UUID `json:"id"`
+	Name                  string    `json:"name"`
+	Tag                   string    `json:"tag"`
+	InfrastructureAllowed bool      `json:"infrastructure_allowed"`
+}
+
+// The events of the exercises app rights summary.
+func (q *Queries) ListExerciseEventsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListExerciseEventsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listExerciseEventsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExerciseEventsByIDsRow{}
+	for rows.Next() {
+		var i ListExerciseEventsByIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Tag,
+			&i.InfrastructureAllowed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExerciseProposals = `-- name: ListExerciseProposals :many
 SELECT proposal.id, proposal.exercise_id, proposal.event_id, proposal.status, proposal.note, proposal.proposed_by, proposal.proposed_at, proposal.decided_by, proposal.decided_at, proposal.decision_note, proposal.catalog_exercise_id,
        source.name::text AS exercise_name,
@@ -1213,103 +1255,6 @@ func (q *Queries) ListFileOwners(ctx context.Context, ids []uuid.UUID) ([]ListFi
 	for rows.Next() {
 		var i ListFileOwnersRow
 		if err := rows.Scan(&i.ID, &i.CreatedBy); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listManagedExerciseAttachments = `-- name: ListManagedExerciseAttachments :many
-SELECT ee.exercise_version_id,
-       ee.variant_mode,
-       ee.fixed_variant_index,
-       member.role
-FROM event_exercises ee
-JOIN event_managers member ON member.event_id = ee.event_id
-WHERE ee.exercise_id = $1
-  AND member.user_id = $2
-  AND ee.status = 0
-  AND ee.detached_at IS NULL
-`
-
-type ListManagedExerciseAttachmentsParams struct {
-	ExerciseID uuid.UUID `json:"exercise_id"`
-	UserID     uuid.UUID `json:"user_id"`
-}
-
-type ListManagedExerciseAttachmentsRow struct {
-	ExerciseVersionID uuid.UUID   `json:"exercise_version_id"`
-	VariantMode       int16       `json:"variant_mode"`
-	FixedVariantIndex pgtype.Int4 `json:"fixed_variant_index"`
-	Role              int16       `json:"role"`
-}
-
-// The active attachments of the exercise in the events the user belongs to, with the user's role there: what a
-// non-admin reader may see the fixed flags of.
-func (q *Queries) ListManagedExerciseAttachments(ctx context.Context, arg ListManagedExerciseAttachmentsParams) ([]ListManagedExerciseAttachmentsRow, error) {
-	rows, err := q.db.Query(ctx, listManagedExerciseAttachments, arg.ExerciseID, arg.UserID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListManagedExerciseAttachmentsRow{}
-	for rows.Next() {
-		var i ListManagedExerciseAttachmentsRow
-		if err := rows.Scan(
-			&i.ExerciseVersionID,
-			&i.VariantMode,
-			&i.FixedVariantIndex,
-			&i.Role,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listUserEventMemberships = `-- name: ListUserEventMemberships :many
-SELECT member.event_id, member.role,
-       COALESCE(NULLIF(ev.internal_name, ''), ev.name)::text AS name,
-       ev.tag, ev.infrastructure_allowed
-FROM event_managers member
-JOIN events ev ON ev.id = member.event_id
-WHERE member.user_id = $1
-ORDER BY lower(COALESCE(NULLIF(ev.internal_name, ''), ev.name)), ev.id
-`
-
-type ListUserEventMembershipsRow struct {
-	EventID               uuid.UUID `json:"event_id"`
-	Role                  int16     `json:"role"`
-	Name                  string    `json:"name"`
-	Tag                   string    `json:"tag"`
-	InfrastructureAllowed bool      `json:"infrastructure_allowed"`
-}
-
-// The events a user is a member of, for the exercises app rights summary.
-func (q *Queries) ListUserEventMemberships(ctx context.Context, userID uuid.UUID) ([]ListUserEventMembershipsRow, error) {
-	rows, err := q.db.Query(ctx, listUserEventMemberships, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListUserEventMembershipsRow{}
-	for rows.Next() {
-		var i ListUserEventMembershipsRow
-		if err := rows.Scan(
-			&i.EventID,
-			&i.Role,
-			&i.Name,
-			&i.Tag,
-			&i.InfrastructureAllowed,
-		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

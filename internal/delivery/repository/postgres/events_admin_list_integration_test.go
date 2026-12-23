@@ -100,7 +100,7 @@ func TestEventsAdminList_CountersFiltersAndSorting(t *testing.T) {
 	rtExec(
 		t,
 		db,
-		`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, now())`,
+		`INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_owner', now())`,
 		small.ID,
 		owner,
 	)
@@ -220,7 +220,7 @@ func TestEventsFacetsAndOrganizers(t *testing.T) {
 	rtExec(
 		t,
 		db,
-		`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, now())`,
+		`INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_owner', now())`,
 		small.ID,
 		owner,
 	)

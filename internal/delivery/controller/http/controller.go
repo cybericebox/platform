@@ -11,13 +11,12 @@ import (
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/clientaddr"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/errjournal"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler"
 	_ "github.com/cybericebox/backend/internal/delivery/controller/http/handler/apidocs"
-	authHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/auth"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
@@ -44,8 +43,10 @@ type (
 		Inflight config.InflightConfig
 		// ErrorJournal receives 5xx, panics, 403, 429 and the 404 counters; nil captures nothing.
 		ErrorJournal errjournal.Sink
-		// Authorizer answers the key check of AUTHZ_MODE compare and keys; nil keeps today's role gate in charge.
-		Authorizer authz.Authorizer
+		// Rights reads the grants the routes ask for.
+		Rights protection.RightsStore
+		// Factors says who has a second factor.
+		Factors rights.Factors
 	}
 )
 
@@ -103,10 +104,11 @@ func NewController(deps Dependencies) *Controller {
 	// build protection middleware and wire it into the handler aggregator
 	limiter := middleware.NewRateLimiter(deps.RateLimit)
 	prot := protection.New(protection.Dependencies{
-		UseCase:    deps.UseCase,
-		Config:     deps.AuthConfig,
-		Limiter:    limiter,
-		Authorizer: deps.Authorizer,
+		UseCase: deps.UseCase,
+		Config:  deps.AuthConfig,
+		Limiter: limiter,
+		Rights:  deps.Rights,
+		Factors: deps.Factors,
 	})
 
 	// This service answers on exactly one host, api.<domain> — every other
@@ -140,7 +142,7 @@ func NewController(deps Dependencies) *Controller {
 	RegisterHealth(router)
 
 	// create handler for routes on current service
-	handler.NewAPIHandler(deps.UseCase, prot, deps.AuthConfig).WithAccess(accessSource(deps.Authorizer)).Init(router)
+	handler.NewAPIHandler(deps.UseCase, prot, deps.AuthConfig).Init(router)
 
 	return &Controller{
 		server:  NewServer(&deps.Config.Server, deps.Config.HealthBind, router, deps.AuthConfig.Hosts),
@@ -162,12 +164,4 @@ func (c *Controller) Start() {
 
 func (c *Controller) Stop(ctx context.Context) {
 	c.server.Stop(ctx)
-}
-
-// accessSource is the lister of effective keys behind GET /api/auth/access: the evaluator, when the authorizer is one.
-func accessSource(a authz.Authorizer) authHandler.AccessLister {
-	if l, ok := a.(authHandler.AccessLister); ok {
-		return l
-	}
-	return nil
 }

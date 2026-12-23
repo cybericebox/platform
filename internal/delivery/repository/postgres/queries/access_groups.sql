@@ -61,66 +61,47 @@ WHERE group_id = $1
   AND user_id = $2;
 
 -- name: ListAccessGroupGrants :many
--- Every grant of a group, platform and event, newest first.
-SELECT p.id, 'platform'::text AS scope_type, NULL::uuid AS event_id, p.role_key, p.granted_by, p.granted_at, p.expires_at, p.reason
-FROM access_grants p
-WHERE p.subject_type = 'group'
-  AND p.subject_id = $1
-UNION ALL
-SELECT e.id, 'event'::text, e.event_id, e.role_key, e.granted_by, e.granted_at, e.expires_at, e.reason
-FROM event_access_grants e
-WHERE e.subject_type = 'group'
-  AND e.subject_id = $1
-ORDER BY granted_at DESC, id;
-
--- name: InsertGroupPlatformGrant :one
-INSERT INTO access_grants (subject_type, subject_id, role_key, granted_by, expires_at, reason)
-VALUES ('group', sqlc.arg(group_id), sqlc.arg(role_key), sqlc.narg(granted_by), sqlc.narg(expires_at), sqlc.arg(reason))
-ON CONFLICT (subject_type, subject_id, role_key) DO UPDATE SET expires_at = EXCLUDED.expires_at,
-                                                               reason     = EXCLUDED.reason,
-                                                               granted_by = EXCLUDED.granted_by,
-                                                               granted_at = now()
-RETURNING id;
-
--- name: InsertGroupEventGrant :one
-INSERT INTO event_access_grants (event_id, subject_type, subject_id, role_key, granted_by, expires_at, reason)
-VALUES (sqlc.arg(event_id), 'group', sqlc.arg(group_id), sqlc.arg(role_key), sqlc.narg(granted_by), sqlc.narg(expires_at),
-        sqlc.arg(reason))
-ON CONFLICT (event_id, subject_type, subject_id, role_key) DO UPDATE SET expires_at = EXCLUDED.expires_at,
-                                                                         reason     = EXCLUDED.reason,
-                                                                         granted_by = EXCLUDED.granted_by,
-                                                                         granted_at = now()
-RETURNING id;
-
--- name: DeleteGroupPlatformGrant :one
-DELETE
-FROM access_grants
-WHERE id = sqlc.arg(id)
-  AND subject_type = 'group'
-  AND subject_id = sqlc.arg(group_id)
-RETURNING role_key;
-
--- name: DeleteGroupEventGrant :one
-DELETE
-FROM event_access_grants
-WHERE id = sqlc.arg(id)
-  AND subject_type = 'group'
-  AND subject_id = sqlc.arg(group_id)
-RETURNING event_id, role_key;
+-- Every grant of a group (platform, event and module), newest first, with the names of the role and of the object.
+SELECT held.id, held.scope_type, held.event_id, held.module_id, held.role_key, held.granted_by, held.granted_at, held.expires_at, held.reason,
+       COALESCE(r.name, '')::text AS role_name,
+       COALESCE(NULLIF(ev.internal_name, ''), ev.name, x.name, '')::text AS object_name
+FROM (SELECT id, 'platform'::text AS scope_type, NULL::uuid AS event_id, NULL::uuid AS module_id, subject_type, subject_id,
+             role_key, granted_by, granted_at, expires_at, reason
+      FROM access_grants
+      UNION ALL
+      SELECT id, 'event'::text, event_id, NULL::uuid, subject_type, subject_id, role_key, granted_by, granted_at, expires_at, reason
+      FROM event_access_grants
+      UNION ALL
+      SELECT id, 'module'::text, NULL::uuid, exercise_id, subject_type, subject_id, role_key, granted_by, granted_at, expires_at, reason
+      FROM module_access_grants) held
+         LEFT JOIN access_roles r ON r.key = held.role_key
+         LEFT JOIN events ev ON ev.id = held.event_id
+         LEFT JOIN exercises x ON x.id = held.module_id
+WHERE held.subject_type = 'group'
+  AND held.subject_id = sqlc.arg(subject_id)::uuid
+ORDER BY held.granted_at DESC, held.id;
 
 -- name: ListLiveAccessGroupGrants :many
--- The grants of a group that reach its members now: platform (event_id NULL) and event.
-SELECT NULL::uuid AS event_id, p.role_key
+-- The grants of a group that reach its members now: platform (both ids NULL), event and module (with the event that
+-- owns the module, if one does).
+SELECT NULL::uuid AS event_id, NULL::uuid AS exercise_id, p.role_key
 FROM access_grants p
 WHERE p.subject_type = 'group'
   AND p.subject_id = $1
   AND (p.expires_at IS NULL OR p.expires_at > now())
 UNION ALL
-SELECT e.event_id, e.role_key
+SELECT e.event_id, NULL::uuid, e.role_key
 FROM event_access_grants e
 WHERE e.subject_type = 'group'
   AND e.subject_id = $1
-  AND (e.expires_at IS NULL OR e.expires_at > now());
+  AND (e.expires_at IS NULL OR e.expires_at > now())
+UNION ALL
+SELECT x.owner_event_id, m.exercise_id, m.role_key
+FROM module_access_grants m
+         JOIN exercises x ON x.id = m.exercise_id
+WHERE m.subject_type = 'group'
+  AND m.subject_id = $1
+  AND (m.expires_at IS NULL OR m.expires_at > now());
 
 -- name: ListGroupMemberParticipants :many
 -- Members of a group who are approved participants of an event: staff cannot compete (spec §5.1).
@@ -145,13 +126,9 @@ ORDER BY lower(g.name);
 -- name: AccessEventExists :one
 SELECT EXISTS (SELECT 1 FROM events WHERE id = $1)::boolean;
 
--- name: AccessUserRole :one
--- The stored role of an active person (no row: not found or cannot hold access).
-SELECT role::text AS role FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL;
-
--- name: AccessUserStoredRole :one
--- The stored role of a person whatever their status (a blocked person still holds their role).
-SELECT role::text AS role FROM users WHERE id = $1;
+-- name: AccessActiveUser :one
+-- The person, when they can hold access (no row: not found, blocked or deleted).
+SELECT id FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL;
 
 -- name: LockEventUserAccess :exec
 -- Serialises, for one person at one event, the grant of staff access (to the person or through a group) and the

@@ -3,10 +3,11 @@ package controller
 import (
 	"context"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/errjournal"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
 )
 
 type (
@@ -26,8 +27,9 @@ type (
 		Inflight             config.InflightConfig
 		// ErrorJournal captures HTTP errors; nil captures nothing.
 		ErrorJournal errjournal.Sink
-		// Authorizer answers the key check of AUTHZ_MODE compare and keys; nil keeps the role gate in charge.
-		Authorizer authz.Authorizer
+		// Rights reads the grants the routes ask for; Factors says who has a second factor.
+		Rights  protection.RightsStore
+		Factors rights.Factors
 	}
 )
 
@@ -41,7 +43,8 @@ func NewController(deps Dependencies) *Controller {
 				RateLimit:    deps.RateLimit,
 				Inflight:     deps.Inflight,
 				ErrorJournal: deps.ErrorJournal,
-				Authorizer:   deps.Authorizer,
+				Rights:       deps.Rights,
+				Factors:      deps.Factors,
 			},
 		),
 	}

@@ -9,9 +9,9 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/repository/accessGrantRepo"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/testhelpers"
 )
 
@@ -22,47 +22,35 @@ func agGroup(t *testing.T, db *testhelpers.TestDB, name string) uuid.UUID {
 	return id
 }
 
-func agRoles(t *testing.T, grants []authz.Grant) map[authz.RoleName]bool {
-	t.Helper()
-	out := map[authz.RoleName]bool{}
+func agRoles(grants []rights.Grant) map[string]bool {
+	out := map[string]bool{}
 	for _, g := range grants {
 		out[g.Role] = true
 	}
 	return out
 }
 
-// A member holds the grants of a group (platform and event) through the evaluator's store while the group is not
+// A member holds the grants of a group (platform and event) through the store of the checker while the group is not
 // archived; leaving the group, archiving it or deleting the grant takes them away, and each change moves access_version.
 func TestAccessGroups_MembersHoldTheGrantsOfTheGroup(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	event := mustSeedEventForParticipants(t, db, "group-grants")
 	member := mustSeedUser(t, db, "group-member@test.test")
 	outsider := mustSeedUser(t, db, "group-outsider@test.test")
+	agExec(t, db, `UPDATE users SET status = 'active'`)
 	group := agGroup(t, db, "Moderators")
-	store := accessGrantRepo.New(db.Queries)
+	store := rightsRepo.New(db.Queries)
 	ctx := context.Background()
 	version := func(u uuid.UUID) int64 { return agScalar(t, db, `SELECT access_version FROM users WHERE id = $1`, u) }
-	platform := func(u uuid.UUID) map[authz.RoleName]bool {
-		g, err := store.PlatformGrants(ctx, authz.Subject{UserID: u, SignedIn: true})
+	held := func(u uuid.UUID) rights.Grants {
+		g, err := store.Grants(ctx, u)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return agRoles(t, g)
+		return g
 	}
-	atEvent := func(u uuid.UUID) map[authz.RoleName]bool {
-		g, err := store.EventGrants(ctx, authz.Subject{UserID: u, SignedIn: true}, event.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return agRoles(t, g)
-	}
-	everyEvent := func(u uuid.UUID) map[authz.RoleName]bool {
-		g, err := store.AllEventGrants(ctx, authz.Subject{UserID: u, SignedIn: true})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return agRoles(t, g[event.ID])
-	}
+	platform := func(u uuid.UUID) map[string]bool { return agRoles(held(u).All) }
+	atEvent := func(u uuid.UUID) map[string]bool { return agRoles(held(u).Events[event.ID]) }
 
 	agExec(t, db, `INSERT INTO access_grants (subject_type, subject_id, role_key) VALUES ('group', $1, 'catalog_reader')`, group)
 	agExec(t, db, `INSERT INTO event_access_grants (event_id, subject_type, subject_id, role_key) VALUES ($1, 'group', $2, 'event_moderator')`, event.ID, group)
@@ -75,8 +63,8 @@ func TestAccessGroups_MembersHoldTheGrantsOfTheGroup(t *testing.T) {
 	if version(member) <= v {
 		t.Fatal("joining a group must bump access_version")
 	}
-	if !platform(member)["catalog_reader"] || !atEvent(member)["event_moderator"] || !everyEvent(member)["event_moderator"] {
-		t.Fatalf("the member must hold the grants of the group: %v %v %v", platform(member), atEvent(member), everyEvent(member))
+	if !platform(member)["catalog_reader"] || !atEvent(member)["event_moderator"] {
+		t.Fatalf("the member must hold the grants of the group: %v %v", platform(member), atEvent(member))
 	}
 	if len(platform(outsider)) != 0 || len(atEvent(outsider)) != 0 {
 		t.Fatal("a person outside the group still holds nothing")
@@ -113,30 +101,29 @@ func TestAccessGroups_MembersHoldTheGrantsOfTheGroup(t *testing.T) {
 	}
 }
 
-// A user's own grant and the same role through a group are both returned (the evaluator only needs one), an expired
-// grant of a group is returned for the evaluator to drop by its clock, and a grant of a group is checked end to end.
-func TestAccessGroups_EvaluatorAnswersFromGroupGrants(t *testing.T) {
+// An expired grant of a group gives nothing, a live one gives its rights to the member.
+func TestAccessGroups_CheckerAnswersFromGroupGrants(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	member := mustSeedUser(t, db, "group-eval@test.test")
+	agExec(t, db, `UPDATE users SET status = 'active'`)
 	group := agGroup(t, db, "Catalog")
 	agExec(t, db, `INSERT INTO access_group_members (group_id, user_id) VALUES ($1, $2)`, group, member)
 	agExec(t, db, `INSERT INTO access_grants (subject_type, subject_id, role_key, expires_at) VALUES ('group', $1, 'catalog_reader', $2)`,
 		group, time.Now().Add(-time.Hour))
 	agExec(t, db, `INSERT INTO access_grants (subject_type, subject_id, role_key) VALUES ('group', $1, 'cyberbrain_user')`, group)
 
-	e := authz.NewEvaluator(accessGrantRepo.New(db.Queries), nil)
-	s := authz.Subject{UserID: member, SignedIn: true}
-	held := func(k authz.Key) bool {
-		ok, err := e.Check(context.Background(), s, k, authz.PlatformScope())
+	checker := rights.NewChecker(rightsRepo.New(db.Queries), rights.FactorsOff, nil)
+	held := func(r rights.Right) bool {
+		ok, err := checker.Check(context.Background(), member, r, rights.All())
 		if err != nil {
 			t.Fatal(err)
 		}
 		return ok
 	}
-	if !held(authz.CyberbrainChatUse) {
-		t.Fatal("a live grant of the group must give its keys to the member")
+	if !held(rights.BrainUse) {
+		t.Fatal("a live grant of the group must give its rights to the member")
 	}
-	if held(authz.ExercisesList) {
+	if held(rights.ModuleList) {
 		t.Fatal("an expired grant of the group must give nothing")
 	}
 }

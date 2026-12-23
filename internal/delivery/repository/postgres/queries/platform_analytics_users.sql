@@ -86,7 +86,7 @@ WITH top AS (
     WHERE p.status = 2 AND NOT COALESCE(t.moderators, false) AND NOT COALESCE(t.hidden, false)
     GROUP BY p.user_id
 ), ranked AS (
-    SELECT u.id, u.first_name, u.last_name, u.email, u.role, top.events_joined, u.last_seen
+    SELECT u.id, u.first_name, u.last_name, u.email, access_user_role(u.id)::text AS role, top.events_joined, u.last_seen
     FROM top
     JOIN users u ON u.id = top.user_id AND u.deleted_at IS NULL
     ORDER BY top.events_joined DESC, u.last_seen DESC NULLS LAST, u.id
@@ -118,7 +118,7 @@ WITH joined AS (
     WHERE a.effective_correct
     GROUP BY a.user_id
 ), people AS (
-    SELECT u.id, u.first_name, u.last_name, u.email, u.role, j.events_joined, COALESCE(s.solves, 0)::bigint AS solves, u.last_seen
+    SELECT u.id, u.first_name, u.last_name, u.email, access_user_role(u.id)::text AS role, j.events_joined, COALESCE(s.solves, 0)::bigint AS solves, u.last_seen
     FROM joined j
     JOIN users u ON u.id = j.user_id AND u.deleted_at IS NULL
     LEFT JOIN solved s ON s.user_id = u.id

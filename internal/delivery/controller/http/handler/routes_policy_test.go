@@ -19,6 +19,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
@@ -207,7 +208,7 @@ func (s routeSummary) line() string {
 	gates := make([]string, len(s.gates))
 	for i, g := range s.gates {
 		gates[i] = string(g)
-		if rbac.RolePublic.HasPermission(g) {
+		if !g.RequireAuthentication() {
 			gates[i] += "(public)"
 		}
 	}
@@ -375,7 +376,7 @@ func TestRouteInvariants(t *testing.T) {
 		id := s.method + " " + s.path
 		var real, public []rbac.Permission
 		for _, g := range s.gates {
-			if rbac.RolePublic.HasPermission(g) {
+			if !g.RequireAuthentication() {
 				public = append(public, g)
 			} else {
 				real = append(real, g)
@@ -406,13 +407,14 @@ func TestRouteInvariants(t *testing.T) {
 		// (tenant / manager / per-resource policy) unless the area is
 		// self-service by design.
 		onlySelf := len(real) == 1 && real[0] == rbac.PermSelf
-		if onlySelf && len(authzLayers(s)) == 0 && !hasPrefix(s.path, selfWithoutLayerPrefixes) {
+		_, byRight := routerights.Of(s.method, s.path)
+		if onlySelf && !byRight && len(authzLayers(s)) == 0 && !hasPrefix(s.path, selfWithoutLayerPrefixes) {
 			t.Errorf("%s: PermSelf is the only gate: add a second layer or list its area in selfWithoutLayerPrefixes", id)
 		}
 
-		// 3. The event manage area is only for the event's managers.
-		if strings.Contains(s.path, "/manage/") && !hasLayer(s, "requireManage", "requireRead", "requireSections", "requireSensitive", "requireExport", "requireJournalRead", "requireFairPlayRead", "requireVerdict", "requireReportAnswer", "requirePreviewCleanup", "requireStaffRead", "requireStaffUpdate", "requireStaffDelete", "requireHeadTransfer", "requireReadOrJury") {
-			t.Errorf("%s: a /manage/ route without a manager-membership layer (requireManage/requireRead/requireSections)", id)
+		// 3. The event manage area opens by rights only.
+		if strings.Contains(s.path, "/manage/") && !byRight {
+			t.Errorf("%s: a /manage/ route without a line in routerights", id)
 		}
 	}
 	for id := range publicRoutes {
@@ -432,7 +434,7 @@ func TestPublicMediaRoutesMatchTheMiddlewareSet(t *testing.T) {
 				t.Errorf("%s %s: public media is read-only", s.method, s.path)
 			}
 			for _, g := range s.gates {
-				if !rbac.RolePublic.HasPermission(g) {
+				if g.RequireAuthentication() {
 					t.Errorf("%s: public media must be unauthenticated, it has the real gate %v", s.path, g)
 				}
 			}
@@ -485,7 +487,7 @@ func TestPublicReadRoutesMatchTheMountedRouter(t *testing.T) {
 		}
 		public := true
 		for _, g := range s.gates {
-			if !rbac.RolePublic.HasPermission(g) {
+			if g.RequireAuthentication() {
 				public = false
 			}
 		}

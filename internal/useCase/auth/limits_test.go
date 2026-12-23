@@ -209,6 +209,7 @@ func TestInviteUser_IsNotRateLimited(t *testing.T) {
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "new@b.test").Return(incomplete, nil).AnyTimes()
 	repo.EXPECT().DeleteUserProviders(gomock.Any(), gomock.Any()).Return(int64(0), nil).AnyTimes()
 	repo.EXPECT().GetUserByID(gomock.Any(), incomplete.ID).Return(incomplete, nil).AnyTimes()
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	for i := 0; i < 10; i++ {
 		if e := uc.InviteUser(inviteCtx(rbac.RoleAdmin), "NEW@b.test", rbac.RoleUser, "", ""); e != nil {

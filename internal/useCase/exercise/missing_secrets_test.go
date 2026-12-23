@@ -22,7 +22,7 @@ func TestSaveDraftWithAnEmptySecretMarksItMissingAndEnteringTheValueClearsIt(t *
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	cipher, _ := secret.New(testKey)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
 

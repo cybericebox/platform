@@ -35,7 +35,7 @@ func TestHallRunsLiveWhileTheParticipantsBlockIsFrozen(t *testing.T) {
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(cfg, nil).AnyTimes()
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(started, nil).AnyTimes()
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 3, UpdatedAt: now}, nil).AnyTimes()
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows).AnyTimes()
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, CreatedAt: now}, nil).AnyTimes()
 	q.EXPECT().ListEventScoreboard(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.ListEventScoreboardParams) ([]postgres.ListEventScoreboardRow, error) {
 		points := int64(500) // live
@@ -73,7 +73,7 @@ func TestStreamAsksForASnapshotWhenTheEventStateChanges(t *testing.T) {
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(publicConfig(eventID, now), nil).AnyTimes()
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(row, nil).AnyTimes()
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 6, UpdatedAt: now}, nil).AnyTimes()
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows).AnyTimes()
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListEventResultChangesAfter(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 

@@ -8,8 +8,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
@@ -32,45 +34,16 @@ func (e *factorEnv) claims(role rbac.Role) rbac.Claims {
 	return rbac.Claims{UserID: e.userID, SessionID: e.session, Role: role, SignedInAt: time.Now()}
 }
 
-// A super administrator without a passkey or an authenticator app is held at enrolment; any other role never is.
-func TestEnrolmentIsRequiredOfASuperAdminWithoutAFactorOnly(t *testing.T) {
-	e := newFactorEnv(t, true)
-	e.makeSuperAdmin()
-	ctx := context.Background()
-
-	required, err := e.uc.EnrolmentRequired(ctx, e.claims(rbac.RoleSuperAdmin))
-	require.NoError(t, err)
-	require.True(t, required)
-	required, err = e.uc.EnrolmentRequired(ctx, e.claims(rbac.RoleAdmin))
-	require.NoError(t, err)
-	require.False(t, required, "only a super administrator is held")
-
-	status, err := e.uc.SecondFactorStatus(rbac.ContextWithCurrentUserSession(ctx, e.claims(rbac.RoleSuperAdmin)), e.userID)
-	require.NoError(t, err)
-	require.True(t, status.EnrolmentRequired)
-
-	e.enrol(rbac.ContextWithCurrentUserSession(ctx, e.claims(rbac.RoleSuperAdmin)), factorPass)
-	required, err = e.uc.EnrolmentRequired(ctx, e.claims(rbac.RoleSuperAdmin))
-	require.NoError(t, err)
-	require.False(t, required, "the first confirmed factor lifts the hold")
-	status, err = e.uc.SecondFactorStatus(rbac.ContextWithCurrentUserSession(ctx, e.claims(rbac.RoleSuperAdmin)), e.userID)
-	require.NoError(t, err)
-	require.False(t, status.EnrolmentRequired)
-}
-
-// The last factor of a super administrator stays, whatever the key catalogue says (the keys stub answers "no").
-func TestTheLastFactorOfASuperAdminIsKept(t *testing.T) {
+// The last factor may go: the rights that need one then sleep until a new one is added.
+func TestTheLastFactorOfASuperAdminMayBeRemoved(t *testing.T) {
 	e := newFactorEnv(t, true)
 	e.makeSuperAdmin()
 	enrolment, _ := e.enrol(e.ctx(), factorPass)
 	require.NoError(t, e.totpStepUp(enrolment, 1))
-	wantErr(t, e.uc.RemoveTOTP(e.ctx(), e.userID), secondFactorModel.ErrLastFactor)
-
-	// A second factor first, then the first can go.
-	e.addPasskey(e.signedIn(0))
+	require.NoError(t, e.uc.RemoveTOTP(e.ctx(), e.userID))
 	has, err := e.uc.HasSecondFactor(context.Background(), e.userID)
 	require.NoError(t, err)
-	require.True(t, has)
+	require.False(t, has)
 }
 
 // A passkey as the first factor issues the recovery codes (as the authenticator app does); a further passkey none.
@@ -89,6 +62,7 @@ func TestAPasskeyAsTheFirstFactorIssuesRecoveryCodes(t *testing.T) {
 func (e *factorEnv) breakGlassUC() *auth.AuthUseCase {
 	uc := auth.NewAuthUseCase(auth.Dependencies{
 		Repo:     e.db.Queries,
+		Accounts: rights.NewAccounts(rights.NewChecker(rightsRepo.New(e.db.Queries), rights.FactorsOff, nil), rightsRepo.New(e.db.Queries)),
 		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
 		Password: password.New(password.Config{HashCost: 4}),
 		Notifier: e.mail,
@@ -101,15 +75,11 @@ func (e *factorEnv) breakGlassUC() *auth.AuthUseCase {
 }
 
 // The break-glass command removes every factor and every session of the configured super administrator, writes the
-// journal row, and the gate sees the reset on the very next request (no cached "has a factor" answer).
+// journal row, and the account has no factor on the very next request (no cached answer).
 func TestBreakGlassRemovesTheFactorsAndTheSessionsOfTheSuperAdmin(t *testing.T) {
 	e := newFactorEnv(t, true)
 	e.makeSuperAdmin()
 	e.enrol(e.ctx(), factorPass)
-
-	required, err := e.uc.EnrolmentRequired(context.Background(), e.claims(rbac.RoleSuperAdmin))
-	require.NoError(t, err)
-	require.False(t, required, "enrolled before the reset")
 
 	require.NoError(t, e.breakGlassUC().ResetSuperAdminSecondFactor(context.Background()))
 
@@ -119,10 +89,6 @@ func TestBreakGlassRemovesTheFactorsAndTheSessionsOfTheSuperAdmin(t *testing.T) 
 	require.Zero(t, e.count(`SELECT count(*) FROM user_recovery_codes WHERE user_id = $1`))
 	require.Zero(t, e.count(`SELECT count(*) FROM sessions WHERE user_id = $1`))
 	require.Equal(t, 1, e.count(`SELECT count(*) FROM factor_journal WHERE user_id = $1 AND action = 'factor.break-glass-reset'`))
-
-	required, err = e.uc.EnrolmentRequired(context.Background(), e.claims(rbac.RoleSuperAdmin))
-	require.NoError(t, err)
-	require.True(t, required, "the reset holds the very next request, the next sign-in must enrol a new factor")
 }
 
 // A journal row that cannot be written fails the command and leaves everything as it was (one transaction).
@@ -210,9 +176,6 @@ func TestFirstFactorOfASuperAdminWaitsForTheMailboxLink(t *testing.T) {
 	has, err := e.uc.HasSecondFactor(context.Background(), e.userID)
 	require.NoError(t, err)
 	require.False(t, has, "held, not active")
-	required, err := e.uc.EnrolmentRequired(context.Background(), e.claims(rbac.RoleSuperAdmin))
-	require.NoError(t, err)
-	require.True(t, required, "the gate still blocks")
 	status, err := e.uc.SecondFactorStatus(rbac.ContextWithCurrentUserSession(context.Background(), e.claims(rbac.RoleSuperAdmin)), e.userID)
 	require.NoError(t, err)
 	require.NotNil(t, status.Pending)
@@ -227,9 +190,6 @@ func TestFirstFactorOfASuperAdminWaitsForTheMailboxLink(t *testing.T) {
 	has, err = e.uc.HasSecondFactor(context.Background(), e.userID)
 	require.NoError(t, err)
 	require.True(t, has)
-	required, err = e.uc.EnrolmentRequired(context.Background(), e.claims(rbac.RoleSuperAdmin))
-	require.NoError(t, err)
-	require.False(t, required)
 	require.Contains(t, e.mail.types(), notificationTypes.NotificationTypeSecondFactorAdded)
 	require.Zero(t, e.count(`SELECT count(*) FROM second_factor_pending WHERE user_id = $1`))
 

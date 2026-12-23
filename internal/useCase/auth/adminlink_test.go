@@ -23,6 +23,7 @@ import (
 func adminLinkUC(t *testing.T, superAdmin string) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *fakeNotifier) {
 	t.Helper()
 	repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	nobodyHoldsFullAccess(repo)
 	allowSetupLinkIssue(repo)
 	notifier := &fakeNotifier{}
 	uc := auth.NewAuthUseCase(auth.Dependencies{

@@ -42,7 +42,6 @@ func TestGetResultsSnapshotFreezesAllTeamsIncludingOwn(t *testing.T) {
 	ownParam := uuid.NullUUID{UUID: own, Valid: true}
 
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(frozenConfig(eventID, now, 1), nil)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows)
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: ownParam, CreatedAt: now}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(started, nil)
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 3, UpdatedAt: now}, nil)
@@ -92,7 +91,7 @@ func TestGetResultsSnapshotShowsModeratorsLiveDataDuringFreeze(t *testing.T) {
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil)
 	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
-	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{Role: rbac.RoleSuperAdmin}, false)
+	got, err := uc.GetResultsSnapshot(withAnyStaff(context.Background(), eventID), eventID, event.ResultsAccess{UserID: &staffReader}, false)
 	if err != nil || !got.Freeze.Active || got.Freeze.Applied {
 		t.Fatalf("moderator snapshot = %+v, %v", got.Freeze, err)
 	}
@@ -116,7 +115,7 @@ func TestGetResultsSnapshotLiveScreenFollowsLiveFreeze(t *testing.T) {
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), postgres.GetEventContentStatisticsParams{EventID: eventID}).Return(postgres.GetEventContentStatisticsRow{PublishedChallengeCount: 20, PublishedFlagCount: 12, PublishedMaxPoints: 1450}, nil)
 	q.EXPECT().ListEventBigTaskQuestions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
-	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{Role: rbac.RoleSuperAdmin}, true)
+	got, err := uc.GetResultsSnapshot(withAnyStaff(context.Background(), eventID), eventID, event.ResultsAccess{UserID: &staffReader}, true)
 	if err != nil || got.Freeze.Applied || len(got.Scoreboard) != 2 {
 		t.Fatalf("live screen = %+v rows %d, %v", got.Freeze, len(got.Scoreboard), err)
 	}
@@ -148,7 +147,7 @@ func TestGetResultsSnapshotLiveScreenFreezesForModerator(t *testing.T) {
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), postgres.GetEventContentStatisticsParams{EventID: eventID}).Return(postgres.GetEventContentStatisticsRow{PublishedChallengeCount: 20, PublishedFlagCount: 12}, nil)
 	q.EXPECT().ListEventBigTaskQuestions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
-	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{Role: rbac.RoleSuperAdmin}, true)
+	got, err := uc.GetResultsSnapshot(withAnyStaff(context.Background(), eventID), eventID, event.ResultsAccess{UserID: &staffReader}, true)
 	if err != nil || !got.Freeze.Applied {
 		t.Fatalf("live screen = %+v, %v", got.Freeze, err)
 	}
@@ -372,7 +371,7 @@ func TestGetResultsSnapshotPageHasNoTaskCount(t *testing.T) {
 	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), gomock.Any()).Times(0)
 
-	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{Role: rbac.RoleSuperAdmin}, false)
+	got, err := uc.GetResultsSnapshot(withAnyStaff(context.Background(), eventID), eventID, event.ResultsAccess{UserID: &staffReader}, false)
 	if err != nil || got.Tasks != nil || got.MaxPoints != nil {
 		t.Fatalf("page tasks = %v max points = %v, %v", got.Tasks, got.MaxPoints, err)
 	}
@@ -396,8 +395,11 @@ func TestGetResultsSnapshotLiveScreenSurvivesTaskCountFailure(t *testing.T) {
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), gomock.Any()).Return(postgres.GetEventContentStatisticsRow{}, errors.New("db down"))
 	q.EXPECT().ListEventBigTaskQuestions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
-	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{Role: rbac.RoleSuperAdmin}, true)
+	got, err := uc.GetResultsSnapshot(withAnyStaff(context.Background(), eventID), eventID, event.ResultsAccess{UserID: &staffReader}, true)
 	if err != nil || got.Tasks != nil || got.MaxPoints != nil || len(got.Scoreboard) != 1 {
 		t.Fatalf("live screen = tasks %v rows %d, %v", got.Tasks, len(got.Scoreboard), err)
 	}
 }
+
+// staffReader is a person who holds the event: every test of the staff view reads as them.
+var staffReader = uuid.Must(uuid.NewV7())

@@ -2,12 +2,12 @@ package event
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/labBindingRepo"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/labBindingRepo"
 
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
@@ -547,14 +547,6 @@ func (u *EventUseCase) DeleteEvent(ctx context.Context, id uuid.UUID, confirmNam
 			return eventModel.ErrEventNotFound.Err()
 		}
 		return model.ErrPlatform.WithError(getErr).WithMessage("Failed to get event").Err()
-	}
-	// Data key that gates (A.3 #94): an archived event is deleted only by a holder of events.archived.read. Today
-	// events.write is enough; under AUTHZ_MODE keys the event is absent for the others. It comes first, so a person
-	// without the key learns nothing else about the event.
-	if authz.Active(ctx) && e.Status(time.Now()) == eventModel.EventArchivedStatus {
-		if !authz.PlatformKey(ctx, "events.delete.archived", true, authz.EventsArchivedRead) {
-			return eventModel.ErrEventNotFound.Err()
-		}
 	}
 	if !e.Deletable(time.Now()) {
 		return eventModel.ErrEventDeleteWhilePublished.Err()

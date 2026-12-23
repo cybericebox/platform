@@ -20,9 +20,8 @@ import (
 )
 
 type fakeUC struct {
-	calls   []string
-	grantIn accessGroupUseCase.GrantInput
-	err     error
+	calls []string
+	err   error
 }
 
 func (f *fakeUC) note(s string) { f.calls = append(f.calls, s) }
@@ -55,15 +54,6 @@ func (f *fakeUC) ListGroupGrants(context.Context, uuid.UUID) ([]accessGroupUseCa
 	f.note("grants")
 	return nil, f.err
 }
-func (f *fakeUC) GrantToGroup(_ context.Context, _ uuid.UUID, in accessGroupUseCase.GrantInput) (uuid.UUID, error) {
-	f.note("grant")
-	f.grantIn = in
-	return uuid.Nil, f.err
-}
-func (f *fakeUC) RevokeFromGroup(context.Context, uuid.UUID, uuid.UUID) error {
-	f.note("revoke")
-	return f.err
-}
 
 type openProt struct{ stepUps *int }
 
@@ -87,7 +77,7 @@ func serve(uc *fakeUC, method, path, body string) (*httptest.ResponseRecorder, i
 }
 
 func TestEveryChangeAsksForAStepUpAndReadsDoNot(t *testing.T) {
-	g, u, gr := uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String()
+	g, u := uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String()
 	for _, tc := range []struct {
 		method, path, body string
 		stepUp             bool
@@ -101,8 +91,6 @@ func TestEveryChangeAsksForAStepUpAndReadsDoNot(t *testing.T) {
 		{http.MethodDelete, "/" + g, "", true, "archive"},
 		{http.MethodPut, "/" + g + "/members/" + u, "", true, "add"},
 		{http.MethodDelete, "/" + g + "/members/" + u, "", true, "remove"},
-		{http.MethodPost, "/" + g + "/grants", `{"Role":"catalog_reader","Scope":"platform"}`, true, "grant"},
-		{http.MethodDelete, "/" + g + "/grants/" + gr, "", true, "revoke"},
 	} {
 		uc := &fakeUC{}
 		w, stepUps := serve(uc, tc.method, tc.path, tc.body)
@@ -126,26 +114,11 @@ func TestRefusesBadInput(t *testing.T) {
 		{http.MethodPost, "", `{}`},
 		{http.MethodPost, "", `not json`},
 		{http.MethodPut, "/" + g + "/members/nope", ""},
-		{http.MethodPost, "/" + g + "/grants", `{"Role":"catalog_reader","Scope":"team"}`},
-		{http.MethodPost, "/" + g + "/grants", `{"Scope":"platform"}`},
 	} {
 		uc := &fakeUC{}
 		if w, _ := serve(uc, tc.method, tc.path, tc.body); w.Code != http.StatusBadRequest || len(uc.calls) != 0 {
 			t.Errorf("%s %s %q: %d, calls %v, want 400 and no call", tc.method, tc.path, tc.body, w.Code, uc.calls)
 		}
-	}
-}
-
-func TestGrantBodyReachesTheUseCase(t *testing.T) {
-	g, e := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	uc := &fakeUC{}
-	body := `{"Role":"event_observer","Scope":"event","EventID":"` + e.String() + `","ExpiresAt":"2026-12-01T00:00:00Z","Reason":"jury"}`
-	if w, _ := serve(uc, http.MethodPost, "/"+g.String()+"/grants", body); w.Code != http.StatusOK {
-		t.Fatalf("%d %s", w.Code, w.Body.String())
-	}
-	in := uc.grantIn
-	if in.Role != authz.EventObserver || in.Scope != authz.ScopeEvent || in.EventID != e || in.Reason != "jury" || in.ExpiresAt == nil {
-		t.Fatalf("grant input = %+v", in)
 	}
 }
 

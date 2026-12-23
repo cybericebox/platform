@@ -12,6 +12,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
@@ -61,23 +62,23 @@ func (h *Handler) initPreviewAPI(router *gin.RouterGroup) {
 	defaults.GET("catalog", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsRead), h.prot.RequirePermission(rbac.PermPlatformSettingsRead)), h.previewCatalog)
 	preview := router.Group("events/:id/manage/participant-preview", h.prot.RequirePermission(rbac.PermSelf))
 	// Preview reads also require manage access; observer/read roles cannot enter participant simulation.
-	preview.GET("settings", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.getPreviewSettings)
-	preview.PUT("settings", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.putPreviewSettings)
-	preview.GET("catalog", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewCatalog)
-	preview.GET("board", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewBoard)
-	preview.DELETE("runs", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requirePreviewCleanup, h.endPreviewRuns)
-	preview.DELETE("labs/:deployID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.stopOwnTestLab)
-	preview.POST("selections/:selectionID/start", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.startPreview)
-	preview.DELETE("selections/:selectionID/run", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requirePreviewCleanup, h.endPreview)
-	preview.GET("selections/:selectionID/lab", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewLab)
-	preview.GET("selections/:selectionID/vpn", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewVPN)
-	preview.POST("selections/:selectionID/proxy", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewProxy)
-	preview.POST("selections/:selectionID/tasks/:taskID/submit", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.submitPreview)
-	preview.GET("selections/:selectionID/tasks/:taskID/solves", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewSolves)
-	preview.POST("selections/:selectionID/tasks/:taskID/hints/:hintID/unlock", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewHint)
-	preview.GET("selections/:selectionID/cover", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewCover)
-	preview.GET("selections/:selectionID/files/:fileID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewModuleFile)
-	preview.GET("selections/:selectionID/tasks/:taskID/files/:fileID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewFile)
+	preview.GET("settings", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.getPreviewSettings)
+	preview.PUT("settings", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireWritableEvent, h.putPreviewSettings)
+	preview.GET("catalog", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewCatalog)
+	preview.GET("board", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewBoard)
+	preview.DELETE("runs", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.endPreviewRuns)
+	preview.DELETE("labs/:deployID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.stopOwnTestLab)
+	preview.POST("selections/:selectionID/start", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.startPreview)
+	preview.DELETE("selections/:selectionID/run", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.endPreview)
+	preview.GET("selections/:selectionID/lab", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewLab)
+	preview.GET("selections/:selectionID/vpn", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewVPN)
+	preview.POST("selections/:selectionID/proxy", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewProxy)
+	preview.POST("selections/:selectionID/tasks/:taskID/submit", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.submitPreview)
+	preview.GET("selections/:selectionID/tasks/:taskID/solves", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewSolves)
+	preview.POST("selections/:selectionID/tasks/:taskID/hints/:hintID/unlock", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewHint)
+	preview.GET("selections/:selectionID/cover", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewCover)
+	preview.GET("selections/:selectionID/files/:fileID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewModuleFile)
+	preview.GET("selections/:selectionID/tasks/:taskID/files/:fileID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewFile)
 }
 func previewUser(ctx *gin.Context) uuid.UUID {
 	claims, _ := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -112,7 +113,7 @@ func (h *Handler) requirePreviewCleanup(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.requireManageFor(ctx.Request.Context(), event, previewUser(ctx), authz.EventPreviewParticipant); err != nil {
+	if err := h.requireRight(ctx.Request.Context(), event, previewUser(ctx), rights.EventPreview); err != nil {
 		response.AbortWithError(ctx, err)
 	}
 }

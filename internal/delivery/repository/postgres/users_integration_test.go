@@ -30,7 +30,6 @@ func TestUsersQueries_CreateGetRoundTrip(t *testing.T) {
 		LastName:       "Test",
 		HashedPassword: pgtype.Text{},
 		Picture:        "",
-		Role:           string(rbac.RoleUser),
 		Status:         string(userModel.UserStatusIncomplete),
 		EmailConfirmed: false,
 	})
@@ -67,7 +66,7 @@ func TestUsersPage_SortsAcrossPagesAndCountsFilteredRows(t *testing.T) {
 	for i, name := range []string{"Charlie", "Alice", "Bob"} {
 		_, err := db.Queries.CreateUser(ctx, postgres.CreateUserParams{
 			ID: uuid.Must(uuid.NewV7()), Email: name + "@page.test", FirstName: name,
-			Role: string(rbac.RoleUser), Status: string(userModel.UserStatusActive),
+			Status: string(userModel.UserStatusActive),
 			CreatedAt: time.Date(2026, 1, i+1, 0, 0, 0, 0, time.UTC),
 		})
 		if err != nil {
@@ -147,7 +146,7 @@ func TestUsersCount_NilRolesCountsEveryAccount(t *testing.T) {
 	repo := userRepo.New(db.Queries)
 	for _, email := range []string{"a@count.test", "b@count.test", "c@count.test"} {
 		if _, err := db.Queries.CreateUser(ctx, postgres.CreateUserParams{
-			ID: uuid.Must(uuid.NewV7()), Email: email, Role: string(rbac.RoleUser), Status: string(userModel.UserStatusActive),
+			ID: uuid.Must(uuid.NewV7()), Email: email, Status: string(userModel.UserStatusActive),
 		}); err != nil {
 			t.Fatalf("CreateUser: %v", err)
 		}

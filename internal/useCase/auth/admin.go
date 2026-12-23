@@ -81,6 +81,10 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 				WithMessage("Failed to list user providers").
 				Err()
 		}
+		roles, err := u.users.RolesOf(ctx, ids)
+		if err != nil {
+			return UsersListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the roles of users").Err()
+		}
 		users := make([]UserInfo, 0, len(rows))
 		for _, r := range rows {
 			methods := make([]string, 0, 1+len(providers[r.ID]))
@@ -89,13 +93,14 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 			}
 			methods = append(methods, providers[r.ID]...)
 			users = append(users, UserInfo{
+				Roles:          roles[r.ID],
 				ID:             r.ID,
 				FirstName:      r.FirstName,
 				LastName:       r.LastName,
 				Picture:        r.Picture,
 				Email:          r.Email,
 				EmailConfirmed: r.EmailConfirmed,
-				Role:           r.Role,
+				Role:           userRepo.PrimaryRole(roles[r.ID]),
 				Status:         r.Status,
 				LastSeen:       r.LastSeen,
 				CreatedAt:      r.CreatedAt,
@@ -127,11 +132,19 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 		rows = rows[:limit]
 	}
 
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	roleKeys, err := u.users.RolesOf(ctx, ids)
+	if err != nil {
+		return UsersListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the roles of users").Err()
+	}
 	users := make([]UserInfo, 0, len(rows))
 	for _, r := range rows {
 		users = append(users, UserInfo{
-			ID: r.ID, FirstName: r.FirstName, LastName: r.LastName, Picture: r.Picture,
-			Email: r.Email, EmailConfirmed: r.EmailConfirmed, Role: r.Role, Status: r.Status,
+			Roles: roleKeys[r.ID], ID: r.ID, FirstName: r.FirstName, LastName: r.LastName, Picture: r.Picture,
+			Email: r.Email, EmailConfirmed: r.EmailConfirmed, Role: userRepo.PrimaryRole(roleKeys[r.ID]), Status: r.Status,
 			LastSeen: r.LastSeen, CreatedAt: r.CreatedAt,
 		})
 	}
@@ -223,12 +236,18 @@ func (u *AuthUseCase) GetUser(ctx context.Context, userID uuid.UUID) (*UserDetai
 		methods = append(methods, p)
 	}
 
+	roles, err := u.users.RolesOf(ctx, []uuid.UUID{userID})
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get the roles of the user").Err()
+	}
+
 	return &UserDetail{
+		Roles:          roles[userID],
 		ID:             usr.ID,
 		FirstName:      usr.FirstName,
 		LastName:       usr.LastName,
 		Email:          usr.Email,
-		Role:           rbac.Role(usr.Role),
+		Role:           userRepo.PrimaryRole(roles[userID]),
 		Status:         userModel.UserStatus(usr.Status),
 		EmailConfirmed: usr.EmailConfirmed,
 		Picture:        usr.Picture,
@@ -239,8 +258,7 @@ func (u *AuthUseCase) GetUser(ctx context.Context, userID uuid.UUID) (*UserDetai
 }
 
 // UpdateUserRole changes the role of user userID to role. Requires
-// PermUsersRoleWrite; the caller must also be able to assign the target role
-// (CanAssignRole). When demoting the last super_admin the operation is blocked.
+// PermUsersRoleWrite; the caller must give both the new role and the old one. When demoting the last super_admin the operation is blocked.
 func (u *AuthUseCase) UpdateUserRole(ctx context.Context, userID uuid.UUID, role rbac.Role) error {
 	if !rbac.ValidRole(string(role)) {
 		return authModel.ErrInvalidRole.Err()
@@ -249,27 +267,33 @@ func (u *AuthUseCase) UpdateUserRole(ctx context.Context, userID uuid.UUID, role
 	if !ok {
 		return authModel.ErrAuthInvalidSession.Err()
 	}
-	if !rbac.CanAssignRole(caller.Role, role) {
-		return authModel.ErrCannotAssignRole.Err()
+	// Nobody changes their own rights; giving one up is its own action (DELETE /access/me/grants/{id}).
+	if caller.UserID == userID {
+		return authModel.ErrInsufficientPermission.Err()
 	}
 
 	u.superAdminMu.Lock()
 	defer u.superAdminMu.Unlock()
-	return u.mutateUser(ctx, userID, func(target *userModel.User) error {
-		if err := requireManageableTarget(caller.Role, rbac.Role(target.Role)); err != nil {
-			return err
-		}
-		// Below super_admin only the user role is given (rbac.CanSetRole).
-		if !rbac.CanSetRole(caller.Role, target.Role, role) {
-			return authModel.ErrCannotAssignRole.Err()
-		}
-		// Guard: demoting the last super_admin is forbidden.
-		if target.Role == rbac.RoleSuperAdmin && role != rbac.RoleSuperAdmin {
-			if err := u.guardLastSuperAdmin(ctx, target); err != nil {
+	return u.keepingFullAccess(ctx, func(ctx context.Context, users *userRepo.Repository, _ IRepository) error {
+		_, err := mutateUserIn(ctx, users, userID, userModel.ErrUserNotFound.Err(), func(target *userModel.User) error {
+			if err := u.requireManageable(ctx, caller.UserID, userID); err != nil {
 				return err
 			}
+			// Guard: demoting the last super_admin is forbidden.
+			if role != rbac.RoleSuperAdmin {
+				if err := u.guardLastSuperAdmin(ctx, users, target); err != nil {
+					return err
+				}
+			}
+			if err := u.mayGiveAccountRole(ctx, users, caller.UserID, userID, role); err != nil {
+				return err
+			}
+			return nil
+		})
+		if err != nil {
+			return err
 		}
-		return target.ChangeRole(role, time.Now())
+		return setAccountRole(ctx, users, userID, role)
 	})
 }
 
@@ -289,15 +313,13 @@ func (u *AuthUseCase) UpdateUserStatus(ctx context.Context, userID uuid.UUID, st
 	defer u.superAdminMu.Unlock()
 	if err := u.keepingFullAccess(ctx, func(ctx context.Context, users *userRepo.Repository, _ IRepository) error {
 		_, err := mutateUserIn(ctx, users, userID, userModel.ErrUserNotFound.Err(), func(target *userModel.User) error {
-			if err := requireManageableTarget(caller.Role, rbac.Role(target.Role)); err != nil {
+			if err := u.requireManageable(ctx, caller.UserID, userID); err != nil {
 				return err
 			}
 			if status == userModel.UserStatusBlocked {
 				// Blocking the last active super_admin locks the platform just like deleting them.
-				if target.Role == rbac.RoleSuperAdmin {
-					if err := u.guardLastSuperAdmin(ctx, target); err != nil {
-						return err
-					}
+				if err := u.guardLastSuperAdmin(ctx, users, target); err != nil {
+					return err
 				}
 				return target.Block(time.Now())
 			}
@@ -332,20 +354,11 @@ func (u *AuthUseCase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	}
 	// Authorize against the loaded target before the cascade mutates it.
 	return u.deleteUserCascade(ctx, userID, func(target *userModel.User) error {
-		if err := requireManageableTarget(caller.Role, rbac.Role(target.Role)); err != nil {
+		if err := u.requireManageable(ctx, caller.UserID, userID); err != nil {
 			return err
 		}
 		return u.requireNoHeadedEvents(ctx, userID, eventStaffModel.ErrUserHeadOfActiveEvents)
 	})
-}
-
-// requireManageableTarget: only a higher role manages an account (rbac.CanManageAccount); an admin never blocks,
-// demotes or deletes another admin, admin_viewer or super_admin.
-func requireManageableTarget(caller, target rbac.Role) error {
-	if !rbac.CanManageAccount(caller, target) {
-		return authModel.ErrInsufficientPermission.Err()
-	}
-	return nil
 }
 
 // guardLastSuperAdmin returns ErrLastSuperAdmin when taking target out of
@@ -354,11 +367,19 @@ func requireManageableTarget(caller, target rbac.Role) error {
 // edit. A target that is already blocked is not counted on, so removing it
 // changes nothing. Callers hold u.superAdminMu: the count and the write that
 // follows are one decision, and two concurrent demotions must not both pass.
-func (u *AuthUseCase) guardLastSuperAdmin(ctx context.Context, target *userModel.User) error {
+func (u *AuthUseCase) guardLastSuperAdmin(ctx context.Context, users *userRepo.Repository, target *userModel.User) error {
 	if target.IsBlocked() {
 		return nil
 	}
-	count, err := u.users.Count(ctx, "", []string{string(rbac.RoleSuperAdmin)}, string(userModel.UserStatusActive))
+	// The person's own grant; a holder through a group is kept by the rule of full access (KeepFullAccess).
+	held, err := users.DirectRoles(ctx, target.ID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the roles of the user").Err()
+	}
+	if !slices.Contains(held, string(rbac.RoleSuperAdmin)) {
+		return nil
+	}
+	count, err := users.Count(ctx, "", []string{string(rbac.RoleSuperAdmin)}, string(userModel.UserStatusActive))
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to count super admins").Err()
 	}
@@ -393,7 +414,7 @@ func (u *AuthUseCase) ListUserParticipations(
 }
 
 // EndUserSessions signs the user out everywhere. An administrator never ends their own sessions this way and only
-// a higher role manages an account. Requires PermUsersStatusWrite.
+// somebody who holds everything the person holds manages an account. Requires PermUsersStatusWrite.
 func (u *AuthUseCase) EndUserSessions(ctx context.Context, userID uuid.UUID) error {
 	caller, ok := rbac.CurrentUserSessionFromContext(ctx)
 	if !ok {
@@ -402,17 +423,16 @@ func (u *AuthUseCase) EndUserSessions(ctx context.Context, userID uuid.UUID) err
 	if caller.UserID == userID {
 		return authModel.ErrInsufficientPermission.Err()
 	}
-	target, err := u.users.GetByID(ctx, userID)
-	if err != nil {
+	if _, err := u.users.GetByID(ctx, userID); err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return userModel.ErrUserNotFound.Err()
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get user").Err()
 	}
-	if err = requireManageableTarget(caller.Role, target.Role); err != nil {
+	if err := u.requireManageable(ctx, caller.UserID, userID); err != nil {
 		return err
 	}
-	if _, err = u.revokeAll(ctx, userID); err != nil {
+	if _, err := u.revokeAll(ctx, userID); err != nil {
 		return model.ErrPlatform.WithError(err).
 			WithMessage("Failed to end the sessions of the user").
 			Err()
@@ -433,7 +453,8 @@ func (u *AuthUseCase) ResendUserInvitation(ctx context.Context, userID uuid.UUID
 	if target.Status != userModel.UserStatusIncomplete {
 		return userModel.ErrUserNotIncomplete.Err()
 	}
-	return u.InviteUser(ctx, target.Email, target.Role, target.FirstName, target.LastName)
+	// Only the letter is sent again: nothing is given, so no role is named.
+	return u.invite(ctx, target.Email, rbac.RoleUser, target.FirstName, target.LastName, true)
 }
 
 // Bulk actions on users.
@@ -452,8 +473,8 @@ type BulkUserResult struct {
 	Err    error
 }
 
-// BulkUserAction applies one action to every listed user with the checks of the single action (not oneself, only a
-// higher role, the last super admin stays). A failure of one user never stops the others; the result keeps the
+// BulkUserAction applies one action to every listed user with the checks of the single action (not oneself, only an
+// account whose rights the caller holds, the last super admin stays). A failure of one user never stops the others; the result keeps the
 // request order.
 func (u *AuthUseCase) BulkUserAction(
 	ctx context.Context,

@@ -8,10 +8,9 @@ DELETE /api/access/groups/:id | refused
 GET /api/access/groups/:id | refused
 PATCH /api/access/groups/:id | refused
 GET /api/access/groups/:id/grants | refused
-POST /api/access/groups/:id/grants | refused
-DELETE /api/access/groups/:id/grants/:grantID | refused
 DELETE /api/access/groups/:id/members/:userID | refused
 PUT /api/access/groups/:id/members/:userID | refused
+GET /api/access/journal | refused
 GET /api/access/me | refused
 DELETE /api/access/me/grants/:grantID | refused
 GET /api/access/rights | refused
@@ -66,7 +65,6 @@ POST /api/assistant/sessions/:id/messages | refused
 POST /api/assistant/sessions/:id/save | refused
 POST /api/assistant/sessions/:id/start | refused
 POST /api/assistant/sessions/:id/stop | refused
-GET /api/auth/access | refused
 DELETE /api/auth/account | refused
 GET /api/auth/account | refused
 DELETE /api/auth/account/avatar | refused
@@ -576,6 +574,7 @@ POST /api/exercises/:id/images/check | refused
 POST /api/exercises/:id/images/service | refused
 POST /api/exercises/:id/proposals | refused
 POST /api/exercises/:id/publish | refused
+GET /api/exercises/:id/roles | refused
 POST /api/exercises/:id/unarchive | refused
 GET /api/exercises/:id/usage | refused
 GET /api/exercises/:id/variant-stats | refused
@@ -799,6 +798,7 @@ PUT /api/settings/test-runs | refused
 GET /api/users | refused
 DELETE /api/users/:userID | refused
 GET /api/users/:userID | refused
+GET /api/users/:userID/grants | refused
 POST /api/users/:userID/invitation/resend | refused
 GET /api/users/:userID/participations | refused
 PATCH /api/users/:userID/role | refused

@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
 	"github.com/cybericebox/backend/internal/useCase/eventStaff"
@@ -62,9 +62,9 @@ func TestSetHead_WaitingInvitationsMoveToTheNewOwner(t *testing.T) {
 	f := newFixture(t)
 	next := f.user("next@x.test", "active", "user")
 	until := time.Now().Add(72 * time.Hour).Truncate(time.Second)
-	_, err := f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "judge@x.test", Role: authz.EventJury, Until: &until})
+	_, err := f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "judge@x.test", Role: rights.RoleEventJury, Until: &until})
 	require.NoError(t, err)
-	_, err = f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: authz.EventModerator})
+	_, err = f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: rights.RoleEventModerator})
 	require.NoError(t, err)
 
 	_, err = f.uc.SetHead(f.as(f.owner), f.event.ID, eventStaff.HeadInput{Email: "next@x.test"})

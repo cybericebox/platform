@@ -9,7 +9,6 @@ import (
 	"github.com/gofrs/uuid"
 
 	authModel "github.com/cybericebox/backend/internal/model/auth"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 )
 
@@ -28,8 +27,8 @@ func TestNewIncompleteUser_Defaults(t *testing.T) {
 	if u.ID != id || u.Email != "a@b.test" {
 		t.Fatalf("identity not set: %+v", u)
 	}
-	if u.Status != userModel.UserStatusIncomplete || u.Role != rbac.RoleUser {
-		t.Fatalf("want incomplete/user defaults, got %s/%s", u.Status, u.Role)
+	if u.Status != userModel.UserStatusIncomplete {
+		t.Fatalf("want incomplete, got %s", u.Status)
 	}
 	if !u.CreatedAt.Equal(now) || !u.UpdatedAt.Equal(now) {
 		t.Fatalf("timestamps must default to now: %+v", u)
@@ -132,18 +131,6 @@ func TestSoftDelete_ScrubsPIIAndIsNotRepeatable(t *testing.T) {
 	}
 }
 
-func TestChangeRole_ValidatesRole(t *testing.T) {
-	u := incompleteUser()
-	_ = u.CompleteSetup("a", "b", "pwd", bothDocs, bothDocs, hasProviderStub(false), now)
-
-	if err := u.ChangeRole(rbac.RoleAdmin, now); err != nil || u.Role != rbac.RoleAdmin {
-		t.Fatalf("valid role must apply: %v %s", err, u.Role)
-	}
-	if err := u.ChangeRole("ghost", now); !errors.Is(err, authModel.ErrInvalidRole.Err()) {
-		t.Fatalf("invalid role: want ErrInvalidRole, got %v", err)
-	}
-}
-
 func TestSmallMutators_TouchUpdatedAt(t *testing.T) {
 	u := incompleteUser()
 	_ = u.CompleteSetup("a", "b", "pwd", bothDocs, bothDocs, hasProviderStub(false), now.Add(-time.Minute))
@@ -189,7 +176,7 @@ func TestStatusPredicates(t *testing.T) {
 
 func TestNewInvitedUser_EmailPreconfirmed(t *testing.T) {
 	id := uuid.Must(uuid.NewV7())
-	u := userModel.NewInvitedUser(id, "inv@test.test", "In", "Vitee", rbac.RoleAdminViewer, now)
+	u := userModel.NewInvitedUser(id, "inv@test.test", "In", "Vitee", now)
 
 	if u.Status != userModel.UserStatusIncomplete {
 		t.Fatalf("invited user starts incomplete, got %s", u.Status)
@@ -197,7 +184,7 @@ func TestNewInvitedUser_EmailPreconfirmed(t *testing.T) {
 	if !u.EmailConfirmed {
 		t.Fatal("invitation is admin-authorized — email must be pre-confirmed")
 	}
-	if u.Role != rbac.RoleAdminViewer || u.FirstName != "In" || u.LastName != "Vitee" {
+	if u.FirstName != "In" || u.LastName != "Vitee" {
 		t.Fatalf("invite fields not applied: %+v", u)
 	}
 }
@@ -206,7 +193,7 @@ func TestNewGoogleUser_EmailConfirmedByProvider(t *testing.T) {
 	id := uuid.Must(uuid.NewV7())
 	u := userModel.NewGoogleUser(id, "g@test.test", "Goo", "Gle", now)
 
-	if u.Status != userModel.UserStatusIncomplete || u.Role != rbac.RoleUser {
+	if u.Status != userModel.UserStatusIncomplete {
 		t.Fatalf("google user starts incomplete/user: %+v", u)
 	}
 	if !u.EmailConfirmed {

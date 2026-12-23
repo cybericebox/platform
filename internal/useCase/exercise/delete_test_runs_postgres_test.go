@@ -8,12 +8,13 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/testDeployRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -34,9 +35,9 @@ func newTestRunFixture(t *testing.T, worker func(postgres.IUnitOfWorker[exercise
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
 	user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "runs@test.test", importJobT0)
-	user.Role = rbac.RoleSuperAdmin
 	_, err := userRepo.New(db.Queries).Create(ctx, user)
 	require.NoError(t, err)
+	testhelpers.GiveRole(t, db, user.ID, "super_admin")
 	repo := exerciseRepo.New(db.Queries)
 	module, err := exerciseModel.NewExercise("Test runs", "card text", nil, user.ID, importJobT0)
 	require.NoError(t, err)
@@ -49,7 +50,7 @@ func newTestRunFixture(t *testing.T, worker func(postgres.IUnitOfWorker[exercise
 	if worker != nil {
 		units = worker(units)
 	}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: units})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: rights.NewChecker(rightsRepo.New(db.Queries), rights.FactorsOff, nil), Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: units})
 	return testRunFixture{db: db, repo: repo, runs: testDeployRepo.New(db.Queries), uc: uc, owner: user.ID, id: module.ID, draft: draft}
 }
 

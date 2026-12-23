@@ -30,6 +30,7 @@ func newAccountUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier) 
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	directRoles(repo)
 	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
 		Repo:     repo,
@@ -125,6 +126,7 @@ func TestDeleteAccount_LastSuperAdmin_Blocked(t *testing.T) {
 	uc, repo := newAccountUC(t)
 	uid := uuid.Must(uuid.NewV7())
 
+	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).
 		Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "active", HashedPassword: hashedPassword(t, "Correct!1")}, nil).Times(2)
 	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Status: "active"}).Return(int64(1), nil)
@@ -141,6 +143,7 @@ func TestDeleteAccount_SuperAdminWithPeer_Allowed(t *testing.T) {
 	uc, repo := newAccountUC(t)
 	uid := uuid.Must(uuid.NewV7())
 
+	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).
 		Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "active", HashedPassword: hashedPassword(t, "Correct!1")}, nil).Times(2)
 	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Status: "active"}).Return(int64(2), nil)

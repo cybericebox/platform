@@ -113,7 +113,11 @@ func (s *Seeder) Cleanup(ctx context.Context, opts Options) (CleanupReport, erro
 	}
 	sessions := sessionRepo.New(s.deps.Queries)
 	for _, user := range users {
-		if user.Role == rbac.RoleSuperAdmin {
+		role, err := s.users.RoleOf(ctx, user.ID)
+		if err != nil {
+			return report, fmt.Errorf("read the role of %s: %w", user.Email, err)
+		}
+		if role == rbac.RoleSuperAdmin {
 			report.Kept = append(report.Kept, user.Email+": a super admin is never removed")
 			continue
 		}

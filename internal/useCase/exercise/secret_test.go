@@ -91,7 +91,7 @@ func TestSaveDraft_EncryptsSecrets(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(ctrl)
 	cipher, _ := secret.New(testKey)
 	m := newFakeMedia()
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: m})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: m})
 	exID := uuid.Must(uuid.NewV7())
 
 	q.EXPECT().GetDraftVersion(gomock.Any(), exID).Return(postgres.ExerciseVersion{}, errNoRows()).AnyTimes()
@@ -116,7 +116,7 @@ func TestSaveDraft_EncryptsSecrets(t *testing.T) {
 func TestSaveDraft_SecretWithoutCipher(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: nil, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: nil, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
 
 	q.EXPECT().GetDraftVersion(gomock.Any(), exID).Return(postgres.ExerciseVersion{}, errNoRows()).AnyTimes().AnyTimes()
@@ -135,7 +135,7 @@ func TestSaveDraft_KeepsPriorSecret(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	cipher, _ := secret.New(testKey)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
 
@@ -169,7 +169,7 @@ func TestSaveDraft_FallsBackToPublishedWhenNoDraft(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	cipher, _ := secret.New(testKey)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
 	publishedID := uuid.Must(uuid.NewV7())
 
@@ -211,7 +211,7 @@ func TestSaveDraft_TwoVariants_NoCrossContamination(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	cipher, _ := secret.New(testKey)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
 	idA, idB := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -279,7 +279,7 @@ func TestSaveDraft_VariantsReordered_SecretsFollowID(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	cipher, _ := secret.New(testKey)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
 	idA, idB := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -346,7 +346,7 @@ func TestSaveDraft_LegacySourceWithoutVariantIDs_KeepsSecrets(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	cipher, _ := secret.New(testKey)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
 
@@ -404,7 +404,7 @@ func TestSaveDraft_LegacySource_AddedVariantStoresEmpty(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	cipher, _ := secret.New(testKey)
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
 

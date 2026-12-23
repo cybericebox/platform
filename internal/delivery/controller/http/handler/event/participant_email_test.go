@@ -10,7 +10,6 @@ import (
 	"github.com/gofrs/uuid"
 
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -43,18 +42,16 @@ func TestParticipantEmailsAreMaskedForObservers(t *testing.T) {
 	} {
 		for _, tc := range []struct {
 			name      string
-			role      rbac.Role
 			manageErr error
 			want      string
 		}{
-			{name: "write moderator", role: rbac.RoleUser, want: participantEmail},
-			{name: "observer", role: rbac.RoleUser, manageErr: forbidden, want: "o***@example.com"},
-			{name: "admin viewer", role: rbac.RoleAdminViewer, manageErr: forbidden, want: participantEmail},
+			{name: "write moderator", want: participantEmail},
+			{name: "observer", manageErr: forbidden, want: "o***@example.com"},
 		} {
 			t.Run(route.name+" "+tc.name, func(t *testing.T) {
 				u := participantEmailUC{&accessContractUC{manageErr: tc.manageErr}}
 				w := httptest.NewRecorder()
-				routerAs(u, actor, tc.role).ServeHTTP(w, httptest.NewRequest(http.MethodGet, route.url, nil))
+				routerAs(u, u.accessContractUC, actor).ServeHTTP(w, httptest.NewRequest(http.MethodGet, route.url, nil))
 				if w.Code != http.StatusOK {
 					t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 				}

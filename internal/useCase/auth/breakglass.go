@@ -10,7 +10,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 )
@@ -27,7 +26,7 @@ var (
 // takes no address (only the account of SUPER_ADMIN_EMAIL, like the setup link), needs the database, and so the server
 // access of the operator. It removes the authenticator app, every passkey and the recovery codes, clears the
 // step-ups and ends every session of the account. The password stays, so the next sign-in works and the person is
-// forced to enrol a new factor (ErrSecondFactorEnrolmentRequired) before anything else. The reset is logged by user
+// held only by the rights that need a factor, until a new one is added. The reset is logged by user
 // id only.
 func (u *AuthUseCase) ResetSuperAdminSecondFactor(ctx context.Context) error {
 	if u.cfg.SuperAdminEmail == "" {
@@ -44,7 +43,14 @@ func (u *AuthUseCase) ResetSuperAdminSecondFactor(ctx context.Context) error {
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get user by email").Err()
 	}
-	if user.Role != rbac.RoleSuperAdmin || user.Status != userModel.UserStatusActive {
+	if user.Status != userModel.UserStatusActive || u.accounts == nil {
+		return ErrBreakGlassNotSuperAdmin
+	}
+	holds, err := u.accounts.HoldsFullAccess(ctx, user.ID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to check the access").Err()
+	}
+	if !holds {
 		return ErrBreakGlassNotSuperAdmin
 	}
 	if !user.HasPassword() {

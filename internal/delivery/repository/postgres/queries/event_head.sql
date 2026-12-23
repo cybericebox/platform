@@ -1,28 +1,45 @@
--- The head of an event: event_managers role 0, mirrored into the grant event_owner.
+-- The head of an event: the grant event_owner, one per event.
 
 -- name: SetEventHeadRow :exec
-INSERT INTO event_managers (event_id, user_id, role, created_at)
-VALUES (sqlc.arg(event_id), sqlc.arg(user_id), 0, now())
-ON CONFLICT (event_id, user_id) DO UPDATE SET role = 0;
+-- The caller removes the former owner first: a second owner is refused by the index.
+WITH gone AS (
+    DELETE FROM event_access_grants
+        WHERE event_access_grants.event_id = sqlc.arg(event_id)
+            AND event_access_grants.subject_type = 'user'
+            AND event_access_grants.subject_id = sqlc.arg(user_id)
+            AND event_access_grants.role_key IN ('event_moderator', 'event_observer')
+        RETURNING event_id, subject_id, role_key),
+     stored AS (INSERT INTO event_access_grants (event_id, subject_id, role_key, reason)
+         VALUES (sqlc.arg(event_id), sqlc.arg(user_id), 'event_owner', 'staff')
+         ON CONFLICT (event_id, subject_type, subject_id, role_key) DO UPDATE SET expires_at = NULL
+         RETURNING event_id, subject_id, role_key, (xmax = 0) AS inserted)
+INSERT
+INTO access_grant_log (action, scope_type, event_id, subject_id, role_key, reason)
+SELECT 'revoke', 'event', gone.event_id, gone.subject_id, gone.role_key, 'staff'
+FROM gone
+UNION ALL
+SELECT 'grant', 'event', stored.event_id, stored.subject_id, stored.role_key, 'staff'
+FROM stored
+WHERE inserted;
 
 -- name: ListEventHeadRows :many
--- Every role 0 row of the event, the holder of the grant last: removing in this order promotes nobody in passing.
-SELECT m.user_id
-FROM event_managers m
-WHERE m.event_id = sqlc.arg(event_id)
-  AND m.role = 0
-ORDER BY EXISTS (SELECT 1
-                 FROM event_access_grants g
-                 WHERE g.event_id = m.event_id
-                   AND g.subject_id = m.user_id
-                   AND g.role_key = 'event_owner'), m.created_at, m.user_id;
+SELECT subject_id AS user_id
+FROM event_access_grants
+WHERE event_id = sqlc.arg(event_id)
+  AND role_key = 'event_owner';
 
 -- name: DeleteEventHeadRow :exec
-DELETE
-FROM event_managers
-WHERE event_id = sqlc.arg(event_id)
-  AND user_id = sqlc.arg(user_id)
-  AND role = 0;
+WITH gone AS (
+    DELETE FROM event_access_grants
+        WHERE event_access_grants.event_id = sqlc.arg(event_id)
+            AND event_access_grants.subject_type = 'user'
+            AND event_access_grants.subject_id = sqlc.arg(user_id)
+            AND event_access_grants.role_key = 'event_owner'
+        RETURNING event_id, subject_id, role_key)
+INSERT
+INTO access_grant_log (action, scope_type, event_id, subject_id, role_key, reason)
+SELECT 'revoke', 'event', gone.event_id, gone.subject_id, gone.role_key, 'staff'
+FROM gone;
 
 -- name: GetEventHeadID :one
 SELECT subject_id

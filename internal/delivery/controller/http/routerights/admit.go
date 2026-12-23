@@ -144,7 +144,9 @@ func objectsOf(ctx context.Context, o Objects, r Request) (objects []rights.Obje
 		if r.Tenant != uuid.Nil {
 			return []rights.Object{rights.Event(r.Tenant)}, false, nil
 		}
-		return nil, false, nil
+		// The event of the site is resolved behind the admission: the right is held somewhere, and the use case checks
+		// it at that event.
+		return nil, true, nil
 	case "object":
 		switch r.Decl.Scope {
 		case authz.SourceObject("exercise"):

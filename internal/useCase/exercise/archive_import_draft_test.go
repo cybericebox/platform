@@ -41,7 +41,7 @@ func importAsWritten(t *testing.T, archive []byte) (importedRows, error) {
 			rows.pointers = arg
 			return nil
 		}).AnyTimes()
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	_, err := uc.ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: archive})
 	return rows, err
 }

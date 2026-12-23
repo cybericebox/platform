@@ -2,9 +2,10 @@ package exercise
 
 import (
 	"context"
-	"github.com/cybericebox/backend/pkg/safeconv"
 	"strings"
 	"time"
+
+	"github.com/cybericebox/backend/pkg/safeconv"
 
 	"github.com/gofrs/uuid"
 
@@ -13,7 +14,6 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/pkg/pagination"
 )
 
@@ -86,7 +86,6 @@ func (u *ExerciseUseCase) GetExerciseFor(ctx context.Context, actor Actor, id uu
 // decorateView fills names, infrastructure, the access list, a pending
 // proposal and the caller's permissions.
 func (u *ExerciseUseCase) decorateView(ctx context.Context, actor Actor, view ExerciseView) (ExerciseView, error) {
-	actor = u.withReach(ctx, actor)
 	e, err := u.exercises.GetByID(ctx, view.ID)
 	if err != nil {
 		return ExerciseView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get exercise").Err()
@@ -95,12 +94,10 @@ func (u *ExerciseUseCase) decorateView(ctx context.Context, actor Actor, view Ex
 	if err != nil {
 		return ExerciseView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to decorate exercise").Err()
 	}
-	memberships, err := u.membershipMap(ctx, actor)
-	if err != nil {
+	applyExtras(&view.ExerciseScopeView, extras[view.ID])
+	if view.Permissions, err = u.permissionsFor(ctx, actor, e); err != nil {
 		return ExerciseView{}, err
 	}
-	applyExtras(&view.ExerciseScopeView, extras[view.ID])
-	view.Permissions = u.refinePermissions(ctx, actor, e.OwnerEventID, e.IsEventScoped(), e.PublishedVersionID.Valid && e.ArchivedAt == nil, permissionsFor(actor, e, memberships))
 	if err = u.applyAccessEvents(ctx, actor, []*ExerciseScopeView{&view.ExerciseScopeView}, []uuid.UUID{e.ID}); err != nil {
 		return ExerciseView{}, err
 	}
@@ -128,9 +125,9 @@ func (u *ExerciseUseCase) applyResources(ctx context.Context, actor Actor, views
 // applyAccessEvents fills the "selected events" of the views (one query for
 // all of them). Only platform readers learn which events those are.
 func (u *ExerciseUseCase) applyAccessEvents(ctx context.Context, actor Actor, views []*ExerciseScopeView, ids []uuid.UUID) error {
-	actor = u.withReach(ctx, actor)
-	if !actor.has(rbac.PermExercisesRead) {
-		return nil
+	viewer, err := u.viewerFilter(ctx, actor)
+	if err != nil || viewer.Valid {
+		return err
 	}
 	selected := make([]uuid.UUID, 0, len(ids))
 	for i, v := range views {
@@ -170,8 +167,11 @@ func applyExtras(v *ExerciseScopeView, extras exerciseRepo.CardExtras) {
 // ListExercisesFor lists what the caller may read (admins: everything) with
 // the ownership block and per-item permissions.
 func (u *ExerciseUseCase) ListExercisesFor(ctx context.Context, actor Actor, f ExercisesFilter) (ExercisesListResult, error) {
-	actor = u.withReach(ctx, actor)
-	result, err := u.listExercises(ctx, f, visibilityFor(actor, f))
+	viewer, err := u.viewerFilter(ctx, actor)
+	if err != nil {
+		return ExercisesListResult{}, err
+	}
+	result, err := u.listExercises(ctx, f, visibilityFor(!viewer.Valid, actor.UserID, f))
 	if err != nil {
 		return ExercisesListResult{}, err
 	}
@@ -183,16 +183,14 @@ func (u *ExerciseUseCase) ListExercisesFor(ctx context.Context, actor Actor, f E
 	if err != nil {
 		return ExercisesListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to decorate exercises").Err()
 	}
-	memberships, err := u.membershipMap(ctx, actor)
-	if err != nil {
-		return ExercisesListResult{}, err
-	}
 	views := make([]*ExerciseScopeView, 0, len(result.Exercises))
 	for i := range result.Exercises {
 		item := &result.Exercises[i]
 		applyExtras(&item.ExerciseScopeView, extras[item.ID])
 		entity := listItemEntity(*item)
-		item.Permissions = u.refinePermissions(ctx, actor, entity.OwnerEventID, entity.IsEventScoped(), entity.PublishedVersionID.Valid && entity.ArchivedAt == nil, permissionsFor(actor, entity, memberships))
+		if item.Permissions, err = u.permissionsFor(ctx, actor, entity); err != nil {
+			return ExercisesListResult{}, err
+		}
 		if !item.Permissions.CanRead {
 			// A published-only reader never learns about the working copy
 			// (Status already ignores it in SQL).
@@ -236,7 +234,7 @@ func (u *ExerciseUseCase) GetExercise(ctx context.Context, id uuid.UUID) (Exerci
 // ListExercises returns a keyset or offset page filtered by search, tags and
 // archive state (default: active only). Route gate: exercises.read.
 func (u *ExerciseUseCase) ListExercises(ctx context.Context, f ExercisesFilter) (ExercisesListResult, error) {
-	return u.listExercises(ctx, f, visibilityFor(Actor{Role: rbac.RoleSuperAdmin}, f))
+	return u.listExercises(ctx, f, visibilityFor(true, uuid.Nil, f))
 }
 
 func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, visibility exerciseRepo.Visibility) (ExercisesListResult, error) {
@@ -375,14 +373,13 @@ func difficultyBound(level int) int32 {
 // ListExerciseAuthors suggests the authors of the tasks the caller may read, by use; search matches the name, ids
 // (non-empty) asks for those authors only. limit <= 0 means the default (50). Names only, never emails.
 func (u *ExerciseUseCase) ListExerciseAuthors(ctx context.Context, actor Actor, search string, ids []uuid.UUID, limit int) ([]ExerciseAuthorSuggestion, error) {
-	actor = u.withReach(ctx, actor)
 	if limit <= 0 {
 		limit = defaultTagLimit
 	}
 	limit = min(limit, pagination.MaxPageSize)
-	viewer := uuid.NullUUID{}
-	if !actor.has(rbac.PermExercisesRead) {
-		viewer = uuid.NullUUID{UUID: actor.UserID, Valid: true}
+	viewer, err := u.viewerFilter(ctx, actor)
+	if err != nil {
+		return nil, err
 	}
 	items, err := u.exercises.ListAuthors(ctx, strings.TrimSpace(search), ids, viewer, safeconv.Int32(limit))
 	if err != nil {
@@ -399,15 +396,14 @@ func (u *ExerciseUseCase) ListExerciseAuthors(ctx context.Context, actor Actor, 
 // or the most used when it is empty. limit <= 0 means the default (50).
 // Non-admins count only the exercises they may read.
 func (u *ExerciseUseCase) ListExerciseTags(ctx context.Context, actor Actor, prefix string, limit int) ([]ExerciseTagSuggestion, error) {
-	actor = u.withReach(ctx, actor)
 	prefix = strings.ToLower(strings.TrimSpace(prefix))
 	if limit <= 0 {
 		limit = defaultTagLimit
 	}
 	limit = min(limit, pagination.MaxPageSize)
-	viewer := uuid.NullUUID{}
-	if !actor.has(rbac.PermExercisesRead) {
-		viewer = uuid.NullUUID{UUID: actor.UserID, Valid: true}
+	viewer, err := u.viewerFilter(ctx, actor)
+	if err != nil {
+		return nil, err
 	}
 	items, err := u.exercises.ListTags(ctx, prefix, viewer, safeconv.Int32(limit))
 	if err != nil {

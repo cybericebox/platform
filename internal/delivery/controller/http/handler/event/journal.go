@@ -10,11 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"errors"
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -156,51 +153,7 @@ func objectOrEmpty(raw []byte) json.RawMessage {
 	return json.RawMessage(raw)
 }
 
-// requireJournalRead admits who may read the log: the owner, write moderators and platform admins, like an export, and an
-// archived event stays readable. The key event.journal.read decides under AUTHZ_MODE keys.
-func (h *Handler) requireJournalRead(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	allowed, err := authz.Decide(ctx.Request.Context(), "event.journal.read", func() (bool, error) {
-		if claims.Role.HasPermission(rbac.PermEventsWrite) {
-			return true, nil
-		}
-		manageErr := h.useCase.RequireManageEvent(ctx, eventID, claims.UserID)
-		if manageErr != nil && !errors.Is(manageErr, eventManagerModel.ErrEventManagementForbidden.Err()) {
-			return false, manageErr
-		}
-		return manageErr == nil, nil
-	}, func(k authz.Holds) (bool, error) { return k.Event(authz.EventJournalRead, eventID) })
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	if !allowed {
-		response.AbortWithError(ctx, eventManagerModel.ErrEventManagementForbidden.Err())
-	}
-}
-
-// mayNamePeople says whether the reader may see the people of the event (event.participants.read): only then the log names them.
+// mayNamePeople says whether the reader may see the people of the event: only then the log names them.
 func (h *Handler) mayNamePeople(ctx *gin.Context, eventID uuid.UUID) (bool, error) {
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		return false, nil
-	}
-	return authz.Decide(ctx.Request.Context(), "event.participants.read", func() (bool, error) {
-		if claims.Role.HasPermission(rbac.PermEventsRead) {
-			return true, nil
-		}
-		err := h.useCase.RequireReadEvent(ctx, eventID, claims.UserID)
-		if err != nil && !errors.Is(err, eventManagerModel.ErrEventManagementForbidden.Err()) {
-			return false, err
-		}
-		return err == nil, nil
-	}, func(k authz.Holds) (bool, error) { return k.Event(authz.EventParticipantsRead, eventID) })
+	return h.holds(ctx.Request.Context(), eventID, rights.EventParticipantsView)
 }

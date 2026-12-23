@@ -650,9 +650,6 @@ func (u *AuthUseCase) RemovePasskey(
 	}
 	isFactor := target.UserVerified && target.CompromisedAt == nil
 	err = u.inFactorChange(ctx, userID, func(ctx context.Context, tx factorTx) error {
-		if gErr := u.guardLastFactor(ctx, tx, userID, isFactor, "passkey-remove: the last second factor of a holder of a second-factor key"); gErr != nil {
-			return gErr
-		}
 		found, dErr := tx.passkeys.Delete(ctx, userID, passkeyID)
 		if dErr != nil {
 			return model.ErrPlatform.WithError(dErr).WithMessage("Failed to remove passkey").Err()

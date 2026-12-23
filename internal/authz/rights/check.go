@@ -236,3 +236,31 @@ func (c *Checker) grants(ctx context.Context, userID uuid.UUID) (Grants, error) 
 	}
 	return c.store.Grants(ctx, userID)
 }
+
+// RoleSet is what a stored role gives: its rights, or every right for the built-in role of full access.
+func RoleSet(builtin bool, names []string) Set {
+	if builtin {
+		return AllRights()
+	}
+	s := Set{}
+	for _, n := range names {
+		s.Add(Right(n))
+	}
+	return s
+}
+
+// Covers is the delegation rule: the person holds every one of the rights on the object, awake. When only sleeping
+// rights stand in the way the answer is secondFactorModel.ErrSecondFactorNeeded.
+func (c *Checker) Covers(ctx context.Context, userID uuid.UUID, want Set, o Object) (bool, error) {
+	access, err := c.Access(ctx, userID, o)
+	if err != nil {
+		return false, err
+	}
+	missing := access.Active.Missing(want)
+	for _, r := range missing {
+		if access.Inactive.Has(r) {
+			return false, secondFactorModel.ErrSecondFactorNeeded.Err()
+		}
+	}
+	return len(missing) == 0, nil
+}

@@ -22,24 +22,10 @@ import (
 	"github.com/cybericebox/backend/pkg/totp"
 )
 
-// ISecondFactorKeys says whether a person holds a key with the second_factor flag (access.*, roles.manage, the staff
-// keys; §6.6 of the access-control design) at any scope. While they hold one, their last factor cannot be removed. The
-// key catalogue and the grants (plan P1/P2) implement it; until they land noSecondFactorKeys answers "no" for everyone,
-// so nothing is refused yet.
-type ISecondFactorKeys interface {
-	HoldsSecondFactorKey(ctx context.Context, userID uuid.UUID) (bool, error)
-}
-
 // IFactorJournal writes the account-security events of the second factor to the grant journal (access_grant_log, plan
 // P2). Until the journal exists the use case logs them (logFactorJournal).
 type IFactorJournal interface {
 	RecordFactorEvent(ctx context.Context, e secondFactorModel.JournalEvent) error
-}
-
-type noSecondFactorKeys struct{}
-
-func (noSecondFactorKeys) HoldsSecondFactorKey(context.Context, uuid.UUID) (bool, error) {
-	return false, nil
 }
 
 type logFactorJournal struct{}
@@ -54,14 +40,6 @@ func (logFactorJournal) RecordFactorEvent(_ context.Context, e secondFactorModel
 // keys the recovery-code HMAC. Without it no authenticator app or recovery code works.
 func (u *AuthUseCase) SetSecondFactorCipher(cipher *secret.Cipher) { u.factorCipher = cipher }
 
-// SetSecondFactorKeys plugs in the check of the second-factor keys (plan P2); nil keeps the stub.
-func (u *AuthUseCase) SetSecondFactorKeys(keys ISecondFactorKeys) {
-	if keys == nil {
-		keys = noSecondFactorKeys{}
-	}
-	u.factorKeys = keys
-}
-
 // SetFactorJournal plugs in the grant journal (plan P2); nil keeps the log.
 func (u *AuthUseCase) SetFactorJournal(j IFactorJournal) {
 	if j == nil {
@@ -70,8 +48,8 @@ func (u *AuthUseCase) SetFactorJournal(j IFactorJournal) {
 	u.factorJournal = j
 }
 
-// SetFactorUnitOfWork gives the factor changes their transaction: the user row is locked, so the last-factor guard and
-// the removal are one decision. Without it (isolated tests) the changes run without one.
+// SetFactorUnitOfWork gives the factor changes their transaction: the user row is locked, so two changes of
+// the factors of one person run one after the other. Without it (isolated tests) the changes run without one.
 func (u *AuthUseCase) SetFactorUnitOfWork(unit postgres.IUnitOfWorker[IRepository]) {
 	u.factorUnit = unit
 }
@@ -160,7 +138,12 @@ func (u *AuthUseCase) inFactorChange(ctx context.Context, userID uuid.UUID, chan
 // HasSecondFactor reports a confirmed authenticator app or a passkey that counts (user verification, not compromised).
 // Google sign-in, email codes and SMS never count. The access evaluator asks it for keys with the second_factor flag.
 func (u *AuthUseCase) HasSecondFactor(ctx context.Context, userID uuid.UUID) (bool, error) {
-	n, err := countFactors(ctx, u.factors, userID)
+	// The check of rights asks this from inside transactions too: then it reads through theirs.
+	factors := u.factors
+	if q, ok := postgres.QueriesOfTransaction(ctx); ok {
+		factors = secondFactorRepo.New(q)
+	}
+	n, err := countFactors(ctx, factors, userID)
 	return n > 0, err
 }
 
@@ -179,60 +162,6 @@ func countFactors(ctx context.Context, f *secondFactorRepo.Repository, userID uu
 		passkeys++
 	}
 	return passkeys, nil
-}
-
-// guardLastFactor refuses removing a factor that is the last one of a holder of a second-factor key, and of a platform
-// super administrator (who must always have one, EnrolmentRequired). Removing something that is no factor (a
-// compromised passkey) is never refused here.
-func (u *AuthUseCase) guardLastFactor(ctx context.Context, tx factorTx, userID uuid.UUID, removingFactor bool, why string) error {
-	if !removingFactor {
-		return nil
-	}
-	holds, err := u.factorKeys.HoldsSecondFactorKey(ctx, userID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to check the keys of the account").Err()
-	}
-	if !holds {
-		holds, err = u.isSuperAdmin(ctx, userID)
-		if err != nil {
-			return err
-		}
-	}
-	if !holds {
-		return nil
-	}
-	n, err := countFactors(ctx, tx.factors, userID)
-	if err != nil {
-		return err
-	}
-	if n <= 1 {
-		return secondFactorModel.ErrLastFactor.WithError(errors.New(why)).Err()
-	}
-	return nil
-}
-
-// isSuperAdmin reports whether the account holds the platform super_admin role.
-func (u *AuthUseCase) isSuperAdmin(ctx context.Context, userID uuid.UUID) (bool, error) {
-	user, err := u.users.GetByID(ctx, userID)
-	if err != nil {
-		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get user").Err()
-	}
-	return user.Role == rbac.RoleSuperAdmin, nil
-}
-
-// EnrolmentRequired reports that the caller must enrol a second factor before anything else: a platform super
-// administrator without a confirmed authenticator app or a passkey that counts. It is asked on every request of a
-// super administrator (protection) and never cached: a break-glass reset or a compromised passkey (made on another
-// replica) takes effect on the very next request.
-func (u *AuthUseCase) EnrolmentRequired(ctx context.Context, claims authModel.AuthClaims) (bool, error) {
-	if claims.Role != rbac.RoleSuperAdmin {
-		return false, nil
-	}
-	has, err := u.HasSecondFactor(ctx, claims.UserID)
-	if err != nil {
-		return false, err
-	}
-	return !has, nil
 }
 
 // afterFactorChange runs in the transaction of every factor change: the recovery codes go with the last factor (they
@@ -441,9 +370,6 @@ func (u *AuthUseCase) RemoveTOTP(ctx context.Context, userID uuid.UUID) error {
 		return err
 	}
 	err = u.inFactorChange(ctx, userID, func(ctx context.Context, tx factorTx) error {
-		if gErr := u.guardLastFactor(ctx, tx, userID, true, "totp-remove: the last second factor of a holder of a second-factor key"); gErr != nil {
-			return gErr
-		}
 		removed, dErr := tx.factors.DeleteTOTP(ctx, userID, true)
 		if dErr != nil {
 			return model.ErrPlatform.WithError(dErr).WithMessage("Failed to remove the authenticator").Err()
@@ -546,11 +472,6 @@ func (u *AuthUseCase) SecondFactorStatus(ctx context.Context, userID uuid.UUID) 
 	if pending, found, pErr := u.pendingOfSession(ctx, userID); pErr == nil && found {
 		if st.Pending, err = u.pendingView(ctx, userID, pending); err != nil {
 			return st, err
-		}
-	}
-	if !st.HasSecondFactor {
-		if claims, ok := rbac.CurrentUserSessionFromContext(ctx); ok {
-			st.EnrolmentRequired = claims.Role == rbac.RoleSuperAdmin
 		}
 	}
 	if sessionID, sErr := currentSession(ctx); sErr == nil {

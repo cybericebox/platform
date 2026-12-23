@@ -26,7 +26,6 @@ import (
 	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
 	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
 	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
 	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
@@ -236,7 +235,7 @@ func newImportFixture(t *testing.T) *importFixture {
 	require.NoError(t, err)
 	f := &importFixture{q: q, images: &fakeImages{}, sources: newFakeSources(), jobs: map[uuid.UUID]postgres.ExerciseImportJob{}, cipher: cipher, now: importJobT0}
 	f.media = newFakeMedia()
-	f.uc = newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: f.media})
+	f.uc = newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: f.media})
 	f.uc.SetClock(func() time.Time { return f.now })
 	f.inbox = &fakeImportInbox{}
 	f.uc.SetImportInbox(f.inbox)
@@ -1077,7 +1076,7 @@ func TestSourceCommitRetainsThePlanOfAnExistingLegacyNewJob(t *testing.T) {
 	f.sources.stage(archiveUpID, importer, zipOf(t, map[string][]byte{"exercise.json": imageTask("Images", [2]string{"web", "images/web.tar"}), "images/web.tar": webImageTar}), mediaModel.UploadPurposeExerciseArchive)
 	legacy, err := f.uc.ImportUploadedArchive(context.Background(), exercise.ImportUploadInput{UploadID: archiveUpID, CreatedBy: importer})
 	require.NoError(t, err)
-	current, err := f.uc.CommitArchiveImport(context.Background(), exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}, exercise.CommitArchiveInput{PreviewArchiveInput: exercise.PreviewArchiveInput{UploadID: archiveUpID}})
+	current, err := f.uc.CommitArchiveImport(context.Background(), exercise.Actor{UserID: importer}, exercise.CommitArchiveInput{PreviewArchiveInput: exercise.PreviewArchiveInput{UploadID: archiveUpID}})
 	require.NoError(t, err)
 	require.Equal(t, legacy.JobID, current.JobID)
 	require.Len(t, f.queued, 1)

@@ -52,11 +52,15 @@ func TestExerciseMetadataCardProjectsWorkingSnapshotOnlyForFullReaders(t *testin
 			q.EXPECT().ListVisibleVariantDevices(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().ListApprovedExerciseResourceElevations(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			// Every reader's event roles are read (an admin who manages the owner event may propose).
-			q.EXPECT().ListUserEventMemberships(gomock.Any(), gomock.Any()).Return(nil, nil)
 			if role == rbac.RoleSuperAdmin {
 				q.EXPECT().GetDraftVersion(gomock.Any(), exID).Return(postgres.ExerciseVersion{ID: draftID, ExerciseID: exID, Status: "draft", Name: "Working", Tags: []string{"crypto"}, Variants: []byte(`[]`)}, nil)
 			}
-			view, err := newUC(q, newFakeMedia()).GetExerciseFor(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7()), Role: role}, exID)
+			checker := everyRight()
+			if role != rbac.RoleSuperAdmin {
+				checker = noRights()
+			}
+			uc := newTestExerciseUseCase(exercise.Dependencies{Rights: checker, Repo: q, Media: newFakeMedia()})
+			view, err := uc.GetExerciseFor(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7())}, exID)
 			require.NoError(t, err)
 			if role == rbac.RoleSuperAdmin {
 				require.Equal(t, "Working", view.Name)

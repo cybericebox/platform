@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -69,7 +69,7 @@ func (h *Handler) getReadiness(ctx *gin.Context) {
 		return
 	}
 	// The short flag templates are a fact about the tasks: only who may read tasks gets them (the data key of the route).
-	if tasksErr := h.requireManageFor(ctx.Request.Context(), eventID, claims.UserID, authz.EventTasksRead); tasksErr != nil {
+	if tasksErr := h.requireRight(ctx.Request.Context(), eventID, claims.UserID, rights.EventTasksView); tasksErr != nil {
 		if !errors.Is(tasksErr, eventManagerModel.ErrEventManagementForbidden.Err()) {
 			response.AbortWithError(ctx, tasksErr)
 			return

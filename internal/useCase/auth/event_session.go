@@ -10,7 +10,6 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	sessionPkg "github.com/cybericebox/backend/internal/session"
 )
@@ -24,8 +23,8 @@ type eventSessionRefused struct{ reason error }
 func (e *eventSessionRefused) Error() string { return e.reason.Error() }
 func (e *eventSessionRefused) Unwrap() error { return e.reason }
 
-func eventSessionAccount(status userModel.UserStatus, role rbac.Role) authModel.EventSessionAccount {
-	return authModel.EventSessionAccount{Role: role, Blocked: status == userModel.UserStatusBlocked}
+func eventSessionAccount(status userModel.UserStatus) authModel.EventSessionAccount {
+	return authModel.EventSessionAccount{Blocked: status == userModel.UserStatusBlocked}
 }
 
 // EventProfileStep is what the event asks an unfinished account before it opens.
@@ -60,7 +59,7 @@ func (u *AuthUseCase) CompleteEventProfileStep(ctx context.Context, userID uuid.
 
 // eventSessionState is the per-request check of an event-only session. Whatever no longer holds makes it a dead
 // session (401, cookie cleared); the reason goes to the log only.
-func (u *AuthUseCase) eventSessionState(ctx context.Context, eventID, userID uuid.UUID, status userModel.UserStatus, role rbac.Role) (authModel.EventSessionState, error) {
+func (u *AuthUseCase) eventSessionState(ctx context.Context, eventID, userID uuid.UUID, status userModel.UserStatus) (authModel.EventSessionState, error) {
 	state, err := u.sessions.EventState(ctx, eventID, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -68,7 +67,12 @@ func (u *AuthUseCase) eventSessionState(ctx context.Context, eventID, userID uui
 		}
 		return state, model.ErrPlatform.WithError(err).WithMessage("Failed to check the event session").Err()
 	}
-	if refusal := authModel.OpenEventSessionRefusal(eventSessionAccount(status, role), state, time.Now()); refusal != nil {
+	if !state.Staff {
+		if state.Staff, err = u.staffRights(ctx, userID); err != nil {
+			return state, err
+		}
+	}
+	if refusal := authModel.OpenEventSessionRefusal(eventSessionAccount(status), state, time.Now()); refusal != nil {
 		return state, authModel.ErrAuthInvalidSession.WithError(refusal).Err()
 	}
 	return state, nil
@@ -92,8 +96,13 @@ func (u *AuthUseCase) CreateEventSession(ctx context.Context, userID, eventID uu
 		}
 		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to check the event session").Err()
 	}
+	if !state.Staff {
+		if state.Staff, err = u.staffRights(ctx, userID); err != nil {
+			return "", err
+		}
+	}
 	now := time.Now()
-	if refusal := authModel.EventSessionRefusal(eventSessionAccount(user.Status, user.Role), state, now); refusal != nil {
+	if refusal := authModel.EventSessionRefusal(eventSessionAccount(user.Status), state, now); refusal != nil {
 		return "", &eventSessionRefused{reason: refusal}
 	}
 	if err = u.RevokeEventSessions(ctx, userID, eventID); err != nil {

@@ -8,6 +8,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/dashboardRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/platformAnalyticsRepo"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -109,11 +110,25 @@ func (fakeInfra) InfraCapacity(
 	}, nil
 }
 
+// as is a caller holding the ready role of the rights model that stands for the account role; an ordinary account
+// holds nothing.
 func as(role rbac.Role) context.Context {
-	return rbac.ContextWithCurrentUserSession(
+	ctx := rbac.ContextWithCurrentUserSession(
 		context.Background(),
 		rbac.Claims{UserID: uuid.Must(uuid.NewV7()), Role: role},
 	)
+	return rights.WithChecker(ctx, rights.NewChecker(readyRole(role), rights.FactorsOff, nil))
+}
+
+type readyRole string
+
+func (r readyRole) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	for _, ready := range rights.ReadyRoles() {
+		if ready.Key == string(r) {
+			return rights.Grants{All: []rights.Grant{{Full: ready.Builtin, Rights: ready.Rights}}}, nil
+		}
+	}
+	return rights.Grants{}, nil
 }
 
 type fakeMail struct{ configured bool }
@@ -184,10 +199,12 @@ func TestDashboardHidesWhatTheRoleMayNotSeeAndNeverQueriesIt(t *testing.T) {
 	for _, role := range []rbac.Role{rbac.RoleAdmin, rbac.RoleAdminViewer} {
 		view, err = newDashboard(&fakeStore{}).GetAdminDashboard(as(role))
 		require.NoError(t, err, role)
-		if role.HasPermission(rbac.PermAnalyticsRead) {
+		analytics, checkErr := rights.Can(as(role), uuid.Must(uuid.NewV7()), rights.AnalyticsView, rights.All())
+		require.NoError(t, checkErr)
+		if analytics {
 			require.NotNil(t, view.Trends7d, role)
 		}
-		if view.Trends7d != nil && !role.HasPermission(rbac.PermAnalyticsRead) {
+		if view.Trends7d != nil && !analytics {
 			require.Nil(t, view.Trends7d.Solves, role)
 		}
 	}

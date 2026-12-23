@@ -68,7 +68,6 @@ func TestGetResultsSnapshotRejectsLoggedInNonParticipantOnPrivateBoard(t *testin
 	userID := uuid.Must(uuid.NewV7())
 	now := time.Now().UTC()
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, ScoreboardVisibility: int16(eventConfigModel.VisibilityPrivate), CreatedAt: now, UpdatedAt: pgtype.Timestamptz{Time: now, Valid: true}}, nil)
-	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: userID}).Return(postgres.EventManager{}, pgx.ErrNoRows)
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{}, pgx.ErrNoRows)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
 	// The shared event-wide read includes the revision, even for a denied reader.
@@ -147,7 +146,6 @@ func TestGetOwnTeamResultsReturnsOnlyCurrentTeamAttempts(t *testing.T) {
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(participant, nil).Times(4)
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, ScoreboardVisibility: int16(eventConfigModel.VisibilityPublic), CreatedAt: now, UpdatedAt: pgtype.Timestamptz{Time: now, Valid: true},
 		ResultsFreezeMinutes: 60, ResultsChartTeams: 10, SolvesVisibility: "names", ResultsDetail: "full", ShowOwnPoints: true, TeamDetail: "full"}, nil)
-	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: userID}).Return(postgres.EventManager{}, pgx.ErrNoRows)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID}).Return([]postgres.ListEventScoreboardRow{{TeamID: teamID, TeamName: "Own"}}, nil)
 	q.EXPECT().ListTeamScoreTimeline(gomock.Any(), teamID).Return(nil, nil)
@@ -209,7 +207,7 @@ func TestGetResultsSnapshotAllowsManagerBeforeStart(t *testing.T) {
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil)
 	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
-	if _, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{Role: rbac.RoleSuperAdmin}, false); err != nil {
+	if _, err := uc.GetResultsSnapshot(withAnyStaff(context.Background(), eventID), eventID, event.ResultsAccess{UserID: &staffReader}, false); err != nil {
 		t.Fatalf("GetResultsSnapshot: %v", err)
 	}
 }

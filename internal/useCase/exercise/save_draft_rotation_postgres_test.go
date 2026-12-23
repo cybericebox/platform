@@ -59,7 +59,7 @@ func TestSaveDraft_StaleMergeSourceAfterReencryptionIsRefused(t *testing.T) {
 	}
 	base := postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))
 	worker := &hookWorker{IUnitOfWorker: base, before: rotate}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Cipher: ring, Media: newFakeMedia(), CatalogUoW: worker})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Cipher: ring, Media: newFakeMedia(), CatalogUoW: worker})
 
 	draftSecret := func() string {
 		d, getErr := repo.GetDraft(ctx, e.ID)

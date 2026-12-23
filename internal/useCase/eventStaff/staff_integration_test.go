@@ -1,8 +1,10 @@
 package eventStaff_test
 
 import (
+	"github.com/jackc/pgx/v5"
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -10,10 +12,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/repository/accessGrantRepo"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/testhelpers"
@@ -26,15 +28,14 @@ var epoch = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 
 // fixture is one database with one event and the people the tests need.
 type fixture struct {
-	t     *testing.T
-	db    *testhelpers.TestDB
-	uc    *eventStaff.Staff
-	cache *authz.CachedStore
-	ev    authz.Authorizer
-	mail  *fakeMail
-	old   *fakeOld
-	event eventModel.Event
-	owner uuid.UUID
+	rights *rights.Checker
+	t      *testing.T
+	db     *testhelpers.TestDB
+	uc     *eventStaff.Staff
+	mail   *fakeMail
+	old    *fakeOld
+	event  eventModel.Event
+	owner  uuid.UUID
 }
 
 type fakeMail struct {
@@ -53,7 +54,7 @@ func (m *fakeMail) Deliver(_ context.Context, _ *uuid.UUID, msg email.Message) e
 	return nil
 }
 
-// fakeOld writes event_managers as the old model does; the mirror trigger of the database makes the grant.
+// fakeOld writes the staff of the old routes as the event use case does, without its laboratory follow-up.
 type fakeOld struct {
 	db *testhelpers.TestDB
 	// unprotected: the fake overwrites any role, the owner's too, so a test proves that the use case never asks.
@@ -63,15 +64,12 @@ type fakeOld struct {
 	refuse, failAfter error
 }
 
-// The fake writes in the transaction of the page, as the real old model does.
-func (o *fakeOld) exec(ctx context.Context, sql string, args ...any) error {
-	tx, ok := postgres.TransactionFromContext(ctx)
-	if !ok {
-		_, err := o.db.Pool.Exec(ctx, sql, args...)
-		return err
+// queries writes in the transaction of the page, as the real old model does.
+func (o *fakeOld) queries(ctx context.Context) *postgres.Queries {
+	if tx, ok := postgres.TransactionFromContext(ctx); ok {
+		return postgres.New(tx)
 	}
-	_, err := tx.Exec(ctx, sql, args...)
-	return err
+	return postgres.New(o.db.Pool)
 }
 
 func (o *fakeOld) SetModerator(ctx context.Context, _ eventStaff.Repository, eventID, userID uuid.UUID, observer bool) (func(context.Context) error, error) {
@@ -79,12 +77,19 @@ func (o *fakeOld) SetModerator(ctx context.Context, _ eventStaff.Repository, eve
 	if o.refuse != nil {
 		return nil, o.refuse
 	}
-	role := 1
+	role := int16(1)
 	if observer {
 		role = 2
 	}
-	err := o.exec(ctx, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, $3, now())
-ON CONFLICT (event_id, user_id) DO UPDATE SET role = EXCLUDED.role WHERE $4 OR event_managers.role <> 0`, eventID, userID, role, o.unprotected)
+	if o.unprotected {
+		if err := o.queries(ctx).DeleteUserEventGrants(ctx, postgres.DeleteUserEventGrantsParams{EventID: eventID, UserID: userID}); err != nil {
+			return nil, err
+		}
+	}
+	_, err := o.queries(ctx).UpsertEventManager(ctx, postgres.UpsertEventManagerParams{EventID: eventID, UserID: userID, Role: role, CreatedAt: time.Now()})
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = nil
+	}
 	if err == nil && o.failAfter != nil {
 		err = o.failAfter
 	}
@@ -106,53 +111,65 @@ func (o *fakeOld) SetHead(ctx context.Context, repo eventStaff.Repository, event
 }
 
 func (o *fakeOld) RemoveManager(ctx context.Context, _ eventStaff.Repository, eventID, userID uuid.UUID) (func(context.Context) error, error) {
-	err := o.exec(ctx, `DELETE FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role <> 0`, eventID, userID)
+	_, err := o.queries(ctx).DeleteNonOwnerEventManager(ctx, postgres.DeleteNonOwnerEventManagerParams{EventID: eventID, UserID: userID})
 	return nil, err
 }
 
-// denyKeys is an evaluator that refuses some keys, for a caller who lacks a key the built-in roles always come with.
-type denyKeys struct {
-	authz.Authorizer
-	deny []authz.Key
+// denied takes some rights away from whatever the store gives, for a caller who lacks a right the ready roles always
+// come with.
+type denied struct {
+	rights.Store
+	deny []rights.Right
 }
 
-func (d denyKeys) Check(ctx context.Context, s authz.Subject, k authz.Key, sc authz.Scope) (bool, error) {
-	for _, x := range d.deny {
-		if x == k {
-			return false, nil
+func (d denied) Grants(ctx context.Context, userID uuid.UUID) (rights.Grants, error) {
+	g, err := d.Store.Grants(ctx, userID)
+	strip := func(list []rights.Grant) {
+		for i := range list {
+			list[i].Rights = slices.DeleteFunc(slices.Clone(list[i].Rights), func(r rights.Right) bool { return slices.Contains(d.deny, r) })
 		}
 	}
-	return d.Authorizer.Check(ctx, s, k, sc)
+	strip(g.All)
+	for _, list := range g.Events {
+		strip(list)
+	}
+	return g, err
 }
 
-func (f *fixture) build(a authz.Authorizer) *eventStaff.Staff {
+func (f *fixture) build(checker *rights.Checker) *eventStaff.Staff {
 	return eventStaff.New(eventStaff.Dependencies{
 		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)),
-		Authz: a, Old: f.old, Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test", InvitationPause: -1,
+		Rights: checker, Old: f.old, Mail: f.mail, EventDomain: "events.test", InvitationPause: -1,
 	})
 }
 
-func (f *fixture) fullUC() *eventStaff.Staff { return f.build(f.ev) }
+func (f *fixture) fullUC() *eventStaff.Staff { return f.build(f.rights) }
 
-func (f *fixture) withoutDeleteKey() *eventStaff.Staff {
-	return f.build(denyKeys{Authorizer: f.ev, deny: []authz.Key{authz.EventStaffDelete, authz.EventsStaffDelete}})
+func (f *fixture) without(deny ...rights.Right) *eventStaff.Staff {
+	return f.build(rights.NewChecker(denied{Store: rightsRepo.New(f.db.Queries), deny: deny}, rights.FactorsOff, nil))
 }
+
+func (f *fixture) withoutDeleteKey() *eventStaff.Staff { return f.without(rights.EventStaffRevoke) }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	db := testhelpers.SetupTestDB(t)
+	return newFixtureOn(t, testhelpers.SetupTestDB(t))
+}
+
+func newFixtureOn(t *testing.T, db *testhelpers.TestDB) *fixture {
+	t.Helper()
+	testhelpers.GrantAccountRoles(t, db)
 	f := &fixture{t: t, db: db, mail: &fakeMail{}, old: &fakeOld{db: db}}
-	f.cache = authz.NewCachedStore(accessGrantRepo.New(db.Queries), 0)
-	f.ev = authz.NewEvaluator(f.cache, nil)
+	f.rights = rights.NewChecker(rightsRepo.New(db.Queries), rights.FactorsOff, nil)
 	f.uc = eventStaff.New(eventStaff.Dependencies{
 		Repo: db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(db.Pool)),
-		Authz: f.ev, Old: f.old, Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test", InvitationPause: -1,
+		Rights: f.rights, Old: f.old, Mail: f.mail, EventDomain: "events.test", InvitationPause: -1,
 	})
 	f.owner = f.user("owner@x.test", "active", "user")
 	created, err := eventRepo.New(db.Queries).Create(context.Background(), mustEvent(t, "cup", f.owner))
 	require.NoError(t, err)
 	f.event = created
-	f.exec(`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, now())`, f.event.ID, f.owner)
+	f.exec(`INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_owner', now())`, f.event.ID, f.owner)
 	return f
 }
 
@@ -201,7 +218,7 @@ func (f *fixture) as(user uuid.UUID) context.Context {
 }
 
 func (f *fixture) makeManager(role int, user uuid.UUID) {
-	f.exec(`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, $3, now())`, f.event.ID, user, role)
+	f.exec(`INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, CASE $3::int WHEN 0 THEN 'event_owner' WHEN 1 THEN 'event_moderator' ELSE 'event_observer' END, now())`, f.event.ID, user, role)
 }
 
 func (f *fixture) grantRow(eventID, user uuid.UUID, role string, expires *time.Time) {
@@ -221,11 +238,9 @@ func (f *fixture) groupGrant(g uuid.UUID, eventID uuid.UUID, role string) {
 	f.exec(`INSERT INTO event_access_grants (event_id, subject_type, subject_id, role_key) VALUES ($1, 'group', $2, $3)`, eventID, g, role)
 }
 
-func (f *fixture) holds(user uuid.UUID, key authz.Key) bool {
+func (f *fixture) holds(user uuid.UUID, right rights.Right) bool {
 	f.t.Helper()
-	var version int64
-	require.NoError(f.t, f.db.Pool.QueryRow(context.Background(), `SELECT access_version FROM users WHERE id = $1`, user).Scan(&version))
-	ok, err := f.ev.Check(context.Background(), authz.Subject{UserID: user, SignedIn: true, Version: version}, key, authz.EventScope(f.event.ID))
+	ok, err := f.rights.Check(context.Background(), user, right, rights.Event(f.event.ID))
 	require.NoError(f.t, err)
 	return ok
 }
@@ -258,7 +273,7 @@ func (f *fixture) journalActions() []string {
 	return out
 }
 
-func (f *fixture) itemFor(ctx context.Context, role authz.RoleName, mail string) *eventStaff.Item {
+func (f *fixture) itemFor(ctx context.Context, role string, mail string) *eventStaff.Item {
 	f.t.Helper()
 	l, err := f.uc.ListStaff(ctx, f.event.ID)
 	require.NoError(f.t, err)

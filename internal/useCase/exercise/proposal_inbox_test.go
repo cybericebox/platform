@@ -43,7 +43,7 @@ func TestRejectProposal_ReportsDecisionToInbox(t *testing.T) {
 		q.EXPECT().DecideExerciseProposal(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 		q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID, Name: "Web"}, nil)
 		inbox := &fakeProposalInbox{err: inboxErr}
-		uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+		uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 		uc.SetProposalInbox(inbox)
 
 		if _, err := uc.RejectProposal(context.Background(), exercise.Actor{UserID: admin}, proposalID, "later"); err != nil {

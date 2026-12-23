@@ -61,7 +61,7 @@ func TestEventSessionQueries(t *testing.T) {
 	exec(`INSERT INTO access_grants (subject_type, subject_id, role_key) VALUES ('group', $1, 'admin_viewer')`, group)
 	staff := map[string]func(uuid.UUID){
 		"manager of another event": func(u uuid.UUID) {
-			exec(`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, now())`, otherEvent, u)
+			exec(`INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_moderator', now())`, otherEvent, u)
 		},
 		"platform grant": func(u uuid.UUID) {
 			exec(`INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'admin_viewer')`, u)

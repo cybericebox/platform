@@ -71,8 +71,6 @@ func TestJuryView_TheTimelineKnowsWhoAsks(t *testing.T) {
 // A juror who is also an observer (a reader of the event) stays in the jury view: reading does not widen it.
 type observerJurorUC struct{ jurorUC }
 
-func (u observerJurorUC) RequireReadEvent(context.Context, uuid.UUID, uuid.UUID) error { return nil }
-
 func TestJuryView_ReadingTheEventDoesNotWidenIt(t *testing.T) {
 	actor, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	uc := &fairPlayHTTPUC{}

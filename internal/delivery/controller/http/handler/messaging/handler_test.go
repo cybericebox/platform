@@ -13,6 +13,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
@@ -164,30 +165,6 @@ func TestPlatformBroadcastRoutesNeedTheBroadcastPermission(t *testing.T) {
 	}
 }
 
-func TestEventBroadcastSendNeedsManageAccess(t *testing.T) {
-	event := uuid.Must(uuid.NewV7())
-	path := "/api/events/" + event.String() + "/manage/broadcasts"
-
-	viewer := &fakeUseCase{role: "viewer"}
-	if w := do(t, viewer, http.MethodPost, path, "", sendBody); w.Code != http.StatusForbidden {
-		t.Fatalf("a viewer sent a broadcast: %d %s", w.Code, w.Body.String())
-	}
-	if len(viewer.sent) != 0 {
-		t.Fatal("a viewer's broadcast reached the use case")
-	}
-	if w := do(t, viewer, http.MethodGet, path, "", ""); w.Code != http.StatusOK {
-		t.Fatalf("a viewer reads the history: %d", w.Code)
-	}
-
-	owner := &fakeUseCase{role: "owner"}
-	if w := do(t, owner, http.MethodPost, path, "", sendBody); w.Code != http.StatusOK {
-		t.Fatalf("the owner sends: %d %s", w.Code, w.Body.String())
-	}
-	if len(owner.sent) != 1 || owner.sent[0].ScopeEventID == nil || *owner.sent[0].ScopeEventID != event {
-		t.Fatalf("event scope lost: %+v", owner.sent)
-	}
-}
-
 func TestBannerRoutesSplitReadAndWritePermissions(t *testing.T) {
 	uc := &fakeUseCase{}
 	body := `{"Text":"Hi","Level":"info","Audience":"everyone","IsActive":true}`
@@ -217,15 +194,15 @@ func TestBroadcastDeliveriesMaskTheAddressesForAViewer(t *testing.T) {
 	}{
 		{"owner or write moderator", "owner", "", true},
 		{"read-only moderator", "viewer", "", false},
-		{"platform admin", "viewer", rbac.RoleAdmin, true},
-		{"platform admin viewer", "viewer", rbac.RoleAdminViewer, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			uc := &fakeUseCase{role: c.role, deliveries: deliveries}
 			gin.SetMode(gin.TestMode)
 			router := gin.New()
-			router.Use(response.WithErrorHandler)
+			router.Use(response.WithErrorHandler, func(ctx *gin.Context) {
+				ctx.Request = ctx.Request.WithContext(rights.WithChecker(ctx.Request.Context(), rights.NewChecker(messagingRights{full: c.private}, rights.FactorsOff, nil)))
+			})
 			NewMessagingAPIHandler(uc, permProtection{}).Init(router.Group("/api"))
 			req := httptest.NewRequest(http.MethodGet, path, nil)
 			req.Header.Set("X-Role", string(c.platform))
@@ -399,4 +376,14 @@ func (permProtection) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFun
 			legacy(c)
 		}
 	}
+}
+
+// messagingRights reads the caller's rights from the fixture: everything, or nothing.
+type messagingRights struct{ full bool }
+
+func (r messagingRights) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	if !r.full {
+		return rights.Grants{}, nil
+	}
+	return rights.Grants{All: []rights.Grant{{Full: true}}}, nil
 }

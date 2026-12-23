@@ -37,12 +37,11 @@ SET torn_down_at = COALESCE(event_stand_rollouts.torn_down_at, EXCLUDED.torn_dow
 -- locked, excluded from every participant, scoring and team-management read.
 INSERT INTO event_teams (id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at,
                          individual, admitted_manually, admission_locked, moderators, formed_at)
-SELECT sqlc.arg(id), manager.event_id, sqlc.arg(name), sqlc.arg(join_code), manager.user_id, true, 1,
+SELECT sqlc.arg(id), manager.event_id, sqlc.arg(name), sqlc.arg(join_code), manager.subject_id, true, 1,
        sqlc.arg(now), sqlc.arg(now), false, true, true, true, sqlc.arg(now)
-FROM event_managers manager
+FROM event_access_grants manager
 WHERE manager.event_id = sqlc.arg(event_id)
-  AND manager.role = 0
-ORDER BY manager.created_at, manager.user_id
+  AND manager.role_key = 'event_owner'
 LIMIT 1
 ON CONFLICT DO NOTHING;
 

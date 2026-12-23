@@ -7,6 +7,9 @@ import (
 	"io"
 	"time"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
+
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/repository"
 	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
@@ -28,11 +31,18 @@ func RunAdminLink(ctx context.Context, cfg *config.Config, out io.Writer) error 
 		return err
 	}
 	uc := authUseCase.NewAuthUseCase(authUseCase.Dependencies{
-		Repo:   repo,
-		Token:  token.MustNew(token.Config{Keys: cfg.Auth.SetupTokenKeys, TokenSignature: cfg.Auth.TokenSignature, SetupTokenTTL: cfg.Auth.SetupTokenTTL}),
-		Config: cfg.Auth,
+		Repo:     repo,
+		Accounts: accountsOf(repo),
+		Token:    token.MustNew(token.Config{Keys: cfg.Auth.SetupTokenKeys, TokenSignature: cfg.Auth.TokenSignature, SetupTokenTTL: cfg.Auth.SetupTokenTTL}),
+		Config:   cfg.Auth,
 	})
 	return printAdminLink(ctx, uc, out)
+}
+
+// accountsOf is the rule of the accounts for the operator commands, which act on the configured address only.
+func accountsOf(repo rightsRepo.Queries) *rights.Accounts {
+	store := rightsRepo.New(repo)
+	return rights.NewAccounts(rights.NewChecker(store, rights.FactorsOff, nil), store)
 }
 
 // adminFactorResetter is the part of the auth use case the admin-reset-factor command needs.
@@ -51,9 +61,10 @@ func RunAdminResetFactor(ctx context.Context, cfg *config.Config, out io.Writer)
 		return err
 	}
 	uc := authUseCase.NewAuthUseCase(authUseCase.Dependencies{
-		Repo:   repo,
-		Token:  token.MustNew(token.Config{Keys: cfg.Auth.SetupTokenKeys, TokenSignature: cfg.Auth.TokenSignature, SetupTokenTTL: cfg.Auth.SetupTokenTTL}),
-		Config: cfg.Auth,
+		Repo:     repo,
+		Accounts: accountsOf(repo),
+		Token:    token.MustNew(token.Config{Keys: cfg.Auth.SetupTokenKeys, TokenSignature: cfg.Auth.TokenSignature, SetupTokenTTL: cfg.Auth.SetupTokenTTL}),
+		Config:   cfg.Auth,
 	})
 	return resetAdminFactor(ctx, uc, out)
 }

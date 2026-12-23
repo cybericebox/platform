@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	eventModel "github.com/cybericebox/backend/internal/model/event"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -29,7 +28,8 @@ func (u openedResultsUC) SetResultsOpened(context.Context, uuid.UUID, bool, uuid
 func TestResultsOpenedAnswersTheNewVersion(t *testing.T) {
 	actor, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	at := time.Date(2026, 1, 2, 3, 4, 5, 6000, time.UTC)
-	router := routerAs(openedResultsUC{accessContractUC: &accessContractUC{}, at: at}, actor, rbac.RoleUser)
+	fixture := &accessContractUC{}
+	router := routerAs(openedResultsUC{accessContractUC: fixture, at: at}, fixture, actor)
 	request := httptest.NewRequest(http.MethodPut, "/api/events/"+eventID.String()+"/manage/results/opened", strings.NewReader(`{"Opened":true}`))
 	request.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()

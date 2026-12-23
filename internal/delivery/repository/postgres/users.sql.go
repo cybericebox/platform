@@ -13,6 +13,23 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const accountRoleExists = `-- name: AccountRoleExists :one
+SELECT EXISTS (SELECT 1
+               FROM access_roles
+               WHERE key = $1
+                 AND event_id IS NULL
+                 AND key NOT IN ('event_owner', 'module_owner'))::boolean
+`
+
+// Whether an account can be given the role: a role of the platform, not of one event, and no owner role (an event and a
+// module get their owner their own way).
+func (q *Queries) AccountRoleExists(ctx context.Context, key string) (bool, error) {
+	row := q.db.QueryRow(ctx, accountRoleExists, key)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const avgDailyActiveSince = `-- name: AvgDailyActiveSince :one
 SELECT (COALESCE(count(*), 0)::float8 / 7.0) ::float8 AS avg_daily_active
 FROM (SELECT date_trunc('day', created_at) AS d, user_id
@@ -50,7 +67,7 @@ WHERE deleted_at IS NULL
   AND ($1::text = '' OR email ILIKE '%' || $1::text || '%'
        OR first_name ILIKE '%' || $1::text || '%'
        OR last_name ILIKE '%' || $1::text || '%')
-  AND (coalesce(cardinality($2::text[]), 0) = 0 OR role = ANY ($2::text[]))
+  AND (coalesce(cardinality($2::text[]), 0) = 0 OR access_user_roles(users.id) && $2::text[])
   AND ($3::text = '' OR status = $3::text)
   AND ($4::text = '' OR email_confirmed = ($4::text = 'true'))
   AND ($5::text = ''
@@ -99,7 +116,7 @@ func (q *Queries) CountUsersActiveSince(ctx context.Context, lastSeen time.Time)
 const countUsersByRole = `-- name: CountUsersByRole :one
 SELECT count(*)
 FROM users
-WHERE role = $1
+WHERE access_user_roles(users.id) && ARRAY [$1::text]
   AND deleted_at IS NULL
 `
 
@@ -111,10 +128,11 @@ func (q *Queries) CountUsersByRole(ctx context.Context, role string) (int64, err
 }
 
 const countUsersByRoleAll = `-- name: CountUsersByRoleAll :many
-SELECT role, count(*) ::bigint AS count
+SELECT r.role_key::text AS role, count(*) ::bigint AS count
 FROM users
+         CROSS JOIN LATERAL unnest(access_user_roles(users.id)) AS r(role_key)
 WHERE deleted_at IS NULL
-GROUP BY role
+GROUP BY 1
 `
 
 type CountUsersByRoleAllRow struct {
@@ -122,6 +140,7 @@ type CountUsersByRoleAllRow struct {
 	Count int64  `json:"count"`
 }
 
+// A person with several roles counts once for each.
 func (q *Queries) CountUsersByRoleAll(ctx context.Context) ([]CountUsersByRoleAllRow, error) {
 	rows, err := q.db.Query(ctx, countUsersByRoleAll)
 	if err != nil {
@@ -175,7 +194,7 @@ SELECT v.value::text AS value, count(*)::bigint AS total
 FROM users
 CROSS JOIN LATERAL (
     SELECT unnest(CASE $1::text
-        WHEN 'role' THEN ARRAY[users.role]
+        WHEN 'role' THEN access_user_roles(users.id)
         WHEN 'status' THEN ARRAY[users.status]
         WHEN 'emailConfirmed' THEN ARRAY[users.email_confirmed::text]
         WHEN 'signIn' THEN array_remove(ARRAY[
@@ -186,7 +205,7 @@ WHERE deleted_at IS NULL
   AND ($2::text = '' OR email ILIKE '%' || $2::text || '%'
        OR first_name ILIKE '%' || $2::text || '%'
        OR last_name ILIKE '%' || $2::text || '%')
-  AND (coalesce(cardinality($3::text[]), 0) = 0 OR role = ANY ($3::text[]))
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR access_user_roles(users.id) && $3::text[])
   AND ($4::text = '' OR status = $4::text)
   AND ($5::text = '' OR email_confirmed = ($5::text = 'true'))
   AND ($6::text = ''
@@ -243,9 +262,9 @@ func (q *Queries) CountUsersFacet(ctx context.Context, arg CountUsersFacetParams
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (id, email, first_name, last_name, hashed_password, picture, role, status,
+INSERT INTO users (id, email, first_name, last_name, hashed_password, picture, status,
                    email_confirmed, last_seen, updated_at, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, email, first_name, last_name, hashed_password, picture, role, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, email, first_name, last_name, hashed_password, picture, role, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
 `
 
 type CreateUserParams struct {
@@ -255,7 +274,6 @@ type CreateUserParams struct {
 	LastName       string             `json:"last_name"`
 	HashedPassword pgtype.Text        `json:"hashed_password"`
 	Picture        string             `json:"picture"`
-	Role           string             `json:"role"`
 	Status         string             `json:"status"`
 	EmailConfirmed bool               `json:"email_confirmed"`
 	LastSeen       time.Time          `json:"last_seen"`
@@ -273,7 +291,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.LastName,
 		arg.HashedPassword,
 		arg.Picture,
-		arg.Role,
 		arg.Status,
 		arg.EmailConfirmed,
 		arg.LastSeen,
@@ -307,23 +324,22 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 }
 
 const getUserAccess = `-- name: GetUserAccess :one
-SELECT role, status, access_version
+SELECT status, access_version
 FROM users
 WHERE id = $1
   AND deleted_at IS NULL
 `
 
 type GetUserAccessRow struct {
-	Role          string `json:"role"`
 	Status        string `json:"status"`
 	AccessVersion int64  `json:"access_version"`
 }
 
-// The one query per signed-in request: the global role and the status (blocked) of the caller.
+// The one query per signed-in request: the status (blocked) of the caller and the version of what they were given.
 func (q *Queries) GetUserAccess(ctx context.Context, id uuid.UUID) (GetUserAccessRow, error) {
 	row := q.db.QueryRow(ctx, getUserAccess, id)
 	var i GetUserAccessRow
-	err := row.Scan(&i.Role, &i.Status, &i.AccessVersion)
+	err := row.Scan(&i.Status, &i.AccessVersion)
 	return i, err
 }
 
@@ -399,6 +415,34 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 	return i, err
 }
 
+const listUserDirectRoles = `-- name: ListUserDirectRoles :many
+SELECT role_key
+FROM access_grants
+WHERE subject_type = 'user'
+  AND subject_id = $1
+`
+
+// The roles given to the person themself on everything, expired ones too: what SetUserPlatformRole takes away.
+func (q *Queries) ListUserDirectRoles(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listUserDirectRoles, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var role_key string
+		if err := rows.Scan(&role_key); err != nil {
+			return nil, err
+		}
+		items = append(items, role_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserParticipations = `-- name: ListUserParticipations :many
 SELECT e.id                                     AS event_id,
        e.name                                   AS event_name,
@@ -470,6 +514,37 @@ func (q *Queries) ListUserParticipations(ctx context.Context, userID uuid.UUID) 
 	return items, nil
 }
 
+const listUserRolesOf = `-- name: ListUserRolesOf :many
+SELECT id, access_user_roles(id)::text[] AS roles
+FROM users
+WHERE id = ANY ($1::uuid[])
+`
+
+type ListUserRolesOfRow struct {
+	ID    uuid.UUID `json:"id"`
+	Roles []string  `json:"roles"`
+}
+
+func (q *Queries) ListUserRolesOf(ctx context.Context, ids []uuid.UUID) ([]ListUserRolesOfRow, error) {
+	rows, err := q.db.Query(ctx, listUserRolesOf, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserRolesOfRow{}
+	for rows.Next() {
+		var i ListUserRolesOfRow
+		if err := rows.Scan(&i.ID, &i.Roles); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsersCursor = `-- name: ListUsersCursor :many
 SELECT id, email, first_name, last_name, hashed_password, picture, role, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
 FROM users
@@ -477,7 +552,7 @@ WHERE deleted_at IS NULL
   AND ($1::text = '' OR email ILIKE '%' || $1::text || '%'
        OR first_name ILIKE '%' || $1::text || '%'
        OR last_name ILIKE '%' || $1::text || '%')
-  AND (coalesce(cardinality($2::text[]), 0) = 0 OR role = ANY ($2::text[]))
+  AND (coalesce(cardinality($2::text[]), 0) = 0 OR access_user_roles(users.id) && $2::text[])
   AND ($3::text = '' OR status = $3::text)
   AND (created_at, id) < ($4::timestamptz, $5::uuid)
 ORDER BY created_at DESC, id DESC LIMIT $6
@@ -547,7 +622,7 @@ WHERE deleted_at IS NULL
   AND ($1::text = '' OR email ILIKE '%' || $1::text || '%'
        OR first_name ILIKE '%' || $1::text || '%'
        OR last_name ILIKE '%' || $1::text || '%')
-  AND (coalesce(cardinality($2::text[]), 0) = 0 OR role = ANY ($2::text[]))
+  AND (coalesce(cardinality($2::text[]), 0) = 0 OR access_user_roles(users.id) && $2::text[])
   AND ($3::text = '' OR status = $3::text)
   AND ($4::text = '' OR email_confirmed = ($4::text = 'true'))
   AND ($5::text = ''
@@ -557,8 +632,8 @@ WHERE deleted_at IS NULL
 ORDER BY
   CASE WHEN $7::text = 'name' AND $8::text = 'asc' THEN lower(coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email)) END ASC,
   CASE WHEN $7::text = 'name' AND $8::text = 'desc' THEN lower(coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email)) END DESC,
-  CASE WHEN $7::text = 'role' AND $8::text = 'asc' THEN role END ASC,
-  CASE WHEN $7::text = 'role' AND $8::text = 'desc' THEN role END DESC,
+  CASE WHEN $7::text = 'role' AND $8::text = 'asc' THEN array_to_string(access_user_roles(users.id), ',') END ASC,
+  CASE WHEN $7::text = 'role' AND $8::text = 'desc' THEN array_to_string(access_user_roles(users.id), ',') END DESC,
   CASE WHEN $7::text = 'status' AND $8::text = 'asc' THEN status END ASC,
   CASE WHEN $7::text = 'status' AND $8::text = 'desc' THEN status END DESC,
   CASE WHEN $7::text = 'created' AND $8::text = 'asc' THEN created_at END ASC,
@@ -697,6 +772,40 @@ func (q *Queries) RegistrationsByDaySince(ctx context.Context, createdAt time.Ti
 	return items, nil
 }
 
+const setUserPlatformRole = `-- name: SetUserPlatformRole :exec
+WITH gone AS (
+    DELETE FROM access_grants
+        WHERE access_grants.subject_type = 'user'
+            AND access_grants.subject_id = $1
+            AND access_grants.role_key <> $2::text
+        RETURNING subject_id, role_key),
+     stored AS (INSERT INTO access_grants (subject_id, role_key, reason)
+         SELECT $1, $2::text, 'account'
+         WHERE $2::text <> 'user'
+         ON CONFLICT (subject_type, subject_id, role_key) DO UPDATE SET expires_at = NULL
+         RETURNING subject_id, role_key, (xmax = 0) AS inserted)
+INSERT
+INTO access_grant_log (action, scope_type, subject_id, role_key, reason)
+SELECT 'revoke', 'platform', gone.subject_id, gone.role_key, 'account'
+FROM gone
+UNION ALL
+SELECT 'grant', 'platform', stored.subject_id, stored.role_key, 'account'
+FROM stored
+WHERE inserted
+`
+
+type SetUserPlatformRoleParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	Role   string    `json:"role"`
+}
+
+// The role of an account: the one role the person is given directly on everything; 'user' leaves none. Roles through a
+// group are changed in the group.
+func (q *Queries) SetUserPlatformRole(ctx context.Context, arg SetUserPlatformRoleParams) error {
+	_, err := q.db.Exec(ctx, setUserPlatformRole, arg.UserID, arg.Role)
+	return err
+}
+
 const updateUser = `-- name: UpdateUser :execrows
 UPDATE users
 SET email           = $2,
@@ -704,18 +813,17 @@ SET email           = $2,
     last_name       = $4,
     hashed_password = $5,
     picture         = $6,
-    role            = $7,
-    status          = $8,
-    email_confirmed = $9,
-    tos_accepted_at = $10,
-    legal_documents = $11,
-    updated_at      = $12,
-    updated_by      = $13,
-    deleted_at      = $14
+    status          = $7,
+    email_confirmed = $8,
+    tos_accepted_at = $9,
+    legal_documents = $10,
+    updated_at      = $11,
+    updated_by      = $12,
+    deleted_at      = $13
 WHERE id = $1
   -- Optimistic lock: the caller sends the updated_at it loaded; a concurrent
   -- write moved it, so 0 rows means "modified since read" (or gone).
-  AND updated_at IS NOT DISTINCT FROM $15
+  AND updated_at IS NOT DISTINCT FROM $14
 `
 
 type UpdateUserParams struct {
@@ -725,7 +833,6 @@ type UpdateUserParams struct {
 	LastName          string             `json:"last_name"`
 	HashedPassword    pgtype.Text        `json:"hashed_password"`
 	Picture           string             `json:"picture"`
-	Role              string             `json:"role"`
 	Status            string             `json:"status"`
 	EmailConfirmed    bool               `json:"email_confirmed"`
 	TosAcceptedAt     pgtype.Timestamptz `json:"tos_accepted_at"`
@@ -739,7 +846,7 @@ type UpdateUserParams struct {
 // Whole-aggregate write for the User entity: the repository maps the full
 // domain model here. Deliberately excludes last_seen (owned by the async
 // touch hot path — including it would race and lose updates) and created_at
-// (immutable). updated_at comes from the domain (touch), not now().
+// (immutable), role (written only with the grant, SetUserPlatformRole). updated_at comes from the domain (touch), not now().
 func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateUser,
 		arg.ID,
@@ -748,7 +855,6 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (int64, 
 		arg.LastName,
 		arg.HashedPassword,
 		arg.Picture,
-		arg.Role,
 		arg.Status,
 		arg.EmailConfirmed,
 		arg.TosAcceptedAt,

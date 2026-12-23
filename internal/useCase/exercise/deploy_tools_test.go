@@ -56,7 +56,7 @@ func toolsDevices(topo exerciseModel.Topology) (tools []exerciseModel.Device, co
 func TestDeployVariantTestWithTools_EachDeviceHasItsOwnControlInTheOrderOfThePlacements(t *testing.T) {
 	q, variantID, versionID, owner := toolsFixture(t)
 	infra := &fakeInfra{status: exerciseModel.LabDeployStatus{VPNConfig: "author-config"}}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}})
 	uc.SetTestLabGate(&fakeGate{})
 	uc.SetToolsImage("platform/tools:1")
 	places := []exerciseModel.ToolsPlacement{
@@ -90,7 +90,7 @@ func TestDeployVariantTestWithTools_EachDeviceHasItsOwnControlInTheOrderOfThePla
 func TestDeployVariantTestWithTools_RefusesMoreThanMaxOpponentsAndAMissingImage(t *testing.T) {
 	q, variantID, versionID, owner := toolsFixture(t)
 	infra := &fakeInfra{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}})
 	uc.SetTestLabGate(&fakeGate{})
 	if _, err := uc.DeployVariantTestWithTools(context.Background(), owner, versionID, variantID, 0, []exerciseModel.ToolsPlacement{{Image: "a:1"}, {}}); !errors.Is(err, exerciseModel.ErrToolsNoImage) {
 		t.Fatalf("a placement without an image and no fallback: %v", err)
@@ -109,7 +109,7 @@ func TestDeployVariantTestWithTools_RefusesMoreThanMaxOpponentsAndAMissingImage(
 func TestAnEventPreviewDeployNeverHasAToolsDeviceOrAControlGateway(t *testing.T) {
 	q, variantID, versionID, owner := toolsFixture(t)
 	infra := &eventPreviewInfra{fakeInfra: fakeInfra{status: exerciseModel.LabDeployStatus{VPNConfig: "author-config"}}}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}})
 	uc.SetTestLabGate(&eventPreviewGate{})
 	uc.SetToolsImage("platform/tools:1")
 	if _, err := uc.DeployEventPreviewVariantTest(context.Background(), uuid.Must(uuid.NewV7()), owner, versionID, variantID, 30*time.Minute); err != nil {
@@ -131,7 +131,7 @@ func TestControlAddressAndTheBotPolicyFollowTheToolsIndex(t *testing.T) {
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(graderRow(owner, deployID), nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	infra := &fakeInfra{status: exerciseModel.LabDeployStatus{VPNConfig: agentConfig("10.8.0.0/10"), Gateways: gws("vpn", "10.8.3.0/24", "ctl", "10.8.4.0/24", "ctl-2", "10.8.5.0/24", "ctl-8", "10.8.11.0/24")}}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	for index, want := range []string{"10.8.4.10", "10.8.5.10", "10.8.11.10"} {
 		i := []int{0, 1, 7}[index]
 		if got, err := uc.ControlAddress(context.Background(), owner, deployID, i); err != nil || got != want {

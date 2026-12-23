@@ -40,11 +40,11 @@ func TestBannerStreamsRecheckPublicationStaffAccessAndReferences(t *testing.T) {
 				}
 				return postgres.Event{ID: eventID}, nil
 			}).AnyTimes()
-			q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: staff}).DoAndReturn(func(context.Context, postgres.GetEventManagerParams) (postgres.EventManager, error) {
+			q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: staff}).DoAndReturn(func(context.Context, postgres.GetEventManagerParams) (postgres.GetEventManagerRow, error) {
 				if member {
-					return postgres.EventManager{EventID: eventID, UserID: staff, Role: int16(eventManagerModel.RoleViewer)}, nil
+					return postgres.GetEventManagerRow{EventID: eventID, UserID: staff, Role: int16(eventManagerModel.RoleViewer)}, nil
 				}
-				return postgres.EventManager{}, pgx.ErrNoRows
+				return postgres.GetEventManagerRow{}, pgx.ErrNoRows
 			}).AnyTimes()
 			media := &bannerAccessMedia{brandMediaFake: brandMediaFake{
 				file:        mediaModel.File{ID: fileID, ContentType: "image/png"},
@@ -66,7 +66,7 @@ func TestBannerStreamsRecheckPublicationStaffAccessAndReferences(t *testing.T) {
 			published = false
 			require.ErrorIs(t, read(context.Background()), eventModel.ErrEventNotFound.Err())
 			require.Equal(t, 1, media.streams, "unpublishing must deny before opening cached media")
-			staffCtx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: staff, Role: rbac.RoleUser})
+			staffCtx := withStaff(rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: staff, Role: rbac.RoleUser}), eventID, staff, func() bool { return member })
 			require.NoError(t, read(staffCtx))
 			member = false
 			require.ErrorIs(t, read(staffCtx), eventModel.ErrEventNotFound.Err())

@@ -31,10 +31,6 @@ var (
 	// ErrTOTPEnrolmentExpired: there is no setup to confirm (never started, too old, or replaced by a newer one).
 	ErrTOTPEnrolmentExpired = err.ErrInvalidData.WithObjectCode(model.SecondFactorObjectCode).
 				WithMessage("Authenticator setup expired, start again").WithDetailCode(5)
-	// ErrLastFactor: removing this factor would leave no second factor to a holder of a key that needs one.
-	// multi-site: the passkey and the authenticator removals both guard it.
-	ErrLastFactor = err.ErrInvalidData.WithObjectCode(model.SecondFactorObjectCode).
-			WithMessage("Your access needs a second factor: add another one before removing this one").WithDetailCode(6)
 	// ErrRecoverySignInFailed (category A, security-indistinguishable): an unknown address, a wrong password, a wrong
 	// or used recovery code. The reason goes to the logs via WithError.
 	ErrRecoverySignInFailed = err.ErrUnauthenticated.WithObjectCode(model.SecondFactorObjectCode).
@@ -53,12 +49,6 @@ var (
 	// does not count as a failure; the person waits for the next code.
 	ErrTOTPCodeUsed = err.ErrInvalidData.WithObjectCode(model.SecondFactorObjectCode).
 			WithMessage("This code was already used, wait for the next one").WithDetailCode(11)
-	// ErrSecondFactorEnrolmentRequired (HTTP 403): the platform super administrator has no passkey or authenticator app
-	// yet. The session exists but does nothing except enrol one (GET /auth/second-factor, the passkey and authenticator
-	// enrolment routes, GET /auth/me, sign-out); every other route answers this until the first factor is confirmed.
-	// multi-site: every gated route returns it.
-	ErrSecondFactorEnrolmentRequired = err.ErrForbidden.WithObjectCode(model.SecondFactorObjectCode).
-						WithMessage("Set up a passkey or an authenticator app to continue").WithDetailCode(12)
 	// ErrSecondFactorConfirmInvalid (category A, HTTP 400): the confirmation link is wrong, already used, belongs to
 	// another session or to a factor that was replaced. The client sends the person back to the enrolment.
 	ErrSecondFactorConfirmInvalid = err.ErrInvalidData.WithObjectCode(model.SecondFactorObjectCode).

@@ -135,6 +135,7 @@ func TestExerciseVisibilityAndEventCatalog(t *testing.T) {
 	if _, err := db.Queries.CreateEventManager(ctx, postgres.CreateEventManagerParams{EventID: eventA.ID, UserID: manager, Role: 1, CreatedAt: itNow}); err != nil {
 		t.Fatal(err)
 	}
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, manager)
 	publish := func(e exerciseModel.Exercise) exerciseModel.Exercise {
 		created, err := repo.Create(ctx, e)
 		if err != nil {

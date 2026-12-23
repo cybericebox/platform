@@ -17,7 +17,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/model/usertext"
 	eventAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/eventAnalytics"
@@ -27,10 +26,6 @@ import (
 type trafficUseCase struct {
 	IUseCase
 	access eventAnalyticsModel.Access
-}
-
-func (f *trafficUseCase) RequireEventAnalytics(context.Context, uuid.UUID, rbac.Claims, eventAnalyticsUseCase.Level) error {
-	return nil
 }
 
 func (f *trafficUseCase) EventAnalyticsAccess(context.Context, uuid.UUID, rbac.Claims) (eventAnalyticsModel.Access, error) {
@@ -73,19 +68,13 @@ func serveTraffic(t *testing.T, access eventAnalyticsModel.Access, path string) 
 }
 
 func TestTrafficFiguresAreForThePlatformOnly(t *testing.T) {
-	role := func(r eventManagerModel.Role) *eventManagerModel.EventManager {
-		return &eventManagerModel.EventManager{Role: r}
-	}
 	for _, tc := range []struct {
 		name    string
 		access  eventAnalyticsModel.Access
 		traffic bool
 	}{
-		{"event owner", eventAnalyticsModel.ResolveAccess(role(eventManagerModel.RoleOwner), rbac.RoleUser), false},
-		{"event moderator", eventAnalyticsModel.ResolveAccess(role(eventManagerModel.RoleManager), rbac.RoleUser), false},
-		{"platform admin", eventAnalyticsModel.ResolveAccess(nil, rbac.RoleAdmin), true},
-		// Every platform reader keeps the figures, as before.
-		{"admin viewer", eventAnalyticsModel.ResolveAccess(nil, rbac.RoleAdminViewer), true},
+		{"the event's staff", eventAnalyticsModel.Access{Sections: true, Sensitive: true, Export: true, People: true}, false},
+		{"a holder of analytics.view", eventAnalyticsModel.Access{Sections: true, Sensitive: true, Export: true, People: true, Traffic: true}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// JSON: every traffic key is there for the platform (zero included) and absent for the event's staff.

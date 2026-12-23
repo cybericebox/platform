@@ -169,7 +169,10 @@ func (u *EventUseCase) UpdateEventConfig(ctx context.Context, eventID uuid.UUID,
 func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID, in UpdateConfigInput, by uuid.UUID) (EventConfigView, bool, error) {
 	now := time.Now()
 	teamsChanged := false
-	c, err := u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionConfigUpdated, func(cfg *eventConfigModel.EventConfig) error {
+	var c eventConfigModel.EventConfig
+	// The checks of the change read in its transaction: a second connection asked for while it is held can stop a full pool.
+	err := u.inUnit(ctx, func(ctx context.Context, u *EventUseCase) (err error) {
+	c, err = u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionConfigUpdated, func(cfg *eventConfigModel.EventConfig) error {
 		teamsChanged = !sameLimit(cfg.MaxTeams, in.MaxTeams)
 		participationChanged := in.Participation != nil && (cfg.Participation == nil || *cfg.Participation != *in.Participation)
 		teamSizeChanged := (in.MaxTeamSize != 0 && in.MaxTeamSize != cfg.MaxTeamSize) || !sameLimit(cfg.MinTeamSize, in.MinTeamSize)
@@ -232,6 +235,8 @@ func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID,
 			return u.validateExistingGroupSizing(ctx, eventID, *cfg)
 		}
 		return nil
+	})
+		return err
 	})
 	if err != nil {
 		return EventConfigView{}, false, err

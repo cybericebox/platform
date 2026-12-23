@@ -30,6 +30,7 @@ const exportHash = "$2a$04$thisIsTheSecretPasswordHashThatMustNeverLeaveTheServe
 func newExportUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier) {
 	t.Helper()
 	repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	directRoles(repo)
 	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{
 		Repo: repo,

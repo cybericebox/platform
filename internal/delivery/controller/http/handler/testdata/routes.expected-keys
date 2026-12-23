@@ -12,8 +12,6 @@ DELETE /api/access/groups/:id | keys: access.groups.manage @ platform | data: - 
 GET    /api/access/groups/:id | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform | data: - | not in A.3; override: access groups (P9, A.3.14 N9; event.staff.update at any event is not declarable yet): the members only with access.groups.manage
 PATCH  /api/access/groups/:id | keys: access.groups.manage @ platform | data: - | A.3 #N11
 GET    /api/access/groups/:id/grants | keys: anyOf(access.groups.manage,access.grants.read) @ platform | data: - | not in A.3; override: grants of a group (P9)
-POST   /api/access/groups/:id/grants | keys: access.groups.manage @ platform | data: - | not in A.3; override: grants of a group (P9): the delegation rule and the grant keys of the scope are checked by the use case against the body
-DELETE /api/access/groups/:id/grants/:grantID | keys: access.groups.manage @ platform | data: - | not in A.3; override: grants of a group (P9): the revoke keys of the scope are checked by the use case
 DELETE /api/access/groups/:id/members/:userID | keys: access.groups.manage @ platform | data: - | A.3 #N14
 PUT    /api/access/groups/:id/members/:userID | keys: access.groups.manage @ platform | data: - | A.3 #N13
 GET    /api/access/journal | keys: access.audit.read @ platform | data: - | A.3 #N15
@@ -579,6 +577,7 @@ GET    /api/exercises/:id/elevation | keys: anyOf(exercises.read,event.exercises
 POST   /api/exercises/:id/elevation | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #461
 POST   /api/exercises/:id/files/lookup | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #462
 GET    /api/exercises/:id/grants | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
+GET    /api/exercises/:id/roles  | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: the roles that can be given on a module, for whoever gives access to it (plan 7a)
 POST   /api/exercises/:id/grants | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
 DELETE /api/exercises/:id/grants/:grantID | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
 POST   /api/exercises/:id/images | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #463
@@ -817,6 +816,7 @@ GET    /api/users | keys: users.list @ platform | data: - | A.3 #685
 DELETE /api/users/:userID | keys: users.delete @ platform | data: - | A.3 #686
 GET    /api/users/:userID | keys: users.read @ platform | data: - | A.3 #687
 POST   /api/users/:userID/invitation/resend | keys: users.invite @ platform | data: - | A.3 #688
+GET    /api/users/:userID/grants | keys: access.grants.read @ platform | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
 GET    /api/users/:userID/participations | keys: users.read @ platform | data: - | A.3 #689
 PATCH  /api/users/:userID/role | keys: allOf(access.grants.create,access.grants.delete) @ platform | data: - | A.3 #690
 POST   /api/users/:userID/sessions/end | keys: users.status.update @ platform | data: - | A.3 #691

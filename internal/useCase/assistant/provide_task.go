@@ -66,7 +66,7 @@ func (u *UseCase) provideTask(ctx context.Context, req OutboxRequest) (*brainapi
 	if account.IsBlocked() || account.IsDeleted() {
 		return nil, forbidden
 	}
-	archive, err := u.tasks.ExportTaskVersionForEdit(ctx, exerciseUseCase.Actor{UserID: user, Role: account.Role}, exercise, version)
+	archive, err := u.tasks.ExportTaskVersionForEdit(ctx, exerciseUseCase.Actor{UserID: user}, exercise, version)
 	if err != nil {
 		var coded pkgerr.Error
 		if errors.As(err, &coded) {

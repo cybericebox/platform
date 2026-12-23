@@ -364,7 +364,7 @@ func (h *Handler) deliveriesMasked(ctx *gin.Context, eventID *uuid.UUID) (bool, 
 	if eventID == nil {
 		return false, nil
 	}
-	private, err := middleware.SeesEventPersonalData(ctx, *eventID, h.useCase.RequireManageEvent)
+	private, err := middleware.SeesEventPersonalData(ctx, *eventID)
 	if err != nil {
 		return false, err
 	}

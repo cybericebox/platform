@@ -7,7 +7,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -37,6 +39,7 @@ func TestResultsPage_WhoReadsTheBuiltInPage(t *testing.T) {
 	} {
 		t.Run(moment.name, func(t *testing.T) {
 			f := newFlagAttemptFixture(t)
+			ctx := rights.WithChecker(ctx, rights.NewChecker(rightsRepo.New(f.db.Queries), rights.FactorsOff, nil))
 			f.shiftLifecycle(t, moment.start, moment.finish)
 			f.exec(t, `UPDATE event_configs SET results_freeze_enabled = true, results_freeze_minutes = 30, results_freeze_end_mode = 'at_finish' WHERE event_id = $1`)
 			guest := event.ResultsAccess{Role: rbac.RolePublic}

@@ -50,7 +50,7 @@ func TestInvitationAccountLinkDispatchAndJobShareCommit(t *testing.T) {
 	require.NoError(t, err)
 	factory := postgres.NewUoWFactory(db.Pool)
 	dispatcher := dispatcherUseCase.NewNotificationDispatcher(dispatcherUseCase.Dependencies{Repo: db.Queries, Enqueuer: queue, Cipher: cipher, UnitOfWorker: postgres.NewUnitOfWorker[dispatcherUseCase.Repository](factory)})
-	uc := auth.NewAuthUseCase(auth.Dependencies{Repo: db.Queries, Token: token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}), Notifier: dispatcher, Sessions: testSessions(t), Config: config.AuthConfig{TemporalCodeTTL: time.Hour, Hosts: testHosts("example.test")}})
+	uc := auth.NewAuthUseCase(auth.Dependencies{Repo: db.Queries, Token: token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}), Notifier: dispatcher, Accounts: testAccounts(), Sessions: testSessions(t), Config: config.AuthConfig{TemporalCodeTTL: time.Hour, Hosts: testHosts("example.test")}})
 	uc.SetDeliveryQueue(queue, cipher, postgres.NewUnitOfWorker[auth.IRepository](factory))
 	err = uc.InviteUser(inviteCtx(rbac.RoleSuperAdmin), "new@example.org", rbac.RoleSuperAdmin, "New", "Operator")
 	require.Error(t, err)
