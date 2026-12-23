@@ -35,7 +35,7 @@ export function setRowActions({attachment, kind, editURL, broken, onAction}: {
 export function RowActions({label, actions, busy = false}: {label: string; actions: RowAction[]; busy?: boolean}) {
     return <div className="event-row-actions" role="group" aria-label={label}>
         {actions.map(action => {
-            const className = `event-row-actions__button${action.danger ? " is-danger" : ""}`;
+            const className = `event-row-actions__button${action.danger ? " is-danger event-danger-icon" : ""}`;
             const icon = <action.icon size={16} aria-hidden="true" />;
             const tip = action.disabledReason ? `${action.label}. ${action.disabledReason}` : action.label;
             return <EventTooltip key={action.key} content={tip}>{id => action.disabledReason

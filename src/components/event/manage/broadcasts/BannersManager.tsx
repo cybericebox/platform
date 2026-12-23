@@ -211,7 +211,7 @@ export function BannersManager() {
                 {canManage && <td className="event-manage-table__sticky-end"><div className="event-manage-table__actions">
                     <EventTooltip content={t("manage.banners.edit")}>{id => <button className="ib-icon-btn" type="button" aria-label={t("manage.banners.edit")} aria-describedby={id} onClick={() => {setError(""); setServerErrors(null); setEditing({banner, form: bannerToForm(banner)});}}><Pencil size={16} strokeWidth={2} aria-hidden="true" /></button>}</EventTooltip>
                     <EventTooltip content={t(banner.IsActive ? "manage.banners.deactivate" : "manage.banners.activate")}>{id => <button className="ib-icon-btn" type="button" aria-label={t(banner.IsActive ? "manage.banners.deactivate" : "manage.banners.activate")} aria-describedby={id} onClick={() => toggle(banner)}>{banner.IsActive ? <PowerOff size={16} strokeWidth={2} aria-hidden="true" /> : <Power size={16} strokeWidth={2} aria-hidden="true" />}</button>}</EventTooltip>
-                    <EventTooltip content={t("manage.banners.delete")}>{id => <button className="ib-icon-btn" type="button" aria-label={t("manage.banners.delete")} aria-describedby={id} onClick={() => {setError(""); setRemoving(banner);}}><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></button>}</EventTooltip>
+                    <EventTooltip content={t("manage.banners.delete")}>{id => <button className="ib-icon-btn event-danger-icon" type="button" aria-label={t("manage.banners.delete")} aria-describedby={id} onClick={() => {setError(""); setRemoving(banner);}}><Trash2 size={16} strokeWidth={2} aria-hidden="true" /></button>}</EventTooltip>
                 </div></td>}
             </tr>)}</tbody>
         </ManageTable>

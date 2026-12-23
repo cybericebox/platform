@@ -74,7 +74,7 @@ export function PreviewSettingsPage() {
                     {/* A dynamic task the event cannot run (no infrastructure) stays listed, with why. */}
                     {item.Reason && <p className="event-preview-selection__reason">{t(`manage.previewSettings.unavailableReason.${item.Reason}`)}</p>}
                 </div>
-                {canManage && <button type="button" className="ib-icon-btn" aria-label={t("manage.previewSettings.remove", {name: item.Name || item.ExerciseVersionID})} onClick={() => update(customDraft({Selections: selected.filter(x => x.ExerciseVersionID !== item.ExerciseVersionID)}))}><X aria-hidden="true" /></button>}
+                {canManage && <button type="button" className="ib-icon-btn event-danger-icon" aria-label={t("manage.previewSettings.remove", {name: item.Name || item.ExerciseVersionID})} onClick={() => update(customDraft({Selections: selected.filter(x => x.ExerciseVersionID !== item.ExerciseVersionID)}))}><X aria-hidden="true" /></button>}
             </li>)}</ul>}
         </section>
         {saveError && <p role="alert" className="event-pp-field__error">{t("manage.previewSettings.saveFailed")}</p>}

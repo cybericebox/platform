@@ -173,7 +173,7 @@ export function BlockEditor({ value, onChange, variables, presets, onUploadImage
                     <ChevronDown className="h-3.5 w-3.5" />
                   </button>
                   <button type="button" onClick={() => removeBlock(i)} aria-label={t("manage.tpl.editor.removeBlock")}
-                    className="rounded-lg p-1.5 text-(--ib-dim) transition-colors hover:bg-(--ib-danger-bg) hover:text-(--ib-danger)">
+                    className="event-danger-icon rounded-lg p-1.5 text-(--ib-dim) transition-colors">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
