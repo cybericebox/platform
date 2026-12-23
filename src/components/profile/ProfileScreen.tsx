@@ -158,6 +158,17 @@ function ProfileShell() {
     }
   }, [mobileDetail])
 
+  // Another tab or an opened page starts at its top, never under the bar. Going back to the list keeps the place
+  // of the row that takes the focus.
+  const viewRef = useRef({ tab: active, detail: mobileDetail, section })
+  useEffect(() => {
+    const previous = viewRef.current
+    viewRef.current = { tab: active, detail: mobileDetail, section }
+    if (previous.tab !== active || previous.detail !== mobileDetail || (section !== null && previous.section !== section)) {
+      document.documentElement.scrollTop = 0
+    }
+  }, [active, mobileDetail, section])
+
   const [account, setAccount] = useState<Account | null>(null)
   const [loadError, setLoadError] = useState<{ error: unknown } | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -242,17 +253,10 @@ function ProfileShell() {
     </div>
   )
 
-  return (
-    <main id="main" tabIndex={-1} className="mx-auto w-full max-w-4xl px-4 pb-10 pt-6 outline-none sm:px-6">
-      <header className="mb-6">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-line pb-4">
-          <Wordmark size="md" />
-          <div className="ml-auto flex items-center gap-2">
-            <InboxButton defaultTab="personal" />
-            <AccountMenu account={account} />
-          </div>
-        </div>
-        <div className="mt-5 flex items-center gap-3">
+  // The page title with the way back to the site the person came from: in the left column on a desktop (so nothing
+  // slides under it while the right column scrolls), above the content on a phone.
+  const heading = (
+        <div className="flex items-center gap-3">
           {back && backKey ? (
             <Tooltip content={t(backKey)} align="start">
               <a href={back.href} aria-label={t(backKey)} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></a>
@@ -264,13 +268,31 @@ function ProfileShell() {
           )}
           <h1 className="text-2xl font-semibold">{t("profile.heading")}</h1>
         </div>
-      </header>
+  )
+
+  return (
+    <>
+    {/* The bar of an event site: the whole window, opaque, stays at the top; its content is as wide as the page. */}
+    <header data-topbar className="sticky top-0 z-[var(--z-topbar)] shrink-0 border-b border-line bg-surface">
+      <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between gap-3 px-4 sm:px-6 md:h-15">
+        <Wordmark size="bar" />
+        <div className="flex items-center gap-3">
+          <InboxButton defaultTab="personal" />
+          <AccountMenu account={account} />
+        </div>
+      </div>
+    </header>
+    {/* overflow-visible: the base style makes main a scroll box, which would stop the left column from sticking */}
+    <main id="main" tabIndex={-1} className="mx-auto w-full max-w-4xl overflow-visible px-4 pb-10 pt-6 outline-none sm:px-6">
+      {!isDesktop && <div className="mb-6">{heading}</div>}
 
       {/* One render of the active section (no hidden twin): desktop is a vertical tablist beside the panel,
           mobile is master-detail (the list of sections, then one section with a back button). */}
       {isDesktop ? (
-        <div className="flex gap-6">
-          <div className="w-56 shrink-0 space-y-4">
+        <div className="flex items-start gap-6">
+          {/* stays under the bar while the right column scrolls; a very low window keeps only the bar */}
+          <div data-side className="w-56 shrink-0 space-y-4 [@media(min-height:500px)]:sticky [@media(min-height:500px)]:top-[85px]">
+          {heading}
           {identity}
           <div role="tablist" aria-orientation="vertical" aria-label={t("profile.tabs")} className="flex flex-col gap-1">
             {TABS.map((item, index) => (
@@ -359,6 +381,7 @@ function ProfileShell() {
         </div>
       )}
     </main>
+    </>
   )
 }
 

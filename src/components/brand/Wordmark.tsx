@@ -14,16 +14,18 @@ export function Wordmark({
 }: {
   className?: string
   withMark?: boolean
-  size?: "sm" | "md" | "lg"
+  /** "bar" is the lockup of the top bar, sized as on the landing: a 36 px crest, 16 px name, 12 px gap. */
+  size?: "sm" | "md" | "lg" | "bar"
   /** Link target; by default the main site if one is set, else `/`. Pass `null` for no link. */
   href?: string | null
 }) {
+  const bar = size === "bar"
   const text =
-    size === "lg" ? "text-2xl" : size === "sm" ? "text-base" : "text-lg"
+    size === "lg" ? "text-2xl" : size === "sm" ? "text-base" : bar ? "text-base leading-tight" : "text-lg"
   const mark = size === "lg" ? 40 : size === "sm" ? 24 : 30
   const lockup = (
-    <span className={`inline-flex items-center gap-2 font-semibold tracking-tight ${text} ${className ?? ""}`}>
-      {withMark && <Logo size={mark} href={null} alt="" />}
+    <span className={`inline-flex items-center ${bar ? "gap-3 font-[650] tracking-[-0.015em]" : "gap-2 font-semibold tracking-tight"} ${text} ${className ?? ""}`}>
+      {withMark && <Logo size={bar ? 36 : mark} className={bar ? "h-9 w-9" : undefined} href={null} alt="" />}
       <span className="whitespace-nowrap text-ink">
         {BRAND_HEAD}<span className="text-ice">ICE</span>{BRAND_TAIL}
       </span>

@@ -53,6 +53,25 @@ describe("ProfileScreen on a phone", () => {
     expect(identity()).toBeNull()
   })
 
+  it("keeps the bar at the top and opens a page from its top", async () => {
+    nav.params = new URLSearchParams("tab=security")
+    await render()
+    expect(host.querySelector("[data-topbar]")!.className).toContain("sticky top-0")
+    expect(host.querySelector("main")!.className).toContain("overflow-visible")
+    document.documentElement.scrollTop = 300
+    nav.params = new URLSearchParams("tab=security&section=sessions")
+    await render()
+    expect(document.documentElement.scrollTop).toBe(0)
+  })
+
+  it("on a desktop puts the title into the left column, which sticks unless the window is very low", async () => {
+    window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    await render()
+    const side = host.querySelector("[data-side]")!
+    expect(side.querySelector("h1")).not.toBeNull()
+    expect(side.className).toContain("[@media(min-height:500px)]:sticky")
+  })
+
   it("shows the photo, name and address, and no role for anybody", async () => {
     get.mockImplementation(async (path: string) => (path === "/api/auth/account" ? { ...account, Role: "super_admin" } : []))
     await render()
