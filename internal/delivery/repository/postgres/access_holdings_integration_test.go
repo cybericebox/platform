@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofrs/uuid"
+
 	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/testhelpers"
@@ -121,5 +123,30 @@ func TestAccessHoldings_BlockedAndDeletedAccountsGetNothing(t *testing.T) {
 	}
 	if n := agScalar(t, db, `SELECT count(DISTINCT user_id) FROM access_granted WHERE event_id = $1`, event); n != 4 {
 		t.Errorf("records name %d holders at the event, want the four", n)
+	}
+}
+
+// The organizer lists name accounts in use only; the journal keeps the name of a blocked person.
+func TestAccessHoldings_OrganizerListsAndJournalNames(t *testing.T) {
+	ctx := context.Background()
+	db := testhelpers.SetupTestDB(t)
+	event := mustSeedEventForParticipants(t, db, "access-holdings-lists").ID
+	kept := mustSeedUser(t, db, "holdings-kept@test.test")
+	blocked := mustSeedUser(t, db, "holdings-gone@test.test")
+	agExec(t, db, `UPDATE users SET status = 'active', first_name = 'Olha'`)
+	for _, user := range []uuid.UUID{kept, blocked} {
+		agExec(t, db, `INSERT INTO event_access_grants (event_id, subject_id, role_key) VALUES ($1, $2, 'event_manager')`, event, user)
+	}
+	agExec(t, db, `UPDATE users SET status = 'blocked' WHERE id = $1`, blocked)
+
+	organizers, err := db.Queries.ListEventOrganizers(ctx)
+	if err != nil || len(organizers) != 1 || organizers[0].ID != kept {
+		t.Errorf("organizers = %v, %v; want only the account in use", organizers, err)
+	}
+	labels, err := db.Queries.ListEventJournalLabels(ctx, postgres.ListEventJournalLabelsParams{
+		EventID: event, WithPeople: true, PersonIds: []uuid.UUID{blocked},
+	})
+	if err != nil || len(labels) != 1 || labels[0].ID != blocked {
+		t.Errorf("journal labels = %v, %v; want the blocked person by name", labels, err)
 	}
 }

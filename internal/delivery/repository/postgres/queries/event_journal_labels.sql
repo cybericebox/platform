@@ -3,6 +3,8 @@
 -- (with_people) and only if they are in this event.
 
 -- name: ListEventJournalLabels :many
+-- People are named from access_granted, not access_holdings, on purpose: the journal keeps the name of a person who
+-- was blocked after they acted.
 SELECT 'team'::text AS kind, t.id::uuid AS id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS label
 FROM event_teams t
 WHERE t.event_id = sqlc.arg(event_id) AND t.id = ANY (sqlc.arg(team_ids)::uuid[])

@@ -1444,6 +1444,8 @@ type Querier interface {
 	// Labels for the ids a page of the event journal shows. The journal keeps ids only; the labels are read when a page is read, in one
 	// statement for every kind. A deleted object has no row and so no label. People are named only when the caller may see them
 	// (with_people) and only if they are in this event.
+	// People are named from access_granted, not access_holdings, on purpose: the journal keeps the name of a person who
+	// was blocked after they acted.
 	ListEventJournalLabels(ctx context.Context, arg ListEventJournalLabelsParams) ([]ListEventJournalLabelsRow, error)
 	// The people who may hold a key at one event: every user with a grant at the event or at the platform, their own and through a group
 	// (an archived group grants nothing). Which of them hold the key is decided by the authz evaluator, not here.
