@@ -24,16 +24,16 @@ import { useOneShotParam } from "@/lib/useOneShotParam"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { useGuestOnly } from "@/lib/useGuestOnly"
 import { AuthDivider, AuthHeading, AuthPane, AuthSwitch, GoogleIcon } from "./parts"
-import { t } from "@/i18n/t"
 import { apiPost } from "@/api/client"
 import { ResendMail, CaptchaError } from "./ResendMail"
 import { googleHint, googleStartUrl } from "@/lib/googleStart"
+import { useT, useTextState } from "@/i18n/useT"
 
 // ---------------------------------------------------------------------------
 // Zod schema — mirrors the daemon's JSON body (Email only for registration)
 // ---------------------------------------------------------------------------
 const RegisterSchema = z.object({
-  Email: z.string().email({ message: t("validation.invalidEmail") }),
+  Email: z.string().email({ message: "validation.invalidEmail" }),
 })
 
 type RegisterValues = z.infer<typeof RegisterSchema>
@@ -55,6 +55,7 @@ function withEmail(template: string, email: string) {
 // is redirected when `/me` answers.
 // ---------------------------------------------------------------------------
 export function SignUpScreen() {
+  const t = useT()
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? ""
   const [googleError, clearGoogleError] = useOneShotParam("google_error", params)
@@ -62,7 +63,7 @@ export function SignUpScreen() {
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useTextState()
 
   const form = useForm<RegisterValues>({
     resolver: zodResolver(RegisterSchema),
@@ -79,7 +80,7 @@ export function SignUpScreen() {
       try {
         await sendSignUpMail(data.Email)
       } catch (err) {
-        if (err instanceof CaptchaError) { setFormError(err.message); return }
+        if (err instanceof CaptchaError) { setFormError(() => t(err.message)); return }
         throw err
       }
       // Show "check your email" confirmation — no redirect.
@@ -100,7 +101,7 @@ export function SignUpScreen() {
     try {
       recaptchaToken = await executeCaptcha("signUp")
     } catch {
-      throw new CaptchaError(t("error.captcha"))
+      throw new CaptchaError("error.captcha")
     }
     const body: Record<string, string> = { Email: email }
     if (recaptchaToken) body.RecaptchaToken = recaptchaToken
@@ -182,7 +183,6 @@ export function SignUpScreen() {
           </Button>
 
           <AuthDivider label={t("register.orWithEmail")} />
-
 
           <Form {...form}>
             <form

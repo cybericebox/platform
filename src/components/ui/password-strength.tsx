@@ -1,9 +1,11 @@
+"use client"
+
 import * as React from "react"
 
 import { t } from "@/i18n/t"
 import { unmetRules, type PasswordPolicy, type PasswordRule } from "@/lib/passwordPolicy"
 import { cn } from "@/utils/cn"
-
+import { useT } from "@/i18n/useT"
 
 type Tone = "danger" | "warn" | "ok"
 
@@ -62,6 +64,7 @@ export function PasswordStrength({
   /** id of the status line, so the field can point `aria-describedby` at it */
   id?: string
 }) {
+  const t = useT()
   if (!value) return null
 
   const unmet = unmetRules(value, policy)

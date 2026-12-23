@@ -22,7 +22,7 @@ import { Tooltip } from "@/components/ui/tooltip"
 import { ErrorScreen } from "@/components/ErrorPage"
 import { isBackendUnreachable, onServiceRestored, reportServiceUnavailable } from "@/lib/serviceStatus"
 import { PageLoader } from "@/components/ui/spinner"
-import { t, locale } from "@/i18n/t"
+import { getLocale } from "@/i18n/t"
 import type { Account } from "@/components/profile/types"
 import { ProfileTab } from "@/components/profile/ProfileTab"
 import { LoginSecurityTab } from "@/components/profile/LoginSecurityTab"
@@ -33,6 +33,7 @@ import { AccountMenu } from "@/components/profile/AccountMenu"
 import { useMediaQuery } from "@/lib/useMediaQuery"
 import { focusTab, nextTabIndex } from "@/lib/tablist"
 import { clearAccountDrafts } from "@/lib/drafts"
+import { useT } from "@/i18n/useT"
 
 const BACK_ARROW_CLASS = "ib-tap inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-dim hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-action"
 
@@ -58,13 +59,14 @@ function memberSince(createdAt: string): { day: string; year: number } | null {
   const d = new Date(createdAt)
   if (Number.isNaN(d.getTime())) return null
   // A day with the month puts the month into the genitive in Ukrainian.
-  return { day: d.toLocaleDateString(locale, { day: "numeric", month: "long" }), year: d.getFullYear() }
+  return { day: d.toLocaleDateString(getLocale(), { day: "numeric", month: "long" }), year: d.getFullYear() }
 }
 
 const tabId = (key: TabKey) => `profile-tab-${key}`
 const panelId = (key: TabKey) => `profile-panel-${key}`
 
 function ProfileShell() {
+  const t = useT()
   const searchParams = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()

@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button"
 import { FormError } from "@/components/ui/form-error"
 import { ApiError } from "@/api/client"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
+
 import { toast } from "@/components/ui/toast"
+import { useT, useTextState } from "@/i18n/useT"
 
 /** One mail per address per this many seconds (the backend enforces it too; this is only the first countdown). */
 export const RESEND_COOLDOWN_SECONDS = 60
@@ -35,9 +36,9 @@ export function retryAfterSeconds(err: unknown): number | undefined {
 export function ResendMail({
   resend,
   onChangeAddress,
-  resendLabel = t("mail.resend"),
-  resendInLabel = (seconds: number) => t("mail.resendIn", { seconds }),
-  changeAddressLabel = t("mail.changeAddress"),
+  resendLabel,
+  resendInLabel,
+  changeAddressLabel,
   initialSeconds = RESEND_COOLDOWN_SECONDS,
 }: {
   resend: () => Promise<number | void>
@@ -47,10 +48,11 @@ export function ResendMail({
   resendInLabel?: (seconds: number) => string
   initialSeconds?: number
 }) {
+  const t = useT()
   const [until, setUntil] = useState(() => Date.now() + initialSeconds * 1000)
   const [left, setLeft] = useState(initialSeconds)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useTextState()
   const sendingRef = useRef(false)
 
   useEffect(() => {
@@ -68,16 +70,16 @@ export function ResendMail({
     try {
       const next = await resend()
       setUntil(Date.now() + (typeof next === "number" && next > 0 ? next : RESEND_COOLDOWN_SECONDS) * 1000)
-      toast.success(t("mail.resent"))
+      toast.success(() => t("mail.resent"))
     } catch (err) {
       const wait = retryAfterSeconds(err)
       if (wait) setUntil(Date.now() + wait * 1000)
-      setError(err instanceof CaptchaError ? err.message : localizedError(err))
+      setError(() => err instanceof CaptchaError ? t(err.message) : localizedError(err))
     } finally {
       sendingRef.current = false
       setBusy(false)
     }
-  }, [resend])
+  }, [resend, setError, t])
 
   const waiting = left > 0
   return (
@@ -92,11 +94,11 @@ export function ResendMail({
           busyLabel={t("common.busy.sending")}
           onClick={() => void send()}
         >
-          {waiting ? resendInLabel(left) : resendLabel}
+          {waiting ? (resendInLabel ? resendInLabel(left) : t("mail.resendIn", { seconds: left })) : (resendLabel ?? t("mail.resend"))}
         </Button>
         {onChangeAddress && (
           <Button type="button" variant="ghost" disabled={busy} onClick={onChangeAddress}>
-            {changeAddressLabel}
+            {changeAddressLabel ?? t("mail.changeAddress")}
           </Button>
         )}
       </div>

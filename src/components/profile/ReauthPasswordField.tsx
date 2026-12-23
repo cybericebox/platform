@@ -2,7 +2,8 @@
 
 import { Label } from "@/components/ui/label"
 import { PasswordInput } from "@/components/ui/password-input"
-import { t } from "@/i18n/t"
+
+import { useT } from "@/i18n/useT"
 
 // Current-password field of a confirmation dialog (delete account, unlink Google).
 export function ReauthPasswordField({
@@ -20,6 +21,7 @@ export function ReauthPasswordField({
   disabled?: boolean
   error?: string | null
 }) {
+  const t = useT()
   return (
     <div className="space-y-2">
       <p className="text-sm text-dim">{hint}</p>

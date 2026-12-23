@@ -4,10 +4,11 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore }
 
 import { CREST_SRC } from "@/components/brand/Logo"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
+
 import { apiOrigin } from "@/lib/origins"
 import { getServiceStatus, probeService, reportServiceAvailable, startOutageGrace, subscribeServiceStatus } from "@/lib/serviceStatus"
 import "@/components/ui/service-down.css"
+import { useT } from "@/i18n/useT"
 
 // A failed call is confirmed by one probe 15 s after the failure (see startOutageGrace), so
 // a short backend restart never flashes the overlay.
@@ -41,6 +42,7 @@ function useBehind(overlay: React.RefObject<HTMLElement | null>) {
 }
 
 function ServiceDown({ onCheck }: { onCheck: () => Promise<void> }) {
+  const t = useT()
   const overlayRef = useRef<HTMLDivElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)

@@ -32,7 +32,7 @@ import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
+
 import { redirectToSignInAgain } from "@/lib/auth"
 import { inlineLinkClass } from "@/components/auth/parts"
 import { passkeysSupported } from "@/lib/passkey"
@@ -41,6 +41,7 @@ import { RecoveryCodesDialog } from "./RecoveryCodesDialog"
 import { ConfirmFields, confirmErrorPlace, useConfirmForm, type ConfirmForm } from "./StepUpFields"
 import type { Account } from "./types"
 import { SecurityPage, useRowInfo, useSecurity } from "./SecurityPage"
+import { useT, useTextState } from "@/i18n/useT"
 
 const STEP_UP_WINDOW_MS = 5 * 60_000
 const RECOVERY_CODE_COUNT = 10
@@ -52,6 +53,7 @@ const RECOVERY_CODE_COUNT = 10
  * `refreshKey` changes when the passkeys change elsewhere: the status is read again in the background.
  */
 export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account; refreshKey?: number }) {
+  const t = useT()
   const [status, setStatus] = useState<SecondFactorStatus | null>(null)
   const [loadError, setLoadError] = useState<unknown>(null)
   // Bumped by every local change: a background read that started before it is stale and is dropped.
@@ -90,35 +92,35 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
 
   // A failed confirmation or action: a stale sign-in goes to sign-in and back, a missing step-up brings the fields
   // back, an error of the code or password stays beside its field, the rest on the dialog.
-  const fail = (err: unknown, confirmed: ConfirmMethod | null, form: ConfirmForm, setFormError: (m: string) => void) => {
+  const fail = (err: unknown, confirmed: ConfirmMethod | null, form: ConfirmForm, setFormError: (make: () => string) => void) => {
     if (err instanceof ApiError && err.code === REAUTH_REQUIRED) {
       redirectToSignInAgain(err.signInUrl, window.location.href)
       return
     }
     if (err instanceof ApiError && err.code === STEP_UP_REQUIRED) {
       clearStepUp()
-      setFormError(localizedError(err))
+      setFormError(() => localizedError(err))
       return
     }
-    const place = confirmed ? confirmErrorPlace(err, confirmed) : { form: localizedError(err) }
+    const place = confirmed ? confirmErrorPlace(err, confirmed) : { form: () => localizedError(err) }
     if (place.field) form.setFieldError(place.field)
-    else setFormError(place.form ?? localizedError(err))
+    else setFormError(place.form ?? (() => localizedError(err)))
   }
 
   // -- set up: confirm, then the QR code and the first code ---------------------------------------------------------
   const [startOpen, setStartOpen] = useState(false)
   const [startBusy, setStartBusy] = useState(false)
-  const [startError, setStartError] = useState("")
+  const [startError, setStartError] = useTextState()
   const startMethods: ConfirmMethod[] = status?.HasSecondFactor ? (fresh ? [] : methods) : ["password"]
   const startForm = useConfirmForm(startMethods, account.HasPassword)
   const startReady = status?.HasSecondFactor ? fresh || (startMethods.length > 0 && startForm.ready) : startForm.ready
 
-  const openStart = () => { startForm.reset(); setStartError(""); setStartOpen(true) }
+  const openStart = () => { startForm.reset(); setStartError(null); setStartOpen(true) }
   // Closing or finishing a dialog forgets what was typed (the password, a code).
-  const closeStart = () => { setStartOpen(false); startForm.reset(); setStartError("") }
+  const closeStart = () => { setStartOpen(false); startForm.reset(); setStartError(null) }
   const start = async () => {
     setStartBusy(true)
-    setStartError("")
+    setStartError(null)
     startForm.setFieldError(null)
     let confirmed: ConfirmMethod | null = null
     try {
@@ -139,7 +141,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
       closeStart()
       setScanCode("")
       setScanCodeError(null)
-      setScanError("")
+      setScanError(null)
       setEnrolment(enrolment)
     } catch (err) {
       fail(err, confirmed, startForm, setStartError)
@@ -150,18 +152,18 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
 
   const [enrolment, setEnrolment] = useState<TotpEnrolment | null>(null)
   const [scanCode, setScanCode] = useState("")
-  const [scanCodeError, setScanCodeError] = useState<string | null>(null)
-  const [scanError, setScanError] = useState("")
+  const [scanCodeError, setScanCodeError] = useTextState()
+  const [scanError, setScanError] = useTextState()
   const [scanBusy, setScanBusy] = useState(false)
   const codeRef = useRef<HTMLInputElement>(null)
   const [shownCodes, setShownCodes] = useState<string[] | null>(null)
   // The secret and the typed code go with the dialog.
-  const closeScan = () => { setEnrolment(null); setScanCode(""); setScanCodeError(null); setScanError("") }
+  const closeScan = () => { setEnrolment(null); setScanCode(""); setScanCodeError(null); setScanError(null) }
 
   const finish = async () => {
-    if (scanCode.length !== TOTP_DIGITS) { setScanCodeError(t("validation.totpCode")); return }
+    if (scanCode.length !== TOTP_DIGITS) { setScanCodeError(() => t("validation.totpCode")); return }
     setScanBusy(true)
-    setScanError("")
+    setScanError(null)
     setScanCodeError(null)
     try {
       const { RecoveryCodes: codes, Pending } = await finishTotpFactor(scanCode)
@@ -182,13 +184,13 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
         StepUpExpiresAt: null,
       }))
       closeScan()
-      toast.success(t("totp.added"))
+      toast.success(() => t("totp.added"))
       if (codes.length > 0) setShownCodes(codes)
     } catch (err) {
       const fieldError = fieldErrorMessage(err, [TOTP_INVALID_CODE, TOTP_CODE_USED])
       if (fieldError) setScanCodeError(fieldError)
-      else if (err instanceof ApiError && err.code === STEP_UP_REQUIRED) { clearStepUp(); setScanError(localizedError(err)) }
-      else setScanError(localizedError(err))
+      else if (err instanceof ApiError && err.code === STEP_UP_REQUIRED) { clearStepUp(); setScanError(() => localizedError(err)) }
+      else setScanError(() => localizedError(err))
     } finally {
       setScanBusy(false)
     }
@@ -198,22 +200,22 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
     if (!enrolment) return
     try {
       await navigator.clipboard.writeText(enrolment.Secret)
-      toast.success(t("totp.secretCopied"))
+      toast.success(() => t("totp.secretCopied"))
     } catch {
-      toast.error(localizedError(null))
+      toast.error(() => localizedError(null))
     }
   }
 
   // -- remove -------------------------------------------------------------------------------------------------------
   const [removeOpen, setRemoveOpen] = useState(false)
   const [removeBusy, setRemoveBusy] = useState(false)
-  const [removeError, setRemoveError] = useState("")
+  const [removeError, setRemoveError] = useTextState()
   const removeForm = useConfirmForm(methods, account.HasPassword)
-  const openRemove = () => { removeForm.reset(); setRemoveError(""); setRemoveOpen(true) }
-  const closeRemove = () => { setRemoveOpen(false); removeForm.reset(); setRemoveError("") }
+  const openRemove = () => { removeForm.reset(); setRemoveError(null); setRemoveOpen(true) }
+  const closeRemove = () => { setRemoveOpen(false); removeForm.reset(); setRemoveError(null) }
   const remove = async () => {
     setRemoveBusy(true)
-    setRemoveError("")
+    setRemoveError(null)
     removeForm.setFieldError(null)
     let confirmed: ConfirmMethod | null = null
     try {
@@ -235,7 +237,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
         StepUpExpiresAt: null,
       }))
       closeRemove()
-      toast.success(t("totp.removed"))
+      toast.success(() => t("totp.removed"))
     } catch (err) {
       fail(err, confirmed, removeForm, setRemoveError)
     } finally {
@@ -246,13 +248,13 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   // -- new recovery codes -------------------------------------------------------------------------------------------
   const [regenOpen, setRegenOpen] = useState(false)
   const [regenBusy, setRegenBusy] = useState(false)
-  const [regenError, setRegenError] = useState("")
+  const [regenError, setRegenError] = useTextState()
   const regenForm = useConfirmForm(methods, account.HasPassword)
-  const openRegen = () => { regenForm.reset(); setRegenError(""); setRegenOpen(true) }
-  const closeRegen = () => { setRegenOpen(false); regenForm.reset(); setRegenError("") }
+  const openRegen = () => { regenForm.reset(); setRegenError(null); setRegenOpen(true) }
+  const closeRegen = () => { setRegenOpen(false); regenForm.reset(); setRegenError(null) }
   const regenerate = async () => {
     setRegenBusy(true)
-    setRegenError("")
+    setRegenError(null)
     regenForm.setFieldError(null)
     let confirmed: ConfirmMethod | null = null
     try {

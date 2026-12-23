@@ -21,18 +21,19 @@ import { isPasskeyDismissed } from "@/lib/passkey"
 import { cleanTotpCode, TOTP_DIGITS } from "@/lib/stepUp"
 import { ReauthPasswordField } from "./ReauthPasswordField"
 import { authLinkClass } from "@/components/auth/parts"
+import { useT, useTextState } from "@/i18n/useT"
 
 // Codes that belong to the code or password field; everything else stays on the form.
 const CODE_FIELD_ERRORS = [STEP_UP_FAILED, TOTP_CODE_USED, TOTP_INVALID_CODE]
 
 /** Where a failed confirmation is shown: beside its field, or on the form (dialog). */
-export function confirmErrorPlace(err: unknown, method: ConfirmMethod): { field?: string; form?: string } {
-  if (isPasskeyDismissed(err)) return { form: t("stepUp.passkeyCancelled") }
+export function confirmErrorPlace(err: unknown, method: ConfirmMethod): { field?: () => string; form?: () => string } {
+  if (isPasskeyDismissed(err)) return { form: () => t("stepUp.passkeyCancelled") }
   if (err instanceof ApiError && err.status < 500 && err.code != null) {
-    if (method === "totp" && CODE_FIELD_ERRORS.includes(err.code)) return { field: localizedError(err) }
-    if (method === "password" && err.code === WRONG_PASSWORD) return { field: localizedError(err) }
+    if (method === "totp" && CODE_FIELD_ERRORS.includes(err.code)) return { field: () => localizedError(err) }
+    if (method === "password" && err.code === WRONG_PASSWORD) return { field: () => localizedError(err) }
   }
-  return { form: localizedError(err) }
+  return { form: () => localizedError(err) }
 }
 
 /**
@@ -44,7 +45,7 @@ export function useConfirmForm(methods: readonly ConfirmMethod[], hasPassword: b
   const method: ConfirmMethod | null = chosen && methods.includes(chosen) ? chosen : methods[0] ?? null
   const [code, setCode] = useState("")
   const [password, setPassword] = useState("")
-  const [fieldError, setFieldError] = useState<string | null>(null)
+  const [fieldError, setFieldError] = useTextState()
 
   const ready = method === "passkey"
     || (method === "totp" && code.length === TOTP_DIGITS)
@@ -87,6 +88,7 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, 
   hasPassword: boolean
   disabled?: boolean
 }) {
+  const t = useT()
   // The recovery code is taken on the second step of a new sign-in (password or Google); reauth=1 keeps the signed-in
   // person on the sign-in form. A plain <a>, not next/link: on a client-side transition the sign-in page still sees
   // this page's query, misses reauth=1 and sends the person straight back.

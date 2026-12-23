@@ -14,7 +14,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { fieldErrorMessage } from "@/components/ui/form-error"
 import { toast } from "@/components/ui/toast"
 import { apiDelete } from "@/api/client"
-import { t } from "@/i18n/t"
+
 import { COOKIE_POLICY_HREF } from "@/components/CookieSettingsLink"
 import { LegalLinks } from "@/components/PageFooter"
 import { inlineLinkClass } from "@/components/auth/parts"
@@ -23,8 +23,10 @@ import type { Account } from "./types"
 import { extractError } from "./ProfileTab"
 import { ReauthPasswordField } from "./ReauthPasswordField"
 import { DataExportCard } from "./DataExportCard"
+import { useT, useTextState } from "@/i18n/useT"
 
 function CookiesAndLegalCard() {
+  const t = useT()
   return (
     <Card>
       <CardHeader>
@@ -42,15 +44,16 @@ function CookiesAndLegalCard() {
 }
 
 export function PrivacyTab({ account }: { account: Account }) {
+  const t = useT()
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState("")
-  const [deletePasswordError, setDeletePasswordError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useTextState()
+  const [deletePasswordError, setDeletePasswordError] = useTextState()
   const [deletePassword, setDeletePassword] = useState("")
 
   const onDelete = async () => {
     setIsDeleting(true)
-    setDeleteError("")
+    setDeleteError(null)
     setDeletePasswordError(null)
     try {
       await apiDelete(
@@ -59,13 +62,13 @@ export function PrivacyTab({ account }: { account: Account }) {
         undefined,
         account.HasPassword ? { CurrentPassword: deletePassword } : undefined
       )
-      toast.success(t("profile.account.deleted"))
+      toast.success(() => t("profile.account.deleted"))
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Reload after account deletion to discard authenticated client state.
       window.location.href = appPath("/sign-in/")
     } catch (err) {
       const passwordError = account.HasPassword ? fieldErrorMessage(err, [20410]) : null
       if (passwordError) setDeletePasswordError(passwordError)
-      else setDeleteError(extractError(err))
+      else setDeleteError(() => extractError(err))
       setIsDeleting(false)
     }
   }
@@ -85,7 +88,7 @@ export function PrivacyTab({ account }: { account: Account }) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button variant="destructive" onClick={() => { setDeleteError(""); setDeletePasswordError(null); setDeletePassword(""); setDeleteOpen(true) }}>
+          <Button variant="destructive" onClick={() => { setDeleteError(null); setDeletePasswordError(null); setDeletePassword(""); setDeleteOpen(true) }}>
             {t("profile.account.deleteButton")}
           </Button>
         </CardContent>

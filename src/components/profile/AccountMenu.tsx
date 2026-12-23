@@ -9,9 +9,10 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuRadioGroup, DropdownMenuRadioItem,
 } from "@/components/ui/dropdown-menu"
 import { apiGet, mediaUrl } from "@/api/client"
-import { t } from "@/i18n/t"
-import { appPath, LANG, switchLanguage, type Lang } from "@/lib/language"
-import { LANGUAGE_OPTIONS } from "@/components/LanguageSwitch"
+
+import { appPath, type Lang } from "@/lib/language"
+import { switchLanguage } from "@/i18n/switchLanguage"
+import { LANGUAGE_OPTIONS, preloadLanguage } from "@/components/LanguageSwitch"
 import { signOutNow } from "@/lib/signOut"
 import { toast } from "@/components/ui/toast"
 import { ACCOUNT_MENU_ICON_PROPS, ACCOUNT_MENU_ICONS, ACCOUNT_MENU_LABELS, accountMenu, catalogAllowed } from "@/lib/accountMenu"
@@ -22,6 +23,7 @@ import { openConsentSettings } from "@/lib/consent"
 import { FeedbackLink } from "@/components/FeedbackLink"
 import { THEME_OPTIONS, useThemeChoice } from "@/components/ThemeToggle"
 import { COOKIE_POLICY_HREF } from "@/components/CookieSettingsLink"
+import { useLang, useT } from "@/i18n/useT"
 
 const ICON_CLASS = "shrink-0 text-dim group-focus:text-accent-foreground"
 
@@ -81,11 +83,13 @@ function ExpandableChoice({ icon: Icon, label, current, value, options, onValueC
 
 // Unified account menu (lib/accountMenu): same entries, labels and icons in every app.
 export function AccountMenu({ account }: { account: Account }) {
+  const t = useT()
+  const lang = useLang()
   const [themeChoice, selectTheme] = useThemeChoice()
   // the one open list of choices: theme or language
   const [expanded, setExpanded] = useState<"theme" | "language" | null>(null)
   const currentTheme = THEME_OPTIONS.find((option) => option.value === themeChoice)!
-  const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.value === LANG)!
+  const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.value === lang)!
   const adminTier = Boolean(account.Role) && account.Role !== "user"
   // Event staff open the catalog too (GET /exercises/access, the catalog's own rule).
   const [staff, setStaff] = useState(false)
@@ -105,7 +109,7 @@ export function AccountMenu({ account }: { account: Account }) {
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- A full load discards the authenticated client state.
       window.location.assign(appPath("/sign-in/?signed_out=1"))
     } catch {
-      toast.error(t("signOut.failed"))
+      toast.error(() => t("signOut.failed"))
     }
   }
 
@@ -156,11 +160,11 @@ export function AccountMenu({ account }: { account: Account }) {
         <ExpandableChoice
           icon={Languages}
           label={t("lang.label")}
-          current={<span lang={LANG}>{t(currentLanguage.label)}</span>}
-          value={LANG}
-          onValueChange={(value) => { if (value !== LANG) switchLanguage(value as Lang) }}
+          current={<span lang={lang}>{t(currentLanguage.label)}</span>}
+          value={lang}
+          onValueChange={(value) => { if (value !== lang) void switchLanguage(value as Lang) }}
           open={expanded === "language"}
-          onOpenChange={(open) => setExpanded(open ? "language" : null)}
+          onOpenChange={(open) => { if (open) preloadLanguage(lang === "uk" ? "en" : "uk"); setExpanded(open ? "language" : null) }}
           options={LANGUAGE_OPTIONS.map(({ value, label }) => ({ value, content: <span lang={value}>{t(label)}</span> }))}
         />
         {entries.filter((entry) => entry.kind !== "link").map((entry, i) => {

@@ -26,7 +26,6 @@ import { useOneShotParam } from "@/lib/useOneShotParam"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { useGuestOnly } from "@/lib/useGuestOnly"
 import { AuthDivider, AuthHeading, AuthPane, AuthSwitch, GoogleIcon, authLinkClass, inlineLinkClass } from "./parts"
-import { t } from "@/i18n/t"
 import { safeReturnTo } from "@/lib/auth"
 import { apiDelete, apiGet, apiPost } from "@/api/client"
 import { googleHint, googleStartUrl } from "@/lib/googleStart"
@@ -35,13 +34,14 @@ import { afterSignInUrl, secondStepUrl, type FirstStepResult } from "@/api/secon
 import { conditionalPasskeysAvailable, isPasskeyDismissed, passkeysSupported } from "@/lib/passkey"
 import { localizedError } from "@/i18n/apiError"
 import { KeyRound } from "lucide-react"
+import { useT, useTextState } from "@/i18n/useT"
 
 // ---------------------------------------------------------------------------
 // Zod schema — mirrors the daemon's JSON body (Email, Password)
 // ---------------------------------------------------------------------------
 const SignInSchema = z.object({
-  Email: z.string().email({ message: t("validation.invalidEmail") }),
-  Password: z.string().min(1, { message: t("validation.required") }),
+  Email: z.string().email({ message: "validation.invalidEmail" }),
+  Password: z.string().min(1, { message: "validation.required" }),
 })
 
 type SignInValues = z.infer<typeof SignInSchema>
@@ -51,6 +51,7 @@ type SignInValues = z.infer<typeof SignInSchema>
 // URL on the client, and a signed-in visitor is redirected when `/me` answers.
 // ---------------------------------------------------------------------------
 export function SignInScreen() {
+  const t = useT()
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? ""
   // reauth=1: a signed-in person signs in again (a lost second factor), so the form stays.
@@ -58,7 +59,7 @@ export function SignInScreen() {
 
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useTextState()
 
   const [googleError, clearGoogleError] = useOneShotParam("google_error", params)
   // The sign-out menu item lands here with ?signed_out=1: a short notice, gone on the first edit of the form.
@@ -86,7 +87,7 @@ export function SignInScreen() {
       try {
         await finishPasskey(await signInWithPasskey({ returnTo: returnTo || undefined, conditional: true, signal: controller.signal, onAssertion: () => { used = true } }))
       } catch (err) {
-        if (used && !controller.signal.aborted) setFormError(localizedError(err))
+        if (used && !controller.signal.aborted) setFormError(() => localizedError(err))
       }
     })
     return () => controller.abort()
@@ -102,7 +103,7 @@ export function SignInScreen() {
     try {
       await finishPasskey(await signInWithPasskey({ returnTo: returnTo || undefined }))
     } catch (err) {
-      if (!isPasskeyDismissed(err)) setFormError(localizedError(err))
+      if (!isPasskeyDismissed(err)) setFormError(() => localizedError(err))
       setPasskeyBusy(false)
     }
   }
@@ -159,7 +160,7 @@ export function SignInScreen() {
       try {
         recaptchaToken = await executeCaptcha("signIn")
       } catch {
-        setFormError(t("error.captcha"))
+        setFormError(() => t("error.captcha"))
         setIsSubmitting(false)
         return
       }
@@ -246,7 +247,6 @@ export function SignInScreen() {
           )}
 
           <AuthDivider label={t("signIn.orWithEmail")} />
-
 
           {signedOut && (
             <Alert>

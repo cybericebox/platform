@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
+
 import {
   ACCEPT_ALL,
   NECESSARY_ONLY,
@@ -15,6 +15,7 @@ import {
   type ConsentPrefs,
 } from "@/lib/consent"
 import "@/styles/consent.css"
+import { useT } from "@/i18n/useT"
 
 function subscribe(onChange: () => void) {
   window.addEventListener(CONSENT_CHANGE_EVENT, onChange)
@@ -29,6 +30,7 @@ const serverSnapshot = () => "ssr"
 
 // A message with a {link} placeholder, the policy link in its place (no tRich in this app).
 function WithPolicyLink({ k }: { k: string }) {
+  const t = useT()
   const [before, after = ""] = t(k).split("{link}")
   return (
     <>
@@ -50,6 +52,7 @@ function WithPolicyLink({ k }: { k: string }) {
 // Shown until a choice exists; "Cookie settings" opens the panel.
 // Esc never counts as consent: it steps back from the panel, or closes a panel opened from settings.
 export function ConsentBanner({ gaId }: { gaId?: string }) {
+  const t = useT()
   const stored = useSyncExternalStore(subscribe, snapshot, serverSnapshot)
   // null = follow the stored choice; "panel" = preferences open.
   const [layer, setLayer] = useState<"banner" | "panel" | null>(null)

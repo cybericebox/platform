@@ -20,9 +20,10 @@ import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
 import { apiPost } from "@/api/client"
-import { t } from "@/i18n/t"
+import { deferText } from "@/i18n/t"
 import type { Account } from "./types"
 import { SecurityPage, useRowInfo } from "./SecurityPage"
+import { useT, useTextState } from "@/i18n/useT"
 
 // NewPassword is checked against the live backend policy (read from the ref).
 function buildSchema(hasPassword: boolean, policyRef: React.RefObject<PasswordPolicy>) {
@@ -30,8 +31,8 @@ function buildSchema(hasPassword: boolean, policyRef: React.RefObject<PasswordPo
     .object({
       OldPassword: z.string().optional(),
       NewPassword: z.string().superRefine((value, ctx) => {
-        const msg = passwordError(value, policyRef.current)
-        if (msg) ctx.addIssue({ code: "custom", message: msg })
+        const policy = policyRef.current
+        if (passwordError(value, policy)) ctx.addIssue({ code: "custom", message: deferText(() => passwordError(value, policy) ?? "") })
       }),
       ConfirmPassword: z.string(),
     })
@@ -40,14 +41,14 @@ function buildSchema(hasPassword: boolean, policyRef: React.RefObject<PasswordPo
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["OldPassword"],
-          message: t("validation.required"),
+          message: "validation.required",
         })
       }
       if (val.NewPassword !== val.ConfirmPassword) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["ConfirmPassword"],
-          message: t("validation.passwordsNoMatch"),
+          message: "validation.passwordsNoMatch",
         })
       }
     })
@@ -60,8 +61,9 @@ type SecurityValues = {
 }
 
 export function PasswordCard({ account }: { account: Account }) {
+  const t = useT()
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useTextState()
   const submittingRef = useRef(false)
 
   const policy = usePasswordPolicy()
@@ -93,7 +95,7 @@ export function PasswordCard({ account }: { account: Account }) {
         body.OldPassword = data.OldPassword
       }
       await apiPost("/api/auth/password/change", body)
-      toast.success(t("profile.security.saved"))
+      toast.success(() => t("profile.security.saved"))
       const current = form.getValues()
       if (current.OldPassword === data.OldPassword && current.NewPassword === data.NewPassword && current.ConfirmPassword === data.ConfirmPassword) {
         form.reset({ OldPassword: "", NewPassword: "", ConfirmPassword: "" })

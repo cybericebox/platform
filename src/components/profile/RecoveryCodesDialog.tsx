@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
+
 import { recoveryCodesText } from "@/lib/stepUp"
+import { useT } from "@/i18n/useT"
 
 const FILE_NAME = "cybericebox-recovery-codes.txt"
 
@@ -17,6 +18,7 @@ const FILE_NAME = "cybericebox-recovery-codes.txt"
  * the person says the codes are saved, so a stray Esc or click outside cannot lose them.
  */
 export function RecoveryCodesDialog({ codes, email, onDone }: { codes: string[] | null; email: string; onDone: () => void }) {
+  const t = useT()
   const [saved, setSaved] = useState(false)
   const open = codes !== null && codes.length > 0
   const text = () => recoveryCodesText(codes ?? [], [t("recoveryCodes.fileTitle", { email }), t("recoveryCodes.fileNote")])
@@ -24,9 +26,9 @@ export function RecoveryCodesDialog({ codes, email, onDone }: { codes: string[] 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text())
-      toast.success(t("recoveryCodes.copied"))
+      toast.success(() => t("recoveryCodes.copied"))
     } catch {
-      toast.error(t("recoveryCodes.copyFailed"))
+      toast.error(() => t("recoveryCodes.copyFailed"))
     }
   }
   const download = () => {

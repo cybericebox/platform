@@ -3,12 +3,14 @@
 import * as React from "react"
 
 import { Input, type InputProps } from "@/components/ui/input"
-import { t } from "@/i18n/t"
+
 import { cn } from "@/utils/cn"
+import { useT } from "@/i18n/useT"
 
 // ds-v2 .ib-input-wrap--password: input + "Show" / "Hide" text button.
 const PasswordInput = React.forwardRef<HTMLInputElement, Omit<InputProps, "type">>(
   ({ className, ...props }, ref) => {
+    const t = useT()
     const [shown, setShown] = React.useState(false)
     return (
       <div className="relative w-full">

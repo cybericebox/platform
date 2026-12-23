@@ -5,6 +5,8 @@
 // reCAPTCHA mode is derived: Enterprise iff NEXT_PUBLIC_RECAPTCHA_PROJECT (Google Cloud project id) is non-empty.
 // Each env var is read as a plain `process.env.NEXT_PUBLIC_X` expression so Next inlines it.
 
+import { getLang } from "@/lib/language"
+
 export type CaptchaProvider = "turnstile" | "recaptcha" | "none"
 
 export const NONE_TOKEN = "none"
@@ -115,7 +117,7 @@ async function executeTurnstile(action: string): Promise<string> {
         sitekey: siteKey(),
         action,
         appearance: "interaction-only",
-        language: LANG,
+        language: getLang(),
         execution: "execute",
         callback: (token: string) => {
           cleanup()
@@ -144,5 +146,5 @@ export async function executeCaptcha(action: string): Promise<string> {
     default:
       return NONE_TOKEN
   }
-}import { LANG } from "@/lib/language"
+}
 

@@ -20,7 +20,6 @@ import { FormError, reportFieldOrFormError, fieldErrorMessage } from "@/componen
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import { apiPost } from "@/api/client"
-import { t } from "@/i18n/t"
 import { executeCaptcha } from "@/lib/captcha"
 import { localizedError } from "@/i18n/apiError"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -29,18 +28,19 @@ import { ResendMail, CaptchaError } from "@/components/auth/ResendMail"
 import type { Account } from "./types"
 import { SecurityPage, useRowInfo } from "./SecurityPage"
 import { accountEmailDraftKey } from "@/lib/storageKeys"
-
+import { useT, useTextState } from "@/i18n/useT"
 
 // The account password re-confirms the change; the draft keeps the address only.
 const EmailSchema = z.object({
-  Email: z.string().trim().toLowerCase().email({ message: t("validation.invalidEmail") }),
-  CurrentPassword: z.string().min(1, { message: t("validation.required") }),
+  Email: z.string().trim().toLowerCase().email({ message: "validation.invalidEmail" }),
+  CurrentPassword: z.string().min(1, { message: "validation.required" }),
 })
 type EmailValues = z.infer<typeof EmailSchema>
 
 export function EmailCard({ account }: { account: Account }) {
+  const t = useT()
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [emailError, setEmailError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useTextState()
   const submittingRef = useRef(false)
   const draftKey = accountEmailDraftKey(account.ID)
 
@@ -80,7 +80,7 @@ export function EmailCard({ account }: { account: Account }) {
     try {
       recaptchaToken = await executeCaptcha("emailChange")
     } catch {
-      throw new CaptchaError(t("error.captcha"))
+      throw new CaptchaError("error.captcha")
     }
     await apiPost("/api/auth/account/email", { Email: newEmail, CurrentPassword: password, ...(recaptchaToken ? { RecaptchaToken: recaptchaToken } : {}) })
   }
@@ -97,21 +97,21 @@ export function EmailCard({ account }: { account: Account }) {
   const [resendOpen, setResendOpen] = useState(false)
   const [resendPassword, setResendPassword] = useState("")
   const [resendBusy, setResendBusy] = useState(false)
-  const [resendError, setResendError] = useState("")
-  const [resendPasswordError, setResendPasswordError] = useState<string | null>(null)
+  const [resendError, setResendError] = useTextState()
+  const [resendPasswordError, setResendPasswordError] = useTextState()
   const resendUnconfirmed = async () => {
     setResendBusy(true)
-    setResendError("")
+    setResendError(null)
     setResendPasswordError(null)
     try {
       await sendChange(account.Email, resendPassword)
       setPending({ email: account.Email, password: resendPassword })
       setResendOpen(false)
-      toast.success(t("mail.resent"))
+      toast.success(() => t("mail.resent"))
     } catch (err) {
       const passwordError = fieldErrorMessage(err, [20410])
       if (passwordError) setResendPasswordError(passwordError)
-      else setResendError(err instanceof CaptchaError ? err.message : localizedError(err))
+      else setResendError(() => err instanceof CaptchaError ? t(err.message) : localizedError(err))
     } finally {
       setResendBusy(false)
     }
@@ -130,9 +130,9 @@ export function EmailCard({ account }: { account: Account }) {
         form.reset({ Email: "", CurrentPassword: "" })
         try { sessionStorage.removeItem(draftKey) } catch { /* storage may be unavailable */ }
       }
-      toast.success(t("profile.account.emailSent"))
+      toast.success(() => t("profile.account.emailSent"))
     } catch (err) {
-      if (err instanceof CaptchaError) { setEmailError(err.message); return }
+      if (err instanceof CaptchaError) { setEmailError(() => t(err.message)); return }
       reportFieldOrFormError(err, setEmailError, form.setError, { 20426: "Email", 20302: "Email", 20410: "CurrentPassword" })
     } finally {
       submittingRef.current = false
@@ -164,7 +164,7 @@ export function EmailCard({ account }: { account: Account }) {
             </div>
           ) : !account.EmailConfirmed && account.HasPassword ? (
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" onClick={() => { setResendError(""); setResendPasswordError(null); setResendPassword(""); setResendOpen(true) }}>
+              <Button type="button" variant="outline" onClick={() => { setResendError(null); setResendPasswordError(null); setResendPassword(""); setResendOpen(true) }}>
                 {t("mail.resend")}
               </Button>
               <Button type="button" variant="ghost" onClick={changeAddress}>{t("mail.changeAddress")}</Button>
