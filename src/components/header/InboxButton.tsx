@@ -47,6 +47,13 @@ export type InboxButtonProps = {
   align?: "start" | "end"
 }
 
+// A page of this site opens in place; another site, the API, a file or an anchor of this very page is left to the browser.
+function opensInPlace(target: URL): boolean {
+  const { origin, pathname, search } = window.location
+  if (target.origin !== origin || /^\/(api|_next)(\/|$)/.test(target.pathname) || /\.[a-z0-9]+$/i.test(target.pathname)) return false
+  return !(target.hash && target.pathname === pathname && target.search === search)
+}
+
 export function InboxButton({ event, enabled = true, trigger, side = "bottom", align = "end" }: InboxButtonProps = {}) {
   const { t, locale, keepBrand, errorText } = useHeaderText()
   const router = useRouter()
@@ -313,7 +320,7 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
     const go = async () => {
       if (!(await markRead(item))) return
       openInbox(false)
-      if (target.origin === window.location.origin) router.push(target.pathname + target.search + target.hash)
+      if (opensInPlace(target)) router.push(target.pathname + target.search + target.hash)
       else window.location.assign(href)
     }
     if (target.origin === window.location.origin && target.pathname === window.location.pathname && target.search === window.location.search) void go()
