@@ -1,5 +1,6 @@
 "use client"
 
+import { appPath } from "@/lib/language"
 import React, { Suspense, useState } from "react"
 import { useSearchParams } from "next/navigation"
 
@@ -57,7 +58,7 @@ function SignOut() {
     // unsaved profile drafts never outlive the session in this tab
     clearAccountDrafts()
     // The button stays busy while the browser leaves. The shared guard strips any port and rejects other hosts.
-    window.location.href = safeReturnTo(returnTo ?? undefined, "/sign-in/")
+    window.location.href = safeReturnTo(returnTo ?? undefined, appPath("/sign-in/"))
   }
 
   return (

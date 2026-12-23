@@ -75,6 +75,24 @@ for (const { name } of settings) {
   if (!bundle.includes(`__${name}__`)) report(`the token __${name}__ is not in the built output (folded or lost)`)
 }
 
+// the two languages: every page exists under /en too, and the English export holds no Cyrillic but the word «Українська»
+// (and the two test addresses of the URL support check of Next itself)
+const english = join(OUT, "en")
+const relative = (file, dir) => file.slice(dir.length + 1)
+const englishPages = new Set(pages.filter((page) => page.startsWith(`${english}/`)).map((page) => relative(page, english)))
+for (const page of pages.filter((file) => !file.startsWith(`${english}/`))) {
+  if (!englishPages.has(relative(page, OUT))) report(`${relative(page, OUT)}: no English page under en/`)
+}
+for (const page of pages) {
+  const lang = page.startsWith(`${english}/`) ? "en" : "uk"
+  if (!htmlTag(page).includes(`lang="${lang}"`)) report(`${relative(page, OUT)}: <html> has no lang="${lang}"`)
+}
+for (const file of textFiles(english)) {
+  const text = readFileSync(file, "utf8").replaceAll("Українська", "").replaceAll("https://тест", "").replaceAll("https://a#б", "")
+  const found = /.{0,30}[\u0400-\u04ff].{0,30}/.exec(text)
+  if (found) report(`en/${relative(file, english)}: Ukrainian text in the English export: ${found[0]}`)
+}
+
 // 2. the substitution, with all values set and with all empty
 const isFlag = (name) => name.endsWith("_SUPPORT")
 const valuesSet = Object.fromEntries(settings.map(({ name }) => [name, isFlag(name) ? "true" : `https://example.org/${name.toLowerCase()}`]))

@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { X } from "lucide-react"
 import { apiGet, apiPatch } from "@/api/client"
-import { t } from "@/i18n/t"
+import { locale, t } from "@/i18n/t"
 import { Tooltip } from "@/components/ui/tooltip"
 import { bannerHref, bannerLevel, dismissKey, hasBanners, isDismissed, parseBanners, rememberDismissed, type SiteBanner } from "@/lib/siteBanners"
 import { PULSE_SITE, scopeQuery, subscribePulse } from "@/lib/pulse"
@@ -35,7 +35,7 @@ export function SiteBannerList({ banners, onDismiss }: { banners: SiteBanner[]; 
   const titleRef = useRef<HTMLHeadingElement>(null)
   if (banners.length === 0) return null
   const [primary, ...others] = banners
-  const plural = new Intl.PluralRules("uk").select(others.length)
+  const plural = new Intl.PluralRules(locale).select(others.length)
   return (
     <div role="status" aria-label={t("siteBanner.label")} className="ib-site-banners">
       <Popover.Root modal={false}>

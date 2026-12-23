@@ -4,6 +4,7 @@
 // and the browser stores/sends the host-scoped session cookie. No silent-auth
 // bootstrap — a plain credentialed fetch is authoritative.
 
+import { appPath, barePath } from "@/lib/language"
 import { apiOrigin } from "@/lib/origins"
 import { isNetworkOutage, isUnreachableResponse, reportServiceUnavailable } from "@/lib/serviceStatus"
 import { COOKIE_RETURN_TO } from "@/lib/storageKeys"
@@ -87,15 +88,15 @@ function writeReturnToCookie(): void {
 // a back-button re-triggering the 401 redirect loop.
 function redirectToSignInPage(signInUrl: string | null): void {
   if (typeof window === "undefined") return
-  window.location.replace(signInUrl || portless(window.location.origin) + "/sign-in/")
+  window.location.replace(signInUrl || portless(window.location.origin) + appPath("/sign-in/"))
 }
 
 // redirectToEnrolment sends the browser to the forced second-factor screen, which returns to the current page. Inlined
 // here (like redirectToSignInPage) so the client stays free of other modules. It does nothing on the screen itself.
 function redirectToEnrolment(): boolean {
   if (typeof window === "undefined") return false
-  if (window.location.pathname.replace(/\/+$/, "") === ENROLMENT_PATH) return false
-  window.location.replace(`${ENROLMENT_PATH}/?return_to=${encodeURIComponent(portless(window.location.href))}`)
+  if (barePath(window.location.pathname).replace(/\/+$/, "") === ENROLMENT_PATH) return false
+  window.location.replace(`${appPath(ENROLMENT_PATH)}/?return_to=${encodeURIComponent(portless(window.location.href))}`)
   return true
 }
 

@@ -14,6 +14,7 @@
  * No JSX — plain TypeScript; safe to import without 'use client' propagation issues.
  */
 
+import { appPath } from "@/lib/language"
 import { hosts } from "@/lib/hosts"
 import { apiGet, ApiError } from "@/api/client"
 import { afterSignInUrl } from "@/api/secondFactor"
@@ -63,7 +64,7 @@ export async function fetchMe(): Promise<Me | null> {
 export function redirectToSignIn(signInUrl?: string, returnTo?: string): void {
   if (typeof window === "undefined") return
   const ret = returnTo ?? window.location.href
-  const base = signInUrl || "/sign-in/"
+  const base = signInUrl || appPath("/sign-in/")
   const url = new URL(base, window.location.origin)
   url.searchParams.set("return_to", ret)
   window.location.href = url.toString()
@@ -75,7 +76,7 @@ export function redirectToSignIn(signInUrl?: string, returnTo?: string): void {
  */
 export function redirectToSignInAgain(signInUrl?: string, returnTo?: string): void {
   if (typeof window === "undefined") return
-  const url = new URL(signInUrl || "/sign-in/", window.location.origin)
+  const url = new URL(signInUrl || appPath("/sign-in/"), window.location.origin)
   url.searchParams.set("reauth", "1")
   redirectToSignIn(url.toString(), returnTo)
 }
@@ -109,7 +110,7 @@ function platformTarget(value: string): string | null {
  * credentials; everything else (the API host, other hosts, relative, unparseable)
  * falls back to /profile.
  */
-export function safeReturnTo(returnTo?: string, fallback = "/profile/"): string {
+export function safeReturnTo(returnTo?: string, fallback = appPath("/profile/")): string {
   return (returnTo && platformTarget(returnTo)) || fallback
 }
 

@@ -8,6 +8,7 @@ import { GeistMono } from "geist/font/mono"
 import { ChunkRecovery } from "@/components/ChunkRecovery"
 import { CHUNK_RECOVERY_BOOT_SCRIPT } from "@/lib/chunkRecovery"
 import { THEME_BOOT_SCRIPT } from "@/lib/theme"
+import { LANG, LANGUAGE_BOOT_SCRIPT } from "@/lib/language"
 import { ToastProvider } from "@/components/ui/toast"
 import { OverflowTipLayer } from "@/components/ui/overflow-tip"
 import { SiteBanners } from "@/components/SiteBanners"
@@ -28,8 +29,11 @@ export default function RootLayout({
 }) {
   return (
     // data-theme is set by the boot script before hydration — hence suppressHydrationWarning.
-    <html lang="uk" className={`${GeistSans.variable} ${GeistMono.variable}`} {...settingsAttrs()} suppressHydrationWarning>
+    <html lang={LANG} className={`${GeistSans.variable} ${GeistMono.variable}`} {...settingsAttrs()} suppressHydrationWarning>
       <head>
+        {/* first: a visitor who chose English leaves a Ukrainian page before anything else of it runs */}
+        {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml */}
+        {LANG === "uk" && <script dangerouslySetInnerHTML={{ __html: LANGUAGE_BOOT_SCRIPT }} />}
         {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml */}
         <script dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_BOOT_SCRIPT }} />
         {/* static constant, no user input — runs before paint to avoid a light flash */}

@@ -174,11 +174,12 @@ export function inboxQuery(tab: InboxTab, eventId?: string, extra: Record<string
 }
 
 /** Row time: HH:MM today, otherwise a short date with time. */
-export function formatInboxTime(value: string, now = new Date(), locale = "uk-UA"): string {
+export function formatInboxTime(value: string, now = new Date(), locale = uiLocale): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ""
   const time = date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
   if (date.toDateString() === now.toDateString()) return time
   const day = date.toLocaleDateString(locale, { day: "numeric", month: "short", ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) })
   return `${day}, ${time}`
-}
+}import { locale as uiLocale } from "@/i18n/t"
+

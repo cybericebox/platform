@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 import { Logo } from "@/components/brand/Logo"
 import { ThemeSwitch } from "@/components/ThemeToggle"
+import { LanguageSwitch } from "@/components/LanguageSwitch"
 import { FeedbackLink } from "@/components/FeedbackLink"
 import { EmailOff } from "@/components/EmailOff"
 import { LegalLinks } from "@/components/PageFooter"
@@ -159,7 +160,10 @@ export function AuthSidePanel({
           <CookieSettingsLink className="ib-tap text-on-brand-2 hover:text-on-brand" />
           <EmailOff><FeedbackLink className="ib-tap text-on-brand-2 hover:text-on-brand" /></EmailOff>
           {/* bottom-left: the reCAPTCHA badge occupies the bottom-right corner */}
-          <ThemeSwitch onMass className="-ml-1.5" />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <ThemeSwitch onMass className="-ml-1.5" />
+            <LanguageSwitch onMass />
+          </div>
         </footer>
       </div>
     </aside>

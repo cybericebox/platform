@@ -1,5 +1,6 @@
 "use client"
 
+import { appPath } from "@/lib/language"
 import React, { useState } from "react"
 import {
   Card,
@@ -60,7 +61,7 @@ export function PrivacyTab({ account }: { account: Account }) {
       )
       toast.success(t("profile.account.deleted"))
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Reload after account deletion to discard authenticated client state.
-      window.location.href = "/sign-in/"
+      window.location.href = appPath("/sign-in/")
     } catch (err) {
       const passwordError = account.HasPassword ? fieldErrorMessage(err, [20410]) : null
       if (passwordError) setDeletePasswordError(passwordError)

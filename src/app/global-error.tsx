@@ -8,6 +8,7 @@ import { GeistMono } from "geist/font/mono"
 import { ErrorScreen } from "@/components/ErrorPage"
 import { applyTheme, readThemeChoice, resolveTheme } from "@/lib/theme"
 import { t } from "@/i18n/t"
+import { LANG } from "@/lib/language"
 
 // Root layout failed: this replaces the whole document, so it brings its own <html>,
 // global styles and the saved theme (cib_theme cookie).
@@ -24,7 +25,7 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
   const theme = typeof document === "undefined" ? undefined : resolveTheme(readThemeChoice())
 
   return (
-    <html lang="uk" data-theme={theme} className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
+    <html lang={LANG} data-theme={theme} className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
         <title>{t("error.page.title")}</title>
       </head>

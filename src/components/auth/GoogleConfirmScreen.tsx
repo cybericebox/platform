@@ -1,5 +1,6 @@
 "use client"
 
+import { appPath } from "@/lib/language"
 import React, { useEffect, useState } from "react"
 import { LinkIcon } from "lucide-react"
 
@@ -153,7 +154,7 @@ export function GoogleConfirmScreen() {
 
   // "This is not me": the link was not started by the owner; drop it and go to sign-in.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- A full load drops the pending client state.
-  const notMe = () => { void declineGoogleLink().catch(() => {}).finally(() => window.location.assign(signInHref)) }
+  const notMe = () => { void declineGoogleLink().catch(() => {}).finally(() => window.location.assign(appPath(signInHref))) }
 
   const fieldId = effectiveMode === "password" ? "google-confirm-password" : "google-confirm-code"
   return (

@@ -1,5 +1,6 @@
 "use client"
 
+import { appPath } from "@/lib/language"
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import { Copy } from "lucide-react"
 
@@ -308,7 +309,7 @@ export function SecondFactorRequiredScreen() {
         </div>
         {/* the open sign-out route: a person who cannot enrol now can leave */}
         <p className="mt-1 flex justify-center text-xs text-dim">
-          <a href="/sign-out/" className={inlineLinkClass}>{t("signOut.confirm")}</a>
+          <a href={appPath("/sign-out/")} className={inlineLinkClass}>{t("signOut.confirm")}</a>
         </p>
         <RecoveryCodesDialog codes={codes} email={data?.email ?? ""} onDone={() => { setCodes(null); leave() }} />
       </AuthPane>

@@ -1,5 +1,6 @@
 "use client"
 
+import { appPath } from "@/lib/language"
 import React, { useId, useState, useEffect, useRef, useMemo } from "react"
 import { useForm, type SubmitHandler } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -325,7 +326,7 @@ export function SetupScreen() {
         window.location.assign(await afterSignInUrl(RedirectURL))
       } else {
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Reload after setup so the new authentication state is read from storage.
-        window.location.assign("/profile/")
+        window.location.assign(appPath("/profile/"))
       }
     } catch (err) {
       // 20407 (the required documents are not covered) is a mismatch between the site's settings and the backend's, not a field the person can fix: it stays a form error.

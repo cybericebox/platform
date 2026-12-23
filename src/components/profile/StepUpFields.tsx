@@ -1,5 +1,6 @@
 "use client"
 
+import { appPath } from "@/lib/language"
 import React, { useState } from "react"
 
 import { ApiError } from "@/api/client"
@@ -91,7 +92,7 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, 
   // this page's query, misses reauth=1 and sends the person straight back.
   const recovery = (
     <p className="flex justify-center text-center">
-      <a href={`/sign-in/?reauth=1&return_to=${encodeURIComponent(returnTo ?? `https://${hosts().id}/profile/?tab=security`)}`} className={authLinkClass}>
+      <a href={`${appPath("/sign-in/")}?reauth=1&return_to=${encodeURIComponent(returnTo ?? `https://${hosts().id}${appPath("/profile/")}?tab=security`)}`} className={authLinkClass}>
         {t("stepUp.useRecoveryCode")}
       </a>
     </p>

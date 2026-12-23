@@ -1,6 +1,7 @@
 // The second factor of the account and the step-up (backend routes N25-N29, access-control design §6.6). The signed-in
 // calls keep the client's default: a dead session (401) goes to sign-in and back, while a 401 STEP_UP_REQUIRED reaches
 // the caller (api/client). Only the second step of a sign-in opts out: there is no session yet, so its 401 is shown on the page.
+import { appPath } from "@/lib/language"
 import { apiDelete, apiGet, apiPost, SECOND_FACTOR_ENROLMENT_REQUIRED, STEP_UP_REQUIRED, type ApiOptions } from "@/api/client"
 import { hosts } from "@/lib/hosts"
 import { createPasskey, getPasskey, type PasskeyCeremony } from "@/lib/passkey"
@@ -83,7 +84,7 @@ export function getSecondFactorStatus(opts?: ApiOptions): Promise<SecondFactorSt
 /** The forced-enrolment screen, with the page to continue to afterwards. */
 export function enrolmentUrl(returnTo: string): string {
   const target = typeof window === "undefined" ? returnTo : new URL(returnTo, window.location.origin).href
-  return `/second-factor/?return_to=${encodeURIComponent(target)}`
+  return `${appPath("/second-factor/")}?return_to=${encodeURIComponent(target)}`
 }
 
 /**
@@ -182,7 +183,7 @@ export type FirstStepResult = { RedirectURL?: string; SecondStep?: boolean }
 
 /** The second step page on the ID site; return_to only feeds its "start over" link, the server keeps the real target. */
 export function secondStepUrl(returnTo?: string): string {
-  return `https://${hosts().id}/sign-in/second-step/${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`
+  return `https://${hosts().id}${appPath("/sign-in/second-step/")}${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`
 }
 
 /** What the sign-in waiting in this browser may be finished with, besides a recovery code. */
