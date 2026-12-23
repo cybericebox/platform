@@ -26,6 +26,7 @@ beforeEach(() => {
 
 it("loads platform defaults and saves an explicit empty selection", async () => {
   render(<PreviewDefaultsEditor />)
+  expect(await screen.findByText("Ці модулі бачить команда кожного заходу, навіть якщо вони закриті.")).toBeInTheDocument()
   fireEvent.click(await screen.findByRole("button", {name: "Прибрати «Файл»"}))
   fireEvent.click(screen.getByRole("button", {name: "Зберегти"}))
   await waitFor(() => expect(api.save).toHaveBeenCalledWith({GroupName: "Тестові модулі", Selections: []}))
