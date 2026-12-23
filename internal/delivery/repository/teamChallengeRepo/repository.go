@@ -132,6 +132,8 @@ type AccessFacts struct {
 	PrerequisitesSolved bool
 	EventExerciseID     uuid.UUID
 	Place               Place
+	// Snapshot is the team's own copy of the task, as it is stored: the caller shows nothing of it before the decision.
+	Snapshot []byte
 }
 
 // AccessFacts reads them in one query, without a lock; the stage phase is the one at the given moment.
@@ -142,8 +144,8 @@ func (r *Repository) AccessFacts(ctx context.Context, teamID, challengeID uuid.U
 	}
 	return AccessFacts{TeamChallengeID: row.ID, EventID: row.EventID, TeamPublished: teamChallengeModel.Readiness(row.Readiness) == teamChallengeModel.ReadinessPublished,
 		Published: row.Published, Detached: row.Detached, Withdrawn: row.Withdrawn, Stage: eventModel.StagePhase(row.StagePhase), PrerequisitesSolved: row.PrerequisitesSolved,
-		EventExerciseID: row.EventExerciseID,
-		Place:           Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), CloseAt: knownTime(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}}, nil
+		EventExerciseID: row.EventExerciseID, Snapshot: row.Snapshot,
+		Place: Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), CloseAt: knownTime(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}}, nil
 }
 
 type Availability struct {
