@@ -6,7 +6,7 @@ import { isValidEmail } from "@/lib/emailParse"
 
 export type CsvIssueCode = "empty" | "missingColumn" | "exampleRow" | "missingEmail" | "invalidEmail" | "invalidRole" | "roleForbidden"
 export type CsvIssue = { row: number; code: CsvIssueCode; column?: string; value?: string }
-export type UserInviteEntry = { email: string; firstName: string; lastName: string; role?: Role; row: number }
+export type UserInviteEntry = { email: string; firstName: string; lastName: string; role?: string; row: number }
 
 export const userInviteColumns = ["email", "first_name", "last_name", "role"] as const
 export const knownRoles: readonly Role[] = ["user", "admin_viewer", "admin", "super_admin"]
@@ -54,7 +54,7 @@ export function readCsvLines(source: string): Line[] {
 
 // assignable: the roles the caller may grant (an admin cannot grant above
 // their own rights); an empty role cell means the dialog's default role.
-export function parseUserInviteCsv(source: string, assignable: readonly Role[]): { entries: UserInviteEntry[]; issues: CsvIssue[] } {
+export function parseUserInviteCsv(source: string, assignable: readonly string[], known: readonly string[] = knownRoles): { entries: UserInviteEntry[]; issues: CsvIssue[] } {
   const lines = readCsvLines(source)
   if (lines.length === 0) return { entries: [], issues: [{ row: 1, code: "empty" }] }
   const [header, ...data] = lines
@@ -78,11 +78,11 @@ export function parseUserInviteCsv(source: string, assignable: readonly Role[]):
     if (!email) { issues.push({ row: line.row, code: "missingEmail" }); continue }
     if (!isValidEmail(email)) { issues.push({ row: line.row, code: "invalidEmail", value: email }); continue }
     if (isExampleAddress(email)) { issues.push({ row: line.row, code: "exampleRow" }); continue }
-    if (rawRole && !knownRoles.includes(rawRole as Role)) { issues.push({ row: line.row, code: "invalidRole", value: rawRole }); continue }
-    if (rawRole && !assignable.includes(rawRole as Role)) { issues.push({ row: line.row, code: "roleForbidden", value: rawRole }); continue }
+    if (rawRole && !known.includes(rawRole)) { issues.push({ row: line.row, code: "invalidRole", value: rawRole }); continue }
+    if (rawRole && !assignable.includes(rawRole)) { issues.push({ row: line.row, code: "roleForbidden", value: rawRole }); continue }
     if (seen.has(email)) continue
     seen.add(email)
-    entries.push({ email, firstName: get(line, "first_name"), lastName: get(line, "last_name"), role: rawRole ? rawRole as Role : undefined, row: line.row })
+    entries.push({ email, firstName: get(line, "first_name"), lastName: get(line, "last_name"), role: rawRole || undefined, row: line.row })
   }
   return { entries, issues }
 }

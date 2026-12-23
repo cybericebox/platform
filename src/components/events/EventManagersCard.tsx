@@ -16,8 +16,8 @@ import { FieldHelp } from "@/components/ui/field-help"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Input } from "@/components/ui/input"
 import { SelectMenu } from "@/components/ui/select-menu"
-import { assignableRoles } from "@/lib/assignableRoles"
-import { useRole, type Role } from "@/lib/useRole"
+import { useAccess, useAssignableRoles } from "@/lib/access"
+import { useRole } from "@/lib/useRole"
 import { eventRoleLabel, hasPlatformEventRead, roleLabel } from "@/lib/roles"
 import { t } from "@/i18n/t"
 import { errorOr } from "@/i18n/apiError"
@@ -44,8 +44,11 @@ export function EventManagersCard({ eventID, managers, editable, onChanged, onRe
   onChanged: (manager: EventManager) => void
   onRemoved?: (userID: string) => void
 }) {
-  const { can, role: callerRole } = useRole()
-  const assignablePlatformRoles = assignableRoles(can, callerRole)
+  const { can } = useRole()
+  const assignablePlatformRoles = useAssignableRoles()
+  // By the new access model nobody is refused as a viewer for reading every event already: rights do not overlap badly.
+  const byAccess = useAccess().status === "ready"
+  const readsAll = (role: string | undefined) => !byAccess && hasPlatformEventRead(role)
   const [users, setUsers] = useState<Record<string, UserSummary>>({})
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState("")
@@ -55,7 +58,7 @@ export function EventManagersCard({ eventID, managers, editable, onChanged, onRe
   const [foundExact, setFoundExact] = useState(false)
   const [selected, setSelected] = useState<UserSummary | null>(null)
   const [newRole, setNewRole] = useState("1")
-  const [platformRole, setPlatformRole] = useState<Role>("user")
+  const [platformRole, setPlatformRole] = useState("user")
   const [busyID, setBusyID] = useState("")
   // Inline role changes: shown at once (optimistic), saved one after another, never disabling any control.
   const [pendingRoles, setPendingRoles] = useState<Record<string, number>>({})
@@ -144,7 +147,7 @@ export function EventManagersCard({ eventID, managers, editable, onChanged, onRe
   const canInvite = editable && can("users.invite") && EMAIL_RE.test(inviteEmail) && searchedQuery.toLowerCase() === inviteEmail && !searching && !selected && !foundExact
 
   // The picked user, or the account about to be invited, already reads every event.
-  const newIsAdmin = selected ? hasPlatformEventRead(selected.Role) : canInvite && hasPlatformEventRead(platformRole)
+  const newIsAdmin = selected ? readsAll(selected.Role) : canInvite && readsAll(platformRole)
   const grantRoles = newIsAdmin ? writeRoles : managerRoles
 
   // One fixed-size results block: crest while searching, matches, or the empty state before the invite form.
@@ -205,7 +208,7 @@ export function EventManagersCard({ eventID, managers, editable, onChanged, onRe
         const user = users[manager.UserID]
         const displayName = nameOf(user, manager.UserID)
         // A viewer row of platform staff adds nothing: they read every event anyway.
-        const redundant = manager.Role === 2 && hasPlatformEventRead(user?.Role)
+        const redundant = manager.Role === 2 && readsAll(user?.Role)
         return <li key={manager.UserID} className="flex flex-wrap items-center gap-3 py-3">
           <div className="min-w-0 flex-1">
             <Link className="break-words text-sm font-medium text-primary hover:underline" href={`/users/detail?id=${encodeURIComponent(manager.UserID)}`}>{displayName}</Link>
@@ -228,7 +231,7 @@ export function EventManagersCard({ eventID, managers, editable, onChanged, onRe
         {searching ? <LoadingArea compact className="flex-1" label={t("admin.events.manager.searching")} /> : matches.length > 0 ? <ul>{matches.map((user) => <li key={user.ID}><button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-accent" onClick={() => { setSelected(user); setSearch(`${nameOf(user, user.ID)} — ${user.Email}`); setMatches([]) }}>{nameOf(user, user.ID)} <span className="text-muted-foreground">{user.Email}</span></button></li>)}</ul> : <EmptyState message={t("admin.events.manager.notFoundInvite")} compact className="flex-1" />}
       </div>}
       <div className="flex flex-wrap items-end gap-2"><div className="space-y-1.5"><div className="flex items-center gap-1.5"><span className="text-sm font-medium">{t("admin.events.manager.eventRole")}</span><FieldHelp text={t("admin.events.manager.eventRoleHelp")} /></div><SelectMenu value={newIsAdmin ? "1" : newRole} onChange={setNewRole} options={grantRoles} ariaLabel={t("admin.events.manager.newRole")} className="w-40" />{newIsAdmin && <p className="max-w-xs text-xs text-muted-foreground">{t("admin.events.manager.platformReadNote")}</p>}</div><Button type="button" busy={!!selected && busyID === selected.ID} busyLabel={t("busy.adding")} disabled={!selected || !!busyID} onClick={() => { if (selected) void save(selected.ID, newIsAdmin ? 1 : Number(newRole)) }}>{t("admin.events.manager.grant")}</Button></div>
-      {canInvite && <div className="space-y-2 border-t border-border pt-3">{matches.length > 0 && <p className="text-sm text-muted-foreground">{t("admin.events.manager.notFoundInvite")}</p>}<div className="flex flex-wrap items-end gap-2"><div className="space-y-1.5"><div className="flex items-center gap-1.5"><span className="text-sm font-medium">{t("admin.events.manager.platformRole")}</span><FieldHelp text={t("admin.events.manager.platformRoleHelp")} /></div><SelectMenu value={platformRole} onChange={(value) => setPlatformRole(value as Role)} options={assignablePlatformRoles.map((role) => ({ value: role, label: roleLabel(role) }))} ariaLabel={t("admin.events.manager.platformRole")} disabled={!!busyID} className="w-44" /></div><Button type="button" variant="outline" busy={busyID === "invite"} busyLabel={t("busy.inviting")} disabled={!!busyID} onClick={() => void inviteAndAdd()}>{t("admin.events.manager.inviteAndAdd")}</Button></div></div>}
+      {canInvite && <div className="space-y-2 border-t border-border pt-3">{matches.length > 0 && <p className="text-sm text-muted-foreground">{t("admin.events.manager.notFoundInvite")}</p>}<div className="flex flex-wrap items-end gap-2"><div className="space-y-1.5"><div className="flex items-center gap-1.5"><span className="text-sm font-medium">{t("admin.events.manager.platformRole")}</span><FieldHelp text={t("admin.events.manager.platformRoleHelp")} /></div><SelectMenu value={platformRole} onChange={setPlatformRole} options={assignablePlatformRoles.map((role) => ({ value: role, label: roleLabel(role) }))} ariaLabel={t("admin.events.manager.platformRole")} disabled={!!busyID} className="w-44" /></div><Button type="button" variant="outline" busy={busyID === "invite"} busyLabel={t("busy.inviting")} disabled={!!busyID} onClick={() => void inviteAndAdd()}>{t("admin.events.manager.inviteAndAdd")}</Button></div></div>}
     </div>}
 
     <ConfirmDialog open={!!removing} onCancel={() => { if (!busyID) setRemoving(null) }} tone="danger"

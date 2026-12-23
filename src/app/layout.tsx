@@ -2,6 +2,9 @@ import "./globals.css"
 import { GeistSans } from "geist/font/sans"
 import { GeistMono } from "geist/font/mono"
 import { RoleProvider } from "@/lib/useRole"
+import { AccessProvider } from "@/lib/access"
+import { IdentityConfirmDialog } from "@/components/auth/IdentityConfirmDialog"
+import { SecondFactorNeededDialog } from "@/components/auth/SecondFactorNeededDialog"
 import { AdminShell } from "@/components/shell/AdminShell"
 import { ServiceStatusGate } from "@/components/ServiceStatusGate"
 import { ChunkRecovery } from "@/components/ChunkRecovery"
@@ -27,7 +30,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* the outage overlay dims and inerts this root; it stays rendered */}
         <div id={APP_ROOT_ID}>
           <RoleProvider>
-            <ToastProvider><AdminShell>{children}</AdminShell></ToastProvider>
+            <AccessProvider>
+              <ToastProvider><AdminShell>{children}</AdminShell></ToastProvider>
+              <IdentityConfirmDialog />
+              <SecondFactorNeededDialog />
+            </AccessProvider>
           </RoleProvider>
         </div>
         <ServiceStatusGate />

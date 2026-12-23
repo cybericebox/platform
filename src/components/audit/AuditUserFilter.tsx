@@ -16,7 +16,7 @@ const hitName = (user: UserHit) => `${user.FirstName ?? ""} ${user.LastName ?? "
 
 // The user filter: a chip once someone is picked, otherwise a debounced search over /api/users.
 // The results list sits under the field and keeps its height across loading / empty / error.
-export function AuditUserFilter({ value, onChange }: { value: PickedUser | null; onChange: (user: PickedUser | null) => void }) {
+export function AuditUserFilter({ value, onChange, placeholder }: { value: PickedUser | null; onChange: (user: PickedUser | null) => void; placeholder?: string }) {
   const [text, setText] = useState("")
   const [query, setQuery] = useState("")
   const [open, setOpen] = useState(false)
@@ -64,7 +64,7 @@ export function AuditUserFilter({ value, onChange }: { value: PickedUser | null;
   return (
     <div ref={box} className="relative min-w-[min(100%,16rem)] flex-1 lg:max-w-xs">
       <Input type="search" value={text} onChange={(event) => { setText(event.target.value); setOpen(true) }} onFocus={() => setOpen(true)}
-        placeholder={t("admin.audit.filter.userSearch")} aria-label={t("admin.audit.filter.userSearch")} />
+        placeholder={placeholder ?? t("admin.audit.filter.userSearch")} aria-label={placeholder ?? t("admin.audit.filter.userSearch")} />
       {open && query && (
         <div className="absolute left-0 right-0 top-full z-20 mt-1 h-48 overflow-auto rounded-md border border-border bg-card">
           {failure ? <LoadError compact message={t("admin.audit.filter.userLoadError")} className="h-full" onRetry={() => { setFailed(null); setQuery(""); setTimeout(() => setQuery(text.trim()), 0) }} />

@@ -6,11 +6,10 @@ import { cn } from "@/utils/cn"
 import { t } from "@/i18n/t"
 import { isValidEmail } from "@/lib/emailParse"
 import { roleLabel } from "@/lib/roles"
-import type { Role } from "@/lib/useRole"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 
 export type EmailChipStatus = "pending" | "invalid" | "invited" | "exists" | "failed"
-export type EmailChip = { email: string; status: EmailChipStatus; error?: string; firstName?: string; lastName?: string; role?: Role }
+export type EmailChip = { email: string; status: EmailChipStatus; error?: string; firstName?: string; lastName?: string; role?: string }
 
 interface EmailTagInputProps {
   chips: EmailChip[]

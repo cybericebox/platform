@@ -8,7 +8,7 @@ import { EVENT_ROLES, PLATFORM_ROLES, eventRoleLabel, roleLabel } from "./roles"
 
 const LABELS = {
   uk: {
-    "role.super_admin": "Суперадміністратор",
+    "role.super_admin": "Повний доступ",
     "role.admin": "Адміністратор",
     "role.admin_viewer": "Адміністратор (лише перегляд)",
     "role.user": "Користувач",
@@ -17,7 +17,7 @@ const LABELS = {
     "role.event.observer": "Спостерігач",
   },
   en: {
-    "role.super_admin": "Super administrator",
+    "role.super_admin": "Full access",
     "role.admin": "Administrator",
     "role.admin_viewer": "Administrator (view-only)",
     "role.user": "User",

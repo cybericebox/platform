@@ -8,7 +8,10 @@ import { endUserSessions, listParticipations, resendInvitation, type Participati
 import { t } from "@/i18n/t"
 import { errorOr, localizedError } from "@/i18n/apiError"
 import { useRole, type Role } from "@/lib/useRole"
-import { assignableRoles, canManageAccount } from "@/lib/assignableRoles"
+import { assignableRoles } from "@/lib/assignableRoles"
+import { listPersonGrants, type PersonGrant } from "@/api/access"
+import { GrantsSection } from "@/components/access/GrantsSection"
+import { useAccess, useManagesAccounts } from "@/lib/access"
 import { participationRoleText, roleLabel } from "@/lib/roles"
 import { Avatar } from "@/components/ui/avatar"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -59,6 +62,10 @@ function Detail() {
   const id = params.get("id") ?? ""
   const router = useRouter()
   const { can, me, role: callerRole } = useRole()
+  const access = useAccess()
+  const manages = useManagesAccounts()
+  const byAccess = access.status === "ready"
+  const seesRoles = byAccess && access.has("roles.view")
 
   const [user, setUser] = useCachedState<UserDetail | null>(`user:${id}`, null)
   const [loading, setLoading] = useState(true)
@@ -91,6 +98,18 @@ function Detail() {
       .catch((cause) => { if (active) setParticipationsError({ cause }) })
     return () => { active = false }
   }, [id, participationsKey, setParticipations])
+
+  const [grants, setGrants] = useState<PersonGrant[] | null>(null)
+  const [grantsError, setGrantsError] = useState<unknown>(null)
+  const [grantsKey, setGrantsKey] = useState(0)
+  useEffect(() => {
+    if (!id || !seesRoles) return
+    let active = true
+    listPersonGrants(id)
+      .then((items) => { if (active) { setGrants(items); setGrantsError(null) } })
+      .catch((cause) => { if (active) setGrantsError(cause) })
+    return () => { active = false }
+  }, [id, seesRoles, grantsKey])
 
   const [endingSessions, setEndingSessions] = useState(false)
   const [sessionsBusy, setSessionsBusy] = useState(false)
@@ -199,9 +218,9 @@ function Detail() {
   const isSelf = !!me && me.ID === user.ID
   // Only a higher role manages a role (backend rbac.CanManageAccount): an admin sees no actions on an admin,
   // admin_viewer or super_admin account.
-  const protectedAccount = !canManageAccount(callerRole, user.Role)
+  const protectedAccount = !manages(user)
   const name = fullName(user)
-  const canRole = can("users.role.write")
+  const canRole = !byAccess && can("users.role.write")
   const canStatus = can("users.status.write") && (user.Status === "active" || user.Status === "blocked")
   const canDelete = can("users.delete")
   const canSessions = can("users.status.write")
@@ -212,7 +231,7 @@ function Detail() {
   return (
     <div className="space-y-6">
       <PageHeader title={name} crumbs={[usersCrumb(), { label: name }]} sub={user.Email}
-        actions={<><RoleBadge role={user.Role} /><StatusBadge status={user.Status} /></>} />
+        actions={<>{!byAccess && <RoleBadge role={user.Role} />}<StatusBadge status={user.Status} /></>} />
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <Avatar picture={user.Picture} firstName={user.FirstName} lastName={user.LastName} email={user.Email} size="lg" />
@@ -244,6 +263,11 @@ function Detail() {
             ))}</ul>}
         </div>
       </section>
+
+      {seesRoles && <div className="border-t border-border pt-6">
+        <GrantsSection headingID="user-roles" subject={{ type: "user", id }} rows={grants} error={grantsError} ownID={isSelf}
+          onRetry={() => { setGrantsError(null); setGrantsKey((k) => k + 1) }} onChanged={() => { setGrantsKey((k) => k + 1); access.reload() }} />
+      </div>}
 
       {isSelf && <p className="border-t border-border pt-6 text-sm text-muted-foreground">{t("admin.userDetail.selfNote")}</p>}
 

@@ -1,0 +1,62 @@
+"use client"
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { overloadOr } from "@/i18n/apiError"
+import { t } from "@/i18n/t"
+
+/** Name and description of a group, to create or to rename it. */
+export function GroupDialog({ title, submitLabel, busyLabel, initial, onClose, onSubmit }: {
+  title: string
+  submitLabel: string
+  busyLabel: string
+  initial?: { Name: string; Description: string }
+  onClose: () => void
+  onSubmit: (values: { Name: string; Description: string }) => Promise<void>
+}) {
+  const [name, setName] = useState(initial?.Name ?? "")
+  const [description, setDescription] = useState(initial?.Description ?? "")
+  const [busy, setBusy] = useState(false)
+  const [nameError, setNameError] = useState("")
+  const [error, setError] = useState<string | null>(null)
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    if (!name.trim()) { setNameError(t("admin.access.groups.nameRequired")); return }
+    setBusy(true)
+    setError(null)
+    try {
+      await onSubmit({ Name: name.trim(), Description: description.trim() })
+    } catch (err) {
+      setError(overloadOr(err, t("admin.access.saveError")))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(next) => { if (!next && !busy) onClose() }}>
+      <DialogContent className="max-w-md" aria-describedby={undefined}>
+        <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+        <form onSubmit={(event) => void submit(event)} className="grid gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="group-name" className="text-sm font-medium">{t("admin.access.groups.name")}</label>
+            <Input id="group-name" value={name} maxLength={100} disabled={busy} aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "group-name-error" : undefined}
+              onChange={(event) => { setName(event.target.value); setNameError("") }} />
+            {nameError && <p id="group-name-error" role="alert" className="text-xs font-medium text-destructive">{nameError}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="group-description" className="text-sm font-medium">{t("admin.access.groups.description")}</label>
+            <Input id="group-description" value={description} maxLength={300} disabled={busy} onChange={(event) => setDescription(event.target.value)} />
+          </div>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("confirm.cancel")}</Button>
+            <Button type="submit" busy={busy} busyLabel={busyLabel}>{submitLabel}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

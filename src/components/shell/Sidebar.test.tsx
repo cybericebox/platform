@@ -8,12 +8,14 @@ vi.mock("@/lib/usePendingElevations", () => ({ usePendingElevations: () => pendi
 vi.mock("next/navigation", () => ({ usePathname: () => nav.path }))
 const rights = vi.hoisted(() => ({ infrastructure: true, settings: false, denied: new Set<string>() }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: (permission: string) => (permission !== "platform.settings.read" || rights.settings) && !rights.denied.has(permission) && (permission !== "infrastructure.read" || rights.infrastructure) }) }))
+const accessRights = vi.hoisted(() => ({ held: new Set<string>() }))
+vi.mock("@/lib/access", () => ({ useAccess: () => ({ has: (right: string) => accessRights.held.has(right) }) }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/components/brand/Logo", () => ({ Logo: () => <span>crest</span> }))
-vi.mock("@/lib/origins", () => ({ exercisesOrigin: "https://exercises.cybericebox.local", eventDomain: "example.org", platformHosts: ["example.org", "api.example.org", "id.example.org", "admin.example.org", "exercises.example.org"] }))
+vi.mock("@/lib/origins", () => ({ apiOrigin: "https://api.example.org", idOrigin: "https://id.example.org", exercisesOrigin: "https://exercises.cybericebox.local", eventDomain: "example.org", platformHosts: ["example.org", "api.example.org", "id.example.org", "admin.example.org", "exercises.example.org"] }))
 
 describe("admin sidebar", () => {
-  beforeEach(() => { rights.infrastructure = true; rights.settings = false; rights.denied = new Set(); nav.path = "/events" })
+  beforeEach(() => { rights.infrastructure = true; rights.settings = false; rights.denied = new Set(); accessRights.held = new Set(); nav.path = "/events" })
   it("links to available administration sections and respects permissions", () => {
     render(<Sidebar />)
     expect(screen.getByRole("link", { name: "admin.nav.events" })).toHaveAttribute("href", "/events")
@@ -46,7 +48,7 @@ describe("admin sidebar", () => {
     expect(screen.getByRole("link", { name: "admin.nav.analyticsUsers" })).toHaveAttribute("aria-current", "page")
     // The group the reader opened by hand stays; a page outside any group does not close it.
     fireEvent.click(screen.getByRole("button", { name: "admin.nav.notifications" }))
-    nav.path = "/users/"
+    nav.path = "/events/"
     rerender(<Sidebar />)
     expect(screen.getByRole("button", { name: "admin.nav.notifications" })).toHaveAttribute("aria-expanded", "true")
   })
@@ -62,8 +64,8 @@ describe("admin sidebar", () => {
     expect(screen.queryByText("admin.nav.section.content")).not.toBeInTheDocument()
     const nav = container.querySelector("nav")!
     const rows = Array.from(nav.querySelectorAll<HTMLElement>(":scope > a, :scope > section > button"))
-    // Overview, Events, Catalog, Users + the groups Analytics / Notifications / Platform.
-    expect(rows.map((row) => row.textContent)).toEqual(["admin.nav.dashboard", "admin.nav.events", "admin.nav.exercises", "admin.nav.users", "admin.nav.analytics", "admin.nav.notifications", "admin.nav.section.platform"])
+    // Overview, Events, Catalog + the groups Users and access / Analytics / Notifications / Platform.
+    expect(rows.map((row) => row.textContent)).toEqual(["admin.nav.dashboard", "admin.nav.events", "admin.nav.exercises", "admin.nav.usersAndAccess", "admin.nav.analytics", "admin.nav.notifications", "admin.nav.section.platform"])
     for (const row of rows) {
       expect(row).toHaveClass("ib-admin-side__item")
       expect(row.querySelector("svg")).toBeTruthy()
@@ -195,6 +197,30 @@ describe("admin sidebar", () => {
     expect(screen.getByRole("link", { name: "admin.nav.users" })).toHaveAttribute("href", "/users")
     expect(screen.queryByRole("button", { name: "admin.nav.analytics" })).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "admin.nav.analyticsUsers" })).not.toBeInTheDocument()
+  })
+
+  it("keeps the access pages in the users group, each only with its right", () => {
+    nav.path = "/users"
+    render(<Sidebar />)
+    // A server without the access model: the list of users alone.
+    expect(screen.getByRole("link", { name: "admin.nav.users" })).toHaveAttribute("aria-current", "page")
+    for (const name of ["admin.nav.groups", "admin.nav.roles", "admin.nav.accessJournal"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument()
+    cleanup()
+    accessRights.held = new Set(["groups.manage", "roles.view", "audit.view"])
+    nav.path = "/access/role/"
+    render(<Sidebar />)
+    expect(screen.getByRole("link", { name: "admin.nav.groups" })).toHaveAttribute("href", "/access/groups")
+    expect(screen.getByRole("link", { name: "admin.nav.accessJournal" })).toHaveAttribute("href", "/access/journal")
+    expect(screen.getByRole("link", { name: "admin.nav.roles" })).toHaveAttribute("aria-current", "page")
+    expect(screen.getByRole("link", { name: "admin.nav.groups" })).not.toHaveAttribute("aria-current")
+  })
+
+  it("opens the group of an access page even though the rights arrive after the menu", () => {
+    nav.path = "/access/groups/"
+    const { rerender } = render(<Sidebar />)
+    accessRights.held = new Set(["groups.manage"])
+    rerender(<Sidebar />)
+    expect(screen.getByRole("link", { name: "admin.nav.groups" })).toHaveAttribute("aria-current", "page")
   })
 
   it("marks Overview current only on /analytics itself", () => {

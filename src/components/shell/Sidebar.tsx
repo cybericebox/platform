@@ -5,13 +5,14 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   ArrowLeft, Bell, BellRing, CalendarCheck, CalendarDays, ChartNoAxesCombined, ChevronDown, ClipboardList, ExternalLink, Gauge, Layers,
-  LayoutDashboard, Mail, Megaphone, MessageSquare, Puzzle, ScrollText, Send, Server, Settings, ShieldCheck, Bug, Settings2, Cpu, Users, UserSearch, X, Activity, Cable, CalendarClock,
+  History, KeyRound, LayoutDashboard, UserRound, UsersRound, Mail, Megaphone, MessageSquare, Puzzle, ScrollText, Send, Server, Settings, ShieldCheck, Bug, Settings2, Cpu, Users, UserSearch, X, Activity, Cable, CalendarClock,
   type LucideIcon,
 } from "lucide-react"
 import { BRAND_HEAD, BRAND_TAIL } from "@/i18n/brand"
 import { Logo } from "@/components/brand/Logo"
 import { ELEVATION_READ_PERM } from "@/lib/elevationPermission"
 import { useRole } from "@/lib/useRole"
+import { useAccess } from "@/lib/access"
 import { t } from "@/i18n/t"
 import { exercisesOrigin } from "@/lib/origins"
 import { withReturnTo } from "@/components/user-menus/accountLinks"
@@ -19,7 +20,8 @@ import { readEventReturn, type EventReturn } from "@/lib/returnOrigin"
 
 // perm: one permission, or a list of which any grants the item. exact: active only on this very path.
 // divider: a thin line before the item (inside a group, the blocks of its items).
-type Child = { href: string; label: string; icon: LucideIcon; perm?: string | string[]; exact?: boolean; divider?: boolean }
+// right: a right of the access model (hidden on a server without it). also: further paths that mark the item.
+type Child = { href: string; label: string; icon: LucideIcon; perm?: string | string[]; right?: string; exact?: boolean; also?: string; divider?: boolean }
 type Item = {
   href: string
   label: string
@@ -37,10 +39,18 @@ const ITEMS: Item[] = [
   { href: "/dashboard", label: "admin.nav.dashboard", icon: LayoutDashboard, dividerAfter: true },
   { href: "/events", label: "admin.nav.events", icon: CalendarDays, perm: "events.read" },
   { href: exercisesOrigin, label: "admin.nav.exercises", icon: Puzzle, perm: "exercises.read", external: true },
-  { href: "/users", label: "admin.nav.users", icon: Users, perm: "users.read" },
 ]
 
 const GROUPS: Group[] = [
+  {
+    id: "users", label: "admin.nav.usersAndAccess", icon: Users,
+    children: [
+      { href: "/users", label: "admin.nav.users", icon: UserRound, perm: "users.read" },
+      { href: "/access/groups", label: "admin.nav.groups", icon: UsersRound, right: "groups.manage" },
+      { href: "/access", label: "admin.nav.roles", icon: KeyRound, right: "roles.view", exact: true, also: "/access/role" },
+      { href: "/access/journal", label: "admin.nav.accessJournal", icon: History, right: "audit.view" },
+    ],
+  },
   {
     id: "analytics", label: "admin.nav.analytics", icon: ChartNoAxesCombined,
     children: [
@@ -90,14 +100,18 @@ export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onCl
   const { can } = useRole()
   const allowed = (perm?: string | string[]) => !perm || (Array.isArray(perm) ? perm.some(can) : can(perm))
 
+  const { has } = useAccess()
+  const shown = (child: Child) => child.right ? has(child.right) : allowed(child.perm)
+  const current = (child: Child) => isActive(pathname, child.href, child.exact) || (!!child.also && isActive(pathname, child.also))
   const items = ITEMS.filter((item) => allowed(item.perm))
   const groups = GROUPS
-    .map((group) => ({ ...group, children: group.children.filter((child) => allowed(child.perm)) }))
+    .map((group) => ({ ...group, children: group.children.filter(shown) }))
     .filter((group) => group.children.length > 0)
 
   // The group that holds the current page opens on its own, at mount and on every navigation (a link elsewhere in the app can
   // change the page without a click here); the reader can still open or close any group by hand.
-  const activeGroupID = groups.find((group) => group.children.some((child) => isActive(pathname, child.href, child.exact)))?.id ?? null
+  // Looked up among all items: the rights arrive after the menu, and the group of the page is open when its item appears.
+  const activeGroupID = GROUPS.find((group) => group.children.some(current))?.id ?? null
   const hasElevations = groups.some((group) => group.children.some((child) => child.href === "/elevations"))
   const pendingElevations = usePendingElevations(hasElevations)
   const [openGroupID, setOpenGroupID] = useState<string | null>(activeGroupID)
@@ -140,13 +154,13 @@ export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onCl
           return (
             <section className="ib-admin-side__section" key={group.id} aria-label={t(group.label)}>
               <button className="ib-admin-side__item ib-admin-side__heading" type="button" aria-expanded={isOpen} aria-controls={`admin-group-${group.id}`} onClick={() => setOpenGroupID((current) => current === group.id ? null : group.id)}>
-                <group.icon aria-hidden="true" /><span className="ib-admin-side__label">{t(group.label)}</span><ChevronDown aria-hidden="true" />
+                <group.icon aria-hidden="true" /><span className="ib-admin-side__label !whitespace-normal leading-tight">{t(group.label)}</span><ChevronDown aria-hidden="true" />
               </button>
               <div id={`admin-group-${group.id}`} className="ib-admin-side__items" hidden={!isOpen}>
                 {group.children.map((child, index) => (
                   <Fragment key={child.href}>
                     {child.divider && index > 0 && <hr className="ib-admin-side__divider" />}
-                    <Link className="ib-admin-side__item" href={child.href} aria-current={isActive(pathname, child.href, child.exact) ? "page" : undefined} onClick={onNavigate}>
+                    <Link className="ib-admin-side__item" href={child.href} aria-current={current(child) ? "page" : undefined} onClick={onNavigate}>
                       <child.icon aria-hidden="true" /><span className="ib-admin-side__label">{t(child.label)}</span>
                       {child.href === "/elevations" && pendingElevations > 0 && <span className="ib-admin-side__count" aria-label={t("admin.nav.elevations.pending", { count: pendingElevations })}>{pendingElevations}</span>}
                     </Link>

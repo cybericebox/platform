@@ -5,7 +5,7 @@ import type { OffsetPage } from "@/api/pagination"
 import type { ErrorEmailRecipient } from "@/api/errorJournal"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { useRole } from "@/lib/useRole"
-import { assignableRoles } from "@/lib/assignableRoles"
+import { useAccess, useAssignableRoles } from "@/lib/access"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -15,19 +15,26 @@ import { errorOr } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { roleLabel } from "@/lib/roles"
 
-type User = { ID: string; FirstName: string; LastName: string; Email: string; Role: string; Status: string; EmailConfirmed: boolean }
+type User = { ID: string; FirstName: string; LastName: string; Email: string; Role: string; Roles?: string[]; Status: string; EmailConfirmed: boolean }
 export function recipientState(user?: ErrorEmailRecipient) {
   if (user?.Status === "blocked") return "blocked"
+  // The server decides who gets the errors (by the role, or by the right to manage them).
+  if (user?.Eligible) return "ready"
   if (user?.Role && user.Role !== "super_admin") return "needsPromotion"
-  if (user?.Eligible && user.Role === "super_admin") return "ready"
   return user?.Status === "blocked" ? "blocked" : "pending"
 }
 export function ErrorEmailPicker({ selected, canInvite, onSelect, onClose }: {
   selected: string[]; canInvite: boolean; onSelect: (email: string, recipient: ErrorEmailRecipient) => void; onClose: () => void
 }) {
-  const { can, role } = useRole()
-  const mayGrantSuperAdmin = assignableRoles(can, role).includes("super_admin")
+  const { can } = useRole()
+  const access = useAccess()
+  const mayGrantSuperAdmin = useAssignableRoles().includes("super_admin")
   const canPromote = can("users.role.write") && mayGrantSuperAdmin
+  // Who already gets the errors: full access, or by the new model any role on everything that manages them.
+  const managesErrors = (user: User) => user.Role === "super_admin" || (user.Roles ?? []).some((key) => {
+    const found = access.roles.find((r) => r.Key === key)
+    return !!found && (found.Builtin || found.Rights.includes("errors.manage"))
+  })
   const [promoting, setPromoting] = useState<User | null>(null)
   const [promotionBusy, setPromotionBusy] = useState(false)
   const [promotionError, setPromotionError] = useState("")
@@ -61,14 +68,14 @@ export function ErrorEmailPicker({ selected, canInvite, onSelect, onClose }: {
   const email = search.trim().toLowerCase()
   const exact = rows.some((user) => user.Email?.trim().toLowerCase() === email)
   const isSelected = (value: string) => selected.some((item) => item.toLowerCase() === value.trim().toLowerCase())
-  const available = rows.filter((row) => row.Email && row.Status !== "blocked" && (row.Role === "super_admin" || canPromote) && !isSelected(row.Email))
+  const available = rows.filter((row) => row.Email && row.Status !== "blocked" && (managesErrors(row) || canPromote) && !isSelected(row.Email))
   const canCreate = canInvite && mayGrantSuperAdmin && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !searching && !error && !exact && !isSelected(email)
   const choose = (user: User) => {
-    if (user.Role !== "super_admin") {
+    if (!managesErrors(user)) {
       if (canPromote) { setPromoting(user); setPromotionError("") }
       return
     }
-    onSelect(user.Email.trim(), { Email: user.Email.trim(), UserID: user.ID, FirstName: user.FirstName, LastName: user.LastName, Role: user.Role, Status: user.Status, EmailConfirmed: user.EmailConfirmed, Eligible: user.Role === "super_admin" && user.Status === "active" && user.EmailConfirmed === true })
+    onSelect(user.Email.trim(), { Email: user.Email.trim(), UserID: user.ID, FirstName: user.FirstName, LastName: user.LastName, Role: user.Role, Status: user.Status, EmailConfirmed: user.EmailConfirmed, Eligible: managesErrors(user) && user.Status === "active" && user.EmailConfirmed === true })
     onClose()
   }
   // An invitation creates a super administrator: the typed address is confirmed first (a typo would hand full access to a stranger).
@@ -85,7 +92,7 @@ export function ErrorEmailPicker({ selected, canInvite, onSelect, onClose }: {
         setInviteError(t(`admin.users.invite.code.${outcome.Code}`)); return
       }
       const page = await apiGet<OffsetPage<User>>(`/api/users?${new URLSearchParams({ search: email, pageSize: "10" })}`)
-      const account = page.Items?.find((item) => item.Email.trim().toLowerCase() === email && item.Role === "super_admin")
+      const account = page.Items?.find((item) => item.Email.trim().toLowerCase() === email && managesErrors(item))
       if (!account) { setInviteError(t("admin.errors.settings.invitedNotFound")); return }
       choose(account)
     } catch (cause) { setInviteError(errorOr(cause, t("admin.users.invite.error"))) }
@@ -122,13 +129,13 @@ export function ErrorEmailPicker({ selected, canInvite, onSelect, onClose }: {
         : loadedQuery === null ? <LoadingArea compact className="flex-1" label={t("admin.loading")} />
           : <ul id={`${id}-list`} role="listbox" aria-label={t("admin.errors.settings.searchRecipient")} className="flex flex-1 flex-col">
             {rows.length === 0 ? <li className="flex flex-1"><EmptyState compact className="flex-1" message={t("admin.notif.broadcast.users.empty")} /></li> : rows.map((user) => {
-              const disabled = searching || !user.Email || user.Status === "blocked" || (user.Role !== "super_admin" && !canPromote) || isSelected(user.Email)
+              const disabled = searching || !user.Email || user.Status === "blocked" || (!managesErrors(user) && !canPromote) || isSelected(user.Email)
               return <li key={user.ID} role="presentation"><button type="button" role="option" id={`${id}-${user.ID}`} aria-selected={isSelected(user.Email)} disabled={disabled}
                 onClick={() => choose(user)} tabIndex={-1} className={`flex w-full flex-col gap-0.5 border-b border-border/50 px-3 py-2 text-left text-sm last:border-b-0 hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 ${available[focused % available.length]?.ID === user.ID && !searching ? "bg-accent" : ""}`}>
                 <span className="font-medium [overflow-wrap:anywhere]">{`${user.FirstName ?? ""} ${user.LastName ?? ""}`.trim() || user.Email}</span>
                 <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{user.Email}</span>
-                <span className="text-xs text-muted-foreground">{t("admin.errors.settings.recipientDetails", { role: roleLabel(user.Role), state: t(`admin.errors.settings.recipientState.${user.Status === "blocked" ? "blocked" : user.Role !== "super_admin" ? "needsPromotion" : user.Status === "active" && user.EmailConfirmed ? "ready" : "pending"}`) })}</span>
-                {user.Role !== "super_admin" && canPromote && <span className="text-xs font-medium text-primary">{t("admin.errors.settings.promoteAndAdd")}</span>}
+                <span className="text-xs text-muted-foreground">{t("admin.errors.settings.recipientDetails", { role: roleLabel(user.Role), state: t(`admin.errors.settings.recipientState.${user.Status === "blocked" ? "blocked" : !managesErrors(user) ? "needsPromotion" : user.Status === "active" && user.EmailConfirmed ? "ready" : "pending"}`) })}</span>
+                {!managesErrors(user) && canPromote && <span className="text-xs font-medium text-primary">{t("admin.errors.settings.promoteAndAdd")}</span>}
               </button></li>
             })}
           </ul>}

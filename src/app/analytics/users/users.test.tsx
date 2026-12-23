@@ -64,7 +64,7 @@ describe("analytics users page", () => {
     expect(screen.getByText("12,5")).toBeInTheDocument()
     expect(screen.getByText("Без жодного заходу: 1 060")).toBeInTheDocument()
     const roles = screen.getByRole("table", { name: "За ролями" })
-    expect(within(roles).getByText("Суперадміністратор")).toBeInTheDocument()
+    expect(within(roles).getByText("Повний доступ")).toBeInTheDocument()
     expect(await screen.findAllByTestId("echart")).toHaveLength(4)
     expect(mocks.apiGet.mock.calls[0][0]).toMatch(/^\/api\/analytics\/users\?from=.+&to=.+$/)
   })
