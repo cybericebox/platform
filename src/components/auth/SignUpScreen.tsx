@@ -1,7 +1,6 @@
 "use client"
 
 import React, { useState } from "react"
-import Link from "next/link"
 import { useForm, type SubmitHandler } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
@@ -24,8 +23,8 @@ import { AuthLayout } from "./AuthLayout"
 import { useOneShotParam } from "@/lib/useOneShotParam"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { useGuestOnly } from "@/lib/useGuestOnly"
-import { AuthDivider, AuthHeading, AuthPane, AuthSwitch, GoogleIcon, inlineLinkClass } from "./parts"
-import { t, tRich } from "@/i18n/t"
+import { AuthDivider, AuthHeading, AuthPane, AuthSwitch, GoogleIcon } from "./parts"
+import { t } from "@/i18n/t"
 import { apiPost } from "@/api/client"
 import { ResendMail, CaptchaError } from "./ResendMail"
 import { googleHint, googleStartUrl } from "@/lib/googleStart"
@@ -142,20 +141,24 @@ export function SignUpScreen() {
       <AuthPane>
         <AuthHeading title={t("register.title")} />
 
-          {/* Google sign-in bounced here because the account doesn't exist yet — say why, up top. */}
+          {/* What Google answered stands in one place, above its button. An unknown address is no error: the next step is that button. */}
           {googleError === "not_registered" && (
-            <Alert variant="warn">
+            <Alert>
               <CircleAlert />
               <AlertTitle>{t("signUp.googleNotRegisteredTitle")}</AlertTitle>
-              <AlertDescription>
-                {tRich("signUp.googleNotRegistered", {
-                  link: (
-                    <Link href={signInHref} className={inlineLinkClass}>
-                      {t("register.signIn")}
-                    </Link>
-                  ),
-                })}
-              </AlertDescription>
+              <AlertDescription>{t("signUp.googleNotRegistered", { button: t("register.continueWithGoogle") })}</AlertDescription>
+            </Alert>
+          )}
+
+          {googleError === "email_not_verified" && (
+            <Alert variant="destructive">
+              <AlertDescription>{t("signUp.googleEmailNotVerified")}</AlertDescription>
+            </Alert>
+          )}
+
+          {googleError === "failed" && (
+            <Alert variant="destructive">
+              <AlertDescription>{t("signUp.googleFailed")}</AlertDescription>
             </Alert>
           )}
 
@@ -180,19 +183,6 @@ export function SignUpScreen() {
 
           <AuthDivider label={t("register.orWithEmail")} />
 
-
-
-          {googleError === "email_not_verified" && (
-            <Alert variant="destructive">
-              <AlertDescription>{t("signUp.googleEmailNotVerified")}</AlertDescription>
-            </Alert>
-          )}
-
-          {googleError === "failed" && (
-            <Alert variant="destructive">
-              <AlertDescription>{t("signUp.googleFailed")}</AlertDescription>
-            </Alert>
-          )}
 
           <Form {...form}>
             <form
