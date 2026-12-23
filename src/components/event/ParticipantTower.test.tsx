@@ -9,9 +9,9 @@ import {ParticipantFrame, towerClock} from "./ParticipantTower";
 vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
 
 const route = vi.hoisted(() => ({pathname: "/challenges"}));
-vi.mock("next/navigation", () => ({usePathname: () => route.pathname}));
+vi.mock("next/navigation", () => ({usePathname: () => route.pathname, useRouter: () => ({push: vi.fn()})}));
 vi.mock("./EventNavigation", () => ({AccountMenu: ({tower}: {tower?: {team: string | null}}) => <button type="button" className="ib-tower__who">Person {tower?.team}</button>}));
-vi.mock("./InboxButton", () => ({InboxButton: () => <button type="button" className="ib-tower__item">Сповіщення 3</button>}));
+vi.mock("@/components/header/InboxButton", () => ({InboxButton: () => <button type="button" className="ib-tower__item">Сповіщення 3</button>}));
 vi.mock("./vpn/EventVpn", () => ({VpnTowerItem: () => <button type="button" className="ib-tower__item">VPN</button>}));
 
 const event = {

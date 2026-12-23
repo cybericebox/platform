@@ -3,7 +3,7 @@ import {readApiErrorCode} from "@/api/apiErrors";
 import {ownTeamSchema, type OwnTeam} from "@/types/ownTeam";
 export type {OwnTeam} from "@/types/ownTeam";
 import {apiOrigin, requireApiOrigin} from "@/utils/origins";
-import {catalogAllowed} from "@/utils/accountMenu";
+import {catalogAllowed} from "@/components/header/accountLinks";
 
 const meSchema = z.object({
     ID: z.string().uuid(),

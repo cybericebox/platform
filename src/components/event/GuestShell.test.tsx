@@ -30,7 +30,7 @@ function shell(authenticated: boolean, pending = false) {
 it.each(["/", "/p/rules", "/faq"])("keeps the footer theme chooser on guest page %s", pathname => {
     route.pathname = pathname;
     shell(false);
-    expect(screen.getByRole("radiogroup", {name: "Тема оформлення"}).closest("footer")).toBeTruthy();
+    expect(screen.getByRole("radiogroup", {name: "Тема"}).closest("footer")).toBeTruthy();
 });
 
 it("omits the external theme chooser for signed-in custom-page visitors", () => {

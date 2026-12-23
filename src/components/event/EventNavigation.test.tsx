@@ -105,7 +105,7 @@ it("keeps the header icons while participation is loading without exposing unkno
     const {container} = view({pending: true, pages: [publicPage]});
     expect(screen.getByRole("button", {name: "Відкрити меню"})).toHaveProperty("disabled", true);
     expect(screen.getByRole("button", {name: "Вхідні"})).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", {name: "Меню акаунта"})).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", {name: "Меню облікового запису"})).toHaveProperty("disabled", true);
     expect(container.querySelector("#event-menu")).toBeNull();
 });
 

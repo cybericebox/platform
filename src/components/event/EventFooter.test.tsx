@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 it("carries the three-way theme switch", () => {
     render(<EventFooter />);
-    const group = screen.getByRole("radiogroup", {name: "Тема оформлення"});
+    const group = screen.getByRole("radiogroup", {name: "Тема"});
     expect(group.closest("footer")).toBeTruthy();
     expect(screen.getAllByRole("radio")).toHaveLength(3);
 });

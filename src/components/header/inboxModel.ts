@@ -1,14 +1,10 @@
 // Inbox categories (docs/INBOX-DESIGN.md §2–3): pure logic shared by InboxButton and its tests.
-// No React or app imports here, so node --test runs it directly.
-
-import { safeLinkHref } from "../../utils/safeUrl"
+// Part of the shared header core (the same bytes in every frontend). No imports, so any test runner loads it.
 
 export type InboxCategory = "requests" | "personal" | "activity"
 export type InboxTab = "all" | InboxCategory
 export const INBOX_TABS: readonly InboxTab[] = ["all", "requests", "personal", "activity"]
 
-/** Default tab per app: a fixed tab, or “Requests” when open requests exist, else “All” (admin, exercises). */
-export type InboxDefaultTab = InboxTab | "requestsIfOpen"
 
 /** Tab counts: requests = open requests; the others = unread. */
 export type InboxCounts = Record<InboxTab, number>
@@ -46,7 +42,7 @@ export type InboxMessage = {
   ResolvedBy?: { ID: string; Name: string } | null
 }
 
-/** Categories are on when the poll carries a Counts object (older backends omit it). */
+/** Categories are on when the inbox answer carries a Counts object (older backends omit it). */
 export function parseCounts(value: unknown): InboxCounts | null {
   if (!value || typeof value !== "object") return null
   const raw = value as Record<string, unknown>
@@ -65,7 +61,7 @@ export function isCategory(value: unknown): value is InboxCategory {
   return value === "requests" || value === "personal" || value === "activity"
 }
 
-/** An open request waits for a decision (§8.3: ActionRequired and not resolved); it counts in “Requests” even when read. */
+/** An open request waits for a decision (§8.3: ActionRequired and not resolved); it counts in "Requests" even when read. */
 export function isOpenRequest(item: InboxMessage): boolean {
   return !!item.ActionRequired && !item.ResolvedAt
 }
@@ -75,20 +71,19 @@ export function isUnread(item: InboxMessage): boolean {
   return !item.ReadAt
 }
 
-/** “Resolved” is offered only where the server allows it (Resolvable). */
+/** "Resolved" is offered only where the server allows it (Resolvable). */
 export function canResolve(item: InboxMessage): boolean {
   return isOpenRequest(item) && item.Resolvable === true
 }
 
-/** “Needs action”: an open request keeps asking for a decision even after it was read. */
+/** "Needs action": an open request keeps asking for a decision even after it was read. */
 export function needsAction(item: InboxMessage): boolean {
   return isOpenRequest(item)
 }
 
-export function resolveDefaultTab(defaultTab: InboxDefaultTab, counts: InboxCounts | null): InboxTab {
-  if (!counts) return "all"
-  if (defaultTab === "requestsIfOpen") return counts.requests > 0 ? "requests" : "all"
-  return defaultTab
+/** Every open starts on "Requests" when open requests exist, else on "All". */
+export function resolveDefaultTab(counts: InboxCounts | null): InboxTab {
+  return counts && counts.requests > 0 ? "requests" : "all"
 }
 
 /** Whether an item belongs in the list of a tab. */
@@ -96,7 +91,7 @@ export function inTab(item: InboxMessage, tab: InboxTab): boolean {
   return tab === "all" || item.Category === tab
 }
 
-/** “Requests”: open requests first, the rest below; each group keeps the server's newest-first order. */
+/** "Requests": open requests first, the rest below; each group keeps the server's newest-first order. */
 export function orderForTab(items: InboxMessage[], tab: InboxTab): InboxMessage[] {
   if (tab !== "requests") return items
   return [...items.filter(isOpenRequest), ...items.filter((item) => !isOpenRequest(item))]
@@ -124,9 +119,25 @@ export function bellLabel(unread: number, counts: InboxCounts | null): { key: st
   return { key: "inbox.title", vars: {} }
 }
 
-/** A link the inbox may open: a site path, an anchor, http(s) or mailto; anything else is dropped. */
+/** A link the inbox may open: a site path, an anchor, http(s) or mailto; anything else is dropped. Browsers drop tabs
+ *  and line breaks inside an address and read "\" as "/", so whitespace, control characters and backslashes are refused. */
 export function safeHref(value: string): string | null {
-  return safeLinkHref(value, { schemes: ["https:", "http:", "mailto:"], anchors: true })
+  const href = value.trim()
+  if (!href || [...href].some((char) => { const code = char.charCodeAt(0); return code <= 0x20 || (code >= 0x7f && code <= 0x9f) || char === "\\" })) return null
+  if (href.startsWith("/")) return href.startsWith("//") ? null : href
+  if (href.startsWith("#")) return href.length > 1 ? href : null
+  try {
+    const url = new URL(href)
+    if (url.protocol === "mailto:") return href
+    return (url.protocol === "https:" || url.protocol === "http:") && url.hostname && !url.username && !url.password ? href : null
+  } catch {
+    return null
+  }
+}
+
+/** How long a pop-in stays: 5 s by default, 3 to 10 s when the message says. */
+export function popInDuration(value: number | null | undefined): number {
+  return value == null ? 5000 : Math.min(10000, Math.max(3000, value))
 }
 
 /** Optimistic counts after one item is read locally (the next poll corrects them).
@@ -138,13 +149,13 @@ export function countsAfterRead(counts: InboxCounts, item: InboxMessage): InboxC
   return next
 }
 
-/** Optimistic counts after “Resolved”: the request leaves “Requests” and the bell. */
+/** Optimistic counts after "Resolved": the request leaves "Requests" and the bell. */
 export function countsAfterResolve(counts: InboxCounts, item: InboxMessage): InboxCounts {
   if (!isOpenRequest(item)) return counts
   return { ...counts, all: Math.max(0, counts.all - 1), requests: Math.max(0, counts.requests - 1) }
 }
 
-/** Optimistic counts after “Mark as read” on a tab; open requests stay open. */
+/** Optimistic counts after "Mark as read" on a tab; open requests stay open. */
 export function countsAfterReadAll(counts: InboxCounts, tab: InboxTab): InboxCounts {
   if (tab === "all") return { ...counts, all: counts.requests, personal: 0, activity: 0 }
   if (tab === "requests") return counts
@@ -157,13 +168,16 @@ export function resolutionKey(resolution: string | null | undefined, hasName: bo
   return `inbox.resolved.${known}${hasName && !SYSTEM_RESOLUTIONS.includes(known) ? "" : ".system"}`
 }
 
-/** API query for a tab: the site, the event scope and the category. */
-export function inboxQuery(tab: InboxTab, eventId?: string, extra: Record<string, string> = {}): string {
-  const query = new URLSearchParams({ site: "event", ...extra })
-  if (tab !== "all") query.set("category", tab)
+/** The cursor to ask "everything after" with when the inbox was empty at baseline (the empty cursor means baseline). */
+export const INBOX_EMPTY_CURSOR = "1970-01-01T00:00:00Z_00000000-0000-0000-0000-000000000000"
+
+/** API query for a tab: the site, the event scope on event sites, the category of a tab; extra = since / before. */
+export function inboxQuery(site: string, tab: InboxTab, eventId?: string, extra: Record<string, string> = {}): string {
+  const query = new URLSearchParams({ site })
   if (eventId) query.set("event", eventId)
-  const text = query.toString()
-  return text ? `?${text}` : ""
+  if (tab !== "all") query.set("category", tab)
+  for (const [key, value] of Object.entries(extra)) query.set(key, value)
+  return `?${query.toString()}`
 }
 
 /** Row time: HH:MM today, otherwise a short date with time. */

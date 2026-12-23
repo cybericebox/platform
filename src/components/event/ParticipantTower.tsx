@@ -4,7 +4,7 @@ import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore,
 import Link from "next/link";
 import {usePathname} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
-import {ChevronLeft, ChevronRight, ClipboardList, FileText, Flag, Menu, Trophy, UsersRound, X} from "lucide-react";
+import {Bell, ChevronLeft, ChevronRight, ClipboardList, FileText, Flag, Menu, Trophy, UsersRound, X} from "lucide-react";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {getNavigationPages} from "@/api/navigationPages";
 import {getPendingEventForms} from "@/api/participantEventForms";
@@ -13,7 +13,7 @@ import {useScrollMemory} from "./useScrollMemory";
 import {STORAGE_TOWER_COLLAPSED} from "@/utils/storageKeys";
 import {EventBrandLogo} from "./EventBrandLogo";
 import {AccountMenu} from "./EventNavigation";
-import {InboxButton} from "./InboxButton";
+import {InboxButton} from "@/components/header/InboxButton";
 import {useEventOnly} from "./signin/useEventOnly";
 import {VpnTowerItem} from "./vpn/EventVpn";
 import {comparePageOrder} from "./content/pageNavigationOrder";
@@ -134,7 +134,12 @@ export function ParticipantFrame({event, participant, children}: {event: PublicE
                     {link("/participation", t(teamMode ? "tower.team" : "nav.participation"), <UsersRound className="ib-icon" aria-hidden="true" />)}
                     {!!forms.data?.length && link("/forms", t("forms.title"), <ClipboardList className="ib-icon" aria-hidden="true" />, formsWaiting)}
                     {organizerPages.map(page => <span key={page.Slug} className="event-tower__page">{link(`/${page.Slug}`, page.Title, <FileText className="ib-icon" aria-hidden="true" />)}</span>)}
-                    <InboxButton tower defaultTab="all" event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`, thisSiteOnly: eventOnly}} />
+                    <InboxButton side="right" align="start" event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`, thisSiteOnly: eventOnly}}
+                        trigger={(label, badge) => <button type="button" aria-label={label} className="ib-tower__item">
+                            <Bell className="ib-icon" aria-hidden="true" />
+                            <span className="ib-tower__label">{t("tower.notifications")}</span>
+                            {badge && <span className="ib-tower__meta">{badge}</span>}
+                        </button>} />
                 </nav>
                 <div className="ib-tower__foot">
                     <VpnTowerItem />

@@ -1,7 +1,7 @@
 import {z} from "zod";
 import {requireApiOrigin} from "@/utils/origins";
 import {readApiErrorCode, readRetryAfter} from "./apiErrors";
-import type {InboxResolution} from "@/components/event/inboxModel";
+import type {InboxResolution} from "@/components/header/inboxModel";
 
 // Contract: docs/INBOX-DESIGN.md §8.
 const itemSchema = z.object({

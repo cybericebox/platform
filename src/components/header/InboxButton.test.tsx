@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
-import {ManualDraftProvider, useSessionDraftState} from "./manage/manualDraft";
+import {ManualDraftProvider, useSessionDraftState} from "@/components/event/manage/manualDraft";
 import {t} from "@/i18n/t";
 
 const api = vi.hoisted(() => ({
@@ -151,7 +151,7 @@ describe("inbox", () => {
 
     it("keeps a polite live region mounted before any pop-in arrives", async () => {
         render(<InboxButton event={{id: "e1", otherEventsHref: "/"}} />);
-        await waitFor(() => expect(document.querySelector(".event-notifications__popins[aria-live=polite]")).toBeTruthy());
+        await waitFor(() => expect(document.querySelector(".ib-head-popins[aria-live=polite]")).toBeTruthy());
     });
 
     it("resolves a request at once and keeps the other resolve buttons enabled while the save is pending", async () => {
@@ -194,7 +194,7 @@ describe("inbox", () => {
 
     it("marks unread rows with the word 'New' and no dot", async () => {
         await openInbox();
-        expect(document.querySelector(".event-notification-card__unread")).toBeNull();
+        expect(document.querySelector(".ib-head-card__dot")).toBeNull();
         expect(screen.getAllByText(t("inbox.unreadItem")).length).toBe(2);
     });
 
