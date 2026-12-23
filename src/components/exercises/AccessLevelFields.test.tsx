@@ -88,4 +88,10 @@ describe("AccessLevelFields event picker", () => {
       vi.useRealTimers()
     }
   })
+
+  it("keeps every radio and checkbox its full size when the text wraps", async () => {
+    render(<Harness initial={{ level: "selected", eventIds: [] }} />)
+    await act(async () => {})
+    for (const input of [...screen.getAllByRole("radio"), ...screen.getAllByRole("checkbox")]) expect(input).toHaveClass("shrink-0")
+  })
 })
