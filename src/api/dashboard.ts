@@ -2,7 +2,7 @@
 // The wire shape is mapped to the shape the page reads.
 import { apiGet } from "@/api/client"
 
-export type AttentionKind = "failed_stands" | "events_without_reservation" | "pending_elevations" | "open_errors" | "mail_errors"
+export type AttentionKind = "failed_stands" | "events_without_reservation" | "pending_elevations" | "open_errors" | "mail_errors" | "mail_not_set_up"
 export type AttentionItem = { Kind: AttentionKind; Count: number; Items?: { Label: string; Href: string }[] | null }
 export type DashboardEvent = {
   ID: string
@@ -33,6 +33,7 @@ export const ATTENTION_HREF: Record<AttentionKind, string> = {
   pending_elevations: "/elevations",
   open_errors: "/errors",
   mail_errors: "/analytics/notifications",
+  mail_not_set_up: "/settings/mail",
 }
 
 type WireAttention = { Kind: AttentionKind; Count: number; Target?: string; Items?: { ID: string; Label: string; Count?: number; At?: string | null }[] | null }

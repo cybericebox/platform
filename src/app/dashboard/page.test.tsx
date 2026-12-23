@@ -36,6 +36,12 @@ describe("dashboard", () => {
     expect(screen.getByRole("link", { name: /admin.dashboard.attention.open_errors/ })).toHaveAttribute("href", "/errors")
   })
 
+  it("says that mail is not set up and leads to the mail settings", async () => {
+    api.get.mockResolvedValue({ ...wire, Attention: [{ Kind: "mail_not_set_up", Count: 0, Target: "mail", Items: [] }] })
+    render(<Page />)
+    expect(await screen.findByRole("link", { name: /admin.dashboard.attention.mail_not_set_up/ })).toHaveAttribute("href", "/settings/mail")
+  })
+
   it("shows running events with their counts, the 7-day trends and the infrastructure", async () => {
     render(<Page />)
     expect(await screen.findByRole("link", { name: "Осінній CTF" })).toHaveAttribute("href", "/events/detail?id=e1")
