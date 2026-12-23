@@ -22,7 +22,10 @@ func TestSettingTheRoleTakesTheGrantsAway(t *testing.T) {
 	}
 	exec(`UPDATE users SET status = 'active' WHERE id = $1`, e.userID)
 	exec(`INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'super_admin')`, e.userID)
-	for i, given := range []string{"support", "admin"} {
+	// A composed role too: the role column never knew it.
+	exec(`INSERT INTO access_roles (key, name, kind) VALUES ('custom_desk', 'Desk', 'platform')`)
+	exec(`INSERT INTO access_role_rights (role_key, right_key) VALUES ('custom_desk', 'users.view')`)
+	for i, given := range []string{"support", "admin", "custom_desk"} {
 		person := uuid.Must(uuid.NewV7())
 		exec(`INSERT INTO users (id, email, role, status, created_at, updated_at) VALUES ($1, $2, 'user', 'active', now(), now())`,
 			person, given+"@example.test")
@@ -36,4 +39,9 @@ func TestSettingTheRoleTakesTheGrantsAway(t *testing.T) {
 		require.NoError(t, e.db.Pool.QueryRow(ctx, `SELECT count(*) FROM access_grants WHERE subject_id = $1`, person).Scan(&held))
 		require.Zerof(t, held, "%s stays with the person", given)
 	}
+	// The last holder of full access is kept, whatever the column says.
+	exec(`UPDATE users SET role = 'user' WHERE id = $1`, e.userID)
+	exec(`INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'super_admin') ON CONFLICT DO NOTHING`, e.userID)
+	err := e.uc.DeleteAccount(e.signedIn(0), e.userID, factorPass)
+	require.Errorf(t, err, "the last full access went")
 }

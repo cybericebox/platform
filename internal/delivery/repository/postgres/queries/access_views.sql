@@ -39,19 +39,22 @@ LIMIT 2000;
 -- name: ListAccessJournal :many
 -- The changes of the grants, newest first; before_id is the last entry of the page before.
 SELECT l.id, l.at, l.actor_id, l.action, l.scope_type, l.event_id, l.module_id, l.subject_type, l.subject_id, l.group_id,
-       l.role_key, l.reason,
+       l.role_key, l.reason, l.added_rights, l.removed_rights,
+       COALESCE(gr.name, sg.name, '')::text AS group_name,
        COALESCE(NULLIF(btrim(concat_ws(' ', a.first_name, a.last_name)), ''), a.email, '')::text AS actor_name,
        COALESCE(NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''), u.email, sg.name, '')::text AS subject_name,
-       COALESCE(r.name, '')::text AS role_name,
+       COALESCE(NULLIF(l.role_name, ''), r.name, '')::text AS role_name,
        COALESCE(NULLIF(e.internal_name, ''), e.name, x.name, '')::text AS object_name
 FROM access_grant_log l
          LEFT JOIN users a ON a.id = l.actor_id
          LEFT JOIN users u ON l.subject_type = 'user' AND u.id = l.subject_id
          LEFT JOIN access_groups sg ON l.subject_type = 'group' AND sg.id = l.subject_id
+         LEFT JOIN access_groups gr ON gr.id = l.group_id
          LEFT JOIN access_roles r ON r.key = l.role_key
          LEFT JOIN events e ON e.id = l.event_id
          LEFT JOIN exercises x ON x.id = l.module_id
-WHERE (sqlc.arg(before_id)::bigint = 0 OR l.id < sqlc.arg(before_id)::bigint)
+WHERE (sqlc.arg(role_key)::text = '' OR l.role_key = sqlc.arg(role_key)::text)
+  AND (sqlc.arg(before_id)::bigint = 0 OR l.id < sqlc.arg(before_id)::bigint)
   AND (sqlc.narg(event_id)::uuid IS NULL OR l.event_id = sqlc.narg(event_id)::uuid)
   AND (sqlc.narg(module_id)::uuid IS NULL OR l.module_id = sqlc.narg(module_id)::uuid)
   AND (sqlc.narg(person_id)::uuid IS NULL OR (l.subject_type = 'user' AND l.subject_id = sqlc.narg(person_id)::uuid))

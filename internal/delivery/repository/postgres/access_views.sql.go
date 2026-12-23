@@ -15,27 +15,31 @@ import (
 
 const listAccessJournal = `-- name: ListAccessJournal :many
 SELECT l.id, l.at, l.actor_id, l.action, l.scope_type, l.event_id, l.module_id, l.subject_type, l.subject_id, l.group_id,
-       l.role_key, l.reason,
+       l.role_key, l.reason, l.added_rights, l.removed_rights,
+       COALESCE(gr.name, sg.name, '')::text AS group_name,
        COALESCE(NULLIF(btrim(concat_ws(' ', a.first_name, a.last_name)), ''), a.email, '')::text AS actor_name,
        COALESCE(NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''), u.email, sg.name, '')::text AS subject_name,
-       COALESCE(r.name, '')::text AS role_name,
+       COALESCE(NULLIF(l.role_name, ''), r.name, '')::text AS role_name,
        COALESCE(NULLIF(e.internal_name, ''), e.name, x.name, '')::text AS object_name
 FROM access_grant_log l
          LEFT JOIN users a ON a.id = l.actor_id
          LEFT JOIN users u ON l.subject_type = 'user' AND u.id = l.subject_id
          LEFT JOIN access_groups sg ON l.subject_type = 'group' AND sg.id = l.subject_id
+         LEFT JOIN access_groups gr ON gr.id = l.group_id
          LEFT JOIN access_roles r ON r.key = l.role_key
          LEFT JOIN events e ON e.id = l.event_id
          LEFT JOIN exercises x ON x.id = l.module_id
-WHERE ($1::bigint = 0 OR l.id < $1::bigint)
-  AND ($2::uuid IS NULL OR l.event_id = $2::uuid)
-  AND ($3::uuid IS NULL OR l.module_id = $3::uuid)
-  AND ($4::uuid IS NULL OR (l.subject_type = 'user' AND l.subject_id = $4::uuid))
+WHERE ($1::text = '' OR l.role_key = $1::text)
+  AND ($2::bigint = 0 OR l.id < $2::bigint)
+  AND ($3::uuid IS NULL OR l.event_id = $3::uuid)
+  AND ($4::uuid IS NULL OR l.module_id = $4::uuid)
+  AND ($5::uuid IS NULL OR (l.subject_type = 'user' AND l.subject_id = $5::uuid))
 ORDER BY l.id DESC
-LIMIT $5
+LIMIT $6
 `
 
 type ListAccessJournalParams struct {
+	RoleKey  string        `json:"role_key"`
 	BeforeID int64         `json:"before_id"`
 	EventID  uuid.NullUUID `json:"event_id"`
 	ModuleID uuid.NullUUID `json:"module_id"`
@@ -44,27 +48,31 @@ type ListAccessJournalParams struct {
 }
 
 type ListAccessJournalRow struct {
-	ID          int64         `json:"id"`
-	At          time.Time     `json:"at"`
-	ActorID     uuid.NullUUID `json:"actor_id"`
-	Action      string        `json:"action"`
-	ScopeType   string        `json:"scope_type"`
-	EventID     uuid.NullUUID `json:"event_id"`
-	ModuleID    uuid.NullUUID `json:"module_id"`
-	SubjectType string        `json:"subject_type"`
-	SubjectID   uuid.NullUUID `json:"subject_id"`
-	GroupID     uuid.NullUUID `json:"group_id"`
-	RoleKey     string        `json:"role_key"`
-	Reason      string        `json:"reason"`
-	ActorName   string        `json:"actor_name"`
-	SubjectName string        `json:"subject_name"`
-	RoleName    string        `json:"role_name"`
-	ObjectName  string        `json:"object_name"`
+	ID            int64         `json:"id"`
+	At            time.Time     `json:"at"`
+	ActorID       uuid.NullUUID `json:"actor_id"`
+	Action        string        `json:"action"`
+	ScopeType     string        `json:"scope_type"`
+	EventID       uuid.NullUUID `json:"event_id"`
+	ModuleID      uuid.NullUUID `json:"module_id"`
+	SubjectType   string        `json:"subject_type"`
+	SubjectID     uuid.NullUUID `json:"subject_id"`
+	GroupID       uuid.NullUUID `json:"group_id"`
+	RoleKey       string        `json:"role_key"`
+	Reason        string        `json:"reason"`
+	AddedRights   []string      `json:"added_rights"`
+	RemovedRights []string      `json:"removed_rights"`
+	GroupName     string        `json:"group_name"`
+	ActorName     string        `json:"actor_name"`
+	SubjectName   string        `json:"subject_name"`
+	RoleName      string        `json:"role_name"`
+	ObjectName    string        `json:"object_name"`
 }
 
 // The changes of the grants, newest first; before_id is the last entry of the page before.
 func (q *Queries) ListAccessJournal(ctx context.Context, arg ListAccessJournalParams) ([]ListAccessJournalRow, error) {
 	rows, err := q.db.Query(ctx, listAccessJournal,
+		arg.RoleKey,
 		arg.BeforeID,
 		arg.EventID,
 		arg.ModuleID,
@@ -91,6 +99,9 @@ func (q *Queries) ListAccessJournal(ctx context.Context, arg ListAccessJournalPa
 			&i.GroupID,
 			&i.RoleKey,
 			&i.Reason,
+			&i.AddedRights,
+			&i.RemovedRights,
+			&i.GroupName,
 			&i.ActorName,
 			&i.SubjectName,
 			&i.RoleName,

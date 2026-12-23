@@ -159,7 +159,7 @@ BEGIN
     END IF;
     RETURN NULL;
 END
-$$;;
+$$;
 
 CREATE TRIGGER event_managers_access_sync
     AFTER INSERT OR UPDATE OR DELETE

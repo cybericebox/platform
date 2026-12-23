@@ -1095,6 +1095,21 @@ func (mr *MockQuerierMockRecorder) CopyEventSettings(ctx, arg any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CopyEventSettings", reflect.TypeOf((*MockQuerier)(nil).CopyEventSettings), ctx, arg)
 }
 
+// CountAccessRoleHolders mocks base method.
+func (m *MockQuerier) CountAccessRoleHolders(ctx context.Context, arg postgres.CountAccessRoleHoldersParams) ([]postgres.CountAccessRoleHoldersRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountAccessRoleHolders", ctx, arg)
+	ret0, _ := ret[0].([]postgres.CountAccessRoleHoldersRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountAccessRoleHolders indicates an expected call of CountAccessRoleHolders.
+func (mr *MockQuerierMockRecorder) CountAccessRoleHolders(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountAccessRoleHolders", reflect.TypeOf((*MockQuerier)(nil).CountAccessRoleHolders), ctx, arg)
+}
+
 // CountActiveAssistantRunsOfActor mocks base method.
 func (m *MockQuerier) CountActiveAssistantRunsOfActor(ctx context.Context, actorID uuid.UUID) (int64, error) {
 	m.ctrl.T.Helper()
@@ -1798,6 +1813,21 @@ func (m *MockQuerier) CountOpenFairPlayReportsOfTeam(ctx context.Context, teamID
 func (mr *MockQuerierMockRecorder) CountOpenFairPlayReportsOfTeam(ctx, teamID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountOpenFairPlayReportsOfTeam", reflect.TypeOf((*MockQuerier)(nil).CountOpenFairPlayReportsOfTeam), ctx, teamID)
+}
+
+// CountOpenRoleInvitations mocks base method.
+func (m *MockQuerier) CountOpenRoleInvitations(ctx context.Context, roleKey string) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountOpenRoleInvitations", ctx, roleKey)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountOpenRoleInvitations indicates an expected call of CountOpenRoleInvitations.
+func (mr *MockQuerierMockRecorder) CountOpenRoleInvitations(ctx, roleKey any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountOpenRoleInvitations", reflect.TypeOf((*MockQuerier)(nil).CountOpenRoleInvitations), ctx, roleKey)
 }
 
 // CountOtherActiveAssistantRunsOnDeploy mocks base method.
@@ -9255,6 +9285,20 @@ func (m *MockQuerier) InsertAccessRole(ctx context.Context, arg postgres.InsertA
 func (mr *MockQuerierMockRecorder) InsertAccessRole(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertAccessRole", reflect.TypeOf((*MockQuerier)(nil).InsertAccessRole), ctx, arg)
+}
+
+// InsertAccessRoleLog mocks base method.
+func (m *MockQuerier) InsertAccessRoleLog(ctx context.Context, arg postgres.InsertAccessRoleLogParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InsertAccessRoleLog", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// InsertAccessRoleLog indicates an expected call of InsertAccessRoleLog.
+func (mr *MockQuerierMockRecorder) InsertAccessRoleLog(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertAccessRoleLog", reflect.TypeOf((*MockQuerier)(nil).InsertAccessRoleLog), ctx, arg)
 }
 
 // InsertAssistantRunAnswer mocks base method.

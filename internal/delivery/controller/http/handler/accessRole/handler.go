@@ -173,6 +173,8 @@ func object(c *gin.Context) (accessUseCase.Object, bool) {
 type rightResponse struct {
 	Right        string   `json:"Right"`
 	Object       string   `json:"Object"`
+	// Section is the part of the screen of roles the right belongs to.
+	Section      string   `json:"Section"`
 	AllOnly      bool     `json:"AllOnly"`
 	Requires     []string `json:"Requires"`
 	SecondFactor bool     `json:"SecondFactor"`
@@ -199,7 +201,7 @@ func (h *Handler) catalogue(c *gin.Context) {
 	specs := rights.Catalogue()
 	out := make([]rightResponse, len(specs))
 	for i, s := range specs {
-		out[i] = rightResponse{Right: string(s.Right), Object: classNames[s.Class], AllOnly: s.AllOnly, Requires: names(s.Requires),
+		out[i] = rightResponse{Right: string(s.Right), Object: classNames[s.Class], Section: rights.Section(s.Right), AllOnly: s.AllOnly, Requires: names(s.Requires),
 			SecondFactor: s.RequiresSecondFactor, Dangerous: s.Dangerous()}
 	}
 	response.AbortWithData(c, out)
@@ -284,11 +286,15 @@ type roleResponse struct {
 	Builtin     bool       `json:"Builtin"`
 	System      bool       `json:"System"`
 	Rights      []string   `json:"Rights"`
+	// HoldersPeople and HoldersGroups are who holds the role now: anywhere for the list of the platform, on the event or
+	// the module for their lists.
+	HoldersPeople int64 `json:"HoldersPeople"`
+	HoldersGroups int64 `json:"HoldersGroups"`
 }
 
 func roleOf(r accessUseCase.Role) roleResponse {
 	return roleResponse{Key: r.Key, Name: r.Name, Description: r.Description, Kind: string(r.Kind), EventID: r.EventID,
-		Builtin: r.Builtin, System: r.System, Rights: names(r.Rights)}
+		Builtin: r.Builtin, System: r.System, Rights: names(r.Rights), HoldersPeople: r.HoldersPeople, HoldersGroups: r.HoldersGroups}
 }
 
 type roleRequest struct {
@@ -623,6 +629,10 @@ type journalEntryResponse struct {
 	SubjectID   *uuid.UUID `json:"SubjectID"`
 	SubjectName string     `json:"SubjectName"`
 	GroupID     *uuid.UUID `json:"GroupID"`
+	GroupName   string     `json:"GroupName"`
+	// AddedRights and RemovedRights are what a change of a role did to its rights.
+	AddedRights   []string `json:"AddedRights"`
+	RemovedRights []string `json:"RemovedRights"`
 	Role        string     `json:"Role"`
 	RoleName    string     `json:"RoleName"`
 	Reason      string     `json:"Reason"`
@@ -642,11 +652,12 @@ type journalResponse struct {
 // @Param    moduleID  query  string  false  "one module"
 // @Param    personID  query  string  false  "one person"
 // @Param    before    query  int     false  "the last entry of the page before"
+// @Param    role      query  string  false  "one role"
 // @Success  200  {object}  response.Response{data=journalResponse}
 // @Failure  403  {object}  response.Response
 // @Router   /access/journal [get]
 func (h *Handler) journal(c *gin.Context) {
-	var f accessUseCase.JournalFilter
+	f := accessUseCase.JournalFilter{Role: c.Query("role")}
 	for name, to := range map[string]*uuid.UUID{"eventID": &f.EventID, "moduleID": &f.ModuleID, "personID": &f.PersonID} {
 		if raw := c.Query(name); raw != "" {
 			id, err := uuid.FromString(raw)
@@ -674,7 +685,8 @@ func (h *Handler) journal(c *gin.Context) {
 	for i, e := range page.Entries {
 		out.Entries[i] = journalEntryResponse{ID: e.ID, At: e.At, ActorID: e.ActorID, ActorName: e.ActorName, Action: e.Action, Scope: e.Scope,
 			EventID: e.EventID, ModuleID: e.ModuleID, ObjectName: e.ObjectName, SubjectType: e.SubjectType, SubjectID: e.SubjectID,
-			SubjectName: e.SubjectName, GroupID: e.GroupID, Role: e.Role, RoleName: e.RoleName, Reason: e.Reason}
+			SubjectName: e.SubjectName, GroupID: e.GroupID, GroupName: e.GroupName, AddedRights: e.AddedRights,
+			RemovedRights: e.RemovedRights, Role: e.Role, RoleName: e.RoleName, Reason: e.Reason}
 	}
 	c.Header("Cache-Control", "private, no-store")
 	response.AbortWithData(c, out)

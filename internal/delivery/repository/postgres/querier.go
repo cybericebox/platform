@@ -154,6 +154,9 @@ type Querier interface {
 	CopyEventPages(ctx context.Context, arg CopyEventPagesParams) error
 	// Copy of an event into a new one (docs/specs/ADMIN.md §2): settings, theme, pages, never people or results.
 	CopyEventSettings(ctx context.Context, arg CopyEventSettingsParams) error
+	// How many people, groups and objects hold each role: on one event, on one module, or anywhere with both ids null. With
+	// live, grants that ran out are left out.
+	CountAccessRoleHolders(ctx context.Context, arg CountAccessRoleHoldersParams) ([]CountAccessRoleHoldersRow, error)
 	CountActiveAssistantRunsOfActor(ctx context.Context, actorID uuid.UUID) (int64, error)
 	CountActiveExerciseTestDeploys(ctx context.Context, arg CountActiveExerciseTestDeploysParams) (int64, error)
 	// How many journal rows the filters match (no cursor, no limit).
@@ -241,6 +244,7 @@ type Querier interface {
 	CountLiveEventsWithTag(ctx context.Context, arg CountLiveEventsWithTagParams) (int64, error)
 	CountNotificationBroadcasts(ctx context.Context, arg CountNotificationBroadcastsParams) (int64, error)
 	CountOpenFairPlayReportsOfTeam(ctx context.Context, teamID uuid.UUID) (int32, error)
+	CountOpenRoleInvitations(ctx context.Context, roleKey string) (int64, error)
 	// The active runs of a lab other than one of them (the runs of several opponents share one lab).
 	CountOtherActiveAssistantRunsOnDeploy(ctx context.Context, arg CountOtherActiveAssistantRunsOnDeployParams) (int64, error)
 	CountPendingExerciseResourceElevations(ctx context.Context) (int64, error)
@@ -1112,6 +1116,8 @@ type Querier interface {
 	InsertAccessGroupLog(ctx context.Context, arg InsertAccessGroupLogParams) error
 	InsertAccessLog(ctx context.Context, arg InsertAccessLogParams) error
 	InsertAccessRole(ctx context.Context, arg InsertAccessRoleParams) error
+	// A change of a role itself.
+	InsertAccessRoleLog(ctx context.Context, arg InsertAccessRoleLogParams) error
 	// The judgement of one answer event; an answer seen again is ignored (the judgement stays).
 	InsertAssistantRunAnswer(ctx context.Context, arg InsertAssistantRunAnswerParams) (int64, error)
 	// Stores one brain frame verbatim; a frame seen again (a resumed stream) is ignored.
@@ -1165,7 +1171,7 @@ type Querier interface {
 	LinkFairPlayReportCase(ctx context.Context, arg LinkFairPlayReportCaseParams) (int64, error)
 	// The grants made on everything (both ids null), on one event or on one module, with whom they name.
 	ListAccessGrantsOn(ctx context.Context, arg ListAccessGrantsOnParams) ([]ListAccessGrantsOnRow, error)
-	// Every grant of a group, platform and event, newest first.
+	// Every grant of a group (platform, event and module), newest first, with the names of the role and of the object.
 	ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListAccessGroupGrantsRow, error)
 	ListAccessGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListAccessGroupMembersRow, error)
 	ListAccessGroups(ctx context.Context, includeArchived bool) ([]ListAccessGroupsRow, error)

@@ -525,6 +525,12 @@ const docTemplate = `{
                         "description": "the last entry of the page before",
                         "name": "before",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "one role",
+                        "name": "role",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -35678,10 +35684,20 @@ const docTemplate = `{
                 "ID": {
                     "type": "string"
                 },
+                "ModuleID": {
+                    "description": "Scope \"module\" names ModuleID; ObjectName is the name of the event or the module.",
+                    "type": "string"
+                },
+                "ObjectName": {
+                    "type": "string"
+                },
                 "Reason": {
                     "type": "string"
                 },
                 "Role": {
+                    "type": "string"
+                },
+                "RoleName": {
                     "type": "string"
                 },
                 "Scope": {
@@ -35899,6 +35915,13 @@ const docTemplate = `{
                 "ActorName": {
                     "type": "string"
                 },
+                "AddedRights": {
+                    "description": "AddedRights and RemovedRights are what a change of a role did to its rights.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "At": {
                     "type": "string"
                 },
@@ -35906,6 +35929,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "GroupID": {
+                    "type": "string"
+                },
+                "GroupName": {
                     "type": "string"
                 },
                 "ID": {
@@ -35919,6 +35945,12 @@ const docTemplate = `{
                 },
                 "Reason": {
                     "type": "string"
+                },
+                "RemovedRights": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "Role": {
                     "type": "string"
@@ -36057,6 +36089,10 @@ const docTemplate = `{
                 },
                 "SecondFactor": {
                     "type": "boolean"
+                },
+                "Section": {
+                    "description": "Section is the part of the screen of roles the right belongs to.",
+                    "type": "string"
                 }
             }
         },
@@ -36095,6 +36131,13 @@ const docTemplate = `{
                 },
                 "EventID": {
                     "type": "string"
+                },
+                "HoldersGroups": {
+                    "type": "integer"
+                },
+                "HoldersPeople": {
+                    "description": "HoldersPeople and HoldersGroups are who holds the role now: anywhere for the list of the platform, on the event or\nthe module for their lists.",
+                    "type": "integer"
                 },
                 "Key": {
                     "type": "string"

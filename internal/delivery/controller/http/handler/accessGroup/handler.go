@@ -95,6 +95,10 @@ type grantItem struct {
 	GrantedAt time.Time  `json:"GrantedAt"`
 	ExpiresAt *time.Time `json:"ExpiresAt"`
 	Reason    string     `json:"Reason"`
+	// Scope "module" names ModuleID; ObjectName is the name of the event or the module.
+	ModuleID   *uuid.UUID `json:"ModuleID"`
+	RoleName   string     `json:"RoleName"`
+	ObjectName string     `json:"ObjectName"`
 }
 
 type groupRequest struct {
@@ -302,7 +306,8 @@ func (h *Handler) listGrants(c *gin.Context) {
 	}
 	out := make([]grantItem, len(grants))
 	for i, g := range grants {
-		out[i] = grantItem{g.ID, g.Scope, g.EventID, g.Role, g.GrantedBy, g.GrantedAt, g.ExpiresAt, g.Reason}
+		out[i] = grantItem{ID: g.ID, Scope: g.Scope, EventID: g.EventID, ModuleID: g.ModuleID, Role: g.Role, RoleName: g.RoleName,
+			ObjectName: g.ObjectName, GrantedBy: g.GrantedBy, GrantedAt: g.GrantedAt, ExpiresAt: g.ExpiresAt, Reason: g.Reason}
 	}
 	response.AbortWithData(c, out)
 }

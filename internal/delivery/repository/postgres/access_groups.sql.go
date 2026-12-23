@@ -240,30 +240,41 @@ func (q *Queries) IsApprovedParticipant(ctx context.Context, arg IsApprovedParti
 }
 
 const listAccessGroupGrants = `-- name: ListAccessGroupGrants :many
-SELECT p.id, 'platform'::text AS scope_type, NULL::uuid AS event_id, p.role_key, p.granted_by, p.granted_at, p.expires_at, p.reason
-FROM access_grants p
-WHERE p.subject_type = 'group'
-  AND p.subject_id = $1
-UNION ALL
-SELECT e.id, 'event'::text, e.event_id, e.role_key, e.granted_by, e.granted_at, e.expires_at, e.reason
-FROM event_access_grants e
-WHERE e.subject_type = 'group'
-  AND e.subject_id = $1
-ORDER BY granted_at DESC, id
+SELECT held.id, held.scope_type, held.event_id, held.module_id, held.role_key, held.granted_by, held.granted_at, held.expires_at, held.reason,
+       COALESCE(r.name, '')::text AS role_name,
+       COALESCE(NULLIF(ev.internal_name, ''), ev.name, x.name, '')::text AS object_name
+FROM (SELECT id, 'platform'::text AS scope_type, NULL::uuid AS event_id, NULL::uuid AS module_id, subject_type, subject_id,
+             role_key, granted_by, granted_at, expires_at, reason
+      FROM access_grants
+      UNION ALL
+      SELECT id, 'event'::text, event_id, NULL::uuid, subject_type, subject_id, role_key, granted_by, granted_at, expires_at, reason
+      FROM event_access_grants
+      UNION ALL
+      SELECT id, 'module'::text, NULL::uuid, exercise_id, subject_type, subject_id, role_key, granted_by, granted_at, expires_at, reason
+      FROM module_access_grants) held
+         LEFT JOIN access_roles r ON r.key = held.role_key
+         LEFT JOIN events ev ON ev.id = held.event_id
+         LEFT JOIN exercises x ON x.id = held.module_id
+WHERE held.subject_type = 'group'
+  AND held.subject_id = $1::uuid
+ORDER BY held.granted_at DESC, held.id
 `
 
 type ListAccessGroupGrantsRow struct {
-	ID        uuid.UUID          `json:"id"`
-	ScopeType string             `json:"scope_type"`
-	EventID   uuid.NullUUID      `json:"event_id"`
-	RoleKey   string             `json:"role_key"`
-	GrantedBy uuid.NullUUID      `json:"granted_by"`
-	GrantedAt time.Time          `json:"granted_at"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
-	Reason    string             `json:"reason"`
+	ID         uuid.UUID          `json:"id"`
+	ScopeType  string             `json:"scope_type"`
+	EventID    uuid.NullUUID      `json:"event_id"`
+	ModuleID   uuid.NullUUID      `json:"module_id"`
+	RoleKey    string             `json:"role_key"`
+	GrantedBy  uuid.NullUUID      `json:"granted_by"`
+	GrantedAt  time.Time          `json:"granted_at"`
+	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+	Reason     string             `json:"reason"`
+	RoleName   string             `json:"role_name"`
+	ObjectName string             `json:"object_name"`
 }
 
-// Every grant of a group, platform and event, newest first.
+// Every grant of a group (platform, event and module), newest first, with the names of the role and of the object.
 func (q *Queries) ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListAccessGroupGrantsRow, error) {
 	rows, err := q.db.Query(ctx, listAccessGroupGrants, subjectID)
 	if err != nil {
@@ -277,11 +288,14 @@ func (q *Queries) ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID
 			&i.ID,
 			&i.ScopeType,
 			&i.EventID,
+			&i.ModuleID,
 			&i.RoleKey,
 			&i.GrantedBy,
 			&i.GrantedAt,
 			&i.ExpiresAt,
 			&i.Reason,
+			&i.RoleName,
+			&i.ObjectName,
 		); err != nil {
 			return nil, err
 		}

@@ -162,6 +162,38 @@ INSERT INTO access_grant_log (actor_id, action, scope_type, event_id, module_id,
 VALUES (sqlc.arg(actor_id)::uuid, sqlc.arg(action), sqlc.arg(scope_type), sqlc.narg(event_id), sqlc.narg(module_id), sqlc.arg(subject_type),
         sqlc.narg(subject_id), sqlc.arg(role_key), sqlc.arg(reason));
 
+-- name: InsertAccessRoleLog :exec
+-- A change of a role itself.
+INSERT INTO access_grant_log (actor_id, action, scope_type, event_id, subject_type, role_key, role_name, added_rights, removed_rights)
+VALUES (sqlc.arg(actor_id)::uuid, sqlc.arg(action), sqlc.arg(scope_type), sqlc.narg(event_id), 'user', sqlc.arg(role_key),
+        sqlc.arg(role_name), sqlc.arg(added_rights)::text[], sqlc.arg(removed_rights)::text[]);
+
+-- name: CountAccessRoleHolders :many
+-- How many people, groups and objects hold each role: on one event, on one module, or anywhere with both ids null. With
+-- live, grants that ran out are left out.
+SELECT g.role_key,
+       count(DISTINCT g.subject_id) FILTER (WHERE g.subject_type = 'user')::bigint  AS people,
+       count(DISTINCT g.subject_id) FILTER (WHERE g.subject_type = 'group')::bigint AS groups,
+       count(DISTINCT COALESCE(g.event_id, g.module_id))::bigint                    AS objects
+FROM (SELECT NULL::uuid AS event_id, NULL::uuid AS module_id, subject_type, subject_id, role_key, expires_at
+      FROM access_grants
+      UNION ALL
+      SELECT event_id, NULL::uuid, subject_type, subject_id, role_key, expires_at
+      FROM event_access_grants
+      UNION ALL
+      SELECT NULL::uuid, exercise_id, subject_type, subject_id, role_key, expires_at
+      FROM module_access_grants) g
+WHERE (sqlc.narg(event_id)::uuid IS NULL OR g.event_id = sqlc.narg(event_id)::uuid)
+  AND (sqlc.narg(module_id)::uuid IS NULL OR g.module_id = sqlc.narg(module_id)::uuid)
+  AND (NOT sqlc.arg(live)::boolean OR g.expires_at IS NULL OR g.expires_at > now())
+GROUP BY g.role_key;
+
+-- name: CountOpenRoleInvitations :one
+SELECT count(*)::bigint
+FROM event_staff_invitations
+WHERE role_key = sqlc.arg(role_key)
+  AND closed_at IS NULL;
+
 -- name: RemoveAccountAccess :exec
 -- Everything an account that is deleted holds goes with it: its roles on everything, on events and on modules, and its
 -- group memberships, each with its line in the journal.

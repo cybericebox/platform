@@ -79,6 +79,79 @@ func (q *Queries) AddAccessRoleRights(ctx context.Context, arg AddAccessRoleRigh
 	return err
 }
 
+const countAccessRoleHolders = `-- name: CountAccessRoleHolders :many
+SELECT g.role_key,
+       count(DISTINCT g.subject_id) FILTER (WHERE g.subject_type = 'user')::bigint  AS people,
+       count(DISTINCT g.subject_id) FILTER (WHERE g.subject_type = 'group')::bigint AS groups,
+       count(DISTINCT COALESCE(g.event_id, g.module_id))::bigint                    AS objects
+FROM (SELECT NULL::uuid AS event_id, NULL::uuid AS module_id, subject_type, subject_id, role_key, expires_at
+      FROM access_grants
+      UNION ALL
+      SELECT event_id, NULL::uuid, subject_type, subject_id, role_key, expires_at
+      FROM event_access_grants
+      UNION ALL
+      SELECT NULL::uuid, exercise_id, subject_type, subject_id, role_key, expires_at
+      FROM module_access_grants) g
+WHERE ($1::uuid IS NULL OR g.event_id = $1::uuid)
+  AND ($2::uuid IS NULL OR g.module_id = $2::uuid)
+  AND (NOT $3::boolean OR g.expires_at IS NULL OR g.expires_at > now())
+GROUP BY g.role_key
+`
+
+type CountAccessRoleHoldersParams struct {
+	EventID  uuid.NullUUID `json:"event_id"`
+	ModuleID uuid.NullUUID `json:"module_id"`
+	Live     bool          `json:"live"`
+}
+
+type CountAccessRoleHoldersRow struct {
+	RoleKey string `json:"role_key"`
+	People  int64  `json:"people"`
+	Groups  int64  `json:"groups"`
+	Objects int64  `json:"objects"`
+}
+
+// How many people, groups and objects hold each role: on one event, on one module, or anywhere with both ids null. With
+// live, grants that ran out are left out.
+func (q *Queries) CountAccessRoleHolders(ctx context.Context, arg CountAccessRoleHoldersParams) ([]CountAccessRoleHoldersRow, error) {
+	rows, err := q.db.Query(ctx, countAccessRoleHolders, arg.EventID, arg.ModuleID, arg.Live)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountAccessRoleHoldersRow{}
+	for rows.Next() {
+		var i CountAccessRoleHoldersRow
+		if err := rows.Scan(
+			&i.RoleKey,
+			&i.People,
+			&i.Groups,
+			&i.Objects,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countOpenRoleInvitations = `-- name: CountOpenRoleInvitations :one
+SELECT count(*)::bigint
+FROM event_staff_invitations
+WHERE role_key = $1
+  AND closed_at IS NULL
+`
+
+func (q *Queries) CountOpenRoleInvitations(ctx context.Context, roleKey string) (int64, error) {
+	row := q.db.QueryRow(ctx, countOpenRoleInvitations, roleKey)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteAccessRole = `-- name: DeleteAccessRole :exec
 DELETE FROM access_roles WHERE key = $1
 `
@@ -278,6 +351,38 @@ func (q *Queries) InsertAccessRole(ctx context.Context, arg InsertAccessRolePara
 		arg.Kind,
 		arg.EventID,
 		arg.CreatedBy,
+	)
+	return err
+}
+
+const insertAccessRoleLog = `-- name: InsertAccessRoleLog :exec
+INSERT INTO access_grant_log (actor_id, action, scope_type, event_id, subject_type, role_key, role_name, added_rights, removed_rights)
+VALUES ($1::uuid, $2, $3, $4, 'user', $5,
+        $6, $7::text[], $8::text[])
+`
+
+type InsertAccessRoleLogParams struct {
+	ActorID       uuid.UUID     `json:"actor_id"`
+	Action        string        `json:"action"`
+	ScopeType     string        `json:"scope_type"`
+	EventID       uuid.NullUUID `json:"event_id"`
+	RoleKey       string        `json:"role_key"`
+	RoleName      string        `json:"role_name"`
+	AddedRights   []string      `json:"added_rights"`
+	RemovedRights []string      `json:"removed_rights"`
+}
+
+// A change of a role itself.
+func (q *Queries) InsertAccessRoleLog(ctx context.Context, arg InsertAccessRoleLogParams) error {
+	_, err := q.db.Exec(ctx, insertAccessRoleLog,
+		arg.ActorID,
+		arg.Action,
+		arg.ScopeType,
+		arg.EventID,
+		arg.RoleKey,
+		arg.RoleName,
+		arg.AddedRights,
+		arg.RemovedRights,
 	)
 	return err
 }

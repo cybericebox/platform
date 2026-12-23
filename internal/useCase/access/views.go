@@ -61,6 +61,7 @@ func (u *Roles) PersonAccessGrants(ctx context.Context, userID uuid.UUID) ([]Per
 type JournalFilter struct {
 	EventID, ModuleID, PersonID uuid.UUID
 	Before                      int64
+	Role                        string
 }
 
 // JournalEntry is one change of a grant. Names of people and the reason, a free text, are empty for who holds no right
@@ -79,7 +80,11 @@ type JournalEntry struct {
 	SubjectID   *uuid.UUID
 	SubjectName string
 	GroupID     *uuid.UUID
-	Role        string
+	GroupName   string
+	// AddedRights and RemovedRights are what a change of a role did to its rights.
+	AddedRights   []string
+	RemovedRights []string
+	Role          string
 	RoleName    string
 	Reason      string
 }
@@ -103,7 +108,7 @@ func (u *Roles) AccessJournal(ctx context.Context, f JournalFilter) (Journal, er
 	if err != nil {
 		return Journal{}, platformErr(err, "Failed to read your rights")
 	}
-	rows, err := u.repo.ListAccessJournal(ctx, postgres.ListAccessJournalParams{BeforeID: f.Before, EventID: nullable(f.EventID),
+	rows, err := u.repo.ListAccessJournal(ctx, postgres.ListAccessJournalParams{BeforeID: f.Before, RoleKey: f.Role, EventID: nullable(f.EventID),
 		ModuleID: nullable(f.ModuleID), PersonID: nullable(f.PersonID), LimitVal: journalPage + 1})
 	if err != nil {
 		return Journal{}, platformErr(err, "Failed to read the journal of the roles")
@@ -115,7 +120,8 @@ func (u *Roles) AccessJournal(ctx context.Context, f JournalFilter) (Journal, er
 		}
 		e := JournalEntry{ID: r.ID, At: r.At, ActorID: ptr(r.ActorID), Action: r.Action, Scope: r.ScopeType, EventID: ptr(r.EventID),
 			ModuleID: ptr(r.ModuleID), ObjectName: r.ObjectName, SubjectType: r.SubjectType, SubjectID: ptr(r.SubjectID),
-			GroupID: ptr(r.GroupID), Role: r.RoleKey, RoleName: r.RoleName}
+			GroupID: ptr(r.GroupID), GroupName: r.GroupName, Role: r.RoleKey, RoleName: r.RoleName,
+			AddedRights: r.AddedRights, RemovedRights: r.RemovedRights}
 		if personal {
 			e.ActorName, e.SubjectName, e.Reason = r.ActorName, r.SubjectName, r.Reason
 		}

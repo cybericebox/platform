@@ -114,7 +114,7 @@ type GroupView struct {
 	Members []Member
 }
 
-// Grant is a role granted to a group at the platform or at one event.
+// Grant is a role granted to a group on everything, on one event or on one module.
 type Grant struct {
 	ID        uuid.UUID
 	Scope     string
@@ -124,6 +124,10 @@ type Grant struct {
 	GrantedAt time.Time
 	ExpiresAt *time.Time
 	Reason    string
+	ModuleID  *uuid.UUID
+	// RoleName and ObjectName are the names to show; a ready role keeps its key, the client has its own words.
+	RoleName   string
+	ObjectName string
 }
 
 // subject is the person who acts.
@@ -474,7 +478,9 @@ func (u *Groups) ListGroupGrants(ctx context.Context, groupID uuid.UUID) ([]Gran
 	}
 	out := make([]Grant, len(rows))
 	for i, r := range rows {
-		out[i] = Grant{r.ID, r.ScopeType, idPtr(r.EventID), r.RoleKey, idPtr(r.GrantedBy), r.GrantedAt, timePtr(r.ExpiresAt), r.Reason}
+		out[i] = Grant{ID: r.ID, Scope: r.ScopeType, EventID: idPtr(r.EventID), ModuleID: idPtr(r.ModuleID), Role: r.RoleKey,
+			RoleName: r.RoleName, ObjectName: r.ObjectName, GrantedBy: idPtr(r.GrantedBy), GrantedAt: r.GrantedAt,
+			ExpiresAt: timePtr(r.ExpiresAt), Reason: r.Reason}
 	}
 	return out, nil
 }

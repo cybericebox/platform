@@ -121,3 +121,43 @@ func TestWithoutTheRightToGiveNothingIsGivenOrTaken(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, manages)
 }
+
+// A role is not widened or removed unnoticed: the journal names the rights a change gained and lost, the lists count who
+// holds a role, and the refusal to delete a held role says how many.
+func TestChangesOfARoleAreJournaledAndItsHoldersCounted(t *testing.T) {
+	f := setup(t)
+	root := f.holder("root@test.test", rights.RoleFullAccess)
+	role, err := f.uc.CreateAccessRole(as(root), uuid.Nil, access.RoleInput{Name: "Desk", Kind: rights.KindPlatform, Rights: []rights.Right{rights.UsersView}})
+	require.NoError(t, err)
+	person := f.user("person@test.test")
+	grant, err := f.uc.GrantAccessRole(as(root), access.Object{}, access.GrantInput{SubjectType: "user", SubjectID: person, Role: role.Key})
+	require.NoError(t, err)
+
+	changed, err := f.uc.UpdateAccessRole(as(root), uuid.Nil, role.Key, access.RoleInput{Name: "Desk 2", Rights: []rights.Right{rights.UsersView, rights.UsersStatus}})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), changed.HoldersPeople)
+	list, err := f.uc.ListAccessRoles(as(root), uuid.Nil)
+	require.NoError(t, err)
+	for _, r := range list {
+		if r.Key == role.Key {
+			require.Equal(t, int64(1), r.HoldersPeople)
+			require.Zero(t, r.HoldersGroups)
+		}
+	}
+	err = f.uc.DeleteAccessRole(as(root), uuid.Nil, role.Key)
+	is(t, err, accessRoleModel.ErrRoleInUse.Err())
+
+	require.NoError(t, f.uc.RevokeAccessGrant(as(root), access.Object{}, grant))
+	require.NoError(t, f.uc.DeleteAccessRole(as(root), uuid.Nil, role.Key))
+	journal, err := f.uc.AccessJournal(as(root), access.JournalFilter{Role: role.Key})
+	require.NoError(t, err)
+	byAction := map[string]access.JournalEntry{}
+	for _, e := range journal.Entries {
+		byAction[e.Action] = e
+	}
+	require.Equal(t, []string{"users.view"}, byAction["role.create"].AddedRights)
+	require.Equal(t, []string{"users.status"}, byAction["role.update"].AddedRights)
+	require.Empty(t, byAction["role.update"].RemovedRights)
+	require.Equal(t, []string{"users.view", "users.status"}, byAction["role.delete"].RemovedRights)
+	require.Equal(t, "Desk 2", byAction["role.delete"].RoleName, "the name stays after the role is gone")
+}

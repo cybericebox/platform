@@ -12,9 +12,17 @@ definitions:
         type: string
       ID:
         type: string
+      ModuleID:
+        description: Scope "module" names ModuleID; ObjectName is the name of the
+          event or the module.
+        type: string
+      ObjectName:
+        type: string
       Reason:
         type: string
       Role:
+        type: string
+      RoleName:
         type: string
       Scope:
         type: string
@@ -160,11 +168,19 @@ definitions:
         type: string
       ActorName:
         type: string
+      AddedRights:
+        description: AddedRights and RemovedRights are what a change of a role did
+          to its rights.
+        items:
+          type: string
+        type: array
       At:
         type: string
       EventID:
         type: string
       GroupID:
+        type: string
+      GroupName:
         type: string
       ID:
         type: integer
@@ -174,6 +190,10 @@ definitions:
         type: string
       Reason:
         type: string
+      RemovedRights:
+        items:
+          type: string
+        type: array
       Role:
         type: string
       RoleName:
@@ -267,6 +287,10 @@ definitions:
         type: string
       SecondFactor:
         type: boolean
+      Section:
+        description: Section is the part of the screen of roles the right belongs
+          to.
+        type: string
     type: object
   accessRole.roleRequest:
     properties:
@@ -292,6 +316,13 @@ definitions:
         type: string
       EventID:
         type: string
+      HoldersGroups:
+        type: integer
+      HoldersPeople:
+        description: |-
+          HoldersPeople and HoldersGroups are who holds the role now: anywhere for the list of the platform, on the event or
+          the module for their lists.
+        type: integer
       Key:
         type: string
       Kind:
@@ -18155,6 +18186,10 @@ paths:
         in: query
         name: before
         type: integer
+      - description: one role
+        in: query
+        name: role
+        type: string
       produces:
       - application/json
       responses:
