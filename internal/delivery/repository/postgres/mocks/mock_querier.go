@@ -17831,6 +17831,21 @@ func (mr *MockQuerierMockRecorder) QueueWithdrawnEmptyLabGroups(ctx, now any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueueWithdrawnEmptyLabGroups", reflect.TypeOf((*MockQuerier)(nil).QueueWithdrawnEmptyLabGroups), ctx, now)
 }
 
+// ReassignStaffInvitations mocks base method.
+func (m *MockQuerier) ReassignStaffInvitations(ctx context.Context, arg postgres.ReassignStaffInvitationsParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReassignStaffInvitations", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReassignStaffInvitations indicates an expected call of ReassignStaffInvitations.
+func (mr *MockQuerierMockRecorder) ReassignStaffInvitations(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReassignStaffInvitations", reflect.TypeOf((*MockQuerier)(nil).ReassignStaffInvitations), ctx, arg)
+}
+
 // RecomputeEventGroupRetentionPins mocks base method.
 func (m *MockQuerier) RecomputeEventGroupRetentionPins(ctx context.Context, eventID uuid.UUID) error {
 	m.ctrl.T.Helper()

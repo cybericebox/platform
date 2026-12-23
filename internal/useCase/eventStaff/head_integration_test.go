@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/authz"
 	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
 	"github.com/cybericebox/backend/internal/useCase/eventStaff"
@@ -54,6 +55,30 @@ func TestSetHead_TheOwnerPassesTheEventOn(t *testing.T) {
 	require.Equal(t, 1, f.notices("event.head.assigned", next))
 	require.Equal(t, 1, f.notices("event.head.removed", f.owner))
 	require.Contains(t, f.journalActions(), "staff.head_changed")
+}
+
+// What the former owner offered stays: a waiting invitation of theirs becomes the new owner's and is taken up.
+func TestSetHead_WaitingInvitationsMoveToTheNewOwner(t *testing.T) {
+	f := newFixture(t)
+	next := f.user("next@x.test", "active", "user")
+	until := time.Now().Add(72 * time.Hour).Truncate(time.Second)
+	_, err := f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "judge@x.test", Role: authz.EventJury, Until: &until})
+	require.NoError(t, err)
+	_, err = f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: authz.EventModerator})
+	require.NoError(t, err)
+
+	_, err = f.uc.SetHead(f.as(f.owner), f.event.ID, eventStaff.HeadInput{Email: "next@x.test"})
+	require.NoError(t, err)
+	require.Equal(t, 2, f.scalar(`SELECT count(*) FROM event_staff_invitations WHERE closed_at IS NULL AND invited_by = $1`, next))
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_journal WHERE action = 'staff.head_changed' AND (after ->> 'invitations_moved')::int = 2`))
+
+	judge := f.user("judge@x.test", "active", "user")
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), judge))
+	require.True(t, f.roles(judge)["event_jury"])
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_access_grants WHERE subject_id = $1 AND expires_at = $2`, judge, until))
+	mod := f.user("mod@x.test", "active", "user")
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), mod))
+	require.Equal(t, 1, f.managerRows(mod))
 }
 
 // Somebody else than the head gives a reason; a moderator cannot move the head at all.

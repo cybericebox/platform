@@ -83,3 +83,12 @@ FROM event_access_grants
 WHERE event_id = sqlc.arg(event_id)
   AND subject_type = 'user'
   AND subject_id = sqlc.arg(user_id);
+
+-- name: ReassignStaffInvitations :execrows
+-- The invitations that still wait and that a former owner sent become the new owner's: what they offered stays.
+UPDATE event_staff_invitations
+SET invited_by = sqlc.arg(owner_id)::uuid
+WHERE event_id = sqlc.arg(event_id)
+  AND invited_by = sqlc.arg(former_id)::uuid
+  AND closed_at IS NULL
+  AND role_key <> 'event_owner';

@@ -216,6 +216,19 @@ func (u *Staff) assignHead(ctx context.Context, repo Repository, e postgres.GetS
 		before = eventJournalModel.Facts{"head": previous[0].String()}
 	}
 	facts := eventJournalModel.Facts{"self_appointed": selfAppointed}
+	// The invitations of a former owner that still wait are the new owner's now, with the same role and end: they would
+	// be refused at the sign-in otherwise, as their author holds nothing any more.
+	var moved int64
+	for _, former := range previous {
+		n, moveErr := repo.ReassignStaffInvitations(ctx, postgres.ReassignStaffInvitationsParams{EventID: e.ID, FormerID: former, OwnerID: target})
+		if moveErr != nil {
+			return nil, platformErr(moveErr, "Failed to hand the waiting invitations over")
+		}
+		moved += n
+	}
+	if moved > 0 {
+		facts["invitations_moved"] = moved
+	}
 	if err = u.headJournal(ctx, repo, e.ID, actor, eventJournalModel.ActionStaffHeadChanged, target, before, facts, reason); err != nil {
 		return nil, err
 	}

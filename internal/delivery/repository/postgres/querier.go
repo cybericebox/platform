@@ -2634,6 +2634,8 @@ type Querier interface {
 	// A team can own VPN clients and a gateway before it has any challenge Lab.
 	// On withdrawal, make those groups eligible for the same durable cleanup job.
 	QueueWithdrawnEmptyLabGroups(ctx context.Context, now time.Time) error
+	// The invitations that still wait and that a former owner sent become the new owner's: what they offered stays.
+	ReassignStaffInvitations(ctx context.Context, arg ReassignStaffInvitationsParams) (int64, error)
 	RecomputeEventGroupRetentionPins(ctx context.Context, eventID uuid.UUID) error
 	RecomputeEventLabRetentionPins(ctx context.Context, arg RecomputeEventLabRetentionPinsParams) error
 	// Immutable committed original birth is identity only; desired intent and all

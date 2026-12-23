@@ -98,6 +98,7 @@ type Repository interface {
 	// The head of the event.
 	GetEventHeadID(ctx context.Context, eventID uuid.UUID) (uuid.UUID, error)
 	CloseHeadInvitations(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
+	ReassignStaffInvitations(ctx context.Context, arg postgres.ReassignStaffInvitationsParams) (int64, error)
 	SetStaffInvitationHead(ctx context.Context, arg postgres.SetStaffInvitationHeadParams) error
 	GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (string, error)
 	// The event journal and the signal outbox are written in the transaction of the change.

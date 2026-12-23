@@ -230,6 +230,30 @@ func (q *Queries) ListEventHeads(ctx context.Context, eventIds []uuid.UUID) ([]L
 	return items, nil
 }
 
+const reassignStaffInvitations = `-- name: ReassignStaffInvitations :execrows
+UPDATE event_staff_invitations
+SET invited_by = $1::uuid
+WHERE event_id = $2
+  AND invited_by = $3::uuid
+  AND closed_at IS NULL
+  AND role_key <> 'event_owner'
+`
+
+type ReassignStaffInvitationsParams struct {
+	OwnerID  uuid.UUID `json:"owner_id"`
+	EventID  uuid.UUID `json:"event_id"`
+	FormerID uuid.UUID `json:"former_id"`
+}
+
+// The invitations that still wait and that a former owner sent become the new owner's: what they offered stays.
+func (q *Queries) ReassignStaffInvitations(ctx context.Context, arg ReassignStaffInvitationsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reassignStaffInvitations, arg.OwnerID, arg.EventID, arg.FormerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setEventHeadRow = `-- name: SetEventHeadRow :exec
 
 INSERT INTO event_managers (event_id, user_id, role, created_at)
