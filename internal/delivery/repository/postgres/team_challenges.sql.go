@@ -353,6 +353,7 @@ const getTeamTaskAccessFacts = `-- name: GetTeamTaskAccessFacts :one
 SELECT tc.id,
        tc.event_id,
        tc.readiness,
+       tc.snapshot,
        ec.published,
        (ee.status = 2)::boolean AS detached,
        EXISTS (SELECT 1 FROM event_question_standing_corrections withdrawal
@@ -394,6 +395,7 @@ type GetTeamTaskAccessFactsRow struct {
 	ID                  uuid.UUID          `json:"id"`
 	EventID             uuid.UUID          `json:"event_id"`
 	Readiness           int16              `json:"readiness"`
+	Snapshot            []byte             `json:"snapshot"`
 	Published           bool               `json:"published"`
 	Detached            bool               `json:"detached"`
 	Withdrawn           bool               `json:"withdrawn"`
@@ -417,6 +419,7 @@ func (q *Queries) GetTeamTaskAccessFacts(ctx context.Context, arg GetTeamTaskAcc
 		&i.ID,
 		&i.EventID,
 		&i.Readiness,
+		&i.Snapshot,
 		&i.Published,
 		&i.Detached,
 		&i.Withdrawn,

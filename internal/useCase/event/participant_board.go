@@ -3,6 +3,7 @@ package event
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	"io"
 	"slices"
@@ -351,14 +352,14 @@ type mediaSeeker interface {
 }
 
 // StreamOwnChallengeMedia opens a picture or film of a theory task on the team's board, to be shown inside the page.
-// The access rule is the board's own: what is not listed or not readable answers as a missing file.
+// The access rule is the board's own: what is not listed or not readable answers as a missing file. A player asks for a
+// film in many ranges, so only the one task is read, not the whole board (see ownTaskMedia).
 func (u *EventUseCase) StreamOwnChallengeMedia(ctx context.Context, eventID, userID, challengeID, fileID uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error) {
-	_, views, err := u.ownBoard(ctx, eventID, userID, false)
+	media, err := u.ownTaskMedia(ctx, eventID, userID, challengeID)
 	if err != nil {
 		return nil, mediaModel.File{}, err
 	}
-	view, found := boardChallenge(views, challengeID)
-	if !found || !slices.Contains(view.Media, fileID) {
+	if !slices.Contains(media, fileID) {
 		return nil, mediaModel.File{}, mediaModel.ErrFileNotFound.Err()
 	}
 	seeker, ok := u.brandMedia.(mediaSeeker)
@@ -366,6 +367,53 @@ func (u *EventUseCase) StreamOwnChallengeMedia(ctx context.Context, eventID, use
 		return nil, mediaModel.File{}, mediaModel.ErrMediaStorageNotConfigured.Err()
 	}
 	return seeker.OpenFileSeek(ctx, fileID)
+}
+
+// ownTaskMedia lists what one task of the person's team shows inside the page now: nothing unless the board would list
+// the task unlocked (ownBoardAccess and boardViews decide the same from the same rule; the two are held together by a
+// test). It asks the rule the answer, hint and lab paths ask (teamAccess.task).
+func (u *EventUseCase) ownTaskMedia(ctx context.Context, eventID, userID, challengeID uuid.UUID) ([]uuid.UUID, error) {
+	now := u.dbNow(ctx)
+	load := func() (teamAccess, error) {
+		return u.loadTeamAccess(ctx, u.accessRepos(), eventID, userID, now, participantModel.ErrParticipantAccessForbidden.Err())
+	}
+	access, err := load()
+	if err != nil {
+		return nil, err
+	}
+	if !taskAccessModel.ReadsBoard(access.Status) {
+		return nil, eventModel.ErrEventRuntimeNotOpen.Err()
+	}
+	decision, facts, err := access.task(ctx, challengeID)
+	// A static task prepared before the start is published by the first read from the start on, as a board read does.
+	if err == nil && !facts.TeamPublished && access.Status == eventModel.LifecycleStarted {
+		published, publishErr := u.teamChallenges.PublishStartedStatic(ctx, access.TeamID, now)
+		if publishErr != nil {
+			return nil, model.ErrPlatform.WithError(publishErr).WithMessage("Failed to publish the tasks of the team").Err()
+		}
+		if published > 0 {
+			if access, err = load(); err != nil {
+				return nil, err
+			}
+			decision, facts, err = access.task(ctx, challengeID)
+		}
+	}
+	if errors.Is(err, eventChallengeModel.ErrEventChallengeNotFound.Err()) || errors.Is(err, teamChallengeModel.ErrTeamChallengeTransition.Err()) {
+		return nil, mediaModel.ErrFileNotFound.Err()
+	}
+	if err != nil {
+		return nil, err
+	}
+	// Before a confirmation the board is empty whatever the state of a task.
+	if access.Gates.View || !decision.QuestionsListed() || decision.Locked {
+		return nil, nil
+	}
+	media, err := teamChallengeModel.SnapshotMedia(facts.Snapshot)
+	if err != nil {
+		// A broken snapshot shows nothing, as on the board.
+		return nil, nil
+	}
+	return media, nil
 }
 
 // ListOwnTeamMembers is the caller's team roster: captain first, then by
