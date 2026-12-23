@@ -87,6 +87,24 @@ FROM (SELECT id, NULL::uuid AS event_id, NULL::uuid AS module_id, subject_type, 
 WHERE g.subject_type = 'user'
   AND g.subject_id = sqlc.arg(user_id)::uuid;
 
+-- name: FindPlatformGrantEnd :one
+-- The end of the grant of this role to this subject, if there is one (null: it has none).
+SELECT expires_at
+FROM access_grants
+WHERE subject_type = sqlc.arg(subject_type) AND subject_id = sqlc.arg(subject_id) AND role_key = sqlc.arg(role_key);
+
+-- name: FindEventGrantEnd :one
+SELECT expires_at
+FROM event_access_grants
+WHERE event_id = sqlc.arg(event_id) AND subject_type = sqlc.arg(subject_type) AND subject_id = sqlc.arg(subject_id)
+  AND role_key = sqlc.arg(role_key);
+
+-- name: FindModuleGrantEnd :one
+SELECT expires_at
+FROM module_access_grants
+WHERE exercise_id = sqlc.arg(module_id) AND subject_type = sqlc.arg(subject_type) AND subject_id = sqlc.arg(subject_id)
+  AND role_key = sqlc.arg(role_key);
+
 -- name: UpsertPlatformGrant :one
 INSERT INTO access_grants (subject_type, subject_id, role_key, granted_by, expires_at, reason)
 VALUES (sqlc.arg(subject_type), sqlc.arg(subject_id), sqlc.arg(role_key), sqlc.arg(granted_by)::uuid, sqlc.narg(expires_at), sqlc.arg(reason))

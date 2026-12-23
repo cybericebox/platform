@@ -5588,6 +5588,21 @@ func (mr *MockQuerierMockRecorder) FindEventFork(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindEventFork", reflect.TypeOf((*MockQuerier)(nil).FindEventFork), ctx, arg)
 }
 
+// FindEventGrantEnd mocks base method.
+func (m *MockQuerier) FindEventGrantEnd(ctx context.Context, arg postgres.FindEventGrantEndParams) (pgtype.Timestamptz, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindEventGrantEnd", ctx, arg)
+	ret0, _ := ret[0].(pgtype.Timestamptz)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindEventGrantEnd indicates an expected call of FindEventGrantEnd.
+func (mr *MockQuerierMockRecorder) FindEventGrantEnd(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindEventGrantEnd", reflect.TypeOf((*MockQuerier)(nil).FindEventGrantEnd), ctx, arg)
+}
+
 // FindEventTeamForLabMonitoring mocks base method.
 func (m *MockQuerier) FindEventTeamForLabMonitoring(ctx context.Context, arg postgres.FindEventTeamForLabMonitoringParams) (postgres.FindEventTeamForLabMonitoringRow, error) {
 	m.ctrl.T.Helper()
@@ -5616,6 +5631,36 @@ func (m *MockQuerier) FindEventTeamsByLabGroup(ctx context.Context, labGroupName
 func (mr *MockQuerierMockRecorder) FindEventTeamsByLabGroup(ctx, labGroupName any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindEventTeamsByLabGroup", reflect.TypeOf((*MockQuerier)(nil).FindEventTeamsByLabGroup), ctx, labGroupName)
+}
+
+// FindModuleGrantEnd mocks base method.
+func (m *MockQuerier) FindModuleGrantEnd(ctx context.Context, arg postgres.FindModuleGrantEndParams) (pgtype.Timestamptz, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindModuleGrantEnd", ctx, arg)
+	ret0, _ := ret[0].(pgtype.Timestamptz)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindModuleGrantEnd indicates an expected call of FindModuleGrantEnd.
+func (mr *MockQuerierMockRecorder) FindModuleGrantEnd(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindModuleGrantEnd", reflect.TypeOf((*MockQuerier)(nil).FindModuleGrantEnd), ctx, arg)
+}
+
+// FindPlatformGrantEnd mocks base method.
+func (m *MockQuerier) FindPlatformGrantEnd(ctx context.Context, arg postgres.FindPlatformGrantEndParams) (pgtype.Timestamptz, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindPlatformGrantEnd", ctx, arg)
+	ret0, _ := ret[0].(pgtype.Timestamptz)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindPlatformGrantEnd indicates an expected call of FindPlatformGrantEnd.
+func (mr *MockQuerierMockRecorder) FindPlatformGrantEnd(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindPlatformGrantEnd", reflect.TypeOf((*MockQuerier)(nil).FindPlatformGrantEnd), ctx, arg)
 }
 
 // FinishAssistantRun mocks base method.

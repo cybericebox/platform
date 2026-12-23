@@ -663,12 +663,16 @@ type Querier interface {
 	FindActiveEventTeamsByLabGroup(ctx context.Context, arg FindActiveEventTeamsByLabGroupParams) ([]FindActiveEventTeamsByLabGroupRow, error)
 	// The event's own, active fork of a source exercise (reused by "fork").
 	FindEventFork(ctx context.Context, arg FindEventForkParams) (Exercise, error)
+	FindEventGrantEnd(ctx context.Context, arg FindEventGrantEndParams) (pgtype.Timestamptz, error)
 	// A team's group exists before question/Lab bindings, including the hidden
 	// moderators group. The trusted group name is parsed by the repository.
 	FindEventTeamForLabMonitoring(ctx context.Context, arg FindEventTeamForLabMonitoringParams) (FindEventTeamForLabMonitoringRow, error)
 	// Every event team bound to the lab group, whatever the event lifecycle: the
 	// current state must already be there when an event becomes active.
 	FindEventTeamsByLabGroup(ctx context.Context, labGroupName string) ([]FindEventTeamsByLabGroupRow, error)
+	FindModuleGrantEnd(ctx context.Context, arg FindModuleGrantEndParams) (pgtype.Timestamptz, error)
+	// The end of the grant of this role to this subject, if there is one (null: it has none).
+	FindPlatformGrantEnd(ctx context.Context, arg FindPlatformGrantEndParams) (pgtype.Timestamptz, error)
 	// The teardown is done: the run takes its end state.
 	FinishAssistantRun(ctx context.Context, arg FinishAssistantRunParams) (int64, error)
 	FinishErrorNotification(ctx context.Context, arg FinishErrorNotificationParams) (int64, error)

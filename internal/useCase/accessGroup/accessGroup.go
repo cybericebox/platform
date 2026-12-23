@@ -503,17 +503,6 @@ func (u *Groups) ListGroupGrants(ctx context.Context, groupID uuid.UUID) ([]Gran
 	return out, nil
 }
 
-// shortens reports whether the new expiry ends a grant earlier than the stored one (nil: never).
-func shortens(stored pgtype.Timestamptz, next *time.Time) bool {
-	if next == nil {
-		return false // made permanent: an extension
-	}
-	if !stored.Valid {
-		return true // permanent now, a date is earlier
-	}
-	return next.Before(stored.Time)
-}
-
 // lockEventUser serialises the grant of staff access to a person at an event with their approval as a participant.
 func (u *Groups) lockEventUser(ctx context.Context, repo Repository, eventID, userID uuid.UUID) error {
 	if err := repo.LockEventUserAccess(ctx, postgres.LockEventUserAccessParams{EventID: eventID, UserID: userID}); err != nil {
@@ -646,7 +635,7 @@ func (u *Groups) GrantToGroup(ctx context.Context, groupID uuid.UUID, in GrantIn
 		if g.RoleKey != string(in.Role) || authz.ScopeType(g.ScopeType) != in.Scope || (in.Scope == authz.ScopeEvent && g.EventID.UUID != in.EventID) {
 			continue
 		}
-		if shortens(g.ExpiresAt, in.ExpiresAt) {
+		if accessUseCase.Shortens(g.ExpiresAt, in.ExpiresAt) {
 			deleteKeys := []authz.Key{authz.AccessGrantsDelete}
 			if in.Scope == authz.ScopeEvent {
 				deleteKeys = []authz.Key{authz.EventsStaffDelete, authz.EventStaffDelete}
@@ -674,24 +663,10 @@ func (u *Groups) GrantToGroup(ctx context.Context, groupID uuid.UUID, in GrantIn
 		if !exists {
 			return uuid.Nil, accessGroupModel.ErrEventNotFound.Err()
 		}
-		// Serialise with the approval of each member at this event (write skew), in the order of the member ids.
-		members, err := repo.ListAccessGroupMembers(txCtx, groupID)
+		// Serialise with the approval of each member at this event (write skew).
+		conflicts, err := accessUseCase.LockMembersAtEvent(txCtx, repo, groupID, in.EventID)
 		if err != nil {
-			return uuid.Nil, platformErr(err, "Failed to list the members of the group")
-		}
-		ids := make([]uuid.UUID, len(members))
-		for i, m := range members {
-			ids[i] = m.UserID
-		}
-		slices.SortFunc(ids, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
-		for _, member := range ids {
-			if err := u.lockEventUser(txCtx, repo, in.EventID, member); err != nil {
-				return uuid.Nil, err
-			}
-		}
-		conflicts, err := repo.ListGroupMemberParticipants(txCtx, postgres.ListGroupMemberParticipantsParams{EventID: in.EventID, GroupID: groupID})
-		if err != nil {
-			return uuid.Nil, platformErr(err, "Failed to check the participants")
+			return uuid.Nil, err
 		}
 		if len(conflicts) > 0 {
 			return uuid.Nil, accessGroupModel.ErrParticipantConflict.Err()

@@ -14,6 +14,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -56,7 +57,11 @@ type Repository interface {
 	AccessUserRole(context.Context, uuid.UUID) (string, error)
 	AccessUserStoredRole(context.Context, uuid.UUID) (string, error)
 	GetEventManager(context.Context, postgres.GetEventManagerParams) (postgres.EventManager, error)
-	GetAccessGroup(context.Context, uuid.UUID) (postgres.GetAccessGroupRow, error)
+	LockAccessGroup(context.Context, uuid.UUID) (postgres.LockAccessGroupRow, error)
+	ListAccessGroupMembers(context.Context, uuid.UUID) ([]postgres.ListAccessGroupMembersRow, error)
+	FindPlatformGrantEnd(context.Context, postgres.FindPlatformGrantEndParams) (pgtype.Timestamptz, error)
+	FindEventGrantEnd(context.Context, postgres.FindEventGrantEndParams) (pgtype.Timestamptz, error)
+	FindModuleGrantEnd(context.Context, postgres.FindModuleGrantEndParams) (pgtype.Timestamptz, error)
 	IsAccessGroupMember(context.Context, postgres.IsAccessGroupMemberParams) (bool, error)
 	IsApprovedParticipant(context.Context, postgres.IsApprovedParticipantParams) (bool, error)
 	ListGroupMemberParticipants(context.Context, postgres.ListGroupMemberParticipantsParams) ([]uuid.UUID, error)

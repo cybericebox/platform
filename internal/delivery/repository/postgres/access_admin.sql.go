@@ -115,6 +115,78 @@ func (q *Queries) DeletePlatformGrant(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const findEventGrantEnd = `-- name: FindEventGrantEnd :one
+SELECT expires_at
+FROM event_access_grants
+WHERE event_id = $1 AND subject_type = $2 AND subject_id = $3
+  AND role_key = $4
+`
+
+type FindEventGrantEndParams struct {
+	EventID     uuid.UUID `json:"event_id"`
+	SubjectType string    `json:"subject_type"`
+	SubjectID   uuid.UUID `json:"subject_id"`
+	RoleKey     string    `json:"role_key"`
+}
+
+func (q *Queries) FindEventGrantEnd(ctx context.Context, arg FindEventGrantEndParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, findEventGrantEnd,
+		arg.EventID,
+		arg.SubjectType,
+		arg.SubjectID,
+		arg.RoleKey,
+	)
+	var expires_at pgtype.Timestamptz
+	err := row.Scan(&expires_at)
+	return expires_at, err
+}
+
+const findModuleGrantEnd = `-- name: FindModuleGrantEnd :one
+SELECT expires_at
+FROM module_access_grants
+WHERE exercise_id = $1 AND subject_type = $2 AND subject_id = $3
+  AND role_key = $4
+`
+
+type FindModuleGrantEndParams struct {
+	ModuleID    uuid.UUID `json:"module_id"`
+	SubjectType string    `json:"subject_type"`
+	SubjectID   uuid.UUID `json:"subject_id"`
+	RoleKey     string    `json:"role_key"`
+}
+
+func (q *Queries) FindModuleGrantEnd(ctx context.Context, arg FindModuleGrantEndParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, findModuleGrantEnd,
+		arg.ModuleID,
+		arg.SubjectType,
+		arg.SubjectID,
+		arg.RoleKey,
+	)
+	var expires_at pgtype.Timestamptz
+	err := row.Scan(&expires_at)
+	return expires_at, err
+}
+
+const findPlatformGrantEnd = `-- name: FindPlatformGrantEnd :one
+SELECT expires_at
+FROM access_grants
+WHERE subject_type = $1 AND subject_id = $2 AND role_key = $3
+`
+
+type FindPlatformGrantEndParams struct {
+	SubjectType string    `json:"subject_type"`
+	SubjectID   uuid.UUID `json:"subject_id"`
+	RoleKey     string    `json:"role_key"`
+}
+
+// The end of the grant of this role to this subject, if there is one (null: it has none).
+func (q *Queries) FindPlatformGrantEnd(ctx context.Context, arg FindPlatformGrantEndParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, findPlatformGrantEnd, arg.SubjectType, arg.SubjectID, arg.RoleKey)
+	var expires_at pgtype.Timestamptz
+	err := row.Scan(&expires_at)
+	return expires_at, err
+}
+
 const getAccessRole = `-- name: GetAccessRole :one
 SELECT r.key, r.name, r.description, r.kind, r.event_id, r.builtin, r.system,
        ARRAY(SELECT rr.right_key FROM access_role_rights rr WHERE rr.role_key = r.key)::text[] AS rights

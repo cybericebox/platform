@@ -184,19 +184,13 @@ func (u *Roles) subject(ctx context.Context, repo Repository, o Object, subjectT
 		}
 		return nil
 	case subjectGroup:
-		group, err := repo.GetAccessGroup(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) || err == nil && group.ArchivedAt.Valid {
-			return accessRoleModel.ErrSubjectNotFound.Err()
-		}
-		if err != nil {
-			return platformErr(err, "Failed to read the group")
-		}
+		// The group is locked and live already (lockGroup).
 		if o.EventID == uuid.Nil {
 			return nil
 		}
-		participants, err := repo.ListGroupMemberParticipants(ctx, postgres.ListGroupMemberParticipantsParams{GroupID: id, EventID: o.EventID})
+		participants, err := LockMembersAtEvent(ctx, repo, id, o.EventID)
 		if err != nil {
-			return platformErr(err, "Failed to check the participation")
+			return err
 		}
 		if len(participants) > 0 {
 			return accessRoleModel.ErrParticipantConflict.Err()
@@ -228,6 +222,82 @@ func KeepFullAccess(ctx context.Context, repo interface {
 	}
 	if before && !after {
 		return accessRoleModel.ErrLastFullAccess.Err()
+	}
+	return nil
+}
+
+// Shortens reports whether giving a grant again with the new end takes part of it away: the end becomes earlier, or a
+// grant with no end gets one. A nil end means none.
+func Shortens(stored pgtype.Timestamptz, next *time.Time) bool {
+	if next == nil {
+		return false
+	}
+	return !stored.Valid || next.Truncate(time.Microsecond).Before(stored.Time)
+}
+
+// storedEnd reads the end of the grant the new one would replace; found says whether there is one.
+func storedEnd(ctx context.Context, repo Repository, o Object, subjectType string, subjectID uuid.UUID, role string) (end pgtype.Timestamptz, found bool, err error) {
+	switch {
+	case o.ModuleID != uuid.Nil:
+		end, err = repo.FindModuleGrantEnd(ctx, postgres.FindModuleGrantEndParams{ModuleID: o.ModuleID, SubjectType: subjectType, SubjectID: subjectID, RoleKey: role})
+	case o.EventID != uuid.Nil:
+		end, err = repo.FindEventGrantEnd(ctx, postgres.FindEventGrantEndParams{EventID: o.EventID, SubjectType: subjectType, SubjectID: subjectID, RoleKey: role})
+	default:
+		end, err = repo.FindPlatformGrantEnd(ctx, postgres.FindPlatformGrantEndParams{SubjectType: subjectType, SubjectID: subjectID, RoleKey: role})
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return end, false, nil
+	}
+	if err != nil {
+		return end, false, platformErr(err, "Failed to read the grant")
+	}
+	return end, true, nil
+}
+
+// endText writes an end for the journal.
+func endText(end pgtype.Timestamptz) string {
+	if !end.Valid {
+		return "none"
+	}
+	return end.Time.UTC().Format(time.RFC3339)
+}
+
+// LockMembersAtEvent serialises a grant to a group at an event with the approval of each member as a participant (in
+// the order of the member ids), and returns the members who already take part. The caller holds the group lock.
+func LockMembersAtEvent(ctx context.Context, repo interface {
+	ListAccessGroupMembers(context.Context, uuid.UUID) ([]postgres.ListAccessGroupMembersRow, error)
+	LockEventUserAccess(context.Context, postgres.LockEventUserAccessParams) error
+	ListGroupMemberParticipants(context.Context, postgres.ListGroupMemberParticipantsParams) ([]uuid.UUID, error)
+}, groupID, eventID uuid.UUID) ([]uuid.UUID, error) {
+	members, err := repo.ListAccessGroupMembers(ctx, groupID)
+	if err != nil {
+		return nil, platformErr(err, "Failed to list the members of the group")
+	}
+	ids := make([]uuid.UUID, len(members))
+	for i, m := range members {
+		ids[i] = m.UserID
+	}
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
+	for _, id := range ids {
+		if err = repo.LockEventUserAccess(ctx, postgres.LockEventUserAccessParams{EventID: eventID, UserID: id}); err != nil {
+			return nil, platformErr(err, "Failed to lock the person at the event")
+		}
+	}
+	participants, err := repo.ListGroupMemberParticipants(ctx, postgres.ListGroupMemberParticipantsParams{GroupID: groupID, EventID: eventID})
+	if err != nil {
+		return nil, platformErr(err, "Failed to check the participation")
+	}
+	return participants, nil
+}
+
+// lockGroup locks the group for the transaction, so its members and its archiving stay as they are read.
+func lockGroup(ctx context.Context, repo Repository, id uuid.UUID) error {
+	group, err := repo.LockAccessGroup(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && group.ArchivedAt.Valid {
+		return accessRoleModel.ErrSubjectNotFound.Err()
+	}
+	if err != nil {
+		return platformErr(err, "Failed to lock the group")
 	}
 	return nil
 }
@@ -274,6 +344,12 @@ func (u *Roles) GrantAccessRole(ctx context.Context, o Object, in GrantInput) (u
 	if err = roleFits(role, o); err != nil {
 		return uuid.Nil, err
 	}
+	if in.SubjectType == subjectGroup {
+		// Before the membership is read, so nobody joins the group between the checks and the grant.
+		if err = lockGroup(txCtx, repo, in.SubjectID); err != nil {
+			return uuid.Nil, err
+		}
+	}
 	if err = u.ownRights(txCtx, repo, actor, in.SubjectType, in.SubjectID); err != nil {
 		return uuid.Nil, err
 	}
@@ -291,7 +367,24 @@ func (u *Roles) GrantAccessRole(ctx context.Context, o Object, in GrantInput) (u
 		expires = pgtype.Timestamptz{Time: *in.ExpiresAt, Valid: true}
 	}
 	var id uuid.UUID
+	action, reason := "grant", in.Reason
 	err = KeepFullAccess(txCtx, repo, func() (changeErr error) {
+		// Read under the lock of the change. An earlier end takes part of the grant away, which needs the right to take.
+		stored, found, readErr := storedEnd(txCtx, repo, o, in.SubjectType, in.SubjectID, role.Key)
+		if readErr != nil {
+			return readErr
+		}
+		if found && (stored.Valid != expires.Valid || !stored.Time.Equal(expires.Time.Truncate(time.Microsecond))) {
+			if Shortens(stored, in.ExpiresAt) {
+				_, _, take := grantRights(o)
+				if requireErr := u.require(txCtx, repo, actor, take, on); requireErr != nil {
+					return requireErr
+				}
+			}
+			action = "update"
+			reason = strings.TrimSpace("end: " + endText(stored) + " -> " + endText(expires) + "; " + in.Reason)
+			reason = strings.TrimSuffix(reason, ";")
+		}
 		switch {
 		case o.ModuleID != uuid.Nil:
 			id, changeErr = repo.UpsertModuleGrant(txCtx, postgres.UpsertModuleGrantParams{ModuleID: o.ModuleID, SubjectType: in.SubjectType,
@@ -311,7 +404,7 @@ func (u *Roles) GrantAccessRole(ctx context.Context, o Object, in GrantInput) (u
 	if err != nil {
 		return uuid.Nil, err
 	}
-	if err = u.logGrant(txCtx, repo, actor, "grant", o, in.SubjectType, in.SubjectID, role.Key, in.Reason); err != nil {
+	if err = u.logGrant(txCtx, repo, actor, action, o, in.SubjectType, in.SubjectID, role.Key, reason); err != nil {
 		return uuid.Nil, err
 	}
 	if err = unit.Save(); err != nil {
