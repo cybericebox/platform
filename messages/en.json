@@ -6734,6 +6734,7 @@
   "manage.staff.head.failed": "Could not pass the event on",
   "manage.eventJournal.action.staff.head_changed": "The owner of the event was changed",
   "manage.eventJournal.action.staff.head_invited": "A new owner was invited",
+  "manage.eventJournal.fact.invitations_moved": "invitations handed over",
   "manage.eventJournal.fact.self_appointed": "a platform administrator appointed themselves",
   "manage.staff.emailInvalid": "Enter an e-mail address.",
   "manage.staff.role": "Role",

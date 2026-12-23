@@ -6734,6 +6734,7 @@
   "manage.staff.head.failed": "Не вдалося передати захід",
   "manage.eventJournal.action.staff.head_changed": "Змінено власника заходу",
   "manage.eventJournal.action.staff.head_invited": "Запрошено нового власника",
+  "manage.eventJournal.fact.invitations_moved": "передано запрошень",
   "manage.eventJournal.fact.self_appointed": "адміністратор платформи призначив себе",
   "manage.staff.emailInvalid": "Вкажіть адресу електронної пошти.",
   "manage.staff.role": "Роль",
