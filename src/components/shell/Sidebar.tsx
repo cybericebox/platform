@@ -14,7 +14,7 @@ import { ELEVATION_READ_PERM } from "@/lib/elevationPermission"
 import { useRole } from "@/lib/useRole"
 import { t } from "@/i18n/t"
 import { exercisesOrigin } from "@/lib/origins"
-import { withReturnTo } from "@/lib/accountMenu"
+import { withReturnTo } from "@/components/header/accountLinks"
 import { readEventReturn, type EventReturn } from "@/lib/returnOrigin"
 
 // perm: one permission, or a list of which any grants the item. exact: active only on this very path.

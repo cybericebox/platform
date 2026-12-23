@@ -48,7 +48,7 @@ import { VariableRichText } from "@/components/notifications/editor/VariableRich
 import { InAppBodyEditor } from "@/components/notifications/editor/InAppBodyEditor"
 import { NotificationPreview } from "@/components/notifications/editor/NotificationPreview"
 import { templateFieldError, validTemplateLink } from "@/components/notifications/editor/templateValidation"
-import { popInDuration } from "@/components/notifications/popInDuration"
+import { popInDuration } from "@/components/header/inboxModel"
 import { NotificationAppearancePicker } from "@/components/notifications/editor/NotificationAppearancePicker"
 import { useNotificationTypes } from "@/components/notifications/templateTypes"
 import { notifTypeLabel } from "@/utils/notifType"
