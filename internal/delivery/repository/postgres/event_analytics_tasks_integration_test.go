@@ -106,7 +106,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, 10)`, redBoard, uuid.Must(uuid.NewV7()), f.e
 	if typed, err := repo.TaskChoices(ctx, f.event, f.challenge, period); err != nil || len(typed) != 0 {
 		t.Fatalf("choices of a typed question = %+v err=%v", typed, err)
 	}
-	rtExec(t, db, `UPDATE event_challenges SET task_type = 4 WHERE id = $1`, f.challenge)
+	rtExec(t, db, `UPDATE event_challenges SET task_type = 4, points = 0 WHERE id = $1`, f.challenge)
 	chosen, err := repo.TaskChoices(ctx, f.event, f.challenge, period)
 	if err != nil || len(chosen) == 0 || len(chosen) > 4 {
 		t.Fatalf("choices = %+v err=%v", chosen, err)
@@ -114,7 +114,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, 10)`, redBoard, uuid.Must(uuid.NewV7()), f.e
 	if variants, err := repo.TaskVariants(ctx, f.challenge); err != nil || len(variants) != 1 {
 		t.Fatalf("variants = %+v err=%v", variants, err)
 	}
-	rtExec(t, db, `UPDATE event_challenges SET task_type = 0 WHERE id = $1`, f.challenge)
+	rtExec(t, db, `UPDATE event_challenges SET task_type = 0, points = 100 WHERE id = $1`, f.challenge)
 	hints, err := repo.TaskHintEffect(ctx, f.event, f.challenge, period)
 	if err != nil || len(hints) != 2 {
 		t.Fatalf("hint effect = %+v err=%v", hints, err)

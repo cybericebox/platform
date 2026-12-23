@@ -788,7 +788,7 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 				}
 				raw = typed
 			}
-			correct, _, judgeErr := answer.Judge(key, "", typed, raw)
+			correct, judgeErr := answer.Judge(key, "", typed, raw)
 			if judgeErr != nil {
 				return previewFailure(judgeErr)
 			}

@@ -43,7 +43,7 @@ func TestChoiceAnswersAreJudgedByTheTeamsKey(t *testing.T) {
 	pin := func() {
 		exec(`UPDATE team_challenges SET snapshot = $3, answer_key = $4, expected_flag = '' WHERE event_team_id = $1 AND event_challenge_id = $2`,
 			f.blueID, f.staticChallenge, snapshot, key)
-		exec(`UPDATE event_challenges SET task_type = $2 WHERE id = $1`, f.staticChallenge, eventChallengeModel.TaskTypeMany)
+		exec(`UPDATE event_challenges SET task_type = $2, points = 0 WHERE id = $1`, f.staticChallenge, eventChallengeModel.TaskTypeMany)
 	}
 	pin()
 	uc := event.NewEventUseCase(event.Dependencies{
@@ -73,22 +73,19 @@ func TestChoiceAnswersAreJudgedByTheTeamsKey(t *testing.T) {
 	result, err := submit("", right)
 	require.NoError(t, err)
 	require.False(t, result.Correct)
-	var credit int16
-	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT credit FROM challenge_attempts WHERE event_team_id = $1`, f.blueID).Scan(&credit))
-	require.EqualValues(t, 500, credit)
-	_, err = submit("", right, also)
-	require.ErrorIs(t, err, challengeAttemptModel.ErrAttemptLimitReached.Err(), "one attempt by default")
+	result, err = submit("", right, wrong)
+	require.NoError(t, err, "a task without a flag takes any number of answers")
+	require.False(t, result.Correct)
 
 	listed, err := uc.ListSolutionAttempts(ctx, event.ListSolutionAttemptsFilter{EventID: f.eventID})
 	require.NoError(t, err)
-	require.Len(t, listed.Items, 1)
-	require.Equal(t, "ARP", listed.Items[0].Answer)
+	require.Len(t, listed.Items, 2)
+	require.Equal(t, "ARP", listed.Items[1].Answer)
 	require.Equal(t, "ARP; DNS", listed.Items[0].ExpectedFlag)
 
 	_, err = uc.PreviewAcceptAnswer(ctx, event.QuestionCorrectionInput{EventID: f.eventID, EventChallengeID: f.staticChallenge, Answer: "FTP", Reason: "typo", By: captain})
 	require.ErrorIs(t, err, eventChallengeModel.ErrCorrectionNotApplicable.Err(), "no other spelling for a choice")
 
-	exec(`UPDATE event_configs SET max_choice_attempts = NULL WHERE event_id = $1`, f.eventID)
 	result, err = submit("", also, right)
 	require.NoError(t, err)
 	require.True(t, result.Correct)

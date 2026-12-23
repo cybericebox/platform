@@ -244,15 +244,6 @@ func (u *EventUseCase) fillSolveAwards(ctx context.Context, teamID uuid.UUID, vi
 			views[i].SolvedBy = &SolverView{UserID: award.SolverID, Name: award.SolverName}
 		}
 	}
-	partial, err := u.teamChallenges.PartialPoints(ctx, teamID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get partial points").Err()
-	}
-	for i := range views {
-		if points, found := partial[views[i].EventChallengeID]; found && !views[i].Locked {
-			views[i].PartialPoints = &points
-		}
-	}
 	return nil
 }
 

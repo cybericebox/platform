@@ -21,6 +21,7 @@ FROM event_exercises ee
 WHERE ec.event_exercise_id = ee.id
   AND ee.event_id = $1
   AND ee.status <> 2
+  AND ec.task_type = 0
   AND NOT ec.points_manual
   AND ($2::uuid[] IS NULL OR ec.id = ANY ($2::uuid[]))
   AND (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty')) IS NOT NULL
@@ -316,6 +317,8 @@ const getEventContentStatistics = `-- name: GetEventContentStatistics :one
 WITH challenges AS (
     SELECT count(*)::bigint AS challenge_count,
            count(*) FILTER (WHERE ec.published AND ee.open_mode <> 4)::bigint AS published_challenge_count,
+           -- the tasks the results count: the ones answered by a flag
+           count(*) FILTER (WHERE ec.published AND ee.open_mode <> 4 AND ec.task_type = 0)::bigint AS published_flag_count,
            COALESCE(sum(
                ec.points
                -- plus the bonus of the first place, where the task can give it
@@ -341,6 +344,7 @@ WITH challenges AS (
 )
 SELECT challenges.challenge_count,
        challenges.published_challenge_count,
+       challenges.published_flag_count,
        challenges.published_max_points,
        solves.solved_challenge_count,
        solves.solve_count
@@ -356,6 +360,7 @@ type GetEventContentStatisticsParams struct {
 type GetEventContentStatisticsRow struct {
 	ChallengeCount          int64 `json:"challenge_count"`
 	PublishedChallengeCount int64 `json:"published_challenge_count"`
+	PublishedFlagCount      int64 `json:"published_flag_count"`
 	PublishedMaxPoints      int64 `json:"published_max_points"`
 	SolvedChallengeCount    int64 `json:"solved_challenge_count"`
 	SolveCount              int64 `json:"solve_count"`
@@ -373,6 +378,7 @@ func (q *Queries) GetEventContentStatistics(ctx context.Context, arg GetEventCon
 	err := row.Scan(
 		&i.ChallengeCount,
 		&i.PublishedChallengeCount,
+		&i.PublishedFlagCount,
 		&i.PublishedMaxPoints,
 		&i.SolvedChallengeCount,
 		&i.SolveCount,
@@ -831,17 +837,23 @@ const updateEventChallengeContent = `-- name: UpdateEventChallengeContent :execr
 UPDATE event_challenges
 SET snapshot = $1,
     hints     = $2,
-    task_type = $3
-WHERE id = $4
-  AND event_exercise_id = $5
+    task_type = $3,
+    points            = $4,
+    points_manual     = $5,
+    max_flag_attempts = $6
+WHERE id = $7
+  AND event_exercise_id = $8
 `
 
 type UpdateEventChallengeContentParams struct {
-	Snapshot        []byte    `json:"snapshot"`
-	Hints           []byte    `json:"hints"`
-	TaskType        int16     `json:"task_type"`
-	ID              uuid.UUID `json:"id"`
-	EventExerciseID uuid.UUID `json:"event_exercise_id"`
+	Snapshot        []byte      `json:"snapshot"`
+	Hints           []byte      `json:"hints"`
+	TaskType        int16       `json:"task_type"`
+	Points          int32       `json:"points"`
+	PointsManual    bool        `json:"points_manual"`
+	MaxFlagAttempts pgtype.Int4 `json:"max_flag_attempts"`
+	ID              uuid.UUID   `json:"id"`
+	EventExerciseID uuid.UUID   `json:"event_exercise_id"`
 }
 
 // A source switch refreshes the canonical snapshot and hints in place; the
@@ -851,6 +863,9 @@ func (q *Queries) UpdateEventChallengeContent(ctx context.Context, arg UpdateEve
 		arg.Snapshot,
 		arg.Hints,
 		arg.TaskType,
+		arg.Points,
+		arg.PointsManual,
+		arg.MaxFlagAttempts,
 		arg.ID,
 		arg.EventExerciseID,
 	)

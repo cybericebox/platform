@@ -72,8 +72,8 @@ func TestAModuleWithTheoryAndChoicesIsAttachedAndPlayed(t *testing.T) {
 	match, matchType, matchPoints := challenge("Match")
 	require.Equal(t, []eventChallengeModel.TaskType{eventChallengeModel.TaskTypeTheory, eventChallengeModel.TaskTypeOne, eventChallengeModel.TaskTypeMatch},
 		[]eventChallengeModel.TaskType{theoryType, pickType, matchType})
-	require.EqualValues(t, 500, pickPoints)
-	require.EqualValues(t, 200, matchPoints)
+	require.Zero(t, pickPoints, "only a flag task has a value")
+	require.Zero(t, matchPoints)
 
 	f.pass(t)
 	f.shiftLifecycle(t, -time.Minute, time.Hour)
@@ -86,7 +86,7 @@ func TestAModuleWithTheoryAndChoicesIsAttachedAndPlayed(t *testing.T) {
 		require.NoError(t, submitErr)
 		require.True(t, result.Correct)
 	}
-	var total int
-	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT sum(points) FROM event_solved_scores_at($1, NULL, NULL)`, f.eventID).Scan(&total))
-	require.Equal(t, 700, total)
+	var scored int
+	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT count(*) FROM event_solved_scores_at($1, NULL, NULL)`, f.eventID).Scan(&scored))
+	require.Zero(t, scored, "the module is done, nothing of it is scored")
 }

@@ -30,4 +30,7 @@ var (
 					WithMessage("The part of this task is closed").WithDetailCode(40)
 	ErrEventChallengePrerequisitesCycle = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 						WithMessage("Task prerequisites form a cycle").WithDetailCode(41)
+	// ErrEventChallengeUnscored: only a task answered by a flag has a value, priced hints and a limit of wrong answers.
+	ErrEventChallengeUnscored = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
+					WithMessage("A task without a flag gives no points: it takes no value, hint price or attempt limit").WithDetailCode(43)
 )

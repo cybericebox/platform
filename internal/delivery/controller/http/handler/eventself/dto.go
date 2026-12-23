@@ -64,8 +64,6 @@ type ownChallengeResponse struct {
 	// it now (after the hint penalty, the current value under dynamic scoring), the hint
 	// cost charged to the solve and the team member who submitted the accepted answer.
 	AwardedPoints *int32 `json:"AwardedPoints"`
-	// PartialPoints is what the team holds for a question it has not solved (partial credit); null without any.
-	PartialPoints *int32 `json:"PartialPoints"`
 	HintPenalty   *int32 `json:"HintPenalty"`
 	// FirstSolveBonus is the part of AwardedPoints for being among the first three solves; 0 without one.
 	FirstSolveBonus int32           `json:"FirstSolveBonus"`
@@ -373,8 +371,6 @@ type ownScoreTimelineEntryResponse struct {
 	EventChallengeID uuid.UUID `json:"EventChallengeID"`
 	Points           int32     `json:"Points"`
 	SolvedAt         time.Time `json:"SolvedAt"`
-	// Partial: points of a question that is not solved.
-	Partial bool `json:"Partial"`
 }
 type ownResultsResponse struct {
 	Entry    scoreboardEntryResponse         `json:"Entry"`
@@ -398,8 +394,6 @@ type eventScoreTimelineEntryResponse struct {
 	ChallengeName    string    `json:"ChallengeName"`
 	Points           int32     `json:"Points"`
 	SolvedAt         time.Time `json:"SolvedAt"`
-	// Partial: points of a question that is not solved.
-	Partial bool `json:"Partial"`
 }
 type resultsFactsResponse struct {
 	Solves      int                              `json:"Solves"`
@@ -564,7 +558,7 @@ func toOwnChallengeResponse(v eventUseCase.OwnChallengeView) ownChallengeRespons
 	out := ownChallengeResponse{EventExerciseID: v.EventExerciseID, Lab: labview.ParticipantLab(v.Lab), ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, AnswerMaxBytes: eventChallengeModel.AnswerMaxBytes(v.Snapshot), Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt, Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
 		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, Read: v.Read, Withdrawn: v.Withdrawn,
 		Prerequisites: make([]challengePrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]challengeFileResponse, 0, len(v.Files)),
-		Hints: ToOwnHintResponses(v.Hints), HintCostTotal: v.HintCostTotal, AwardedPoints: v.AwardedPoints, PartialPoints: v.PartialPoints, HintPenalty: v.HintPenalty, FirstSolveBonus: v.FirstSolveBonus}
+		Hints: ToOwnHintResponses(v.Hints), HintCostTotal: v.HintCostTotal, AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty, FirstSolveBonus: v.FirstSolveBonus}
 	if v.SolvedBy != nil {
 		out.SolvedBy = &solverResponse{UserID: v.SolvedBy.UserID, Name: v.SolvedBy.Name}
 	}
@@ -580,7 +574,7 @@ func toScoreboardEntryResponse(v eventUseCase.ScoreboardEntryView) scoreboardEnt
 	return scoreboardEntryResponse{Rank: v.Rank, TeamID: v.TeamID, TeamName: v.TeamName, NameHidden: v.NameHidden, Points: v.Points, Solved: v.Solved, TaskDone: v.TaskDone}
 }
 func toOwnScoreTimelineEntryResponse(v eventUseCase.OwnScoreTimelineEntryView) ownScoreTimelineEntryResponse {
-	return ownScoreTimelineEntryResponse{EventChallengeID: v.EventChallengeID, Points: v.Points, SolvedAt: v.SolvedAt, Partial: v.Partial}
+	return ownScoreTimelineEntryResponse{EventChallengeID: v.EventChallengeID, Points: v.Points, SolvedAt: v.SolvedAt}
 }
 func toOwnTeamResultsResponse(v eventUseCase.OwnTeamResultsView) ownTeamResultsResponse {
 	timeline := make([]ownScoreTimelineEntryResponse, 0, len(v.Timeline))
@@ -608,13 +602,13 @@ func toResultsSnapshotResponse(v eventUseCase.ResultsSnapshotView) resultsSnapsh
 	}
 	timeline := make([]eventScoreTimelineEntryResponse, 0, len(v.Timeline))
 	for _, item := range v.Timeline {
-		timeline = append(timeline, eventScoreTimelineEntryResponse{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt, Partial: item.Partial})
+		timeline = append(timeline, eventScoreTimelineEntryResponse{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt})
 	}
 	var facts *resultsFactsResponse
 	if v.Facts != nil {
 		facts = &resultsFactsResponse{Solves: v.Facts.Solves, SolvedTasks: v.Facts.SolvedTasks}
 		if first := v.Facts.FirstSolve; first != nil {
-			facts.FirstSolve = &eventScoreTimelineEntryResponse{EventTeamID: first.EventTeamID, EventChallengeID: first.EventChallengeID, ChallengeName: first.ChallengeName, Points: first.Points, SolvedAt: first.SolvedAt, Partial: first.Partial}
+			facts.FirstSolve = &eventScoreTimelineEntryResponse{EventTeamID: first.EventTeamID, EventChallengeID: first.EventChallengeID, ChallengeName: first.ChallengeName, Points: first.Points, SolvedAt: first.SolvedAt}
 		}
 	}
 	var bigTasks []bigTaskResultResponse

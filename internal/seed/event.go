@@ -260,12 +260,20 @@ func (s *Seeder) configureChallenges(ctx context.Context, eventID, linkID uuid.U
 		if !known {
 			continue
 		}
-		if _, err = s.eventUC.UpdateEventChallenge(ctx, eventID, linkID, challenge.ID, eventUseCase.UpdateEventChallengeInput{Points: pointsByDifficulty.Points(string(task.Difficulty)), HintsEnabled: true}); err != nil {
+		// Only a flag task has a value and priced hints.
+		flag, points := task.Answer == "", int32(0)
+		if flag {
+			points = pointsByDifficulty.Points(string(task.Difficulty))
+		}
+		if _, err = s.eventUC.UpdateEventChallenge(ctx, eventID, linkID, challenge.ID, eventUseCase.UpdateEventChallengeInput{Points: points, HintsEnabled: true}); err != nil {
 			return fmt.Errorf("set points of %q: %w", task.Name, err)
 		}
 		costs := make([]eventUseCase.HintCostInput, 0, len(challenge.Hints))
 		for _, hint := range challenge.Hints {
-			cost := hintCostByLevel[exerciseModel.HintLevel(hint.Level)]
+			cost := int32(0)
+			if flag {
+				cost = hintCostByLevel[exerciseModel.HintLevel(hint.Level)]
+			}
 			costs = append(costs, eventUseCase.HintCostInput{HintID: hint.ID, Cost: &cost})
 		}
 		if len(costs) > 0 {

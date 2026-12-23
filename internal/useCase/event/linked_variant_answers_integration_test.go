@@ -74,8 +74,7 @@ func TestEventOnALinkedVariantWithInheritedAnswers(t *testing.T) {
 		require.NoError(t, createErr)
 		challenges[i] = created.ID
 	}
-	exec(`UPDATE event_challenges SET task_type = $2 WHERE id = $1`, challenges[0], eventChallengeModel.TaskTypeMany)
-	exec(`UPDATE event_configs SET max_choice_attempts = NULL WHERE event_id = $1`, f.eventID)
+	exec(`UPDATE event_challenges SET task_type = $2, points = 0 WHERE id = $1`, challenges[0], eventChallengeModel.TaskTypeMany)
 
 	var captain uuid.UUID
 	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT captain_id FROM event_teams WHERE id = $1`, f.blueID).Scan(&captain))

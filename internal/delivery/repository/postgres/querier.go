@@ -525,7 +525,6 @@ type Querier interface {
 	// A snapshot is the agent's full picture: groups it no longer reports are gone.
 	DeleteStaleLabMonitoringCurrent(ctx context.Context, arg DeleteStaleLabMonitoringCurrentParams) error
 	DeleteStaleUserDraftKeys(ctx context.Context, arg DeleteStaleUserDraftKeysParams) (int64, error)
-	DeleteTeamChallengePartials(ctx context.Context, teamChallengeID uuid.UUID) (int64, error)
 	DeleteTeamChallengeSolve(ctx context.Context, teamChallengeID uuid.UUID) error
 	DeleteTeamChallengesForChallenges(ctx context.Context, ids []uuid.UUID) error
 	DeleteTemporalCode(ctx context.Context, id uuid.UUID) (int64, error)
@@ -1108,8 +1107,6 @@ type Querier interface {
 	InsertLabClientDrop(ctx context.Context, arg InsertLabClientDropParams) error
 	InsertPlatformSMTPProvider(ctx context.Context, arg InsertPlatformSMTPProviderParams) (MailSmtpConfig, error)
 	InsertStaffLetterAttempt(ctx context.Context, arg InsertStaffLetterAttemptParams) error
-	// The attempts that earned a share and stand: not right, not decided by hand (a rejected one earns nothing).
-	InsertTeamChallengePartials(ctx context.Context, teamChallengeID uuid.UUID) (int64, error)
 	InsertUserDraftKey(ctx context.Context, arg InsertUserDraftKeyParams) error
 	// The grant of a role to a person at an event; a grant that exists keeps its row and takes the new end.
 	InsertUserEventGrant(ctx context.Context, arg InsertUserEventGrantParams) (InsertUserEventGrantRow, error)
@@ -1332,7 +1329,7 @@ type Querier interface {
 	// means the team has done nothing yet.
 	ListEventAnalyticsTeamActivity(ctx context.Context, arg ListEventAnalyticsTeamActivityParams) ([]ListEventAnalyticsTeamActivityRow, error)
 	ListEventAnswerFiles(ctx context.Context, fileIds []uuid.UUID) ([]EventAnswerFile, error)
-	// The published questions (a withdrawn one is not counted) of every big task of the event with the facts of its place at the database clock: the part
+	// The published questions answered by a flag, the only ones the results count (a withdrawn one is not counted), of every big task of the event with the facts of its place at the database clock: the part
 	// is judged alone (no team), the opening and closing of the task as the board reads them. The one rule of task access
 	// (model/taskAccess) says which of them a public screen may name.
 	ListEventBigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([]ListEventBigTaskQuestionsRow, error)
@@ -2214,8 +2211,6 @@ type Querier interface {
 	ListTeamInfrastructureLabs(ctx context.Context, eventTeamID uuid.UUID) ([]LabBinding, error)
 	// The newest answer of one team to each of its tasks.
 	ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswersParams) ([]ListTeamLastAnswersRow, error)
-	// What the team holds on questions it has not solved: partial credit, live.
-	ListTeamPartialPoints(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamPartialPointsRow, error)
 	ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error)
 	// Includes balance-mode hint penalties (negative points) so the running
 	// total matches the scoreboard.

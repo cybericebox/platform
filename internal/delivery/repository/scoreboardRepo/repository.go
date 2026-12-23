@@ -71,7 +71,6 @@ type TimelineEntry struct {
 	EventChallengeID uuid.UUID
 	Points           int32
 	SolvedAt         time.Time
-	Partial          bool
 }
 type EventTimelineEntry struct {
 	EventTeamID      uuid.UUID
@@ -79,7 +78,6 @@ type EventTimelineEntry struct {
 	ChallengeName    string
 	Points           int32
 	SolvedAt         time.Time
-	Partial          bool
 }
 type Queries interface {
 	ListEventScoreTimeline(context.Context, postgres.ListEventScoreTimelineParams) ([]postgres.ListEventScoreTimelineRow, error)
@@ -103,7 +101,7 @@ func (r *Repository) EventTimeline(ctx context.Context, eventID uuid.UUID, cut C
 	}
 	out := make([]EventTimelineEntry, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, EventTimelineEntry{EventTeamID: row.EventTeamID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, Points: row.Points, SolvedAt: row.SolvedAt, Partial: row.Partial})
+		out = append(out, EventTimelineEntry{EventTeamID: row.EventTeamID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, Points: row.Points, SolvedAt: row.SolvedAt})
 	}
 	return out, nil
 }
@@ -115,7 +113,7 @@ func (r *Repository) Timeline(ctx context.Context, teamID uuid.UUID) ([]Timeline
 	}
 	out := make([]TimelineEntry, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, TimelineEntry{EventChallengeID: row.EventChallengeID, Points: row.Points, SolvedAt: row.SolvedAt, Partial: row.Partial})
+		out = append(out, TimelineEntry{EventChallengeID: row.EventChallengeID, Points: row.Points, SolvedAt: row.SolvedAt})
 	}
 	return out, nil
 }

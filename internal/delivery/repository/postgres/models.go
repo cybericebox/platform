@@ -86,7 +86,6 @@ type ChallengeAttempt struct {
 	ReceivedAt      time.Time   `json:"received_at"`
 	CreatedAt       time.Time   `json:"created_at"`
 	Ip              pgtype.Text `json:"ip"`
-	Credit          int16       `json:"credit"`
 }
 
 type ChallengeAttemptDecision struct {
@@ -369,8 +368,6 @@ type EventConfig struct {
 	SignInCodeEnabled            bool               `json:"sign_in_code_enabled"`
 	ResultsNoticeSentAt          pgtype.Timestamptz `json:"results_notice_sent_at"`
 	ResultsNoticeSentBy          uuid.NullUUID      `json:"results_notice_sent_by"`
-	MaxChoiceAttempts            pgtype.Int4        `json:"max_choice_attempts"`
-	PartialPoints                bool               `json:"partial_points"`
 }
 
 type EventExercise struct {

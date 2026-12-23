@@ -50,9 +50,6 @@ func TaskTypeOf(task exerciseModel.Task) TaskType {
 	return TaskTypeFlag
 }
 
-// FullCredit is the credit of an answer that is wholly right, in thousandths.
-const FullCredit int16 = 1000
-
 // AnswerKey is what makes the answer of a team right when no single value is pinned for it: the accepted spellings and
 // the pattern of a text, the right options, the pairing of a matching table. It is pinned with the team's copy and is
 // never sent to a participant.
@@ -185,26 +182,21 @@ func (c Choice) Identity() string {
 	return "\x00" + string(raw)
 }
 
-// Judge tells whether an answer is right and what share of the task's value it earns. keyRaw is the team's key when
-// the task has one, else expected is the value pinned for the team; trimmed is the typed value (or the stored form of
-// a choice) without edge spaces, raw as sent.
-func (a SnapshotAnswer) Judge(keyRaw json.RawMessage, expected, trimmed, raw string) (bool, int16, error) {
+// Judge tells whether an answer is right. keyRaw is the team's key when the task has one, else expected is the value
+// pinned for the team; trimmed is the typed value (or the stored form of a choice) without edge spaces, raw as sent.
+func (a SnapshotAnswer) Judge(keyRaw json.RawMessage, expected, trimmed, raw string) (bool, error) {
 	if len(keyRaw) == 0 {
-		if a.Matches(expected, trimmed, raw) {
-			return true, FullCredit, nil
-		}
-		return false, 0, nil
+		return a.Matches(expected, trimmed, raw), nil
 	}
 	var key AnswerKey
 	if err := json.Unmarshal(keyRaw, &key); err != nil {
-		return false, 0, err
+		return false, err
 	}
 	typed := trimmed
 	if key.NoTrim {
 		typed = raw
 	}
-	credit := key.Credit(typed, len(a.Options))
-	return credit == FullCredit, credit, nil
+	return key.Accepts(typed), nil
 }
 
 // IsTheorySnapshot reports whether the task of a pinned snapshot is only read.
@@ -269,52 +261,38 @@ func (a SnapshotAnswer) DescribeKey(keyRaw json.RawMessage) string {
 
 func compareIDs(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) }
 
-// Credit judges an answer against a team's key, in thousandths. typed is the answer as typed (a text) or the stored form
-// of a choice; offered is how many options the question has. Several options earn the share of the right ones chosen
-// less the share of the wrong ones chosen (so wrong marks take points away and marking everything gives nothing), a
-// matching table the share of right pairs.
-func (k AnswerKey) Credit(typed string, offered int) int16 {
+// Accepts judges an answer against a team's key: wholly right or not. typed is the answer as typed (a text) or the
+// stored form of a choice.
+func (k AnswerKey) Accepts(typed string) bool {
 	if k.Type == exerciseModel.AnswerTypeText {
 		trim := !k.NoTrim
-		if (exerciseModel.AnswerCheck{Accept: k.Accept, Pattern: k.Pattern, IgnoreCase: k.IgnoreCase, Trim: &trim}).MatchesListed(typed) {
-			return FullCredit
-		}
-		return 0
+		return (exerciseModel.AnswerCheck{Accept: k.Accept, Pattern: k.Pattern, IgnoreCase: k.IgnoreCase, Trim: &trim}).MatchesListed(typed)
 	}
 	var choice Choice
 	if json.Unmarshal([]byte(typed), &choice) != nil {
-		return 0
+		return false
 	}
-	right, wrong, total := 0, 0, 0
 	switch k.Type {
 	case exerciseModel.AnswerTypeOne, exerciseModel.AnswerTypeMany:
-		total = len(k.Correct)
-		for _, id := range choice.Options {
-			if slices.Contains(k.Correct, id) {
-				right++
-			} else {
-				wrong++
+		if len(k.Correct) == 0 || len(choice.Options) != len(k.Correct) {
+			return false
+		}
+		for _, id := range k.Correct {
+			if !slices.Contains(choice.Options, id) {
+				return false
 			}
 		}
-		if k.Type == exerciseModel.AnswerTypeOne && (right != 1 || wrong > 0) {
-			return 0
-		}
-		// right/total - wrong/others, over one denominator; a question with no wrong option has nothing to take away.
-		if others := offered - total; others > 0 && total > 0 {
-			return int16(max(0, right*others-wrong*total) * int(FullCredit) / (total * others))
-		}
+		return true
 	case exerciseModel.AnswerTypeMatch:
-		total = len(k.Pairs)
+		right := 0
 		for _, match := range choice.Matches {
 			if want, ok := k.Pairs[match.Left]; ok && want == match.Right {
 				right++
 			}
 		}
+		return len(k.Pairs) > 0 && right >= len(k.Pairs)
 	}
-	if total == 0 {
-		return 0
-	}
-	return int16(min(right, total) * int(FullCredit) / total)
+	return false
 }
 
 // OrderedFor is the snapshot with the items of a choice or a matching table in the order of one team's copy: the same on
