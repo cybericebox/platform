@@ -18324,6 +18324,20 @@ func (mr *MockQuerierMockRecorder) RemoveAccessRoleRights(ctx, arg any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveAccessRoleRights", reflect.TypeOf((*MockQuerier)(nil).RemoveAccessRoleRights), ctx, arg)
 }
 
+// RemoveAccountAccess mocks base method.
+func (m *MockQuerier) RemoveAccountAccess(ctx context.Context, arg postgres.RemoveAccountAccessParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RemoveAccountAccess", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RemoveAccountAccess indicates an expected call of RemoveAccountAccess.
+func (mr *MockQuerierMockRecorder) RemoveAccountAccess(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveAccountAccess", reflect.TypeOf((*MockQuerier)(nil).RemoveAccountAccess), ctx, arg)
+}
+
 // RemoveEventParticipantFromEvent mocks base method.
 func (m *MockQuerier) RemoveEventParticipantFromEvent(ctx context.Context, arg postgres.RemoveEventParticipantFromEventParams) (int64, error) {
 	m.ctrl.T.Helper()

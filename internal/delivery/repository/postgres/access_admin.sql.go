@@ -422,6 +422,38 @@ func (q *Queries) RemoveAccessRoleRights(ctx context.Context, arg RemoveAccessRo
 	return err
 }
 
+const removeAccountAccess = `-- name: RemoveAccountAccess :exec
+WITH platform AS (DELETE FROM access_grants WHERE subject_type = 'user' AND subject_id = $2::uuid RETURNING role_key),
+     event AS (DELETE FROM event_access_grants WHERE subject_type = 'user' AND subject_id = $2::uuid RETURNING event_id, role_key),
+     module AS (DELETE FROM module_access_grants WHERE subject_type = 'user' AND subject_id = $2::uuid RETURNING exercise_id, role_key),
+     member AS (DELETE FROM access_group_members WHERE user_id = $2::uuid RETURNING group_id)
+INSERT
+INTO access_grant_log (actor_id, action, scope_type, event_id, module_id, subject_type, subject_id, group_id, role_key, reason)
+SELECT $1::uuid, 'revoke', 'platform', NULL::uuid, NULL::uuid, 'user', $2::uuid, NULL::uuid, role_key, 'account deleted'
+FROM platform
+UNION ALL
+SELECT $1::uuid, 'revoke', 'event', event_id, NULL, 'user', $2::uuid, NULL, role_key, 'account deleted'
+FROM event
+UNION ALL
+SELECT $1::uuid, 'revoke', 'module', NULL, exercise_id, 'user', $2::uuid, NULL, role_key, 'account deleted'
+FROM module
+UNION ALL
+SELECT $1::uuid, 'member.remove', 'platform', NULL, NULL, 'user', $2::uuid, group_id, '', 'account deleted'
+FROM member
+`
+
+type RemoveAccountAccessParams struct {
+	ActorID uuid.UUID `json:"actor_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+// Everything an account that is deleted holds goes with it: its roles on everything, on events and on modules, and its
+// group memberships, each with its line in the journal.
+func (q *Queries) RemoveAccountAccess(ctx context.Context, arg RemoveAccountAccessParams) error {
+	_, err := q.db.Exec(ctx, removeAccountAccess, arg.ActorID, arg.UserID)
+	return err
+}
+
 const updateAccessRole = `-- name: UpdateAccessRole :exec
 UPDATE access_roles
 SET name = $1, description = $2, updated_at = now()

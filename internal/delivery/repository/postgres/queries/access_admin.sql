@@ -143,3 +143,24 @@ SELECT EXISTS (SELECT 1
 INSERT INTO access_grant_log (actor_id, action, scope_type, event_id, module_id, subject_type, subject_id, role_key, reason)
 VALUES (sqlc.arg(actor_id)::uuid, sqlc.arg(action), sqlc.arg(scope_type), sqlc.narg(event_id), sqlc.narg(module_id), sqlc.arg(subject_type),
         sqlc.narg(subject_id), sqlc.arg(role_key), sqlc.arg(reason));
+
+-- name: RemoveAccountAccess :exec
+-- Everything an account that is deleted holds goes with it: its roles on everything, on events and on modules, and its
+-- group memberships, each with its line in the journal.
+WITH platform AS (DELETE FROM access_grants WHERE subject_type = 'user' AND subject_id = sqlc.arg(user_id)::uuid RETURNING role_key),
+     event AS (DELETE FROM event_access_grants WHERE subject_type = 'user' AND subject_id = sqlc.arg(user_id)::uuid RETURNING event_id, role_key),
+     module AS (DELETE FROM module_access_grants WHERE subject_type = 'user' AND subject_id = sqlc.arg(user_id)::uuid RETURNING exercise_id, role_key),
+     member AS (DELETE FROM access_group_members WHERE user_id = sqlc.arg(user_id)::uuid RETURNING group_id)
+INSERT
+INTO access_grant_log (actor_id, action, scope_type, event_id, module_id, subject_type, subject_id, group_id, role_key, reason)
+SELECT sqlc.arg(actor_id)::uuid, 'revoke', 'platform', NULL::uuid, NULL::uuid, 'user', sqlc.arg(user_id)::uuid, NULL::uuid, role_key, 'account deleted'
+FROM platform
+UNION ALL
+SELECT sqlc.arg(actor_id)::uuid, 'revoke', 'event', event_id, NULL, 'user', sqlc.arg(user_id)::uuid, NULL, role_key, 'account deleted'
+FROM event
+UNION ALL
+SELECT sqlc.arg(actor_id)::uuid, 'revoke', 'module', NULL, exercise_id, 'user', sqlc.arg(user_id)::uuid, NULL, role_key, 'account deleted'
+FROM module
+UNION ALL
+SELECT sqlc.arg(actor_id)::uuid, 'member.remove', 'platform', NULL, NULL, 'user', sqlc.arg(user_id)::uuid, group_id, '', 'account deleted'
+FROM member;

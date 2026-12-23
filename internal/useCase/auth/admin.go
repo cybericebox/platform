@@ -287,20 +287,23 @@ func (u *AuthUseCase) UpdateUserStatus(ctx context.Context, userID uuid.UUID, st
 	}
 	u.superAdminMu.Lock()
 	defer u.superAdminMu.Unlock()
-	if err := u.mutateUser(ctx, userID, func(target *userModel.User) error {
-		if err := requireManageableTarget(caller.Role, rbac.Role(target.Role)); err != nil {
-			return err
-		}
-		if status == userModel.UserStatusBlocked {
-			// Blocking the last active super_admin locks the platform just like deleting them.
-			if target.Role == rbac.RoleSuperAdmin {
-				if err := u.guardLastSuperAdmin(ctx, target); err != nil {
-					return err
-				}
+	if err := u.keepingFullAccess(ctx, func(ctx context.Context, users *userRepo.Repository, _ IRepository) error {
+		_, err := mutateUserIn(ctx, users, userID, userModel.ErrUserNotFound.Err(), func(target *userModel.User) error {
+			if err := requireManageableTarget(caller.Role, rbac.Role(target.Role)); err != nil {
+				return err
 			}
-			return target.Block(time.Now())
-		}
-		return target.Activate(time.Now())
+			if status == userModel.UserStatusBlocked {
+				// Blocking the last active super_admin locks the platform just like deleting them.
+				if target.Role == rbac.RoleSuperAdmin {
+					if err := u.guardLastSuperAdmin(ctx, target); err != nil {
+						return err
+					}
+				}
+				return target.Block(time.Now())
+			}
+			return target.Activate(time.Now())
+		})
+		return err
 	}); err != nil {
 		return err
 	}

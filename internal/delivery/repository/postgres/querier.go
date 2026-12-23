@@ -2703,6 +2703,9 @@ type Querier interface {
 	ReleasePlatformSMTPSend(ctx context.Context, arg ReleasePlatformSMTPSendParams) error
 	RemoveAccessGroupMember(ctx context.Context, arg RemoveAccessGroupMemberParams) (int64, error)
 	RemoveAccessRoleRights(ctx context.Context, arg RemoveAccessRoleRightsParams) error
+	// Everything an account that is deleted holds goes with it: its roles on everything, on events and on modules, and its
+	// group memberships, each with its line in the journal.
+	RemoveAccountAccess(ctx context.Context, arg RemoveAccountAccessParams) error
 	// Leaving the event: an approved participant becomes rejected and loses the team.
 	RemoveEventParticipantFromEvent(ctx context.Context, arg RemoveEventParticipantFromEventParams) (int64, error)
 	RemoveEventSetRuntimeSelections(ctx context.Context, arg RemoveEventSetRuntimeSelectionsParams) error

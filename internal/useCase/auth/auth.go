@@ -34,6 +34,7 @@ import (
 	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/session"
+	accessUseCase "github.com/cybericebox/backend/internal/useCase/access"
 	appError "github.com/cybericebox/backend/pkg/err"
 	"github.com/cybericebox/backend/pkg/oauth"
 	"github.com/cybericebox/backend/pkg/password"
@@ -54,6 +55,9 @@ type IRepository interface {
 	draftKeyRepo.Queries
 	googleLinkTicketRepo.Queries
 	eventSignInRepo.Queries
+	LockFullAccess(context.Context) error
+	PermanentFullAccessExists(context.Context) (bool, error)
+	RemoveAccountAccess(context.Context, postgres.RemoveAccountAccessParams) error
 }
 
 // ITokenClient is the crypto port (satisfied by *token.Client).
@@ -315,7 +319,18 @@ func (u *AuthUseCase) mutateUserReturning(
 	notFound error,
 	mutate func(*userModel.User) error,
 ) (userModel.User, error) {
-	user, err := u.users.GetByID(ctx, userID)
+	return mutateUserIn(ctx, u.users, userID, notFound, mutate)
+}
+
+// mutateUserIn is mutateUserReturning over the given repository (a transaction's, for the removals).
+func mutateUserIn(
+	ctx context.Context,
+	users *userRepo.Repository,
+	userID uuid.UUID,
+	notFound error,
+	mutate func(*userModel.User) error,
+) (userModel.User, error) {
+	user, err := users.GetByID(ctx, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return userModel.User{}, notFound
@@ -329,17 +344,37 @@ func (u *AuthUseCase) mutateUserReturning(
 	if actor, ok := rbac.CurrentUserSessionFromContext(ctx); ok {
 		user.UpdatedBy = uuid.NullUUID{UUID: actor.UserID, Valid: true}
 	}
-	affected, err := u.users.Update(ctx, user, expectedUpdatedAt)
+	affected, err := users.Update(ctx, user, expectedUpdatedAt)
 	if err != nil {
 		return userModel.User{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update user").Err()
 	}
 	if affected == 0 {
-		if _, err := u.users.GetByID(ctx, userID); err != nil {
+		if _, err := users.GetByID(ctx, userID); err != nil {
 			return userModel.User{}, notFound
 		}
 		return userModel.User{}, userModel.ErrUserModified.Err()
 	}
 	return user, nil
+}
+
+// keepingFullAccess runs a change that takes an account out of use in one transaction and refuses it when nobody would
+// be left with full access, their own or through a group. Without a unit of work (isolated tests) it only runs the change.
+func (u *AuthUseCase) keepingFullAccess(ctx context.Context, change func(ctx context.Context, users *userRepo.Repository, repo IRepository) error) error {
+	if u.factorUnit == nil {
+		return change(ctx, u.users, nil)
+	}
+	txCtx, repo, unit, err := u.factorUnit.UnitOfWork(ctx)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to begin the change of the account").Err()
+	}
+	defer func() { _ = unit.Restore() }()
+	if err = accessUseCase.KeepFullAccess(txCtx, repo, func() error { return change(txCtx, userRepo.New(repo), repo) }); err != nil {
+		return err
+	}
+	if err = unit.Save(); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to save the change of the account").Err()
+	}
+	return nil
 }
 
 // deleteUserCascade is the single removal path shared by self-service
@@ -351,18 +386,31 @@ func (u *AuthUseCase) mutateUserReturning(
 func (u *AuthUseCase) deleteUserCascade(ctx context.Context, userID uuid.UUID, authorize func(*userModel.User) error) error {
 	u.superAdminMu.Lock()
 	defer u.superAdminMu.Unlock()
-	if err := u.mutateUser(ctx, userID, func(user *userModel.User) error {
-		if authorize != nil {
-			if err := authorize(user); err != nil {
-				return err
+	// The roles and group memberships of the account go in the same transaction.
+	if err := u.keepingFullAccess(ctx, func(ctx context.Context, users *userRepo.Repository, repo IRepository) error {
+		if _, err := mutateUserIn(ctx, users, userID, userModel.ErrUserNotFound.Err(), func(user *userModel.User) error {
+			if authorize != nil {
+				if err := authorize(user); err != nil {
+					return err
+				}
 			}
-		}
-		if user.Role == rbac.RoleSuperAdmin {
-			if err := u.guardLastSuperAdmin(ctx, user); err != nil {
-				return err
+			if user.Role == rbac.RoleSuperAdmin {
+				if err := u.guardLastSuperAdmin(ctx, user); err != nil {
+					return err
+				}
 			}
+			return user.SoftDelete(time.Now())
+		}); err != nil || repo == nil {
+			return err
 		}
-		return user.SoftDelete(time.Now())
+		actor := userID
+		if claims, ok := rbac.CurrentUserSessionFromContext(ctx); ok && claims.UserID != uuid.Nil {
+			actor = claims.UserID
+		}
+		if err := repo.RemoveAccountAccess(ctx, postgres.RemoveAccountAccessParams{ActorID: actor, UserID: userID}); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to remove the access of the account").Err()
+		}
+		return nil
 	}); err != nil {
 		return err
 	}
