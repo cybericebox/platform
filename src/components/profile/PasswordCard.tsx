@@ -6,13 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card"
-import {
   Form,
   FormField,
   FormItem,
@@ -29,6 +22,7 @@ import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
 import { apiPost } from "@/api/client"
 import { t } from "@/i18n/t"
 import type { Account } from "./types"
+import { SecurityRow } from "./SecurityRow"
 
 // NewPassword is checked against the live backend policy (read from the ref).
 function buildSchema(hasPassword: boolean, policyRef: React.RefObject<PasswordPolicy>) {
@@ -114,17 +108,13 @@ export function PasswordCard({ account }: { account: Account }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("profile.security.title")}</CardTitle>
-        <CardDescription>
-          {account.HasPassword
-            ? t("profile.security.description")
-            : t("profile.security.setFirstDescription")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-
+    <SecurityRow
+      rowKey="password"
+      title={t("profile.security.title")}
+      toggleLabel={account.HasPassword ? t("profile.rows.change") : t("profile.rows.set")}
+      busy={isSubmitting}
+      state={account.HasPassword ? t("profile.rows.passwordSet") : t("profile.rows.passwordNotSet")}
+    >
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(onSubmit)}
@@ -204,7 +194,6 @@ export function PasswordCard({ account }: { account: Account }) {
             </div>
           </form>
         </Form>
-      </CardContent>
-    </Card>
+    </SecurityRow>
   )
 }

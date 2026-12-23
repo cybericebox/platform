@@ -6,13 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card"
-import {
   Form,
   FormField,
   FormItem,
@@ -27,13 +20,14 @@ import { FormError, reportFieldOrFormError, fieldErrorMessage } from "@/componen
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import { apiPost } from "@/api/client"
-import { t, tRich } from "@/i18n/t"
+import { t } from "@/i18n/t"
 import { executeCaptcha } from "@/lib/captcha"
 import { localizedError } from "@/i18n/apiError"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ReauthPasswordField } from "./ReauthPasswordField"
 import { ResendMail, CaptchaError } from "@/components/auth/ResendMail"
 import type { Account } from "./types"
+import { SecurityRow } from "./SecurityRow"
 import { accountEmailDraftKey } from "@/lib/storageKeys"
 
 
@@ -148,28 +142,20 @@ export function EmailCard({ account }: { account: Account }) {
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("profile.account.title")}</CardTitle>
-          <CardDescription>{t("profile.account.description")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="text-sm">
-            <span className="text-dim">
-              {tRich("profile.account.currentEmailLine", {
-                email: <span className="font-medium text-ink">{account.Email}</span>,
-                status: (
-                  <span className={account.EmailConfirmed ? "text-ok" : "text-warn"}>
-                    {t("profile.account.statusParen", {
-                      status: account.EmailConfirmed ? t("profile.account.confirmed") : t("profile.account.unconfirmed"),
-                    })}
-                  </span>
-                ),
-              })}
-            </span>
-          </div>
-
-
+      <SecurityRow
+        rowKey="email"
+        title={t("profile.account.title")}
+        toggleLabel={t("profile.rows.change")}
+        busy={isSubmitting || resendBusy}
+        state={
+          <>
+            {/* a narrow row breaks the address after the "@" first */}
+            <span>{account.Email.split("@")[0]}@<wbr />{account.Email.split("@")[1]}</span>
+            {!account.EmailConfirmed && <span className="text-warn">{t("profile.account.unconfirmed")}</span>}
+            {pending && pending.email !== account.Email && <span className="w-full text-warn">{t("profile.rows.pendingEmail", { email: pending.email })}</span>}
+          </>
+        }
+      >
           {pending ? (
             <div className="space-y-3 rounded-md border p-3">
               <p className="text-sm">{t("profile.account.linkSentTo", { email: pending.email })}</p>
@@ -255,8 +241,7 @@ export function EmailCard({ account }: { account: Account }) {
               </div>
             </form>
           </Form>
-        </CardContent>
-      </Card>
+      </SecurityRow>
 
       <ConfirmDialog
         open={resendOpen}

@@ -57,7 +57,7 @@ describe("SecondFactorCard", () => {
   const body = () => document.body
   // a busy-capable button holds its idle and busy faces; the idle face is its label
   const label = (b: Element) => (b.querySelector(".ib-btn__face") ?? b).textContent?.trim()
-  const button = (text: string) => Array.from(body().querySelectorAll("button")).find((b) => label(b) === text)
+  const button = (text: string) => Array.from(body().querySelectorAll("button:not([aria-controls])")).find((b) => label(b) === text) as HTMLButtonElement | undefined
   const input = (id: string) => body().querySelector<HTMLInputElement>(`#${id}`)!
   const type = async (el: HTMLInputElement, value: string) => {
     await act(async () => {
@@ -81,7 +81,7 @@ describe("SecondFactorCard", () => {
   it("shows the status from /second-factor", async () => {
     await render(on)
     expect(get).toHaveBeenCalledWith("/api/auth/second-factor")
-    expect(host.textContent).toContain("Двоетапну перевірку ввімкнено")
+    expect(host.textContent).toContain("Увімкнено")
     expect(host.textContent).toContain("Залишилося кодів: 10 з 10")
   })
 
@@ -112,7 +112,7 @@ describe("SecondFactorCard", () => {
     expect(body().querySelector("ol")).toBeNull()
     // the codes are gone from the page once the dialog is done
     expect(body().textContent).not.toContain(CODES[0])
-    expect(host.textContent).toContain("Двоетапну перевірку ввімкнено")
+    expect(host.textContent).toContain("Увімкнено")
     expect(host.querySelector(".loading-area")).toBeNull()
   })
 
@@ -128,7 +128,7 @@ describe("SecondFactorCard", () => {
     await type(input("totp-code"), "123456")
     await submit(button("Підтвердити"))
     expect(assign).toHaveBeenCalledWith(`/second-factor/?return_to=${encodeURIComponent("https://id.cybericebox.local/profile/?tab=security")}`)
-    expect(host.textContent).not.toContain("Двоетапну перевірку ввімкнено")
+    expect(host.textContent).not.toContain("Увімкнено")
     vi.unstubAllGlobals()
   })
 
@@ -229,7 +229,7 @@ describe("SecondFactorCard", () => {
     expect(post).toHaveBeenCalledWith("/api/auth/step-up", { Method: "totp", Code: "654321" })
     expect(del).toHaveBeenCalledWith("/api/auth/totp")
     expect(post.mock.invocationCallOrder[0]).toBeLessThan(del.mock.invocationCallOrder[0])
-    expect(host.textContent).toContain("Двоетапну перевірку вимкнено")
+    expect(host.textContent).toContain("Вимкнено")
   })
 
   it("a fresh factor step-up removes without asking for a code", async () => {

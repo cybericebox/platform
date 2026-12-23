@@ -24,7 +24,7 @@ import { ErrorScreen } from "@/components/ErrorPage"
 import { isBackendUnreachable, onServiceRestored, reportServiceUnavailable } from "@/lib/serviceStatus"
 import { PageLoader } from "@/components/ui/spinner"
 import { t, locale } from "@/i18n/t"
-import { PageFooter } from "@/components/PageFooter"
+import { AccountFooter } from "@/components/PageFooter"
 import type { Account } from "@/components/profile/types"
 import { ProfileTab } from "@/components/profile/ProfileTab"
 import { LoginSecurityTab } from "@/components/profile/LoginSecurityTab"
@@ -187,7 +187,7 @@ function ProfileShell() {
       case "profile":
         return <ProfileTab account={account} onUpdated={load} />
       case "security":
-        return <LoginSecurityTab account={account} linkError={linkError} onUpdated={load} />
+        return <LoginSecurityTab account={account} linkError={linkError} focusGoogle={requestedTab === "connections" || linkError !== null} onUpdated={load} />
       case "sessions":
         return <SessionsTab />
       case "privacy":
@@ -344,7 +344,7 @@ function ProfileShell() {
         </div>
       )}
     </main>
-    <PageFooter />
+    <AccountFooter />
     </>
   )
 }

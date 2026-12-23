@@ -4,12 +4,12 @@ import React, { useState, useRef, useEffect } from "react"
 import { useForm, useWatch, type SubmitHandler } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
+import { CircleHelp } from "lucide-react"
 
 import {
   Card,
   CardHeader,
   CardTitle,
-  CardDescription,
   CardContent,
 } from "@/components/ui/card"
 import {
@@ -21,6 +21,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { Tooltip } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
@@ -230,7 +231,6 @@ export function ProfileTab({
     <Card>
       <CardHeader>
         <CardTitle>{t("profile.profile.title")}</CardTitle>
-        <CardDescription>{t("profile.profile.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-center gap-4 border-b border-line pb-4">
@@ -250,7 +250,14 @@ export function ProfileTab({
             )}
           </span>
           <div className="min-w-0 space-y-2">
-            <p className="text-sm font-medium">{t("profile.profile.photo")}</p>
+            <div className="flex items-center gap-1">
+              <p className="text-sm font-medium">{t("profile.profile.photo")}</p>
+              <Tooltip content={t("profile.images.autoShrink", { side: fitImageMaxSide })} side="bottom" align="end" className="[&>.ib-tip\_\_bubble]:max-w-60!">
+                <button type="button" className="ib-help ib-tap" aria-label={t("profile.images.help")}>
+                  <CircleHelp aria-hidden="true" />
+                </button>
+              </Tooltip>
+            </div>
             <input
               ref={fileInputRef}
               type="file"
@@ -280,7 +287,7 @@ export function ProfileTab({
               {account.Picture && (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="danger-ghost"
                   size="sm"
                   onClick={() => { setRemoveError(""); setRemoveOpen(true) }}
                   disabled={isPhotoBusy}
@@ -289,7 +296,6 @@ export function ProfileTab({
                 </Button>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">{t("profile.images.autoShrink", { side: fitImageMaxSide })}</p>
             {photoError && <p id="profile-photo-error" role="alert" className="text-xs font-medium text-destructive">{photoError}</p>}
           </div>
         </div>

@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useCallback, useEffect, useRef, useState } from "react"
-import { Copy, ListOrdered, ShieldAlert, ShieldCheck, Smartphone, Trash2 } from "lucide-react"
+import { Copy, ListOrdered, Smartphone, Trash2 } from "lucide-react"
 
 import { ApiError } from "@/api/client"
 import {
@@ -22,7 +22,6 @@ import {
 import { QrCode } from "@/components/QrCode"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { fieldErrorMessage } from "@/components/ui/form-error"
@@ -39,6 +38,7 @@ import { cleanTotpCode, confirmMethods, factorStepUpFresh, groupSecret, TOTP_DIG
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog"
 import { ConfirmFields, confirmErrorPlace, useConfirmForm, type ConfirmForm } from "./StepUpFields"
 import type { Account } from "./types"
+import { SecurityRow, useSecurityRows } from "./SecurityRow"
 
 const STEP_UP_WINDOW_MS = 5 * 60_000
 const RECOVERY_CODE_COUNT = 10
@@ -79,13 +79,15 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   useEffect(() => { void load() }, [load, refreshKey])
 
   // Just signed in with a recovery code: the lost factor is replaced here, far down the tab, so bring it into view.
-  const sectionRef = useRef<HTMLDivElement>(null)
+  const sectionRef = useRef<HTMLLIElement>(null)
+  const { show } = useSecurityRows()
   const recovering = status?.StepUpMethod === "recovery-code" && factorStepUpFresh(status)
   useEffect(() => {
     if (!recovering) return
+    show("second-factor")
     sectionRef.current?.focus({ preventScroll: true })
     sectionRef.current?.scrollIntoView?.({ block: "start" })
-  }, [recovering])
+  }, [recovering, show])
 
   const fresh = factorStepUpFresh(status)
   const methods = status ? confirmMethods(status, passkeysSupported()) : []
@@ -281,12 +283,14 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   const lastFactor = status ? status.Passkeys === 0 : false
 
   return (
-    <Card ref={sectionRef} tabIndex={-1} className="scroll-mt-20">
-      <CardHeader>
-        <CardTitle>{t("secondFactor.title")}</CardTitle>
-        <CardDescription>{t("secondFactor.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SecurityRow
+      ref={sectionRef}
+      rowKey="second-factor"
+      title={t("secondFactor.title")}
+      toggleLabel={t("profile.rows.configure")}
+      state={status ? (status.HasSecondFactor ? t("profile.rows.on") : t("profile.rows.off")) : loadError ? t("profile.rows.loadError") : undefined}
+    >
+        <p className="text-sm text-dim">{t("secondFactor.description")}</p>
         {status === null && !loadError ? (
           <LoadingArea label={t("common.loading")} />
         ) : status === null ? (
@@ -298,12 +302,6 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
                 <AlertDescription>{t("secondFactor.recoveryNotice")}</AlertDescription>
               </Alert>
             )}
-            <p className="flex items-start gap-2 text-sm text-ink">
-              {status.HasSecondFactor
-                ? <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" aria-hidden="true" />
-                : <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-dim" aria-hidden="true" />}
-              <span>{status.HasSecondFactor ? t("secondFactor.statusOn") : t("secondFactor.statusOff")}</span>
-            </p>
             {status.Passkeys > 0 && <p className="text-xs text-dim">{t("secondFactor.passkeys", { n: status.Passkeys })}</p>}
 
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md border p-3">
@@ -319,7 +317,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
                 </p>
               </div>
               {status.TOTPEnabled ? (
-                <Button variant="outline" size="sm" aria-label={t("totp.removeLabel")} onClick={openRemove}>
+                <Button variant="danger-ghost" size="icon-sm" aria-label={t("totp.removeLabel")} onClick={openRemove}>
                   <Trash2 aria-hidden="true" />
                 </Button>
               ) : (
@@ -327,7 +325,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
               )}
             </div>
 
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md border p-3">
+            <div className="flex flex-col items-start gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-semibold">
                   <ListOrdered className="h-4 w-4 shrink-0 text-dim" aria-hidden="true" />
@@ -449,7 +447,6 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
         </ConfirmDialog>
 
         <RecoveryCodesDialog codes={shownCodes} email={account.Email} onDone={() => setShownCodes(null)} />
-      </CardContent>
-    </Card>
+    </SecurityRow>
   )
 }
