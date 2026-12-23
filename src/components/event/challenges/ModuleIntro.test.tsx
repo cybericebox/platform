@@ -40,6 +40,13 @@ describe("the intro of a module", () => {
         expect(window.location.search).toContain(`q=${question.EventChallengeID}`);
     });
 
+    it("shows a value of the lab the legend names as not there yet while no stand runs", () => {
+        const named = {root: {type: "root", children: [{type: "paragraph", children: [{type: "text", text: "The server is at "}, {type: "variable", version: 1, varName: "server", formats: []}]}]}};
+        const task = module({Story: named, StoryPlaceholders: [{key: "server", kind: "ip", ip_reference: "gateway", gateway: "gw", last_octet: 7}]});
+        open(task);
+        expect(document.querySelector('[data-event-variable="server"]')?.textContent).toBe("—");
+    });
+
     it("does not exist without a legend, files and a stand: the first task opens at once", () => {
         const task = module({});
         expect(hasIntro(task)).toBe(false);
