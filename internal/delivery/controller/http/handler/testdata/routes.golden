@@ -101,7 +101,11 @@ DELETE /api/auth/sessions/:id | gate: self | layers: - | keys: self @ self
 GET    /api/auth/setup | gate: - | layers: - | keys: - @ public
 POST   /api/auth/setup | gate: - | layers: - | keys: - @ public
 POST   /api/auth/sign-in | gate: - | layers: recaptcha | keys: - @ public
-POST   /api/auth/sign-in/recovery | gate: - | layers: recaptcha | keys: - @ public
+GET    /api/auth/sign-in/second-step | gate: - | layers: auth.noStore | keys: - @ public
+POST   /api/auth/sign-in/second-step/passkey | gate: - | layers: auth.noStore | keys: - @ public
+POST   /api/auth/sign-in/second-step/passkey/begin | gate: - | layers: auth.noStore | keys: - @ public
+POST   /api/auth/sign-in/second-step/recovery | gate: - | layers: auth.noStore | keys: - @ public
+POST   /api/auth/sign-in/second-step/totp | gate: - | layers: auth.noStore | keys: - @ public
 POST   /api/auth/sign-out | gate: self | layers: auth.forgetDraftKey | keys: self @ self
 POST   /api/auth/sign-up | gate: - | layers: recaptcha | keys: - @ public
 POST   /api/auth/step-up | gate: self | layers: middleware.RateLimitPerUser.func | keys: self @ self

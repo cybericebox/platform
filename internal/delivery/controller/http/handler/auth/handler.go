@@ -150,11 +150,11 @@ type (
 		RegenerateRecoveryCodes(ctx context.Context, userID uuid.UUID) ([]string, error)
 		BeginPasskeyStepUp(ctx context.Context, userID uuid.UUID) (authUseCase.PasskeyCeremony, error)
 		StepUp(ctx context.Context, userID uuid.UUID, req authUseCase.StepUpRequest) (secondFactorModel.StepUp, error)
-		SignInWithRecoveryCode(
-			ctx context.Context,
-			email, password, code, redirect string,
-			meta authModel.SessionMetadata,
-		) (string, string, error)
+		SecondStepState(ctx context.Context, mark string) (authUseCase.SecondStepMethods, error)
+		SecondStepTOTP(ctx context.Context, mark, code string, meta authModel.SessionMetadata) (string, string, error)
+		BeginSecondStepPasskey(ctx context.Context, mark string) (authUseCase.PasskeyCeremony, error)
+		SecondStepPasskey(ctx context.Context, mark, ceremonyID string, credential []byte, meta authModel.SessionMetadata) (string, string, error)
+		SecondStepRecovery(ctx context.Context, mark, code string, meta authModel.SessionMetadata) (string, string, error)
 
 		// avatars (S3-backed)
 		UploadAvatar(
@@ -214,8 +214,14 @@ func (h *Handler) Init(public, secured *gin.RouterGroup) {
 
 	pub := public.Group("auth")
 	pub.POST("sign-in", open, h.prot.RequireCaptcha("signIn"), h.signIn)
-	// A recovery code stands in for a lost second factor: behind the captcha and the per-account sign-in lockout.
-	pub.POST("sign-in/recovery", open, h.prot.RequireCaptcha("recoverySignIn"), h.recoverySignIn)
+	// The second step of a sign-in: the credential is the mark the first step left in the browser; its answers are
+	// counted on the mark and against the per-account sign-in lockout.
+	secondStep := pub.Group("sign-in/second-step", noStore)
+	secondStep.GET("", open, h.secondStepState)
+	secondStep.POST("totp", open, h.secondStepTOTP)
+	secondStep.POST("passkey/begin", open, h.secondStepPasskeyBegin)
+	secondStep.POST("passkey", open, h.secondStepPasskey)
+	secondStep.POST("recovery", open, h.secondStepRecovery)
 	pub.POST("sign-up", open, h.prot.RequireCaptcha("signUp"), h.signUp)
 	pub.GET("last-email", open, h.getLastEmail)
 	pub.DELETE("last-email", open, h.forgetLastEmail)

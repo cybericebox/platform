@@ -112,15 +112,6 @@ type stepUpResponse struct {
 	ExpiresAt time.Time `json:"ExpiresAt"`
 }
 
-type recoverySignInRequest struct {
-	Email string `json:"Email"`
-	// Password is always required: the code stands in for the second factor only, never for the password.
-	Password       string `json:"Password"`
-	Code           string `json:"Code"`
-	Redirect       string `json:"Redirect"`
-	RecaptchaToken string `json:"RecaptchaToken"`
-}
-
 func noStore(ctx *gin.Context) { ctx.Header("Cache-Control", "no-store") }
 
 // secondFactorStatus godoc
@@ -340,32 +331,4 @@ func (h *Handler) stepUp(ctx *gin.Context) {
 		return
 	}
 	response.AbortWithData(ctx, stepUpResponse{Method: string(s.Method), At: s.At, ExpiresAt: s.At.Add(secondFactorModel.StepUpWindow)})
-}
-
-// recoverySignIn godoc
-// @Summary  Sign in with a one-time recovery code when the second factor is lost
-// @Tags     auth
-// @Accept   json
-// @Produce  json
-// @Description  Only for an account with a password and a second factor: the password is always checked, the code stands in for the lost factor. The session may then replace the factor and get new codes; the use is journaled and mailed to the owner.
-// @Param    body  body      recoverySignInRequest  true  "credentials and code"
-// @Success  200  {object}  response.Response{data=object}
-// @Failure  401  {object}  response.Response
-// @Failure  429  {object}  response.Response
-// @Router   /auth/sign-in/recovery [post]
-func (h *Handler) recoverySignIn(ctx *gin.Context) {
-	var req recoverySignInRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	cookie, redirect, err := h.useCase.SignInWithRecoveryCode(
-		ctx.Request.Context(), req.Email, req.Password, req.Code, req.Redirect, sessionMetadata(ctx),
-	)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	h.startSession(ctx, cookie)
-	response.AbortWithData(ctx, gin.H{redirectURLKey: redirect})
 }

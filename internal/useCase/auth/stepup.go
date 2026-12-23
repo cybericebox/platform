@@ -57,23 +57,9 @@ func (u *AuthUseCase) BeginPasskeyStepUp(ctx context.Context, userID uuid.UUID) 
 	if err != nil {
 		return PasskeyCeremony{}, err
 	}
-	creds, err := u.usablePasskeys(ctx, userID)
+	assertion, session, err := u.beginOwnPasskey(ctx, userID)
 	if err != nil {
 		return PasskeyCeremony{}, err
-	}
-	if len(creds) == 0 {
-		return PasskeyCeremony{}, secondFactorModel.ErrStepUpMethodNotAllowed.WithError(errors.New("no passkey to confirm with")).Err()
-	}
-	user, err := u.users.GetByID(ctx, userID)
-	if err != nil {
-		return PasskeyCeremony{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get user").Err()
-	}
-	assertion, session, err := u.webauthn.BeginLogin(
-		passkeyUser{user: user, creds: creds},
-		webauthn.WithUserVerification(protocol.VerificationRequired),
-	)
-	if err != nil {
-		return PasskeyCeremony{}, model.ErrPlatform.WithError(err).WithMessage("Failed to begin the passkey confirmation").Err()
 	}
 	return u.passkeyCeremonyOf(ctx, temporalCodeModel.PasskeyStepUpCodeType,
 		passkeyStepUpCeremony{UserID: userID, SessionID: sessionID, Session: *session}, assertion)
@@ -171,6 +157,40 @@ func (u *AuthUseCase) verifyPasskeyStepUp(ctx context.Context, userID, sessionID
 	if err != nil {
 		return secondFactorModel.ErrStepUpFailed.WithError(err).Err()
 	}
+	return u.verifyOwnPasskey(ctx, userID, ceremony.Session, parsed)
+}
+
+// beginOwnPasskey asks for one of the person's own passkeys, with user verification.
+func (u *AuthUseCase) beginOwnPasskey(ctx context.Context, userID uuid.UUID) (*protocol.CredentialAssertion, *webauthn.SessionData, error) {
+	creds, err := u.usablePasskeys(ctx, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(creds) == 0 {
+		return nil, nil, secondFactorModel.ErrStepUpMethodNotAllowed.WithError(errors.New("no passkey to confirm with")).Err()
+	}
+	user, err := u.users.GetByID(ctx, userID)
+	if err != nil {
+		return nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get user").Err()
+	}
+	assertion, session, err := u.webauthn.BeginLogin(
+		passkeyUser{user: user, creds: creds},
+		webauthn.WithUserVerification(protocol.VerificationRequired),
+	)
+	if err != nil {
+		return nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to begin the passkey confirmation").Err()
+	}
+	return assertion, session, nil
+}
+
+// verifyOwnPasskey checks the assertion: one of the person's own passkeys, user verification proven, the counter
+// advancing.
+func (u *AuthUseCase) verifyOwnPasskey(
+	ctx context.Context,
+	userID uuid.UUID,
+	session webauthn.SessionData,
+	parsed *protocol.ParsedCredentialAssertionData,
+) error {
 	creds, err := u.usablePasskeys(ctx, userID)
 	if err != nil {
 		return err
@@ -179,7 +199,7 @@ func (u *AuthUseCase) verifyPasskeyStepUp(ctx context.Context, userID, sessionID
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get user").Err()
 	}
-	verified, err := u.webauthn.ValidateLogin(passkeyUser{user: user, creds: creds}, ceremony.Session, parsed)
+	verified, err := u.webauthn.ValidateLogin(passkeyUser{user: user, creds: creds}, session, parsed)
 	if err != nil {
 		return secondFactorModel.ErrStepUpFailed.WithError(err).Err()
 	}

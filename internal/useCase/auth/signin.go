@@ -77,7 +77,7 @@ func (u *AuthUseCase) SignIn(
 		return "", "", err
 	}
 
-	cookie, err := u.createSession(ctx, user.ID, meta)
+	cookie, err := u.firstStepPassed(ctx, user.ID, firstStepPassword, safeRedirect, meta)
 	if err != nil {
 		return "", "", err
 	}

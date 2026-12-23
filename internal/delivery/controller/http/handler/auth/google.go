@@ -175,6 +175,10 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 			state,
 			meta,
 		)
+		if awaitingSecondStep(ctx, err) {
+			response.TemporaryRedirect(ctx, h.hosts.IDURL(secondStepPage))
+			return
+		}
 		if err != nil {
 			switch {
 			case errors.Is(err, authModel.ErrAuthAccountBlocked.Err()):
@@ -259,6 +263,10 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 
 	default: // sign-in
 		cookie, redirect, err := h.useCase.GoogleAuth(ctx.Request.Context(), code, state, meta)
+		if awaitingSecondStep(ctx, err) {
+			response.TemporaryRedirect(ctx, h.hosts.IDURL(secondStepPage))
+			return
+		}
 		if err != nil {
 			var confirm *authUseCase.GoogleLinkConfirmError
 			if errors.As(err, &confirm) {

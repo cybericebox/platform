@@ -10,8 +10,8 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
@@ -102,11 +102,11 @@ type correctionEntryResponse struct {
 	Answer       *string    `json:"Answer"`
 	Choice       *choiceDTO `json:"Choice"`
 	VariantIndex *int32     `json:"VariantIndex"`
-	Mode      *string    `json:"Mode" enums:"keep,void"`
-	UndoesID  *uuid.UUID `json:"UndoesID"`
-	Reason    string     `json:"Reason"`
-	CreatedBy uuid.UUID  `json:"CreatedBy"`
-	CreatedAt time.Time  `json:"CreatedAt"`
+	Mode         *string    `json:"Mode" enums:"keep,void"`
+	UndoesID     *uuid.UUID `json:"UndoesID"`
+	Reason       string     `json:"Reason"`
+	CreatedBy    uuid.UUID  `json:"CreatedBy"`
+	CreatedAt    time.Time  `json:"CreatedAt"`
 	// Standing: the correction has not been undone.
 	Standing bool `json:"Standing"`
 }

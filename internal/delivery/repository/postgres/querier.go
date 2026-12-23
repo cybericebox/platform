@@ -250,6 +250,9 @@ type Querier interface {
 	// Raw rows past the period that are still there.
 	CountStaleLabObservations(ctx context.Context, observedBefore time.Time) (int64, error)
 	CountTargetsByChannelStatusSince(ctx context.Context, createdAt time.Time) ([]CountTargetsByChannelStatusSinceRow, error)
+	// Takes one of the answers a code allows before the answer is checked, so parallel guesses can not pass the limit.
+	// No row: the code is gone or its answers are spent.
+	CountTemporalCodeAttempt(ctx context.Context, arg CountTemporalCodeAttemptParams) (int64, error)
 	CountUnreadInbox(ctx context.Context, arg CountUnreadInboxParams) (int64, error)
 	CountUnusedUserRecoveryCodes(ctx context.Context, userID uuid.UUID) (int64, error)
 	// The passkeys that count as a second factor: registered with user verification and not marked compromised.
