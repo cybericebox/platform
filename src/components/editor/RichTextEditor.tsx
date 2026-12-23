@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type JSX,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
@@ -32,6 +33,7 @@ import {
   type LexicalNode,
   type SerializedElementNode,
   DecoratorNode,
+  type Klass,
   FORMAT_ELEMENT_COMMAND,
   FORMAT_TEXT_COMMAND,
   SELECTION_CHANGE_COMMAND,
@@ -184,7 +186,14 @@ export interface RichTextEditorProps {
   invalid?: boolean;
   disabled?: boolean;
   showVariableNames?: boolean;
+  /** Node classes of the caller's own content; read once, when the editor mounts. */
+  extraNodes?: Klass<LexicalNode>[];
+  /** Plugins and controls of the caller, inside the composer and the scroll body (positioned against it). */
+  contentChildren?: ReactNode;
 }
+
+/** An update tagged to be merged into the last undo step is not reported to onChange; with this tag too, it is. */
+export const EMIT_MERGED_TAG = "emit-merged";
 
 // A copy block stays an ordinary editable element with the existing inline variables.
 export class CopyBlockNode extends ElementNode {
@@ -1234,6 +1243,8 @@ export function RichTextEditor({
   invalid = false,
   disabled = false,
   showVariableNames = false,
+  extraNodes = [],
+  contentChildren,
 }: RichTextEditorProps): JSX.Element {
   const [highlightVariables, setHighlightVariables] = useState(!onInsertVariable);
   const lastEmitted = useRef<string | null>(null);
@@ -1249,6 +1260,7 @@ export function RichTextEditor({
       ListItemNode,
       LinkNode,
       VariableNode,
+      ...extraNodes,
     ],
     onError: (error: Error) => {
       console.error("Lexical editor error:", error);
@@ -1257,7 +1269,9 @@ export function RichTextEditor({
   };
 
   const handleChange = useCallback(
-    (editorState: EditorState) => {
+    (editorState: EditorState, _editor: LexicalEditor, tags: Set<string>) => {
+      // Loading a value is tagged so and is no edit.
+      if (tags.has(HISTORY_MERGE_TAG) && !tags.has(EMIT_MERGED_TAG)) return;
       const json = editorState.toJSON() as unknown as LexicalState;
       const serialized = JSON.stringify(json);
       if (serialized === lastEmitted.current) return;
@@ -1299,14 +1313,14 @@ export function RichTextEditor({
                 />
               ) : (
                 <ContentEditable className="px-4 py-3 text-sm text-foreground outline-none" aria-label={ariaLabel} aria-describedby={ariaDescribedBy} data-field-name={fieldName} aria-invalid={invalid || undefined} />
-              )}</div>
+              )}{contentChildren}</div>
             }
             ErrorBoundary={LexicalErrorBoundary}
           />
         </div>
 
         <CopyBlockPlugin variables={variables} />
-        <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
+        <OnChangePlugin onChange={handleChange} ignoreSelectionChange ignoreHistoryMergeTagChange={false} />
         <HistoryPlugin />
         <ListPlugin />
         <LinkPlugin />
