@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { appPath } from "@/lib/language"
 import React, { useEffect, useState } from "react"
 import { LinkIcon } from "lucide-react"
@@ -35,6 +36,7 @@ type Mode = "password" | "code"
 // The owner proves it with the account password or a code mailed to the address; then Google is linked and the user
 // is signed in. Accounts without a password (passkey only, Google-less) can use the code only.
 export function GoogleConfirmScreen() {
+  const router = useRouter()
   const t = useT()
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? undefined
@@ -116,7 +118,7 @@ export function GoogleConfirmScreen() {
     try {
       const { RedirectURL, SecondStep } = await confirmGoogle(effectiveMode === "password" ? { Password: password } : { Code: code.trim() })
       if (SecondStep) {
-        window.location.assign(secondStepUrl(returnTo || undefined))
+        router.push(secondStepUrl(returnTo || undefined))
         return
       }
       setSignedHint()

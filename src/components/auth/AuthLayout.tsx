@@ -1,8 +1,17 @@
+"use client"
+
 import * as React from "react"
 import { AuthSidePanel, type AuthVariant } from "./AuthSidePanel"
 import { cn } from "@/utils/cn"
 import { PageFooter } from "@/components/PageFooter"
 import { Wordmark } from "@/components/brand/Wordmark"
+
+const Framed = React.createContext(false)
+
+/** Marks what is already inside the shared layout (AuthFrame). */
+export function FramedAuthLayout({ children }: { children: React.ReactNode }) {
+  return <Framed value>{children}</Framed>
+}
 
 // Split auth layout (ds-v2 auth-split): brand-mass panel + form on paper.
 // Panel side alternates per page as before: `reversed` puts the panel on the
@@ -17,6 +26,7 @@ export function AuthLayout({
   reversed?: boolean
   variant?: AuthVariant
 }) {
+  if (React.useContext(Framed)) return <>{children}</>
   return (
     <div
       className={cn(

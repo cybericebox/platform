@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import React, { useState } from "react"
 import { useForm, type SubmitHandler } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -21,6 +22,7 @@ import { useUrlParams } from "@/lib/useUrlParams"
 import { useGuestOnly } from "@/lib/useGuestOnly"
 import { MailCheck } from "lucide-react"
 import { AuthLayout } from "./AuthLayout"
+import { keepTypedEmail, typedEmail } from "@/lib/typedEmail"
 import { AuthHeading, AuthPane, AuthSwitch } from "./parts"
 import { ResendMail, CaptchaError } from "./ResendMail"
 import { apiPost } from "@/api/client"
@@ -51,8 +53,14 @@ export function ForgotPasswordScreen() {
   const form = useForm<ForgotPasswordValues>({
     resolver: zodResolver(ForgotPasswordSchema),
     mode: "onTouched",
-    defaultValues: { Email: "" },
+    defaultValues: { Email: typedEmail() },
   })
+  // Kept as it changes: the next entry page renders before this one is gone.
+  useEffect(() => {
+    // only what the person typed: an address filled in by the page (a hint, the last sign-in) is filled in again there
+    const subscription = form.watch((values, { type }) => { if (type === "change") keepTypedEmail(values.Email ?? "") })
+    return () => subscription.unsubscribe()
+  }, [form])
 
   // Keep return_to on the way back to sign-in.
   const signInHref = returnTo ? `/sign-in?return_to=${encodeURIComponent(returnTo)}` : "/sign-in"

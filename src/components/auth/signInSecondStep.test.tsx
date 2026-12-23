@@ -5,13 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const post = vi.hoisted(() => vi.fn())
 const guest = vi.hoisted(() => vi.fn())
+const push = vi.hoisted(() => vi.fn())
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), apiPost: post, apiGet: vi.fn(async () => ({})) }))
 const search = vi.hoisted(() => ({ value: "" }))
 vi.mock("@/lib/useUrlParams", () => ({ useUrlParams: () => new URLSearchParams(search.value) }))
 vi.mock("@/lib/useGuestOnly", () => ({ useGuestOnly: guest }))
 vi.mock("@/lib/captcha", () => ({ executeCaptcha: async () => "none" }))
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push: () => {} }), usePathname: () => "/sign-in/" }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push }), usePathname: () => "/sign-in/" }))
 
 import { SignInScreen } from "./SignInScreen"
 
@@ -44,7 +45,9 @@ describe("sign-in with a second factor", () => {
     await act(async () => { host.querySelector("form")!.requestSubmit() })
     await act(async () => {})
     await act(async () => {})
-    expect(assign).toHaveBeenCalledWith(expect.stringMatching(/\/sign-in\/second-step\/\?return_to=https%3A%2F%2Fadmin\.cybericebox\.local%2F$/))
+    // the second step is a page of this site: no new document
+    expect(push).toHaveBeenCalledWith(expect.stringMatching(/\/sign-in\/second-step\/\?return_to=https%3A%2F%2Fadmin\.cybericebox\.local%2F$/))
+    expect(assign).not.toHaveBeenCalled()
   })
 
   it("signing in again with reauth=1 sends the way back to the backend and goes there", async () => {
