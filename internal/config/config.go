@@ -369,15 +369,14 @@ type (
 		MinSpecialCharacters int `env:"MIN_SPECIAL_CHARACTERS" envDefault:"0"`
 	}
 
-	// AuthzConfig switches the confirmations of the access model (AUTHZ_*).
+	// AuthzConfig switches the confirmations of the access model (AUTHZ_*). Both are on by default.
 	AuthzConfig struct {
 		// StepUpRequired (AUTHZ_STEP_UP_REQUIRED): grant, role, group and owner changes need a step-up made on the
 		// session in the last 5 minutes (protection.RequireStepUp). Off: those routes do not ask for one.
-		StepUpRequired bool `env:"STEP_UP_REQUIRED" envDefault:"false"`
-		// SecondFactorRequired (AUTHZ_SECOND_FACTOR_REQUIRED): keys with the second_factor flag are effective only for a
-		// person with a second factor (a passkey or an authenticator app). Read by the access evaluator; off until the
-		// holders were notified and enrolled.
-		SecondFactorRequired bool `env:"SECOND_FACTOR_REQUIRED" envDefault:"false"`
+		StepUpRequired bool `env:"STEP_UP_REQUIRED" envDefault:"true"`
+		// SecondFactorRequired (AUTHZ_SECOND_FACTOR_REQUIRED): rights that need a second factor (a passkey or an
+		// authenticator app) sleep until the person adds one. It can be turned off in development only.
+		SecondFactorRequired bool `env:"SECOND_FACTOR_REQUIRED" envDefault:"true"`
 	}
 
 	// OAuthConfig keeps the historical flat env names (GOOGLE_CLIENT_ID,
@@ -1285,6 +1284,9 @@ func MustGetConfig() *Config {
 	}
 	if err = instance.Auth.ValidateSession(); err != nil {
 		log.Fatal().Err(err).Msg("Config: invalid session configuration")
+	}
+	if !instance.Auth.Authz.SecondFactorRequired && instance.Environment != Development {
+		log.Fatal().Msg("Config: AUTHZ_SECOND_FACTOR_REQUIRED=false is allowed in development only")
 	}
 	for _, weakness := range instance.Auth.Weaknesses() {
 		if instance.Environment == Production {

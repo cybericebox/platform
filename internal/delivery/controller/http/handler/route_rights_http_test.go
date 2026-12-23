@@ -39,9 +39,6 @@ func (signedIn) RecordAdminAction(context.Context, adminAuditUseCase.Entry) erro
 func (signedIn) StepUpState(context.Context, uuid.UUID) (secondFactorModel.StepUp, error) {
 	return secondFactorModel.StepUp{}, nil
 }
-func (signedIn) EnrolmentRequired(context.Context, authModel.AuthClaims) (bool, error) {
-	return false, nil
-}
 
 type rightsStore struct {
 	grantsStore

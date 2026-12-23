@@ -320,7 +320,11 @@ func NewUseCase(deps Dependencies) *UseCase {
 
 	// The checker of work outside a request (jobs); the second factors come from the auth use case built below.
 	factors := &lateFactors{}
-	jobRights := rights.NewChecker(rightsRepo.New(deps.Repo), factors, nil)
+	var jobFactors rights.Factors = factors
+	if !deps.AuthConfig.Authz.SecondFactorRequired {
+		jobFactors = rights.FactorsOff
+	}
+	jobRights := rights.NewChecker(rightsRepo.New(deps.Repo), jobFactors, nil)
 
 	// The same issuer signs the test-deploy tokens; nil when no proxy key is set.
 	testSessions, _ := deps.LabSessions.(exerciseUseCase.ITestSessions)

@@ -326,7 +326,7 @@ func Run(cfg *config.Config) {
 			Inflight:             cfg.Inflight,
 			ErrorJournal:         ucs.Journal,
 			Rights:               rightsRepo.New(repo.Queries),
-			Factors:              ucs,
+			Factors:              factorsOf(cfg.Auth, ucs),
 		},
 	)
 	ctrl.Start()

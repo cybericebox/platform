@@ -22,8 +22,8 @@ type secondFactorStatusResponse struct {
 	Passkeys          int        `json:"Passkeys"`
 	RecoveryCodesLeft int        `json:"RecoveryCodesLeft"`
 	HasSecondFactor   bool       `json:"HasSecondFactor"`
-	// EnrolmentRequired: the account (a platform super administrator) must set up a passkey or an authenticator app and
-	// has none; until then every other route answers 403 SECOND_FACTOR_ENROLMENT_REQUIRED.
+	// EnrolmentRequired is always false: no account is held at the enrolment. It stays until the ID site stops
+	// reading it.
 	EnrolmentRequired bool `json:"EnrolmentRequired"`
 	// HasPassword: the account has a password, so the enrolment asks for it (otherwise a recent sign-in counts).
 	HasPassword bool `json:"HasPassword"`
@@ -131,7 +131,7 @@ func (h *Handler) secondFactorStatus(ctx *gin.Context) {
 	out := secondFactorStatusResponse{
 		TOTPEnabled: st.TOTPEnabled, TOTPConfirmedAt: st.TOTPConfirmedAt, Passkeys: st.Passkeys,
 		RecoveryCodesLeft: st.RecoveryCodesLeft, HasSecondFactor: st.HasSecondFactor,
-		EnrolmentRequired: st.EnrolmentRequired, HasPassword: st.HasPassword, Pending: toPendingResponse(st.Pending),
+		HasPassword: st.HasPassword, Pending: toPendingResponse(st.Pending),
 	}
 	if st.StepUp != nil && st.StepUp.Fresh(time.Now(), secondFactorModel.StepUpWindow) {
 		method, expires := string(st.StepUp.Method), st.StepUp.At.Add(secondFactorModel.StepUpWindow)

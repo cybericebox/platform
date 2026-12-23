@@ -66,3 +66,36 @@ func TestWritesOfAnEventRefuseOtherRights(t *testing.T) {
 		}
 	}
 }
+
+// The mark of a right that needs a second factor also asks a fresh confirmation of the change it opens; reading and a
+// change that takes no such right ask none.
+func TestChangesWithDangerousRightsAskForAConfirmation(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	hosts := config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"}
+	auth := config.AuthConfig{SessionEncryptionKey: "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", Hosts: hosts, Authz: config.AuthzConfig{StepUpRequired: true}}
+	store := &rightsStore{}
+	store.grants = rights.Grants{All: []rights.Grant{{Full: true}}}
+	prot := protection.New(protection.Dependencies{UseCase: signedIn{}, Config: auth, Rights: store, Factors: rights.FactorsOff})
+	router := gin.New()
+	router.Use(gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, _ any) { c.AbortWithStatus(http.StatusTeapot) }), response.WithErrorHandler)
+	NewAPIHandler(nil, prot, auth).Init(router)
+
+	for _, tc := range []struct {
+		method, path string
+		asked        bool
+	}{
+		{http.MethodDelete, "/api/users/" + matrixOtherEvent.String(), true},
+		{http.MethodDelete, "/api/events/" + matrixEvent.String(), true},
+		{http.MethodGet, "/api/users", false},
+		{http.MethodPut, "/api/events/" + matrixEvent.String() + "/manage/hints", false},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader("{}"))
+		req.Host = hosts.API
+		req.AddCookie(&http.Cookie{Name: authModel.SessionCookie, Value: "session"})
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if asked := w.Code == http.StatusUnauthorized; asked != tc.asked {
+			t.Errorf("%s %s answers %d, confirmation asked=%v, want %v", tc.method, tc.path, w.Code, asked, tc.asked)
+		}
+	}
+}

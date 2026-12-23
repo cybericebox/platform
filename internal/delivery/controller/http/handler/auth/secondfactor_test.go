@@ -249,8 +249,8 @@ func TestSecondFactorConfirmPassesTheTokenAndReturnsTheCodes(t *testing.T) {
 
 func TestSecondFactorStatusCarriesHasPasswordAndPending(t *testing.T) {
 	uc := &factorUC{fakeUC: &fakeUC{}, status: secondFactorModel.Status{
-		HasPassword: true, EnrolmentRequired: true,
-		Pending: &secondFactorModel.Pending{Kind: secondFactorModel.PendingPasskey, Email: "a***@example.org", ExpiresAt: time.Now().Add(time.Minute)},
+		HasPassword: true,
+		Pending:     &secondFactorModel.Pending{Kind: secondFactorModel.PendingPasskey, Email: "a***@example.org", ExpiresAt: time.Now().Add(time.Minute)},
 	}}
 	w := call(factorRouter(uc, true), http.MethodGet, "/api/auth/second-factor", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())

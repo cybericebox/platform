@@ -466,6 +466,7 @@ func newPrefillUC(
 	fo := &fakeOAuth{user: gu}
 	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{
+		Accounts: testAccounts(),
 		Sessions: testSessions(t),
 		Repo:     repo,
 		Token:    token.MustNew(token.Config{TokenSignature: prefillSigningKey}),

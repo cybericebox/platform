@@ -70,18 +70,24 @@ func newConfirmToken() (string, error) {
 	return hex.EncodeToString(buf), nil
 }
 
-// needsMailboxConfirmation reports that the factor being added is the first one of a platform super administrator.
-// Without mail it fails loudly: a first factor that cannot be confirmed from the mailbox must not be activated.
+// needsMailboxConfirmation reports that the factor being added is the first one of a person who holds a right that
+// sleeps without a second factor: whoever has only their password must not wake such rights with a factor of their own,
+// so the mailbox confirms it. Without mail it fails loudly: a first factor that cannot be confirmed is not activated.
 func (u *AuthUseCase) needsMailboxConfirmation(ctx context.Context, userID uuid.UUID, factorsBefore int) (bool, error) {
 	if factorsBefore != 0 {
 		return false, nil
 	}
-	super, err := u.isSuperAdmin(ctx, userID)
-	if err != nil || !super {
-		return false, err
+	if u.accounts != nil {
+		holds, err := u.accounts.HoldsSecondFactorRight(ctx, userID)
+		if err != nil {
+			return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check the rights of the account").Err()
+		}
+		if !holds {
+			return false, nil
+		}
 	}
 	if u.notifier == nil {
-		return false, model.ErrPlatform.WithMessage("The second factor of a super administrator needs mail to confirm it").Err()
+		return false, model.ErrPlatform.WithMessage("The second factor of this account needs mail to confirm it").Err()
 	}
 	return true, nil
 }

@@ -115,15 +115,16 @@ func TestPasswordConfig_ParsedFromEnv(t *testing.T) {
 	}
 }
 
-// The access-control switches are off until they are turned on (plan P7: both ship off).
-func TestAuthzSwitches_OffByDefaultAndReadFromEnv(t *testing.T) {
+// The confirmations of the access model are on unless they are turned off.
+func TestAuthzSwitches_OnByDefaultAndReadFromEnv(t *testing.T) {
 	t.Setenv("RECAPTCHA_SECRET", "rsecret")
-	if got := MustGetConfig().Auth.Authz; got != (AuthzConfig{}) {
-		t.Fatalf("Authz defaults: got %+v, want everything off", got)
-	}
-	t.Setenv("AUTHZ_STEP_UP_REQUIRED", "true")
-	t.Setenv("AUTHZ_SECOND_FACTOR_REQUIRED", "true")
 	if got := MustGetConfig().Auth.Authz; got != (AuthzConfig{StepUpRequired: true, SecondFactorRequired: true}) {
+		t.Fatalf("Authz defaults: got %+v, want both on", got)
+	}
+	t.Setenv("AUTHZ_STEP_UP_REQUIRED", "false")
+	t.Setenv("AUTHZ_SECOND_FACTOR_REQUIRED", "false")
+	t.Setenv("ENV", "development")
+	if got := MustGetConfig().Auth.Authz; got != (AuthzConfig{}) {
 		t.Fatalf("Authz from env: got %+v", got)
 	}
 }

@@ -27,7 +27,7 @@ var (
 // takes no address (only the account of SUPER_ADMIN_EMAIL, like the setup link), needs the database, and so the server
 // access of the operator. It removes the authenticator app, every passkey and the recovery codes, clears the
 // step-ups and ends every session of the account. The password stays, so the next sign-in works and the person is
-// forced to enrol a new factor (ErrSecondFactorEnrolmentRequired) before anything else. The reset is logged by user
+// held only by the rights that need a factor, until a new one is added. The reset is logged by user
 // id only.
 func (u *AuthUseCase) ResetSuperAdminSecondFactor(ctx context.Context) error {
 	if u.cfg.SuperAdminEmail == "" {

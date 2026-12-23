@@ -2,6 +2,7 @@ package rights
 
 import (
 	"context"
+	"slices"
 
 	"github.com/gofrs/uuid"
 )
@@ -70,4 +71,33 @@ func (a *Accounts) MayGiveRole(ctx context.Context, actorID uuid.UUID, key strin
 		return false, err
 	}
 	return a.checker.Covers(ctx, actorID, set, All())
+}
+
+// HoldsSecondFactorRight reports whether something given to the person needs a second factor.
+func (a *Accounts) HoldsSecondFactorRight(ctx context.Context, userID uuid.UUID) (bool, error) {
+	held, err := a.records.RecordGrants(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	now := a.checker.now()
+	needs := func(set Set) bool {
+		return slices.ContainsFunc(set.List(), func(r Right) bool {
+			spec, _ := Lookup(r)
+			return spec.RequiresSecondFactor
+		})
+	}
+	if needs(held.Held(now, All())) {
+		return true, nil
+	}
+	for event := range held.Events {
+		if needs(held.Held(now, Event(event))) {
+			return true, nil
+		}
+	}
+	for module := range held.Modules {
+		if needs(held.Held(now, Module(module, uuid.Nil))) {
+			return true, nil
+		}
+	}
+	return false, nil
 }

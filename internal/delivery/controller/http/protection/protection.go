@@ -41,9 +41,6 @@ type IUseCase interface {
 	RecordAdminAction(ctx context.Context, entry adminAuditUseCase.Entry) error
 	// StepUpState is the last step-up of a session (RequireStepUp); read only on the routes that need one.
 	StepUpState(ctx context.Context, sessionID uuid.UUID) (secondFactorModel.StepUp, error)
-	// EnrolmentRequired: the caller is a platform super administrator without a second factor, who must enrol one
-	// before anything else (see enrolmentRoutes).
-	EnrolmentRequired(ctx context.Context, claims authModel.AuthClaims) (bool, error)
 }
 
 // Limiter is the general request limiter; the gate asks it once the caller is known. A request without
@@ -167,26 +164,32 @@ func (p *Protection) RequirePermission(required rbac.Permission) gin.HandlerFunc
 // AUTHZ_STEP_UP_REQUIRED off it lets every request through and reads nothing.
 func (p *Protection) RequireStepUp(maxAge time.Duration, requireFactor bool) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		if !p.stepUpRequired {
+		if p.stepUp(ctx, maxAge, requireFactor) {
 			ctx.Next()
-			return
 		}
-		claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-		if !ok || claims.SessionID == uuid.Nil {
-			response.AbortWithError(ctx, secondFactorModel.ErrStepUpRequired.Err())
-			return
-		}
-		s, err := p.useCase.StepUpState(ctx.Request.Context(), claims.SessionID)
-		if err != nil {
-			response.AbortWithError(ctx, err)
-			return
-		}
-		if !s.Fresh(time.Now(), maxAge) || (requireFactor && !s.Method.IsSecondFactor()) {
-			response.AbortWithError(ctx, secondFactorModel.ErrStepUpRequired.Err())
-			return
-		}
-		ctx.Next()
 	}
+}
+
+// stepUp reports whether the session was confirmed recently enough; if not, it has answered the request.
+func (p *Protection) stepUp(ctx *gin.Context, maxAge time.Duration, requireFactor bool) bool {
+	if !p.stepUpRequired {
+		return true
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok || claims.SessionID == uuid.Nil {
+		response.AbortWithError(ctx, secondFactorModel.ErrStepUpRequired.Err())
+		return false
+	}
+	s, err := p.useCase.StepUpState(ctx.Request.Context(), claims.SessionID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return false
+	}
+	if !s.Fresh(time.Now(), maxAge) || (requireFactor && !s.Method.IsSecondFactor()) {
+		response.AbortWithError(ctx, secondFactorModel.ErrStepUpRequired.Err())
+		return false
+	}
+	return true
 }
 
 // auditRecordTimeout bounds writing one audit entry, detached from the request.
@@ -331,18 +334,6 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 		}
 		return p.refuse(ctx, refusal)
 	}
-	if claims.Role == rbac.RoleSuperAdmin && !enrolmentRoute(ctx) {
-		required, eErr := p.useCase.EnrolmentRequired(ctx.Request.Context(), claims)
-		switch {
-		case eErr != nil:
-			return p.failed(ctx, eErr, false)
-		case required && silent:
-			// A public-optional page of a super administrator who has not enrolled: shown as to an anonymous visitor.
-			return p.failedSilently(ctx, secondFactorModel.ErrSecondFactorEnrolmentRequired.Err())
-		case required:
-			return p.refuse(ctx, secondFactorModel.ErrSecondFactorEnrolmentRequired.Err())
-		}
-	}
 	ctx.Request = ctx.Request.WithContext(rbac.ContextWithCurrentUserSession(ctx.Request.Context(), claims))
 	if value, ok := p.useCase.ReissueCookie(pass); ok {
 		setCookie(ctx, authModel.SessionCookie, value, http.SameSiteStrictMode, p.ttl)
@@ -352,26 +343,6 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 		}
 	}
 	return true
-}
-
-// enrolmentRoutes are the only routes a platform super administrator without a second factor can use: the status page
-// of the factors, enrolling a passkey or an authenticator app, the profile (so the client can show who is signed in),
-// and sign-out. Paths are the registered routes (gin FullPath) without the /api prefix.
-var enrolmentRoutes = map[string]bool{
-	"GET /auth/second-factor":                 true,
-	"GET /auth/me":                            true,
-	"GET /auth/passkeys":                      true,
-	"POST /auth/passkeys/registration/begin":  true,
-	"POST /auth/passkeys/registration/finish": true,
-	"POST /auth/totp/begin":                   true,
-	"POST /auth/totp/finish":                  true,
-	"POST /auth/second-factor/confirm":        true,
-	"POST /auth/second-factor/resend":         true,
-	"POST /auth/sign-out":                     true,
-}
-
-func enrolmentRoute(ctx *gin.Context) bool {
-	return enrolmentRoutes[ctx.Request.Method+" "+strings.TrimPrefix(ctx.FullPath(), "/api")]
 }
 
 // SessionKey names the caller's session for the in-flight limiter when the session cookie opens (decrypt,

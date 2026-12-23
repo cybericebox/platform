@@ -1,6 +1,9 @@
 package protection
 
 import (
+	"net/http"
+	"slices"
+
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
@@ -58,7 +61,9 @@ func (p *Protection) admit(ctx *gin.Context, decl authz.Decl) bool {
 		log.Warn().Err(err).Str("route", ctx.FullPath()).Msg("Failed to check the rights of a route")
 		response.AbortWithError(ctx, err)
 		return false
-	case verdict == routerights.Admitted || decl.Relation != "":
+	case verdict == routerights.Admitted:
+		return p.confirmed(ctx, need)
+	case decl.Relation != "":
 		return true
 	}
 	// The journal records which right refused: refusals point at wrong rights.
@@ -72,4 +77,25 @@ func (p *Protection) admit(ctx *gin.Context, decl authz.Decl) bool {
 	}
 	response.AbortWithForbidden(ctx)
 	return false
+}
+
+// confirmed asks a fresh confirmation (step-up) of a change that takes a right which needs a second factor: the same
+// mark of the right decides both. Reading asks none, and with AUTHZ_STEP_UP_REQUIRED off nothing does.
+func (p *Protection) confirmed(ctx *gin.Context, need routerights.Need) bool {
+	if ctx.Request.Method == http.MethodGet || ctx.Request.Method == http.MethodHead || !takesConfirmation(need) {
+		return true
+	}
+	return p.stepUp(ctx, secondFactorModel.StepUpWindow, false)
+}
+
+// takesConfirmation: every right the route asks for needs a second factor, or one of those it asks all together does.
+func takesConfirmation(need routerights.Need) bool {
+	needs := func(r rights.Right) bool {
+		spec, _ := rights.Lookup(r)
+		return spec.RequiresSecondFactor
+	}
+	if slices.ContainsFunc(need.All, needs) {
+		return true
+	}
+	return len(need.Any) > 0 && !slices.ContainsFunc(need.Any, func(r rights.Right) bool { return !needs(r) })
 }

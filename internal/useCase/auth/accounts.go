@@ -17,6 +17,7 @@ import (
 type AccountRule interface {
 	MayManage(ctx context.Context, actorID, userID uuid.UUID) (bool, error)
 	MayGiveRole(ctx context.Context, actorID uuid.UUID, key string) (bool, error)
+	HoldsSecondFactorRight(ctx context.Context, userID uuid.UUID) (bool, error)
 }
 
 // accessError keeps the answer "confirm a second factor" as it is: the client offers to add one.

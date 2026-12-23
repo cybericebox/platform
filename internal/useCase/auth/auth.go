@@ -118,8 +118,6 @@ type AuthUseCase struct {
 	factors    *secondFactorRepo.Repository
 	// factorCipher seals the authenticator secrets at rest; nil when PLATFORM_SECRETS_KEY is unset.
 	factorCipher *secret.Cipher
-	// factorKeys says who holds a second-factor key (stub until the key catalogue and grants land).
-	factorKeys ISecondFactorKeys
 	// factorJournal records the second-factor events (the log until the grant journal lands).
 	factorJournal IFactorJournal
 	// factorUnit gives the factor changes their transaction (nil: none, isolated tests).
@@ -259,7 +257,6 @@ func NewAuthUseCase(deps Dependencies) *AuthUseCase {
 		codes:             temporalCodeRepo.New(deps.Repo),
 		passkeys:          passkeyRepo.New(deps.Repo),
 		factors:           secondFactorRepo.New(deps.Repo),
-		factorKeys:        noSecondFactorKeys{},
 		factorJournal:     logFactorJournal{},
 		exports:           userExportRepo.New(deps.Repo),
 		tablePrefs:        tablePrefsRepo.New(deps.Repo),

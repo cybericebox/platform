@@ -79,7 +79,8 @@ func newPasskeyEnv(t *testing.T, withPassword bool) *passkeyEnv {
 	e.stubAccount(repo)
 	e.stubPasskeys(repo)
 	e.uc = auth.NewAuthUseCase(auth.Dependencies{
-		Repo: repo,
+		Accounts: testAccounts(),
+		Repo:     repo,
 		Token: token.MustNew(
 			token.Config{TokenSignature: "test-signing-key-that-is-long-enough"},
 		),
@@ -849,7 +850,8 @@ func TestPasskey_RemovedKeyCannotSignIn(t *testing.T) {
 func TestPasskey_UnavailableWithoutHosts(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	uc := auth.NewAuthUseCase(auth.Dependencies{
-		Repo: postgresMocks.NewMockQuerier(ctrl),
+		Accounts: testAccounts(),
+		Repo:     postgresMocks.NewMockQuerier(ctrl),
 		Token: token.MustNew(
 			token.Config{TokenSignature: "test-signing-key-that-is-long-enough"},
 		),

@@ -11,8 +11,10 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
@@ -36,18 +38,6 @@ const (
 	factorKeyOld = "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"
 	factorKeyNew = "101112131415161718191a1b1c1d1e1f101112131415161718191a1b1c1d1e1f"
 )
-
-type keysStub struct {
-	mu    sync.Mutex
-	holds bool
-}
-
-func (k *keysStub) set(v bool) { k.mu.Lock(); k.holds = v; k.mu.Unlock() }
-func (k *keysStub) HoldsSecondFactorKey(context.Context, uuid.UUID) (bool, error) {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	return k.holds, nil
-}
 
 type journalStub struct {
 	mu     sync.Mutex
@@ -92,7 +82,6 @@ type factorEnv struct {
 	uc      *auth.AuthUseCase
 	mail    *mailSpy
 	journal *journalStub
-	keys    *keysStub
 	userID  uuid.UUID
 	email   string
 	session uuid.UUID
@@ -101,6 +90,7 @@ type factorEnv struct {
 func (e *factorEnv) newUC() *auth.AuthUseCase {
 	uc := auth.NewAuthUseCase(auth.Dependencies{
 		Repo:     e.db.Queries,
+		Accounts: rights.NewAccounts(rights.NewChecker(rightsRepo.New(e.db.Queries), rights.FactorsOff, nil), rightsRepo.New(e.db.Queries)),
 		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
 		Password: password.New(password.Config{HashCost: 4}),
 		Notifier: e.mail,
@@ -111,7 +101,6 @@ func (e *factorEnv) newUC() *auth.AuthUseCase {
 		},
 	})
 	uc.SetSecondFactorCipher(e.cipher("k1:" + factorKeyOld))
-	uc.SetSecondFactorKeys(e.keys)
 	uc.SetFactorJournal(e.journal)
 	uc.SetFactorUnitOfWork(postgres.NewUnitOfWorker[auth.IRepository](postgres.NewUoWFactory(e.db.Pool)))
 	return uc
@@ -120,7 +109,7 @@ func (e *factorEnv) newUC() *auth.AuthUseCase {
 func newFactorEnv(t *testing.T, withPassword bool) *factorEnv {
 	t.Helper()
 	ctx := context.Background()
-	e := &factorEnv{t: t, db: testhelpers.SetupTestDB(t), mail: &mailSpy{}, journal: &journalStub{}, keys: &keysStub{}}
+	e := &factorEnv{t: t, db: testhelpers.SetupTestDB(t), mail: &mailSpy{}, journal: &journalStub{}}
 	e.uc = e.newUC()
 	e.userID, e.email = uuid.Must(uuid.NewV7()), "ann@example.test"
 	user := userModel.NewGoogleUser(e.userID, e.email, "Ann", "Lee", time.Now())
@@ -367,10 +356,6 @@ func TestRemovingTheLastFactorNeedsAFactorStepUpKeepsAKeyHolderAndDropsTheCodes(
 	wantErr(t, e.uc.RemoveTOTP(e.ctx(), e.userID), secondFactorModel.ErrStepUpRequired)
 
 	require.NoError(t, e.totpStepUp(enrolment, 1))
-	e.keys.set(true)
-	wantErr(t, e.uc.RemoveTOTP(e.ctx(), e.userID), secondFactorModel.ErrLastFactor)
-
-	e.keys.set(false)
 	require.NoError(t, e.uc.RemoveTOTP(e.ctx(), e.userID))
 	has, err := e.uc.HasSecondFactor(context.Background(), e.userID)
 	require.NoError(t, err)
@@ -517,9 +502,6 @@ func TestTheLastPasskeyOfAKeyHolderIsKept(t *testing.T) {
 
 	wantErr(t, e.uc.RemovePasskey(e.ctx(), e.userID, key, factorPass), secondFactorModel.ErrStepUpRequired)
 	require.NoError(t, e.passkeyStepUp(a))
-	e.keys.set(true)
-	wantErr(t, e.uc.RemovePasskey(e.ctx(), e.userID, key, factorPass), secondFactorModel.ErrLastFactor)
-
 	enrolment, err := e.uc.BeginTOTPEnrolment(e.ctx(), e.userID, "") // the passkey step-up confirms the second factor
 	require.NoError(t, err)
 	_, _, err = e.uc.FinishTOTPEnrolment(e.ctx(), e.userID, code(t, enrolment, 0))
@@ -527,37 +509,6 @@ func TestTheLastPasskeyOfAKeyHolderIsKept(t *testing.T) {
 	require.NoError(t, e.totpStepUp(enrolment, 1))
 	require.NoError(t, e.uc.RemovePasskey(e.ctx(), e.userID, key, factorPass))
 	require.Contains(t, e.journal.actions(), secondFactorModel.ActionPasskeyRemoved)
-}
-
-// Two removals at once of a key holder's two factors: the user row lock lets one through, the other keeps the last.
-func TestTwoConcurrentRemovalsKeepTheLastFactor(t *testing.T) {
-	e := newFactorEnv(t, true)
-	a, key := e.addPasskey(e.signedIn(0))
-	require.NoError(t, e.passkeyStepUp(a))
-	enrolment, err := e.uc.BeginTOTPEnrolment(e.ctx(), e.userID, "")
-	require.NoError(t, err)
-	_, _, err = e.uc.FinishTOTPEnrolment(e.ctx(), e.userID, code(t, enrolment, 0))
-	require.NoError(t, err)
-	require.NoError(t, e.totpStepUp(enrolment, 1))
-	e.keys.set(true)
-
-	var wg sync.WaitGroup
-	errs := make([]error, 2)
-	wg.Add(2)
-	go func() { defer wg.Done(); errs[0] = e.uc.RemoveTOTP(e.ctx(), e.userID) }()
-	go func() { defer wg.Done(); errs[1] = e.uc.RemovePasskey(e.ctx(), e.userID, key, "") }()
-	wg.Wait()
-
-	ok := 0
-	for _, err := range errs {
-		if err == nil {
-			ok++
-		}
-	}
-	require.Equal(t, 1, ok, "exactly one removal goes through: %v", errs)
-	has, err := e.uc.HasSecondFactor(context.Background(), e.userID)
-	require.NoError(t, err)
-	require.True(t, has, "the key holder keeps a factor")
 }
 
 // Parallel wrong codes cannot slip past the lockout: each check is reserved in the row before the comparison, so no more
