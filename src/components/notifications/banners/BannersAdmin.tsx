@@ -8,7 +8,7 @@ import { localizedError } from "@/i18n/apiError"
 import { BANNER_LABEL_MAX, BANNER_TEXT_MAX, createBanner, deleteBanner, listBanners, updateBanner, type Banner, type BannerInput, type BannerLevel, type BannerTargetMode, type BannerTargetSite } from "@/api/notifications/banners"
 import { Checkbox } from "@/components/ui/checkbox"
 import { EventPicker } from "./EventPicker"
-import { Button } from "@/components/ui/button"
+import { Button, dangerIconClass } from "@/components/ui/button"
 import { SaveButton } from "@/components/ui/save-button"
 import { useSavedDraft } from "@/lib/useSavedDraft"
 import { PageHeader } from "@/components/ui/page-header"
@@ -336,7 +336,7 @@ export function BannersAdmin() {
                       <div className="flex justify-end gap-2">
                         <HoverTooltip text={t("admin.notif.banners.edit")}><Button variant="outline" size="icon" aria-label={t("admin.notif.banners.edit")} onClick={() => setEditing(banner)}><Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" /></Button></HoverTooltip>
                         <HoverTooltip text={t(banner.IsActive ? "admin.notif.banners.deactivate" : "admin.notif.banners.activate")}><Button variant="outline" size="icon" aria-label={t(banner.IsActive ? "admin.notif.banners.deactivate" : "admin.notif.banners.activate")} onClick={() => void toggle(banner)}><Power className="h-4 w-4" strokeWidth={2} aria-hidden="true" /></Button></HoverTooltip>
-                        <HoverTooltip text={t("admin.notif.banners.delete")}><Button variant="outline" size="icon" aria-label={t("admin.notif.banners.delete")} onClick={() => { setRemoveError(""); setRemoving(banner) }}><Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" /></Button></HoverTooltip>
+                        <HoverTooltip text={t("admin.notif.banners.delete")}><Button variant="outline" size="icon" className={dangerIconClass} aria-label={t("admin.notif.banners.delete")} onClick={() => { setRemoveError(""); setRemoving(banner) }}><Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" /></Button></HoverTooltip>
                       </div>
                     </td>
                   )}

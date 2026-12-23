@@ -5,7 +5,8 @@ import { ChevronLeft, ChevronRight, Pencil, RefreshCw, X } from "lucide-react"
 import { getTimeline, type Reservation } from "@/api/resourceCalendar"
 import { AnalyticsChart } from "@/components/analytics/AnalyticsChart"
 import type { ChartTheme } from "@/components/analytics/chartTheme"
-import { Button } from "@/components/ui/button"
+import { Button, dangerIconClass } from "@/components/ui/button"
+import { cn } from "@/utils/cn"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -173,7 +174,7 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
                       <td className="ib-table__actions">{reservation.Kind === "event" && <span className="inline-flex items-center gap-1">
                         <HoverTooltip text={t(canWrite ? "admin.resources.edit" : "admin.resources.view")}><Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.resources.actionNamed", { action: t(canWrite ? "admin.resources.edit" : "admin.resources.view"), name })} onClick={() => onEdit({ eventID: reservation.EventID, name })}><Pencil className="h-4 w-4" aria-hidden /></Button></HoverTooltip>
                         {canWrite && <HoverTooltip text={t("admin.resources.replan.action")}><Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.resources.actionNamed", { action: t("admin.resources.replan.action"), name })} onClick={() => onReplan(reservation)}><RefreshCw className="h-4 w-4" aria-hidden /></Button></HoverTooltip>}
-                        {canWrite && <HoverTooltip text={t("admin.resources.cancel.action")}><Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-[var(--ib-danger)] hover:bg-[var(--ib-danger-bg)] hover:text-[var(--ib-danger)]" aria-label={t("admin.resources.actionNamed", { action: t("admin.resources.cancel.action"), name })} onClick={() => onCancel({ eventID: reservation.EventID, name })}><X className="h-4 w-4" aria-hidden /></Button></HoverTooltip>}
+                        {canWrite && <HoverTooltip text={t("admin.resources.cancel.action")}><Button type="button" variant="ghost" size="icon" className={cn("h-8 w-8 text-[var(--ib-danger)]", dangerIconClass)} aria-label={t("admin.resources.actionNamed", { action: t("admin.resources.cancel.action"), name })} onClick={() => onCancel({ eventID: reservation.EventID, name })}><X className="h-4 w-4" aria-hidden /></Button></HoverTooltip>}
                       </span>}</td>
                     </tr>
                   })}
