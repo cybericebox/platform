@@ -3,6 +3,7 @@ import { GeistSans } from "geist/font/sans"
 import { GeistMono } from "geist/font/mono"
 import { RoleProvider } from "@/lib/useRole"
 import { ExercisesShell } from "@/components/shell/ExercisesShell"
+import { OverflowTipLayer } from "@/components/ui/overflow-tip"
 import { ServiceStatusGate } from "@/components/ServiceStatusGate"
 import { ChunkRecovery } from "@/components/ChunkRecovery"
 import { CHUNK_RECOVERY_BOOT_SCRIPT } from "@/lib/chunkRecovery"
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </FixtureGate>
         </div>
         <ServiceStatusGate />
+        <OverflowTipLayer />
         {/* the consent panel is always mounted (“Cookie settings”); GA loads only when configured */}
         <Analytics gaId={process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID} />
       </body>
