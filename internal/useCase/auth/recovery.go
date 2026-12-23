@@ -17,6 +17,9 @@ import (
 	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 )
 
+// securityPage is where the letters about the protection of an account lead: the sign-in and security part of the profile.
+const securityPage = "/profile/?tab=security"
+
 // recoveryKeys are the HMAC keys of the recovery codes, one per key of the platform keyring, the current one first.
 func (u *AuthUseCase) recoveryKeys() ([][32]byte, error) {
 	if err := u.requireFactorCipher(); err != nil {
@@ -97,7 +100,7 @@ func (u *AuthUseCase) recoveryCodeUsed(ctx context.Context, userID uuid.UUID, na
 	if err = u.notifier.Notify(ctx, userID, notificationPayloads.RecoveryCodeUsedPayload{
 		Name:        name,
 		CodesLeft:   strconv.Itoa(left),
-		SecurityURL: u.cfg.Hosts.IDURL("/profile/"),
+		SecurityURL: u.cfg.Hosts.IDURL(securityPage),
 	}, dispatchModel.WithOverrideChannels(notificationTypes.NotificationChannelEmail)); err != nil {
 		log.Error().Err(err).Str("user_id", userID.String()).Msg("Failed to notify a recovery code use")
 	}
