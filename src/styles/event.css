@@ -175,3 +175,7 @@ html .ib-modal,html .ib-cmodal[open]{animation-fill-mode:backwards}
 .event-forms-page__returned{margin:0 0 var(--ib-4);padding:var(--ib-3) var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-paper);overflow-wrap:anywhere}
 .event-forms-page .event-forms-page__item .event-forms-page__stateline{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--ib-2)}
 .event-forms-page .event-forms-page__lock{flex:none;width:14px;height:14px}
+/* The next page is on the way (RouteWait): above the page, under nothing that moves it. */
+.event-route-wait{position:fixed;top:calc(var(--ib-navbar-h, 56px) + var(--ib-3));left:50%;z-index:45;transform:translateX(-50%);pointer-events:none;border:1px solid var(--ib-line);border-radius:999px;background:var(--ib-surface)}
+.event-route-wait .event-block-state{--event-block-state-h:0;padding:var(--ib-2)}
+.event-route-wait .event-loading-logo{width:28px;height:28px}
