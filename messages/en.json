@@ -1127,12 +1127,12 @@
   "inbox.loadError": "Could not load notifications.",
   "inbox.markReadError": "Could not mark the notification as read.",
   "inbox.readAllError": "Could not mark notifications as read.",
-  "inbox.readAll": "Mark as read",
+  "inbox.readAll": "Mark all as read",
   "inbox.markRead": "Mark as read",
   "inbox.close": "Close inbox",
   "inbox.loadingMessages": "Loading notifications",
   "inbox.empty": "No notifications",
-  "inbox.unreadItem": "Unread",
+  "inbox.unreadItem": "New",
   "inbox.new": "New notification",
   "inbox.dismiss": "Dismiss notification",
   "inbox.resolve": "Resolved",
@@ -2012,5 +2012,9 @@
   "admin.exFiles.nameSlash": "A file name cannot contain «/» or «\\».",
   "admin.exFiles.nameControl": "A file name cannot contain control characters.",
   "admin.exFiles.nameTooLong": "A file name is longer than 255 characters.",
-  "admin.exFiles.nameDuplicate": "A file with this name already exists."
+  "admin.exFiles.nameDuplicate": "A file with this name already exists.",
+  "inbox.readError": "Could not mark notifications as read.",
+  "inbox.unreadItemSr": "Unread: ",
+  "accountMenu.label": "Account menu",
+  "common.loading": "Loading…"
 }

@@ -1,27 +1,27 @@
-// Inbox categories (docs/INBOX-DESIGN.md §3, §8): tolerant parsing, default tab per app,
-// request ordering, optimistic counts and the resolved line keys. A copy of main-frontend's tests.
-import { expect, it } from "vitest"
-import en from "../../../messages/en.json"
-import uk from "../../../messages/uk.json"
+// Inbox categories (docs/INBOX-DESIGN.md §3): tolerant parsing, default tab per app,
+// request ordering, optimistic counts and the resolved line keys.
+import { test, expect } from "vitest"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import * as inbox from "./inboxModel"
 import type { InboxMessage as Message } from "./inboxModel"
 
-const catalogs: Record<string, Record<string, string>> = { uk, en }
-const messages = (lang: string) => catalogs[lang]
+const ROOT = join(import.meta.dirname, "..", "..", "..")
+const messages = (lang: string) => JSON.parse(readFileSync(join(ROOT, "messages", `${lang}.json`), "utf8")) as Record<string, string>
 
 function item(id: string, fields: Partial<Message> = {}): Message {
   return { ID: id, Title: id, Body: "", Link: "", ReadAt: null, CreatedAt: "2026-09-29T09:00:00Z", ...fields }
 }
 
-it("older backend: no Counts means no categories", () => {
+test("older backend: no Counts means no categories", () => {
   expect(inbox.parseCounts(undefined)).toBe(null)
   expect(inbox.parseCounts(null)).toBe(null)
   expect(inbox.parseCounts(3)).toBe(null)
-  expect(inbox.resolveDefaultTab("personal", null)).toBe("all")
-  expect(inbox.resolveDefaultTab("requestsIfOpen", null)).toBe("all")
+  expect(inbox.resolveDefaultTab(null)).toBe("all")
+  expect(inbox.resolveDefaultTab(null)).toBe("all")
 })
 
-it("counts are parsed tolerantly", () => {
+test("counts are parsed tolerantly", () => {
   expect(inbox.parseCounts({ All: 4, Requests: 2, Personal: "x", Activity: -1 })).toEqual({ all: 4, requests: 2, personal: 0, activity: 0 })
   expect(inbox.parseCounts({})).toEqual({ all: 0, requests: 0, personal: 0, activity: 0 })
   expect(inbox.parseOtherEvents(5)).toBe(5)
@@ -29,19 +29,15 @@ it("counts are parsed tolerantly", () => {
   expect(inbox.parseOtherEvents("5")).toBe(0)
 })
 
-it("default tab per app", () => {
+test("every open starts on Requests while requests are open, else on All", () => {
   const none = { all: 0, requests: 0, personal: 0, activity: 0 }
-  const open = { ...none, requests: 2 }
-  expect(inbox.resolveDefaultTab("all", open)).toBe("all") // landing, event participant
-  expect(inbox.resolveDefaultTab("personal", open)).toBe("personal") // id
-  expect(inbox.resolveDefaultTab("requests", none)).toBe("requests") // event /manage
-  expect(inbox.resolveDefaultTab("requestsIfOpen", open)).toBe("requests") // admin, exercises
-  expect(inbox.resolveDefaultTab("requestsIfOpen", none)).toBe("all")
+  expect(inbox.resolveDefaultTab({ ...none, requests: 2 })).toBe("requests")
+  expect(inbox.resolveDefaultTab(none)).toBe("all")
 })
 
 const request = (id: string, fields: Partial<Message> = {}) => item(id, { Category: "requests", ActionRequired: true, ...fields })
 
-it("requests: open first, resolved below, order kept inside each group", () => {
+test("requests: open first, resolved below, order kept inside each group", () => {
   const list = [
     request("r1", { ResolvedAt: "2026-09-29T10:00:00Z" }),
     request("o1"),
@@ -52,17 +48,17 @@ it("requests: open first, resolved below, order kept inside each group", () => {
   expect(inbox.orderForTab(list, "all").map((entry) => entry.ID)).toEqual(["r1", "o1", "r2", "o2"])
 })
 
-it("open = ActionRequired and not resolved (§8.3)", () => {
+test("open = ActionRequired and not resolved (§8.3)", () => {
   expect(inbox.isOpenRequest(request("r", { ResolvedAt: "2026-09-29T10:00:00Z" }))).toBe(false)
   expect(inbox.isOpenRequest(request("o"))).toBe(true)
   expect(inbox.isOpenRequest(request("read", { ReadAt: "2026-09-29T10:00:00Z" }))).toBe(true)
-  // Backfilled legacy rows keep ActionRequired false even in “Requests”.
+  // Backfilled legacy rows keep ActionRequired false even in "Requests".
   expect(inbox.isOpenRequest(item("legacy", { Category: "requests" }))).toBe(false)
   expect(inbox.isUnread(item("u"))).toBe(true)
   expect(inbox.isUnread(item("x", { ReadAt: "2026-09-29T10:00:00Z" }))).toBe(false)
 })
 
-it(`"Resolved" only where the server says Resolvable on an open request`, () => {
+test("'Resolved' only where the server says Resolvable on an open request", () => {
   expect(inbox.canResolve(request("alarm", { Type: "resources.alarm.raised", Resolvable: true }))).toBe(true)
   expect(inbox.canResolve(request("alarm", { Resolvable: true, ResolvedAt: "2026-09-29T10:00:00Z" }))).toBe(false)
   expect(inbox.canResolve(request("alarm", { Resolvable: false }))).toBe(false)
@@ -73,14 +69,14 @@ it(`"Resolved" only where the server says Resolvable on an open request`, () => 
 
 
 
-it("an open request needs action even when it was read; a resolved one does not", () => {
+test("an open request needs action even when it was read; a resolved one does not", () => {
   expect(inbox.needsAction(request("o", { ReadAt: "2026-09-29T10:00:00Z" }))).toBe(true)
   expect(inbox.needsAction(request("o"))).toBe(true)
   expect(inbox.needsAction(request("r", { ReadAt: "2026-09-29T10:00:00Z", ResolvedAt: "2026-09-29T10:00:00Z" }))).toBe(false)
   expect(inbox.needsAction(item("fyi"))).toBe(false)
 })
 
-it("the bell label says what is counted: open requests, unread items or both", () => {
+test("the bell label says what is counted: open requests, unread items or both", () => {
   expect(inbox.bellLabel(0, null)).toEqual({ key: "inbox.title", vars: {} })
   expect(inbox.bellLabel(3, null)).toEqual({ key: "inbox.titleUnread", vars: { count: 3 } })
   expect(inbox.bellLabel(0, { all: 0, requests: 0, personal: 0, activity: 0 }).key).toBe("inbox.title")
@@ -90,7 +86,7 @@ it("the bell label says what is counted: open requests, unread items or both", (
   expect(inbox.bellLabel(3, { all: 3, requests: 1, personal: 1, activity: 1 })).toEqual({ key: "inbox.titleBoth", vars: { requests: 1, unread: 2 } })
 })
 
-it("the new inbox keys exist in both catalogs", () => {
+test("the new inbox keys exist in both catalogs", () => {
   for (const lang of ["uk", "en"]) {
     const catalog = messages(lang)
     for (const key of ["inbox.unreadItem", "inbox.needsAction", "inbox.titleRequests", "inbox.titleBoth", "inbox.tabCountRequests"]) {
@@ -98,7 +94,7 @@ it("the new inbox keys exist in both catalogs", () => {
     }
   }
 })
-it("a card link is opened only when it is a site path, an anchor, http(s) or mailto", () => {
+test("a card link is opened only when it is a site path, an anchor, http(s) or mailto", () => {
   expect(inbox.safeHref("/manage/")).toBe("/manage/")
   expect(inbox.safeHref("https://spring.example.org/manage/")).toBe("https://spring.example.org/manage/")
   expect(inbox.safeHref(" #top ")).toBe("#top")
@@ -109,20 +105,20 @@ it("a card link is opened only when it is a site path, an anchor, http(s) or mai
 })
 
 
-it("bell and resolver name", () => {
+test("bell and resolver name", () => {
   expect(inbox.bellCount(3, null)).toBe(3)
   expect(inbox.bellCount(3, { all: 5, requests: 2, personal: 3, activity: 0 })).toBe(5)
   expect(inbox.resolverName(item("a", { ResolvedBy: { ID: "u", Name: " Іван П. " } }))).toBe("Іван П.")
   expect(inbox.resolverName(item("c", { ResolvedBy: null }))).toBe("")
 })
 
-it("tab membership", () => {
+test("tab membership", () => {
   expect(inbox.inTab(item("x"), "all")).toBe(true)
   expect(inbox.inTab(item("x"), "personal")).toBe(false)
   expect(inbox.inTab(item("x", { Category: "activity" }), "activity")).toBe(true)
 })
 
-it("optimistic counts", () => {
+test("optimistic counts", () => {
   const counts = { all: 5, requests: 2, personal: 3, activity: 2 }
   expect(inbox.countsAfterRead(counts, item("p", { Category: "personal" }))).toEqual({ all: 4, requests: 2, personal: 2, activity: 2 })
   // An open request stays in All and Requests until it is resolved.
@@ -135,14 +131,15 @@ it("optimistic counts", () => {
   expect(inbox.countsAfterReadAll(counts, "requests")).toEqual(counts)
 })
 
-it("queries carry the category and the event scope", () => {
-  expect(inbox.inboxQuery("all")).toBe("")
-  expect(inbox.inboxQuery("requests")).toBe("?category=requests")
-  expect(inbox.inboxQuery("personal", "ev1")).toBe("?category=personal&event=ev1")
-  expect(inbox.inboxQuery("all", undefined, { since: "a" })).toBe("?since=a")
+test("queries carry the category and the event scope", () => {
+  expect(inbox.inboxQuery("id", "all")).toBe("?site=id")
+  expect(inbox.inboxQuery("id", "requests")).toBe("?site=id&category=requests")
+  expect(inbox.inboxQuery("id", "personal", "ev1")).toBe("?site=id&event=ev1&category=personal")
+  expect(inbox.inboxQuery("id", "all", undefined, { since: "" })).toBe("?site=id&since=")
+  expect(inbox.inboxQuery("id", "activity", undefined, { before: "c" })).toBe("?site=id&category=activity&before=c")
 })
 
-it("resolved line keys exist in both catalogs", () => {
+test("resolved line keys exist in both catalogs", () => {
   expect(inbox.resolutionKey("approved", true)).toBe("inbox.resolved.approved")
   expect(inbox.resolutionKey("fixed", false)).toBe("inbox.resolved.fixed.system")
   expect(inbox.resolutionKey("expired", true)).toBe("inbox.resolved.expired.system")
@@ -163,7 +160,7 @@ it("resolved line keys exist in both catalogs", () => {
   }
 })
 
-it("row time: HH:MM today, date with time otherwise", () => {
+test("row time: HH:MM today, date with time otherwise", () => {
   const now = new Date(2026, 8, 29, 18, 0)
   expect(inbox.formatInboxTime(new Date(2026, 8, 29, 12, 4).toISOString(), now, "en-GB")).toBe("12:04")
   expect(inbox.formatInboxTime(new Date(2026, 8, 27, 9, 30).toISOString(), now, "en-GB")).toMatch(/27 Sept?, 09:30/)
