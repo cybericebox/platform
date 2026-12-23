@@ -1,8 +1,9 @@
 "use client"
 import Link from "next/link"
-import { AccountMenu } from "@/components/header/AccountMenu"
-import { accountLinks } from "@/components/header/accountLinks"
-import { InboxButton } from "@/components/header/InboxButton"
+import { AccountMenu } from "@/components/user-menus/AccountMenu"
+import { accountLinks } from "@/components/user-menus/accountLinks"
+import { InboxButton } from "@/components/user-menus/InboxButton"
+import { useCatalogAccess } from "./useCatalogAccess"
 import { useRole } from "@/lib/useRole"
 import { apiPost, mediaUrl } from "@/api/client"
 import { t } from "@/i18n/t"
@@ -35,9 +36,10 @@ async function signOutAndRedirect(): Promise<void> {
 // outside it, this button included).
 export function TopBar({ crumbs, onMenuClick, menuOpen = false, ref }: { crumbs: readonly Crumb[]; onMenuClick?: () => void; menuOpen?: boolean; ref?: React.Ref<HTMLElement> }) {
   const section = crumbs[0]
-  const { me, role, can } = useRole()
+  const { me, role, can, identity } = useRole()
   const returnTo = typeof window !== "undefined" ? window.location.href : ""
   const adminTier = role !== null && role !== "user"
+  const catalog = useCatalogAccess(identity)
   return (
     <header ref={ref} className="ib-topbar sticky top-0 z-40 justify-between max-md:px-4!">
       <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -48,21 +50,22 @@ export function TopBar({ crumbs, onMenuClick, menuOpen = false, ref }: { crumbs:
             : <span aria-current="page" className="block truncate text-sm font-semibold text-foreground">{section.label}</span>}
         </nav>}
       </div>
-      <div className="ib-head-tools shrink-0">
-        <InboxButton enabled={can("notifications.self")} />
+      <div className="flex shrink-0 items-center gap-3">
+        {/* another account starts its bell and menu from nothing */}
+        <InboxButton key={`bell:${identity}`} enabled={can("notifications.self")} />
         {role === "admin_viewer" && (
           <span className="text-[length:var(--ib-fs-13)] font-medium text-muted-foreground max-md:hidden">
             {t("admin.role.viewOnlyBadge")}
           </span>
         )}
-        {/* The catalog already lives in the sidebar; account links start with Profile. */}
         <AccountMenu
+          key={`menu:${identity}`}
           name={me ? `${me.FirstName} ${me.LastName}`.trim() || me.Email : ""}
           detail={me?.Email}
           phoneNote={role === "admin_viewer" ? t("admin.role.viewOnlyBadge") : undefined}
           picture={me?.Picture ? mediaUrl(me.Picture) : undefined}
           initials={initials(me?.FirstName, me?.LastName, me?.Email)}
-          links={accountLinks("admin", { adminTier, catalog: false, returnTo }, { id: idOrigin, admin: "", exercises: exercisesOrigin })}
+          links={accountLinks("admin", { adminTier, catalog, returnTo }, { id: idOrigin, admin: "", exercises: exercisesOrigin })}
           feedback={<FeedbackLink />}
           cookiesHref={COOKIE_POLICY_HREF}
           onCookies={openConsentSettings}
