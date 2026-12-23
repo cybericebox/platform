@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { accountLinks, accountMenu, catalogAllowed, type AccountApp } from "./accountMenu"
+import { accountLinks, catalogAllowed, type AccountApp } from "./accountLinks"
 
 const origins = {
   id: "https://id.cybericebox.local",
@@ -16,11 +16,6 @@ describe("account menu", () => {
     expect(keys("id")).toEqual(["admin", "exercises"])
     expect(keys("admin")).toEqual(["profile", "exercises"])
     expect(keys("exercises")).toEqual(["profile", "admin"])
-  })
-
-  it("ends with a divider, the cookie settings, a divider and sign-out", () => {
-    const menu = accountMenu("admin", everyone, origins).map((entry) => (entry.kind === "link" ? entry.key : entry.kind))
-    expect(menu).toEqual(["profile", "exercises", "divider", "cookies", "divider", "signOut"])
   })
 
   it("shows admin and catalog links only to allowed users", () => {

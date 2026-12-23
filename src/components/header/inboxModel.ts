@@ -1,12 +1,10 @@
 // Inbox categories (docs/INBOX-DESIGN.md §2–3): pure logic shared by InboxButton and its tests.
-// No React or app imports here, so node --test runs it directly.
+// Part of the shared header core (the same bytes in every frontend). No imports, so any test runner loads it.
 
 export type InboxCategory = "requests" | "personal" | "activity"
 export type InboxTab = "all" | InboxCategory
 export const INBOX_TABS: readonly InboxTab[] = ["all", "requests", "personal", "activity"]
 
-/** Default tab per app: a fixed tab, or "Requests" when open requests exist, else "All" (admin, exercises). */
-export type InboxDefaultTab = InboxTab | "requestsIfOpen"
 
 /** Tab counts: requests = open requests; the others = unread. */
 export type InboxCounts = Record<InboxTab, number>
@@ -44,7 +42,7 @@ export type InboxMessage = {
   ResolvedBy?: { ID: string; Name: string } | null
 }
 
-/** Categories are on when the since answer carries a Counts object (older backends omit it). */
+/** Categories are on when the inbox answer carries a Counts object (older backends omit it). */
 export function parseCounts(value: unknown): InboxCounts | null {
   if (!value || typeof value !== "object") return null
   const raw = value as Record<string, unknown>
@@ -83,10 +81,9 @@ export function needsAction(item: InboxMessage): boolean {
   return isOpenRequest(item)
 }
 
-export function resolveDefaultTab(defaultTab: InboxDefaultTab, counts: InboxCounts | null): InboxTab {
-  if (!counts) return "all"
-  if (defaultTab === "requestsIfOpen") return counts.requests > 0 ? "requests" : "all"
-  return defaultTab
+/** Every open starts on "Requests" when open requests exist, else on "All". */
+export function resolveDefaultTab(counts: InboxCounts | null): InboxTab {
+  return counts && counts.requests > 0 ? "requests" : "all"
 }
 
 /** Whether an item belongs in the list of a tab. */
@@ -122,15 +119,28 @@ export function bellLabel(unread: number, counts: InboxCounts | null): { key: st
   return { key: "inbox.title", vars: {} }
 }
 
-/** A link the inbox may open: a site path, an anchor, http(s) or mailto; anything else is dropped. */
+/** A link the inbox may open: a site path, an anchor, http(s) or mailto; anything else is dropped. Browsers drop tabs
+ *  and line breaks inside an address and read "\" as "/", so whitespace, control characters and backslashes are refused. */
 export function safeHref(value: string): string | null {
   const href = value.trim()
-  if (href.startsWith("/") && !href.startsWith("//")) return href
-  if (href.startsWith("#") || /^https?:\/\/|^mailto:/i.test(href)) return href
-  return null
+  if (!href || [...href].some((char) => { const code = char.charCodeAt(0); return code <= 0x20 || (code >= 0x7f && code <= 0x9f) || char === "\\" })) return null
+  if (href.startsWith("/")) return href.startsWith("//") ? null : href
+  if (href.startsWith("#")) return href.length > 1 ? href : null
+  try {
+    const url = new URL(href)
+    if (url.protocol === "mailto:") return href
+    return (url.protocol === "https:" || url.protocol === "http:") && url.hostname && !url.username && !url.password ? href : null
+  } catch {
+    return null
+  }
 }
 
-/** Optimistic counts after one item is read locally (the next pulse corrects them).
+/** How long a pop-in stays: 5 s by default, 3 to 10 s when the message says. */
+export function popInDuration(value: number | null | undefined): number {
+  return value == null ? 5000 : Math.min(10000, Math.max(3000, value))
+}
+
+/** Optimistic counts after one item is read locally (the next poll corrects them).
  *  Counts.All = open requests + unread personal + unread activity. */
 export function countsAfterRead(counts: InboxCounts, item: InboxMessage): InboxCounts {
   if (!isUnread(item) || isOpenRequest(item)) return counts
@@ -158,11 +168,14 @@ export function resolutionKey(resolution: string | null | undefined, hasName: bo
   return `inbox.resolved.${known}${hasName && !SYSTEM_RESOLUTIONS.includes(known) ? "" : ".system"}`
 }
 
-/** API query: the site, the tab category, the event scope on event sites, then extras (before=<cursor>). */
+/** The cursor to ask "everything after" with when the inbox was empty at baseline (the empty cursor means baseline). */
+export const INBOX_EMPTY_CURSOR = "1970-01-01T00:00:00Z_00000000-0000-0000-0000-000000000000"
+
+/** API query for a tab: the site, the event scope on event sites, the category of a tab; extra = since / before. */
 export function inboxQuery(site: string, tab: InboxTab, eventId?: string, extra: Record<string, string> = {}): string {
   const query = new URLSearchParams({ site })
-  if (tab !== "all") query.set("category", tab)
   if (eventId) query.set("event", eventId)
+  if (tab !== "all") query.set("category", tab)
   for (const [key, value] of Object.entries(extra)) query.set(key, value)
   return `?${query.toString()}`
 }

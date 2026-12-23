@@ -7,9 +7,8 @@ vi.mock("@/lib/useRole", () => ({ useRole: () => ({ role: role.value, me: { Firs
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/api/client", () => ({ apiPost: vi.fn(), mediaUrl: (value: string) => value }))
 vi.mock("@/lib/origins", () => ({ idOrigin: "https://id.test", exercisesOrigin: "https://ex.test" }))
-vi.mock("./InboxButton", () => ({ InboxButton: () => <button>inbox</button> }))
-vi.mock("@/components/consent/CookieSettingsMenuItem", () => ({ CookieSettingsMenuItem: () => <div role="menuitem">cookies</div> }))
-vi.mock("@/components/FeedbackMenuItem", () => ({ FeedbackMenuItem: () => <div role="menuitem">feedback</div> }))
+vi.mock("@/components/header/InboxButton", () => ({ InboxButton: () => <button>inbox</button> }))
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn() }) }))
 
 describe("top bar", () => {
   beforeEach(() => {
@@ -20,10 +19,10 @@ describe("top bar", () => {
   it("keeps Profile first and leaves the catalog link in the left navigation", () => {
     role.value = "admin"
     render(<TopBar crumbs={[]} />)
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.accountMenu" }), { key: "ArrowDown" })
+    fireEvent.keyDown(screen.getByRole("button", { name: "accountMenu.label" }), { key: "ArrowDown" })
     expect(screen.queryByRole("menuitem", { name: "accountMenu.exercises" })).not.toBeInTheDocument()
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-      "accountMenu.profile", "theme.labeltheme.system", "feedback", "cookies", "accountMenu.signOut",
+      "accountMenu.profile", "theme.labeltheme.system", "feedback.link", "consent.menuLabel", "accountMenu.signOut",
     ])
   })
 
@@ -33,7 +32,7 @@ describe("top bar", () => {
     expect(screen.queryByRole("radiogroup", { name: "theme.label" })).not.toBeInTheDocument()
     expect(screen.queryByRole("radio")).not.toBeInTheDocument()
     expect(container.querySelector("header span.max-md\\:hidden")).toHaveTextContent("admin.role.viewOnlyBadge")
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.accountMenu" }), { key: "ArrowDown" })
+    fireEvent.keyDown(screen.getByRole("button", { name: "accountMenu.label" }), { key: "ArrowDown" })
     const theme = screen.getByRole("menuitem", { name: /theme.label/ })
     expect(theme).toHaveTextContent("theme.system")
     expect(theme).toHaveAttribute("aria-expanded", "false")
@@ -47,7 +46,7 @@ describe("top bar", () => {
     expect(screen.getByRole("menuitemradio", { name: "theme.system" })).toHaveAttribute("aria-checked", "true")
     fireEvent.click(screen.getByRole("menuitemradio", { name: "theme.dark" }))
     expect(document.documentElement.dataset.theme).toBe("dark")
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.accountMenu" }), { key: "ArrowDown" })
+    fireEvent.keyDown(screen.getByRole("button", { name: "accountMenu.label" }), { key: "ArrowDown" })
     expect(screen.getByRole("menuitem", { name: /theme.label/ })).toHaveTextContent("theme.dark")
     expect(screen.getByRole("menuitem", { name: /theme.label/ })).toHaveAttribute("aria-expanded", "false")
     expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument()
@@ -56,7 +55,7 @@ describe("top bar", () => {
   it("expands inline theme choices with Enter and closes them with ArrowLeft", async () => {
     role.value = "admin"
     render(<TopBar crumbs={[]} />)
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.accountMenu" }), { key: "ArrowDown" })
+    fireEvent.keyDown(screen.getByRole("button", { name: "accountMenu.label" }), { key: "ArrowDown" })
     const theme = screen.getByRole("menuitem", { name: /theme.label/ })
     theme.focus()
     fireEvent.keyDown(theme, { key: "Enter" })
@@ -67,7 +66,7 @@ describe("top bar", () => {
     await waitFor(() => expect(theme).toHaveFocus())
     expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument()
     fireEvent.keyDown(theme, { key: "Escape" })
-    await waitFor(() => expect(screen.getByRole("button", { name: "admin.accountMenu" })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole("button", { name: "accountMenu.label" })).toHaveFocus())
   })
 
   it("keeps only the section link in the top bar, without duplicating the page heading", () => {

@@ -702,12 +702,12 @@
   "inbox.loadError": "Could not load notifications.",
   "inbox.markReadError": "Could not mark the notification as read.",
   "inbox.readAllError": "Could not mark notifications as read.",
-  "inbox.readAll": "Mark as read",
+  "inbox.readAll": "Mark all as read",
   "inbox.markRead": "Mark as read",
   "inbox.close": "Close inbox",
   "inbox.loadingMessages": "Loading notifications",
   "inbox.empty": "No notifications",
-  "inbox.unreadItem": "Unread",
+  "inbox.unreadItem": "New",
   "inbox.new": "New notification",
   "inbox.dismiss": "Dismiss notification",
   "inbox.resolve": "Resolved",
@@ -2429,7 +2429,7 @@
   "admin.labs.actionOnPair": "{action}: {name}, {who}",
   "admin.labs.queue.reasonLabs": "{reason}. Labs in the queue: {count}.",
   "admin.labs.imageWarningDetail": "An image is pulled by tag, not by an immutable digest. {detail}",
-  "inbox.unreadItemSr": ". Unread",
+  "inbox.unreadItemSr": "Unread: ",
   "admin.notif.logs.attemptsLine": "Attempts: {count}",
   "admin.notif.logs.transportLine": "Transport: {transport}",
   "admin.notif.logs.fallbackPrefix": "Fallback after the event SMTP failed: ",
@@ -3143,5 +3143,8 @@
   "admin.errors.sample.dispatch": "Dispatch",
   "admin.errors.sample.dispatchOpen": "Open the delivery log entry",
   "admin.notif.broadcast.search": "Search by subject, title or event",
-  "admin.notif.broadcast.emptyFiltered": "No broadcasts found"
+  "admin.notif.broadcast.emptyFiltered": "No broadcasts found",
+  "inbox.readError": "Could not mark notifications as read.",
+  "accountMenu.label": "Account menu",
+  "common.loading": "Loading…"
 }
