@@ -131,7 +131,7 @@ func TestCreateEvent_WritesRow(t *testing.T) {
 	})
 	adminID := uuid.Must(uuid.NewV7())
 	availableFrom := time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC)
-	archiveAt := time.Date(2026, 8, 12, 10, 0, 0, 0, time.UTC)
+	archiveAt := time.Date(2126, 8, 12, 10, 0, 0, 0, time.UTC)
 
 	q.EXPECT().CountLiveEventsWithTag(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().CreateEvent(gomock.Any(), gomock.Any()).DoAndReturn(
@@ -173,6 +173,18 @@ func TestCreateEvent_WritesRow(t *testing.T) {
 	}
 }
 
+// A new event is not born archived; the strict mock fails on any query of it.
+func TestCreateEvent_ArchiveDateInThePast_IsRefused(t *testing.T) {
+	uc := newUC(newFormGateMock(gomock.NewController(t)))
+
+	_, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
+		Tag: "pastend", Name: "Past", AvailableFrom: time.Now().Add(-48 * time.Hour), ArchiveAt: time.Now().Add(-time.Hour),
+	})
+	if !errors.Is(err, eventModel.ErrEventDatesInvalid.Err()) {
+		t.Fatalf("want ErrEventDatesInvalid, got %v", err)
+	}
+}
+
 // Events inherit notification subscriptions and templates from the platform:
 // creation must not copy anything (the strict mocks fail on any copy query).
 func TestCreateEvent_DoesNotCopyNotificationDefaults(t *testing.T) {
@@ -184,7 +196,7 @@ func TestCreateEvent_DoesNotCopyNotificationDefaults(t *testing.T) {
 		Repo: outer, UoW: testUnitOfWorker{repo: tx, unit: unit},
 	})
 	adminID := uuid.Must(uuid.NewV7())
-	start := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
+	start := time.Date(2126, 9, 25, 10, 0, 0, 0, time.UTC)
 
 	outer.EXPECT().CountLiveEventsWithTag(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	tx.EXPECT().CreateEvent(gomock.Any(), gomock.Any()).DoAndReturn(
@@ -219,7 +231,7 @@ func TestCreateEvent_DuplicateTag_Returns409(t *testing.T) {
 	_, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
 		Tag: "duptag", Name: "n",
 		AvailableFrom: time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC),
-		ArchiveAt:     time.Date(2026, 8, 12, 10, 0, 0, 0, time.UTC),
+		ArchiveAt:     time.Date(2126, 8, 12, 10, 0, 0, 0, time.UTC),
 	})
 	if !errors.Is(err, eventModel.ErrEventExists.Err()) {
 		t.Fatalf("want ErrEventExists, got %v", err)
@@ -335,7 +347,7 @@ func TestCreateEvent_DuplicateLiveTag_Returns409(t *testing.T) {
 	_, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
 		Tag: "livetag", Name: "n",
 		AvailableFrom: time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC),
-		ArchiveAt:     time.Date(2026, 8, 12, 10, 0, 0, 0, time.UTC),
+		ArchiveAt:     time.Date(2126, 8, 12, 10, 0, 0, 0, time.UTC),
 	})
 	if !errors.Is(err, eventModel.ErrEventExists.Err()) {
 		t.Fatalf("want ErrEventExists, got %v", err)
