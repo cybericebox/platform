@@ -112,6 +112,14 @@ describe("ParticipantFrame", () => {
         expect(shell.classList.contains("is-drawer-open")).toBe(false);
         expect(container.querySelector("main")!.hasAttribute("inert")).toBe(false);
     });
+    it("keeps the drawer open while the person uses the window or the menu drawn over it", () => {
+        frame();
+        fireEvent.click(screen.getByRole("button", {name: "Відкрити меню"}));
+        const layer = document.body.appendChild(Object.assign(document.createElement("div"), {className: "ib-head"}));
+        fireEvent.pointerDown(layer);
+        expect(screen.getByRole("button", {name: "Закрити меню", expanded: true})).toBeTruthy();
+        layer.remove();
+    });
     it("shows the page next to the menu", () => {
         frame();
         expect(screen.getByRole("main").textContent).toBe("Page");

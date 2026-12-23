@@ -82,6 +82,8 @@ export function ParticipantFrame({event, participant, children}: {event: PublicE
         if (!open) return;
         const outside = (pointer: PointerEvent) => {
             if (pointer.target instanceof Node && (towerRef.current?.contains(pointer.target) || menuRef.current?.contains(pointer.target))) return;
+            // the notifications window and the account menu are drawn over the drawer, outside its box
+            if (pointer.target instanceof Element && pointer.target.closest(".ib-head")) return;
             close();
         };
         const desktop = window.matchMedia?.("(min-width: 768px)");
