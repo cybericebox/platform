@@ -27,6 +27,7 @@ import "./header.css"
 
 // A link here with ?inbox opens the window on arrival (the event site's "N more in other events").
 const OPEN_PARAM = "inbox"
+const INBOX_UPDATED_EVENT = "cybericebox:inbox-updated"
 // Loop bound of one catch-up.
 const MAX_SYNC_ROUNDS = 20
 
@@ -44,6 +45,13 @@ export type InboxButtonProps = {
   trigger?: (label: string, badge: string) => ReactElement
   side?: "bottom" | "right"
   align?: "start" | "end"
+}
+
+// A page of this site opens in place; another site, the API, a file or an anchor of this very page is left to the browser.
+function opensInPlace(target: URL): boolean {
+  const { origin, pathname, search } = window.location
+  if (target.origin !== origin || target.username || target.password || /^\/(api|_next)(\/|$)/.test(target.pathname) || /\.[a-z0-9]+$/i.test(target.pathname)) return false
+  return !(target.hash && target.pathname === pathname && target.search === search)
 }
 
 export function InboxButton({ event, enabled = true, trigger, side = "bottom", align = "end" }: InboxButtonProps = {}) {
@@ -226,7 +234,11 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
     syncNowRef.current = () => { pulseNow(eventId) }
     const onStorage = (change: StorageEvent) => { if (change.key === INBOX_READ_KEY) { syncNowRef.current(); if (openRef.current) void refresh() } }
     window.addEventListener("storage", onStorage)
+    // A page that knows it changed the inbox (a test notification sent, a request decided there) says so.
+    const onUpdated = () => { syncNowRef.current() }
+    window.addEventListener(INBOX_UPDATED_EVENT, onUpdated)
     return () => {
+      window.removeEventListener(INBOX_UPDATED_EVENT, onUpdated)
       active = false
       unsubscribe()
       syncNowRef.current = () => {}
@@ -237,7 +249,7 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
   const selectTab = useCallback((next: InboxTab) => {
     tabRef.current = next
     setTab(next)
-    setItems([])
+    // the rows on screen stay until the tab's own arrive: the block never flashes empty
     setOlderCursor(null)
     olderCursorRef.current = null
     setLoading(true)
@@ -269,6 +281,9 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
   }, [openInbox, enabled])
 
   if (!enabled) return null
+
+  // A window beside a sidebar trigger has no room beside it on a phone: there it opens under the trigger.
+  const panelSide = side === "right" && typeof window !== "undefined" && window.innerWidth < 768 ? "bottom" : side
 
   const badge = bellCount(unread, counts)
   const badgeText = badge > 99 ? "99+" : badge > 0 ? String(badge) : ""
@@ -308,7 +323,7 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
     const go = async () => {
       if (!(await markRead(item))) return
       openInbox(false)
-      if (target.origin === window.location.origin) router.push(target.pathname + target.search + target.hash)
+      if (opensInPlace(target)) router.push(target.pathname + target.search + target.hash)
       else window.location.assign(href)
     }
     if (target.origin === window.location.origin && target.pathname === window.location.pathname && target.search === window.location.search) void go()
@@ -394,7 +409,7 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
         </button>}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align={align} side={side} sideOffset={side === "bottom" ? 20 : 8} collisionPadding={12} aria-label={t("inbox.title")} className="ib-head ib-head-panel">
+        <Popover.Content align={align} side={panelSide} sideOffset={side === "bottom" ? 20 : 8} collisionPadding={12} aria-label={t("inbox.title")} className="ib-head ib-head-panel">
           <div className="ib-head-panel__head">
             <h2><span className="ib-head-sr">{t("inbox.title")}</span><Bell size={19} strokeWidth={2} aria-hidden="true" /></h2>
             <div>
@@ -419,7 +434,7 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
           {error && <p role="alert" className="ib-head-panel__error">{"key" in error ? t(error.key) : errorText(error.cause)}</p>}
           <div ref={scrollAreaRef} id="inbox-tabpanel" role={tabs.length ? "tabpanel" : undefined} aria-labelledby={tabs.length ? `inbox-tab-${tab}` : undefined} className="ib-head-panel__scroll">
             {/* loading, error and empty share one centered box of the same height, so nothing jumps */}
-            {loading || items.length === 0 ? <div className="ib-head-panel__state">{loading ? <Loader label={t("common.loading")} />
+            {items.length === 0 ? <div className="ib-head-panel__state">{loading ? <Loader label={t("common.loading")} />
               : loadFailure ? <LoadFailed message={t("inbox.loadError")} error={loadFailure.cause} onRetry={() => { setLoading(true); void refresh() }} />
                 : <Empty message={t(tab === "requests" ? "inbox.emptyRequests" : "inbox.empty")} />}</div>
               : <ul className="ib-head-list">{items.map((item, index) => {
