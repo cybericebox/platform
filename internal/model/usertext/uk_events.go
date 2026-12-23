@@ -12,7 +12,7 @@ const (
 	InvitationFieldsInvalid      = "Некоректні значення полів анкети"
 	InvitationEmailInvalid       = "Некоректна адреса електронної пошти"
 	InvitationAlreadyParticipant = "Уже бере участь або подав заявку"
-	InvitationStaff              = "Головний і модератори заходу не беруть участі як учасники"
+	InvitationStaff              = "Власник і модератори заходу не беруть участі як учасники"
 	InvitationFailed             = "Не вдалося надіслати запрошення"
 )
 
@@ -25,9 +25,9 @@ const (
 // How the head of an event changed, the second sentence of the notices about it.
 const (
 	HeadAssignedNote       = "Тепер ви маєте всі права на заході."
-	HeadPassedNote         = "Ви передали роль головного."
-	HeadChangedByAdminNote = "Головного змінив адміністратор платформи."
-	HeadSelfAppointedNote  = "Адміністратор платформи призначив себе головним."
+	HeadPassedNote         = "Ви передали захід."
+	HeadChangedByAdminNote = "Власника змінив адміністратор платформи."
+	HeadSelfAppointedNote  = "Адміністратор платформи призначив себе власником."
 )
 
 // Placeholder values of the notification preview of an event.
@@ -108,7 +108,7 @@ func StaffRoleInstrumental(role string) string {
 }
 
 var staffRoles = map[string]string{
-	"event_owner":          "головним",
+	"event_owner":          "власником",
 	"event_manager":        "керівником",
 	"event_moderator":      RoleModerator,
 	"event_observer":       RoleObserver,

@@ -165,8 +165,6 @@ func param(c *gin.Context, name string) (uuid.UUID, bool) {
 
 type headRequest struct {
 	Email string `json:"Email" binding:"required"`
-	// KeepPrevious leaves the former head a moderator.
-	KeepPrevious bool `json:"KeepPrevious"`
 	// Reason is required when somebody else than the head changes it.
 	Reason string `json:"Reason"`
 }
@@ -178,13 +176,13 @@ type headResponse struct {
 }
 
 // setHead godoc
-// @Summary  Make the person with an e-mail address the one head of the event
-// @Description An account that can hold access becomes the head at once; any other address gets an invitation (valid 14 days) and the current head stays until it signs in.
+// @Summary  Make the person with an e-mail address the one owner of the event
+// @Description An account that can hold access becomes the owner at once; any other address gets an invitation (valid 14 days) and the current owner stays until it signs in. The former owner leaves the team.
 // @Tags     events
 // @Accept   json
 // @Produce  json
 // @Param    id    path  string       true  "event"
-// @Param    body  body  headRequest  true  "the new head"
+// @Param    body  body  headRequest  true  "the new owner"
 // @Success  200  {object}  response.Response{data=headResponse}
 // @Failure  403  {object}  response.Response
 // @Failure  409  {object}  response.Response
@@ -199,7 +197,7 @@ func (h *Handler) setHead(c *gin.Context) {
 		response.AbortWithBadRequest(c, err)
 		return
 	}
-	res, err := h.useCase.SetHead(c.Request.Context(), eventID, eventStaffUseCase.HeadInput{Email: req.Email, KeepPrevious: req.KeepPrevious, Reason: req.Reason})
+	res, err := h.useCase.SetHead(c.Request.Context(), eventID, eventStaffUseCase.HeadInput{Email: req.Email, Reason: req.Reason})
 	if err != nil {
 		response.AbortWithError(c, err)
 		return

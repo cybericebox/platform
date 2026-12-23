@@ -544,6 +544,8 @@ type Querier interface {
 	DeleteUnreferencedFiles(ctx context.Context, createdBefore time.Time) ([]DeleteUnreferencedFilesRow, error)
 	DeleteUserDraftKey(ctx context.Context, arg DeleteUserDraftKeyParams) (int64, error)
 	DeleteUserDraftKeysExcept(ctx context.Context, arg DeleteUserDraftKeysExceptParams) (int64, error)
+	// Every role a person holds at the event themself; roles through a group are changed in the group.
+	DeleteUserEventGrants(ctx context.Context, arg DeleteUserEventGrantsParams) error
 	DeleteUserPasskey(ctx context.Context, arg DeleteUserPasskeyParams) (int64, error)
 	DeleteUserPasskeys(ctx context.Context, userID uuid.UUID) (int64, error)
 	DeleteUserProvider(ctx context.Context, arg DeleteUserProviderParams) (int64, error)
@@ -552,7 +554,6 @@ type Querier interface {
 	DeleteUserTOTP(ctx context.Context, arg DeleteUserTOTPParams) (int64, error)
 	DeleteUserTablePrefs(ctx context.Context, arg DeleteUserTablePrefsParams) (int64, error)
 	DeleteUserVPNConfig(ctx context.Context, arg DeleteUserVPNConfigParams) (int64, error)
-	DemoteEventHeadRow(ctx context.Context, arg DemoteEventHeadRowParams) error
 	DetachEventExercise(ctx context.Context, arg DetachEventExerciseParams) (int64, error)
 	DiscardEventLandingDraft(ctx context.Context, eventID uuid.UUID) (int64, error)
 	DiscardEventPageDraft(ctx context.Context, arg DiscardEventPageDraftParams) (int64, error)
@@ -1037,7 +1038,7 @@ type Querier interface {
 	GetSiteBanner(ctx context.Context, id uuid.UUID) (SiteBanner, error)
 	GetStaffEvent(ctx context.Context, id uuid.UUID) (GetStaffEventRow, error)
 	GetStaffInvitation(ctx context.Context, arg GetStaffInvitationParams) (GetStaffInvitationRow, error)
-	GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (GetStaffInvitationHeadRow, error)
+	GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (string, error)
 	// Any team of the event, including the moderators team.
 	GetStandTeam(ctx context.Context, arg GetStandTeamParams) (EventTeam, error)
 	GetStandingWithdrawal(ctx context.Context, eventChallengeID uuid.UUID) (GetStandingWithdrawalRow, error)
@@ -1415,7 +1416,7 @@ type Querier interface {
 	ListEventGroupAllocations(ctx context.Context, eventID uuid.UUID) ([]EventTeamGroupAllocation, error)
 	// Every challenge of the event's active sets in one group (NULL = no group).
 	ListEventGroupChallengeIDs(ctx context.Context, arg ListEventGroupChallengeIDsParams) ([]uuid.UUID, error)
-	// Every role 0 row of the event, the holder of the grant last: demoting in this order promotes nobody in passing.
+	// Every role 0 row of the event, the holder of the grant last: removing in this order promotes nobody in passing.
 	ListEventHeadRows(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	// The head of each of the events that has one, and the invitation of a head that waits.
 	ListEventHeads(ctx context.Context, eventIds []uuid.UUID) ([]ListEventHeadsRow, error)

@@ -4664,6 +4664,20 @@ func (mr *MockQuerierMockRecorder) DeleteUserDraftKeysExcept(ctx, arg any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteUserDraftKeysExcept", reflect.TypeOf((*MockQuerier)(nil).DeleteUserDraftKeysExcept), ctx, arg)
 }
 
+// DeleteUserEventGrants mocks base method.
+func (m *MockQuerier) DeleteUserEventGrants(ctx context.Context, arg postgres.DeleteUserEventGrantsParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteUserEventGrants", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteUserEventGrants indicates an expected call of DeleteUserEventGrants.
+func (mr *MockQuerierMockRecorder) DeleteUserEventGrants(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteUserEventGrants", reflect.TypeOf((*MockQuerier)(nil).DeleteUserEventGrants), ctx, arg)
+}
+
 // DeleteUserPasskey mocks base method.
 func (m *MockQuerier) DeleteUserPasskey(ctx context.Context, arg postgres.DeleteUserPasskeyParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -4782,20 +4796,6 @@ func (m *MockQuerier) DeleteUserVPNConfig(ctx context.Context, arg postgres.Dele
 func (mr *MockQuerierMockRecorder) DeleteUserVPNConfig(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteUserVPNConfig", reflect.TypeOf((*MockQuerier)(nil).DeleteUserVPNConfig), ctx, arg)
-}
-
-// DemoteEventHeadRow mocks base method.
-func (m *MockQuerier) DemoteEventHeadRow(ctx context.Context, arg postgres.DemoteEventHeadRowParams) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DemoteEventHeadRow", ctx, arg)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// DemoteEventHeadRow indicates an expected call of DemoteEventHeadRow.
-func (mr *MockQuerierMockRecorder) DemoteEventHeadRow(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DemoteEventHeadRow", reflect.TypeOf((*MockQuerier)(nil).DemoteEventHeadRow), ctx, arg)
 }
 
 // DetachEventExercise mocks base method.
@@ -8666,10 +8666,10 @@ func (mr *MockQuerierMockRecorder) GetStaffInvitation(ctx, arg any) *gomock.Call
 }
 
 // GetStaffInvitationHead mocks base method.
-func (m *MockQuerier) GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (postgres.GetStaffInvitationHeadRow, error) {
+func (m *MockQuerier) GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetStaffInvitationHead", ctx, id)
-	ret0, _ := ret[0].(postgres.GetStaffInvitationHeadRow)
+	ret0, _ := ret[0].(string)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

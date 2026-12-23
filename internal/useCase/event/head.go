@@ -47,13 +47,13 @@ func (u *EventUseCase) withHeads(ctx context.Context, views []*EventView) error 
 	return nil
 }
 
-// SetEventHeadIn makes the person the one head of the event inside a transaction the caller owns (and under the lock of
-// the event staff): every former head stays as a moderator when keepPrevious, otherwise loses the membership, with the
-// same follow-up as the removal of a moderator. Other people and their rights do not change. It returns the former heads.
-func (u *EventUseCase) SetEventHeadIn(ctx context.Context, txRepo IRepository, eventID, userID uuid.UUID, keepPrevious bool) ([]uuid.UUID, AfterCommit, error) {
+// SetEventHeadIn makes the person the one owner of the event inside a transaction the caller owns (and under the lock
+// of the event staff). A former owner leaves the team: the membership and every role they held themself go, with the
+// same follow-up as the removal of a moderator. Other people and their rights do not change. It returns the former owners.
+func (u *EventUseCase) SetEventHeadIn(ctx context.Context, txRepo IRepository, eventID, userID uuid.UUID) ([]uuid.UUID, AfterCommit, error) {
 	txCtx := context.WithValue(ctx, unitRepoKey{}, txRepo)
 	managers := eventManagerRepo.New(txRepo)
-	// The same lock the approval of a participant takes: a person approved at the same moment is not made the head too.
+	// The same lock the approval of a participant takes: a person approved at the same moment is not made the owner too.
 	if err := managers.LockUser(txCtx, eventID, userID); err != nil {
 		return nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the person").Err()
 	}
@@ -64,43 +64,40 @@ func (u *EventUseCase) SetEventHeadIn(ctx context.Context, txRepo IRepository, e
 	}
 	rows, err := txRepo.ListEventHeadRows(txCtx, eventID)
 	if err != nil {
-		return nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the head of the event").Err()
+		return nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the owner of the event").Err()
 	}
-	var previous, removed []uuid.UUID
-	for _, former := range rows {
-		if former == userID {
+	var former []uuid.UUID
+	for _, id := range rows {
+		if id == userID {
 			continue
 		}
-		if keepPrevious {
-			err = txRepo.DemoteEventHeadRow(txCtx, postgres.DemoteEventHeadRowParams{EventID: eventID, UserID: former})
-		} else {
-			err = txRepo.DeleteEventHeadRow(txCtx, postgres.DeleteEventHeadRowParams{EventID: eventID, UserID: former})
-			removed = append(removed, former)
+		if err = txRepo.DeleteEventHeadRow(txCtx, postgres.DeleteEventHeadRowParams{EventID: eventID, UserID: id}); err != nil {
+			return nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to remove the former owner").Err()
 		}
-		if err != nil {
-			return nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to take the role of the former head").Err()
+		if err = txRepo.DeleteUserEventGrants(txCtx, postgres.DeleteUserEventGrantsParams{EventID: eventID, UserID: id}); err != nil {
+			return nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to remove the roles of the former owner").Err()
 		}
-		previous = append(previous, former)
+		former = append(former, id)
 	}
 	if err = txRepo.SetEventHeadRow(txCtx, postgres.SetEventHeadRowParams{EventID: eventID, UserID: userID}); err != nil {
-		return nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to set the head of the event").Err()
+		return nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to set the owner of the event").Err()
 	}
 	scoped := u.withTx(txRepo)
 	if err = scoped.enqueueModeratorsChange(txCtx, eventID, userID, false); err != nil {
 		return nil, nil, err
 	}
-	for _, former := range removed {
-		if err = scoped.enqueueModeratorsChange(txCtx, eventID, former, true); err != nil {
+	for _, id := range former {
+		if err = scoped.enqueueModeratorsChange(txCtx, eventID, id, true); err != nil {
 			return nil, nil, err
 		}
 	}
 	after := func(ctx context.Context) error {
-		for _, former := range removed {
-			if dropErr := u.dropPendingAfterCommit(eventID, former)(ctx); dropErr != nil {
+		for _, id := range former {
+			if dropErr := u.dropPendingAfterCommit(eventID, id)(ctx); dropErr != nil {
 				return dropErr
 			}
 		}
 		return nil
 	}
-	return previous, after, nil
+	return former, after, nil
 }

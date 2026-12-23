@@ -52,7 +52,6 @@ func TestTagListener_CreateUpdateDeleteInvalidate(t *testing.T) {
 				ArchiveAt: arg.ArchiveAt, CreatedAt: arg.CreatedAt, UpdatedAt: arg.UpdatedAt}, nil
 		})
 	q.EXPECT().CreateEventConfig(gomock.Any(), gomock.Any()).Return(postgres.EventConfig{}, nil)
-	q.EXPECT().CreateEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, nil)
 
 	created, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
 		Tag: "myevent", Name: "My Event", AvailableFrom: from, ArchiveAt: to, CreatedBy: adminID,

@@ -30,8 +30,6 @@ const MaxHeadReasonLength = 500
 // HeadInput names the new head of an event.
 type HeadInput struct {
 	Email string
-	// KeepPrevious leaves the former head a moderator; otherwise they lose the access they had as the head.
-	KeepPrevious bool
 	// Reason is required when somebody else than the head changes it.
 	Reason string
 }
@@ -138,7 +136,7 @@ func (u *Staff) SetHead(ctx context.Context, eventID uuid.UUID, in HeadInput) (H
 		send(ctx)
 		return HeadResult{Email: addr, Pending: true}, nil
 	}
-	after, err := u.assignHead(txCtx, repo, e, s.UserID, target, in.KeepPrevious, in.Reason)
+	after, err := u.assignHead(txCtx, repo, e, s.UserID, target, in.Reason)
 	if err != nil {
 		return HeadResult{}, err
 	}
@@ -174,7 +172,7 @@ func (u *Staff) InviteHeadIn(ctx context.Context, repo Repository, eventID, acto
 	if err != nil {
 		return nil, platformErr(err, "Failed to write the invitation")
 	}
-	if err = repo.SetStaffInvitationHead(ctx, postgres.SetStaffInvitationHeadParams{KeepPrevious: in.KeepPrevious, Reason: in.Reason, ID: id}); err != nil {
+	if err = repo.SetStaffInvitationHead(ctx, postgres.SetStaffInvitationHeadParams{Reason: in.Reason, ID: id}); err != nil {
 		return nil, platformErr(err, "Failed to write the invitation")
 	}
 	// The attempt is stamped before the letter, like that of every invitation.
@@ -182,7 +180,7 @@ func (u *Staff) InviteHeadIn(ctx context.Context, repo Repository, eventID, acto
 		return nil, platformErr(err, "Failed to record the attempt")
 	}
 	if err = u.headJournal(ctx, repo, eventID, actor, eventJournalModel.ActionStaffHeadInvited, id, nil,
-		eventJournalModel.Facts{"kept_moderator": in.KeepPrevious}, in.Reason); err != nil {
+		nil, in.Reason); err != nil {
 		return nil, err
 	}
 	if err = u.accessLog(ctx, repo, actor, eventID, "invite", "invitation", id, string(role), in.Reason); err != nil {
@@ -198,11 +196,11 @@ func (u *Staff) headJournal(ctx context.Context, repo Repository, eventID, actor
 
 // assignHead makes an account the head inside the open transaction: the membership, the journal of the event and of the
 // access, and the notices to the new head and to the former ones. The function it returns runs after the commit.
-func (u *Staff) assignHead(ctx context.Context, repo Repository, e postgres.GetStaffEventRow, actor, target uuid.UUID, keepPrevious bool, reason string) (func(context.Context) error, error) {
+func (u *Staff) assignHead(ctx context.Context, repo Repository, e postgres.GetStaffEventRow, actor, target uuid.UUID, reason string) (func(context.Context) error, error) {
 	if u.old == nil {
 		return nil, model.ErrPlatform.WithMessage("The old staff model is not configured").Err()
 	}
-	previous, after, err := u.old.SetHead(ctx, repo, e.ID, target, keepPrevious)
+	previous, after, err := u.old.SetHead(ctx, repo, e.ID, target)
 	if err != nil {
 		return nil, err
 	}
@@ -217,7 +215,7 @@ func (u *Staff) assignHead(ctx context.Context, repo Repository, e postgres.GetS
 	if len(previous) > 0 {
 		before = eventJournalModel.Facts{"head": previous[0].String()}
 	}
-	facts := eventJournalModel.Facts{"kept_moderator": keepPrevious && len(previous) > 0, "self_appointed": selfAppointed}
+	facts := eventJournalModel.Facts{"self_appointed": selfAppointed}
 	if err = u.headJournal(ctx, repo, e.ID, actor, eventJournalModel.ActionStaffHeadChanged, target, before, facts, reason); err != nil {
 		return nil, err
 	}
@@ -273,7 +271,7 @@ func (u *Staff) AppointAtCreationIn(ctx context.Context, repo Repository, eventI
 		if eventErr != nil {
 			return nil, eventErr
 		}
-		return u.assignHead(ctx, repo, row, actor, acc.ID, false, "")
+		return u.assignHead(ctx, repo, row, actor, acc.ID, "")
 	}
 	send, err := u.InviteHeadIn(ctx, repo, eventID, actor, addr, HeadInput{Email: addr})
 	if err != nil {
@@ -304,7 +302,7 @@ func (u *Staff) claimHead(ctx context.Context, repo Repository, e postgres.GetSt
 	if !active {
 		return nil, u.refuse(ctx, repo, inv, "author")
 	}
-	how, err := repo.GetStaffInvitationHead(ctx, inv.ID)
+	reason, err := repo.GetStaffInvitationHead(ctx, inv.ID)
 	if err != nil {
 		return nil, platformErr(err, "Failed to read the invitation")
 	}
@@ -314,7 +312,7 @@ func (u *Staff) claimHead(ctx context.Context, repo Repository, e postgres.GetSt
 		return nil, err
 	}
 	if current != userID {
-		if after, err = u.assignHead(ctx, repo, e, author.UserID, userID, how.KeepPrevious, how.Reason); err != nil {
+		if after, err = u.assignHead(ctx, repo, e, author.UserID, userID, reason); err != nil {
 			return nil, err
 		}
 	}

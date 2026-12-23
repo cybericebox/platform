@@ -99,7 +99,7 @@ type Repository interface {
 	GetEventHeadID(ctx context.Context, eventID uuid.UUID) (uuid.UUID, error)
 	CloseHeadInvitations(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	SetStaffInvitationHead(ctx context.Context, arg postgres.SetStaffInvitationHeadParams) error
-	GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (postgres.GetStaffInvitationHeadRow, error)
+	GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (string, error)
 	// The event journal and the signal outbox are written in the transaction of the change.
 	CreateEventJournalEntry(context.Context, postgres.CreateEventJournalEntryParams) error
 	ListEventJournal(context.Context, postgres.ListEventJournalParams) ([]postgres.ListEventJournalRow, error)
@@ -117,8 +117,8 @@ type OldRoles interface {
 	// it): the checks of the staff page and the write are one transaction. The follow-up it returns reaches outside the database and
 	// runs after the caller's commit.
 	SetModerator(ctx context.Context, repo Repository, eventID, userID uuid.UUID, observer bool) (after func(context.Context) error, err error)
-	// SetHead makes the person the one head of the event, in the transaction of the caller, and returns the former heads.
-	SetHead(ctx context.Context, repo Repository, eventID, userID uuid.UUID, keepPrevious bool) (previous []uuid.UUID, after func(context.Context) error, err error)
+	// SetHead makes the person the one owner of the event, in the transaction of the caller, and returns the former owners.
+	SetHead(ctx context.Context, repo Repository, eventID, userID uuid.UUID) (previous []uuid.UUID, after func(context.Context) error, err error)
 	// RemoveManager removes the moderator or the observer, in the transaction of the caller.
 	RemoveManager(ctx context.Context, repo Repository, eventID, userID uuid.UUID) (after func(context.Context) error, err error)
 }

@@ -59,21 +59,22 @@ func (q *Queries) DeleteEventHeadRow(ctx context.Context, arg DeleteEventHeadRow
 	return err
 }
 
-const demoteEventHeadRow = `-- name: DemoteEventHeadRow :exec
-UPDATE event_managers
-SET role = 1
+const deleteUserEventGrants = `-- name: DeleteUserEventGrants :exec
+DELETE
+FROM event_access_grants
 WHERE event_id = $1
-  AND user_id = $2
-  AND role = 0
+  AND subject_type = 'user'
+  AND subject_id = $2
 `
 
-type DemoteEventHeadRowParams struct {
+type DeleteUserEventGrantsParams struct {
 	EventID uuid.UUID `json:"event_id"`
 	UserID  uuid.UUID `json:"user_id"`
 }
 
-func (q *Queries) DemoteEventHeadRow(ctx context.Context, arg DemoteEventHeadRowParams) error {
-	_, err := q.db.Exec(ctx, demoteEventHeadRow, arg.EventID, arg.UserID)
+// Every role a person holds at the event themself; roles through a group are changed in the group.
+func (q *Queries) DeleteUserEventGrants(ctx context.Context, arg DeleteUserEventGrantsParams) error {
+	_, err := q.db.Exec(ctx, deleteUserEventGrants, arg.EventID, arg.UserID)
 	return err
 }
 
@@ -92,21 +93,16 @@ func (q *Queries) GetEventHeadID(ctx context.Context, eventID uuid.UUID) (uuid.U
 }
 
 const getStaffInvitationHead = `-- name: GetStaffInvitationHead :one
-SELECT keep_previous, reason
+SELECT reason
 FROM event_staff_invitations
 WHERE id = $1
 `
 
-type GetStaffInvitationHeadRow struct {
-	KeepPrevious bool   `json:"keep_previous"`
-	Reason       string `json:"reason"`
-}
-
-func (q *Queries) GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (GetStaffInvitationHeadRow, error) {
+func (q *Queries) GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (string, error) {
 	row := q.db.QueryRow(ctx, getStaffInvitationHead, id)
-	var i GetStaffInvitationHeadRow
-	err := row.Scan(&i.KeepPrevious, &i.Reason)
-	return i, err
+	var reason string
+	err := row.Scan(&reason)
+	return reason, err
 }
 
 const listActiveEventsHeadedBy = `-- name: ListActiveEventsHeadedBy :many
@@ -158,7 +154,7 @@ ORDER BY EXISTS (SELECT 1
                    AND g.role_key = 'event_owner'), m.created_at, m.user_id
 `
 
-// Every role 0 row of the event, the holder of the grant last: demoting in this order promotes nobody in passing.
+// Every role 0 row of the event, the holder of the grant last: removing in this order promotes nobody in passing.
 func (q *Queries) ListEventHeadRows(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listEventHeadRows, eventID)
 	if err != nil {
@@ -254,18 +250,16 @@ func (q *Queries) SetEventHeadRow(ctx context.Context, arg SetEventHeadRowParams
 
 const setStaffInvitationHead = `-- name: SetStaffInvitationHead :exec
 UPDATE event_staff_invitations
-SET keep_previous = $1,
-    reason        = $2
-WHERE id = $3
+SET reason = $1
+WHERE id = $2
 `
 
 type SetStaffInvitationHeadParams struct {
-	KeepPrevious bool      `json:"keep_previous"`
-	Reason       string    `json:"reason"`
-	ID           uuid.UUID `json:"id"`
+	Reason string    `json:"reason"`
+	ID     uuid.UUID `json:"id"`
 }
 
 func (q *Queries) SetStaffInvitationHead(ctx context.Context, arg SetStaffInvitationHeadParams) error {
-	_, err := q.db.Exec(ctx, setStaffInvitationHead, arg.KeepPrevious, arg.Reason, arg.ID)
+	_, err := q.db.Exec(ctx, setStaffInvitationHead, arg.Reason, arg.ID)
 	return err
 }

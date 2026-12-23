@@ -5,5 +5,4 @@ DROP TRIGGER users_keep_event_head ON users;
 DROP FUNCTION access_keep_event_head();
 DROP INDEX event_staff_invitations_one_head_idx;
 ALTER TABLE event_staff_invitations
-    DROP COLUMN keep_previous,
     DROP COLUMN reason;

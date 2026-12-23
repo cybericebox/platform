@@ -132,17 +132,17 @@ func enTemplates() []Template {
 				facts(fact{"Task", "{{Challenge}}"}, fact{"Points", "{{Points}}"})),
 		},
 		{
-			Type: "event.head.assigned", Subject: "You are the head of the event «{{.event_name}}»", Preheader: "You have been appointed head",
+			Type: "event.head.assigned", Subject: "You are the owner of the event «{{.event_name}}»", Preheader: "You have been appointed owner",
 			Body: blocks(logo(),
-				rich(heading("You are the head of an event"),
-					para("You have been appointed head of the event «", variable("event_name"), "»."),
+				rich(heading("You are the owner of an event"),
+					para("You have been appointed owner of the event «", variable("event_name"), "»."),
 					para(variable("note")))),
 		},
 		{
-			Type: "event.head.removed", Subject: "You are no longer the head of the event «{{.event_name}}»", Preheader: "The role of the head was passed on",
+			Type: "event.head.removed", Subject: "You are no longer the owner of the event «{{.event_name}}»", Preheader: "The event was passed to another owner",
 			Body: blocks(logo(),
-				rich(heading("You are no longer the head of an event"),
-					para("You are no longer the head of the event «", variable("event_name"), "»."),
+				rich(heading("You are no longer the owner of an event"),
+					para("You are no longer the owner of the event «", variable("event_name"), "»."),
 					para(variable("note")))),
 		},
 		{

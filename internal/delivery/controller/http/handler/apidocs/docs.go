@@ -3987,9 +3987,45 @@ const docTemplate = `{
                 }
             }
         },
-        "/auth/sign-in/recovery": {
+        "/auth/sign-in/second-step": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "What the second step of the sign-in waiting in this browser may be answered with",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/auth.secondStepStateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/sign-in/second-step/passkey": {
             "post": {
-                "description": "Only for an account with a password and a second factor: the password is always checked, the code stands in for the lost factor. The session may then replace the factor and get new codes; the use is journaled and mailed to the owner.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3999,15 +4035,167 @@ const docTemplate = `{
                 "tags": [
                     "auth"
                 ],
-                "summary": "Sign in with a one-time recovery code when the second factor is lost",
+                "summary": "Finish the sign-in with a passkey",
                 "parameters": [
                     {
-                        "description": "credentials and code",
+                        "description": "ceremony and assertion",
                         "name": "body",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/auth.recoverySignInRequest"
+                            "$ref": "#/definitions/auth.secondStepPasskeyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/sign-in/second-step/passkey/begin": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Start a passkey answer to the second step",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/sign-in/second-step/recovery": {
+            "post": {
+                "description": "The session may then replace the factor and get new codes; the use is journaled and mailed to the owner.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Finish the sign-in with a one-time recovery code when the second factor is lost",
+                "parameters": [
+                    {
+                        "description": "recovery code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/auth.secondStepCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/sign-in/second-step/totp": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Finish the sign-in with a code of the authenticator app",
+                "parameters": [
+                    {
+                        "description": "code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/auth.secondStepCodeRequest"
                         }
                     }
                 ],
@@ -12310,7 +12498,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/head": {
             "put": {
-                "description": "An account that can hold access becomes the head at once; any other address gets an invitation (valid 14 days) and the current head stays until it signs in.",
+                "description": "An account that can hold access becomes the owner at once; any other address gets an invitation (valid 14 days) and the current owner stays until it signs in. The former owner leaves the team.",
                 "consumes": [
                     "application/json"
                 ],
@@ -12320,7 +12508,7 @@ const docTemplate = `{
                 "tags": [
                     "events"
                 ],
-                "summary": "Make the person with an e-mail address the one head of the event",
+                "summary": "Make the person with an e-mail address the one owner of the event",
                 "parameters": [
                     {
                         "type": "string",
@@ -12330,7 +12518,7 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "the new head",
+                        "description": "the new owner",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -35614,27 +35802,6 @@ const docTemplate = `{
                 }
             }
         },
-        "auth.recoverySignInRequest": {
-            "type": "object",
-            "properties": {
-                "Code": {
-                    "type": "string"
-                },
-                "Email": {
-                    "type": "string"
-                },
-                "Password": {
-                    "description": "Password is always required: the code stands in for the second factor only, never for the password.",
-                    "type": "string"
-                },
-                "RecaptchaToken": {
-                    "type": "string"
-                },
-                "Redirect": {
-                    "type": "string"
-                }
-            }
-        },
         "auth.requestEmailChangeRequest": {
             "type": "object",
             "properties": {
@@ -35741,6 +35908,47 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "TOTPEnabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "auth.secondStepCodeRequest": {
+            "type": "object",
+            "required": [
+                "Code"
+            ],
+            "properties": {
+                "Code": {
+                    "type": "string",
+                    "maxLength": 64
+                }
+            }
+        },
+        "auth.secondStepPasskeyRequest": {
+            "type": "object",
+            "required": [
+                "CeremonyID",
+                "Credential"
+            ],
+            "properties": {
+                "CeremonyID": {
+                    "type": "string"
+                },
+                "Credential": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "auth.secondStepStateResponse": {
+            "type": "object",
+            "properties": {
+                "Passkey": {
+                    "type": "boolean"
+                },
+                "TOTP": {
                     "type": "boolean"
                 }
             }
@@ -46433,10 +46641,6 @@ const docTemplate = `{
             "properties": {
                 "Email": {
                     "type": "string"
-                },
-                "KeepPrevious": {
-                    "description": "KeepPrevious leaves the former head a moderator.",
-                    "type": "boolean"
                 },
                 "Reason": {
                     "description": "Reason is required when somebody else than the head changes it.",

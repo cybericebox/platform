@@ -161,7 +161,7 @@ func (s *Seeder) appointHead(ctx context.Context, eventID, userID uuid.UUID) err
 		return err
 	}
 	defer func() { _ = unit.Restore() }()
-	if _, _, err = s.eventUC.SetEventHeadIn(txCtx, repo, eventID, userID, false); err != nil {
+	if _, _, err = s.eventUC.SetEventHeadIn(txCtx, repo, eventID, userID); err != nil {
 		return err
 	}
 	return unit.Save()

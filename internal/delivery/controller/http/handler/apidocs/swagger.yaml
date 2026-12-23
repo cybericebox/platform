@@ -538,21 +538,6 @@ definitions:
           type: string
         type: array
     type: object
-  auth.recoverySignInRequest:
-    properties:
-      Code:
-        type: string
-      Email:
-        type: string
-      Password:
-        description: 'Password is always required: the code stands in for the second
-          factor only, never for the password.'
-        type: string
-      RecaptchaToken:
-        type: string
-      Redirect:
-        type: string
-    type: object
   auth.requestEmailChangeRequest:
     properties:
       CurrentPassword:
@@ -630,6 +615,33 @@ definitions:
       TOTPConfirmedAt:
         type: string
       TOTPEnabled:
+        type: boolean
+    type: object
+  auth.secondStepCodeRequest:
+    properties:
+      Code:
+        maxLength: 64
+        type: string
+    required:
+    - Code
+    type: object
+  auth.secondStepPasskeyRequest:
+    properties:
+      CeremonyID:
+        type: string
+      Credential:
+        items:
+          type: integer
+        type: array
+    required:
+    - CeremonyID
+    - Credential
+    type: object
+  auth.secondStepStateResponse:
+    properties:
+      Passkey:
+        type: boolean
+      TOTP:
         type: boolean
     type: object
   auth.sessionResponse:
@@ -8135,9 +8147,6 @@ definitions:
     properties:
       Email:
         type: string
-      KeepPrevious:
-        description: KeepPrevious leaves the former head a moderator.
-        type: boolean
       Reason:
         description: Reason is required when somebody else than the head changes it.
         type: string
@@ -20467,21 +20476,39 @@ paths:
       summary: Sign in with email and password
       tags:
       - auth
-  /auth/sign-in/recovery:
+  /auth/sign-in/second-step:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/auth.secondStepStateResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: What the second step of the sign-in waiting in this browser may be
+        answered with
+      tags:
+      - auth
+  /auth/sign-in/second-step/passkey:
     post:
       consumes:
       - application/json
-      description: 'Only for an account with a password and a second factor: the password
-        is always checked, the code stands in for the lost factor. The session may
-        then replace the factor and get new codes; the use is journaled and mailed
-        to the owner.'
       parameters:
-      - description: credentials and code
+      - description: ceremony and assertion
         in: body
         name: body
         required: true
         schema:
-          $ref: '#/definitions/auth.recoverySignInRequest'
+          $ref: '#/definitions/auth.secondStepPasskeyRequest'
       produces:
       - application/json
       responses:
@@ -20502,7 +20529,99 @@ paths:
           description: Too Many Requests
           schema:
             $ref: '#/definitions/response.Response'
-      summary: Sign in with a one-time recovery code when the second factor is lost
+      summary: Finish the sign-in with a passkey
+      tags:
+      - auth
+  /auth/sign-in/second-step/passkey/begin:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Start a passkey answer to the second step
+      tags:
+      - auth
+  /auth/sign-in/second-step/recovery:
+    post:
+      consumes:
+      - application/json
+      description: The session may then replace the factor and get new codes; the
+        use is journaled and mailed to the owner.
+      parameters:
+      - description: recovery code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.secondStepCodeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Finish the sign-in with a one-time recovery code when the second factor
+        is lost
+      tags:
+      - auth
+  /auth/sign-in/second-step/totp:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.secondStepCodeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Finish the sign-in with a code of the authenticator app
       tags:
       - auth
   /auth/sign-up:
@@ -25318,16 +25437,16 @@ paths:
     put:
       consumes:
       - application/json
-      description: An account that can hold access becomes the head at once; any other
-        address gets an invitation (valid 14 days) and the current head stays until
-        it signs in.
+      description: An account that can hold access becomes the owner at once; any
+        other address gets an invitation (valid 14 days) and the current owner stays
+        until it signs in. The former owner leaves the team.
       parameters:
       - description: event
         in: path
         name: id
         required: true
         type: string
-      - description: the new head
+      - description: the new owner
         in: body
         name: body
         required: true
@@ -25353,7 +25472,7 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/response.Response'
-      summary: Make the person with an e-mail address the one head of the event
+      summary: Make the person with an e-mail address the one owner of the event
       tags:
       - events
   /events/{id}/manage/hint-unlocks:

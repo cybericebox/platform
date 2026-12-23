@@ -6,7 +6,7 @@ VALUES (sqlc.arg(event_id), sqlc.arg(user_id), 0, now())
 ON CONFLICT (event_id, user_id) DO UPDATE SET role = 0;
 
 -- name: ListEventHeadRows :many
--- Every role 0 row of the event, the holder of the grant last: demoting in this order promotes nobody in passing.
+-- Every role 0 row of the event, the holder of the grant last: removing in this order promotes nobody in passing.
 SELECT m.user_id
 FROM event_managers m
 WHERE m.event_id = sqlc.arg(event_id)
@@ -16,13 +16,6 @@ ORDER BY EXISTS (SELECT 1
                  WHERE g.event_id = m.event_id
                    AND g.subject_id = m.user_id
                    AND g.role_key = 'event_owner'), m.created_at, m.user_id;
-
--- name: DemoteEventHeadRow :exec
-UPDATE event_managers
-SET role = 1
-WHERE event_id = sqlc.arg(event_id)
-  AND user_id = sqlc.arg(user_id)
-  AND role = 0;
 
 -- name: DeleteEventHeadRow :exec
 DELETE
@@ -75,11 +68,18 @@ RETURNING id;
 
 -- name: SetStaffInvitationHead :exec
 UPDATE event_staff_invitations
-SET keep_previous = sqlc.arg(keep_previous),
-    reason        = sqlc.arg(reason)
+SET reason = sqlc.arg(reason)
 WHERE id = sqlc.arg(id);
 
 -- name: GetStaffInvitationHead :one
-SELECT keep_previous, reason
+SELECT reason
 FROM event_staff_invitations
 WHERE id = sqlc.arg(id);
+
+-- name: DeleteUserEventGrants :exec
+-- Every role a person holds at the event themself; roles through a group are changed in the group.
+DELETE
+FROM event_access_grants
+WHERE event_id = sqlc.arg(event_id)
+  AND subject_type = 'user'
+  AND subject_id = sqlc.arg(user_id);

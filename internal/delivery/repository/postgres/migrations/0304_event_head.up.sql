@@ -10,7 +10,6 @@ ON CONFLICT (signal_type, channel) DO NOTHING;
 
 -- What the transfer does when the invited address signs in.
 ALTER TABLE event_staff_invitations
-    ADD COLUMN keep_previous boolean NOT NULL DEFAULT false,
     ADD COLUMN reason        text    NOT NULL DEFAULT '' CHECK (char_length(reason) <= 500);
 
 -- One invitation of a head waits per event: there is one head to become.
