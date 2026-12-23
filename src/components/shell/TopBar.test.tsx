@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { TopBar } from "./TopBar"
 
 const role = vi.hoisted(() => ({ value: "admin_viewer" as string }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ role: role.value, me: { FirstName: "Іра", LastName: "К", Email: "i@k.test", Picture: "" }, can: () => true }) }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
-vi.mock("@/api/client", () => ({ apiPost: vi.fn(), mediaUrl: (value: string) => value }))
+const catalog = vi.hoisted(() => ({ access: { IsAdmin: false, Events: [] as unknown[] } }))
+vi.mock("@/api/client", () => ({ apiGet: vi.fn(async () => catalog.access), apiPost: vi.fn(), mediaUrl: (value: string) => value }))
 vi.mock("@/lib/origins", () => ({ idOrigin: "https://id.test", exercisesOrigin: "https://ex.test" }))
 vi.mock("@/components/user-menus/InboxButton", () => ({ InboxButton: () => <button>inbox</button> }))
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn() }) }))
@@ -16,7 +17,17 @@ describe("top bar", () => {
     document.documentElement.dataset.theme = "light"
   })
 
-  it("keeps Profile first and leaves the catalog link in the left navigation", () => {
+  it("offers the catalog only to a person with access to it, as every site does", async () => {
+    catalog.access = { IsAdmin: true, Events: [] }
+    role.value = "admin"
+    render(<TopBar crumbs={[]} />)
+    await act(async () => {})
+    fireEvent.keyDown(screen.getByRole("button", { name: "accountMenu.label" }), { key: "ArrowDown" })
+    expect(screen.getByRole("menuitem", { name: "accountMenu.exercises" })).toBeInTheDocument()
+    catalog.access = { IsAdmin: false, Events: [] }
+  })
+
+  it("keeps Profile first without access to the catalog", () => {
     role.value = "admin"
     render(<TopBar crumbs={[]} />)
     fireEvent.keyDown(screen.getByRole("button", { name: "accountMenu.label" }), { key: "ArrowDown" })
