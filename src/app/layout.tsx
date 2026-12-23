@@ -140,7 +140,9 @@ export default async function RootLayout({
     const nonce = requestHeaders.get("x-nonce") ?? undefined;
     const serverPath = requestHeaders.get("x-event-pathname") ?? "/";
     // Only hides staff UI in the first HTML; the backend and the preview grant decide access.
-    const previewCookie = parsePreviewCookie((await cookies()).get(PREVIEW_COOKIE)?.value);
+    const jar = await cookies();
+    const previewCookie = parsePreviewCookie(jar.get(PREVIEW_COOKIE)?.value);
+    const signedIn = jar.get("cib_signed_in")?.value === "1";
     const commonPage = commonPageSlug(serverPath);
     let privateEvent: Awaited<ReturnType<typeof getPublicEventInfo>> = null;
     let hasGrant = false;
@@ -203,7 +205,7 @@ export default async function RootLayout({
         <ChunkRecovery />
         <Providers>
             <EventBrandProvider logoURL={brandUnknown ? null : known?.LogoURL ?? ""} faviconURL={known?.FaviconURL} name={known?.Name ?? ""} persist={!event && !!known}>
-            <AppShell previewCookie={previewCookie} event={event} privateEvent={privateEvent ?? undefined} unavailable={unavailable} failure={failure}>
+            <AppShell signedIn={signedIn} previewCookie={previewCookie} event={event} privateEvent={privateEvent ?? undefined} unavailable={unavailable} failure={failure}>
                 {/* One boundary for every page, not one per route (no app/loading.tsx): the crest covers the first load of the
                     site only, and on the way to another page the one on the screen stays until the next is ready. */}
                 <Suspense fallback={<EventLoading full label={t("shell.loadingEvent")} />}>{children}</Suspense>
