@@ -46,7 +46,9 @@ export class ApiError extends Error {
 //   retry (default true) — a GET answered 429/503 is tried again with backoff
 //       (api/retry); the promise stays pending meanwhile. Mutations never repeat.
 //   retry: false — return the first answer (a caller that retries on its own).
-export type ApiOptions = { required?: boolean; retry?: boolean }
+//   freshBody — makes the body of the repeat after a confirmation: a single-use value (a bot-check token) must not
+//       go twice.
+export type ApiOptions = { required?: boolean; retry?: boolean; freshBody?: () => Promise<unknown> }
 
 // STEP_UP_REQUIRED (HTTP 401): the action needs a fresh confirmation (POST /api/auth/step-up), the session is alive. It is
 // never sent to the sign-in page: request() asks for the confirmation (lib/identityConfirm) and repeats the request once;
@@ -158,7 +160,8 @@ async function request<T>(
   const code401 = res.status === 401 && parsed && typeof parsed === "object"
     ? (parsed as { Status?: { Code?: number } }).Status?.Code : undefined
   if (code401 === STEP_UP_REQUIRED && !confirmed && !path.startsWith(STEP_UP_PATH) && await confirmIdentity()) {
-    return request<T>(path, init, opts, true)
+    const again = opts.freshBody ? { ...init, body: JSON.stringify(await opts.freshBody()) } : init
+    return request<T>(path, again, opts, true)
   }
   if (res.status === 401 && (opts.required ?? true) && code401 !== STEP_UP_REQUIRED) {
     writeReturnToCookie()

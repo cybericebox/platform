@@ -6,7 +6,7 @@ import { apiDelete, apiPost, ApiError } from "./client"
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
 const stepUpRequired = () => json(401, { Status: { Code: 53801, Message: "Confirm it is you to continue" } })
-const ok = (data: unknown) => json(200, { Status: { Code: 10000 }, Data: data })
+const ok = (data?: unknown) => json(200, { Status: { Code: 10000 }, Data: data })
 
 describe("an action that needs a confirmation", () => {
   const replace = vi.fn()
@@ -29,6 +29,13 @@ describe("an action that needs a confirmation", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(fetchMock.mock.calls[1]).toEqual(fetchMock.mock.calls[0])
     expect(replace).not.toHaveBeenCalled()
+  })
+
+  it("builds the body of the repeat anew when it holds a single-use value", async () => {
+    ask.mockResolvedValue(true)
+    fetchMock.mockResolvedValueOnce(stepUpRequired()).mockResolvedValueOnce(ok())
+    await apiPost("/api/x", { Token: "first" }, undefined, { freshBody: async () => ({ Token: "second" }) })
+    expect(fetchMock.mock.calls.map(([, init]) => init?.body)).toEqual([JSON.stringify({ Token: "first" }), JSON.stringify({ Token: "second" })])
   })
 
   it("gives the caller the refusal itself after a cancel", async () => {

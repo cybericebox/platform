@@ -6,11 +6,9 @@ import { Copy } from "lucide-react"
 
 import { apiGet, ApiError } from "@/api/client"
 import {
-  REAUTH_REQUIRED,
   TOTP_CODE_USED,
   TOTP_INVALID_CODE,
   TOTP_SECRET_CHANGED,
-  WRONG_PASSWORD,
   beginTotp,
   finishTotpFactor,
   getSecondFactorStatus,
@@ -22,7 +20,6 @@ import {
 } from "@/api/secondFactor"
 import { KeyGroups } from "@/components/KeyGroups"
 import { QrCode } from "@/components/QrCode"
-import { ReauthPasswordField } from "@/components/profile/ReauthPasswordField"
 import { RecoveryCodesDialog } from "@/components/profile/RecoveryCodesDialog"
 import { Button } from "@/components/ui/button"
 import { FormError, fieldErrorMessage } from "@/components/ui/form-error"
@@ -33,7 +30,7 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
 
-import { redirectToSignInAgain, safeReturnTo, type Me } from "@/lib/auth"
+import { safeReturnTo, type Me } from "@/lib/auth"
 import { isPasskeyDismissed, passkeysSupported } from "@/lib/passkey"
 import { cleanTotpCode, TOTP_DIGITS } from "@/lib/stepUp"
 import { useUrlParams } from "@/lib/useUrlParams"
@@ -86,10 +83,7 @@ export function SecondFactorRequiredScreen() {
   const [pending, setPending] = useState<PendingFactor | null>(null)
   const [restartNote, setRestartNote] = useTextState()
   const restart = useCallback((note?: () => string) => { setPending(null); setRestartNote(note ?? null) }, [setRestartNote])
-  const hasPassword = data?.status.HasPassword !== false
 
-  const [password, setPassword] = useState("")
-  const [passwordError, setPasswordError] = useTextState()
 
   // -- authenticator app --------------------------------------------------------------------------------------------
   const [totpBusy, setTotpBusy] = useState(false)
@@ -113,13 +107,6 @@ export function SecondFactorRequiredScreen() {
   const [codes, setCodes] = useState<string[] | null>(null)
   const busy = totpBusy || passkeyBusy || scanBusy
 
-  // A stale sign-in goes to sign-in and back; a wrong password stays beside its field; the rest belongs to the action.
-  const fail = (err: unknown, setForm: (make: () => string) => void) => {
-    if (err instanceof ApiError && err.code === REAUTH_REQUIRED) { redirectToSignInAgain(err.signInUrl, window.location.href); return }
-    const message = fieldErrorMessage(err, [WRONG_PASSWORD])
-    if (message) setPasswordError(message)
-    else setForm(() => localizedError(err))
-  }
   const factorAdded = (result: FactorResult) => {
     setRestartNote(null)
     if (result.Pending) setPending(result.Pending)
@@ -130,15 +117,14 @@ export function SecondFactorRequiredScreen() {
   const startTotp = async () => {
     setTotpBusy(true)
     setTotpError(null)
-    setPasswordError(null)
     try {
-      const next = await beginTotp(hasPassword ? password || undefined : undefined)
+      const next = await beginTotp()
       setCode("")
       setCodeError(null)
       setScanError(null)
       setEnrolment(next)
     } catch (err) {
-      fail(err, setTotpError)
+      setTotpError(() => localizedError(err))
     } finally {
       setTotpBusy(false)
     }
@@ -184,13 +170,12 @@ export function SecondFactorRequiredScreen() {
     if (!trimmed) { setNameError(() => t("validation.required")); return }
     setPasskeyBusy(true)
     setPasskeyError(null)
-    setPasswordError(null)
     setNameError(null)
     try {
-      factorAdded(await registerPasskeyFactor(trimmed, hasPassword ? password || undefined : undefined))
+      factorAdded(await registerPasskeyFactor(trimmed))
     } catch (err) {
       if (isPasskeyDismissed(err)) setPasskeyError(() => t("profile.passkeys.cancelled"))
-      else fail(err, setPasskeyError)
+      else setPasskeyError(() => localizedError(err))
     } finally {
       setPasskeyBusy(false)
     }
@@ -267,16 +252,6 @@ export function SecondFactorRequiredScreen() {
           ) : (
             <div className="flex flex-col gap-4">
               {restartNote && <FormError message={restartNote} />}
-              {hasPassword && (
-                <ReauthPasswordField
-                  id="second-factor-password"
-                  hint={t("secondFactorRequired.passwordHint")}
-                  value={password}
-                  error={passwordError}
-                  disabled={busy}
-                  onChange={(value) => { setPassword(value); setPasswordError(null) }}
-                />
-              )}
               <div className="space-y-2">
                 <Button type="button" className="w-full" busy={totpBusy} busyLabel={t("common.busy.preparingSetup")} disabled={busy} onClick={() => void startTotp()}>
                   {t("secondFactorRequired.totpStart")}

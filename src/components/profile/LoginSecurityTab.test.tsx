@@ -98,12 +98,12 @@ describe("Sign-in and security", () => {
     expect(shown()).toEqual(["password"])
     expect(listHidden()).toBe(true)
     expect(document.activeElement!.id).toBe("security-password-title")
-    await type('input[name="OldPassword"]', "typed")
+    await type('input[name="NewPassword"]', "typed")
     await click(page("password").querySelector('button[aria-label="Назад"]')!)
     expect(shown()).toEqual([])
     expect(document.activeElement).toBe(row("password"))
     await click(row("password")!)
-    expect(host.querySelector<HTMLInputElement>('input[name="OldPassword"]')!.value).toBe("typed")
+    expect(host.querySelector<HTMLInputElement>('input[name="NewPassword"]')!.value).toBe("typed")
   })
 
   it("opens the two-step page after a sign-in with a recovery code", async () => {

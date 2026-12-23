@@ -10,7 +10,8 @@ let current: Promise<boolean> | null = null
 /** The dialog on this page; returns how to take it away. */
 export function registerIdentityConfirm(fn: Ask): () => void {
   ask = fn
-  return () => { if (ask === fn) ask = null }
+  // a question of a dialog that is gone will never be answered: the next one asks afresh
+  return () => { if (ask === fn) { ask = null; current = null } }
 }
 
 /** true: the session was confirmed just now. false: cancelled, or no dialog here. Requests that ask together share one dialog. */

@@ -47,14 +47,10 @@ describe("second-factor calls", () => {
   })
   const path = (c: Call) => new URL(c.url).pathname
 
-  it("begin sends the current password only when there is one", async () => {
-    answers.push(json({ Secret: "S", URI: "otpauth://x" }), json({ Secret: "S", URI: "otpauth://x" }))
-    expect(await beginTotp("pw")).toEqual({ Secret: "S", URI: "otpauth://x" })
-    await beginTotp()
-    expect(calls.map((c) => [c.method, path(c), c.body])).toEqual([
-      ["POST", "/api/auth/totp/begin", { CurrentPassword: "pw" }],
-      ["POST", "/api/auth/totp/begin", {}],
-    ])
+  it("begin sends no password", async () => {
+    answers.push(json({ Secret: "S", URI: "otpauth://x" }))
+    expect(await beginTotp()).toEqual({ Secret: "S", URI: "otpauth://x" })
+    expect(calls.map((c) => [c.method, path(c), c.body])).toEqual([["POST", "/api/auth/totp/begin", {}]])
   })
 
   it("finish and new codes read RecoveryCodes, null as none", async () => {
@@ -90,7 +86,7 @@ describe("second-factor calls", () => {
   })
 
   it.each([
-    ["begin", () => beginTotp("pw")],
+    ["begin", () => beginTotp()],
     ["finish", () => finishTotp("123456")],
     ["remove", () => removeTotp()],
     ["new codes", () => regenerateRecoveryCodes()],

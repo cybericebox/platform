@@ -121,14 +121,15 @@ describe("profile save actions", () => {
   it("compares email to the normalized account address and guards a no-change submit", async () => {
     await render(<EmailCard account={account} />)
     await change("Email", " OLENA@EXAMPLE.TEST ")
-    await change("CurrentPassword", "Password1")
     expect(action("Змінити пошту")?.disabled).toBe(true)
     await submit()
     expect(post).not.toHaveBeenCalled()
     await change("Email", " NEW@EXAMPLE.TEST ")
     expect(action("Змінити пошту")?.disabled).toBe(false)
     await submit()
-    expect(post).toHaveBeenCalledWith("/api/auth/account/email", { Email: "new@example.test", CurrentPassword: "Password1", RecaptchaToken: "none" })
+    expect(host.querySelector('input[type="password"]')).toBeNull()
+    // the repeat after a confirmation builds the body anew: the bot-check token is good once
+    expect(post).toHaveBeenCalledWith("/api/auth/account/email", expect.objectContaining({ Email: "new@example.test" }), undefined, { freshBody: expect.any(Function) })
     expect(action("Змінити пошту")?.disabled).toBe(true)
   })
 
@@ -137,7 +138,6 @@ describe("profile save actions", () => {
     post.mockReturnValueOnce(new Promise<void>((done) => { resolve = done }))
     await render(<EmailCard account={account} />)
     await change("Email", "first@example.test")
-    await change("CurrentPassword", "Password1")
     await submit()
     await change("Email", "second@example.test")
     await act(async () => resolve())
@@ -148,22 +148,19 @@ describe("profile save actions", () => {
   it("keeps password Save visible and enables it for a valid new password operation", async () => {
     await render(<PasswordCard account={account} />)
     expect(action("Зберегти пароль")?.disabled).toBe(true)
-    await change("OldPassword", "OldPassword1")
-    expect(action("Зберегти пароль")?.disabled).toBe(true)
     await change("NewPassword", "NewPassword1")
     expect(action("Зберегти пароль")?.disabled).toBe(true)
     await change("ConfirmPassword", "NewPassword1")
     expect(action("Зберегти пароль")?.disabled).toBe(false)
     await submit()
-    expect(post).toHaveBeenCalledWith("/api/auth/password/change", { OldPassword: "OldPassword1", NewPassword: "NewPassword1" })
+    expect(post).toHaveBeenCalledWith("/api/auth/password/change", { NewPassword: "NewPassword1" })
     expect(action("Зберегти пароль")?.disabled).toBe(true)
   })
 
-  it.each([[20410, "OldPassword"], [20409, "NewPassword"]])("places backend password error %s beside %s", async (code, name) => {
+  it.each([[20409, "NewPassword"]])("places backend password error %s beside %s", async (code, name) => {
     const error = new ApiError(400, null, undefined, undefined, code)
     post.mockRejectedValueOnce(error)
     await render(<PasswordCard account={account} />)
-    await change("OldPassword", "OldPassword1")
     await change("NewPassword", "NewPassword1")
     await change("ConfirmPassword", "NewPassword1")
     await submit()
@@ -181,13 +178,11 @@ describe("profile save actions", () => {
     post.mockRejectedValueOnce(error)
     await render(<EmailCard account={account} />)
     await change("Email", "taken@example.test")
-    await change("CurrentPassword", "Password1")
     await submit()
     const control = input("Email")
     expect(control.getAttribute("aria-invalid")).toBe("true")
     expect(document.getElementById(control.getAttribute("aria-describedby")!)?.textContent).toBe(localizedError(error))
     expect(control.value).toBe("taken@example.test")
-    expect(input("CurrentPassword").getAttribute("aria-invalid")).toBe("false")
   })
 
   it("places an invalid profile photo error alongside its picker", async () => {
