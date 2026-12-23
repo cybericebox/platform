@@ -4,7 +4,7 @@
   "ed.a.document.copied": "Document copied",
   "ed.a.document.copy": "Copy",
   "ed.a.document.copyFailed": "Could not copy",
-  "ed.a.document.description": "What is saved now: cib-exercise/1.0. Read-only. The document never holds secret values.",
+  "ed.a.document.description": "What is saved now. Read-only. The document never holds secret values.",
   "ed.a.document.loadError": "Could not load the document.",
   "ed.a.document.title": "Document",
   "ed.a.document.unsaved": "The module is not saved yet: there is no document.",

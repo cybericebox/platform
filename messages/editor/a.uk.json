@@ -4,7 +4,7 @@
   "ed.a.document.copied": "Документ скопійовано",
   "ed.a.document.copy": "Копіювати",
   "ed.a.document.copyFailed": "Не вдалося скопіювати",
-  "ed.a.document.description": "Те, що збережено зараз: cib-exercise/1.0. Лише для читання. Секретних значень у документі немає.",
+  "ed.a.document.description": "Те, що збережено зараз. Лише для читання. Секретних значень у документі немає.",
   "ed.a.document.loadError": "Не вдалося завантажити документ.",
   "ed.a.document.title": "Документ",
   "ed.a.document.unsaved": "Модуль ще не збережено: документа поки немає.",

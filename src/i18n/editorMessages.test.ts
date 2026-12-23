@@ -49,6 +49,11 @@ describe("editor message files", () => {
     })
   }
 
+  // The document itself shows its version: a sentence naming one goes stale.
+  it("names no document version", () => {
+    for (const text of [aUk["ed.a.document.description"], aEn["ed.a.document.description"]]) expect(text).not.toMatch(/cib-exercise\/\d/)
+  })
+
   it("does not repeat a key across files or shadow the flat catalog", () => {
     const seen = new Set<string>()
     for (const file of FILES) for (const key of Object.keys(file.uk)) {
