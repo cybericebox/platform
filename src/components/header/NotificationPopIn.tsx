@@ -20,10 +20,12 @@ export function popInBodyHTML(body: string, keepBrand: (value: string) => string
   return keepBrand(DOMPurify.sanitize(body, { ALLOWED_TAGS: ["strong", "b", "em", "i", "br"], ALLOWED_ATTR: [] }))
 }
 
-export function NotificationPopIn({ message, onClose, onAction }: {
+export function NotificationPopIn({ message, onClose, onAction, preview = false }: {
   message: PopInMessage
   onClose: () => void
   onAction: (href: string) => void
+  /** An editor preview: the same card, without its delivery timer. */
+  preview?: boolean
 }) {
   const { t, keepBrand } = useHeaderText()
   const action = message.Actions?.find((item) => item.label && safeHref(item.href ?? ""))
@@ -35,14 +37,14 @@ export function NotificationPopIn({ message, onClose, onAction }: {
   useEffect(() => { closeRef.current = onClose }, [onClose])
   useEffect(() => { remainingRef.current = duration }, [duration, message.ID])
   useEffect(() => {
-    if (duration <= 0 || paused) return
+    if (preview || duration <= 0 || paused) return
     const started = Date.now()
     const timer = window.setTimeout(() => closeRef.current(), remainingRef.current)
     return () => {
       window.clearTimeout(timer)
       remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - started))
     }
-  }, [duration, paused, message.ID])
+  }, [duration, paused, preview, message.ID])
 
   return <div role="group" aria-label={t("inbox.new")} className="ib-head ib-head-popin" onTouchStart={() => setPaused(true)} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false) }}>
     <button type="button" onClick={onClose} aria-label={t("inbox.dismiss")} className="ib-head-x ib-head-popin__close"><X size={16} aria-hidden="true" /></button>

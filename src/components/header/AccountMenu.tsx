@@ -33,6 +33,8 @@ export type AccountMenuProps = {
   name: string
   /** The second line under the name: the address, or a site's own note. */
   detail?: string
+  /** A line under the identity on a phone, for what the bar has no room to say (read-only access). */
+  phoneNote?: string
   picture?: string
   initials: ReactNode
   /** Links to the other sites of the platform (accountLinks). */
@@ -118,7 +120,7 @@ function Choice({ icon: Icon, label, current, value, options, onValueChange, ope
   </>
 }
 
-export function AccountMenu({ name, detail, picture, initials, links, extra = [], theme = true, feedback, cookiesHref, onCookies, onSignOut, error, trigger, side = "bottom", align = "end" }: AccountMenuProps) {
+export function AccountMenu({ name, detail, phoneNote, picture, initials, links, extra = [], theme = true, feedback, cookiesHref, onCookies, onSignOut, error, trigger, side = "bottom", align = "end" }: AccountMenuProps) {
   const { t } = useHeaderText()
   const [themeValue, setTheme] = useThemeChoice()
   const language = useLanguageChoice()
@@ -169,6 +171,7 @@ export function AccountMenu({ name, detail, picture, initials, links, extra = []
         <Menu.Label className="ib-head-menu__identity">
           <b data-overflow-tip={name}>{name}</b>
           {detail && <span data-overflow-tip={detail}>{detail}</span>}
+          {phoneNote && <span className="ib-head-menu__note">{phoneNote}</span>}
         </Menu.Label>
         {groups.map((group, index) => <Menu.Group key={index}>
           <Menu.Separator className="ib-head-menu__sep" />

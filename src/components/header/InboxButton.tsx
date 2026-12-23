@@ -27,6 +27,7 @@ import "./header.css"
 
 // A link here with ?inbox opens the window on arrival (the event site's "N more in other events").
 const OPEN_PARAM = "inbox"
+const INBOX_UPDATED_EVENT = "cybericebox:inbox-updated"
 // Loop bound of one catch-up.
 const MAX_SYNC_ROUNDS = 20
 
@@ -226,7 +227,11 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
     syncNowRef.current = () => { pulseNow(eventId) }
     const onStorage = (change: StorageEvent) => { if (change.key === INBOX_READ_KEY) { syncNowRef.current(); if (openRef.current) void refresh() } }
     window.addEventListener("storage", onStorage)
+    // A page that knows it changed the inbox (a test notification sent, a request decided there) says so.
+    const onUpdated = () => { syncNowRef.current() }
+    window.addEventListener(INBOX_UPDATED_EVENT, onUpdated)
     return () => {
+      window.removeEventListener(INBOX_UPDATED_EVENT, onUpdated)
       active = false
       unsubscribe()
       syncNowRef.current = () => {}

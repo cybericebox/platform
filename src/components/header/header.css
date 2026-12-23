@@ -95,6 +95,7 @@
 .ib-head-menu__identity>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ib-head-menu__identity>b{font-size:14px;font-weight:500;line-height:20px}
 .ib-head-menu__identity>span{color:var(--ib-dim);font-size:13px;line-height:18px}
+@media (min-width:768px){.ib-head-menu__identity>.ib-head-menu__note{display:none}}
 .ib-head-menu__sep{height:1px;margin:4px -4px;background:var(--ib-line)}
 .ib-head .ib-head-menu__item{position:relative;display:flex;align-items:center;gap:8px;width:100%;height:40px;min-width:0;padding:0 8px;border-radius:4px;color:var(--ib-ink);font-size:14px;font-weight:400;line-height:20px;white-space:nowrap;cursor:pointer;user-select:none;outline:none}
 .ib-head .ib-head-menu__item[data-highlighted]{background:var(--ib-hover)}
