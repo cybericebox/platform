@@ -1,7 +1,8 @@
 // The second factor of the account and the step-up (backend routes N25-N29, access-control design §6.6). The signed-in
 // calls keep the client's default: a dead session (401) goes to sign-in and back, while a 401 STEP_UP_REQUIRED reaches
-// the caller (api/client). Only the recovery sign-in opts out: its 401 is a rejected sign-in, shown on the form.
+// the caller (api/client). Only the second step of a sign-in opts out: there is no session yet, so its 401 is shown on the page.
 import { apiDelete, apiGet, apiPost, SECOND_FACTOR_ENROLMENT_REQUIRED, STEP_UP_REQUIRED, type ApiOptions } from "@/api/client"
+import { hosts } from "@/lib/hosts"
 import { createPasskey, getPasskey, type PasskeyCeremony } from "@/lib/passkey"
 
 export { SECOND_FACTOR_ENROLMENT_REQUIRED, STEP_UP_REQUIRED }
@@ -175,8 +176,33 @@ export async function stepUp(method: ConfirmMethod, input: ConfirmInput = {}): P
   await apiPost("/api/auth/step-up", body)
 }
 
-/** Recovery-code sign-in: the password is always checked, the code stands in for the lost factor. */
-export async function signInWithRecoveryCode(body: { Email: string; Password: string; Code: string; RecaptchaToken: string; Redirect?: string }): Promise<string> {
-  const { RedirectURL } = await apiPost<{ RedirectURL: string }>("/api/auth/sign-in/recovery", body, undefined, { required: false })
+/** What a first step of a sign-in (password, Google link, setup) answers: where to go, or that the second step is due. */
+export type FirstStepResult = { RedirectURL?: string; SecondStep?: boolean }
+
+/** The second step page on the ID site; return_to only feeds its "start over" link, the server keeps the real target. */
+export function secondStepUrl(returnTo?: string): string {
+  return `https://${hosts().id}/sign-in/second-step/${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`
+}
+
+/** What the sign-in waiting in this browser may be finished with, besides a recovery code. */
+export type SecondStepMethods = { TOTP: boolean; Passkey: boolean }
+
+const SECOND_STEP = "/api/auth/sign-in/second-step"
+// required:false — a 401 means "sign in again" or a wrong code and is shown here, not "go to sign-in".
+const inline = { required: false } as const
+
+export function getSecondStep(): Promise<SecondStepMethods> {
+  return apiGet<SecondStepMethods>(SECOND_STEP, undefined, inline)
+}
+
+export async function secondStepWithCode(kind: "totp" | "recovery", Code: string): Promise<string> {
+  const { RedirectURL } = await apiPost<{ RedirectURL: string }>(`${SECOND_STEP}/${kind}`, { Code }, undefined, inline)
+  return RedirectURL
+}
+
+export async function secondStepWithPasskey(): Promise<string> {
+  const ceremony = await apiPost<PasskeyCeremony>(`${SECOND_STEP}/passkey/begin`, {}, undefined, inline)
+  const Credential = await getPasskey(ceremony.Options)
+  const { RedirectURL } = await apiPost<{ RedirectURL: string }>(`${SECOND_STEP}/passkey`, { CeremonyID: ceremony.CeremonyID, Credential }, undefined, inline)
   return RedirectURL
 }

@@ -18,7 +18,7 @@ password and manage their profile here. The other platform sites send visitors h
 |---|---|
 | `/` | Redirects a signed-in visitor to the profile and everyone else to sign-in |
 | `/sign-in` | Sign in with email and password, a passkey or Google |
-| `/sign-in/recovery` | Sign in with the password and a one-time recovery code when the second factor is lost |
+| `/sign-in/second-step` | The second step of a sign-in with two-step verification: authenticator code, passkey or a one-time recovery code |
 | `/sign-up` | Create an account (email or Google) |
 | `/confirm-email` | Confirm an email address from the link in the message |
 | `/confirm-second-factor` | Confirm the first second factor of a super administrator from the link in the message |
