@@ -7,6 +7,7 @@ import { Check, Copy } from "lucide-react"
 import { CREST_SRC } from "@/components/brand/Logo"
 import { FeedbackLink } from "@/components/FeedbackLink"
 import { Button } from "@/components/ui/button"
+import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { t } from "@/i18n/t"
 import { feedbackHref } from "@/lib/feedback"
 
@@ -63,11 +64,11 @@ function reportHref(failure: ApiFailure | null, error: unknown): string {
 function CopyRef({ value }: { value: string }) {
   const [copied, setCopied] = useState(false)
   return <>
-    <button type="button" className="inline-flex size-6 items-center justify-center rounded-md text-[var(--ib-faint)] hover:text-[var(--ib-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ib-action)]"
-      aria-label={t("error.page.copy")} title={t("error.page.copy")}
+    <HoverTooltip text={t("error.page.copy")}><button type="button" className="inline-flex size-6 items-center justify-center rounded-md text-[var(--ib-faint)] hover:text-[var(--ib-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ib-action)]"
+      aria-label={t("error.page.copy")}
       onClick={() => { void navigator.clipboard?.writeText(value).then(() => setCopied(true), () => undefined) }}>
       {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-    </button>
+    </button></HoverTooltip>
     <span role="status" aria-live="polite" className="sr-only">{copied ? t("error.page.copied") : ""}</span>
   </>
 }

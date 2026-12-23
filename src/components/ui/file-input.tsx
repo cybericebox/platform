@@ -48,7 +48,7 @@ export function FileInput({ file, onFile, className, disabled, chooseLabel, butt
       >
         {chooseLabel ?? t("admin.exImport.chooseFile")}
       </label>
-      {!buttonOnly && <span className={cn("min-w-0 flex-1 truncate text-sm", file ? "text-foreground" : "text-muted-foreground")} title={file?.name}>
+      {!buttonOnly && <span className={cn("min-w-0 flex-1 truncate text-sm", file ? "text-foreground" : "text-muted-foreground")} data-overflow-tip={file?.name}>
         {file ? file.name : hint ?? t("admin.exImport.noFile")}
       </span>}
     </div>

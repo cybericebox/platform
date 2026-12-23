@@ -98,8 +98,8 @@ export function TopBar({ onMenuClick, menuButtonRef }: { onMenuClick?: () => voi
             }}
           >
             <DropdownMenuLabel className="account-menu__identity">
-              <span className="truncate font-medium" title={fullName}>{fullName}</span>
-              <span className="truncate text-xs font-normal text-muted-foreground" title={me?.Email}>{me?.Email}</span>
+              <span className="truncate font-medium" data-overflow-tip={fullName}>{fullName}</span>
+              <span className="truncate text-xs font-normal text-muted-foreground" data-overflow-tip={me?.Email}>{me?.Email}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             {entries.filter((entry) => entry.kind === "link").map((entry) => {
