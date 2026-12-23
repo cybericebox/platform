@@ -24,7 +24,7 @@ describe("notification card", () => {
   })
 
   it("a resolved row is not faded by opacity", () => {
-    expect(src("./header.css")).not.toMatch(/is-resolved[^}]*opacity/)
+    expect(src("./user-menus.css")).not.toMatch(/is-resolved[^}]*opacity/)
   })
 })
 
@@ -37,7 +37,7 @@ describe("pop-in", () => {
   })
 
   it("row actions stay above the stretched card link", () => {
-    expect(src("./header.css")).toContain(".ib-head .ib-head-card__actions>button{position:relative;z-index:1}")
+    expect(src("./user-menus.css")).toContain(".ib-head .ib-head-card__actions>button{position:relative;z-index:1}")
   })
 })
 

@@ -28,7 +28,7 @@ import { ProfileTab } from "@/components/profile/ProfileTab"
 import { LoginSecurityTab } from "@/components/profile/LoginSecurityTab"
 import { sectionOf, type Section } from "@/components/profile/SecurityPage"
 import { PrivacyTab } from "@/components/profile/PrivacyTab"
-import { InboxButton } from "@/components/header/InboxButton"
+import { InboxButton } from "@/components/user-menus/InboxButton"
 import { AccountMenu } from "@/components/profile/AccountMenu"
 import { useMediaQuery } from "@/lib/useMediaQuery"
 import { focusTab, nextTabIndex } from "@/lib/tablist"
@@ -265,7 +265,7 @@ function ProfileShell() {
     <header data-topbar className="sticky top-0 z-[var(--z-topbar)] shrink-0 border-b border-line bg-surface">
       <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between gap-3 px-4 sm:px-6 md:h-15">
         <Wordmark size="bar" />
-        <div className="ib-head-tools">
+        <div className="flex items-center gap-3">
           <InboxButton />
           <AccountMenu account={account} />
         </div>

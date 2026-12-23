@@ -4,8 +4,8 @@ import { useEffect, useState } from "react"
 import { apiGet, mediaUrl } from "@/api/client"
 import { COOKIE_POLICY_HREF } from "@/components/CookieSettingsLink"
 import { FeedbackLink } from "@/components/FeedbackLink"
-import { AccountMenu as HeaderAccountMenu } from "@/components/header/AccountMenu"
-import { accountLinks, catalogAllowed } from "@/components/header/accountLinks"
+import { AccountMenu as HeaderAccountMenu } from "@/components/user-menus/AccountMenu"
+import { accountLinks, catalogAllowed } from "@/components/user-menus/accountLinks"
 import type { Account } from "@/components/profile/types"
 import { toast } from "@/components/ui/toast"
 import { openConsentSettings } from "@/lib/consent"
@@ -15,7 +15,7 @@ import { adminOrigin, exercisesOrigin } from "@/lib/origins"
 import { signOutNow } from "@/lib/signOut"
 import { useT } from "@/i18n/useT"
 
-// What this site shows in the shared account menu (components/header).
+// What this site shows in the shared account menu (components/user-menus).
 export function AccountMenu({ account }: { account: Account }) {
   const t = useT()
   const adminTier = Boolean(account.Role) && account.Role !== "user"

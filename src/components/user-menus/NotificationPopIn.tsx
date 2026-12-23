@@ -2,7 +2,7 @@
 
 /* eslint-disable @eslint-react/dom-no-dangerously-set-innerhtml -- Notification HTML is sanitized with DOMPurify at each insertion point. */
 
-// Part of the shared header core: the same bytes in every frontend (core.sha256.json). Change it in all five.
+// Part of the shared user menus: the same bytes in every frontend (core.sha256.json). Change it in all five.
 
 import { useEffect, useRef, useState } from "react"
 import DOMPurify from "isomorphic-dompurify"
@@ -11,7 +11,7 @@ import { X } from "lucide-react"
 import { popInDuration, safeHref, type InboxMessage } from "./inboxModel"
 import { NotificationMessageCard, notificationAccent } from "./NotificationCard"
 import { useHeaderText } from "./site"
-import "./header.css"
+import "./user-menus.css"
 
 export type PopInMessage = Pick<InboxMessage, "ID" | "Title" | "Body" | "Icon" | "Tone" | "AccentColor" | "AutoDismissMs" | "Actions">
 
