@@ -19,7 +19,7 @@ import { ChevronUp, ChevronDown, Trash2, Save, Upload } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { t } from "@/i18n/t";
 import { tPlural } from "@/i18n/plural";
-import { Button } from "@/components/ui/button";
+import { Button, dangerIconClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { SelectMenu } from "@/components/ui/select-menu";
@@ -372,7 +372,7 @@ export function BlockEditor({
                   type="button"
                   onClick={() => removeBlock(i)}
                   aria-label={t("admin.notif.editor.removeBlock")}
-                  className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                  className={cn("p-1.5 rounded-lg text-muted-foreground transition-colors", dangerIconClass)}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -516,6 +516,7 @@ export function BlockEditor({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      className={dangerIconClass}
                       aria-label={t("admin.notif.editor.removeFactRow")}
                       onClick={() => {
                         const items = (block as FactsBlock).items.filter((_, k) => k !== row);

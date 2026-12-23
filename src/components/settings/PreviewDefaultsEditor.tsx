@@ -7,7 +7,7 @@ import { getPreviewCatalog, getPreviewSettings, previewSelectionIdentity, savePr
 import { useRole } from "@/lib/useRole"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
+import { Button, dangerIconClass } from "@/components/ui/button"
 import { SaveButton } from "@/components/ui/save-button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
@@ -113,7 +113,7 @@ export function PreviewDefaultsEditor() {
       </div>}
       {selected.length === 0 ? <EmptyState compact message={t("admin.previewSettings.empty")} /> : <ul className="min-h-24 divide-y divide-border">{selected.map(item => <li key={item.ExerciseVersionID} className="flex min-h-12 items-center justify-between gap-3 py-2">
         <span className="min-w-0 break-words">{item.Name || item.ExerciseVersionID}</span>
-        {canWrite && <Button type="button" size="icon" variant="ghost" aria-label={t("admin.previewSettings.remove", { name: item.Name || item.ExerciseVersionID })} onClick={() => updateSelection(selected.filter(x => x.ExerciseVersionID !== item.ExerciseVersionID))}><X className="h-4 w-4" aria-hidden="true" /></Button>}
+        {canWrite && <Button type="button" size="icon" variant="ghost" className={dangerIconClass} aria-label={t("admin.previewSettings.remove", { name: item.Name || item.ExerciseVersionID })} onClick={() => updateSelection(selected.filter(x => x.ExerciseVersionID !== item.ExerciseVersionID))}><X className="h-4 w-4" aria-hidden="true" /></Button>}
       </li>)}</ul>}
     </CardContent></Card>
     {saveError && <p role="alert" className="text-sm text-destructive">{t("admin.previewSettings.saveFailed")}</p>}

@@ -12,7 +12,7 @@ import { localizedError } from "@/i18n/apiError"
 import { formatListDateTime } from "@/lib/locale"
 import { t } from "@/i18n/t"
 import { Alert } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { Button, dangerIconClass } from "@/components/ui/button"
 import { SaveButton } from "@/components/ui/save-button"
 import { sameTemplateValue } from "@/lib/templateEditorState"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -362,7 +362,7 @@ function ProviderRow({ provider, position, first, last, canWrite, testing, resul
               <Button type="button" variant="outline" size="sm" busy={testing} busyLabel={t("busy.sending")} aria-label={t("admin.mail.providers.testVia", { name: provider.Name })} onClick={onTest}>{t("admin.mail.providers.test")}</Button>
               <div className="flex items-center justify-end gap-1">
                 <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.mail.providers.edit", { name: provider.Name })} onClick={onEdit}><Pencil className="h-4 w-4" /></Button>
-                <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.mail.providers.delete", { name: provider.Name })} onClick={onDelete}><Trash2 className="h-4 w-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" className={cn("h-8 w-8", dangerIconClass)} aria-label={t("admin.mail.providers.delete", { name: provider.Name })} onClick={onDelete}><Trash2 className="h-4 w-4" /></Button>
               </div>
             </>
           )}

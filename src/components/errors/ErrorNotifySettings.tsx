@@ -6,7 +6,8 @@ import {
   getErrorSettings, saveErrorSettings, sendErrorTest,
   MAX_NOTIFY_CHATS, MAX_NOTIFY_EMAILS, type ErrorSettings, type ErrorEmailRecipient, type TestResult,
 } from "@/api/errorJournal"
-import { Button } from "@/components/ui/button"
+import { Button, dangerIconClass } from "@/components/ui/button"
+import { cn } from "@/utils/cn"
 import { SaveButton } from "@/components/ui/save-button"
 import { useSavedDraft } from "@/lib/useSavedDraft"
 import { Input } from "@/components/ui/input"
@@ -129,7 +130,7 @@ export function ErrorNotifySettings() {
               {(recipient?.FirstName || recipient?.LastName) && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{email}</p>}
               <p className="text-xs text-muted-foreground">{recipient?.Role ? t("admin.errors.settings.recipientDetails", { role: roleLabel(recipient.Role), state: t(`admin.errors.settings.recipientState.${recipientState(recipient)}`) }) : t(`admin.errors.settings.recipientState.${recipientState(recipient)}`)}</p>
             </div>
-            {writable && <Button type="button" variant="outline" size="icon" className="shrink-0" aria-label={t("admin.errors.settings.removeEmail", { value: email || String(index + 1) })} onClick={() => setRemoveRecipient(email)}><X aria-hidden="true" className="h-4 w-4" /></Button>}
+            {writable && <Button type="button" variant="outline" size="icon" className={cn("shrink-0", dangerIconClass)} aria-label={t("admin.errors.settings.removeEmail", { value: email || String(index + 1) })} onClick={() => setRemoveRecipient(email)}><X aria-hidden="true" className="h-4 w-4" /></Button>}
           </div>
         })}
         {draft.emails.length === 0 && <EmptyState compact message={t("admin.errors.settings.noEmails")} />}
@@ -154,7 +155,7 @@ export function ErrorNotifySettings() {
               <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[14rem_minmax(0,1fr)_auto]">
                 <FieldValidation label={t("admin.errors.settings.chatIDN", { n: index + 1 })} error={chatError ? t(chatError.key, chatError.vars) : ""}><Input value={chat.chatID} disabled={!writable} onChange={(event) => set({ chats: draft.chats.map((value, at) => at === index ? { ...value, chatID: event.target.value } : value) })} aria-label={t("admin.errors.settings.chatIDN", { n: index + 1 })} placeholder={t("admin.errors.settings.chatIDPlaceholder")} className="col-start-1 min-w-0 font-mono" /></FieldValidation>
                 <Input value={chat.label} disabled={!writable} onChange={(event) => set({ chats: draft.chats.map((value, at) => at === index ? { ...value, label: event.target.value } : value) })} aria-label={t("admin.errors.settings.chatLabelN", { n: index + 1 })} placeholder={t("admin.errors.settings.chatLabelPlaceholder")} className="col-start-1 row-start-2 min-w-0 sm:col-start-2 sm:row-start-1" />
-                {writable && <Button type="button" variant="outline" size="icon" className="col-start-2 row-start-1 sm:col-start-3" aria-label={t("admin.errors.settings.removeChat", { value: chat.chatID || String(index + 1) })} onClick={() => set({ chats: draft.chats.filter((_, at) => at !== index) })}><X aria-hidden="true" className="h-4 w-4" /></Button>}
+                {writable && <Button type="button" variant="outline" size="icon" className={cn("col-start-2 row-start-1 sm:col-start-3", dangerIconClass)} aria-label={t("admin.errors.settings.removeChat", { value: chat.chatID || String(index + 1) })} onClick={() => set({ chats: draft.chats.filter((_, at) => at !== index) })}><X aria-hidden="true" className="h-4 w-4" /></Button>}
               </div>
               {state?.Failing && <p className="text-xs text-destructive [overflow-wrap:anywhere]">{t(state.LastError ? "admin.errors.settings.chatFailingDetails" : "admin.errors.settings.chatFailing", { since: formatDateTime(state.FailingSince), reason: state.LastError })}</p>}
             </div>

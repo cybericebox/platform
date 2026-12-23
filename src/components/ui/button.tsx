@@ -36,6 +36,10 @@ const buttonVariants = cva(
   }
 )
 
+// An icon-only control that deletes (a bin) or removes a saved thing from a list (an X) turns red on hover and on
+// keyboard focus, on whatever variant it uses.
+const dangerIconClass = "hover:bg-[var(--ib-danger-bg)] hover:text-[var(--ib-danger)] focus-visible:bg-[var(--ib-danger-bg)] focus-visible:text-[var(--ib-danger)]"
+
 // A button that can be busy must say what it is doing (AGENTS.md «Busy buttons show the operation»): `busyLabel` is
 // required whenever `busy` is passed, in the present tense ("Saving").
 type BusyProps = { busy?: false; busyLabel?: string } | { busy: boolean; busyLabel: string }
@@ -84,4 +88,4 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 )
 Button.displayName = "Button"
 
-export { Button, buttonVariants }
+export { Button, buttonVariants, dangerIconClass }
