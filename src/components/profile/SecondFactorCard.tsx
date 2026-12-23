@@ -34,7 +34,6 @@ import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { redirectToSignIn } from "@/lib/auth"
-import { cn } from "@/utils/cn"
 import { inlineLinkClass } from "@/components/auth/parts"
 import { passkeysSupported } from "@/lib/passkey"
 import { cleanTotpCode, confirmMethods, factorStepUpFresh, TOTP_DIGITS } from "@/lib/stepUp"
@@ -155,11 +154,9 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   const [scanError, setScanError] = useState("")
   const [scanBusy, setScanBusy] = useState(false)
   const codeRef = useRef<HTMLInputElement>(null)
-  // "Cannot scan?": from 640 px up the key opens on request, in the room kept for it; a phone always shows it.
-  const [keyShown, setKeyShown] = useState(false)
   const [shownCodes, setShownCodes] = useState<string[] | null>(null)
   // The secret and the typed code go with the dialog.
-  const closeScan = () => { setKeyShown(false); setEnrolment(null); setScanCode(""); setScanCodeError(null); setScanError("") }
+  const closeScan = () => { setEnrolment(null); setScanCode(""); setScanCodeError(null); setScanError("") }
 
   const finish = async () => {
     if (scanCode.length !== TOTP_DIGITS) { setScanCodeError(t("validation.totpCode")); return }
@@ -378,16 +375,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
               <form className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-6" noValidate onSubmit={(event) => { event.preventDefault(); if (!scanBusy) void finish() }}>
                 <div className="space-y-2 sm:col-start-2 sm:row-start-1">
                   <p className="text-sm font-medium text-ink">{t("totp.stepScan")}</p>
-                  <button
-                    type="button"
-                    aria-expanded={keyShown}
-                    aria-controls="totp-key"
-                    onClick={() => setKeyShown((shown) => !shown)}
-                    className="ib-tap hidden text-sm text-dim underline underline-offset-4 hover:text-ink sm:inline-block"
-                  >
-                    {t("totp.cannotScan")}
-                  </button>
-                  <div id="totp-key" className={cn("space-y-1.5", !keyShown && "sm:invisible")}>
+                  <div id="totp-key" className="space-y-1.5">
                     <p className="text-sm text-dim">{t("totp.manualShort")}</p>
                     <div className="flex items-center gap-2">
                       <KeyGroups secret={enrolment.Secret} />

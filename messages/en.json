@@ -582,7 +582,6 @@
   "secondFactor.byPasskey": "Two-step verification is on through a passkey.",
   "recoveryCodes.hint": "Each code stands in for the second factor once.",
   "totp.stepScan": "1. Scan the code with your authenticator app",
-  "totp.cannotScan": "Cannot scan?",
   "totp.stepCode": "2. Enter the 6-digit code",
   "totp.scanTitle": "Scan the QR code",
   "totp.scanBody": "Scan the code with the authenticator app, then enter the 6-digit code it shows.",

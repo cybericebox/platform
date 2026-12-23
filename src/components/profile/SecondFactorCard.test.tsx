@@ -144,7 +144,7 @@ describe("SecondFactorCard", () => {
     expect(recover).toHaveBeenCalledTimes(1)
   })
 
-  it("the key opens on request and a pasted code is cleaned", async () => {
+  it("shows the key at once and cleans a pasted code", async () => {
     await render(off)
     await click(button("Налаштувати"))
     await type(input("totp-start-password"), "secret-pass")
@@ -153,9 +153,7 @@ describe("SecondFactorCard", () => {
     const key = body().querySelector<HTMLElement>("#totp-key")!
     expect(key.querySelector("code")!.className).toContain("grid-cols-4")
     expect(key.querySelectorAll("code span")).toHaveLength(8)
-    expect(key.className).toContain("sm:invisible")
-    await click(body().querySelector('button[aria-controls="totp-key"]')!)
-    expect(key.className).not.toContain("sm:invisible")
+    expect(key.className).not.toContain("invisible")
 
     const field = input("totp-code")
     expect(field.maxLength).toBe(6)
