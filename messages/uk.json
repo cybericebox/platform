@@ -173,7 +173,7 @@
   "role.admin": "Адміністратор",
   "role.admin_viewer": "Адміністратор (лише перегляд)",
   "role.user": "Користувач",
-  "role.event.owner": "Головний",
+  "role.event.owner": "Власник",
   "role.event.moderator": "Модератор",
   "role.event.observer": "Спостерігач",
   "profile.tab.profile": "Особисте",

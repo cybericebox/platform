@@ -9,9 +9,9 @@ const apiErr = (status: number, code: number | undefined, retryAfter?: number) =
   new ApiError(status, undefined, undefined, undefined, code, retryAfter)
 
 describe("localizedError", () => {
-  it("names the events the account heads when it refuses to delete it", () => {
+  it("names the events the account owns when it refuses to delete it", () => {
     const err = new ApiError(409, { Status: { Code: 74115, Context: { events: "Кубок" } } }, undefined, undefined, 74115)
-    expect(localizedError(err)).toContain("Ви головний у заходах: Кубок.")
+    expect(localizedError(err)).toContain("Ви власник заходів: Кубок.")
   })
 
   it("handles the bodiless 429 of the rate limiter", () => {

@@ -37,7 +37,7 @@ export function waitText(seconds: number): string {
     : t("error.wait.minutes", { n: Math.ceil(seconds / 60) })
 }
 
-// Fills the {name} places of a catalog message from the public context of the error (the events of a head).
+// Fills the {name} places of a catalog message from the public context of the error (the events of an owner).
 function withContext(message: string, err: ApiError): string {
   const context = (err.body as { Status?: { Context?: Record<string, unknown> } } | null | undefined)?.Status?.Context
   return context ? message.replace(/\{([a-z_]+)\}/g, (place, name: string) => typeof context[name] === "string" ? context[name] : place) : message
