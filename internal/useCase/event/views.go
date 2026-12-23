@@ -37,6 +37,16 @@ type EventView struct {
 	StartAt, FinishAt *time.Time
 	// Counts are filled in the offset (page) list only.
 	Counts *EventCountsView
+	// Head is the one head of the event, filled by the admin list and card; nil when it was not asked for.
+	Head *EventHeadView
+}
+
+// EventHeadView is who heads an event. Assigned is false while there is none; InvitedEmail names an invitation of a head
+// that waits. Inactive marks a head whose account would have been removed for inactivity.
+type EventHeadView struct {
+	Email, FirstName, LastName string
+	Assigned, Inactive         bool
+	InvitedEmail               string
 }
 
 // EventCountsView are the counters of one row of the admin events table.

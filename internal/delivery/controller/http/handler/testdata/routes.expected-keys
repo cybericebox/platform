@@ -287,6 +287,7 @@ POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | keys: ev
 POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/return | keys: event.requirements.review @ event(:id) | data: - | A.3 #N62
 POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/waive | keys: event.requirements.review @ event(:id) | data: - | A.3 #N63
 PUT    /api/events/:id/manage/general | keys: event.settings.update @ event(:id) | data: - | A.3 #241
+PUT    /api/events/:id/manage/head | keys: anyOf(event.owner.transfer,events.owner.transfer) @ event(:id) | data: - | not in A.3; override: the owner of an event passes it on, or the platform appoints another (owner decision 2026-12-23)
 GET    /api/events/:id/manage/hint-unlocks | keys: event.attempts.read @ event(:id) | data: - | A.3 #242
 GET    /api/events/:id/manage/hints | keys: event.tasks.read @ event(:id) | data: - | not in A.3; override: the state of the one switch of hints: two counts
 PUT    /api/events/:id/manage/hints | keys: event.tasks.update @ event(:id) | data: - | not in A.3; override: the one switch of hints: the same right as the switch of one task

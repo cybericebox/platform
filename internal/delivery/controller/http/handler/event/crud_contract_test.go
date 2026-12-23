@@ -137,7 +137,7 @@ func TestEventCRUDHTTPContractForAdmin(t *testing.T) {
 	router := testEventCRUDRouter(u, actor)
 	base := "/api/events"
 	item := base + "/" + eventID.String()
-	input := `{"Tag":"autumn","Name":"Internal","AvailableFrom":"2026-10-01T09:00:00Z","ArchiveAt":null}`
+	input := `{"HeadEmail":"head@x.test","Tag":"autumn","Name":"Internal","AvailableFrom":"2026-10-01T09:00:00Z","ArchiveAt":null}`
 
 	created := eventRequest(t, router, http.MethodPost, base, input)
 	if !u.createInput.ArchiveAt.IsZero() || u.createInput.CreatedBy != actor {
@@ -199,14 +199,14 @@ func TestCreateEventPassesInfrastructureChoice(t *testing.T) {
 	actor := uuid.Must(uuid.NewV7())
 	u := &eventCRUDContractUC{view: eventUseCase.EventView{ID: uuid.Must(uuid.NewV7()), Tag: "ctf", Name: "CTF", InfrastructureAllowed: true}}
 	router := testEventCRUDRouter(u, actor)
-	created := eventRequest(t, router, http.MethodPost, "/api/events", `{"Tag":"ctf","Name":"CTF","AvailableFrom":"2026-10-01T00:00:00Z","InfrastructureAllowed":false}`)
+	created := eventRequest(t, router, http.MethodPost, "/api/events", `{"HeadEmail":"head@x.test","Tag":"ctf","Name":"CTF","AvailableFrom":"2026-10-01T00:00:00Z","InfrastructureAllowed":false}`)
 	if u.createInput.InfrastructureAllowed == nil || *u.createInput.InfrastructureAllowed {
 		t.Fatalf("explicit choice lost: %+v", u.createInput)
 	}
 	if !strings.Contains(string(created["Data"]), `"InfrastructureAllowed":true`) {
 		t.Fatalf("response must expose the stored flag: %s", created["Data"])
 	}
-	eventRequest(t, router, http.MethodPost, "/api/events", `{"Tag":"ctf","Name":"CTF","AvailableFrom":"2026-10-01T00:00:00Z"}`)
+	eventRequest(t, router, http.MethodPost, "/api/events", `{"HeadEmail":"head@x.test","Tag":"ctf","Name":"CTF","AvailableFrom":"2026-10-01T00:00:00Z"}`)
 	if u.createInput.InfrastructureAllowed != nil {
 		t.Fatal("an omitted choice must stay nil so the use case applies the default")
 	}

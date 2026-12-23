@@ -162,6 +162,13 @@ WHERE u.deleted_at IS NULL
   AND u.inactivity_warned_at < $1::timestamptz
   AND u.last_seen <= u.inactivity_warned_at
   AND u.role <> 'super_admin'
+  -- The head of an event that is not archived is kept until the role is passed on.
+  AND NOT EXISTS (SELECT 1
+                  FROM event_access_grants g
+                           JOIN events e ON e.id = g.event_id
+                  WHERE g.subject_id = u.id
+                    AND g.role_key = 'event_owner'
+                    AND (e.archive_at IS NULL OR e.archive_at > now()))
 ORDER BY u.inactivity_warned_at, u.id
 LIMIT $2
 `

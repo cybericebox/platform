@@ -146,16 +146,10 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 		),
 		"organizers come along",
 	)
-	require.Equal(
+	require.Zero(
 		t,
-		1,
-		f.count(
-			t,
-			`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 0`,
-			copyID,
-			admin,
-		),
-		"the creator owns the copy",
+		f.count(t, `SELECT count(*) FROM event_managers WHERE event_id = $1 AND role = 0`, copyID),
+		"neither the creator nor the head of the source heads the copy: the head is named",
 	)
 
 	sets := f.count(
