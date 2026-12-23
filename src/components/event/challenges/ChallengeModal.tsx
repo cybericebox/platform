@@ -1,7 +1,7 @@
 "use client";
 
 import {useNativeDialogLayer} from "@/components/ui/useNativeDialogLayer";
-import {useEffect, useId, useMemo, useRef, useState, type FormEvent, useLayoutEffect} from "react";
+import {useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode, useLayoutEffect} from "react";
 import {ChallengeSolvesTab} from "./ChallengeSolvesTab";
 import {MachineList, TaskSolves} from "./TaskParts";
 import {labAccessScope} from "./labAccessScope";
@@ -10,7 +10,7 @@ import {ChallengeLabStatus} from "./ChallengeLabStatus";
 import {AttachmentDownload} from "./AttachmentDownload";
 import {useLabLink, labLinkErrorMessage} from "./useLabLink";
 import {challengeContentReadiness} from "./challengeContentReadiness";
-import {descriptionValues, hasCurrentRuntime} from "./descriptionValues";
+import {descriptionValues, hasCurrentRuntime, type DescriptionValues} from "./descriptionValues";
 import {skipToken, useQuery, useQueryClient} from "@tanstack/react-query";
 import type {LabLifecycle} from "@/api/labLifecycle";
 import {labLifecycleKey, newestLab, questionLabPinKey, rememberLab, rememberRuntimeQuestionLab} from "./labLifecycleCache";
@@ -47,7 +47,7 @@ import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 
 import {getPreviewLab, previewBoardKey, previewFileUrl, runningTestLabs, startPreviewRun, stopOwnTestLab, submitPreviewFlag, unlockPreviewHint} from "@/api/participantPreview";
-import type {OwnBoard} from "@/api/participantChallenges";
+import type {OwnBoard, SnapshotPlaceholder} from "@/api/participantChallenges";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventBanner} from "@/components/event/EventBanner";
@@ -237,13 +237,15 @@ export function HintsBlock({challenge, eventID, moderators, chargeMode, onUnlock
 }
 
 // React port of ds-v2 IB.ChallengeModal on a native <dialog>.
-export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode, finished, showDifficulty, showHints, hintChargeMode = "reward", onClose, onAccepted, onRejected, onHintUnlocked, onOpeningChange, inline = false, labOnly = false, onIntro, blocking = []}: {
+export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode, finished, showDifficulty, showHints, hintChargeMode = "reward", onClose, onAccepted, onRejected, onHintUnlocked, onOpeningChange, inline = false, labOnly = false, lead, onIntro, blocking = []}: {
     // Pages and forms that hold back answers (challenge.submit) or machines (lab.access): their line stands in place.
     blocking?: BoardBlocking[];
     // The task page: the question shows in the page itself (no dialog, no close button, no points or tabs of its own).
     inline?: boolean;
     // The intro of a module (with inline): only the stand of the task, its state, controls and machines.
     labOnly?: boolean;
+    // What the module tells above its stand, filled from the same lab (labOnly).
+    lead?: {placeholders: SnapshotPlaceholder[]; render: (filled: DescriptionValues & {openVariables: Record<string, (destinationURL?: string) => void>}) => ReactNode};
     // A way to the intro of the task's module (the dialog over the tiles).
     onIntro?: () => void;
     challenge: OwnChallenge | null;
@@ -567,10 +569,11 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
             if (currentSession()) setRetryingRuntime(false);
         }
     };
-    const openVariables = Object.fromEntries((challenge?.Snapshot.placeholders ?? []).filter(item => item.kind === "external.link").map(item => {
+    const openersOf = (placeholders: SnapshotPlaceholder[]) => Object.fromEntries(placeholders.filter(item => item.kind === "external.link").map(item => {
         const access = runtime?.Access.find(access => access.Device === item.device_name);
         return [item.key, (destinationURL?: string) => {if (access) labLink.open(access.Device, access.Port, destinationURL);}];
     }));
+    const openVariables = openersOf(challenge?.Snapshot.placeholders ?? []);
     const files = challenge ? challengeFiles(challenge) : [];
     const solved = !!challenge?.SolvedAt;
     // A closed part refuses answers and hints; its tasks stay visible.
@@ -740,7 +743,10 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
             </>}
         </>}
     </>;
-    if (labOnly) return <div className="ib-cmodal event-task__pane event-intro__lab">{content}</div>;
+    if (labOnly) return <>
+        {lead?.render({...descriptionValues(lead.placeholders, isPreview && !runtime?.Ready ? undefined : runtime, effectiveLifecycle ?? null), openVariables: openersOf(lead.placeholders)})}
+        <div className="ib-cmodal event-task__pane event-intro__lab">{content}</div>
+    </>;
     if (inline) return <section className="ib-cmodal event-task__pane" aria-labelledby={`${id}-t`}>{opening === "preparing" ? <EventLoading label={t("challenges.lab.starting")} /> : content}</section>;
     return <dialog key={opening === "preparing" ? "preparing" : "shown"} ref={ref} className="ib-cmodal" role="dialog" aria-modal="true" aria-labelledby={`${id}-t`}
         onClose={event => {
