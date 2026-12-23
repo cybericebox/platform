@@ -48,4 +48,6 @@ const (
 	FairPlayObjectCode
 	// EventStaffObjectCode is the errors of the staff page of an event (detail codes from 1, never above 99).
 	EventStaffObjectCode
+	// AccessRoleObjectCode is the errors of the roles and grants of the access model (detail codes from 1, never above 99).
+	AccessRoleObjectCode
 )

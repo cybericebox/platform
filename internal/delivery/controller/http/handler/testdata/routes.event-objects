@@ -64,6 +64,7 @@ POST   /api/events/:id/manage/forms/:formID/deliveries | event(:id) | :formID
 POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | event(:id) | :formID,:userID
 POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/return | event(:id) | :formID,:userID
 POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/waive | event(:id) | :formID,:userID
+DELETE /api/events/:id/manage/grants/:grantID | event(:id) | :grantID
 POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/rescue | event(:id) | :teamID,:challengeID,:device
 POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/reset | event(:id) | :teamID,:challengeID,:device
 GET    /api/events/:id/manage/labs/:teamID/detail | event(:id) | :teamID
@@ -131,6 +132,8 @@ PUT    /api/events/:id/manage/participants/:userID/visibility | event(:id) | :us
 DELETE /api/events/:id/manage/registry-secrets/:secretId | event(:id) | :secretId
 PUT    /api/events/:id/manage/registry-secrets/:secretId | event(:id) | :secretId
 POST   /api/events/:id/manage/registry-secrets/:secretId/check | event(:id) | :secretId
+DELETE /api/events/:id/manage/roles/:key | event(:id) | :key
+PATCH  /api/events/:id/manage/roles/:key | event(:id) | :key
 PATCH  /api/events/:id/manage/solution-attempts/:attemptID/decision | event(:id) | :attemptID
 DELETE /api/events/:id/manage/staff/:staffID | event(:id) | :staffID
 PATCH  /api/events/:id/manage/staff/:staffID | event(:id) | :staffID

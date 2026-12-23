@@ -1,4 +1,7 @@
 # What an event-only session may reach (protection/event_session.go). Generated: go test ./internal/delivery/controller/http/handler -run TestEventSessionRoutes -update
+GET /api/access/grants | refused
+POST /api/access/grants | refused
+DELETE /api/access/grants/:grantID | refused
 GET /api/access/groups | refused
 POST /api/access/groups | refused
 DELETE /api/access/groups/:id | refused
@@ -9,6 +12,13 @@ POST /api/access/groups/:id/grants | refused
 DELETE /api/access/groups/:id/grants/:grantID | refused
 DELETE /api/access/groups/:id/members/:userID | refused
 PUT /api/access/groups/:id/members/:userID | refused
+GET /api/access/me | refused
+DELETE /api/access/me/grants/:grantID | refused
+GET /api/access/rights | refused
+GET /api/access/roles | refused
+POST /api/access/roles | refused
+DELETE /api/access/roles/:key | refused
+PATCH /api/access/roles/:key | refused
 GET /api/admin/assistant/statistics | refused
 PUT /api/admin/assistant/statistics/defaults/:source | refused
 GET /api/admin/assistant/statistics/events/:eventID | refused
@@ -267,6 +277,9 @@ POST /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | refused
 POST /api/events/:id/manage/forms/:formID/deliveries/:userID/return | refused
 POST /api/events/:id/manage/forms/:formID/deliveries/:userID/waive | refused
 PUT /api/events/:id/manage/general | refused
+GET /api/events/:id/manage/grants | refused
+POST /api/events/:id/manage/grants | refused
+DELETE /api/events/:id/manage/grants/:grantID | refused
 PUT /api/events/:id/manage/head | refused
 GET /api/events/:id/manage/hint-unlocks | refused
 GET /api/events/:id/manage/hints | refused
@@ -402,6 +415,10 @@ PUT /api/events/:id/manage/results-settings | refused
 GET /api/events/:id/manage/results/export.csv | refused
 POST /api/events/:id/manage/results/notice | refused
 PUT /api/events/:id/manage/results/opened | refused
+GET /api/events/:id/manage/roles | refused
+POST /api/events/:id/manage/roles | refused
+DELETE /api/events/:id/manage/roles/:key | refused
+PATCH /api/events/:id/manage/roles/:key | refused
 GET /api/events/:id/manage/run | refused
 POST /api/events/:id/manage/run/extend | refused
 POST /api/events/:id/manage/run/finish | refused
@@ -548,6 +565,9 @@ POST /api/exercises/:id/duplicate | refused
 GET /api/exercises/:id/elevation | refused
 POST /api/exercises/:id/elevation | refused
 POST /api/exercises/:id/files/lookup | refused
+GET /api/exercises/:id/grants | refused
+POST /api/exercises/:id/grants | refused
+DELETE /api/exercises/:id/grants/:grantID | refused
 POST /api/exercises/:id/images | refused
 POST /api/exercises/:id/images/blobs | refused
 GET /api/exercises/:id/images/blobs/:digest | refused

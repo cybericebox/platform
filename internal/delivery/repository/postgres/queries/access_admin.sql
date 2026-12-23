@@ -1,0 +1,145 @@
+-- name: ListAccessRoles :many
+-- The roles of the platform (event_id is null) and, when an event is asked, those composed for it.
+SELECT r.key, r.name, r.description, r.kind, r.event_id, r.builtin, r.system,
+       ARRAY(SELECT rr.right_key FROM access_role_rights rr WHERE rr.role_key = r.key)::text[] AS rights
+FROM access_roles r
+WHERE r.event_id IS NULL OR r.event_id = sqlc.narg(event_id)::uuid
+ORDER BY r.event_id NULLS FIRST, r.kind, lower(r.name), r.key;
+
+-- name: GetAccessRole :one
+-- One role with its rights, locked for the transaction.
+SELECT r.key, r.name, r.description, r.kind, r.event_id, r.builtin, r.system,
+       ARRAY(SELECT rr.right_key FROM access_role_rights rr WHERE rr.role_key = r.key)::text[] AS rights
+FROM access_roles r
+WHERE r.key = sqlc.arg(key)
+    FOR UPDATE OF r;
+
+-- name: InsertAccessRole :exec
+INSERT INTO access_roles (key, name, description, kind, event_id, created_by)
+VALUES (sqlc.arg(key), sqlc.arg(name), sqlc.arg(description), sqlc.arg(kind), sqlc.narg(event_id), sqlc.arg(created_by)::uuid);
+
+-- name: UpdateAccessRole :exec
+UPDATE access_roles
+SET name = sqlc.arg(name), description = sqlc.arg(description), updated_at = now()
+WHERE key = sqlc.arg(key);
+
+-- name: DeleteAccessRole :exec
+DELETE FROM access_roles WHERE key = sqlc.arg(key);
+
+-- name: AddAccessRoleRights :exec
+INSERT INTO access_role_rights (role_key, right_key)
+SELECT sqlc.arg(role_key), unnest(sqlc.arg(right_keys)::text[])
+ON CONFLICT DO NOTHING;
+
+-- name: RemoveAccessRoleRights :exec
+DELETE FROM access_role_rights WHERE role_key = sqlc.arg(role_key) AND right_key = ANY (sqlc.arg(right_keys)::text[]);
+
+-- name: AccessRoleIsGranted :one
+SELECT (EXISTS (SELECT 1 FROM access_grants WHERE access_grants.role_key = sqlc.arg(role_key))
+    OR EXISTS (SELECT 1 FROM event_access_grants WHERE event_access_grants.role_key = sqlc.arg(role_key))
+    OR EXISTS (SELECT 1 FROM module_access_grants WHERE module_access_grants.role_key = sqlc.arg(role_key))
+    OR EXISTS (SELECT 1 FROM event_staff_invitations
+               WHERE event_staff_invitations.role_key = sqlc.arg(role_key) AND closed_at IS NULL))::boolean AS granted;
+
+-- name: AccessPersonHoldsRole :one
+-- Whether the person holds the role anywhere, their own or through a group.
+SELECT (EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = sqlc.arg(user_id)::uuid AND h.role_key = sqlc.arg(role_key))
+    OR EXISTS (SELECT 1
+               FROM module_access_grants g
+               WHERE g.role_key = sqlc.arg(role_key)
+                 AND ((g.subject_type = 'user' AND g.subject_id = sqlc.arg(user_id)::uuid)
+                   OR (g.subject_type = 'group' AND g.subject_id IN (SELECT m.group_id
+                                                                     FROM access_group_members m
+                                                                     WHERE m.user_id = sqlc.arg(user_id)::uuid)))))::boolean AS holds;
+
+-- name: ListAccessGrantsOn :many
+-- The grants made on everything (both ids null), on one event or on one module, with whom they name.
+SELECT g.id, g.subject_type, g.subject_id, g.role_key, g.granted_by, g.granted_at, g.expires_at, g.reason,
+       COALESCE(NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''), ag.name, '')::text AS subject_name,
+       COALESCE(u.email, '')::text AS subject_email
+FROM (SELECT id, NULL::uuid AS event_id, NULL::uuid AS module_id, subject_type, subject_id, role_key, granted_by,
+             granted_at, expires_at, reason
+      FROM access_grants
+      UNION ALL
+      SELECT id, event_id, NULL::uuid, subject_type, subject_id, role_key, granted_by, granted_at, expires_at, reason
+      FROM event_access_grants
+      UNION ALL
+      SELECT id, NULL::uuid, exercise_id, subject_type, subject_id, role_key, granted_by, granted_at, expires_at, reason
+      FROM module_access_grants) g
+         LEFT JOIN users u ON g.subject_type = 'user' AND u.id = g.subject_id
+         LEFT JOIN access_groups ag ON g.subject_type = 'group' AND ag.id = g.subject_id
+WHERE g.event_id IS NOT DISTINCT FROM sqlc.narg(event_id)::uuid
+  AND g.module_id IS NOT DISTINCT FROM sqlc.narg(module_id)::uuid
+ORDER BY g.granted_at, g.id
+LIMIT 2000;
+
+-- name: ListOwnAccessGrants :many
+-- The grants made to the person themself.
+SELECT g.id, g.event_id, g.module_id, g.role_key
+FROM (SELECT id, NULL::uuid AS event_id, NULL::uuid AS module_id, subject_type, subject_id, role_key
+      FROM access_grants
+      UNION ALL
+      SELECT id, event_id, NULL::uuid, subject_type, subject_id, role_key
+      FROM event_access_grants
+      UNION ALL
+      SELECT id, NULL::uuid, exercise_id, subject_type, subject_id, role_key
+      FROM module_access_grants) g
+WHERE g.subject_type = 'user'
+  AND g.subject_id = sqlc.arg(user_id)::uuid;
+
+-- name: UpsertPlatformGrant :one
+INSERT INTO access_grants (subject_type, subject_id, role_key, granted_by, expires_at, reason)
+VALUES (sqlc.arg(subject_type), sqlc.arg(subject_id), sqlc.arg(role_key), sqlc.arg(granted_by)::uuid, sqlc.narg(expires_at), sqlc.arg(reason))
+ON CONFLICT (subject_type, subject_id, role_key) DO UPDATE SET expires_at = EXCLUDED.expires_at, reason = EXCLUDED.reason,
+                                                               granted_by = EXCLUDED.granted_by, granted_at = now()
+RETURNING id;
+
+-- name: UpsertEventGrant :one
+INSERT INTO event_access_grants (event_id, subject_type, subject_id, role_key, granted_by, expires_at, reason)
+VALUES (sqlc.arg(event_id), sqlc.arg(subject_type), sqlc.arg(subject_id), sqlc.arg(role_key), sqlc.arg(granted_by)::uuid,
+        sqlc.narg(expires_at), sqlc.arg(reason))
+ON CONFLICT (event_id, subject_type, subject_id, role_key) DO UPDATE SET expires_at = EXCLUDED.expires_at, reason = EXCLUDED.reason,
+                                                                         granted_by = EXCLUDED.granted_by, granted_at = now()
+RETURNING id;
+
+-- name: UpsertModuleGrant :one
+INSERT INTO module_access_grants (exercise_id, subject_type, subject_id, role_key, granted_by, expires_at, reason)
+VALUES (sqlc.arg(module_id), sqlc.arg(subject_type), sqlc.arg(subject_id), sqlc.arg(role_key), sqlc.arg(granted_by)::uuid,
+        sqlc.narg(expires_at), sqlc.arg(reason))
+ON CONFLICT (exercise_id, subject_type, subject_id, role_key) DO UPDATE SET expires_at = EXCLUDED.expires_at, reason = EXCLUDED.reason,
+                                                                            granted_by = EXCLUDED.granted_by, granted_at = now()
+RETURNING id;
+
+-- name: DeletePlatformGrant :exec
+DELETE FROM access_grants WHERE id = sqlc.arg(id);
+
+-- name: DeleteEventGrant :exec
+DELETE FROM event_access_grants WHERE id = sqlc.arg(id);
+
+-- name: DeleteModuleGrant :exec
+DELETE FROM module_access_grants WHERE id = sqlc.arg(id);
+
+-- name: AccessModuleExists :one
+SELECT EXISTS (SELECT 1 FROM exercises WHERE id = sqlc.arg(id))::boolean;
+
+-- name: LockFullAccess :exec
+-- Serialises the changes that could take full access away from everybody.
+SELECT pg_advisory_xact_lock(hashtextextended('access-full', 0));
+
+-- name: PermanentFullAccessExists :one
+-- Whether an active account holds full access with no end, its own or through a group.
+SELECT EXISTS (SELECT 1
+               FROM access_grants g
+                        JOIN access_roles r ON r.key = g.role_key AND r.builtin
+               WHERE g.expires_at IS NULL
+                 AND ((g.subject_type = 'user' AND EXISTS (SELECT 1 FROM users u WHERE u.id = g.subject_id AND u.status = 'active' AND u.deleted_at IS NULL))
+                   OR (g.subject_type = 'group' AND EXISTS (SELECT 1
+                                                            FROM access_groups ag
+                                                                     JOIN access_group_members m ON m.group_id = ag.id
+                                                                     JOIN users u ON u.id = m.user_id AND u.status = 'active' AND u.deleted_at IS NULL
+                                                            WHERE ag.id = g.subject_id AND ag.archived_at IS NULL))))::boolean AS held;
+
+-- name: InsertAccessLog :exec
+INSERT INTO access_grant_log (actor_id, action, scope_type, event_id, module_id, subject_type, subject_id, role_key, reason)
+VALUES (sqlc.arg(actor_id)::uuid, sqlc.arg(action), sqlc.arg(scope_type), sqlc.narg(event_id), sqlc.narg(module_id), sqlc.arg(subject_type),
+        sqlc.narg(subject_id), sqlc.arg(role_key), sqlc.arg(reason));

@@ -1,0 +1,522 @@
+package access
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
+	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
+)
+
+const (
+	subjectUser  = "user"
+	subjectGroup = "group"
+)
+
+func secondFactorNeeded() error { return secondFactorModel.ErrSecondFactorNeeded.Err() }
+
+// GrantAccessRole is a role given to a person or a group on an object.
+type Grant struct {
+	ID           uuid.UUID
+	SubjectType  string
+	SubjectID    uuid.UUID
+	SubjectName  string
+	SubjectEmail string
+	Role         string
+	GrantedBy    *uuid.UUID
+	GrantedAt    time.Time
+	ExpiresAt    *time.Time
+	Reason       string
+}
+
+// GrantInput is a grant to make.
+type GrantInput struct {
+	SubjectType string
+	SubjectID   uuid.UUID
+	Role        string
+	ExpiresAt   *time.Time
+	Reason      string
+}
+
+// The rights of the three kinds of object: to see who holds what, to give and to take back.
+func grantRights(o Object) (view, give, take rights.Right) {
+	switch {
+	case o.ModuleID != uuid.Nil:
+		return rights.ModuleAccessGrant, rights.ModuleAccessGrant, rights.ModuleAccessGrant
+	case o.EventID != uuid.Nil:
+		return rights.EventStaffView, rights.EventStaffGrant, rights.EventStaffRevoke
+	}
+	return rights.RolesView, rights.RolesGrant, rights.RolesGrant
+}
+
+// ListAccessGrants lists who holds which role on the object.
+func (u *Roles) ListAccessGrants(ctx context.Context, o Object) ([]Grant, error) {
+	actor, err := actorID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	on, err := u.target(ctx, u.repo, o)
+	if err != nil {
+		return nil, err
+	}
+	view, _, _ := grantRights(o)
+	if err = u.require(ctx, u.repo, actor, view, on); err != nil {
+		return nil, err
+	}
+	rows, err := u.repo.ListAccessGrantsOn(ctx, postgres.ListAccessGrantsOnParams{EventID: nullable(o.EventID), ModuleID: nullable(o.ModuleID)})
+	if err != nil {
+		return nil, platformErr(err, "Failed to list the grants")
+	}
+	out := make([]Grant, len(rows))
+	for i, r := range rows {
+		out[i] = Grant{ID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, SubjectName: r.SubjectName, SubjectEmail: r.SubjectEmail,
+			Role: r.RoleKey, GrantedBy: ptr(r.GrantedBy), GrantedAt: r.GrantedAt, Reason: r.Reason}
+		if r.ExpiresAt.Valid {
+			out[i].ExpiresAt = &r.ExpiresAt.Time
+		}
+	}
+	return out, nil
+}
+
+// roleFits says whether the role can be given on the object. The owner of an event changes by replacing them, and the
+// owner of a module is named by the platform.
+func roleFits(role Role, o Object) error {
+	fits := false
+	switch {
+	case role.Key == rights.RoleEventOwner || role.Key == rights.RoleModuleOwner:
+	case o.ModuleID != uuid.Nil:
+		fits = role.Kind == rights.KindModule
+	case o.EventID != uuid.Nil:
+		fits = role.Kind == rights.KindEvent && (role.EventID == nil || *role.EventID == o.EventID)
+	default:
+		fits = role.EventID == nil
+	}
+	if !fits {
+		return accessRoleModel.ErrRoleNotForObject.Err()
+	}
+	return nil
+}
+
+// setElsewhere: until the switch to the new model, these roles of a person are still written on the account or on the
+// staff page of the event, and the grant tables mirror them.
+func (u *Roles) mirrored(ctx context.Context, repo Repository, userID uuid.UUID, o Object, roleKey string) (bool, error) {
+	if !setElsewhere(subjectUser, o, roleKey) {
+		return false, nil
+	}
+	if o.EventID == uuid.Nil {
+		stored, err := repo.AccessUserStoredRole(ctx, userID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return false, platformErr(err, "Failed to read the person")
+		}
+		return stored == roleKey, nil
+	}
+	membership, err := repo.GetEventManager(ctx, postgres.GetEventManagerParams{EventID: o.EventID, UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, platformErr(err, "Failed to read the staff of the event")
+	}
+	return membership.Role == 1 && roleKey == rights.RoleEventModerator || membership.Role == 2 && roleKey == rights.RoleEventObserver, nil
+}
+func setElsewhere(subjectType string, o Object, roleKey string) bool {
+	if subjectType != subjectUser || o.ModuleID != uuid.Nil {
+		return false
+	}
+	if o.EventID != uuid.Nil {
+		return roleKey == rights.RoleEventModerator || roleKey == rights.RoleEventObserver
+	}
+	return roleKey == rights.RoleFullAccess || roleKey == rights.RoleAdministrator || roleKey == rights.RoleObserver
+}
+
+// ownRights refuses a change of the caller's own rights: a grant to them or to a group they are in.
+func (u *Roles) ownRights(ctx context.Context, repo Repository, actor uuid.UUID, subjectType string, subjectID uuid.UUID) error {
+	if subjectType == subjectUser {
+		if subjectID == actor {
+			return accessRoleModel.ErrOwnRights.Err()
+		}
+		return nil
+	}
+	member, err := repo.IsAccessGroupMember(ctx, postgres.IsAccessGroupMemberParams{GroupID: subjectID, UserID: actor})
+	if err != nil {
+		return platformErr(err, "Failed to check the membership")
+	}
+	if member {
+		return accessRoleModel.ErrOwnRights.Err()
+	}
+	return nil
+}
+
+// subject checks that the person or group is there, and that nobody of them takes part in the event of the grant: the
+// staff of an event do not compete in it.
+func (u *Roles) subject(ctx context.Context, repo Repository, o Object, subjectType string, id uuid.UUID) error {
+	switch subjectType {
+	case subjectUser:
+		if _, err := repo.AccessUserRole(ctx, id); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return accessRoleModel.ErrSubjectNotFound.Err()
+			}
+			return platformErr(err, "Failed to read the person")
+		}
+		if o.EventID == uuid.Nil {
+			return nil
+		}
+		if err := repo.LockEventUserAccess(ctx, postgres.LockEventUserAccessParams{EventID: o.EventID, UserID: id}); err != nil {
+			return platformErr(err, "Failed to lock the person at the event")
+		}
+		participant, err := repo.IsApprovedParticipant(ctx, postgres.IsApprovedParticipantParams{EventID: o.EventID, UserID: id})
+		if err != nil {
+			return platformErr(err, "Failed to check the participation")
+		}
+		if participant {
+			return accessRoleModel.ErrParticipantConflict.Err()
+		}
+		return nil
+	case subjectGroup:
+		group, err := repo.GetAccessGroup(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) || err == nil && group.ArchivedAt.Valid {
+			return accessRoleModel.ErrSubjectNotFound.Err()
+		}
+		if err != nil {
+			return platformErr(err, "Failed to read the group")
+		}
+		if o.EventID == uuid.Nil {
+			return nil
+		}
+		participants, err := repo.ListGroupMemberParticipants(ctx, postgres.ListGroupMemberParticipantsParams{GroupID: id, EventID: o.EventID})
+		if err != nil {
+			return platformErr(err, "Failed to check the participation")
+		}
+		if len(participants) > 0 {
+			return accessRoleModel.ErrParticipantConflict.Err()
+		}
+		return nil
+	}
+	return accessRoleModel.ErrSubjectNotFound.Err()
+}
+
+// KeepFullAccess runs a change that may take full access away and refuses it when nobody would be left with it. The
+// caller holds the transaction of the change.
+func KeepFullAccess(ctx context.Context, repo interface {
+	LockFullAccess(context.Context) error
+	PermanentFullAccessExists(context.Context) (bool, error)
+}, change func() error) error {
+	if err := repo.LockFullAccess(ctx); err != nil {
+		return platformErr(err, "Failed to lock full access")
+	}
+	before, err := repo.PermanentFullAccessExists(ctx)
+	if err != nil {
+		return platformErr(err, "Failed to check full access")
+	}
+	if err = change(); err != nil {
+		return err
+	}
+	after, err := repo.PermanentFullAccessExists(ctx)
+	if err != nil {
+		return platformErr(err, "Failed to check full access")
+	}
+	if before && !after {
+		return accessRoleModel.ErrLastFullAccess.Err()
+	}
+	return nil
+}
+
+func (u *Roles) logGrant(ctx context.Context, repo Repository, actor uuid.UUID, action string, o Object, subjectType string, subjectID uuid.UUID, role, reason string) error {
+	if err := repo.InsertAccessLog(ctx, postgres.InsertAccessLogParams{ActorID: actor, Action: action, ScopeType: o.scopeType(),
+		EventID: nullable(o.EventID), ModuleID: nullable(o.ModuleID), SubjectType: subjectType, SubjectID: nullable(subjectID),
+		RoleKey: role, Reason: reason}); err != nil {
+		return platformErr(err, "Failed to journal the change")
+	}
+	return nil
+}
+
+// Grant gives a role to a person or a group on the object; an existing grant of the role gets the new end.
+func (u *Roles) GrantAccessRole(ctx context.Context, o Object, in GrantInput) (uuid.UUID, error) {
+	actor, err := actorID(ctx)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	in.Reason = strings.TrimSpace(in.Reason)
+	if utf8.RuneCountInString(in.Reason) > maxReason {
+		in.Reason = string([]rune(in.Reason)[:maxReason])
+	}
+	if in.ExpiresAt != nil && !in.ExpiresAt.After(u.now()) {
+		return uuid.Nil, accessRoleModel.ErrExpiryInvalid.Err()
+	}
+	txCtx, repo, unit, err := u.uow.UnitOfWork(ctx)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer func() { _ = unit.Restore() }()
+	on, err := u.target(txCtx, repo, o)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	_, give, _ := grantRights(o)
+	if err = u.require(txCtx, repo, actor, give, on); err != nil {
+		return uuid.Nil, err
+	}
+	role, err := u.loadRole(txCtx, repo, in.Role)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err = roleFits(role, o); err != nil {
+		return uuid.Nil, err
+	}
+	if err = u.ownRights(txCtx, repo, actor, in.SubjectType, in.SubjectID); err != nil {
+		return uuid.Nil, err
+	}
+	if err = u.requireHolds(txCtx, repo, actor, role.held(), on); err != nil {
+		return uuid.Nil, err
+	}
+	if setElsewhere(in.SubjectType, o, role.Key) {
+		return uuid.Nil, accessRoleModel.ErrRoleSetElsewhere.Err()
+	}
+	if err = u.subject(txCtx, repo, o, in.SubjectType, in.SubjectID); err != nil {
+		return uuid.Nil, err
+	}
+	var expires pgtype.Timestamptz
+	if in.ExpiresAt != nil {
+		expires = pgtype.Timestamptz{Time: *in.ExpiresAt, Valid: true}
+	}
+	var id uuid.UUID
+	err = KeepFullAccess(txCtx, repo, func() (changeErr error) {
+		switch {
+		case o.ModuleID != uuid.Nil:
+			id, changeErr = repo.UpsertModuleGrant(txCtx, postgres.UpsertModuleGrantParams{ModuleID: o.ModuleID, SubjectType: in.SubjectType,
+				SubjectID: in.SubjectID, RoleKey: role.Key, GrantedBy: actor, ExpiresAt: expires, Reason: in.Reason})
+		case o.EventID != uuid.Nil:
+			id, changeErr = repo.UpsertEventGrant(txCtx, postgres.UpsertEventGrantParams{EventID: o.EventID, SubjectType: in.SubjectType,
+				SubjectID: in.SubjectID, RoleKey: role.Key, GrantedBy: actor, ExpiresAt: expires, Reason: in.Reason})
+		default:
+			id, changeErr = repo.UpsertPlatformGrant(txCtx, postgres.UpsertPlatformGrantParams{SubjectType: in.SubjectType,
+				SubjectID: in.SubjectID, RoleKey: role.Key, GrantedBy: actor, ExpiresAt: expires, Reason: in.Reason})
+		}
+		if changeErr != nil {
+			return platformErr(changeErr, "Failed to store the grant")
+		}
+		return nil
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err = u.logGrant(txCtx, repo, actor, "grant", o, in.SubjectType, in.SubjectID, role.Key, in.Reason); err != nil {
+		return uuid.Nil, err
+	}
+	if err = unit.Save(); err != nil {
+		return uuid.Nil, platformErr(err, "Failed to save the grant")
+	}
+	return id, nil
+}
+
+func (u *Roles) remove(ctx context.Context, repo Repository, o Object, id uuid.UUID) error {
+	return KeepFullAccess(ctx, repo, func() (err error) {
+		switch {
+		case o.ModuleID != uuid.Nil:
+			err = repo.DeleteModuleGrant(ctx, id)
+		case o.EventID != uuid.Nil:
+			err = repo.DeleteEventGrant(ctx, id)
+		default:
+			err = repo.DeletePlatformGrant(ctx, id)
+		}
+		if err != nil {
+			return platformErr(err, "Failed to remove the grant")
+		}
+		return nil
+	})
+}
+
+// RevokeAccessGrant takes a role back from a person or a group.
+func (u *Roles) RevokeAccessGrant(ctx context.Context, o Object, id uuid.UUID) error {
+	actor, err := actorID(ctx)
+	if err != nil {
+		return err
+	}
+	txCtx, repo, unit, err := u.uow.UnitOfWork(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unit.Restore() }()
+	on, err := u.target(txCtx, repo, o)
+	if err != nil {
+		return err
+	}
+	_, _, take := grantRights(o)
+	if err = u.require(txCtx, repo, actor, take, on); err != nil {
+		return err
+	}
+	rows, err := repo.ListAccessGrantsOn(txCtx, postgres.ListAccessGrantsOnParams{EventID: nullable(o.EventID), ModuleID: nullable(o.ModuleID)})
+	if err != nil {
+		return platformErr(err, "Failed to read the grant")
+	}
+	i := slices.IndexFunc(rows, func(r postgres.ListAccessGrantsOnRow) bool { return r.ID == id })
+	if i < 0 {
+		return accessRoleModel.ErrGrantNotFound.Err()
+	}
+	grant := rows[i]
+	role, err := u.loadRole(txCtx, repo, grant.RoleKey)
+	if err != nil {
+		return err
+	}
+	if role.Key == rights.RoleEventOwner || role.Key == rights.RoleModuleOwner {
+		return accessRoleModel.ErrRoleNotForObject.Err()
+	}
+	if err = u.ownRights(txCtx, repo, actor, grant.SubjectType, grant.SubjectID); err != nil {
+		return err
+	}
+	if err = u.requireHolds(txCtx, repo, actor, role.held(), on); err != nil {
+		return err
+	}
+	if grant.SubjectType == subjectUser {
+		if mirrored, mErr := u.mirrored(txCtx, repo, grant.SubjectID, o, role.Key); mErr != nil {
+			return mErr
+		} else if mirrored {
+			return accessRoleModel.ErrRoleSetElsewhere.Err()
+		}
+	}
+	if err = u.remove(txCtx, repo, o, id); err != nil {
+		return err
+	}
+	if err = u.logGrant(txCtx, repo, actor, "revoke", o, grant.SubjectType, grant.SubjectID, role.Key, ""); err != nil {
+		return err
+	}
+	if err = unit.Save(); err != nil {
+		return platformErr(err, "Failed to save the change")
+	}
+	return nil
+}
+
+// LeaveAccessGrant gives up a role the caller was given themself: the one change of their own rights. The owner of an event does
+// not leave, and the last holder of full access does not either.
+func (u *Roles) LeaveAccessGrant(ctx context.Context, id uuid.UUID) error {
+	actor, err := actorID(ctx)
+	if err != nil {
+		return err
+	}
+	txCtx, repo, unit, err := u.uow.UnitOfWork(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unit.Restore() }()
+	own, err := repo.ListOwnAccessGrants(txCtx, actor)
+	if err != nil {
+		return platformErr(err, "Failed to read your roles")
+	}
+	i := slices.IndexFunc(own, func(r postgres.ListOwnAccessGrantsRow) bool { return r.ID == id })
+	if i < 0 {
+		return accessRoleModel.ErrGrantNotFound.Err()
+	}
+	o := Object{EventID: own[i].EventID.UUID, ModuleID: own[i].ModuleID.UUID}
+	if own[i].RoleKey == rights.RoleEventOwner {
+		return accessRoleModel.ErrRoleNotForObject.Err()
+	}
+	if mirrored, mErr := u.mirrored(txCtx, repo, actor, o, own[i].RoleKey); mErr != nil {
+		return mErr
+	} else if mirrored {
+		return accessRoleModel.ErrRoleSetElsewhere.Err()
+	}
+	if err = u.remove(txCtx, repo, o, id); err != nil {
+		return err
+	}
+	if err = u.logGrant(txCtx, repo, actor, "revoke", o, subjectUser, actor, own[i].RoleKey, "left"); err != nil {
+		return err
+	}
+	if err = unit.Save(); err != nil {
+		return platformErr(err, "Failed to save the change")
+	}
+	return nil
+}
+
+// Held is what a person holds on one object: the rights that act and those that wait for a second factor.
+type Held struct {
+	Active   []rights.Right
+	Inactive []rights.Right
+}
+
+// MyRights is everything the caller holds, and the grants they may give up.
+type Mine struct {
+	All     Held
+	Events  map[uuid.UUID]Held
+	Modules map[uuid.UUID]Held
+	Own     []OwnGrant
+}
+
+// OwnGrant is a role given to the caller themself.
+type OwnGrant struct {
+	ID       uuid.UUID
+	Role     string
+	EventID  *uuid.UUID
+	ModuleID *uuid.UUID
+}
+
+func held(a rights.Access) Held { return Held{Active: a.Active.List(), Inactive: a.Inactive.List()} }
+
+// Mine returns what the caller holds.
+func (u *Roles) MyRights(ctx context.Context) (Mine, error) {
+	actor, err := actorID(ctx)
+	if err != nil {
+		return Mine{}, err
+	}
+	checker := u.checker(u.repo)
+	all, err := checker.Access(ctx, actor, rights.All())
+	if err != nil {
+		return Mine{}, platformErr(err, "Failed to read your rights")
+	}
+	out := Mine{All: held(all), Events: map[uuid.UUID]Held{}, Modules: map[uuid.UUID]Held{}}
+	own, err := u.repo.ListOwnAccessGrants(ctx, actor)
+	if err != nil {
+		return Mine{}, platformErr(err, "Failed to read your roles")
+	}
+	for _, g := range own {
+		out.Own = append(out.Own, OwnGrant{ID: g.ID, Role: g.RoleKey, EventID: ptr(g.EventID), ModuleID: ptr(g.ModuleID)})
+	}
+	events, modules, err := u.objects(ctx, actor)
+	if err != nil {
+		return Mine{}, err
+	}
+	for _, id := range events {
+		a, err := checker.Access(ctx, actor, rights.Event(id))
+		if err != nil {
+			return Mine{}, platformErr(err, "Failed to read your rights")
+		}
+		out.Events[id] = held(a)
+	}
+	for _, id := range modules {
+		owner, err := rightsRepo.New(u.repo).ModuleOwner(ctx, id)
+		if err != nil {
+			return Mine{}, platformErr(err, "Failed to read the owner of the module")
+		}
+		a, err := checker.Access(ctx, actor, rights.Module(id, owner))
+		if err != nil {
+			return Mine{}, platformErr(err, "Failed to read your rights")
+		}
+		out.Modules[id] = held(a)
+	}
+	return out, nil
+}
+
+// objects are the events and modules the caller has a grant on, their own or through a group.
+func (u *Roles) objects(ctx context.Context, actor uuid.UUID) (events, modules []uuid.UUID, err error) {
+	g, err := rightsRepo.New(u.repo).Grants(ctx, actor)
+	if err != nil {
+		return nil, nil, platformErr(err, "Failed to read your roles")
+	}
+	for id := range g.Events {
+		events = append(events, id)
+	}
+	for id := range g.Modules {
+		modules = append(modules, id)
+	}
+	return events, modules, nil
+}

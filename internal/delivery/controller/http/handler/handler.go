@@ -10,6 +10,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/config"
 	accessGroupHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/accessGroup"
+	accessRoleHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/accessRole"
 	adminAuditHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/adminAudit"
 	assistantHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/assistant"
 	authHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/auth"
@@ -66,6 +67,7 @@ type (
 		clientAddressHandler.IUseCase
 		accessGroupHandler.IUseCase
 		eventStaffHandler.IUseCase
+		accessRoleHandler.IUseCase
 		fairplayHandler.IUseCase
 		dashboardHandler.IUseCase
 		errorJournalHandler.IUseCase
@@ -124,6 +126,7 @@ func (h *Handler) Init(router *gin.Engine) {
 		clientAddressHandler.New(h.useCase, h.prot).Init(baseAPI)
 		accessGroupHandler.New(h.useCase, h.prot).Init(baseAPI)
 		eventStaffHandler.New(h.useCase, h.prot).Init(baseAPI)
+		accessRoleHandler.New(h.useCase, h.prot).Init(baseAPI)
 		fairplayHandler.New(h.useCase, h.prot).Init(baseAPI)
 		dashboardHandler.New(h.useCase, h.prot).Init(baseAPI)
 		errorJournalHandler.New(h.useCase, h.prot).Init(baseAPI)

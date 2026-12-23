@@ -62,6 +62,7 @@ import (
 	retentionModel "github.com/cybericebox/backend/internal/model/retention"
 	signalModel "github.com/cybericebox/backend/internal/model/signal"
 	"github.com/cybericebox/backend/internal/session"
+	accessUseCase "github.com/cybericebox/backend/internal/useCase/access"
 	accessGroupUseCase "github.com/cybericebox/backend/internal/useCase/accessGroup"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	adminDashboardUseCase "github.com/cybericebox/backend/internal/useCase/adminDashboard"
@@ -147,6 +148,7 @@ type (
 		*fairplayUseCase.Findings
 		// EventStaff: the staff page of an event (roles, ends, invitations) and the rule of who decides fair play.
 		*eventStaffUseCase.Staff
+		*accessUseCase.Roles
 	}
 	Dependencies struct {
 		Repo            *repository.Repository
@@ -705,5 +707,6 @@ func NewUseCase(deps Dependencies) *UseCase {
 		fairplayUseCase.NewScanner(deps.Repo, nil),
 		fairplayUseCase.NewFindings(deps.Repo),
 		eventStaffUC,
+		accessUseCase.New(deps.Repo, postgres.NewUnitOfWorker[accessUseCase.Repository](deps.Repo.UoWFactory()), authUC, nil),
 	}
 }

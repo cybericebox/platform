@@ -63,3 +63,20 @@ POST /api/events/:id/manage/staff | spec §6.4, §7.4: any-of event.staff.update
 PATCH /api/events/:id/manage/staff/:staffID | spec §6.5, §7.4: any-of event.staff.update, events.staff.update; a new route (the end of a grant), no gate today
 DELETE /api/events/:id/manage/staff/:staffID | spec §6.4, §7.4: any-of event.staff.delete, events.staff.delete; today only a platform admin removes staff (events.write). The owner and the manager of the event remove staff
 GET /api/events/:id/manage/access | spec §4.4 (the jury role), owner decision 2026-12-22: any member of an event reads today (requireRead); in the gate mode a holder of the jury role who is no organiser enters too, and is told the keys of the page of the jury only (the entry, the cases, the decision)
+GET /api/access/roles | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+POST /api/access/roles | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+PATCH /api/access/roles/:key | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+DELETE /api/access/roles/:key | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+GET /api/access/grants | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+POST /api/access/grants | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+DELETE /api/access/grants/:grantID | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+GET /api/events/:id/manage/roles | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+POST /api/events/:id/manage/roles | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+PATCH /api/events/:id/manage/roles/:key | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+DELETE /api/events/:id/manage/roles/:key | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+GET /api/events/:id/manage/grants | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+POST /api/events/:id/manage/grants | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+DELETE /api/events/:id/manage/grants/:grantID | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+GET /api/exercises/:id/grants | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+POST /api/exercises/:id/grants | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights
+DELETE /api/exercises/:id/grants/:grantID | a new route of the roles and grants (owner decision 2026-12-23): no gate of today's roles stands for it, the use case checks the rights

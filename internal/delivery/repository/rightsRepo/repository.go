@@ -47,6 +47,13 @@ func (r *Repository) Grants(ctx context.Context, userID uuid.UUID) (rights.Grant
 		if row.ExpiresAt.Valid {
 			g.ExpiresAt = row.ExpiresAt.Time
 		}
+		if row.ModuleID.Valid {
+			if out.Modules == nil {
+				out.Modules = map[uuid.UUID][]rights.Grant{}
+			}
+			out.Modules[row.ModuleID.UUID] = append(out.Modules[row.ModuleID.UUID], g)
+			continue
+		}
 		if !row.EventID.Valid {
 			out.All = append(out.All, g)
 			continue

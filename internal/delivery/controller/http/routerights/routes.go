@@ -5,6 +5,23 @@ import "github.com/cybericebox/backend/internal/authz/rights"
 // routes says, for every route that asks for more than a session or a relation, which rights it needs. The path is the
 // one the router mounts, without the /api prefix.
 var routes = map[string]Need{
+	"GET /access/roles":                                                     oneOf(rights.RolesView),
+	"POST /access/roles":                                                    oneOf(rights.RolesManage),
+	"PATCH /access/roles/:key":                                              oneOf(rights.RolesManage),
+	"DELETE /access/roles/:key":                                             oneOf(rights.RolesManage),
+	"GET /access/grants":                                                    oneOf(rights.RolesView),
+	"POST /access/grants":                                                   oneOf(rights.RolesGrant),
+	"DELETE /access/grants/:grantID":                                        oneOf(rights.RolesGrant),
+	"GET /events/:id/manage/roles":                                          oneOf(rights.EventStaffView),
+	"POST /events/:id/manage/roles":                                         oneOf(rights.EventStaffGrant),
+	"PATCH /events/:id/manage/roles/:key":                                   oneOf(rights.EventStaffGrant),
+	"DELETE /events/:id/manage/roles/:key":                                  oneOf(rights.EventStaffGrant),
+	"GET /events/:id/manage/grants":                                         oneOf(rights.EventStaffView),
+	"POST /events/:id/manage/grants":                                        oneOf(rights.EventStaffGrant),
+	"DELETE /events/:id/manage/grants/:grantID":                             oneOf(rights.EventStaffRevoke),
+	"GET /exercises/:id/grants":                                             oneOf(rights.ModuleAccessGrant),
+	"POST /exercises/:id/grants":                                            oneOf(rights.ModuleAccessGrant),
+	"DELETE /exercises/:id/grants/:grantID":                                 oneOf(rights.ModuleAccessGrant),
 	"GET /access/groups":                                                    oneOf(rights.RolesView, rights.GroupsManage, rights.EventStaffGrant),
 	"POST /access/groups":                                                   oneOf(rights.GroupsManage),
 	"DELETE /access/groups/:id":                                             oneOf(rights.GroupsManage),
