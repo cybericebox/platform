@@ -6,7 +6,7 @@ import { t } from "@/i18n/t"
 // Current-password field of a confirmation dialog.
 export function ReauthPasswordField({ id, hint, value, onChange, disabled, error }: {
   id: string
-  hint: string
+  hint?: string
   value: string
   onChange: (next: string) => void
   disabled?: boolean
@@ -14,7 +14,7 @@ export function ReauthPasswordField({ id, hint, value, onChange, disabled, error
 }) {
   return (
     <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">{hint}</p>
+      {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
       <label htmlFor={id} className="text-sm font-medium">{t("profile.security.currentPassword")}</label>
       <PasswordInput
         id={id}
