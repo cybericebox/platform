@@ -50,7 +50,7 @@ export type InboxButtonProps = {
 // A page of this site opens in place; another site, the API, a file or an anchor of this very page is left to the browser.
 function opensInPlace(target: URL): boolean {
   const { origin, pathname, search } = window.location
-  if (target.origin !== origin || /^\/(api|_next)(\/|$)/.test(target.pathname) || /\.[a-z0-9]+$/i.test(target.pathname)) return false
+  if (target.origin !== origin || target.username || target.password || /^\/(api|_next)(\/|$)/.test(target.pathname) || /\.[a-z0-9]+$/i.test(target.pathname)) return false
   return !(target.hash && target.pathname === pathname && target.search === search)
 }
 
