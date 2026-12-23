@@ -1,5 +1,7 @@
 // Inbox categories (docs/INBOX-DESIGN.md §2–3): pure logic shared by InboxButton and its tests.
-// No React or app imports here, so node --test runs it directly.
+// No React here: only the locale of the page comes from the app.
+
+import { locale as uiLocale } from "@/i18n/t"
 
 export type InboxCategory = "requests" | "personal" | "activity"
 export type InboxTab = "all" | InboxCategory
@@ -181,5 +183,4 @@ export function formatInboxTime(value: string, now = new Date(), locale = uiLoca
   if (date.toDateString() === now.toDateString()) return time
   const day = date.toLocaleDateString(locale, { day: "numeric", month: "short", ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) })
   return `${day}, ${time}`
-}import { locale as uiLocale } from "@/i18n/t"
-
+}
