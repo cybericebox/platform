@@ -43,7 +43,7 @@ func TestTagListener_CreateUpdateDeleteInvalidate(t *testing.T) {
 
 	adminID := uuid.Must(uuid.NewV7())
 	from := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
-	to := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2126, 9, 1, 0, 0, 0, 0, time.UTC)
 
 	q.EXPECT().CountLiveEventsWithTag(gomock.Any(), gomock.Any()).Return(int64(0), nil).Times(2)
 	q.EXPECT().CreateEvent(gomock.Any(), gomock.Any()).DoAndReturn(

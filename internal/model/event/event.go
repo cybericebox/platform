@@ -107,6 +107,10 @@ func NewEvent(tag, name string, availableFrom, archiveAt time.Time, createdBy uu
 	if availableFrom.IsZero() {
 		availableFrom = now
 	}
+	// A new event is not born archived: its planned end is still ahead. An existing one may keep a past end (UpdateEvent).
+	if !archiveAt.IsZero() && !archiveAt.After(now) {
+		return Event{}, ErrEventDatesInvalid.Err()
+	}
 	if err := e.UpdateEvent(tag, name, availableFrom, archiveAt, createdBy, now); err != nil {
 		return Event{}, err
 	}

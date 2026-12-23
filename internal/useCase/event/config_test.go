@@ -531,7 +531,7 @@ func TestCreateEvent_AlsoCreatesConfig(t *testing.T) {
 	uc := newUC(q)
 	adminID := uuid.Must(uuid.NewV7())
 	availableFrom := time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC)
-	archiveAt := time.Date(2026, 8, 12, 10, 0, 0, 0, time.UTC)
+	archiveAt := time.Date(2126, 8, 12, 10, 0, 0, 0, time.UTC)
 
 	q.EXPECT().CountLiveEventsWithTag(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().CreateEvent(gomock.Any(), gomock.Any()).DoAndReturn(

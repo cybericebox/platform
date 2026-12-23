@@ -654,7 +654,7 @@ func TestListExerciseUsageEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	active := mustCreateEvent(t, events, "usageactive", "Active CTF", itNow.Add(-48*time.Hour), itNow.Add(48*time.Hour), uuid.Nil, itNow)
-	archived := mustCreateEvent(t, events, "usagearchived", "Archived CTF", itNow.Add(-48*time.Hour), itNow.Add(-24*time.Hour), uuid.Nil, itNow)
+	archived := mustCreateEvent(t, events, "usagearchived", "Archived CTF", itNow.Add(-48*time.Hour), itNow.Add(-24*time.Hour), uuid.Nil, itNow.Add(-48*time.Hour))
 	for revision, eventID := range []uuid.UUID{active.ID, archived.ID, archived.ID} {
 		if _, err := db.Queries.CreateEventExercise(ctx, postgres.CreateEventExerciseParams{
 			ID: uuid.Must(uuid.NewV7()), EventID: eventID, ExerciseID: ex.ID, ExerciseVersionID: draft.ID,
