@@ -58,22 +58,19 @@ describe("challenge modal tabs", () => {
     });
 });
 
-describe("partial points", () => {
+describe("a task without a flag", () => {
     const show = (patch: Partial<typeof fixtureChallenge>) => render(<QueryClientProvider client={readyClient()}>
         <ChallengeModal challenge={{...fixtureChallenge, ...patch}} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints hintChargeMode="reward" onClose={() => {}} onAccepted={() => {}} />
     </QueryClientProvider>);
+    const text = {...fixtureChallenge.Snapshot, answer: {type: "text" as const, input_hint: ""}};
 
-    it("says what the team already has for a not solved task", () => {
-        show({PartialPoints: 2, SolvedAt: null});
-        expect(screen.getByText("Частково зараховано: 2 бали")).toBeTruthy();
-    });
-
-    it("says nothing without partial points or once solved", () => {
-        show({SolvedAt: null});
-        expect(screen.queryByText(/Частково зараховано/)).toBeNull();
+    it("says it gives no points and, once done, that it is completed", () => {
+        show({Snapshot: text, Points: 0, SolvedAt: null});
+        expect(screen.getByText("без балів")).toBeTruthy();
         cleanup();
-        show({PartialPoints: 5, SolvedAt: "2026-10-20T08:00:00Z"});
-        expect(screen.queryByText(/Частково зараховано/)).toBeNull();
+        show({Snapshot: text, Points: 0, SolvedAt: "2026-10-20T08:00:00Z"});
+        expect(screen.getByText("Виконано")).toBeTruthy();
+        expect(screen.queryByText("+0")).toBeNull();
     });
 });
 

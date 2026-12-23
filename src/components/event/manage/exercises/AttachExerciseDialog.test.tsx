@@ -87,7 +87,7 @@ describe("AttachExerciseDialog", () => {
         await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall({suitability: "competition"})));
     });
 
-    it("asks once, with the sum, before adding sets with answers other than a flag", async () => {
+    it("says once, with the sum, that tasks without a flag give no points, and adds at once", async () => {
         api.choices.mockResolvedValue([
             {...choice("88888888-8888-4888-8888-888888888888", "Quiz", false), Suitability: "mixed", WithoutFlag: 2},
             {...choice("99999999-9999-4999-8999-999999999999", "Survey", false), Suitability: "mixed", WithoutFlag: 3},
@@ -96,11 +96,9 @@ describe("AttachExerciseDialog", () => {
         renderDialog(true);
         fireEvent.click(await screen.findByRole("checkbox", {name: /Quiz/}));
         fireEvent.click(screen.getByRole("checkbox", {name: /Survey/}));
+        expect(screen.getByRole("status").textContent).toContain(t("manage.exercises.attachDialog.withoutFlag", {count: 5}));
         fireEvent.click(screen.getByRole("button", {name: t("common.add")}));
-        const confirm = screen.getByRole("alertdialog");
-        expect(confirm.textContent).toContain(t("manage.exercises.attachDialog.withoutFlag", {count: 5}));
-        expect(api.attach).not.toHaveBeenCalled();
-        fireEvent.click(within(confirm).getByRole("button", {name: t("common.add")}));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
         await waitFor(() => expect(api.attach).toHaveBeenCalledTimes(2));
     });
 

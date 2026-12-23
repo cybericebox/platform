@@ -20,7 +20,7 @@ const memberSchema = z.object({
     Points: z.number().int(), Solves: z.number().int(), FirstBloods: z.number().int(),
     Attempts: z.number().int(), CorrectAttempts: z.number().int(), Hints: z.number().int(),
 });
-const timelineSchema = z.object({EventChallengeID: z.string().optional(), Points: z.number().int(), SolvedAt: z.string(), Partial: z.boolean().optional()});
+const timelineSchema = z.object({EventChallengeID: z.string().optional(), Points: z.number().int(), SolvedAt: z.string()});
 const list = <T extends z.ZodType>(schema: T) => z.array(schema).nullish().transform(value => value ?? []);
 
 export const participationStatsSchema = z.object({

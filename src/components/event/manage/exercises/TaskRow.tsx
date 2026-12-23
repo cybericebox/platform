@@ -25,7 +25,7 @@ import {attachmentActionError, hintCostChanges, hintCostDraftValid} from "./atta
 import {descriptionFirstLine} from "./challengeOrder";
 import {DEFAULT_PROFILE, MAX_TASK_POINTS, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, scoringSummary, staticPointsValid, type DynamicProfile, type ScoringMode} from "./scoringModel";
 import {ScoringChangeConfirm, recomputesResults} from "./ScoringChangeConfirm";
-import {hintIndicator, isChoiceKind, taskBadges, taskKind, type HintIndicator, type StandReadiness} from "./taskRowModel";
+import {hintIndicator, isUnscoredKind, taskBadges, taskKind, type HintIndicator, type StandReadiness} from "./taskRowModel";
 
 type ScoringKind = "event" | "static" | "dynamic";
 type ScoringDraft = {kind: ScoringKind; points: string; profile: DynamicProfile};
@@ -141,8 +141,8 @@ function TaskScoring({eventID, attachmentID, challenge, scoring, lifecycle, disa
 }
 
 // “Hints”: on/off plus the event's price per hint (the catalog sets only the level).
-function TaskHints({eventID, attachmentID, challenge, disabled, onSaved, onHintsEnabled}: {
-    eventID: string; attachmentID: string; challenge: EventBoardChallenge; disabled: boolean; onSaved: () => Promise<unknown>; onHintsEnabled: (enabled: boolean) => void;
+function TaskHints({eventID, attachmentID, challenge, priced, disabled, onSaved, onHintsEnabled}: {
+    eventID: string; attachmentID: string; challenge: EventBoardChallenge; priced: boolean; disabled: boolean; onSaved: () => Promise<unknown>; onHintsEnabled: (enabled: boolean) => void;
 }) {
     const [drafts, setDrafts] = useSessionDraftState<Record<string, string>>(`task-hints-${attachmentID}-${challenge.ID}`, {});
     const [saving, setSaving] = useState(false);
@@ -174,17 +174,17 @@ function TaskHints({eventID, attachmentID, challenge, disabled, onSaved, onHints
                     <span className="event-exercise-hints__name">{t("manage.exercises.unlocks.hintNumber", {number: index + 1})}</span>
                     <span className="event-exercise-hints__level">{hintLevelLabel(hint.Level)}</span>
                     {text ? <EventTooltip content={text} className="event-exercise-hints__tip" truncated>{() => <span className="event-exercise-hints__text">{text}</span>}</EventTooltip> : <span className="event-exercise-hints__text">{t("manage.exercises.hints.noText")}</span>}
-                    <label className="event-exercise-hints__cost">
+                    {priced && <label className="event-exercise-hints__cost">
                         <span className="event-manage-visually-hidden">{t("manage.exercises.hints.costLabel", {number: index + 1})}</span>
                         <input className="event-manage-input" type="number" inputMode="numeric" min={0} max={10000} step={1} value={value} placeholder="0"
                             aria-invalid={!hintCostDraftValid(value)} aria-describedby={!hintCostDraftValid(value) ? `hint-cost-${hint.ID}-error` : undefined} disabled={locked}
                             onChange={changeEvent => setDrafts(current => ({...current, [hint.ID]: changeEvent.target.value}))} />
                         <span className="event-exercise-hints__unit">{t("manage.exercises.hints.points")}</span>
                         {!hintCostDraftValid(value) && <span id={`hint-cost-${hint.ID}-error`} className="event-manage-validation" role="alert">{t("manage.exercises.hints.invalid")}</span>}
-                    </label>
+                    </label>}
                 </li>;
             })}</ol>
-            <EventButton saveDirty={changes.length > 0} busy={saving} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--sm ib-btn--primary event-task__save" type="button" disabled={locked || !valid} onClick={() => void saveCosts()}>{t("manage.exercises.hints.save")}</EventButton>
+            {priced && <EventButton saveDirty={changes.length > 0} busy={saving} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--sm ib-btn--primary event-task__save" type="button" disabled={locked || !valid} onClick={() => void saveCosts()}>{t("manage.exercises.hints.save")}</EventButton>}
         </>}
     </section>;
 }
@@ -214,9 +214,9 @@ export function HintMark({hints}: {hints: HintIndicator}) {
 // One task of a set: a thin row (name, first description line, badges) that
 // expands into “Scoring”, “Hints” and “Attempts”. A task has no actions of its own:
 // a set is edited, shown and removed as a whole.
-export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, stand, canManage, eventAttempts, eventChoiceAttempts, onSaved, onHintsEnabled, onMaxAttempts}: {
+export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, stand, canManage, eventAttempts, onSaved, onHintsEnabled, onMaxAttempts}: {
     eventID: string; attachment: EventExerciseAttachment; challenge: EventBoardChallenge; scoring: ManageScoring; lifecycle: ManageLifecycle;
-    stand: StandReadiness | null; canManage: boolean; eventAttempts: number | null; eventChoiceAttempts: number | null; onSaved: () => Promise<unknown>;
+    stand: StandReadiness | null; canManage: boolean; eventAttempts: number | null; onSaved: () => Promise<unknown>;
     onHintsEnabled: (challengeID: string, enabled: boolean) => void; onMaxAttempts: (challengeID: string, limit: number | null) => void;
 }) {
     const [open, setOpen] = useSessionDraftState(`task-open-${attachment.ID}-${challenge.ID}`, false, {dirty: () => false});
@@ -228,6 +228,8 @@ export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, sta
     // A theory task is only read: nothing to score, hint, retry or correct.
     const kind = taskKind(challenge);
     const practice = kind !== "theory";
+    // Only a flag task has a value, priced hints and a limit of attempts.
+    const unscored = isUnscoredKind(kind);
     return <li className={`event-task${open ? " is-open" : ""}`}>
         {/* The row toggles the task; its buttons and links keep their own action. */}
         <div className="event-task__row" onClick={clickEvent => { if (practice && !(clickEvent.target as HTMLElement).closest("button, a")) toggle(); }}>
@@ -247,9 +249,9 @@ export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, sta
         </div>
         {correcting && <QuestionCorrectionDialog eventID={eventID} challengeID={challenge.ID} challengeName={challenge.Snapshot.name} open onClose={() => setCorrecting(false)} />}
         {practice && open && <div className="event-task__panel" id={panelID}>
-            <TaskScoring eventID={eventID} attachmentID={attachment.ID} challenge={challenge} scoring={scoring} lifecycle={lifecycle} disabled={!canManage} onSaved={onSaved} />
-            <TaskHints eventID={eventID} attachmentID={attachment.ID} challenge={challenge} disabled={!canManage} onSaved={onSaved} onHintsEnabled={enabled => onHintsEnabled(challenge.ID, enabled)} />
-            <TaskAttempts challenge={challenge} eventAttempts={isChoiceKind(kind) ? eventChoiceAttempts : eventAttempts} disabled={!canManage} onMaxAttempts={limit => onMaxAttempts(challenge.ID, limit)} />
+            {!unscored && <TaskScoring eventID={eventID} attachmentID={attachment.ID} challenge={challenge} scoring={scoring} lifecycle={lifecycle} disabled={!canManage} onSaved={onSaved} />}
+            <TaskHints eventID={eventID} attachmentID={attachment.ID} challenge={challenge} priced={!unscored} disabled={!canManage} onSaved={onSaved} onHintsEnabled={enabled => onHintsEnabled(challenge.ID, enabled)} />
+            {!unscored && <TaskAttempts challenge={challenge} eventAttempts={eventAttempts} disabled={!canManage} onMaxAttempts={limit => onMaxAttempts(challenge.ID, limit)} />}
         </div>}
     </li>;
 }

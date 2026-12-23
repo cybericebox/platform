@@ -45,3 +45,5 @@
 .event-task__book,.ib-tile__book{width:16px;height:16px;flex:none}
 /* The row aligns by text baseline and a drawing has none: the book is centred, or its row grows and it stands high. */
 .event-task__row .event-task__pts:has(.event-task__book){display:flex;align-self:center}
+/* A task that gives no points says so in words where a flag task has its value. */
+.ib-tile .ib-tile__pts--none{font-family:inherit;font-size:var(--ib-fs-13);letter-spacing:0;color:inherit}

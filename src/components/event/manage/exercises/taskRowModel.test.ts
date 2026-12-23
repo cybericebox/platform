@@ -29,7 +29,7 @@ describe("task row", () => {
     it("names the kind of a task that is not a flag, and gives theory no points", () => {
         const badges = (patch: object) => taskBadges({ScoringOverride: null, Points: 250, PointsManual: false, Snapshot: {...Snapshot, ...patch}}, null).map(badge => badge.label);
         expect(badges({answer: {type: "flag"}})).toEqual(["250 балів"]);
-        expect(badges({answer: {type: "match"}})).toEqual(["Відповідність", "250 балів"]);
+        expect(badges({answer: {type: "match"}})).toEqual(["Відповідність", "без балів"]);
         expect(badges({kind: "theory"})).toEqual(["Теорія"]);
     });
 

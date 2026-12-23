@@ -66,7 +66,7 @@ export function ChallengeSettings() {
     const [edit, setEdit] = useSessionDraftState<{eventID: string; value: ScoringDraft} | null>("challenge-scoring-table", null, {reconcile: true, dirty: current => !scoring.data ? undefined : !!current && JSON.stringify(current.value) !== JSON.stringify(draftOf(scoring.data))});
     const [saving, setSaving] = useState(false);
     // What waits for the answer to «Change the scoring?»: the form, or the new position of the partial points switch.
-    const [confirming, setConfirming] = useState<"form" | {partial: boolean} | null>(null);
+    const [confirming, setConfirming] = useState<"form" | null>(null);
     // Config saves run one after another; the controls never wait for them.
     const configQueue = useRef<Promise<void>>(Promise.resolve());
     const configVersion = useRef(0);
@@ -98,16 +98,10 @@ export function ChallengeSettings() {
         else void store();
     }
 
-    function changePartialPoints(partial: boolean) {
-        if (recomputesResults(lifecycle.data!)) setConfirming({partial});
-        else saveConfig({PartialPoints: partial});
-    }
-
     function confirmChange() {
         const change = confirming;
         setConfirming(null);
         if (change === "form") void store();
-        else if (change) saveConfig({PartialPoints: change.partial});
     }
 
     async function store() {
@@ -129,7 +123,7 @@ export function ChallengeSettings() {
         finally {setSaving(false);}
     }
 
-    function saveConfig(patch: Partial<Pick<ManageConfig, "ShowDifficulty" | "HintChargeMode" | "TaskRevealMode" | "MaxFlagAttempts" | "MaxChoiceAttempts" | "PartialPoints" | "LabPolicy">>) {
+    function saveConfig(patch: Partial<Pick<ManageConfig, "ShowDifficulty" | "HintChargeMode" | "TaskRevealMode" | "MaxFlagAttempts" | "LabPolicy">>) {
         if (!config.data || !canManage) return;
         const key = ["event-management-config", eventID];
         // Capture each complete desired config before queuing; failures cannot lose a newer choice.
@@ -195,11 +189,6 @@ export function ChallengeSettings() {
                 <EventSwitch className="event-manage-form__switch" checked={value.ForceEventScoring} onCheckedChange={checked => update({ForceEventScoring: checked})} disabled={disabled} label={t("manage.challenges.scoring.force")} />
                 <p>{t("manage.challenges.scoring.forceNote")}</p>
             </div>
-            {/* Saved at once, apart from the form: the Save button does not wait for it. */}
-            <div className="event-challenge-settings__switch">
-                <EventSwitch className="event-manage-form__switch" checked={config.data.PartialPoints ?? false} disabled={disabled} onCheckedChange={changePartialPoints} label={t("manage.challenges.scoring.partial")} />
-                <p>{t("manage.challenges.scoring.partialNote")}</p>
-            </div>
             <div className="event-manage-savebar"><EventButton saveDirty={dirty} className="ib-btn ib-btn--primary" type="submit" disabled={disabled || saving || !valid || !!problem} busy={saving} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton></div>
         </form>
         <ScoringChangeConfirm open={confirming !== null} onCancel={() => setConfirming(null)} onConfirm={confirmChange} />
@@ -219,8 +208,6 @@ export function ChallengeSettings() {
             <div className="event-manage-section__head"><h2 id="attempts-title">{t("manage.challenges.attempts.title")}</h2><p>{t("manage.challenges.attempts.subtitle")}</p></div>
             <AttemptLimitField id="max-flag-attempts" title={t("manage.challenges.attempts.label")} help={t("manage.challenges.attempts.help")} value={config.data.MaxFlagAttempts}
                 placeholder={t("manage.challenges.attempts.placeholder")} disabled={!canManage} onCommit={limit => saveConfig({MaxFlagAttempts: limit})} />
-            <AttemptLimitField id="max-choice-attempts" title={t("manage.challenges.attempts.choiceLabel")} help={t("manage.challenges.attempts.choiceHelp")} value={config.data.MaxChoiceAttempts}
-                placeholder={t("manage.challenges.attempts.placeholder")} disabled={!canManage} onCommit={limit => saveConfig({MaxChoiceAttempts: limit})} />
         </section>
         <section className="event-manage-section" aria-labelledby="reveal-title">
             <div className="event-manage-section__head"><h2 id="reveal-title">{t("manage.challenges.reveal.title")}</h2><p>{t("manage.challenges.reveal.subtitle")}</p></div>
