@@ -564,13 +564,6 @@ func TestCreateEvent_AlsoCreatesConfig(t *testing.T) {
 				CreatedAt: arg.CreatedAt, UpdatedAt: arg.UpdatedAt,
 			}, nil
 		})
-	q.EXPECT().CreateEventManager(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, arg postgres.CreateEventManagerParams) (postgres.EventManager, error) {
-			if arg.EventID == uuid.Nil || arg.UserID != adminID || arg.Role != 0 {
-				t.Fatalf("want owner membership for the event creator, got %+v", arg)
-			}
-			return postgres.EventManager{EventID: arg.EventID, UserID: arg.UserID, Role: arg.Role, CreatedAt: arg.CreatedAt}, nil
-		})
 
 	v, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
 		Tag: "myevent", Name: "My Event", AvailableFrom: availableFrom, ArchiveAt: archiveAt, CreatedBy: adminID,

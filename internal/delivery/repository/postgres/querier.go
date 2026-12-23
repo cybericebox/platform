@@ -120,6 +120,7 @@ type Querier interface {
 	ClearUserStepUps(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Decides how the run ends; the teardown follows and then FinishAssistantRun. Only the first decision counts.
 	CloseAssistantRun(ctx context.Context, arg CloseAssistantRunParams) (int64, error)
+	CloseHeadInvitations(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	CloseStaffInvitation(ctx context.Context, arg CloseStaffInvitationParams) (int64, error)
 	// When, in which lab group, the live telemetry (raw rows and current state) of the events gave which IP to the client
 	// (under its real name or its pseudonym): the first and the last observation.
@@ -452,6 +453,7 @@ type Querier interface {
 	DeleteEventExerciseAfterLinks(ctx context.Context, arg DeleteEventExerciseAfterLinksParams) error
 	// The rule is gone: nothing new comes from it and nothing it delivered holds anybody.
 	DeleteEventFormAssignment(ctx context.Context, arg DeleteEventFormAssignmentParams) (int64, error)
+	DeleteEventHeadRow(ctx context.Context, arg DeleteEventHeadRowParams) error
 	// Resets an Event override: every Event row (any status) of the type goes, so
 	// the Event falls back to the platform template.
 	DeleteEventInAppTemplatesOfType(ctx context.Context, arg DeleteEventInAppTemplatesOfTypeParams) (int64, error)
@@ -541,6 +543,8 @@ type Querier interface {
 	DeleteUnreferencedFiles(ctx context.Context, createdBefore time.Time) ([]DeleteUnreferencedFilesRow, error)
 	DeleteUserDraftKey(ctx context.Context, arg DeleteUserDraftKeyParams) (int64, error)
 	DeleteUserDraftKeysExcept(ctx context.Context, arg DeleteUserDraftKeysExceptParams) (int64, error)
+	// Every role a person holds at the event themself; roles through a group are changed in the group.
+	DeleteUserEventGrants(ctx context.Context, arg DeleteUserEventGrantsParams) error
 	DeleteUserPasskey(ctx context.Context, arg DeleteUserPasskeyParams) (int64, error)
 	DeleteUserPasskeys(ctx context.Context, userID uuid.UUID) (int64, error)
 	DeleteUserProvider(ctx context.Context, arg DeleteUserProviderParams) (int64, error)
@@ -760,6 +764,7 @@ type Querier interface {
 	// The team a person is in now (null: none), the team an answer to a requirement of a team is written for.
 	GetEventFormUserTeam(ctx context.Context, arg GetEventFormUserTeamParams) (uuid.NullUUID, error)
 	GetEventFormVersionByID(ctx context.Context, arg GetEventFormVersionByIDParams) (EventFormVersion, error)
+	GetEventHeadID(ctx context.Context, eventID uuid.UUID) (uuid.UUID, error)
 	GetEventInfrastructureAllowed(ctx context.Context, id uuid.UUID) (bool, error)
 	// The first task open the event recorded: solves before it cannot be judged
 	// by access (the collector did not exist yet). 'epoch' = none recorded.
@@ -1032,6 +1037,7 @@ type Querier interface {
 	GetSiteBanner(ctx context.Context, id uuid.UUID) (SiteBanner, error)
 	GetStaffEvent(ctx context.Context, id uuid.UUID) (GetStaffEventRow, error)
 	GetStaffInvitation(ctx context.Context, arg GetStaffInvitationParams) (GetStaffInvitationRow, error)
+	GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (string, error)
 	// Any team of the event, including the moderators team.
 	GetStandTeam(ctx context.Context, arg GetStandTeamParams) (EventTeam, error)
 	GetStandingWithdrawal(ctx context.Context, eventChallengeID uuid.UUID) (GetStandingWithdrawalRow, error)
@@ -1148,6 +1154,8 @@ type Querier interface {
 	ListActiveBannersByUser(ctx context.Context, arg ListActiveBannersByUserParams) ([]ListActiveBannersByUserRow, error)
 	// The working links of all screens of the event (at most one per screen).
 	ListActiveEventLiveScreenLinks(ctx context.Context, arg ListActiveEventLiveScreenLinksParams) ([]EventLiveScreenLink, error)
+	// The events that are not archived whose head is the person.
+	ListActiveEventsHeadedBy(ctx context.Context, userID uuid.UUID) ([]ListActiveEventsHeadedByRow, error)
 	ListActiveFutureTimedEventFormAssignments(ctx context.Context, eventID uuid.UUID) ([]EventFormAssignment, error)
 	// The token hashes of every working link: the screen limiter gives only
 	// these links their own request budget.
@@ -1405,6 +1413,10 @@ type Querier interface {
 	ListEventGroupAllocations(ctx context.Context, eventID uuid.UUID) ([]EventTeamGroupAllocation, error)
 	// Every challenge of the event's active sets in one group (NULL = no group).
 	ListEventGroupChallengeIDs(ctx context.Context, arg ListEventGroupChallengeIDsParams) ([]uuid.UUID, error)
+	// Every role 0 row of the event, the holder of the grant last: removing in this order promotes nobody in passing.
+	ListEventHeadRows(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
+	// The head of each of the events that has one, and the invitation of a head that waits.
+	ListEventHeads(ctx context.Context, eventIds []uuid.UUID) ([]ListEventHeadsRow, error)
 	// Who unlocked which hint (moderators): team public name, member, cost.
 	ListEventHintUnlocks(ctx context.Context, eventID uuid.UUID) ([]ListEventHintUnlocksRow, error)
 	ListEventIDsByTag(ctx context.Context, tag string) ([]uuid.UUID, error)
@@ -2628,6 +2640,8 @@ type Querier interface {
 	// A team can own VPN clients and a gateway before it has any challenge Lab.
 	// On withdrawal, make those groups eligible for the same durable cleanup job.
 	QueueWithdrawnEmptyLabGroups(ctx context.Context, now time.Time) error
+	// The invitations that still wait and that a former owner sent become the new owner's: what they offered stays.
+	ReassignStaffInvitations(ctx context.Context, arg ReassignStaffInvitationsParams) (int64, error)
 	RecomputeEventGroupRetentionPins(ctx context.Context, eventID uuid.UUID) error
 	RecomputeEventLabRetentionPins(ctx context.Context, arg RecomputeEventLabRetentionPinsParams) error
 	// Immutable committed original birth is identity only; desired intent and all
@@ -2875,6 +2889,8 @@ type Querier interface {
 	SetEventExerciseStage(ctx context.Context, arg SetEventExerciseStageParams) (EventExercise, error)
 	SetEventFormAssignmentBlocks(ctx context.Context, arg SetEventFormAssignmentBlocksParams) (int64, error)
 	SetEventFormAssignmentRemind(ctx context.Context, arg SetEventFormAssignmentRemindParams) (int64, error)
+	// The head of an event: event_managers role 0, mirrored into the grant event_owner.
+	SetEventHeadRow(ctx context.Context, arg SetEventHeadRowParams) error
 	// The one switch: every task of the active sets that has hints follows it. Costs and opened hints stay.
 	SetEventHintsEnabled(ctx context.Context, arg SetEventHintsEnabledParams) (int64, error)
 	// Recompute of an event's lab telemetry rollups from the archive
@@ -2935,6 +2951,7 @@ type Querier interface {
 	SetPlatformSMTPProviderEnabled(ctx context.Context, arg SetPlatformSMTPProviderEnabledParams) (MailSmtpConfig, error)
 	SetResourceCalendarSettings(ctx context.Context, arg SetResourceCalendarSettingsParams) error
 	SetSessionStepUp(ctx context.Context, arg SetSessionStepUpParams) (int64, error)
+	SetStaffInvitationHead(ctx context.Context, arg SetStaffInvitationHeadParams) error
 	// A person who has finished a newer version of a form is finished with the older ones: they could not answer them any more
 	// (an answer goes to the newest delivery) and nothing else would ever let them go.
 	SettleSupersededEventFormDeliveries(ctx context.Context, arg SettleSupersededEventFormDeliveriesParams) (int64, error)

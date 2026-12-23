@@ -274,6 +274,7 @@ POST /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | refused
 POST /api/events/:id/manage/forms/:formID/deliveries/:userID/return | refused
 POST /api/events/:id/manage/forms/:formID/deliveries/:userID/waive | refused
 PUT /api/events/:id/manage/general | refused
+PUT /api/events/:id/manage/head | refused
 GET /api/events/:id/manage/hint-unlocks | refused
 GET /api/events/:id/manage/hints | refused
 PUT /api/events/:id/manage/hints | refused

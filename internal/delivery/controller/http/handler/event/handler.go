@@ -2245,7 +2245,7 @@ func (h *Handler) create(ctx *gin.Context) {
 	}
 	input := eventUseCase.CreateEventInput{
 		Tag: req.Tag, Name: req.Name, AvailableFrom: req.AvailableFrom, ArchiveAt: nullableRequestTime(req.ArchiveAt), CreatedBy: claims.UserID,
-		InfrastructureAllowed: req.InfrastructureAllowed,
+		InfrastructureAllowed: req.InfrastructureAllowed, HeadEmail: req.HeadEmail,
 	}
 	if req.CopyFromEventID != nil {
 		input.CopyFromEventID = *req.CopyFromEventID

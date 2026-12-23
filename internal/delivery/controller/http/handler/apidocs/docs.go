@@ -12496,6 +12496,71 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/head": {
+            "put": {
+                "description": "An account that can hold access becomes the owner at once; any other address gets an invitation (valid 14 days) and the current owner stays until it signs in. The former owner leaves the team.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Make the person with an e-mail address the one owner of the event",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the new owner",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/eventStaff.headRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventStaff.headResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/hint-unlocks": {
             "get": {
                 "produces": [
@@ -38384,6 +38449,9 @@ const docTemplate = `{
         },
         "event.createEventRequest": {
             "type": "object",
+            "required": [
+                "HeadEmail"
+            ],
             "properties": {
                 "ArchiveAt": {
                     "type": "string"
@@ -38393,6 +38461,10 @@ const docTemplate = `{
                 },
                 "CopyFromEventID": {
                     "description": "CopyFromEventID copies the settings, theme, pages, organizers and task sets (unpublished) of that event; never\nparticipants, teams, invitations, results, stands, the reservation or analytics.",
+                    "type": "string"
+                },
+                "HeadEmail": {
+                    "description": "HeadEmail names the one head of the event (an account, or an invitation when there is none yet); the creator gets\nno role unless they name themself.",
                     "type": "string"
                 },
                 "InfrastructureAllowed": {
@@ -39093,6 +39165,29 @@ const docTemplate = `{
                 }
             }
         },
+        "event.eventHeadResponse": {
+            "type": "object",
+            "properties": {
+                "Assigned": {
+                    "type": "boolean"
+                },
+                "Email": {
+                    "type": "string"
+                },
+                "FirstName": {
+                    "type": "string"
+                },
+                "Inactive": {
+                    "type": "boolean"
+                },
+                "InvitedEmail": {
+                    "type": "string"
+                },
+                "LastName": {
+                    "type": "string"
+                }
+            }
+        },
         "event.eventInAppTemplateRequest": {
             "type": "object",
             "properties": {
@@ -39393,6 +39488,14 @@ const docTemplate = `{
                 },
                 "FinishAt": {
                     "type": "string"
+                },
+                "Head": {
+                    "description": "Head is who heads the event (the admin list and card).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/event.eventHeadResponse"
+                        }
+                    ]
                 },
                 "ID": {
                     "type": "string"
@@ -46584,6 +46687,33 @@ const docTemplate = `{
                 }
             }
         },
+        "eventStaff.headRequest": {
+            "type": "object",
+            "required": [
+                "Email"
+            ],
+            "properties": {
+                "Email": {
+                    "type": "string"
+                },
+                "Reason": {
+                    "description": "Reason is required when somebody else than the head changes it.",
+                    "type": "string"
+                }
+            }
+        },
+        "eventStaff.headResponse": {
+            "type": "object",
+            "properties": {
+                "Email": {
+                    "type": "string"
+                },
+                "Pending": {
+                    "description": "Pending: an invitation waits, the current head stays until the address signs in.",
+                    "type": "boolean"
+                }
+            }
+        },
         "eventStaff.itemResponse": {
             "type": "object",
             "properties": {
@@ -46654,6 +46784,10 @@ const docTemplate = `{
             "properties": {
                 "CanChange": {
                     "description": "CanChange: the caller may give roles at this event.",
+                    "type": "boolean"
+                },
+                "CanTransferHead": {
+                    "description": "CanTransferHead: the caller may pass the role of the head on.",
                     "type": "boolean"
                 },
                 "Items": {

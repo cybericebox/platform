@@ -24,6 +24,9 @@ type CreateEventInput struct {
 	AvailableFrom time.Time
 	ArchiveAt     time.Time
 	CreatedBy     uuid.UUID
+	// HeadEmail names the one head of the new event: an account, or an invitation when there is none yet. The creator
+	// gets no role unless they name themself. The route requires it.
+	HeadEmail string
 	// InfrastructureAllowed nil defaults to whether Laboratory is available.
 	InfrastructureAllowed *bool
 	// CopyFromEventID, when set, copies the settings, theme, pages, organizers and task sets of that event (never

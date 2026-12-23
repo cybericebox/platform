@@ -18,13 +18,15 @@ import (
 )
 
 type eventResponse struct {
-	ID              uuid.UUID  `json:"ID"`
-	Tag             string     `json:"Tag"`
-	Name            string     `json:"Name"`
-	AvailableFrom   time.Time  `json:"AvailableFrom"`
-	ArchiveAt       *time.Time `json:"ArchiveAt"`
-	Status          string     `json:"Status"`
-	LifecycleStatus string     `json:"LifecycleStatus"`
+	// Head is who heads the event (the admin list and card).
+	Head            *eventHeadResponse `json:"Head,omitempty"`
+	ID              uuid.UUID          `json:"ID"`
+	Tag             string             `json:"Tag"`
+	Name            string             `json:"Name"`
+	AvailableFrom   time.Time          `json:"AvailableFrom"`
+	ArchiveAt       *time.Time         `json:"ArchiveAt"`
+	Status          string             `json:"Status"`
+	LifecycleStatus string             `json:"LifecycleStatus"`
 	// InfrastructureAllowed is set at creation; an administrator changes it only before publication.
 	InfrastructureAllowed bool      `json:"InfrastructureAllowed"`
 	CreatedAt             time.Time `json:"CreatedAt"`
@@ -72,6 +74,18 @@ type createEventRequest struct {
 	// CopyFromEventID copies the settings, theme, pages, organizers and task sets (unpublished) of that event; never
 	// participants, teams, invitations, results, stands, the reservation or analytics.
 	CopyFromEventID *uuid.UUID `json:"CopyFromEventID"`
+	// HeadEmail names the one head of the event (an account, or an invitation when there is none yet); the creator gets
+	// no role unless they name themself.
+	HeadEmail string `json:"HeadEmail" binding:"required,email"`
+}
+
+type eventHeadResponse struct {
+	Email        string `json:"Email"`
+	FirstName    string `json:"FirstName"`
+	LastName     string `json:"LastName"`
+	Assigned     bool   `json:"Assigned"`
+	Inactive     bool   `json:"Inactive"`
+	InvitedEmail string `json:"InvitedEmail"`
 }
 
 type setInfrastructureRequest struct {
@@ -461,7 +475,15 @@ func toResponse(v eventUseCase.EventView) eventResponse {
 		CreatedAt:             v.CreatedAt, UpdatedAt: v.UpdatedAt,
 		StartAt: v.StartAt, FinishAt: v.FinishAt,
 		Counts: toEventCountsResponse(v.Counts),
+		Head:   toEventHeadResponse(v.Head),
 	}
+}
+
+func toEventHeadResponse(h *eventUseCase.EventHeadView) *eventHeadResponse {
+	if h == nil {
+		return nil
+	}
+	return &eventHeadResponse{Email: h.Email, FirstName: h.FirstName, LastName: h.LastName, Assigned: h.Assigned, Inactive: h.Inactive, InvitedEmail: h.InvitedEmail}
 }
 
 func toEventCountsResponse(c *eventUseCase.EventCountsView) *eventCountsResponse {

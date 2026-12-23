@@ -11,6 +11,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	"github.com/cybericebox/backend/internal/model"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
+	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/pkg/pagination"
@@ -328,7 +329,10 @@ func (u *AuthUseCase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	}
 	// Authorize against the loaded target before the cascade mutates it.
 	return u.deleteUserCascade(ctx, userID, func(target *userModel.User) error {
-		return requireManageableTarget(caller.Role, rbac.Role(target.Role))
+		if err := requireManageableTarget(caller.Role, rbac.Role(target.Role)); err != nil {
+			return err
+		}
+		return u.requireNoHeadedEvents(ctx, userID, eventStaffModel.ErrUserHeadOfActiveEvents)
 	})
 }
 

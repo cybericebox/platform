@@ -10,16 +10,15 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"github.com/cybericebox/backend/pkg/pagination"
 )
@@ -95,13 +94,6 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 	if _, err = eventConfigRepo.New(txRepo).Create(txCtx, eventConfigModel.NewEventConfig(created.ID, now)); err != nil {
 		return EventView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create event config").Err()
 	}
-	owner, err := eventManagerModel.New(created.ID, in.CreatedBy, eventManagerModel.RoleOwner, now)
-	if err != nil {
-		return EventView{}, err
-	}
-	if _, err = eventManagerRepo.New(txRepo).Create(txCtx, owner); err != nil {
-		return EventView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create event owner").Err()
-	}
 	var ownVersions []exerciseModel.ExerciseVersion
 	if in.CopyFromEventID != uuid.Nil {
 		if ownVersions, err = u.copyEventContent(
@@ -115,8 +107,22 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 			return EventView{}, err
 		}
 	}
+	// After the copy: the head named here wins over a moderator of the same name among the copied ones.
+	var appointed AfterCommit
+	if in.HeadEmail != "" {
+		if u.headAppointer == nil {
+			return EventView{}, model.ErrPlatform.WithMessage("The appointment of the head is not configured").Err()
+		}
+		if appointed, err = u.headAppointer(txCtx, txRepo, created.ID, in.CreatedBy, in.HeadEmail); err != nil {
+			return EventView{}, err
+		}
+	}
 	if err = unit.Save(); err != nil {
 		return EventView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create event").Err()
+	}
+	// The event is saved: a follow-up that fails (a letter, the lab access) is done again by its own pass.
+	if err = RunAfterCommit(ctx, appointed); err != nil {
+		log.Warn().Err(err).Stringer("event_id", created.ID).Msg("The follow-up of the appointment of the head failed")
 	}
 	if in.CopyFromEventID != uuid.Nil {
 		u.copyEventMedia(ctx, in.CopyFromEventID, created.ID, ownVersions)
@@ -157,6 +163,9 @@ func (u *EventUseCase) GetEvent(ctx context.Context, id uuid.UUID) (EventView, e
 			StandsReady:  c.StandsReady,
 			StandsTotal:  c.StandsTotal,
 		}
+	}
+	if err = u.withHeads(ctx, []*EventView{&view}); err != nil {
+		return EventView{}, err
 	}
 	return view, nil
 }
@@ -206,6 +215,18 @@ func (u *EventUseCase) tagsChanged() {
 
 // ListEvents returns a keyset page filtered by search. Route gate: events.read.
 func (u *EventUseCase) ListEvents(ctx context.Context, f ListEventsFilter) (EventsListResult, error) {
+	res, err := u.listEvents(ctx, f)
+	if err != nil {
+		return res, err
+	}
+	views := make([]*EventView, len(res.Events))
+	for i := range res.Events {
+		views[i] = &res.Events[i]
+	}
+	return res, u.withHeads(ctx, views)
+}
+
+func (u *EventUseCase) listEvents(ctx context.Context, f ListEventsFilter) (EventsListResult, error) {
 	now := time.Now()
 	limit := f.PageSize
 	if limit <= 0 || limit > pagination.MaxPageSize {

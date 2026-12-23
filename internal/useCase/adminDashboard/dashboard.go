@@ -16,13 +16,15 @@ import (
 )
 
 // Attention kinds: what needs the admin and where to fix it (Target is a place of the admin panel: stands,
-// reservations, elevations, errors, mail; the items point at events or error groups).
+// reservations, elevations, errors, mail; the items point at events or error groups). mail_not_set_up is a state, not a
+// list: its Count is 0.
 const (
 	KindFailedStands        = "failed_stands"
 	KindEventsNoReservation = "events_without_reservation"
 	KindPendingElevations   = "pending_elevations"
 	KindOpenErrors          = "open_errors"
 	KindMailErrors          = "mail_errors"
+	KindMailNotSetUp        = "mail_not_set_up"
 	TargetStands            = "stands"
 	TargetReservations      = "reservations"
 	TargetElevations        = "elevations"
@@ -72,9 +74,15 @@ type (
 		) ([]platformAnalyticsRepo.InfraCapacity, error)
 	}
 
+	// Mail tells whether platform mail has a server to go out through (satisfied by *mail.MailUseCase).
+	Mail interface {
+		PlatformMailConfigured(ctx context.Context) (bool, error)
+	}
+
 	Dashboard struct {
 		store Store
 		infra Infra
+		mail  Mail
 		now   func() time.Time
 	}
 
@@ -118,8 +126,8 @@ type (
 	}
 )
 
-func New(store Store, infra Infra) *Dashboard {
-	return &Dashboard{store: store, infra: infra, now: time.Now}
+func New(store Store, infra Infra, mail Mail) *Dashboard {
+	return &Dashboard{store: store, infra: infra, mail: mail, now: time.Now}
 }
 
 // SetClock replaces the clock (tests).
@@ -193,7 +201,7 @@ func (d *Dashboard) GetAdminDashboard(ctx context.Context) (View, error) {
 func (d *Dashboard) attention(ctx context.Context, now time.Time) ([]Attention, error) {
 	out := []Attention{}
 	for _, collect := range []func(context.Context, time.Time) ([]Attention, error){
-		d.standAttention, d.elevationAttention, d.errorAttention, d.mailAttention,
+		d.mailSetupAttention, d.standAttention, d.elevationAttention, d.errorAttention, d.mailAttention,
 	} {
 		items, err := collect(ctx, now)
 		if err != nil {
@@ -272,6 +280,28 @@ func (d *Dashboard) errorAttention(ctx context.Context, _ time.Time) ([]Attentio
 		return nil, fail(err, "Failed to read the open errors")
 	}
 	return listAttention(KindOpenErrors, TargetErrors, open), nil
+}
+
+// mailSetupAttention is for who may read the mail settings. That key alone does not open the dashboard, so it is not
+// one of the block keys.
+func (d *Dashboard) mailSetupAttention(ctx context.Context, _ time.Time) ([]Attention, error) {
+	permission := rbac.PermPlatformSettingsRead
+	if !authz.PlatformKey(
+		ctx,
+		"adminDashboard."+string(permission),
+		rbac.HasPermissionInContext(ctx, permission),
+		authz.PlatformSettingsRead,
+	) {
+		return nil, nil
+	}
+	configured, err := d.mail.PlatformMailConfigured(ctx)
+	if err != nil {
+		return nil, fail(err, "Failed to read the mail settings")
+	}
+	if configured {
+		return nil, nil
+	}
+	return []Attention{{Kind: KindMailNotSetUp, Target: TargetMail}}, nil
 }
 
 func (d *Dashboard) mailAttention(ctx context.Context, now time.Time) ([]Attention, error) {
