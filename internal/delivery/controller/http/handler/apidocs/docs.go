@@ -3987,9 +3987,45 @@ const docTemplate = `{
                 }
             }
         },
-        "/auth/sign-in/recovery": {
+        "/auth/sign-in/second-step": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "What the second step of the sign-in waiting in this browser may be answered with",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/auth.secondStepStateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/sign-in/second-step/passkey": {
             "post": {
-                "description": "Only for an account with a password and a second factor: the password is always checked, the code stands in for the lost factor. The session may then replace the factor and get new codes; the use is journaled and mailed to the owner.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3999,15 +4035,167 @@ const docTemplate = `{
                 "tags": [
                     "auth"
                 ],
-                "summary": "Sign in with a one-time recovery code when the second factor is lost",
+                "summary": "Finish the sign-in with a passkey",
                 "parameters": [
                     {
-                        "description": "credentials and code",
+                        "description": "ceremony and assertion",
                         "name": "body",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/auth.recoverySignInRequest"
+                            "$ref": "#/definitions/auth.secondStepPasskeyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/sign-in/second-step/passkey/begin": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Start a passkey answer to the second step",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/sign-in/second-step/recovery": {
+            "post": {
+                "description": "The session may then replace the factor and get new codes; the use is journaled and mailed to the owner.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Finish the sign-in with a one-time recovery code when the second factor is lost",
+                "parameters": [
+                    {
+                        "description": "recovery code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/auth.secondStepCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/sign-in/second-step/totp": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Finish the sign-in with a code of the authenticator app",
+                "parameters": [
+                    {
+                        "description": "code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/auth.secondStepCodeRequest"
                         }
                     }
                 ],
@@ -35549,27 +35737,6 @@ const docTemplate = `{
                 }
             }
         },
-        "auth.recoverySignInRequest": {
-            "type": "object",
-            "properties": {
-                "Code": {
-                    "type": "string"
-                },
-                "Email": {
-                    "type": "string"
-                },
-                "Password": {
-                    "description": "Password is always required: the code stands in for the second factor only, never for the password.",
-                    "type": "string"
-                },
-                "RecaptchaToken": {
-                    "type": "string"
-                },
-                "Redirect": {
-                    "type": "string"
-                }
-            }
-        },
         "auth.requestEmailChangeRequest": {
             "type": "object",
             "properties": {
@@ -35676,6 +35843,47 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "TOTPEnabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "auth.secondStepCodeRequest": {
+            "type": "object",
+            "required": [
+                "Code"
+            ],
+            "properties": {
+                "Code": {
+                    "type": "string",
+                    "maxLength": 64
+                }
+            }
+        },
+        "auth.secondStepPasskeyRequest": {
+            "type": "object",
+            "required": [
+                "CeremonyID",
+                "Credential"
+            ],
+            "properties": {
+                "CeremonyID": {
+                    "type": "string"
+                },
+                "Credential": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "auth.secondStepStateResponse": {
+            "type": "object",
+            "properties": {
+                "Passkey": {
+                    "type": "boolean"
+                },
+                "TOTP": {
                     "type": "boolean"
                 }
             }
@@ -46538,6 +46746,13 @@ const docTemplate = `{
                 "Story": {
                     "type": "object"
                 },
+                "StoryPlaceholders": {
+                    "description": "StoryPlaceholders are the values of the lab the story names; empty while it is closed.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exerciseModel.Placeholder"
+                    }
+                },
                 "Total": {
                     "type": "integer"
                 }
@@ -51353,6 +51568,13 @@ const docTemplate = `{
                         "$ref": "#/definitions/exercise.attachmentDTO"
                     }
                 },
+                "Placeholders": {
+                    "description": "Placeholders are the values of the lab the story names.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.placeholderDTO"
+                    }
+                },
                 "Story": {
                     "type": "object"
                 }
@@ -52496,6 +52718,21 @@ const docTemplate = `{
                 }
             }
         },
+        "exerciseModel.AccessKind": {
+            "type": "string",
+            "enum": [
+                "http",
+                "terminal",
+                "vnc",
+                "rdp"
+            ],
+            "x-enum-varnames": [
+                "AccessHTTP",
+                "AccessTerminal",
+                "AccessVNC",
+                "AccessRDP"
+            ]
+        },
         "exerciseModel.CheckDetail": {
             "type": "object",
             "properties": {
@@ -53174,6 +53411,81 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "exerciseModel.Placeholder": {
+            "type": "object",
+            "properties": {
+                "access": {
+                    "$ref": "#/definitions/exerciseModel.AccessKind"
+                },
+                "as_link": {
+                    "description": "IP constructor link form: the resolved value is scheme://ip[:port][path].",
+                    "type": "boolean"
+                },
+                "device_name": {
+                    "description": "External link (Kind == PlaceholderExternalLink): a link to one access entry of the device. Access is the kind of the\nentry (empty = http). The device must have an entry of that kind; vnc and rdp validate and resolve to nothing yet.",
+                    "type": "string"
+                },
+                "gateway": {
+                    "description": "Gateway (gateway.subnet, and ip with ip_reference \"gateway\") is the name of the gateway device whose /24 it is.",
+                    "type": "string"
+                },
+                "ip_reference": {
+                    "description": "IP constructor (Kind == PlaceholderIP)",
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/exerciseModel.PlaceholderKind"
+                },
+                "last_octet": {
+                    "description": "0..255",
+                    "type": "integer"
+                },
+                "octets_1to3": {
+                    "description": "static only",
+                    "type": "string"
+                },
+                "path": {
+                    "description": "starts with \"/\"; no spaces or quotes",
+                    "type": "string"
+                },
+                "port": {
+                    "description": "1..65535; 0 = the scheme default",
+                    "type": "integer"
+                },
+                "scheme": {
+                    "description": "one of PlaceholderLinkSchemes; required with AsLink",
+                    "type": "string"
+                },
+                "show_mask": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "exerciseModel.PlaceholderKind": {
+            "type": "string",
+            "enum": [
+                "gateway.subnet",
+                "ip",
+                "external.link"
+            ],
+            "x-enum-comments": {
+                "PlaceholderExternalLink": "proxy access URL",
+                "PlaceholderIP": "IP constructor"
+            },
+            "x-enum-descriptions": [
+                "",
+                "IP constructor",
+                "proxy access URL"
+            ],
+            "x-enum-varnames": [
+                "PlaceholderGatewaySubnet",
+                "PlaceholderIP",
+                "PlaceholderExternalLink"
+            ]
         },
         "exerciseModel.PodFailure": {
             "type": "object",
