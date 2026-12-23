@@ -104,7 +104,7 @@ describe("Integrity", () => {
     it("is closed to viewers without the sensitive level and asks for nothing", async () => {
         const calls = mockIntegrity({access: {Sections: true, Sensitive: false}});
         renderWith(<AnalyticsIntegrity />);
-        expect(await screen.findByText(/Ці дані бачать лише головний заходу/)).toBeTruthy();
+        expect(await screen.findByText(/Ці дані бачать лише власник заходу/)).toBeTruthy();
         expect(calls.some(call => call.url.includes("/analytics/integrity"))).toBe(false);
     });
 

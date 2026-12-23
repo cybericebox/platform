@@ -53,8 +53,8 @@ async function call<T>(eventID: string, path: string, schema: z.ZodType<T>, meth
 }
 const anything = z.unknown();
 
-export type PassHeadInput = {Email: string; KeepPrevious: boolean};
-// Pending: the address has no account yet, an invitation waits and the current head stays.
+export type PassHeadInput = {Email: string};
+// Pending: the address has no account yet, an invitation waits and the current owner stays.
 export async function passHead(eventID: string, input: PassHeadInput): Promise<{Pending: boolean}> {
     const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/head`, {
         method: "PUT", credentials: "include", cache: "no-store",

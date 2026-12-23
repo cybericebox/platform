@@ -38,20 +38,21 @@ const list = (extra: Record<string, unknown> = {}) => staffListSchema.parse({Mod
 const mount = () => render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><StaffPage /></QueryClientProvider>);
 
 describe("StaffPage", () => {
-    it("lets the head pass the role on, staying a moderator unless they say otherwise; an invited address changes nothing", async () => {
+    it("lets the owner pass the event on, saying they leave the team; an invited address changes nothing", async () => {
         api.list.mockResolvedValue(list({CanTransferHead: true, Items: [{...owner, Self: true}, jury]})); api.pass.mockResolvedValue({Pending: true});
         mount();
         await screen.findByText("Олена К");
         fireEvent.keyDown(screen.getByRole("button", {name: "Дії для Олена К"}), {key: "Enter"});
-        fireEvent.click(await screen.findByRole("menuitem", {name: "Передати роль"}));
+        fireEvent.click(await screen.findByRole("menuitem", {name: "Передати захід"}));
         const dialog = await screen.findByRole("alertdialog");
-        expect(within(dialog).getByRole<HTMLInputElement>("switch").checked).toBe(true);
-        fireEvent.change(within(dialog).getByLabelText("Пошта нового головного"), {target: {value: " next@x.test "}});
-        fireEvent.click(within(dialog).getByRole("button", {name: "Передати роль"}));
-        await waitFor(() => expect(api.pass).toHaveBeenCalledWith("e1", {Email: "next@x.test", KeepPrevious: true}));
+        expect(within(dialog).queryByRole("switch")).toBeNull();
+        expect(within(dialog).getByText(/owner@x\.test покине команду/)).toBeTruthy();
+        fireEvent.change(within(dialog).getByLabelText("Пошта нового власника"), {target: {value: " next@x.test "}});
+        fireEvent.click(within(dialog).getByRole("button", {name: "Передати захід"}));
+        await waitFor(() => expect(api.pass).toHaveBeenCalledWith("e1", {Email: "next@x.test"}));
         await waitFor(() => expect(api.toast).toHaveBeenCalledWith(expect.stringContaining("next@x.test")));
     });
-    it("offers the role of the head to nobody but the head", async () => {
+    it("offers passing the event on to nobody but the owner", async () => {
         api.list.mockResolvedValue(list({CanTransferHead: true}));
         mount();
         await screen.findByText("Олена К");
@@ -61,7 +62,7 @@ describe("StaffPage", () => {
         api.list.mockResolvedValue(list());
         mount();
         expect(await screen.findByText("Олена К")).toBeTruthy();
-        expect(screen.getByText("Головний")).toBeTruthy();
+        expect(screen.getByText("Власник")).toBeTruthy();
         expect(screen.getByText("Іван П")).toBeTruthy();
         expect(screen.getAllByText("Журі").length).toBeGreaterThan(0);
         expect(screen.getByText("new@x.test")).toBeTruthy();

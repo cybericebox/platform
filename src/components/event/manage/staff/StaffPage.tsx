@@ -38,13 +38,8 @@ export function StaffPage() {
     const roles = list ? offeredRoles(list) : [];
     const refresh = async () => {await queryClient.invalidateQueries({queryKey: staffKey(eventID), exact: true});};
 
-    // The role is gone at once: a moderator reads the panel again with what is left, otherwise they leave it.
-    function passed(kept: boolean) {
-        setPassing(false);
-        if (!kept) {window.location.assign("/"); return;}
-        toast.success(t("manage.staff.head.passed"));
-        void queryClient.invalidateQueries();
-    }
+    // The former owner is out of the team at once: they leave the panel.
+    function passed() {window.location.assign("/");}
 
     async function confirmRemove() {
         if (!removing || removeBusy) return;
@@ -108,7 +103,7 @@ export function StaffPage() {
             })}</tbody>
         </ManageTable>
         {adding && <AddStaffDialog eventID={eventID} roles={roles} onClose={() => setAdding(false)} onAdded={refresh} />}
-        {passing && <PassHeadDialog eventID={eventID} onClose={() => setPassing(false)} onPassed={passed} onInvited={refresh} />}
+        {passing && <PassHeadDialog eventID={eventID} ownerEmail={list?.Items.find(item => item.Self && item.Role === "event_owner")?.Email ?? ""} onClose={() => setPassing(false)} onPassed={passed} onInvited={refresh} />}
         {changing && <ChangeUntilDialog eventID={eventID} item={changing} onClose={() => setChanging(null)} onChanged={refresh} />}
         <ConfirmDialog open={!!removing} onCancel={() => setRemoving(null)} tone="danger" title={t(removing?.Kind === "invitation" ? "manage.staff.withdrawTitle" : "manage.staff.removeTitle")}
             subject={removing ? <>{whoOf(removing)} · {roleLabel(removing.Role)}</> : undefined} description={removing?.Kind === "invitation" ? t("manage.staff.withdrawBody") : t("manage.staff.removeBody")}

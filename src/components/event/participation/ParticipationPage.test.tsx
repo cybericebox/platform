@@ -167,7 +167,7 @@ it("shows the real organizer on the profile tab of the preview", async () => {
     state.stats = moderatorsStats([{name: "Веб-вхід", by: ORG}]);
     view();
     expect(await screen.findByRole("heading", {name: "Богдан Мельник"})).toBeTruthy();
-    expect(screen.getByText("Головний")).toBeTruthy();
+    expect(screen.getByText("Власник")).toBeTruthy();
     expect(screen.queryByText("Олена Коваль")).toBeNull();
     expect(screen.getByText("Веб-вхід")).toBeTruthy();
     expect(screen.getByText("Організатори не заповнюють анкету учасника.")).toBeTruthy();
