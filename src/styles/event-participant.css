@@ -202,6 +202,7 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 .event-board-stats dd{margin:0;font:600 20px/1.1 var(--ib-mono);font-variant-numeric:tabular-nums;color:var(--ib-ink);white-space:nowrap}
 .event-board-stats dd small{font-size:13px;font-weight:400;color:var(--ib-faint)}
 .event-board-filters{flex-wrap:nowrap;width:100%;gap:8px}
+.event-board-filters__select{height:36px;min-height:36px;max-width:320px;font-size:var(--ib-fs-13)}
 /* "All groups" is one choice against the checkboxes below it: a filled dot in the same column */
 .event-board .ib-board__sec.is-done .ib-board__cat{color:var(--ib-faint);padding:14px 0}
 .event-board .ib-board__sec.is-done h3{font-weight:var(--ib-w-medium)}
@@ -226,6 +227,7 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
  .event-board-filters{flex-wrap:wrap}
  .event-board-filters>.ib-seg{width:100%}
  .event-board-filters>.ib-seg>button{flex:1;justify-content:center;padding-inline:7px}
+ .event-board-filters__select{width:100%;max-width:none}
 }
 @media(max-width:359px){.event-cmodal__lab-tag>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 
