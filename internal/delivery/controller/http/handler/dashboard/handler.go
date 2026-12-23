@@ -36,8 +36,8 @@ type (
 		At    *time.Time `json:"At"`
 	}
 
-	// attentionResponse: Kind is failed_stands, events_without_reservation, pending_elevations, open_errors or
-	// mail_errors; Target names the place that fixes it (stands, reservations, elevations, errors, mail); Items are
+	// attentionResponse: Kind is failed_stands, events_without_reservation, pending_elevations, open_errors,
+	// mail_errors or mail_not_set_up (no mail server: no Items, Count 0); Target names the place that fixes it (stands, reservations, elevations, errors, mail); Items are
 	// the first few rows (events or error groups).
 	attentionResponse struct {
 		Kind   string                  `json:"Kind"`
