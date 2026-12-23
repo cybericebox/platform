@@ -7,6 +7,7 @@
  * Unknown code → generic + backend Status.Message. 401/403 never reach here.
  */
 import { ApiError } from '@/api/client'
+import { localizedError } from '@/i18n/apiError'
 import { t } from '@/i18n/t'
 
 export const ERR_EVENT_EXISTS = 41102
@@ -45,6 +46,8 @@ export function eventErrorMessage(e: unknown): string {
   if (code !== null) {
     const key = CODE_TO_KEY[code]
     if (key) return t(key)
+    const known = localizedError(e)
+    if (known !== t('error.generic')) return known
     const message = ((e as ApiError).body as EnvelopeBody | null | undefined)?.Status?.Message
     if (message) return t('admin.events.err.genericWith', { message })
   }

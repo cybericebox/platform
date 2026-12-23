@@ -5,7 +5,7 @@ import Link from "next/link"
 import { auditExportPath, listAuditLog, type AuditFilters, type AuditRecord } from "@/api/auditLog"
 import { apiGetBlob } from "@/api/client"
 import { toast } from "@/components/ui/toast"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { LoadError } from "@/components/ui/load-error"
@@ -71,7 +71,7 @@ function ExportCsv({ filters, disabled }: { filters: AuditFilters; disabled: boo
       link.remove()
       URL.revokeObjectURL(url)
     } catch (err) {
-      toast.error(overloadOr(err, t("admin.audit.exportError")))
+      toast.error(errorOr(err, t("admin.audit.exportError")))
     } finally {
       setBusy(false)
     }

@@ -3,8 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { createEvent, getInfrastructureAvailable, listEventsIndex, type EventRow } from "@/api/events/catalog"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { createEvent, getInfrastructureAvailable, type EventRow } from "@/api/events/catalog"
+import { EventSourcePicker } from "@/components/events/EventSourcePicker"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { NoAccess } from "@/components/rbac/NoAccess"
@@ -34,21 +34,15 @@ export default function NewEventPage() {
   // The choice of the person or of the copied event; null: none, the default follows the connected cluster.
   const [infrastructure, setInfrastructure] = useState<boolean | null>(null)
   // "Copy from an event": the schedule, the settings and the organizers of an existing event; name and tag stay new.
-  const [sources, setSources] = useState<EventRow[]>([])
-  const [copyFrom, setCopyFrom] = useState("")
-  useEffect(() => {
-    let active = true
-    listEventsIndex({ search: "", bag: {}, page: 1, pageSize: 100, sortBy: "updated", sortDir: "desc" })
-      .then((page) => { if (active) setSources(page.Items ?? []) })
-      .catch(() => { /* copying is optional: the form works without it */ })
-    return () => { active = false }
-  }, [])
-  function chooseSource(id: string) {
-    setCopyFrom(id)
-    const source = sources.find((item) => item.ID === id)
-    if (!source) return
-    setDraft((current) => ({ ...current, Name: current.Name || t("admin.events.create.copyName", { name: source.Name || source.Tag }), AvailableFrom: isoToLocal(source.AvailableFrom), ArchiveAt: isoToLocal(source.ArchiveAt) }))
-    if (source.InfrastructureAllowed !== undefined) setInfrastructure(source.InfrastructureAllowed)
+  const [source, setSource] = useState<EventRow | null>(null)
+  function chooseSource(next: EventRow | null) {
+    setSource(next)
+    if (!next) return
+    // A date that has passed is not copied: the field stays empty.
+    const ahead = (iso: string | null) => iso && Date.parse(iso) > Date.now() ? isoToLocal(iso) : ""
+    setFields((current) => ({ ...current, AvailableFrom: "", ArchiveAt: "" }))
+    setDraft((current) => ({ ...current, Name: current.Name || t("admin.events.create.copyName", { name: next.Name || next.Tag }), AvailableFrom: ahead(next.AvailableFrom), ArchiveAt: ahead(next.ArchiveAt) }))
+    if (next.InfrastructureAllowed !== undefined) setInfrastructure(next.InfrastructureAllowed)
   }
   // null = unknown (still loading, no infrastructure.read or the status request failed):
   // nothing is sent and the backend turns it on only when a cluster is connected.
@@ -69,8 +63,10 @@ export default function NewEventPage() {
     event.preventDefault()
     const result = eventFormSchema.safeParse(draft)
     const headInvalid = !EMAIL_RE.test(head.trim())
-    if (!result.success || headInvalid) {
-      setFields(Object.fromEntries([...(result.success ? [] : result.error.issues.map((issue) => [String(issue.path[0]), issue.message])),
+    const archivePast = Boolean(draft.ArchiveAt) && Date.parse(localToIso(draft.ArchiveAt)) <= Date.now()
+    if (!result.success || headInvalid || archivePast) {
+      setFields(Object.fromEntries([...(archivePast ? [["ArchiveAt", t("admin.events.create.archiveAtPast")]] : []),
+        ...(result.success ? [] : result.error.issues.map((issue) => [String(issue.path[0]), issue.message])),
         ...(headInvalid ? [["HeadEmail", t("admin.events.head.emailInvalid")]] : [])]))
       return
     }
@@ -84,10 +80,12 @@ export default function NewEventPage() {
         AvailableFrom: localToIso(draft.AvailableFrom),
         ArchiveAt: draft.ArchiveAt ? localToIso(draft.ArchiveAt) : null,
         ...(infrastructureAvailable === null ? {} : { InfrastructureAllowed: infrastructureAvailable && (infrastructure ?? true) }),
-        ...(copyFrom ? { CopyFromEventID: copyFrom } : {}),
+        ...(source ? { CopyFromEventID: source.ID } : {}),
       })
       toast.success(t("admin.events.create.created"))
-      router.push(`/events/detail?id=${encodeURIComponent(saved.ID)}`)
+      // An event with infrastructure needs its resources: the card opens with the reservation editor.
+      const reserve = saved.InfrastructureAllowed && can("infrastructure.write") ? "&reserve=1" : ""
+      router.push(`/events/detail?id=${encodeURIComponent(saved.ID)}${reserve}`)
     } catch (cause) {
       const field = eventErrorField(cause)
       if (field) setFields({ [field]: eventErrorMessage(cause) })
@@ -104,9 +102,7 @@ export default function NewEventPage() {
       crumbs={[{ label: t("admin.nav.events"), href: "/events" }, { label: t("admin.events.create.title") }]} />
     <Card><CardContent className="pt-5">
       <form onSubmit={(event) => void submit(event)} className="space-y-4">
-        {sources.length > 0 && <div className="space-y-1.5"><div className="flex items-center gap-1.5"><span className="text-sm font-medium">{t("admin.events.create.copyFrom")}</span><FieldHelp text={t("admin.events.create.copyHelp")} /></div>
-          <SelectMenu value={copyFrom} onChange={chooseSource} ariaLabel={t("admin.events.create.copyFrom")} placeholder={t("admin.events.create.copyNone")}
-            options={[{ value: "", label: t("admin.events.create.copyNone") }, ...sources.map((item) => ({ value: item.ID, label: item.Name || item.Tag }))]} className="w-full" /></div>}
+        <EventSourcePicker value={source} onChange={chooseSource} help={<FieldHelp text={t("admin.events.create.copyHelp")} />} />
         <div className="space-y-1.5"><div className="flex items-center gap-1.5"><label htmlFor="new-event-name" className="text-sm font-medium">{t("admin.events.field.name")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.field.nameHelp")} /></div><FieldValidation label={t("admin.events.field.name")} error={fields.Name}><Input id="new-event-name" value={draft.Name} onChange={(event) => { setFields((current) => ({ ...current, Name: "" })); setDraft({ ...draft, Name: event.target.value }) }} required /></FieldValidation></div>
         <div className="space-y-1.5"><div className="flex items-center gap-1.5"><label htmlFor="new-event-tag" className="text-sm font-medium">{t("admin.events.field.tag")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.field.tagHelp")} /></div><FieldValidation label={t("admin.events.field.tag")} error={fields.Tag}><div className="flex h-10 min-w-0 items-center overflow-hidden rounded-md border border-border bg-card text-sm text-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40"><span className="shrink-0 pl-3 text-muted-foreground">https://</span><Input id="new-event-tag" value={draft.Tag} onChange={(event) => { setFields((current) => ({ ...current, Tag: "" })); setDraft({ ...draft, Tag: event.target.value }) }} autoComplete="off" spellCheck={false} placeholder={t("admin.events.field.tagPlaceholder")} required className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-1 font-mono shadow-none focus-visible:border-0 focus-visible:ring-0" />{domain && <span className="shrink-0 pr-3 font-mono text-muted-foreground">.{domain}</span>}</div></FieldValidation></div>
         <div className="space-y-1.5"><div className="flex items-center gap-1.5"><label htmlFor="new-event-head" className="text-sm font-medium">{t("admin.events.head.title")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.head.help")} /></div><FieldValidation label={t("admin.events.head.title")} error={fields.HeadEmail}><Input id="new-event-head" type="email" autoComplete="off" value={head} onChange={(event) => { setFields((current) => ({ ...current, HeadEmail: "" })); setHead(event.target.value) }} required /></FieldValidation></div>

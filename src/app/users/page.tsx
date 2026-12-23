@@ -2,11 +2,10 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { Send } from "lucide-react"
-import { ApiError } from "@/api/client"
 import { bulkUsers, getUserFacets, listUsers, resendInvitation, type BulkAction, type UserQuery, type UserRow } from "@/api/users"
 import { t } from "@/i18n/t"
 import { tPlural } from "@/i18n/plural"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { RoleBadge, StatusBadge } from "@/components/users/RoleStatusBadge"
 import { Avatar } from "@/components/ui/avatar"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -211,7 +210,7 @@ function UsersList() {
       }
       setSelected(ids)
     } catch (err) {
-      toast.error(overloadOr(err, t("admin.users.loadError")))
+      toast.error(errorOr(err, t("admin.users.loadError")))
     } finally {
       setGathering(false)
     }
@@ -234,7 +233,7 @@ function UsersList() {
       setSelected(new Set())
       setReloadKey((k) => k + 1)
     } catch (err) {
-      setBulkError(overloadOr(err, t("admin.users.bulk.error")))
+      setBulkError(errorOr(err, t("admin.users.bulk.error")))
     } finally {
       setBulkBusy(false)
     }
@@ -246,7 +245,7 @@ function UsersList() {
       await resendInvitation(user.ID)
       toast.success(t("admin.users.resend.done", { email: user.Email }))
     } catch (err) {
-      toast.error(err instanceof ApiError ? overloadOr(err, t("admin.users.resend.error")) : t("admin.users.resend.error"))
+      toast.error(errorOr(err, t("admin.users.resend.error")))
     } finally {
       setResending(null)
     }

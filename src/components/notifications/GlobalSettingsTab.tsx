@@ -3,7 +3,7 @@ import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { apiGet, apiPut } from "@/api/client"
 import { t } from "@/i18n/t"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { Switch } from "@/components/ui/switch"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { notifChannelLabel, notifTypeLabel } from "@/utils/notifType"
@@ -70,7 +70,7 @@ export function GlobalSettingsTab() {
       try {
         await apiPut("/api/notifications/settings/global", wanted)
       } catch (err) {
-        toast.error(overloadOr(err, t("admin.notif.settings.saveError")))
+        toast.error(errorOr(err, t("admin.notif.settings.saveError")))
         // Roll back only this field, and only if the user has not changed it again since.
         if (latest.current.find((r) => rowKey(r) === key)?.[field] === value) patchRow(key, field, previous)
       }

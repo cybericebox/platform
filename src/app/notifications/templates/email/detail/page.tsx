@@ -24,7 +24,7 @@ import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Send, Trash2 } from "lucide-react"
 import { t } from "@/i18n/t"
-import { localizedError, overloadOr } from "@/i18n/apiError"
+import { localizedError, errorOr } from "@/i18n/apiError"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { LoadingArea } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
@@ -227,7 +227,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
         toast.success(t("admin.notif.tpl.saved"))
       }
     } catch (cause) {
-      if (!showFieldError(cause)) toast.error(overloadOr(cause, t("admin.notif.tpl.saveError")))
+      if (!showFieldError(cause)) toast.error(errorOr(cause, t("admin.notif.tpl.saveError")))
     } finally {
       setBusyAction("")
     }
@@ -240,8 +240,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
       await deleteEmailTemplate(template.ID)
       toast.success(t("admin.notif.tpl.draftDeleted"))
       router.replace("/notifications/templates/email")
-    } catch {
-      toast.error(t("admin.notif.tpl.deleteError"))
+    } catch (cause) {
+      toast.error(errorOr(cause, t("admin.notif.tpl.deleteError")))
     } finally {
       setBusyAction("")
       setDeleteOpen(false)
@@ -257,7 +257,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
       setVersionRevision((value) => value + 1)
       toast.success(t("admin.notif.tpl.published"))
     } catch (cause) {
-      if (!showFieldError(cause)) toast.error(overloadOr(cause, t("admin.notif.tpl.saveError")))
+      if (!showFieldError(cause)) toast.error(errorOr(cause, t("admin.notif.tpl.saveError")))
     } finally {
       setBusyAction("")
     }
@@ -280,7 +280,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
       toast.success(t("admin.notif.tpl.restored"))
       return true
     } catch (cause) {
-      toast.error(overloadOr(cause, t("admin.notif.tpl.saveError")))
+      toast.error(errorOr(cause, t("admin.notif.tpl.saveError")))
       return false
     } finally {
       setBusyAction("")
@@ -306,7 +306,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
       router.replace(`/notifications/templates/email/detail?id=${draft.ID}`)
       toast.success(t("admin.notif.tpl.draftOpened"))
     } catch (cause) {
-      toast.error(overloadOr(cause, t("admin.notif.tpl.saveError")))
+      toast.error(errorOr(cause, t("admin.notif.tpl.saveError")))
     } finally {
       setBusyAction("")
     }

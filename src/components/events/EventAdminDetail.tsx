@@ -1,6 +1,11 @@
 "use client"
 
 import { hasCached, useCachedState } from "@/lib/pageCache"
+import { useRouter } from "next/navigation"
+import { MoreHorizontal } from "lucide-react"
+import { EventActionDialog, EventActionItems, type Confirming } from "@/components/events/EventLifecycle"
+import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { getEvent, getEventSchedule, listEventManagers, setEventInfrastructure, updateEvent, type Event, type EventManager, type EventRow, type EventSchedule } from "@/api/events/catalog"
 import { EventParticipantsCard } from "@/components/events/EventParticipantsCard"
@@ -72,8 +77,19 @@ function EventSummary({ event, schedule }: { event: EventRow; schedule: EventSch
   </CardContent></Card>
 }
 
-export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: string | null }) {
+export function EventAdminDetail({ id, initialTab, initialReserve = false }: { id: string; initialTab?: string | null; initialReserve?: boolean }) {
   const { can, me } = useRole()
+  const router = useRouter()
+  const [action, setAction] = useState<Confirming | null>(null)
+  // A just created event opens with the reservation editor (?reserve=1); closing it forgets that.
+  const [reserve, setReserve] = useState(initialReserve)
+  function forgetReserve() {
+    setReserve(false)
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has("reserve")) return
+    url.searchParams.delete("reserve")
+    window.history.replaceState(window.history.state, "", url)
+  }
   const [tab, setTab] = useState(initialTab === "analytics" ? "analytics" : "overview")
 
   // The tab lives in the address (?tab=analytics), so the way back from the event site lands on it.
@@ -95,7 +111,6 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
   const [managersError, setManagersError] = useState<{ cause: unknown } | null>(null)
   const [fields, setFields] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState("")
   const [infraTarget, setInfraTarget] = useState<boolean | null>(null)
   const [infraBusy, setInfraBusy] = useState(false)
   const [infraError, setInfraError] = useState("")
@@ -170,7 +185,6 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
 
   async function doSave() {
     if (!event || !draft || !writable || !isDirty || saving) return
-    setSaveError("")
     const result = eventFormSchema.safeParse(draft)
     if (!result.success) {
       setFields(Object.fromEntries(result.error.issues.map((issue) => [String(issue.path[0]), issue.message])))
@@ -227,7 +241,21 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
 
   return <div className="space-y-5">
     <PageHeader title={event.Name || event.Tag} crumbs={[{ label: t("admin.nav.events"), href: "/events" }, { label: event.Name || event.Tag }]}
-      sub={<EventSiteLink tag={event.Tag} />} actions={<EventStatusBadge event={event} size={undefined} />} />
+      sub={<EventSiteLink tag={event.Tag} />} actions={<>
+        <EventStatusBadge event={event} size={undefined} />
+        {can("events.write") && <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="icon" aria-label={t("admin.events.action.more", { name: event.Name || event.Tag })}><MoreHorizontal aria-hidden="true" className="h-4 w-4" /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end"><EventActionItems event={event} onAsk={(kind) => setAction({ kind, event })} /></DropdownMenuContent>
+        </DropdownMenu>}
+      </>} />
+
+    <EventActionDialog confirming={action} onClose={() => setAction(null)} onDone={(kind) => {
+      setAction(null)
+      if (kind === "delete") router.push("/events")
+      else { void load(); getEventSchedule(id).then(setSchedule).catch(() => { /* the summary shows the access date */ }) }
+    }} />
 
     <EventSummary event={event as EventRow} schedule={schedule} />
 
@@ -253,8 +281,7 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
           <label htmlFor="event-infrastructure" className="cursor-pointer select-none text-sm font-medium">{t("admin.events.field.infrastructure")}</label>
           <FieldHelp text={t("admin.events.field.infrastructureHelp")} />
         </div>
-        {event.InfrastructureAllowed && <div className="flex items-center gap-3" data-testid="event-reservation"><EventReservationButton eventID={event.ID} name={event.Name} /></div>}
-        {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
+        {event.InfrastructureAllowed && <div data-testid="event-reservation"><EventReservationButton eventID={event.ID} name={event.Name} writable={event.Status !== "archived"} initialOpen={reserve} onClosed={forgetReserve} /></div>}
         {writable && <div className="flex justify-end"><SaveButton type="submit" dirty={isDirty} busy={saving}>{t("admin.events.dialog.submit")}</SaveButton></div>}
       </form>
     </CardContent></Card>
@@ -264,11 +291,11 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
     {managersLoading ? <LoadingArea label={t("admin.loading")} /> : managersError ? <Card><CardContent className="pt-5"><LoadError message={t("admin.events.access.loadError")} error={managersError.cause} onRetry={retryManagers} /></CardContent></Card> : <EventManagersCard
       eventID={event.ID}
       managers={managers}
-      editable={can("events.write")}
+      editable={writable}
       onChanged={(manager) => setManagers((current) => current.some((item) => item.UserID === manager.UserID) ? current.map((item) => item.UserID === manager.UserID ? manager : item) : [...current, manager])}
       onRemoved={(userID) => setManagers((current) => current.filter((item) => item.UserID !== userID))}
     />}
-    <EventParticipantsCard eventID={event.ID} editable={can("events.write")} />
+    <EventParticipantsCard eventID={event.ID} editable={writable} />
     </TabsContent>
     <TabsContent value="analytics" className="mt-5">
       <EventAnalyticsTab eventID={event.ID} tag={event.Tag} canOpenJournal={canOpenJournal} />

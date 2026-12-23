@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
+import { errorOr } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { notifChannelLabel, notifTypeLabel } from "@/utils/notifType"
 import { toast } from "@/components/ui/toast"
@@ -109,8 +110,8 @@ function TestNotificationSession({
         window.dispatchEvent(new Event("cybericebox:inbox-updated"))
       }
       toast.success(t("admin.notif.test.sent"))
-    } catch {
-      toast.error(t("admin.notif.test.error"))
+    } catch (err) {
+      toast.error(errorOr(err, t("admin.notif.test.error")))
     } finally {
       setSending(false)
     }

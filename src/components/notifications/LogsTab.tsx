@@ -17,7 +17,7 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { Badge } from "@/components/ui/badge"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { tPlural } from "@/i18n/plural"
 import { formatListDateTime } from "@/lib/locale"
 import { IndexTable } from "@/components/table/IndexTable"
@@ -256,7 +256,7 @@ export function LogsTab() {
       if (done < ids.length) toast.error(t("admin.notif.logs.resend.partial", { done, skipped: ids.length - done }))
       else toast.success(tPlural("admin.notif.logs.resend.done", done))
       setResending(false); list.setSelected(new Set()); list.reload()
-    } catch (err) { setResendError(overloadOr(err, t("admin.notif.logs.resend.error"))) } finally { setBusy(false) }
+    } catch (err) { setResendError(errorOr(err, t("admin.notif.logs.resend.error"))) } finally { setBusy(false) }
   }
 
   return (

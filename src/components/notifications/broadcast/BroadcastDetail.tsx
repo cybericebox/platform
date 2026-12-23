@@ -6,7 +6,7 @@ import { Download } from "lucide-react"
 import { t } from "@/i18n/t"
 import { ApiError, apiGetBlob } from "@/api/client"
 import { toast } from "@/components/ui/toast"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { TablePagination } from "@/components/ui/table-pagination"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -70,7 +70,7 @@ function Deliveries({ id, sending }: { id: string; sending: boolean }) {
       link.remove()
       URL.revokeObjectURL(url)
     } catch (err) {
-      toast.error(overloadOr(err, t("admin.notif.broadcast.exportError")))
+      toast.error(errorOr(err, t("admin.notif.broadcast.exportError")))
     } finally {
       setExporting(false)
     }
@@ -143,7 +143,7 @@ export function BroadcastDetail({ id }: { id: string }) {
       setCancelling(false)
       toast.success(t("admin.notif.broadcast.canceled"))
     } catch (err) {
-      setCancelError(overloadOr(err, t("admin.notif.broadcast.cancel.error")))
+      setCancelError(errorOr(err, t("admin.notif.broadcast.cancel.error")))
     } finally {
       setCancelBusy(false)
     }

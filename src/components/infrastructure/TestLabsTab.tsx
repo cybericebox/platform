@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { tPlural } from "@/i18n/plural"
 import { t } from "@/i18n/t"
 import { formatListDateTime } from "@/lib/locale"
@@ -61,7 +61,7 @@ export function TestLabsTab({ canWrite, onDetails }: { canWrite: boolean; onDeta
       if (done < ids.length) toast.error(t("admin.labs.testLabs.bulk.partial", { done, skipped: ids.length - done }))
       else toast.success(target ? t("admin.labs.testLabs.terminated") : tPlural("admin.labs.testLabs.bulk.done", done))
       setTarget(null); setBulk(false); list.setSelected(new Set()); list.reload()
-    } catch (err) { setError(overloadOr(err, t("admin.labs.testLabs.bulk.error"))) } finally { setBusy(false) }
+    } catch (err) { setError(errorOr(err, t("admin.labs.testLabs.bulk.error"))) } finally { setBusy(false) }
   }
 
   return <div className="ib-index">

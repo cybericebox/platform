@@ -5,7 +5,7 @@ import NewEventPage from "./page"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 const role = vi.hoisted(() => ({ readsInfrastructure: true }))
-vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: (permission: string) => permission !== "infrastructure.read" || role.readsInfrastructure }) }))
+vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: (permission: string) => !permission.startsWith("infrastructure.") || role.readsInfrastructure }) }))
 vi.mock("@/lib/origins", () => ({ eventDomain: "cybericebox-dev.pp.ua", apiOrigin: "" }))
 vi.mock("@/api/events/catalog", () => ({ createEvent: vi.fn(), getInfrastructureAvailable: vi.fn(), listEventsIndex: vi.fn() }))
 const router = vi.hoisted(() => ({ push: vi.fn() }))
@@ -119,11 +119,68 @@ describe("new event page", () => {
     vi.mocked(listEventsIndex).mockResolvedValue({ Items: [{ ID: "src", Tag: "old", Name: "Old CTF", AvailableFrom: "2026-03-01T10:00:00Z", ArchiveAt: null, Status: "active", CreatedAt: "x", UpdatedAt: "x", InfrastructureAllowed: false }], Total: 1, Page: 1, PageSize: 100 })
     vi.mocked(createEvent).mockResolvedValue({ ID: "new", Tag: "fresh", Name: "x", AvailableFrom: "x", ArchiveAt: null, Status: "pending", CreatedAt: "x", UpdatedAt: "x" })
     render(<NewEventPage />)
-    fireEvent.keyDown(await screen.findByRole("button", { name: "admin.events.create.copyFrom" }), { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Old CTF" }))
+    fireEvent.click(await screen.findByRole("button", { name: "admin.events.create.copyFrom" }))
+    fireEvent.click(await screen.findByRole("radio", { name: "Old CTF" }))
+    // The dates of the source have passed: they are not copied.
+    expect(screen.getByLabelText("admin.events.field.availableFrom")).toHaveValue("")
+    fireEvent.change(screen.getByLabelText("admin.events.field.availableFrom"), { target: { value: "2027-10-01T09:00" } })
     fireEvent.change(screen.getByLabelText(/admin.events.field.tag/), { target: { value: "fresh" } })
     fillHead()
     fireEvent.click(screen.getByRole("button", { name: "admin.events.dialog.submit" }))
     await waitFor(() => expect(createEvent).toHaveBeenCalledWith(expect.objectContaining({ Tag: "fresh", CopyFromEventID: "src", InfrastructureAllowed: false })))
+  })
+
+  const source = (AvailableFrom: string, ArchiveAt: string | null) => ({ ID: "src", Tag: "old", Name: "Old CTF", AvailableFrom, ArchiveAt, Status: "active" as const, CreatedAt: "x", UpdatedAt: "x" })
+  const pick = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "admin.events.create.copyFrom" }))
+    fireEvent.click(await screen.findByRole("radio", { name: "Old CTF" }))
+  }
+
+  it("does not copy the dates of the source that have passed", async () => {
+    vi.mocked(listEventsIndex).mockResolvedValue({ Items: [source("2020-03-01T10:00:00Z", "2020-04-01T10:00:00Z")], Total: 1, Page: 1, PageSize: 20 })
+    render(<NewEventPage />)
+    await pick()
+    expect(screen.getByLabelText("admin.events.field.availableFrom")).toHaveValue("")
+    expect(screen.getByLabelText("admin.events.field.archiveAt")).toHaveValue("")
+  })
+
+  it("copies the dates of the source that are still ahead", async () => {
+    vi.mocked(listEventsIndex).mockResolvedValue({ Items: [source("2030-03-01T10:00:00Z", "2030-04-01T10:00:00Z")], Total: 1, Page: 1, PageSize: 20 })
+    render(<NewEventPage />)
+    await pick()
+    expect(screen.getByLabelText("admin.events.field.availableFrom")).not.toHaveValue("")
+    expect(screen.getByLabelText("admin.events.field.archiveAt")).not.toHaveValue("")
+  })
+
+  it("searches the source events on the server", async () => {
+    vi.mocked(listEventsIndex).mockImplementation(async (query) => ({ Items: query.search === "autumn" ? [{ ...source("2030-03-01T10:00:00Z", null), ID: "far", Name: "Autumn CTF" }] : [source("2030-03-01T10:00:00Z", null)], Total: 101, Page: 1, PageSize: 20 }))
+    render(<NewEventPage />)
+    fireEvent.click(await screen.findByRole("button", { name: "admin.events.create.copyFrom" }))
+    fireEvent.change(screen.getByRole("searchbox", { name: "admin.events.search" }), { target: { value: "autumn" } })
+    expect(await screen.findByRole("radio", { name: "Autumn CTF" })).toBeInTheDocument()
+    expect(listEventsIndex).toHaveBeenLastCalledWith(expect.objectContaining({ search: "autumn" }))
+  })
+
+  it("refuses an archive date that has passed before asking the server", async () => {
+    render(<NewEventPage />)
+    fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.name/ }), { target: { value: "Event" } })
+    fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.tag/ }), { target: { value: "winter" } })
+    fireEvent.change(screen.getByLabelText("admin.events.field.availableFrom"), { target: { value: "2020-10-01T09:00" } })
+    fireEvent.change(screen.getByLabelText("admin.events.field.archiveAt"), { target: { value: "2020-11-01T09:00" } })
+    fillHead()
+    fireEvent.click(screen.getByRole("button", { name: "admin.events.dialog.submit" }))
+    expect(await screen.findByRole("alert")).toHaveTextContent("admin.events.create.archiveAtPast")
+    expect(createEvent).not.toHaveBeenCalled()
+  })
+
+  it.each([[true, "&reserve=1"], [false, ""]])("opens the card with the reservation editor when the event has infrastructure (%s)", async (InfrastructureAllowed, suffix) => {
+    vi.mocked(createEvent).mockResolvedValue({ ID: "event-1", Name: "x", Tag: "winter", ArchiveAt: null, AvailableFrom: "x", Status: "pending", CreatedAt: "", UpdatedAt: "", InfrastructureAllowed })
+    render(<NewEventPage />)
+    fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.name/ }), { target: { value: "Event" } })
+    fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.tag/ }), { target: { value: "winter" } })
+    fireEvent.change(screen.getByLabelText("admin.events.field.availableFrom"), { target: { value: "2030-10-01T09:00" } })
+    fillHead()
+    fireEvent.click(screen.getByRole("button", { name: "admin.events.dialog.submit" }))
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/events/detail?id=event-1${suffix}`))
   })
 })

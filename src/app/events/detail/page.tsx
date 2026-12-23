@@ -9,7 +9,7 @@ import { t } from "@/i18n/t"
 function Detail() {
   const params = useSearchParams()
   const id = params.get("id") ?? ""
-  return <EventAdminDetail key={id} id={id} initialTab={params.get("tab")} />
+  return <EventAdminDetail key={id} id={id} initialTab={params.get("tab")} initialReserve={params.get("reserve") === "1"} />
 }
 
 export default function Page() {

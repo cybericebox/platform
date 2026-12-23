@@ -4,7 +4,7 @@
 // Two catalogs are maintained: messages/en.json (source of truth for the key set)
 // and messages/uk.json (the ACTIVE language). The UI ships in Ukrainian; English
 // is kept in sync as the reference/fallback. To switch the active language, change
-// the `active` import below. Copy both catalogs to other apps per the DS sync
+// `active` and `locale` below. Copy both catalogs to other apps per the DS sync
 // procedure (see README).
 import en from "../../messages/en.json"
 import uk from "../../messages/uk.json"
@@ -12,6 +12,8 @@ import { keepBrand } from "./brand"
 
 // `en` defines the canonical key set; `uk` is what users see.
 const active = uk
+/** The language of the interface: the one of the active catalog. */
+export const locale: "uk" | "en" = "uk"
 const fallback = en
 
 type MessageKey = keyof typeof en

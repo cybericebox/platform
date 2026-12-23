@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { toast } from "@/components/ui/toast"
 import { t } from "@/i18n/t"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 
 type Participant = { UserID: string; Status: number; CreatedAt: string; DecidedAt: string | null; Invited?: boolean; InvitedTeamName?: string | null }
 type UserSummary = { ID: string; FirstName: string; LastName: string; Email: string }
@@ -107,8 +107,8 @@ export function EventParticipantsCard({ eventID, editable }: { eventID: string; 
       setRejecting(null)
       toast.success(t(decision === "approve" ? "admin.events.participants.approved" : "admin.events.participants.rejected"))
     } catch (err) {
-      if (decision === "reject") setRejectError(overloadOr(err, t("admin.events.participants.rejectError")))
-      else toast.error(overloadOr(err, t("admin.events.participants.approveError")))
+      if (decision === "reject") setRejectError(errorOr(err, t("admin.events.participants.rejectError")))
+      else toast.error(errorOr(err, t("admin.events.participants.approveError")))
     } finally {
       setBusyIDs((ids) => ids.filter((id) => id !== item.UserID))
     }

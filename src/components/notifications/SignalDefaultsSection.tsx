@@ -13,7 +13,7 @@
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useRef, useState } from "react"
 import { t } from "@/i18n/t"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { Switch } from "@/components/ui/switch"
 import { notifTypeLabel, notifChannelLabel, notifAudienceLabel } from "@/utils/notifType"
 import { LoadingArea } from "@/components/ui/spinner"
@@ -98,7 +98,7 @@ export function SignalDefaultsSection() {
         }
         toast.success(t("admin.notif.signalDefaults.saved"))
       } catch (err) {
-        toast.error(overloadOr(err, t("admin.notif.settings.saveError")))
+        toast.error(errorOr(err, t("admin.notif.settings.saveError")))
         if (latest.current.find((i) => rowKey(i) === key)?.Enabled === enabled) setEnabled(key, previous)
       }
     })

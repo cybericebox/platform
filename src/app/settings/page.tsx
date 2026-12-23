@@ -19,8 +19,8 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
 import { SettingsTabs } from "@/components/settings/SettingsTabs"
-import { t } from "@/i18n/t"
-import { overloadOr } from "@/i18n/apiError"
+import { locale, t } from "@/i18n/t"
+import { errorOr } from "@/i18n/apiError"
 import { tRich } from "@/i18n/tRich"
 
 type Setting = {
@@ -47,6 +47,9 @@ function labelOf(key: string): string | null {
   const text = t(id)
   return text === id ? null : text
 }
+
+/** The key's meaning in the language of the interface. */
+const descriptionOf = (item: Setting) => (locale === "en" ? item.Description?.En : item.Description?.Uk) ?? ""
 
 const showValue = (value: unknown) => typeof value === "string" ? value : typeof value === "number" ? formatNumber(value) : JSON.stringify(value, null, 2)
 
@@ -106,7 +109,7 @@ export default function Page() {
         if (pending.current.get(item.Key) === ticket && saved.Value !== value) replace(saved)
       } catch (err) {
         if (pending.current.get(item.Key) === ticket) setItems((previous) => previous.map((current) => current.Key === item.Key ? { ...current, Value: before } : current))
-        toast.error(overloadOr(err, t("admin.settings.saveError")))
+        toast.error(errorOr(err, t("admin.settings.saveError")))
       }
     })
   }
@@ -132,7 +135,7 @@ export default function Page() {
       replace(await apiPut<Setting>(`/api/settings/${encodeURIComponent(item.Key)}`, { Value: value, RequiredPermission: item.RequiredPermission }))
       if (latest.current.editing === item.Key && sameTemplateValue(parsedValue(kind, latest.current.draft).value, value)) setEditing(null)
     } catch (err) {
-      setError(overloadOr(err, t("admin.settings.saveError")))
+      setError(errorOr(err, t("admin.settings.saveError")))
     } finally {
       inFlight.current.delete(item.Key)
       setSaving(new Set(inFlight.current))
@@ -140,7 +143,9 @@ export default function Page() {
   }
 
   const needle = search.trim().toLowerCase()
-  const shownItems = needle ? items.filter((item) => item.Key.toLowerCase().includes(needle) || (item.Description?.Uk ?? "").toLowerCase().includes(needle) || (labelOf(item.Key) ?? "").toLowerCase().includes(needle)) : items
+  // The search covers what a row shows: the name, the key, the description and the value.
+  const shownText = (item: Setting) => [item.Key, labelOf(item.Key), descriptionOf(item), kindOf(item.Value) === "boolean" ? "" : showValue(item.Value)]
+  const shownItems = needle ? items.filter((item) => shownText(item).some((text) => text?.toLowerCase().includes(needle))) : items
 
   return (
     <RequirePermission perm="platform.settings.read" fallback={<NoAccess message={t("admin.settings.noAccess")} />}>
@@ -162,7 +167,7 @@ export default function Page() {
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <h2 className={label ? "font-medium text-foreground" : "font-mono text-sm font-medium text-foreground"}>{name}</h2>
-                    {item.Description?.Uk && <p className="mt-0.5 text-sm text-muted-foreground">{item.Description.Uk}</p>}
+                    {descriptionOf(item) && <p className="mt-0.5 text-sm text-muted-foreground">{descriptionOf(item)}</p>}
                     {label && <p className="mt-0.5 font-mono text-xs text-muted-foreground">{item.Key}</p>}
                     {!open && kind !== "boolean" && <pre className="mt-1 overflow-x-auto whitespace-pre-wrap text-sm text-muted-foreground">{showValue(item.Value)}</pre>}
                     {item.UpdatedAt && <p className="mt-1 text-xs text-muted-foreground">{tRich("admin.settings.updatedAt", { date: <time dateTime={item.UpdatedAt}>{formatListDateTime(item.UpdatedAt)}</time> })}</p>}

@@ -13,7 +13,7 @@ import type { FilterDef } from "@/components/table/filters"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { tPlural } from "@/i18n/plural"
 import { t } from "@/i18n/t"
 import { formatListDateTime } from "@/lib/locale"
@@ -77,7 +77,7 @@ export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: bo
       if (done < refs.length) toast.error(t("admin.labs.stands.bulk.partial", { done, skipped: refs.length - done }))
       else toast.success(target ? t("admin.labs.stands.recreated") : tPlural("admin.labs.stands.bulk.done", done))
       setTarget(null); setBulk(false); list.setSelected(new Set()); list.reload()
-    } catch (err) { setError(overloadOr(err, t("admin.labs.stands.bulk.error"))) } finally { setBusy(false) }
+    } catch (err) { setError(errorOr(err, t("admin.labs.stands.bulk.error"))) } finally { setBusy(false) }
   }
 
   return <div className="ib-index">
