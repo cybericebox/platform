@@ -255,8 +255,9 @@ export type OpponentDTO = {
   Brief?: string
 }
 
-/** The cover (the id of a stored picture) and the story (a rich-text document) of a module; null is none. */
-export type NarrativeDTO = { CoverFileID: string | null; Story: LexicalDoc | null }
+/** The cover (the id of a stored picture), the story (a rich-text document) and the files of a whole module; null or
+ *  empty is none. A save without Files removes them. */
+export type NarrativeDTO = { CoverFileID: string | null; Story: LexicalDoc | null; Files: { FileID: string; Name: string; ContentHash?: string }[] }
 
 /** The story as its JSON document may take no more than this (the backend's limit). */
 export const MAX_STORY_BYTES = 64 * 1024
@@ -566,7 +567,7 @@ function normalizeVersion(raw: RawVersion): Version {
     ...raw,
     Name: raw.Name, Description: raw.Description, Tags: raw.Tags === undefined ? undefined : [...(raw.Tags ?? [])],
     Label: raw.Label ?? "", Variants: (raw.Variants ?? []).map(normalizeVariant),
-    Narrative: { CoverFileID: raw.Narrative?.CoverFileID ?? null, Story: raw.Narrative?.Story ?? null },
+    Narrative: { CoverFileID: raw.Narrative?.CoverFileID ?? null, Story: raw.Narrative?.Story ?? null, Files: raw.Narrative?.Files ?? [] },
     Resources: normalizeResources(raw.Resources), Elevation: raw.Elevation ? normalizeElevation(raw.Elevation) : null,
     Revision: raw.Revision ?? "", UpdatedAt: raw.UpdatedAt ?? "", UpdatedBy: raw.UpdatedBy ?? null, UpdatedByName: raw.UpdatedByName ?? "",
   }

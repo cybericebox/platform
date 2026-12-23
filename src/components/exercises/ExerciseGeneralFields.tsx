@@ -40,6 +40,7 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
   readOnly?: boolean
 }) {
   const tags = useWatch({ control: identityForm.control, name: "Tags" })
+  const name = useWatch({ control: identityForm.control, name: "Name" }) ?? ""
   const description = useWatch({ control: identityForm.control, name: "Description" })
   const adminNote = useWatch({ control: draftForm.control, name: "AdminNote" })
   const { errors } = useFormState({ control: identityForm.control })
@@ -89,7 +90,7 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
         <FieldError path="Tags" message={tagErrorMessage} />
       </>}
     </div>
-    <NarrativeFields draftForm={draftForm} disabled={disabled} readOnly={readOnly} />
+    <NarrativeFields draftForm={draftForm} disabled={disabled} readOnly={readOnly} name={name} />
     {showNotes && <div className="general-field">
       {readOnly ? <GeneralSectionHeading field="note" /> : <FieldLabel text={t("ed.a.general.note.label")} htmlFor="draft-admin-note" help={helpOf("note")} />}
       {readOnly ? <p className="general-read-value general-read-box" data-read-field>{adminNote || <span className="text-muted-foreground">{t("ed.a.general.note.empty")}</span>}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}

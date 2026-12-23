@@ -2002,5 +2002,7 @@
   "admin.exFiles.nameN": "Назва файлу {n}",
   "admin.exFiles.nameRequired": "Введіть назву файлу.",
   "admin.exFiles.nameSlash": "Назва файлу не може містити «/» чи «\\».",
-  "admin.exFiles.nameDuplicate": "У цьому завданні вже є файл із такою назвою."
+  "admin.exFiles.nameControl": "Назва файлу не може містити керівних символів.",
+  "admin.exFiles.nameTooLong": "Назва файлу довша за 255 символів.",
+  "admin.exFiles.nameDuplicate": "Файл із такою назвою вже є."
 }

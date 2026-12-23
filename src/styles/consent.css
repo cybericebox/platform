@@ -10,6 +10,9 @@
 .cb-consent__short{display:none}
 /* "Cookie policy · Customize": the button reads like the link beside it */
 .cb-consent__sep{padding:0 6px;color:var(--ib-faint)}
+/* no policy link (no address configured): the dot that separates it from "Customize" goes too */
+html:not([data-cfg-cookies-url]) .cb-consent__sep,
+html[data-cfg-cookies-url=""] .cb-consent__sep{display:none}
 .cb-consent__more{display:inline;padding:0;border:0;background:none;color:var(--ib-ink);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .cb-consent__more:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px;border-radius:2px}
 .cb-consent__actions:not(.cb-consent__actions--panel)>button{height:44px;padding:0 var(--ib-4);font-size:var(--ib-fs-14)}

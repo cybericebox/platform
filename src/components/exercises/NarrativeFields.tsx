@@ -7,6 +7,8 @@ import { Controller, useFormState, useWatch, type UseFormReturn } from "react-ho
 import { apiGetBlob } from "@/api/client"
 import { uploadExerciseFile } from "@/api/exercises/files"
 import RichTextEditor from "@/components/editor/RichTextEditor"
+import { AttachmentList } from "@/components/exercises/AttachmentList"
+import { AutoCover } from "@/components/exercises/AutoCover"
 import { FieldError, fieldProps } from "@/components/exercises/editor/fieldErrors"
 import { TaskRichTextView } from "@/components/exercises/TaskRichTextView"
 import { Button } from "@/components/ui/button"
@@ -53,11 +55,19 @@ export function CoverPicture({ fileId }: { fileId: string }) {
   </div>
 }
 
+/** What the participant sees while no picture is uploaded. */
+export function DrawnCover({ name }: { name: string }) {
+  return <div className="w-full max-w-sm space-y-1" data-testid="auto-cover">
+    <AutoCover name={name} />
+    <p className="text-xs text-muted-foreground">{t("ed.a.general.cover.auto")}</p>
+  </div>
+}
+
 /**
  * The module's own face, above its tasks: a cover picture and a story. Both are optional and belong to the version, so
  * they are saved with the draft.
  */
-export function NarrativeFields({ draftForm, disabled, readOnly }: { draftForm: UseFormReturn<DraftFormValues>; disabled: boolean; readOnly: boolean }) {
+export function NarrativeFields({ draftForm, disabled, readOnly, name }: { draftForm: UseFormReturn<DraftFormValues>; disabled: boolean; readOnly: boolean; name: string }) {
   const cover = useWatch({ control: draftForm.control, name: "Narrative.Cover" }) ?? ""
   const story = useWatch({ control: draftForm.control, name: "Narrative.Story" }) ?? null
   const { errors } = useFormState({ control: draftForm.control, name: "Narrative" })
@@ -67,6 +77,7 @@ export function NarrativeFields({ draftForm, disabled, readOnly }: { draftForm: 
   const [removing, setRemoving] = useState(false)
   const coverError = refused || errors.Narrative?.Cover?.message
   const storyError = errors.Narrative?.Story?.message as string | undefined
+  const filesError = errors.Narrative?.Files?.message
 
   const setCover = (id: string) => { draftForm.setValue("Narrative.Cover", id, { shouldDirty: true }); draftForm.clearErrors("Narrative.Cover") }
 
@@ -90,7 +101,7 @@ export function NarrativeFields({ draftForm, disabled, readOnly }: { draftForm: 
   return <>
     <div className="general-field">
       {readOnly ? <FieldLabel as="h3" text={t("ed.a.general.cover.label")} help={helpOf("cover")} /> : <FieldLabel as="span" text={t("ed.a.general.cover.label")} help={helpOf("cover")} />}
-      {cover ? <CoverPicture fileId={cover} /> : readOnly && <p className="general-read-value general-read-box" data-read-field><span className="text-muted-foreground">{t("ed.a.general.cover.empty")}</span></p>}
+      {cover ? <CoverPicture fileId={cover} /> : <DrawnCover name={name} />}
       {!readOnly && <div {...fieldProps("Narrative.Cover", coverError)} tabIndex={-1} className="flex flex-wrap items-center gap-2">
         <input ref={input} type="file" className="hidden" data-testid="cover-input" accept={COVER.accept.join(",")} onChange={picked} />
         <Button type="button" variant="outline" size="sm" disabled={disabled} busy={busy !== null} busyLabel={t("admin.exFiles.uploadingProgress", { percent: busy ?? 0 })} onClick={() => input.current?.click()}>
@@ -119,6 +130,10 @@ export function NarrativeFields({ draftForm, disabled, readOnly }: { draftForm: 
           </div>
           <FieldError path="Narrative.Story" message={storyError} />
         </>}
+    </div>
+    <div className="general-field">
+      <div {...fieldProps("Narrative.Files", filesError)} tabIndex={-1}><AttachmentList module disabled={disabled || readOnly} /></div>
+      {!readOnly && <FieldError path="Narrative.Files" message={filesError} />}
     </div>
   </>
 }
