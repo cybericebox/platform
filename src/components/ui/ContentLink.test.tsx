@@ -22,6 +22,18 @@ describe("ContentLink", () => {
         expect(router.push).toHaveBeenCalledWith("/team");
     });
 
+    it("is no link for an address that is not a site path or a web address", () => {
+        for (const href of ["javascript:alert(1)", "data:text/html,x", "//evil.example/", "/\\evil.example", "java\tscript:alert(1)"]) {
+            show(href);
+            expect(screen.getByText("go").getAttribute("href"), href).toBeNull();
+            click();
+            fireEvent.pointerEnter(screen.getByText("go"));
+            cleanup();
+        }
+        expect(router.push).not.toHaveBeenCalled();
+        expect(router.prefetch).not.toHaveBeenCalled();
+    });
+
     it("keeps the anchor's own behaviour for another site and for a new tab", () => {
         show("https://elsewhere.example/x", {target: "_blank", rel: "noopener noreferrer"});
         expect(click()).toBe(true);
