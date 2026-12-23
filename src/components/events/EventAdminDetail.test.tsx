@@ -1,16 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 
-const mock = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn(), managers: vi.fn(), setInfra: vi.fn(), canWrite: true, me: { ID: "user-1" } as { ID: string } | null }))
+const mock = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn(), managers: vi.fn(), setInfra: vi.fn(), canWrite: true, canReserve: true, me: { ID: "user-1" } as { ID: string } | null }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
+const router = vi.hoisted(() => ({ push: vi.fn() }))
+vi.mock("next/navigation", () => ({ useRouter: () => router }))
+const api = vi.hoisted(() => ({ reservation: vi.fn(), archive: vi.fn(), restore: vi.fn(), remove: vi.fn() }))
+vi.mock("@/api/resourceCalendar", async (original) => ({ ...await original<typeof import("@/api/resourceCalendar")>(), getEventReservation: api.reservation }))
 vi.mock("@/lib/origins", () => ({ eventDomain: "cybericebox-dev.pp.ua", apiOrigin: "", idOrigin: "" }))
-vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: mock.me, can: (permission: string) => permission === "events.write" ? mock.canWrite : true }) }))
-vi.mock("@/api/events/catalog", () => ({ getEventSchedule: vi.fn().mockResolvedValue({ Configured: false, StartAt: null, FinishAt: null }), getEvent: mock.get, updateEvent: mock.update, listEventManagers: mock.managers, setEventInfrastructure: mock.setInfra }))
+vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: mock.me, can: (permission: string) => permission === "events.write" ? mock.canWrite : permission === "infrastructure.write" ? mock.canReserve : true }) }))
+vi.mock("@/api/events/catalog", () => ({ getEventSchedule: vi.fn().mockResolvedValue({ Configured: false, StartAt: null, FinishAt: null }), getEvent: mock.get, updateEvent: mock.update, listEventManagers: mock.managers, setEventInfrastructure: mock.setInfra, archiveEvent: api.archive, restoreEvent: api.restore, deleteEvent: api.remove }))
+vi.mock("@/components/resources/ReservationEditor", () => ({ ReservationEditor: ({ target, onClose }: { target: { name: string } | null; onClose: () => void }) => target ? <div role="dialog">editor:{target.name}<button type="button" onClick={onClose}>close-editor</button></div> : null }))
 vi.mock("@/components/events/EventAnalyticsTab", () => ({ EventAnalyticsTab: ({ eventID, tag, canOpenJournal }: { eventID: string; tag: string; canOpenJournal: boolean }) => <div>analytics:{eventID}:{tag}:{String(canOpenJournal)}</div> }))
-vi.mock("@/components/events/EventParticipantsCard", () => ({ EventParticipantsCard: () => <div>participants</div> }))
+vi.mock("@/components/events/EventParticipantsCard", () => ({ EventParticipantsCard: ({ editable }: { editable: boolean }) => <div data-testid="participants" data-editable={String(editable)}>participants</div> }))
 vi.mock("@/components/events/EventManagersCard", () => ({ EventManagersCard: ({ editable }: { editable: boolean }) => <div>access:{String(editable)}</div> }))
 vi.mock("@/components/ui/date-time-picker", () => ({ DateTimePicker: ({ value, onChange, "aria-label": label }: { value: string; onChange: (value: string) => void; "aria-label": string }) => <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} /> }))
 
+import { ApiError } from "@/api/client"
+import { CODE_NO_RESERVATION } from "@/lib/resourceCalendar"
 import { EventAdminDetail } from "./EventAdminDetail"
 import { toast } from "@/components/ui/toast"
 
@@ -26,6 +33,87 @@ describe("EventAdminDetail", () => {
     mock.me = { ID: "user-1" }
     mock.get.mockResolvedValue(event)
     mock.managers.mockResolvedValue([])
+    api.reservation.mockRejectedValue(new ApiError(404, null, "none", undefined, CODE_NO_RESERVATION))
+    window.history.replaceState(null, "", "/")
+  })
+
+  const infra = { ...event, InfrastructureAllowed: true }
+  const reserved = { Reservation: { Size: { CPUMillicores: 1000, MemoryBytes: 2 * 1024 ** 3 }, From: "2026-10-01T09:00:00Z", To: "2026-10-02T09:00:00Z" }, Conflicts: null, Saved: true }
+
+  it("says that no resources are allocated and opens the reservation editor from there", async () => {
+    mock.get.mockResolvedValue(infra)
+    render(<EventAdminDetail id="event-1" />)
+    expect(await screen.findByText("admin.events.reservation.none")).toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "admin.resources.editor.open" }))
+    expect(screen.getByRole("dialog")).toHaveTextContent("editor:Spring CTF")
+  })
+
+  it("shows the allocated amount and period in one line", async () => {
+    mock.get.mockResolvedValue(infra)
+    api.reservation.mockResolvedValue(reserved)
+    render(<EventAdminDetail id="event-1" />)
+    expect(await screen.findByText("admin.events.reservation.allocated")).toBeInTheDocument()
+    expect(screen.queryByText("admin.events.reservation.none")).not.toBeInTheDocument()
+  })
+
+  it("opens a just created event with the reservation editor, and forgets that once it is closed", async () => {
+    mock.get.mockResolvedValue(infra)
+    window.history.replaceState(null, "", "/events/detail?id=event-1&reserve=1")
+    render(<EventAdminDetail id="event-1" initialReserve />)
+    fireEvent.click(await screen.findByRole("button", { name: "close-editor" }))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(window.location.search).toBe("?id=event-1")
+  })
+
+  it("shows only the state to someone who may not reserve", async () => {
+    mock.canReserve = false
+    mock.get.mockResolvedValue(infra)
+    render(<EventAdminDetail id="event-1" initialReserve />)
+    expect(await screen.findByText("admin.events.reservation.none")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "admin.resources.editor.open" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    mock.canReserve = true
+  })
+
+  it("keeps participants and organisers of an archived event read only", async () => {
+    mock.get.mockResolvedValue({ ...event, Status: "archived" })
+    render(<EventAdminDetail id="event-1" />)
+    expect(await screen.findByText("access:false")).toBeInTheDocument()
+    expect(screen.getByTestId("participants")).toHaveAttribute("data-editable", "false")
+  })
+
+  const openMenu = async () => fireEvent.keyDown(await screen.findByRole("button", { name: "admin.events.action.more" }), { key: "ArrowDown" })
+
+  it("archives from the card with the list's dialog and rereads the event", async () => {
+    api.archive.mockResolvedValue(event)
+    render(<EventAdminDetail id="event-1" />)
+    await openMenu()
+    fireEvent.click(await screen.findByRole("menuitem", { name: "admin.events.action.archive" }))
+    mock.get.mockResolvedValue({ ...event, Status: "archived" })
+    fireEvent.click(screen.getByRole("button", { name: "admin.events.archive.confirm" }))
+    await waitFor(() => expect(api.archive).toHaveBeenCalledWith("event-1"))
+    expect(await screen.findByText("access:false")).toBeInTheDocument()
+  })
+
+  it("restores an archived event from the card", async () => {
+    mock.get.mockResolvedValue({ ...event, Status: "archived" })
+    api.restore.mockResolvedValue({ TimesLost: false })
+    render(<EventAdminDetail id="event-1" />)
+    await openMenu()
+    fireEvent.click(await screen.findByRole("menuitem", { name: "admin.events.action.restore" }))
+    fireEvent.click(screen.getByRole("button", { name: "admin.events.restore.confirm" }))
+    await waitFor(() => expect(api.restore).toHaveBeenCalledWith("event-1"))
+  })
+
+  it("deletes from the card after the name is typed and goes back to the list", async () => {
+    api.remove.mockResolvedValue(undefined)
+    render(<EventAdminDetail id="event-1" />)
+    await openMenu()
+    fireEvent.click(await screen.findByRole("menuitem", { name: "admin.events.action.delete" }))
+    fireEvent.change(screen.getByLabelText("admin.events.delete.nameLabel"), { target: { value: "Spring CTF" } })
+    fireEvent.click(screen.getByRole("button", { name: "admin.events.delete.confirm" }))
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/events"))
   })
 
   it("loads the event record and its separate access section", async () => {

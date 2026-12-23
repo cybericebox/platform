@@ -4,7 +4,7 @@ import Page from "./page"
 
 const apiGet = vi.fn()
 const apiPut = vi.fn()
-vi.mock("@/api/client", () => ({ apiGet: (...args: unknown[]) => apiGet(...args), apiPut: (...args: unknown[]) => apiPut(...args) }))
+vi.mock("@/api/client", async (original) => ({ ...await original<typeof import("@/api/client")>(), apiGet: (...args: unknown[]) => apiGet(...args), apiPut: (...args: unknown[]) => apiPut(...args) }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: () => true }) }))
 
 describe("platform settings page", () => {

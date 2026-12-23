@@ -14,7 +14,7 @@ import { toast } from "@/components/ui/toast"
 import { apiGetBlob } from "@/api/client"
 import { getEventAnalyticsUsage, isForbidden, usageExportPath, type UsageUser } from "@/api/events/analytics"
 import { t } from "@/i18n/t"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { formatBytes, formatCount, formatDateTime, formatDuration } from "./eventAnalyticsFormat"
 import { useEventReport } from "./useEventReport"
 
@@ -85,7 +85,7 @@ function ExportButton({ eventID, disabled }: { eventID: string; disabled: boolea
       link.remove()
       URL.revokeObjectURL(url)
     } catch (err) {
-      toast.error(overloadOr(err, t("admin.platformAnalytics.csv.failed")))
+      toast.error(errorOr(err, t("admin.platformAnalytics.csv.failed")))
     } finally {
       setBusy(false)
     }

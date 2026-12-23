@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
+import { errorOr } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 
@@ -47,7 +48,7 @@ export function PreviewDefaultsEditor() {
   const latest = useRef(draft)
   useLayoutEffect(() => { latest.current = draft }, [draft])
   const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState(false)
+  const [saveError, setSaveError] = useState("")
   const model = draft ?? query.data
   const selected = model?.Selections ?? []
   const updateSelection = (Selections: PreviewDefaultsDraft["Selections"]) => setDraft({ Selections })
@@ -80,13 +81,13 @@ export function PreviewDefaultsEditor() {
     event.preventDefault()
     if (!canWrite || !dirty || saving || !model) return
     const submitted = draft
-    setSaving(true); setSaveError(false)
+    setSaving(true); setSaveError("")
     try {
       const saved = await savePreviewSettings({ Selections: selected })
       setQuery({ data: saved, isPending: false })
       if (latest.current === submitted) setDraft(null)
       toast.success(t("admin.previewSettings.saved"))
-    } catch { setSaveError(true) } finally { setSaving(false) }
+    } catch (err) { setSaveError(errorOr(err, t("admin.previewSettings.saveFailed"))) } finally { setSaving(false) }
   }
   if (query.isPending) return <LoadingArea className="min-h-72" label={t("admin.loading")} />
   if (query.error) return <LoadError className="min-h-72" message={t("admin.previewSettings.loadFailed")} error={query.error} onRetry={() => void load()} />
@@ -116,7 +117,7 @@ export function PreviewDefaultsEditor() {
         {canWrite && <Button type="button" size="icon" variant="ghost" className={dangerIconClass} aria-label={t("admin.previewSettings.remove", { name: item.Name || item.ExerciseVersionID })} onClick={() => updateSelection(selected.filter(x => x.ExerciseVersionID !== item.ExerciseVersionID))}><X className="h-4 w-4" aria-hidden="true" /></Button>}
       </li>)}</ul>}
     </CardContent></Card>
-    {saveError && <p role="alert" className="text-sm text-destructive">{t("admin.previewSettings.saveFailed")}</p>}
+    {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
     {canWrite && <SaveButton type="submit" dirty={dirty} busy={saving}>{t("admin.settings.save")}</SaveButton>}
   </form>
 }

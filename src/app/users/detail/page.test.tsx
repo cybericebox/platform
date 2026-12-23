@@ -3,13 +3,14 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), participations: [] as unknown[], patch: vi.fn(), del: vi.fn(), push: vi.fn(), canWrite: true, permissions: ["*"], role: "super_admin" }))
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("id=user-1"), useRouter: () => ({ push: mocks.push }) }))
-vi.mock("@/api/client", () => ({ apiGet: mocks.get, apiPost: mocks.post, apiPatch: mocks.patch, apiDelete: mocks.del, mediaUrl: (src: string) => src }))
+vi.mock("@/api/client", async (original) => ({ ...await original<typeof import("@/api/client")>(), apiGet: mocks.get, apiPost: mocks.post, apiPatch: mocks.patch, apiDelete: mocks.del, mediaUrl: (src: string) => src }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({
   can: (permission: string) => mocks.canWrite || permission === "users.read",
   permissions: mocks.permissions, me: { ID: "admin-1" }, role: mocks.role,
 }) }))
 
+import { ApiError } from "@/api/client"
 import Page from "./page"
 
 const user = {
@@ -91,9 +92,27 @@ describe("admin user detail", () => {
     fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.delete" }))
     const dialog = screen.getByRole("dialog")
     fireEvent.click(within(dialog).getByRole("button", { name: "admin.userDetail.deleteConfirm" }))
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("admin.userDetail.actionError")
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("error.generic")
     expect(screen.getByRole("dialog")).toBeInTheDocument()
     expect(mocks.push).not.toHaveBeenCalled()
+  })
+
+  it("says in the dialog why the owner of an event is not deleted and what to do", async () => {
+    mocks.del.mockRejectedValueOnce(new ApiError(409, { Status: { Code: 74116, Context: { events: "Spring CTF" } } }, undefined, undefined, 74116))
+    render(<Page />)
+    await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
+    fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.delete" }))
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "admin.userDetail.deleteConfirm" }))
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent("Ця людина власник заходів: Spring CTF. Спершу призначте іншого власника.")
+  })
+
+  it("shows the server's reason for a refused block", async () => {
+    mocks.patch.mockRejectedValueOnce(new ApiError(409, { Status: { Code: 74116, Context: { events: "Spring CTF" } } }, undefined, undefined, 74116))
+    render(<Page />)
+    await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
+    fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.block" }))
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "admin.userDetail.block" }))
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent("Spring CTF")
   })
 
   it("names the running block in the dialog and keeps an error inside it", async () => {

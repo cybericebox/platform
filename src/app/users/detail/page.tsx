@@ -6,7 +6,7 @@ import Link from "next/link"
 import { apiGet, apiPatch, apiDelete } from "@/api/client"
 import { endUserSessions, listParticipations, resendInvitation, type Participation } from "@/api/users"
 import { t } from "@/i18n/t"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr, localizedError } from "@/i18n/apiError"
 import { useRole, type Role } from "@/lib/useRole"
 import { assignableRoles, canManageAccount } from "@/lib/assignableRoles"
 import { participationRoleText, roleLabel } from "@/lib/roles"
@@ -67,7 +67,7 @@ function Detail() {
   const [reloadKey, setReloadKey] = useState(0)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!id) return
@@ -104,7 +104,7 @@ function Detail() {
       toast.success(t("admin.userDetail.sessionsEnded"))
       setEndingSessions(false)
     } catch (err) {
-      setSessionsError(overloadOr(err, t("admin.userDetail.actionError")))
+      setSessionsError(errorOr(err, t("admin.userDetail.actionError")))
     } finally {
       setSessionsBusy(false)
     }
@@ -115,7 +115,7 @@ function Detail() {
       await resendInvitation(id)
       toast.success(t("admin.users.resend.done", { email: user?.Email ?? "" }))
     } catch (err) {
-      toast.error(overloadOr(err, t("admin.users.resend.error")))
+      toast.error(errorOr(err, t("admin.users.resend.error")))
     } finally {
       setResendBusy(false)
     }
@@ -130,7 +130,7 @@ function Detail() {
         await apiPatch(`/api/users/${id}/${path}`, body)
         toast.success(t(successKey))
       } catch (err) {
-        toast.error(overloadOr(err, t("admin.userDetail.actionError")))
+        toast.error(errorOr(err, t("admin.userDetail.actionError")))
         // Roll back by re-reading the user silently: no loader, the page keeps its content.
         try { setUser(await apiGet<UserDetail>(`/api/users/${id}`)) } catch { /* keep the shown value */ }
       }
@@ -160,19 +160,19 @@ function Detail() {
       }
       setPending(null)
     } catch (err) {
-      setPendingError(overloadOr(err, t("admin.userDetail.actionError")))
+      setPendingError(errorOr(err, t("admin.userDetail.actionError")))
     } finally {
       setPendingBusy(false)
     }
   }
   async function remove() {
     setDeleteBusy(true)
-    setDeleteError(false)
+    setDeleteError(null)
     try {
       await apiDelete(`/api/users/${id}`)
       toast.success(t("admin.userDetail.deleted"))
       router.push("/users")
-    } catch { setDeleteError(true); setDeleteBusy(false) }
+    } catch (err) { setDeleteError(localizedError(err)); setDeleteBusy(false) }
   }
 
   if (loading && !user && id) {
@@ -277,7 +277,7 @@ function Detail() {
           </div>}
 
           {canDelete && (
-            <Button variant="destructive" onClick={() => { setDeleteError(false); setDeleting(true) }}>{t("admin.userDetail.delete")}</Button>
+            <Button variant="destructive" onClick={() => { setDeleteError(null); setDeleting(true) }}>{t("admin.userDetail.delete")}</Button>
           )}
         </div>
       )}
@@ -285,7 +285,7 @@ function Detail() {
       <ConfirmDialog open={deleting} onCancel={() => setDeleting(false)} tone="danger" busy={deleteBusy} busyLabel={t("busy.deleting")}
         title={t("admin.userDetail.deleteConfirmTitle", { name })} description={t("admin.userDetail.deleteConfirmBody")}
         cancelLabel={t("admin.userDetail.cancel")} confirmLabel={t("admin.userDetail.deleteConfirm")}
-        error={deleteError ? t("admin.userDetail.actionError") : null} onConfirm={() => void remove()} />
+        error={deleteError} onConfirm={() => void remove()} />
 
       <ConfirmDialog open={endingSessions} onCancel={() => { if (!sessionsBusy) setEndingSessions(false) }} tone="danger" busy={sessionsBusy} busyLabel={t("busy.endingSessions")}
         title={t("admin.userDetail.endSessionsConfirm.title", { name })} description={t("admin.userDetail.endSessionsConfirm.body")}

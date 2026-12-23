@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }))
-vi.mock("@/api/client", () => ({ apiGet: api.get, apiPut: api.put }))
+vi.mock("@/api/client", async (original) => ({ ...await original<typeof import("@/api/client")>(), apiGet: api.get, apiPut: api.put }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/components/notifications/SignalDefaultsSection", () => ({ SignalDefaultsSection: () => null }))
 const role = vi.hoisted(() => ({ canWrite: true }))

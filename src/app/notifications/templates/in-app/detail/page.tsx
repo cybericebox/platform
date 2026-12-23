@@ -210,8 +210,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
       await deleteInAppTemplate(template.ID)
       toast.success(t("admin.notif.tpl.draftDeleted"))
       router.replace("/notifications/templates/in-app")
-    } catch {
-      toast.error(t("admin.notif.tpl.deleteError"))
+    } catch (cause) {
+      toast.error(errorOr(cause, t("admin.notif.tpl.deleteError")))
     } finally {
       setBusyAction("")
       setDeleteOpen(false)

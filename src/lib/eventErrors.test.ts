@@ -44,6 +44,12 @@ describe('eventErrorMessage', () => {
       .toBe('admin.events.err.genericWith weird backend fact')
   })
 
+  it('prefers the Ukrainian catalog text over the backend English for a code it knows', () => {
+    const refused = new ApiError(409, { Status: { Code: 74116, Message: 'english', Context: { events: 'Spring CTF' } } }, 'english', undefined, 74116)
+    expect(eventErrorMessage(refused)).toContain('Spring CTF')
+    expect(eventErrorMessage(refused)).not.toContain('english')
+  })
+
   it('falls back to plain generic for non-ApiError', () => {
     expect(eventErrorMessage(new TypeError('offline'))).toBe('admin.events.err.generic')
   })

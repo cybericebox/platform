@@ -54,13 +54,3 @@ export function errorOr(err: unknown, fallback: string): string {
   }
   return fallback
 }
-
-/**
- * The overloaded text for the server's overload signal, the rate-limit message (with its wait) for a
- * personal 429, else `fallback` (for fixed-message failure toasts).
- */
-export function overloadOr(err: unknown, fallback: string): string {
-  if (isOverloadError(err)) return t("error.overloaded")
-  if (err instanceof Error && (err as { status?: unknown }).status === 429) return localizedError(err)
-  return fallback
-}
