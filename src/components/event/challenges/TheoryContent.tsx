@@ -1,6 +1,6 @@
 "use client";
 
-import {useCallback, useEffect, useRef, useState} from "react";
+import {useCallback, useEffect, useRef, useState, type ReactNode} from "react";
 import {Play} from "lucide-react";
 import type {ContentBlock} from "@/api/participantChallenges";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
@@ -13,8 +13,10 @@ import {playedShare, VIDEO_SEEN_SHARE} from "./theoryRead";
 // The blocks of a theory task in order. `onSeen` is called once, when all of them were seen: a text, picture or file
 // when its lower edge came into view, an uploaded film when 80 % of it was played, a provider's video when the person
 // opened it (nothing is measured at the provider). What cannot be played counts by its lower edge.
-export function TheoryContent({blocks, mediaUrl, fileUrl, onSeen}: {
+export function TheoryContent({blocks, mediaUrl, fileUrl, sizes, onSeen}: {
     blocks: ContentBlock[];
+    // The size of each downloadable file, by file id.
+    sizes?: ReadonlyMap<string, number>;
     mediaUrl: (fileID: string) => string;
     fileUrl: (fileID: string) => string;
     onSeen?: () => void;
@@ -39,16 +41,36 @@ export function TheoryContent({blocks, mediaUrl, fileUrl, onSeen}: {
         {block.type === "text" && <div className="ib-cmodal__desc"><EventRichTextView value={block.doc} /></div>}
         {/* The picture is served by the API to this participant only: the image optimizer cannot read it. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {block.type === "image" && <img className="event-theory__image" src={mediaUrl(block.file_id)} alt={block.alt} onLoad={() => settle(index)} onError={() => settle(index)} />}
+        {block.type === "image" && <Captioned caption={block.caption}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="event-theory__image" src={mediaUrl(block.file_id)} alt={block.alt} onLoad={() => settle(index)} onError={() => settle(index)} />
+        </Captioned>}
         {block.type === "video" && broken.has(index) && <p className="ib-cmodal__hint">{t("challenges.theory.videoUnavailable")}</p>}
-        {block.type === "video" && !broken.has(index) && <video className="event-theory__video" controls preload="metadata" src={mediaUrl(block.file_id)} aria-label={block.title || t("challenges.theory.video")}
-            onTimeUpdate={event => {if (playedShare(event.currentTarget.played, event.currentTarget.duration) >= VIDEO_SEEN_SHARE) see(index);}}
-            onError={() => setBroken(current => new Set(current).add(index))} />}
-        {block.type === "video" && !broken.has(index) && block.title && <p className="event-theory__title">{block.title}</p>}
-        {block.type === "embed" && <Embed block={block} onOpen={() => see(index)} />}
-        {block.type === "file" && <ul className="ib-cmodal__files"><li><AttachmentDownload url={fileUrl(block.file_id)} name={block.name || t("challenges.theory.file")} /></li></ul>}
+        {block.type === "video" && !broken.has(index) && <Captioned caption={block.caption} title={block.title}>
+            {/* The subtitles come from the API's address: the film is then asked for with the session, across origins. */}
+            <video className="event-theory__video" controls preload="metadata" src={mediaUrl(block.file_id)} aria-label={block.title || t("challenges.theory.video")}
+                crossOrigin={block.subtitles ? "use-credentials" : undefined} poster={block.poster && mediaUrl(block.poster.file_id)}
+                onTimeUpdate={event => {if (playedShare(event.currentTarget.played, event.currentTarget.duration) >= VIDEO_SEEN_SHARE) see(index);}}
+                onError={() => setBroken(current => new Set(current).add(index))}>
+                {block.subtitles && <track kind="captions" srcLang="uk" label={t("challenges.theory.subtitles")} src={mediaUrl(block.subtitles.file_id)} />}
+            </video>
+        </Captioned>}
+        {block.type === "embed" && <Captioned caption={block.caption}><Embed block={block} poster={block.poster && mediaUrl(block.poster.file_id)} onOpen={() => see(index)} /></Captioned>}
+        {block.type === "file" && <ul className="ib-cmodal__files"><li><AttachmentDownload url={fileUrl(block.file_id)} name={block.name || t("challenges.theory.file")} size={sizes?.get(block.file_id)} /></li></ul>}
         {ready && byScroll(block, index) && <SeenMark onSeen={() => see(index)} />}
     </div>)}</div>;
+}
+
+// A picture or a film with what is written under it; without a word under it the figure is not drawn.
+function Captioned({caption, title, children}: {caption?: string; title?: string; children: ReactNode}) {
+    if (!caption && !title) return children;
+    return <figure className="event-theory__figure">
+        {children}
+        <figcaption>
+            {title && <span className="event-theory__title">{title}</span>}
+            {caption && <span className="event-theory__caption">{caption}</span>}
+        </figcaption>
+    </figure>;
 }
 
 // Stands at the lower edge of a block; its coming into view says the block was read.
@@ -69,7 +91,7 @@ function SeenMark({onSeen}: {onSeen: () => void}) {
 }
 
 // A video of a provider: nothing is asked from the provider until the person asks for the video.
-function Embed({block, onOpen}: {block: Extract<ContentBlock, {type: "embed"}>; onOpen: () => void}) {
+function Embed({block, poster, onOpen}: {block: Extract<ContentBlock, {type: "embed"}>; poster?: string; onOpen: () => void}) {
     const [loaded, setLoaded] = useState(false);
     const src = embedSrc(block);
     const provider = embedProvider(block);
@@ -83,7 +105,10 @@ function Embed({block, onOpen}: {block: Extract<ContentBlock, {type: "embed"}>; 
             sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox" referrerPolicy="strict-origin-when-cross-origin" />
         {block.title && <p className="event-theory__title">{block.title}</p>}
     </>;
-    return <div className="event-theory__facade">
+    return <div className={`event-theory__facade${poster ? " has-poster" : ""}`}>
+        {/* The poster is ours: it is shown before anything is asked from the provider. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {poster && <img className="event-theory__poster" src={poster} alt="" />}
         <button type="button" className="ib-btn ib-btn--primary" onClick={() => {setLoaded(true); onOpen();}}><Play aria-hidden="true" />{t("challenges.theory.play")}</button>
         <strong>{title}</strong>
         <small>{t("challenges.theory.consent", {provider})}</small>

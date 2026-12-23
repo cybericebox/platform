@@ -9,11 +9,22 @@
 .event-theory__title{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-14);overflow-wrap:anywhere}
 .event-theory__facade{min-width:0;max-width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-2);box-sizing:border-box;padding:var(--ib-4);border:1px solid var(--ib-line);background:var(--ib-soft);text-align:center}
 .event-theory__facade small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+/* With a poster the picture takes the place of the film and the words stand under it. */
+.event-theory__facade.has-poster{aspect-ratio:auto;padding:0 0 var(--ib-4);overflow:hidden}
+.event-theory__facade.has-poster>:not(img){margin-inline:var(--ib-4)}
+.event-theory__poster{width:100%;aspect-ratio:16/9;object-fit:cover}
+.event-theory__figure{display:grid;gap:var(--ib-2);justify-items:start;justify-self:stretch;min-width:0;margin:0}
+.event-theory__figure>*{max-width:100%}
+.event-theory__figure figcaption{display:grid;gap:var(--ib-1);color:var(--ib-dim);font-size:var(--ib-fs-14);overflow-wrap:anywhere}
+.event-theory__caption{color:var(--ib-body)}
 .event-theory__mark{display:block;width:1px;height:1px;margin-top:calc(var(--ib-2) * -1)}
 .event-theory__done{display:flex;align-items:center;gap:var(--ib-2);margin:var(--ib-4) 0 0;color:var(--ib-ok);font-size:var(--ib-fs-14);font-weight:var(--ib-w-medium)}
 .event-theory__done svg{width:16px;height:16px}
 
 .event-theory .ib-cmodal__files{justify-self:stretch}
+/* A file row is the trigger of its own tooltip and stays as wide as the list (every list of files, not only here). */
+.ib-cmodal__files>li>.ib-tip{display:flex}
+.ib-cmodal__files>li>.ib-tip>.ib-cmodal__file{flex:1}
 .event-theory .ib-cmodal__file-text{flex-direction:row;align-items:center;gap:var(--ib-3)}
 
 /* One of many: a filled dot; several: a checkbox. The mark keeps its own column on the first line of the text. */

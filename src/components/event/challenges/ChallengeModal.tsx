@@ -685,6 +685,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
             <div className="ib-cmodal__body">
                 {theory ? <>
                     <TheoryContent key={challenge.EventChallengeID} blocks={challenge.Snapshot.content ?? []} fileUrl={fileUrl}
+                        sizes={new Map(challenge.ContentFiles?.map(file => [file.FileID, file.Size]))}
                         mediaUrl={fileID => isPreview || moderators ? fileUrl(fileID) : challengeMediaUrl(eventID, challengeID!, fileID)}
                         onSeen={mode === "participant" && !isPreview && !challenge.Read && !challenge.Closed ? () => void markRead() : undefined} />
                     {(challenge.Read || readHere) && <p className="event-theory__done" role="status">{ICON.check}{t("challenges.theory.done")}</p>}
