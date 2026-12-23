@@ -86,10 +86,10 @@ describe("top-bar inbox", () => {
     const [linked, plain] = await screen.findAllByRole("listitem")
     const link = within(linked).getByRole("link", { name: "Відкрити" })
     expect(link).toHaveAttribute("href", "https://spring.example.org/manage/")
-    expect(link.className).toContain("after:inset-0")
-    expect(linked.className).toContain("cursor-pointer")
+    expect(link).toHaveClass("ib-head-link--row")
+    expect(linked).toHaveClass("is-linked")
     expect(within(plain).queryByRole("link")).not.toBeInTheDocument()
-    expect(plain.className).not.toContain("cursor-pointer")
+    expect(plain).not.toHaveClass("is-linked")
   })
 
   it(`"Resolved" sits above the card link and resolves without following it`, async () => {
@@ -99,9 +99,8 @@ describe("top-bar inbox", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Вхідні/ }))
     const row = await screen.findByRole("listitem")
     const resolve = within(row).getByRole("button", { name: "Вирішено" })
-    // The link's pseudo-element covers the row; the button must be positioned above it.
-    expect(resolve.className).toContain("relative")
-    expect(resolve.className).toContain("z-10")
+    // The link covers the row; the button sits above it (header.css).
+    expect(resolve.parentElement).toHaveClass("ib-head-card__actions")
     fireEvent.click(resolve)
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/notifications/inbox/1/resolve", {}))
     expect(api.patch).not.toHaveBeenCalled()
@@ -112,7 +111,7 @@ describe("top-bar inbox", () => {
     render(<InboxButton />)
     fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 1" }))
     await screen.findByText("Запрошення")
-    fireEvent.click(screen.getAllByRole("button", { name: "Позначити прочитаним" })[0])
+    fireEvent.click(screen.getAllByRole("button", { name: "Прочитати все" })[0])
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/api/notifications/inbox/read-all?site=exercises", {}))
     expect(screen.getByRole("button", { name: "Вхідні" })).toBeInTheDocument()
   })
@@ -199,10 +198,10 @@ describe("top-bar inbox", () => {
     })
     render(<InboxButton />)
     expect(await screen.findByRole("button", { name: "Вхідні, непрочитані: 1" })).toBeInTheDocument()
-    expect(screen.queryByRole("status", { name: "Нове повідомлення" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("group", { name: "Нове повідомлення" })).not.toBeInTheDocument()
 
     act(() => window.dispatchEvent(new Event("cybericebox:inbox-updated")))
-    const popIn = await screen.findByRole("status", { name: "Нове повідомлення" })
+    const popIn = await screen.findByRole("group", { name: "Нове повідомлення" })
     expect(popIn).toHaveTextContent("Нове")
     expect(screen.getByRole("button", { name: "Вхідні, непрочитані: 2" })).toBeInTheDocument()
   })
@@ -216,7 +215,7 @@ describe("top-bar inbox", () => {
     render(<InboxButton />)
     await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
     act(() => window.dispatchEvent(new Event("cybericebox:inbox-updated")))
-    expect(await screen.findByRole("status", { name: "Нове повідомлення" })).toHaveTextContent("Нове")
+    expect(await screen.findByRole("group", { name: "Нове повідомлення" })).toHaveTextContent("Нове")
   })
 
   it("removes a pop-in when another tab reads its message while the dropdown is open", async () => {
@@ -236,12 +235,12 @@ describe("top-bar inbox", () => {
     await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
 
     act(() => window.dispatchEvent(new Event("cybericebox:inbox-updated")))
-    await screen.findByRole("status", { name: "Нове повідомлення" })
+    await screen.findByRole("group", { name: "Нове повідомлення" })
     fireEvent.click(screen.getByRole("button", { name: "Вхідні, непрочитані: 1" }))
 
     // A second tab reads the same message; the refreshed list keeps it out of pop-ins.
     act(() => window.dispatchEvent(new Event("cybericebox:inbox-updated")))
-    await waitFor(() => expect(screen.queryByRole("status", { name: "Нове повідомлення" })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Нове повідомлення" })).not.toBeInTheDocument())
   })
 
   it("never pops a fresh message that arrives already read", async () => {
@@ -254,7 +253,7 @@ describe("top-bar inbox", () => {
     await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
     act(() => window.dispatchEvent(new Event("cybericebox:inbox-updated")))
     await waitFor(() => expect(sinceCalls()).toHaveLength(2))
-    expect(screen.queryByRole("status", { name: "Нове повідомлення" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("group", { name: "Нове повідомлення" })).not.toBeInTheDocument()
   })
 
   it("never reads the list while the dropdown is closed, and reads it behind the crest when it opens", async () => {
@@ -290,7 +289,7 @@ describe("top-bar inbox", () => {
     render(<InboxButton />)
     await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
     act(() => window.dispatchEvent(new Event("cybericebox:inbox-updated")))
-    const popIn = await screen.findByRole("status", { name: "Нове повідомлення" })
+    const popIn = await screen.findByRole("group", { name: "Нове повідомлення" })
     fireEvent.click(within(popIn).getByRole("button", { name: "Перейти" }))
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/api/notifications/inbox/new/read", {}))
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/events"))
@@ -305,8 +304,8 @@ describe("top-bar inbox", () => {
       .toBe("M4.5 5.5h15L21.5 18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2l2-12.5Z")
     expect(empty.closest("[data-empty-state]")?.querySelector("span")).toHaveClass("border")
     expect(empty.closest("[data-empty-state]")?.querySelector("svg")).toHaveClass("h-5", "w-5")
-    expect(empty.closest("[data-empty-state]")?.parentElement).toHaveClass("min-h-48", "items-center", "justify-center")
-    expect(screen.getByRole("button", { name: "Позначити прочитаним" })).toBeDisabled()
+    expect(empty.closest("[data-empty-state]")?.parentElement).toHaveClass("ib-head-panel__state")
+    expect(screen.getByRole("button", { name: "Прочитати все" })).toBeDisabled()
     expect(document.querySelectorAll("svg.lucide-bell")).toHaveLength(2)
   })
 
@@ -330,25 +329,25 @@ describe("top-bar inbox", () => {
 
     it(`opens on "Requests" when requests are open, lists open ones first and counts per tab`, async () => {
       mockCategories()
-      render(<InboxButton defaultTab="requestsIfOpen" />)
+      render(<InboxButton />)
       fireEvent.click(await screen.findByRole("button", { name: "Вхідні: запитів у роботі 1, непрочитаних 2" }))
       expect(await screen.findByRole("tab", { name: "Запити, потребують дії: 1" })).toHaveAttribute("aria-selected", "true")
       expect(screen.getByRole("tab", { name: "Особисте: 1" })).toBeInTheDocument()
       await screen.findByText("Лабораторія впала")
       const rows = screen.getAllByRole("listitem")
       expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining("Лабораторія впала"), expect.stringContaining("Схвалив Іван П.")])
-      expect(rows[1]).toHaveClass("opacity-60")
+      expect(rows[1].querySelector(".ib-head-card")).toHaveClass("is-resolved")
       expect(api.get).toHaveBeenCalledWith("/api/notifications/inbox?site=exercises&category=requests")
     })
 
     it(`opens on "All" without open requests and marks only the current tab read`, async () => {
       mockCategories({ All: 1, Requests: 0, Personal: 1, Activity: 0 })
-      render(<InboxButton defaultTab="requestsIfOpen" />)
+      render(<InboxButton />)
       fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 1" }))
       expect(await screen.findByRole("tab", { name: "Усі: 1" })).toHaveAttribute("aria-selected", "true")
       fireEvent.click(screen.getByRole("tab", { name: "Особисте: 1" }))
       await screen.findByText("Особисте повідомлення")
-      fireEvent.click(screen.getAllByRole("button", { name: "Позначити прочитаним" })[0])
+      fireEvent.click(screen.getAllByRole("button", { name: "Прочитати все" })[0])
       await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/api/notifications/inbox/read-all?site=exercises&category=personal", {}))
     })
 
@@ -356,7 +355,7 @@ describe("top-bar inbox", () => {
       mockCategories()
       const { ApiError } = await import("@/api/client")
       api.post.mockRejectedValueOnce(new ApiError(409, {}, "already", undefined, 70219)).mockResolvedValueOnce(undefined)
-      render(<InboxButton defaultTab="requestsIfOpen" />)
+      render(<InboxButton />)
       fireEvent.click(await screen.findByRole("button", { name: "Вхідні: запитів у роботі 1, непрочитаних 2" }))
       const row = (await screen.findByText("Лабораторія впала")).closest("li")!
       expect(within(screen.getByText("Нова заявка").closest("li")!).queryByRole("button", { name: "Вирішено" })).not.toBeInTheDocument()
@@ -373,20 +372,23 @@ describe("top-bar inbox", () => {
         since: () => ({ Cursor: BASE, Items: [], Unread: 2, Counts: counts, OtherEventsCount: 0 }),
         list: () => ({ Items: [lab, lab2], NextCursor: "" }),
       })
-      api.post.mockReturnValueOnce(new Promise(() => undefined)).mockResolvedValueOnce(undefined)
-      render(<InboxButton defaultTab="requestsIfOpen" />)
+      let answer: () => void = () => {}
+      api.post.mockReturnValueOnce(new Promise<void>((resolve) => { answer = resolve })).mockResolvedValueOnce(undefined)
+      render(<InboxButton />)
       fireEvent.click(await screen.findByRole("button", { name: /Вхідні/ }))
       const first = (await screen.findByText("Лабораторія впала")).closest("li")!
       const second = screen.getByText("Друга лабораторія").closest("li")!
       fireEvent.click(within(first).getByRole("button", { name: "Вирішено" }))
-      expect(within(first).getByRole("button", { name: /Вирішено/ })).toBeDisabled()
+      // shown as resolved before the server answers; the next one can be resolved at once and waits its turn
+      expect(within(first).queryByRole("button", { name: "Вирішено" })).not.toBeInTheDocument()
       expect(within(second).getByRole("button", { name: "Вирішено" })).toBeEnabled()
       fireEvent.click(within(second).getByRole("button", { name: "Вирішено" }))
+      await act(async () => { answer() })
       await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/notifications/inbox/lab2/resolve", {}))
     })
 
     it(`shows only "All" when the backend sends no Counts`, async () => {
-      render(<InboxButton defaultTab="requestsIfOpen" />)
+      render(<InboxButton />)
       fireEvent.click(await screen.findByRole("button", { name: "Вхідні, непрочитані: 1" }))
       await screen.findByText("Запрошення")
       expect(screen.queryByRole("tablist")).not.toBeInTheDocument()
@@ -424,7 +426,7 @@ describe("top-bar inbox", () => {
     render(<InboxButton />)
     await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
     act(() => window.dispatchEvent(new Event("cybericebox:inbox-updated")))
-    expect(await screen.findByRole("status", { name: "Нове повідомлення" })).toHaveTextContent("Нове")
+    expect(await screen.findByRole("group", { name: "Нове повідомлення" })).toHaveTextContent("Нове")
     expect(sinceCalls()[1]).toBe(`/api/notifications/inbox?site=exercises&since=${encodeURIComponent(EPOCH)}`)
   })
 
@@ -442,7 +444,7 @@ describe("top-bar inbox", () => {
 
   it("is absent without access to own notifications", () => {
     access.allowed = false
-    render(<InboxButton />)
+    render(<InboxButton enabled={access.allowed} />)
     expect(screen.queryByRole("button", { name: /Вхідні/ })).not.toBeInTheDocument()
   })
 })

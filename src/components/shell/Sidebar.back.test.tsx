@@ -9,7 +9,7 @@ vi.mock("@/lib/consent", async importOriginal => ({...await importOriginal<typeo
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { FirstName: "Ada", LastName: "L", Email: "a@example.org" } }) }))
 vi.mock("./AccessContext", () => ({ useExerciseAccess: () => ({ access: { IsAdmin: true } }) }))
-vi.mock("./InboxButton", () => ({ InboxButton: () => null }))
+vi.mock("@/components/header/InboxButton", () => ({ InboxButton: () => null }))
 vi.mock("./RunningTestsMenu", () => ({ RunningTestsMenu: () => null }))
 vi.mock("@/lib/origins", () => ({
   mainHost: "cybericebox.local",

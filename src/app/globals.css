@@ -250,10 +250,6 @@
 		stroke-dashoffset: var(--draw-len, 600);
 	}
 }
-@keyframes notification-countdown {
-	from { transform: scaleX(1); }
-	to { transform: scaleX(0); }
-}
 
 /* Inputs under 16px zoom the page on iOS. Outside the layers, so it beats the text-* utilities. */
 @media (pointer: coarse) {

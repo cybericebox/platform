@@ -1127,12 +1127,12 @@
   "inbox.loadError": "Не вдалося завантажити вхідні повідомлення.",
   "inbox.markReadError": "Не вдалося позначити повідомлення прочитаним.",
   "inbox.readAllError": "Не вдалося позначити повідомлення прочитаними.",
-  "inbox.readAll": "Позначити прочитаним",
+  "inbox.readAll": "Прочитати все",
   "inbox.markRead": "Позначити прочитаним",
   "inbox.close": "Закрити вхідні",
   "inbox.loadingMessages": "Завантаження повідомлень",
   "inbox.empty": "Немає сповіщень",
-  "inbox.unreadItem": "Непрочитане",
+  "inbox.unreadItem": "Нове",
   "inbox.new": "Нове повідомлення",
   "inbox.dismiss": "Закрити сповіщення",
   "inbox.resolve": "Вирішено",
@@ -2012,5 +2012,9 @@
   "admin.exFiles.nameSlash": "Назва файлу не може містити «/» чи «\\».",
   "admin.exFiles.nameControl": "Назва файлу не може містити керівних символів.",
   "admin.exFiles.nameTooLong": "Назва файлу довша за 255 символів.",
-  "admin.exFiles.nameDuplicate": "Файл із такою назвою вже є."
+  "admin.exFiles.nameDuplicate": "Файл із такою назвою вже є.",
+  "inbox.readError": "Не вдалося позначити повідомлення прочитаними.",
+  "inbox.unreadItemSr": "Непрочитане: ",
+  "accountMenu.label": "Меню облікового запису",
+  "common.loading": "Завантаження…"
 }
