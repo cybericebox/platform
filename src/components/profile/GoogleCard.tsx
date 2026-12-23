@@ -7,7 +7,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
 import { fieldErrorMessage } from "@/components/ui/form-error"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { apiDelete } from "@/api/client"
+import { apiDelete, ApiError } from "@/api/client"
+import { REAUTH_REQUIRED } from "@/api/secondFactor"
+import { redirectToSignInAgain } from "@/lib/auth"
 import { startGoogleLink } from "@/api/googleLink"
 import { t } from "@/i18n/t"
 import type { Account } from "./types"
@@ -83,7 +85,9 @@ export function GoogleCard({
       const url = await startGoogleLink(account.HasPassword ? connectPassword : undefined)
       window.location.href = url
     } catch (err) {
-      // A wrong password stays in the dialog; the "sign in again" answer of a password-less account shows here.
+      // An account without a password whose sign-in is old: sign in again and come back here (the button stays busy).
+      if (err instanceof ApiError && err.code === REAUTH_REQUIRED) { redirectToSignInAgain(err.signInUrl, window.location.href); return }
+      // A wrong password stays in the dialog.
       const fieldError = account.HasPassword ? fieldErrorMessage(err, [20410]) : null
       if (fieldError) setConnectPasswordError(fieldError)
       else if (account.HasPassword) setConnectError(extractError(err))

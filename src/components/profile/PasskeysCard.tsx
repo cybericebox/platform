@@ -13,7 +13,7 @@ import { fieldErrorMessage } from "@/components/ui/form-error"
 import { toast } from "@/components/ui/toast"
 import { apiGet, apiPost, apiDelete, ApiError } from "@/api/client"
 import { enrolmentUrl, type FactorResult } from "@/api/secondFactor"
-import { redirectToSignIn } from "@/lib/auth"
+import { redirectToSignInAgain } from "@/lib/auth"
 import { localizedError } from "@/i18n/apiError"
 import { t, plural, locale } from "@/i18n/t"
 import { createPasskey, isPasskeyDismissed, passkeysSupported, type PasskeyCeremony } from "@/lib/passkey"
@@ -98,6 +98,7 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
       if (RecoveryCodes?.length) setCodes(RecoveryCodes)
     } catch (err) {
       if (isPasskeyDismissed(err)) setAddError(t("profile.passkeys.cancelled"))
+      else if (err instanceof ApiError && err.code === REAUTH_REQUIRED) redirectToSignInAgain(err.signInUrl, window.location.href)
       else {
         const passwordError = account.HasPassword ? fieldErrorMessage(err, [WRONG_PASSWORD]) : null
         if (passwordError) setAddPasswordError(passwordError)
@@ -135,7 +136,7 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
       const passwordError = account.HasPassword ? fieldErrorMessage(err, [WRONG_PASSWORD]) : null
       if (passwordError) setRemovePasswordError(passwordError)
       // An account without a password needs a fresh sign-in: sign in again and come back here.
-      else if (err instanceof ApiError && err.code === REAUTH_REQUIRED) redirectToSignIn(err.signInUrl, window.location.href)
+      else if (err instanceof ApiError && err.code === REAUTH_REQUIRED) redirectToSignInAgain(err.signInUrl, window.location.href)
       else setRemoveError(localizedError(err))
     } finally {
       setRemoveBusy(false)

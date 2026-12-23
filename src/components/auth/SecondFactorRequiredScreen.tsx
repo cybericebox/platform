@@ -32,7 +32,7 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
-import { redirectToSignIn, safeReturnTo, type Me } from "@/lib/auth"
+import { redirectToSignInAgain, safeReturnTo, type Me } from "@/lib/auth"
 import { isPasskeyDismissed, passkeysSupported } from "@/lib/passkey"
 import { cleanTotpCode, TOTP_DIGITS } from "@/lib/stepUp"
 import { useUrlParams } from "@/lib/useUrlParams"
@@ -112,7 +112,7 @@ export function SecondFactorRequiredScreen() {
 
   // A stale sign-in goes to sign-in and back; a wrong password stays beside its field; the rest belongs to the action.
   const fail = (err: unknown, setForm: (message: string) => void) => {
-    if (err instanceof ApiError && err.code === REAUTH_REQUIRED) { redirectToSignIn(err.signInUrl, window.location.href); return }
+    if (err instanceof ApiError && err.code === REAUTH_REQUIRED) { redirectToSignInAgain(err.signInUrl, window.location.href); return }
     const message = fieldErrorMessage(err, [WRONG_PASSWORD])
     if (message) setPasswordError(message)
     else setForm(localizedError(err))

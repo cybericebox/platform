@@ -126,4 +126,14 @@ describe("StepUpScreen", () => {
     expect(radios[0].checked).toBe(true)
     expect(button("Підтвердити")).toBeDefined()
   })
+
+  it("an old sign-in without a password goes to a new one with reauth=1", async () => {
+    await render(off, false)
+    post.mockRejectedValueOnce(new ApiError(403, null, undefined, undefined, 60429))
+    await submit()
+    const url = new URL(window.location.href)
+    expect(url.pathname).toBe("/sign-in/")
+    expect(url.searchParams.get("reauth")).toBe("1")
+    expect(url.searchParams.get("return_to")).toBe("https://id.cybericebox.local/step-up/")
+  })
 })

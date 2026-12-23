@@ -33,7 +33,7 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
-import { redirectToSignIn } from "@/lib/auth"
+import { redirectToSignInAgain } from "@/lib/auth"
 import { inlineLinkClass } from "@/components/auth/parts"
 import { passkeysSupported } from "@/lib/passkey"
 import { cleanTotpCode, confirmMethods, factorStepUpFresh, TOTP_DIGITS } from "@/lib/stepUp"
@@ -92,7 +92,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   // back, an error of the code or password stays beside its field, the rest on the dialog.
   const fail = (err: unknown, confirmed: ConfirmMethod | null, form: ConfirmForm, setFormError: (m: string) => void) => {
     if (err instanceof ApiError && err.code === REAUTH_REQUIRED) {
-      redirectToSignIn(err.signInUrl, window.location.href)
+      redirectToSignInAgain(err.signInUrl, window.location.href)
       return
     }
     if (err instanceof ApiError && err.code === STEP_UP_REQUIRED) {

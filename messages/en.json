@@ -586,5 +586,11 @@
   "totp.scanTitle": "Scan the QR code",
   "totp.scanBody": "Scan the code with the authenticator app, then enter the 6-digit code it shows.",
   "totp.code": "Code from the app",
-  "totp.manualShort": "Or enter this key in the app:"
+  "totp.manualShort": "Or enter this key in the app:",
+  "profile.privacy.exportConfirmTitle": "Download my data?",
+  "profile.privacy.exportConfirm": "Download",
+  "profile.privacy.exportSignIn": "Sign in again",
+  "profile.privacy.exportSignInBody": "Sign in again to get the file.",
+  "profile.privacy.exportRefused": "The confirmation was not accepted. Sign in again.",
+  "common.busy.redirecting": "Redirecting…"
 }

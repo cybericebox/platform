@@ -87,6 +87,16 @@ describe("SecondFactorRequiredScreen", () => {
     expect(assign).toHaveBeenCalledWith(RETURN)
   })
 
+  it("an old sign-in goes to a new one with reauth=1", async () => {
+    await render({ ...pending, HasPassword: false })
+    post.mockRejectedValueOnce(new ApiError(403, {}, "sign in again", undefined, 60429))
+    await click(button(t("secondFactorRequired.totpStart")))
+    const url = new URL(window.location.href)
+    expect(url.pathname).toBe("/sign-in/")
+    expect(url.searchParams.get("reauth")).toBe("1")
+    expect(url.searchParams.get("return_to")).toBe("https://id.cybericebox.local/second-factor/")
+  })
+
   it("a wrong password stays beside the password field", async () => {
     await render(pending)
     await type(host.querySelector<HTMLInputElement>("#second-factor-password")!, "nope")

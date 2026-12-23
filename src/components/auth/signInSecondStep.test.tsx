@@ -47,6 +47,29 @@ describe("sign-in with a second factor", () => {
     expect(assign).toHaveBeenCalledWith(expect.stringMatching(/\/sign-in\/second-step\/\?return_to=https%3A%2F%2Fadmin\.cybericebox\.local%2F$/))
   })
 
+  it("signing in again with reauth=1 sends the way back to the backend and goes there", async () => {
+    const back = "https://id.cybericebox.local/profile/?tab=privacy"
+    search.value = `reauth=1&return_to=${encodeURIComponent(back)}`
+    await act(async () => { root.render(<SignInScreen />) })
+    for (const [selector, value] of [['input[type="email"]', "olena@example.com"], ['input[type="password"]', "pw"]]) {
+      const input = host.querySelector<HTMLInputElement>(selector)!
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value)
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+    }
+    post.mockResolvedValueOnce({ RedirectURL: back })
+    await act(async () => { host.querySelector("form")!.requestSubmit() })
+    await act(async () => {})
+    await act(async () => {})
+    expect(post.mock.calls[0][1]).toMatchObject({ Redirect: back })
+    expect(assign).toHaveBeenCalledWith(back)
+    // Google takes the way back too
+    const google = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Google"))!
+    await act(async () => { google.click() })
+    expect(window.location.href).toContain(`return_to=${encodeURIComponent(back)}`)
+  })
+
   it("keeps the form for a signed-in person who signs in again", async () => {
     search.value = "reauth=1"
     await act(async () => { root.render(<SignInScreen />) })
