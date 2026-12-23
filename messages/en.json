@@ -3422,11 +3422,9 @@
   "admin.nav.roles": "Roles",
   "admin.nav.accessJournal": "Access journal",
   "stepUp.title": "Confirm it is you",
-  "stepUp.subtitle": "This action needs a fresh confirmation. It stays valid for 5 minutes.",
   "stepUp.methods": "How to confirm",
   "stepUp.method.totp": "Code from the authenticator app",
   "stepUp.method.passkey": "Passkey",
-  "stepUp.factorHint": "Confirm it is you with your second factor.",
   "stepUp.passkeyHint": "The browser will ask for your passkey.",
   "stepUp.passkeyCancelled": "The passkey check was cancelled. Try again.",
   "stepUp.passwordHint": "Enter your current password to confirm it is you.",
@@ -3435,8 +3433,9 @@
   "stepUp.submit": "Confirm",
   "stepUp.submitPasskey": "Confirm with a passkey",
   "stepUp.loadError": "Could not load the ways to confirm",
-  "stepUp.useRecoveryCode": "No access to the app or the key? Sign in with a recovery code",
+  "stepUp.useRecoveryCode": "Sign in with a recovery code",
   "totp.code": "Code from the app",
   "common.password": "Password",
-  "profile.security.currentPassword": "Current password"
+  "profile.security.currentPassword": "Current password",
+  "stepUp.totpHint": "Enter the code from the authenticator app."
 }

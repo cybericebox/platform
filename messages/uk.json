@@ -3422,11 +3422,9 @@
   "admin.nav.roles": "Ролі",
   "admin.nav.accessJournal": "Журнал доступу",
   "stepUp.title": "Підтвердьте, що це ви",
-  "stepUp.subtitle": "Ця дія потребує свіжого підтвердження. Воно діє 5 хвилин.",
   "stepUp.methods": "Спосіб підтвердження",
   "stepUp.method.totp": "Код із застосунку-автентифікатора",
   "stepUp.method.passkey": "Ключ доступу",
-  "stepUp.factorHint": "Підтвердьте, що це ви, другим фактором.",
   "stepUp.passkeyHint": "Браузер попросить ваш ключ доступу.",
   "stepUp.passkeyCancelled": "Перевірку ключем доступу скасовано. Спробуйте ще раз.",
   "stepUp.passwordHint": "Введіть поточний пароль, щоб підтвердити, що це ви.",
@@ -3435,8 +3433,9 @@
   "stepUp.submit": "Підтвердити",
   "stepUp.submitPasskey": "Підтвердити ключем доступу",
   "stepUp.loadError": "Не вдалося завантажити способи підтвердження",
-  "stepUp.useRecoveryCode": "Немає доступу до застосунку чи ключа? Увійти за кодом відновлення",
+  "stepUp.useRecoveryCode": "Увійти за кодом відновлення",
   "totp.code": "Код із застосунку",
   "common.password": "Пароль",
-  "profile.security.currentPassword": "Поточний пароль"
+  "profile.security.currentPassword": "Поточний пароль",
+  "stepUp.totpHint": "Введіть код із застосунку-автентифікатора."
 }

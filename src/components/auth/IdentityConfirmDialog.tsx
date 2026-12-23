@@ -107,7 +107,6 @@ export function IdentityConfirmDialog() {
       open={open}
       onCancel={() => close(false)}
       title={t("stepUp.title")}
-      description={t("stepUp.subtitle")}
       confirmLabel={method === "passkey" ? t("stepUp.submitPasskey") : t("stepUp.submit")}
       busyLabel={t("busy.confirming")}
       busy={busy}

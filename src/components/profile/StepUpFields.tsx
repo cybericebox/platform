@@ -88,7 +88,7 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, 
   // person on the sign-in form. A plain <a>, not next/link: on a client-side transition the sign-in page still sees
   // this page's query, misses reauth=1 and sends the person straight back.
   const recovery = (
-    <p className="flex justify-center text-center">
+    <p>
       <a href={`${idOrigin}/sign-in/?reauth=1&return_to=${encodeURIComponent(returnTo ?? `${idOrigin}/profile/?tab=security`)}`} className="text-sm font-medium text-primary hover:underline">
         {t("stepUp.useRecoveryCode")}
       </a>
@@ -100,7 +100,6 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, 
   const codeErrorId = `${codeId}-error`
   return (
     <div className="space-y-3">
-      {method !== "password" && <p className="text-sm text-muted-foreground">{t("stepUp.factorHint")}</p>}
       {methods.length > 1 && (
         <fieldset className="space-y-2">
           <legend className="mb-2 text-sm font-medium text-foreground">{t("stepUp.methods")}</legend>
@@ -122,6 +121,7 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, 
       )}
       {method === "totp" && (
         <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">{t("stepUp.totpHint")}</p>
           <label htmlFor={codeId} className="text-sm font-medium">{t("totp.code")}</label>
           <Input
             id={codeId}
