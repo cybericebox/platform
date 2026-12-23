@@ -89,7 +89,7 @@ CROSS JOIN LATERAL (
            OR (finish_at IS NOT NULL AND finish_at <= $2::timestamptz) THEN 'finished'
          ELSE 'started' END]
         WHEN 'infrastructure' THEN ARRAY[events.infrastructure_allowed::text]
-        WHEN 'organizer' THEN COALESCE((SELECT array_agg(DISTINCT h.user_id::text) FROM access_granted h WHERE h.event_id = events.id), ARRAY[]::text[])
+        WHEN 'organizer' THEN COALESCE((SELECT array_agg(DISTINCT h.user_id::text) FROM access_holdings h WHERE h.event_id = events.id), ARRAY[]::text[])
         ELSE ARRAY[]::text[] END) AS value) v
 WHERE ($3::text = '' OR tag ILIKE '%' || $3::text || '%'
     OR internal_name ILIKE '%' || $3::text || '%')
@@ -104,7 +104,7 @@ WHERE ($3::text = '' OR tag ILIKE '%' || $3::text || '%'
          ELSE 'started' END = $4::text)
   AND ($5::timestamptz IS NULL OR start_at >= $5::timestamptz)
   AND ($6::timestamptz IS NULL OR start_at < $6::timestamptz)
-  AND ($7::uuid IS NULL OR EXISTS (SELECT 1 FROM access_granted h WHERE h.event_id = events.id AND h.user_id = $7::uuid))
+  AND ($7::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = $7::uuid))
   AND ($8::text = '' OR infrastructure_allowed = ($8::text = 'true'))
   AND ($9::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > $2::timestamptz)
@@ -180,7 +180,7 @@ WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
          ELSE 'started' END = $2::text)
   AND ($4::timestamptz IS NULL OR start_at >= $4::timestamptz)
   AND ($5::timestamptz IS NULL OR start_at < $5::timestamptz)
-  AND ($6::uuid IS NULL OR EXISTS (SELECT 1 FROM access_granted h WHERE h.event_id = events.id AND h.user_id = $6::uuid))
+  AND ($6::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = $6::uuid))
   AND ($7::text = '' OR infrastructure_allowed = ($7::text = 'true'))
   AND ($8::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > $3::timestamptz)
@@ -647,7 +647,7 @@ const listEventOrganizers = `-- name: ListEventOrganizers :many
 SELECT u.id, COALESCE(NULLIF(btrim(u.first_name || ' ' || u.last_name), ''), u.email)::text AS name, u.email
 FROM users u
 WHERE u.deleted_at IS NULL
-  AND EXISTS (SELECT 1 FROM access_granted h WHERE h.user_id = u.id AND h.event_id IS NOT NULL)
+  AND EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = u.id AND h.event_id IS NOT NULL)
 ORDER BY lower(COALESCE(NULLIF(btrim(u.first_name || ' ' || u.last_name), ''), u.email)), u.id
 `
 
@@ -883,7 +883,7 @@ WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
          ELSE 'started' END = $2::text)
   AND ($4::timestamptz IS NULL OR start_at >= $4::timestamptz)
   AND ($5::timestamptz IS NULL OR start_at < $5::timestamptz)
-  AND ($6::uuid IS NULL OR EXISTS (SELECT 1 FROM access_granted h WHERE h.event_id = events.id AND h.user_id = $6::uuid))
+  AND ($6::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = $6::uuid))
   AND ($7::text = '' OR infrastructure_allowed = ($7::text = 'true'))
   AND ($8::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > $3::timestamptz)

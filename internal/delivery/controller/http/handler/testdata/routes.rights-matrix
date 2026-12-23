@@ -1,3 +1,6 @@
+GET /access/grants | roles.view | all: admin,admin_viewer,super_admin
+POST /access/grants | roles.grant | all: admin,super_admin | 2fa
+DELETE /access/grants/:grantID | roles.grant | all: admin,super_admin | 2fa
 GET /access/groups | roles.view or groups.manage or event.staff.grant | all: admin,admin_viewer,super_admin
 POST /access/groups | groups.manage | all: admin,super_admin | 2fa
 DELETE /access/groups/:id | groups.manage | all: admin,super_admin | 2fa
@@ -8,6 +11,10 @@ POST /access/groups/:id/grants | roles.grant | all: admin,super_admin | 2fa
 DELETE /access/groups/:id/grants/:grantID | roles.grant | all: admin,super_admin | 2fa
 DELETE /access/groups/:id/members/:userID | groups.manage | all: admin,super_admin | 2fa
 PUT /access/groups/:id/members/:userID | groups.manage | all: admin,super_admin | 2fa
+GET /access/roles | roles.view | all: admin,admin_viewer,super_admin
+POST /access/roles | roles.manage | all: super_admin | 2fa
+DELETE /access/roles/:key | roles.manage | all: super_admin | 2fa
+PATCH /access/roles/:key | roles.manage | all: super_admin | 2fa
 GET /admin/assistant/statistics | brain.stats | all: super_admin
 PUT /admin/assistant/statistics/defaults/:source | brain.stats | all: super_admin
 GET /admin/assistant/statistics/events/:eventID | brain.stats or event.stats_source | all: admin,super_admin
@@ -199,6 +206,9 @@ POST /events/:id/manage/forms/:formID/deliveries/:userID/accept | event.forms.re
 POST /events/:id/manage/forms/:formID/deliveries/:userID/return | event.forms.review | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
 POST /events/:id/manage/forms/:formID/deliveries/:userID/waive | event.forms.review | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
 PUT /events/:id/manage/general | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/grants | event.staff.view | all: admin,admin_viewer,super_admin | event: event_manager,event_observer,event_owner
+POST /events/:id/manage/grants | event.staff.grant | all: admin,super_admin | event: event_manager,event_owner | 2fa
+DELETE /events/:id/manage/grants/:grantID | event.staff.revoke | all: admin,super_admin | event: event_manager,event_owner | 2fa
 PUT /events/:id/manage/head | event.owner.replace | all: admin,super_admin | event: event_owner | 2fa
 GET /events/:id/manage/hint-unlocks | event.attempts.view | all: admin,admin_viewer,super_admin | event: event_jury,event_manager,event_moderator,event_observer,event_owner
 GET /events/:id/manage/hints | event.tasks.view | all: admin,admin_viewer,super_admin | event: event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author
@@ -334,6 +344,10 @@ PUT /events/:id/manage/results-settings | event.results.edit | all: admin,super_
 GET /events/:id/manage/results/export.csv | event.export and event.results.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
 POST /events/:id/manage/results/notice | event.results.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 PUT /events/:id/manage/results/opened | event.results.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/roles | event.staff.view | all: admin,admin_viewer,super_admin | event: event_manager,event_observer,event_owner
+POST /events/:id/manage/roles | event.staff.grant | all: admin,super_admin | event: event_manager,event_owner | 2fa
+DELETE /events/:id/manage/roles/:key | event.staff.grant | all: admin,super_admin | event: event_manager,event_owner | 2fa
+PATCH /events/:id/manage/roles/:key | event.staff.grant | all: admin,super_admin | event: event_manager,event_owner | 2fa
 GET /events/:id/manage/run | event.open | all: admin,admin_viewer,super_admin | event: event_analyst,event_communications,event_content,event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author,event_teams
 POST /events/:id/manage/run/extend | event.run | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 POST /events/:id/manage/run/finish | event.run | all: admin,super_admin | event: event_manager,event_moderator,event_owner
@@ -414,6 +428,9 @@ POST /exercises/:id/duplicate | module.copy | all: admin,catalog_manager,super_a
 GET /exercises/:id/elevation | module.open.full | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
 POST /exercises/:id/elevation | module.elevation.request | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
 POST /exercises/:id/files/lookup | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+GET /exercises/:id/grants | module.access.grant | all: admin,catalog_manager,super_admin | module: module_owner | 2fa
+POST /exercises/:id/grants | module.access.grant | all: admin,catalog_manager,super_admin | module: module_owner | 2fa
+DELETE /exercises/:id/grants/:grantID | module.access.grant | all: admin,catalog_manager,super_admin | module: module_owner | 2fa
 POST /exercises/:id/images | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
 POST /exercises/:id/images/blobs | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
 GET /exercises/:id/images/blobs/:digest | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author

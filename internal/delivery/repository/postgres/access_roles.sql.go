@@ -66,45 +66,40 @@ func (q *Queries) ListReadyRoleRights(ctx context.Context) ([]ListReadyRoleRight
 
 const listUserRoleGrants = `-- name: ListUserRoleGrants :many
 SELECT held.event_id,
+       held.module_id,
        held.role_key,
        held.expires_at,
        role.builtin,
        ARRAY(SELECT rr.right_key FROM access_role_rights rr WHERE rr.role_key = role.key)::text[] AS rights
-FROM (SELECT NULL::uuid AS event_id, u.role_key, u.expires_at
-      FROM access_grants u
-      WHERE u.subject_type = 'user'
-        AND u.subject_id = $1
+FROM (SELECT NULL::uuid AS event_id, NULL::uuid AS module_id, p.subject_type, p.subject_id, p.role_key, p.expires_at
+      FROM access_grants p
       UNION ALL
-      SELECT NULL::uuid, g.role_key, g.expires_at
-      FROM access_grants g
-               JOIN access_group_members m ON m.group_id = g.subject_id AND m.user_id = $1
-               JOIN access_groups ag ON ag.id = g.subject_id AND ag.archived_at IS NULL
-      WHERE g.subject_type = 'group'
+      SELECT e.event_id, NULL::uuid, e.subject_type, e.subject_id, e.role_key, e.expires_at
+      FROM event_access_grants e
       UNION ALL
-      SELECT u.event_id, u.role_key, u.expires_at
-      FROM event_access_grants u
-      WHERE u.subject_type = 'user'
-        AND u.subject_id = $1
-      UNION ALL
-      SELECT g.event_id, g.role_key, g.expires_at
-      FROM event_access_grants g
-               JOIN access_group_members m ON m.group_id = g.subject_id AND m.user_id = $1
-               JOIN access_groups ag ON ag.id = g.subject_id AND ag.archived_at IS NULL
-      WHERE g.subject_type = 'group') held
+      SELECT NULL::uuid, m.exercise_id, m.subject_type, m.subject_id, m.role_key, m.expires_at
+      FROM module_access_grants m) held
          JOIN access_roles role ON role.key = held.role_key
+WHERE (held.subject_type = 'user' AND held.subject_id = $1::uuid)
+   OR (held.subject_type = 'group' AND held.subject_id IN (SELECT gm.group_id
+                                                           FROM access_group_members gm
+                                                                    JOIN access_groups ag
+                                                                         ON ag.id = gm.group_id AND ag.archived_at IS NULL
+                                                           WHERE gm.user_id = $1::uuid))
 `
 
 type ListUserRoleGrantsRow struct {
 	EventID   uuid.NullUUID      `json:"event_id"`
+	ModuleID  uuid.NullUUID      `json:"module_id"`
 	RoleKey   string             `json:"role_key"`
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 	Builtin   bool               `json:"builtin"`
 	Rights    []string           `json:"rights"`
 }
 
-// Every role a person holds, their own and through groups (an archived group gives nothing), on all objects
-// (event_id is null) and on single events, with what each role holds. Expired ones are included: the checker drops
-// them by the clock.
+// Every role a person holds, their own and through groups (an archived group gives nothing), on all objects (both
+// ids null), on single events and on single modules, with what each role holds. Expired ones are included: the checker
+// drops them by the clock.
 func (q *Queries) ListUserRoleGrants(ctx context.Context, userID uuid.UUID) ([]ListUserRoleGrantsRow, error) {
 	rows, err := q.db.Query(ctx, listUserRoleGrants, userID)
 	if err != nil {
@@ -116,6 +111,7 @@ func (q *Queries) ListUserRoleGrants(ctx context.Context, userID uuid.UUID) ([]L
 		var i ListUserRoleGrantsRow
 		if err := rows.Scan(
 			&i.EventID,
+			&i.ModuleID,
 			&i.RoleKey,
 			&i.ExpiresAt,
 			&i.Builtin,

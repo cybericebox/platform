@@ -39,6 +39,10 @@ type fakeRepo struct {
 	locks        [][2]uuid.UUID
 }
 
+func (f *fakeRepo) LockFullAccess(context.Context) error { return nil }
+
+func (f *fakeRepo) PermanentFullAccessExists(context.Context) (bool, error) { return false, nil }
+
 func newRepo() *fakeRepo {
 	return &fakeRepo{groups: map[uuid.UUID]*postgres.GetAccessGroupRow{}, members: map[uuid.UUID][]uuid.UUID{},
 		users: map[uuid.UUID]string{}, events: map[uuid.UUID]bool{}, participants: map[[2]uuid.UUID]bool{}}

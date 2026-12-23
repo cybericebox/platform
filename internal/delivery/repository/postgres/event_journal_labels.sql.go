@@ -68,6 +68,8 @@ type ListEventJournalLabelsRow struct {
 // Labels for the ids a page of the event journal shows. The journal keeps ids only; the labels are read when a page is read, in one
 // statement for every kind. A deleted object has no row and so no label. People are named only when the caller may see them
 // (with_people) and only if they are in this event.
+// People are named from access_granted, not access_holdings, on purpose: the journal keeps the name of a person who
+// was blocked after they acted.
 func (q *Queries) ListEventJournalLabels(ctx context.Context, arg ListEventJournalLabelsParams) ([]ListEventJournalLabelsRow, error) {
 	rows, err := q.db.Query(ctx, listEventJournalLabels,
 		arg.EventID,

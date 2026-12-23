@@ -1,0 +1,515 @@
+// Package accessRole serves the roles of the access model: the catalogue of rights, what the caller holds, the roles as
+// data and the grants that give them. The rules are the use case's; the routes name the keys of their side.
+package accessRole
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
+	"github.com/cybericebox/backend/internal/model"
+	"github.com/cybericebox/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
+	accessUseCase "github.com/cybericebox/backend/internal/useCase/access"
+)
+
+type IUseCase interface {
+	MyRights(ctx context.Context) (accessUseCase.Mine, error)
+	LeaveAccessGrant(ctx context.Context, id uuid.UUID) error
+	ListAccessRoles(ctx context.Context, eventID uuid.UUID) ([]accessUseCase.Role, error)
+	CreateAccessRole(ctx context.Context, eventID uuid.UUID, in accessUseCase.RoleInput) (accessUseCase.Role, error)
+	UpdateAccessRole(ctx context.Context, eventID uuid.UUID, key string, in accessUseCase.RoleInput) (accessUseCase.Role, error)
+	DeleteAccessRole(ctx context.Context, eventID uuid.UUID, key string) error
+	ListAccessGrants(ctx context.Context, o accessUseCase.Object) ([]accessUseCase.Grant, error)
+	GrantAccessRole(ctx context.Context, o accessUseCase.Object, in accessUseCase.GrantInput) (uuid.UUID, error)
+	RevokeAccessGrant(ctx context.Context, o accessUseCase.Object, id uuid.UUID) error
+	RequireEventWritable(ctx context.Context, eventID uuid.UUID) error
+	RequireAccessRight(ctx context.Context, o accessUseCase.Object, right rights.Right) error
+}
+
+type IProtection interface {
+	RequirePermission(rbac.Permission) gin.HandlerFunc
+	Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
+	RequireStepUp(maxAge time.Duration, requireFactor bool) gin.HandlerFunc
+}
+
+type Handler struct {
+	useCase IUseCase
+	prot    IProtection
+	// fullStepUp is the confirmation asked for giving full access: with a second factor.
+	fullStepUp gin.HandlerFunc
+}
+
+func New(useCase IUseCase, prot IProtection) *Handler { return &Handler{useCase: useCase, prot: prot} }
+
+// Init mounts the routes. Every change needs a confirmation (a step-up) and, at an event, an event that is not archived
+// (taking a role away stays open).
+func (h *Handler) Init(r *gin.RouterGroup) {
+	self := h.prot.Route(authz.OwnData(), nil)
+	signedIn := h.prot.RequirePermission(rbac.PermSelf)
+	stepUp := h.prot.RequireStepUp(secondFactorModel.StepUpWindow, false)
+	h.fullStepUp = h.prot.RequireStepUp(secondFactorModel.StepUpWindow, true)
+
+	me := r.Group("access", signedIn)
+	me.GET("rights", self, h.catalogue)
+	me.GET("me", self, h.mine)
+	me.DELETE("me/grants/:grantID", self, stepUp, h.leave)
+
+	platform := func(keys ...authz.Key) gin.HandlerFunc {
+		return h.prot.Route(authz.AnyOf(authz.SourcePlatform, keys...), nil)
+	}
+	roles := r.Group("access/roles", signedIn)
+	roles.GET("", platform(authz.AccessGrantsRead), h.requireRead, h.listRoles)
+	roles.POST("", platform(authz.RolesManage), h.requireManage, stepUp, h.createRole)
+	roles.PATCH(":key", platform(authz.RolesManage), h.requireManage, stepUp, h.updateRole)
+	roles.DELETE(":key", platform(authz.RolesManage), h.requireManage, stepUp, h.deleteRole)
+
+	grants := r.Group("access/grants", signedIn)
+	grants.GET("", platform(authz.AccessGrantsRead), h.requireRead, h.listGrants)
+	grants.POST("", platform(authz.AccessGrantsCreate), h.requireManage, stepUp, h.grant)
+	grants.DELETE(":grantID", platform(authz.AccessGrantsDelete), h.requireManage, stepUp, h.revoke)
+
+	scope := authz.SourceEventParam("id")
+	read := h.prot.Route(authz.AnyOf(scope, authz.EventStaffRead, authz.EventsRead), nil)
+	update := h.prot.Route(authz.AnyOf(scope, authz.EventStaffUpdate, authz.EventsStaffUpdate), nil)
+	remove := h.prot.Route(authz.AnyOf(scope, authz.EventStaffDelete, authz.EventsStaffDelete), nil)
+	event := r.Group("events/:id/manage", signedIn)
+	event.GET("roles", read, h.requireRead, h.listRoles)
+	event.POST("roles", update, h.requireManage, h.writable, stepUp, h.createRole)
+	event.PATCH("roles/:key", update, h.requireManage, h.writable, stepUp, h.updateRole)
+	event.DELETE("roles/:key", remove, h.requireManage, h.writable, stepUp, h.deleteRole)
+	event.GET("grants", read, h.requireRead, h.listGrants)
+	event.POST("grants", update, h.requireManage, h.writable, stepUp, h.grant)
+	event.DELETE("grants/:grantID", remove, h.requireManage, h.writable, stepUp, h.revoke)
+
+	module := h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesAudiencesUpdate), nil)
+	modules := r.Group("exercises/:id/grants", signedIn)
+	modules.GET("", module, h.requireRead, h.listGrants)
+	modules.POST("", module, h.requireManage, stepUp, h.grant)
+	modules.DELETE(":grantID", module, h.requireManage, stepUp, h.revoke)
+}
+
+// requireRead and requireManage are the layer of a route that asks the right of its line in the table of rights, on
+// the object of the path, in every AUTHZ_MODE: these routes are new and decided by the roles themselves. The use case
+// checks again, together with the rules that depend on the body and the row.
+func (h *Handler) requireRead(c *gin.Context)   { h.require(c) }
+func (h *Handler) requireManage(c *gin.Context) { h.require(c) }
+
+func (h *Handler) require(c *gin.Context) {
+	need, listed := routerights.Of(c.Request.Method, c.FullPath())
+	o, ok := object(c)
+	if !ok {
+		return
+	}
+	if !listed || len(need.Any) != 1 {
+		response.AbortWithError(c, model.ErrPlatform.WithMessage("The route names no right").Err())
+		return
+	}
+	if err := h.useCase.RequireAccessRight(c.Request.Context(), o, need.Any[0]); err != nil {
+		response.AbortWithError(c, err)
+	}
+}
+
+func (h *Handler) writable(c *gin.Context) {
+	id, ok := param(c, "id")
+	if !ok {
+		return
+	}
+	middleware.RequireEventWritable(c, h.useCase, id)
+}
+
+func param(c *gin.Context, name string) (uuid.UUID, bool) {
+	id, err := uuid.FromString(c.Param(name))
+	if err != nil {
+		response.AbortWithBadRequest(c, err)
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// isModulePath tells the routes of a module from those of an event: both name their object :id.
+func isModulePath(c *gin.Context) bool { return strings.Contains(c.FullPath(), "/exercises/") }
+
+// object is what the path of the request names: a module, an event, or everything.
+func object(c *gin.Context) (accessUseCase.Object, bool) {
+	if c.Param("id") == "" {
+		return accessUseCase.Object{}, true
+	}
+	id, ok := param(c, "id")
+	if !ok {
+		return accessUseCase.Object{}, false
+	}
+	if isModulePath(c) {
+		return accessUseCase.Object{ModuleID: id}, true
+	}
+	return accessUseCase.Object{EventID: id}, true
+}
+
+type rightResponse struct {
+	Right        string   `json:"Right"`
+	Object       string   `json:"Object"`
+	AllOnly      bool     `json:"AllOnly"`
+	Requires     []string `json:"Requires"`
+	SecondFactor bool     `json:"SecondFactor"`
+	Dangerous    bool     `json:"Dangerous"`
+}
+
+func names(rs []rights.Right) []string {
+	out := make([]string, len(rs))
+	for i, r := range rs {
+		out[i] = string(r)
+	}
+	return out
+}
+
+var classNames = map[rights.Class]string{rights.ClassPlatform: "platform", rights.ClassEvent: "event", rights.ClassModule: "module"}
+
+// catalogue godoc
+// @Summary  Every right of the platform, with what it requires
+// @Tags     access
+// @Produce  json
+// @Success  200  {object}  response.Response{data=[]rightResponse}
+// @Router   /access/rights [get]
+func (h *Handler) catalogue(c *gin.Context) {
+	specs := rights.Catalogue()
+	out := make([]rightResponse, len(specs))
+	for i, s := range specs {
+		out[i] = rightResponse{Right: string(s.Right), Object: classNames[s.Class], AllOnly: s.AllOnly, Requires: names(s.Requires),
+			SecondFactor: s.RequiresSecondFactor, Dangerous: s.Dangerous()}
+	}
+	response.AbortWithData(c, out)
+}
+
+type heldResponse struct {
+	Active   []string `json:"Active"`
+	Inactive []string `json:"Inactive"`
+}
+
+type ownGrantResponse struct {
+	ID       uuid.UUID  `json:"ID"`
+	Role     string     `json:"Role"`
+	EventID  *uuid.UUID `json:"EventID"`
+	ModuleID *uuid.UUID `json:"ModuleID"`
+}
+
+type mineResponse struct {
+	All     heldResponse               `json:"All"`
+	Events  map[uuid.UUID]heldResponse `json:"Events"`
+	Modules map[uuid.UUID]heldResponse `json:"Modules"`
+	Own     []ownGrantResponse         `json:"Own"`
+}
+
+func heldOf(h accessUseCase.Held) heldResponse {
+	return heldResponse{Active: names(h.Active), Inactive: names(h.Inactive)}
+}
+
+// mine godoc
+// @Summary  What the caller holds: rights that act, rights that wait for a second factor, and the roles given to them
+// @Tags     access
+// @Produce  json
+// @Success  200  {object}  response.Response{data=mineResponse}
+// @Router   /access/me [get]
+func (h *Handler) mine(c *gin.Context) {
+	m, err := h.useCase.MyRights(c.Request.Context())
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	out := mineResponse{All: heldOf(m.All), Events: map[uuid.UUID]heldResponse{}, Modules: map[uuid.UUID]heldResponse{}, Own: []ownGrantResponse{}}
+	for id, v := range m.Events {
+		out.Events[id] = heldOf(v)
+	}
+	for id, v := range m.Modules {
+		out.Modules[id] = heldOf(v)
+	}
+	for _, g := range m.Own {
+		out.Own = append(out.Own, ownGrantResponse{ID: g.ID, Role: g.Role, EventID: g.EventID, ModuleID: g.ModuleID})
+	}
+	c.Header("Cache-Control", "private, no-store")
+	response.AbortWithData(c, out)
+}
+
+// leave godoc
+// @Summary  Give up a role given to the caller
+// @Tags     access
+// @Param    grantID  path  string  true  "grant"
+// @Success  200  {object}  response.Response
+// @Failure  409  {object}  response.Response
+// @Router   /access/me/grants/{grantID} [delete]
+func (h *Handler) leave(c *gin.Context) {
+	id, ok := param(c, "grantID")
+	if !ok {
+		return
+	}
+	if err := h.useCase.LeaveAccessGrant(c.Request.Context(), id); err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	response.AbortWithSuccess(c)
+}
+
+type roleResponse struct {
+	Key         string     `json:"Key"`
+	Name        string     `json:"Name"`
+	Description string     `json:"Description"`
+	Kind        string     `json:"Kind"`
+	EventID     *uuid.UUID `json:"EventID"`
+	Builtin     bool       `json:"Builtin"`
+	System      bool       `json:"System"`
+	Rights      []string   `json:"Rights"`
+}
+
+func roleOf(r accessUseCase.Role) roleResponse {
+	return roleResponse{Key: r.Key, Name: r.Name, Description: r.Description, Kind: string(r.Kind), EventID: r.EventID,
+		Builtin: r.Builtin, System: r.System, Rights: names(r.Rights)}
+}
+
+type roleRequest struct {
+	Name        string   `json:"Name" binding:"required"`
+	Description string   `json:"Description"`
+	Kind        string   `json:"Kind"`
+	Rights      []string `json:"Rights" binding:"required"`
+}
+
+// eventOf is the event of the path, uuid.Nil on the platform routes.
+func eventOf(c *gin.Context) (uuid.UUID, bool) {
+	if c.Param("id") == "" {
+		return uuid.Nil, true
+	}
+	return param(c, "id")
+}
+
+// listRoles godoc
+// @Summary  The roles of the platform, or those an event can give
+// @Tags     access
+// @Produce  json
+// @Success  200  {object}  response.Response{data=[]roleResponse}
+// @Failure  403  {object}  response.Response
+// @Router   /access/roles [get]
+// @Router   /events/{id}/manage/roles [get]
+func (h *Handler) listRoles(c *gin.Context) {
+	eventID, ok := eventOf(c)
+	if !ok {
+		return
+	}
+	list, err := h.useCase.ListAccessRoles(c.Request.Context(), eventID)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	out := make([]roleResponse, len(list))
+	for i, r := range list {
+		out[i] = roleOf(r)
+	}
+	response.AbortWithData(c, out)
+}
+
+func roleInput(c *gin.Context) (accessUseCase.RoleInput, bool) {
+	var req roleRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(c, err)
+		return accessUseCase.RoleInput{}, false
+	}
+	in := accessUseCase.RoleInput{Name: req.Name, Description: req.Description, Kind: rights.Kind(req.Kind)}
+	for _, r := range req.Rights {
+		in.Rights = append(in.Rights, rights.Right(r))
+	}
+	return in, true
+}
+
+// createRole godoc
+// @Summary  Compose a role
+// @Tags     access
+// @Accept   json
+// @Produce  json
+// @Param    body  body  roleRequest  true  "the role"
+// @Success  200  {object}  response.Response{data=roleResponse}
+// @Failure  403  {object}  response.Response
+// @Failure  409  {object}  response.Response
+// @Router   /access/roles [post]
+// @Router   /events/{id}/manage/roles [post]
+func (h *Handler) createRole(c *gin.Context) {
+	eventID, ok := eventOf(c)
+	if !ok {
+		return
+	}
+	in, ok := roleInput(c)
+	if !ok {
+		return
+	}
+	role, err := h.useCase.CreateAccessRole(c.Request.Context(), eventID, in)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	response.AbortWithData(c, roleOf(role))
+}
+
+// updateRole godoc
+// @Summary  Change the name and the rights of a role; it reaches every holder at once
+// @Tags     access
+// @Accept   json
+// @Produce  json
+// @Param    key   path  string       true  "role"
+// @Param    body  body  roleRequest  true  "the role"
+// @Success  200  {object}  response.Response{data=roleResponse}
+// @Failure  403  {object}  response.Response
+// @Router   /access/roles/{key} [patch]
+// @Router   /events/{id}/manage/roles/{key} [patch]
+func (h *Handler) updateRole(c *gin.Context) {
+	eventID, ok := eventOf(c)
+	if !ok {
+		return
+	}
+	in, ok := roleInput(c)
+	if !ok {
+		return
+	}
+	role, err := h.useCase.UpdateAccessRole(c.Request.Context(), eventID, c.Param("key"), in)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	response.AbortWithData(c, roleOf(role))
+}
+
+// deleteRole godoc
+// @Summary  Delete a role nobody holds
+// @Tags     access
+// @Param    key  path  string  true  "role"
+// @Success  200  {object}  response.Response
+// @Failure  409  {object}  response.Response
+// @Router   /access/roles/{key} [delete]
+// @Router   /events/{id}/manage/roles/{key} [delete]
+func (h *Handler) deleteRole(c *gin.Context) {
+	eventID, ok := eventOf(c)
+	if !ok {
+		return
+	}
+	if err := h.useCase.DeleteAccessRole(c.Request.Context(), eventID, c.Param("key")); err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	response.AbortWithSuccess(c)
+}
+
+type grantResponse struct {
+	ID           uuid.UUID  `json:"ID"`
+	SubjectType  string     `json:"SubjectType"`
+	SubjectID    uuid.UUID  `json:"SubjectID"`
+	SubjectName  string     `json:"SubjectName"`
+	SubjectEmail string     `json:"SubjectEmail"`
+	Role         string     `json:"Role"`
+	GrantedBy    *uuid.UUID `json:"GrantedBy"`
+	GrantedAt    time.Time  `json:"GrantedAt"`
+	ExpiresAt    *time.Time `json:"ExpiresAt"`
+	Reason       string     `json:"Reason"`
+}
+
+type grantRequest struct {
+	SubjectType string     `json:"SubjectType" binding:"required,oneof=user group"`
+	SubjectID   uuid.UUID  `json:"SubjectID" binding:"required"`
+	Role        string     `json:"Role" binding:"required"`
+	ExpiresAt   *time.Time `json:"ExpiresAt"`
+	Reason      string     `json:"Reason"`
+}
+
+type createdResponse struct {
+	ID uuid.UUID `json:"ID"`
+}
+
+// listGrants godoc
+// @Summary  Who holds which role: on everything, on an event or on a module
+// @Tags     access
+// @Produce  json
+// @Success  200  {object}  response.Response{data=[]grantResponse}
+// @Failure  403  {object}  response.Response
+// @Router   /access/grants [get]
+// @Router   /events/{id}/manage/grants [get]
+// @Router   /exercises/{id}/grants [get]
+func (h *Handler) listGrants(c *gin.Context) {
+	o, ok := object(c)
+	if !ok {
+		return
+	}
+	list, err := h.useCase.ListAccessGrants(c.Request.Context(), o)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	out := make([]grantResponse, len(list))
+	for i, g := range list {
+		out[i] = grantResponse{ID: g.ID, SubjectType: g.SubjectType, SubjectID: g.SubjectID, SubjectName: g.SubjectName,
+			SubjectEmail: g.SubjectEmail, Role: g.Role, GrantedBy: g.GrantedBy, GrantedAt: g.GrantedAt, ExpiresAt: g.ExpiresAt, Reason: g.Reason}
+	}
+	response.AbortWithData(c, out)
+}
+
+// grant godoc
+// @Summary  Give a role to a person or a group
+// @Tags     access
+// @Accept   json
+// @Produce  json
+// @Param    body  body  grantRequest  true  "who, which role, until when"
+// @Success  200  {object}  response.Response{data=createdResponse}
+// @Failure  403  {object}  response.Response
+// @Failure  409  {object}  response.Response
+// @Router   /access/grants [post]
+// @Router   /events/{id}/manage/grants [post]
+// @Router   /exercises/{id}/grants [post]
+func (h *Handler) grant(c *gin.Context) {
+	o, ok := object(c)
+	if !ok {
+		return
+	}
+	var req grantRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(c, err)
+		return
+	}
+	if req.Role == rights.RoleFullAccess {
+		if h.fullStepUp(c); c.IsAborted() {
+			return
+		}
+	}
+	id, err := h.useCase.GrantAccessRole(c.Request.Context(), o, accessUseCase.GrantInput{SubjectType: req.SubjectType,
+		SubjectID: req.SubjectID, Role: req.Role, ExpiresAt: req.ExpiresAt, Reason: req.Reason})
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	response.AbortWithData(c, createdResponse{ID: id})
+}
+
+// revoke godoc
+// @Summary  Take a role back
+// @Tags     access
+// @Param    grantID  path  string  true  "grant"
+// @Success  200  {object}  response.Response
+// @Failure  403  {object}  response.Response
+// @Router   /access/grants/{grantID} [delete]
+// @Router   /events/{id}/manage/grants/{grantID} [delete]
+// @Router   /exercises/{id}/grants/{grantID} [delete]
+func (h *Handler) revoke(c *gin.Context) {
+	o, ok := object(c)
+	if !ok {
+		return
+	}
+	id, ok := param(c, "grantID")
+	if !ok {
+		return
+	}
+	if err := h.useCase.RevokeAccessGrant(c.Request.Context(), o, id); err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	response.AbortWithSuccess(c)
+}

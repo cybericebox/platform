@@ -552,7 +552,7 @@ func (u *Staff) appendJournal(ctx context.Context, repo Repository, e eventJourn
 
 func (u *Staff) accessLog(ctx context.Context, repo Repository, actor, eventID uuid.UUID, action, subjectType string, subject uuid.UUID, role, reason string) error {
 	err := repo.InsertAccessGroupLog(ctx, postgres.InsertAccessGroupLogParams{ActorID: nullID(actor), Action: action, ScopeType: string(authz.ScopeEvent),
-		EventID: nullID(eventID), SubjectType: subjectType, SubjectID: subject, RoleKey: role, Reason: reason})
+		EventID: nullID(eventID), SubjectType: subjectType, SubjectID: nullID(subject), RoleKey: role, Reason: reason})
 	if err != nil {
 		return platformErr(err, "Failed to write the access journal")
 	}

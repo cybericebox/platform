@@ -74,6 +74,51 @@ func (mr *MockQuerierMockRecorder) AccessEventExists(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccessEventExists", reflect.TypeOf((*MockQuerier)(nil).AccessEventExists), ctx, id)
 }
 
+// AccessModuleExists mocks base method.
+func (m *MockQuerier) AccessModuleExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AccessModuleExists", ctx, id)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AccessModuleExists indicates an expected call of AccessModuleExists.
+func (mr *MockQuerierMockRecorder) AccessModuleExists(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccessModuleExists", reflect.TypeOf((*MockQuerier)(nil).AccessModuleExists), ctx, id)
+}
+
+// AccessPersonHoldsRole mocks base method.
+func (m *MockQuerier) AccessPersonHoldsRole(ctx context.Context, arg postgres.AccessPersonHoldsRoleParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AccessPersonHoldsRole", ctx, arg)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AccessPersonHoldsRole indicates an expected call of AccessPersonHoldsRole.
+func (mr *MockQuerierMockRecorder) AccessPersonHoldsRole(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccessPersonHoldsRole", reflect.TypeOf((*MockQuerier)(nil).AccessPersonHoldsRole), ctx, arg)
+}
+
+// AccessRoleIsGranted mocks base method.
+func (m *MockQuerier) AccessRoleIsGranted(ctx context.Context, roleKey string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AccessRoleIsGranted", ctx, roleKey)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AccessRoleIsGranted indicates an expected call of AccessRoleIsGranted.
+func (mr *MockQuerierMockRecorder) AccessRoleIsGranted(ctx, roleKey any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccessRoleIsGranted", reflect.TypeOf((*MockQuerier)(nil).AccessRoleIsGranted), ctx, roleKey)
+}
+
 // AccessUserByEmail mocks base method.
 func (m *MockQuerier) AccessUserByEmail(ctx context.Context, email string) (postgres.AccessUserByEmailRow, error) {
 	m.ctrl.T.Helper()
@@ -162,6 +207,20 @@ func (m *MockQuerier) AddAccessGroupMember(ctx context.Context, arg postgres.Add
 func (mr *MockQuerierMockRecorder) AddAccessGroupMember(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddAccessGroupMember", reflect.TypeOf((*MockQuerier)(nil).AddAccessGroupMember), ctx, arg)
+}
+
+// AddAccessRoleRights mocks base method.
+func (m *MockQuerier) AddAccessRoleRights(ctx context.Context, arg postgres.AddAccessRoleRightsParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AddAccessRoleRights", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// AddAccessRoleRights indicates an expected call of AddAccessRoleRights.
+func (mr *MockQuerierMockRecorder) AddAccessRoleRights(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddAccessRoleRights", reflect.TypeOf((*MockQuerier)(nil).AddAccessRoleRights), ctx, arg)
 }
 
 // AddErrorNotFound mocks base method.
@@ -3378,6 +3437,20 @@ func (mr *MockQuerierMockRecorder) DeclineEventLabRevealTeam(ctx, arg any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeclineEventLabRevealTeam", reflect.TypeOf((*MockQuerier)(nil).DeclineEventLabRevealTeam), ctx, arg)
 }
 
+// DeleteAccessRole mocks base method.
+func (m *MockQuerier) DeleteAccessRole(ctx context.Context, key string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteAccessRole", ctx, key)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteAccessRole indicates an expected call of DeleteAccessRole.
+func (mr *MockQuerierMockRecorder) DeleteAccessRole(ctx, key any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteAccessRole", reflect.TypeOf((*MockQuerier)(nil).DeleteAccessRole), ctx, key)
+}
+
 // DeleteAllUserDraftKeys mocks base method.
 func (m *MockQuerier) DeleteAllUserDraftKeys(ctx context.Context, userID uuid.UUID) (int64, error) {
 	m.ctrl.T.Helper()
@@ -3623,6 +3696,20 @@ func (m *MockQuerier) DeleteEventFormAssignment(ctx context.Context, arg postgre
 func (mr *MockQuerierMockRecorder) DeleteEventFormAssignment(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventFormAssignment", reflect.TypeOf((*MockQuerier)(nil).DeleteEventFormAssignment), ctx, arg)
+}
+
+// DeleteEventGrant mocks base method.
+func (m *MockQuerier) DeleteEventGrant(ctx context.Context, id uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteEventGrant", ctx, id)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteEventGrant indicates an expected call of DeleteEventGrant.
+func (mr *MockQuerierMockRecorder) DeleteEventGrant(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventGrant", reflect.TypeOf((*MockQuerier)(nil).DeleteEventGrant), ctx, id)
 }
 
 // DeleteEventHeadRow mocks base method.
@@ -4208,6 +4295,20 @@ func (mr *MockQuerierMockRecorder) DeleteMediaUpload(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteMediaUpload", reflect.TypeOf((*MockQuerier)(nil).DeleteMediaUpload), ctx, id)
 }
 
+// DeleteModuleGrant mocks base method.
+func (m *MockQuerier) DeleteModuleGrant(ctx context.Context, id uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteModuleGrant", ctx, id)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteModuleGrant indicates an expected call of DeleteModuleGrant.
+func (mr *MockQuerierMockRecorder) DeleteModuleGrant(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteModuleGrant", reflect.TypeOf((*MockQuerier)(nil).DeleteModuleGrant), ctx, id)
+}
+
 // DeleteNonOwnerEventManager mocks base method.
 func (m *MockQuerier) DeleteNonOwnerEventManager(ctx context.Context, arg postgres.DeleteNonOwnerEventManagerParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -4309,6 +4410,20 @@ func (m *MockQuerier) DeletePendingExerciseResourceElevation(ctx context.Context
 func (mr *MockQuerierMockRecorder) DeletePendingExerciseResourceElevation(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeletePendingExerciseResourceElevation", reflect.TypeOf((*MockQuerier)(nil).DeletePendingExerciseResourceElevation), ctx, id)
+}
+
+// DeletePlatformGrant mocks base method.
+func (m *MockQuerier) DeletePlatformGrant(ctx context.Context, id uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeletePlatformGrant", ctx, id)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeletePlatformGrant indicates an expected call of DeletePlatformGrant.
+func (mr *MockQuerierMockRecorder) DeletePlatformGrant(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeletePlatformGrant", reflect.TypeOf((*MockQuerier)(nil).DeletePlatformGrant), ctx, id)
 }
 
 // DeletePlatformImage mocks base method.
@@ -5473,6 +5588,21 @@ func (mr *MockQuerierMockRecorder) FindEventFork(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindEventFork", reflect.TypeOf((*MockQuerier)(nil).FindEventFork), ctx, arg)
 }
 
+// FindEventGrantEnd mocks base method.
+func (m *MockQuerier) FindEventGrantEnd(ctx context.Context, arg postgres.FindEventGrantEndParams) (pgtype.Timestamptz, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindEventGrantEnd", ctx, arg)
+	ret0, _ := ret[0].(pgtype.Timestamptz)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindEventGrantEnd indicates an expected call of FindEventGrantEnd.
+func (mr *MockQuerierMockRecorder) FindEventGrantEnd(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindEventGrantEnd", reflect.TypeOf((*MockQuerier)(nil).FindEventGrantEnd), ctx, arg)
+}
+
 // FindEventTeamForLabMonitoring mocks base method.
 func (m *MockQuerier) FindEventTeamForLabMonitoring(ctx context.Context, arg postgres.FindEventTeamForLabMonitoringParams) (postgres.FindEventTeamForLabMonitoringRow, error) {
 	m.ctrl.T.Helper()
@@ -5501,6 +5631,36 @@ func (m *MockQuerier) FindEventTeamsByLabGroup(ctx context.Context, labGroupName
 func (mr *MockQuerierMockRecorder) FindEventTeamsByLabGroup(ctx, labGroupName any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindEventTeamsByLabGroup", reflect.TypeOf((*MockQuerier)(nil).FindEventTeamsByLabGroup), ctx, labGroupName)
+}
+
+// FindModuleGrantEnd mocks base method.
+func (m *MockQuerier) FindModuleGrantEnd(ctx context.Context, arg postgres.FindModuleGrantEndParams) (pgtype.Timestamptz, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindModuleGrantEnd", ctx, arg)
+	ret0, _ := ret[0].(pgtype.Timestamptz)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindModuleGrantEnd indicates an expected call of FindModuleGrantEnd.
+func (mr *MockQuerierMockRecorder) FindModuleGrantEnd(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindModuleGrantEnd", reflect.TypeOf((*MockQuerier)(nil).FindModuleGrantEnd), ctx, arg)
+}
+
+// FindPlatformGrantEnd mocks base method.
+func (m *MockQuerier) FindPlatformGrantEnd(ctx context.Context, arg postgres.FindPlatformGrantEndParams) (pgtype.Timestamptz, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindPlatformGrantEnd", ctx, arg)
+	ret0, _ := ret[0].(pgtype.Timestamptz)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindPlatformGrantEnd indicates an expected call of FindPlatformGrantEnd.
+func (mr *MockQuerierMockRecorder) FindPlatformGrantEnd(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindPlatformGrantEnd", reflect.TypeOf((*MockQuerier)(nil).FindPlatformGrantEnd), ctx, arg)
 }
 
 // FinishAssistantRun mocks base method.
@@ -5619,6 +5779,21 @@ func (m *MockQuerier) GetAccessGroup(ctx context.Context, id uuid.UUID) (postgre
 func (mr *MockQuerierMockRecorder) GetAccessGroup(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAccessGroup", reflect.TypeOf((*MockQuerier)(nil).GetAccessGroup), ctx, id)
+}
+
+// GetAccessRole mocks base method.
+func (m *MockQuerier) GetAccessRole(ctx context.Context, key string) (postgres.GetAccessRoleRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAccessRole", ctx, key)
+	ret0, _ := ret[0].(postgres.GetAccessRoleRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAccessRole indicates an expected call of GetAccessRole.
+func (mr *MockQuerierMockRecorder) GetAccessRole(ctx, key any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAccessRole", reflect.TypeOf((*MockQuerier)(nil).GetAccessRole), ctx, key)
 }
 
 // GetActiveChannels mocks base method.
@@ -9055,6 +9230,34 @@ func (mr *MockQuerierMockRecorder) InsertAccessGroupLog(ctx, arg any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertAccessGroupLog", reflect.TypeOf((*MockQuerier)(nil).InsertAccessGroupLog), ctx, arg)
 }
 
+// InsertAccessLog mocks base method.
+func (m *MockQuerier) InsertAccessLog(ctx context.Context, arg postgres.InsertAccessLogParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InsertAccessLog", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// InsertAccessLog indicates an expected call of InsertAccessLog.
+func (mr *MockQuerierMockRecorder) InsertAccessLog(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertAccessLog", reflect.TypeOf((*MockQuerier)(nil).InsertAccessLog), ctx, arg)
+}
+
+// InsertAccessRole mocks base method.
+func (m *MockQuerier) InsertAccessRole(ctx context.Context, arg postgres.InsertAccessRoleParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InsertAccessRole", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// InsertAccessRole indicates an expected call of InsertAccessRole.
+func (mr *MockQuerierMockRecorder) InsertAccessRole(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertAccessRole", reflect.TypeOf((*MockQuerier)(nil).InsertAccessRole), ctx, arg)
+}
+
 // InsertAssistantRunAnswer mocks base method.
 func (m *MockQuerier) InsertAssistantRunAnswer(ctx context.Context, arg postgres.InsertAssistantRunAnswerParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -9568,6 +9771,21 @@ func (mr *MockQuerierMockRecorder) LinkFairPlayReportCase(ctx, arg any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LinkFairPlayReportCase", reflect.TypeOf((*MockQuerier)(nil).LinkFairPlayReportCase), ctx, arg)
 }
 
+// ListAccessGrantsOn mocks base method.
+func (m *MockQuerier) ListAccessGrantsOn(ctx context.Context, arg postgres.ListAccessGrantsOnParams) ([]postgres.ListAccessGrantsOnRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAccessGrantsOn", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListAccessGrantsOnRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAccessGrantsOn indicates an expected call of ListAccessGrantsOn.
+func (mr *MockQuerierMockRecorder) ListAccessGrantsOn(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAccessGrantsOn", reflect.TypeOf((*MockQuerier)(nil).ListAccessGrantsOn), ctx, arg)
+}
+
 // ListAccessGroupGrants mocks base method.
 func (m *MockQuerier) ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]postgres.ListAccessGroupGrantsRow, error) {
 	m.ctrl.T.Helper()
@@ -9611,6 +9829,21 @@ func (m *MockQuerier) ListAccessGroups(ctx context.Context, includeArchived bool
 func (mr *MockQuerierMockRecorder) ListAccessGroups(ctx, includeArchived any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAccessGroups", reflect.TypeOf((*MockQuerier)(nil).ListAccessGroups), ctx, includeArchived)
+}
+
+// ListAccessRoles mocks base method.
+func (m *MockQuerier) ListAccessRoles(ctx context.Context, eventID uuid.NullUUID) ([]postgres.ListAccessRolesRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAccessRoles", ctx, eventID)
+	ret0, _ := ret[0].([]postgres.ListAccessRolesRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAccessRoles indicates an expected call of ListAccessRoles.
+func (mr *MockQuerierMockRecorder) ListAccessRoles(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAccessRoles", reflect.TypeOf((*MockQuerier)(nil).ListAccessRoles), ctx, eventID)
 }
 
 // ListActiveAssistantRuns mocks base method.
@@ -13753,6 +13986,21 @@ func (mr *MockQuerierMockRecorder) ListOrphanEventLabs(ctx, limitVal any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListOrphanEventLabs", reflect.TypeOf((*MockQuerier)(nil).ListOrphanEventLabs), ctx, limitVal)
 }
 
+// ListOwnAccessGrants mocks base method.
+func (m *MockQuerier) ListOwnAccessGrants(ctx context.Context, userID uuid.UUID) ([]postgres.ListOwnAccessGrantsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListOwnAccessGrants", ctx, userID)
+	ret0, _ := ret[0].([]postgres.ListOwnAccessGrantsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListOwnAccessGrants indicates an expected call of ListOwnAccessGrants.
+func (mr *MockQuerierMockRecorder) ListOwnAccessGrants(ctx, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListOwnAccessGrants", reflect.TypeOf((*MockQuerier)(nil).ListOwnAccessGrants), ctx, userID)
+}
+
 // ListOwnFairPlayReports mocks base method.
 func (m *MockQuerier) ListOwnFairPlayReports(ctx context.Context, arg postgres.ListOwnFairPlayReportsParams) ([]postgres.ListOwnFairPlayReportsRow, error) {
 	m.ctrl.T.Helper()
@@ -16171,6 +16419,20 @@ func (mr *MockQuerierMockRecorder) LockFairPlayReport(ctx, arg any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockFairPlayReport", reflect.TypeOf((*MockQuerier)(nil).LockFairPlayReport), ctx, arg)
 }
 
+// LockFullAccess mocks base method.
+func (m *MockQuerier) LockFullAccess(ctx context.Context) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockFullAccess", ctx)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockFullAccess indicates an expected call of LockFullAccess.
+func (mr *MockQuerierMockRecorder) LockFullAccess(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockFullAccess", reflect.TypeOf((*MockQuerier)(nil).LockFullAccess), ctx)
+}
+
 // LockResourceCalendar mocks base method.
 func (m *MockQuerier) LockResourceCalendar(ctx context.Context) error {
 	m.ctrl.T.Helper()
@@ -16843,6 +17105,21 @@ func (m *MockQuerier) OpenTimedOutEventLabRevealBarriers(ctx context.Context, ar
 func (mr *MockQuerierMockRecorder) OpenTimedOutEventLabRevealBarriers(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OpenTimedOutEventLabRevealBarriers", reflect.TypeOf((*MockQuerier)(nil).OpenTimedOutEventLabRevealBarriers), ctx, arg)
+}
+
+// PermanentFullAccessExists mocks base method.
+func (m *MockQuerier) PermanentFullAccessExists(ctx context.Context) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PermanentFullAccessExists", ctx)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PermanentFullAccessExists indicates an expected call of PermanentFullAccessExists.
+func (mr *MockQuerierMockRecorder) PermanentFullAccessExists(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PermanentFullAccessExists", reflect.TypeOf((*MockQuerier)(nil).PermanentFullAccessExists), ctx)
 }
 
 // PlatformImageTagTakenByOtherDigest mocks base method.
@@ -18076,6 +18353,34 @@ func (m *MockQuerier) RemoveAccessGroupMember(ctx context.Context, arg postgres.
 func (mr *MockQuerierMockRecorder) RemoveAccessGroupMember(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveAccessGroupMember", reflect.TypeOf((*MockQuerier)(nil).RemoveAccessGroupMember), ctx, arg)
+}
+
+// RemoveAccessRoleRights mocks base method.
+func (m *MockQuerier) RemoveAccessRoleRights(ctx context.Context, arg postgres.RemoveAccessRoleRightsParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RemoveAccessRoleRights", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RemoveAccessRoleRights indicates an expected call of RemoveAccessRoleRights.
+func (mr *MockQuerierMockRecorder) RemoveAccessRoleRights(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveAccessRoleRights", reflect.TypeOf((*MockQuerier)(nil).RemoveAccessRoleRights), ctx, arg)
+}
+
+// RemoveAccountAccess mocks base method.
+func (m *MockQuerier) RemoveAccountAccess(ctx context.Context, arg postgres.RemoveAccountAccessParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RemoveAccountAccess", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RemoveAccountAccess indicates an expected call of RemoveAccountAccess.
+func (mr *MockQuerierMockRecorder) RemoveAccountAccess(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveAccountAccess", reflect.TypeOf((*MockQuerier)(nil).RemoveAccountAccess), ctx, arg)
 }
 
 // RemoveEventParticipantFromEvent mocks base method.
@@ -20182,6 +20487,20 @@ func (mr *MockQuerierMockRecorder) UpdateAccessGroup(ctx, arg any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateAccessGroup", reflect.TypeOf((*MockQuerier)(nil).UpdateAccessGroup), ctx, arg)
 }
 
+// UpdateAccessRole mocks base method.
+func (m *MockQuerier) UpdateAccessRole(ctx context.Context, arg postgres.UpdateAccessRoleParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateAccessRole", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateAccessRole indicates an expected call of UpdateAccessRole.
+func (mr *MockQuerierMockRecorder) UpdateAccessRole(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateAccessRole", reflect.TypeOf((*MockQuerier)(nil).UpdateAccessRole), ctx, arg)
+}
+
 // UpdateEmailBlockPreset mocks base method.
 func (m *MockQuerier) UpdateEmailBlockPreset(ctx context.Context, arg postgres.UpdateEmailBlockPresetParams) (postgres.NotificationEmailBlockPreset, error) {
 	m.ctrl.T.Helper()
@@ -20988,6 +21307,21 @@ func (mr *MockQuerierMockRecorder) UpsertEventFormAnswer(ctx, arg any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertEventFormAnswer", reflect.TypeOf((*MockQuerier)(nil).UpsertEventFormAnswer), ctx, arg)
 }
 
+// UpsertEventGrant mocks base method.
+func (m *MockQuerier) UpsertEventGrant(ctx context.Context, arg postgres.UpsertEventGrantParams) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpsertEventGrant", ctx, arg)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpsertEventGrant indicates an expected call of UpsertEventGrant.
+func (mr *MockQuerierMockRecorder) UpsertEventGrant(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertEventGrant", reflect.TypeOf((*MockQuerier)(nil).UpsertEventGrant), ctx, arg)
+}
+
 // UpsertEventListColumns mocks base method.
 func (m *MockQuerier) UpsertEventListColumns(ctx context.Context, arg postgres.UpsertEventListColumnsParams) (postgres.EventListColumn, error) {
 	m.ctrl.T.Helper()
@@ -21250,6 +21584,21 @@ func (mr *MockQuerierMockRecorder) UpsertLabMonitoringCurrent(ctx, arg any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertLabMonitoringCurrent", reflect.TypeOf((*MockQuerier)(nil).UpsertLabMonitoringCurrent), ctx, arg)
 }
 
+// UpsertModuleGrant mocks base method.
+func (m *MockQuerier) UpsertModuleGrant(ctx context.Context, arg postgres.UpsertModuleGrantParams) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpsertModuleGrant", ctx, arg)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpsertModuleGrant indicates an expected call of UpsertModuleGrant.
+func (mr *MockQuerierMockRecorder) UpsertModuleGrant(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertModuleGrant", reflect.TypeOf((*MockQuerier)(nil).UpsertModuleGrant), ctx, arg)
+}
+
 // UpsertNotificationSetting mocks base method.
 func (m *MockQuerier) UpsertNotificationSetting(ctx context.Context, arg postgres.UpsertNotificationSettingParams) (postgres.NotificationSetting, error) {
 	m.ctrl.T.Helper()
@@ -21263,6 +21612,21 @@ func (m *MockQuerier) UpsertNotificationSetting(ctx context.Context, arg postgre
 func (mr *MockQuerierMockRecorder) UpsertNotificationSetting(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertNotificationSetting", reflect.TypeOf((*MockQuerier)(nil).UpsertNotificationSetting), ctx, arg)
+}
+
+// UpsertPlatformGrant mocks base method.
+func (m *MockQuerier) UpsertPlatformGrant(ctx context.Context, arg postgres.UpsertPlatformGrantParams) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpsertPlatformGrant", ctx, arg)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpsertPlatformGrant indicates an expected call of UpsertPlatformGrant.
+func (mr *MockQuerierMockRecorder) UpsertPlatformGrant(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertPlatformGrant", reflect.TypeOf((*MockQuerier)(nil).UpsertPlatformGrant), ctx, arg)
 }
 
 // UpsertPlatformImage mocks base method.

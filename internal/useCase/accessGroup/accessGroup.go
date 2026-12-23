@@ -32,6 +32,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	accessUseCase "github.com/cybericebox/backend/internal/useCase/access"
 )
 
 const (
@@ -65,6 +66,8 @@ type Repository interface {
 	AccessUserRole(ctx context.Context, id uuid.UUID) (string, error)
 	AccessUserStoredRole(ctx context.Context, id uuid.UUID) (string, error)
 	LockEventUserAccess(ctx context.Context, arg postgres.LockEventUserAccessParams) error
+	LockFullAccess(ctx context.Context) error
+	PermanentFullAccessExists(ctx context.Context) (bool, error)
 	InsertAccessGroupLog(ctx context.Context, arg postgres.InsertAccessGroupLogParams) error
 }
 
@@ -336,8 +339,13 @@ func (u *Groups) ArchiveGroup(ctx context.Context, id uuid.UUID) error {
 	if err := u.requireHoldsGroup(ctx, txCtx, repo, s, id); err != nil {
 		return err
 	}
-	if _, err := repo.ArchiveAccessGroup(txCtx, id); err != nil {
-		return platformErr(err, "Failed to archive the access group")
+	if err := accessUseCase.KeepFullAccess(txCtx, repo, func() error {
+		if _, err := repo.ArchiveAccessGroup(txCtx, id); err != nil {
+			return platformErr(err, "Failed to archive the access group")
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	if err := u.log(txCtx, repo, s, "group.archive", id, id, "group", "", "", authz.ScopePlatform, uuid.Nil); err != nil {
 		return err
@@ -459,9 +467,14 @@ func (u *Groups) RemoveMember(ctx context.Context, groupID, userID uuid.UUID) er
 			return accessGroupModel.ErrNotHeld.Err()
 		}
 	}
-	removed, err := repo.RemoveAccessGroupMember(txCtx, postgres.RemoveAccessGroupMemberParams{GroupID: groupID, UserID: userID})
-	if err != nil {
-		return platformErr(err, "Failed to remove the member")
+	var removed int64
+	if err := accessUseCase.KeepFullAccess(txCtx, repo, func() (changeErr error) {
+		if removed, changeErr = repo.RemoveAccessGroupMember(txCtx, postgres.RemoveAccessGroupMemberParams{GroupID: groupID, UserID: userID}); changeErr != nil {
+			return platformErr(changeErr, "Failed to remove the member")
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	if removed > 0 {
 		if err := u.log(txCtx, repo, s, "member.remove", groupID, userID, "user", "", "", authz.ScopePlatform, uuid.Nil); err != nil {
@@ -488,17 +501,6 @@ func (u *Groups) ListGroupGrants(ctx context.Context, groupID uuid.UUID) ([]Gran
 		out[i] = Grant{r.ID, authz.ScopeType(r.ScopeType), idPtr(r.EventID), authz.RoleName(r.RoleKey), idPtr(r.GrantedBy), r.GrantedAt, timePtr(r.ExpiresAt), r.Reason}
 	}
 	return out, nil
-}
-
-// shortens reports whether the new expiry ends a grant earlier than the stored one (nil: never).
-func shortens(stored pgtype.Timestamptz, next *time.Time) bool {
-	if next == nil {
-		return false // made permanent: an extension
-	}
-	if !stored.Valid {
-		return true // permanent now, a date is earlier
-	}
-	return next.Before(stored.Time)
 }
 
 // lockEventUser serialises the grant of staff access to a person at an event with their approval as a participant.
@@ -633,7 +635,7 @@ func (u *Groups) GrantToGroup(ctx context.Context, groupID uuid.UUID, in GrantIn
 		if g.RoleKey != string(in.Role) || authz.ScopeType(g.ScopeType) != in.Scope || (in.Scope == authz.ScopeEvent && g.EventID.UUID != in.EventID) {
 			continue
 		}
-		if shortens(g.ExpiresAt, in.ExpiresAt) {
+		if accessUseCase.Shortens(g.ExpiresAt, in.ExpiresAt) {
 			deleteKeys := []authz.Key{authz.AccessGrantsDelete}
 			if in.Scope == authz.ScopeEvent {
 				deleteKeys = []authz.Key{authz.EventsStaffDelete, authz.EventStaffDelete}
@@ -661,24 +663,10 @@ func (u *Groups) GrantToGroup(ctx context.Context, groupID uuid.UUID, in GrantIn
 		if !exists {
 			return uuid.Nil, accessGroupModel.ErrEventNotFound.Err()
 		}
-		// Serialise with the approval of each member at this event (write skew), in the order of the member ids.
-		members, err := repo.ListAccessGroupMembers(txCtx, groupID)
+		// Serialise with the approval of each member at this event (write skew).
+		conflicts, err := accessUseCase.LockMembersAtEvent(txCtx, repo, groupID, in.EventID)
 		if err != nil {
-			return uuid.Nil, platformErr(err, "Failed to list the members of the group")
-		}
-		ids := make([]uuid.UUID, len(members))
-		for i, m := range members {
-			ids[i] = m.UserID
-		}
-		slices.SortFunc(ids, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
-		for _, member := range ids {
-			if err := u.lockEventUser(txCtx, repo, in.EventID, member); err != nil {
-				return uuid.Nil, err
-			}
-		}
-		conflicts, err := repo.ListGroupMemberParticipants(txCtx, postgres.ListGroupMemberParticipantsParams{EventID: in.EventID, GroupID: groupID})
-		if err != nil {
-			return uuid.Nil, platformErr(err, "Failed to check the participants")
+			return uuid.Nil, err
 		}
 		if len(conflicts) > 0 {
 			return uuid.Nil, accessGroupModel.ErrParticipantConflict.Err()
@@ -689,10 +677,15 @@ func (u *Groups) GrantToGroup(ctx context.Context, groupID uuid.UUID, in GrantIn
 			return uuid.Nil, platformErr(err, "Failed to grant the role to the group")
 		}
 	} else {
-		id, err = repo.InsertGroupPlatformGrant(txCtx, postgres.InsertGroupPlatformGrantParams{
-			GroupID: groupID, RoleKey: string(in.Role), GrantedBy: nullID(s.UserID), ExpiresAt: expires, Reason: reason})
-		if err != nil {
-			return uuid.Nil, platformErr(err, "Failed to grant the role to the group")
+		if err = accessUseCase.KeepFullAccess(txCtx, repo, func() (changeErr error) {
+			id, changeErr = repo.InsertGroupPlatformGrant(txCtx, postgres.InsertGroupPlatformGrantParams{
+				GroupID: groupID, RoleKey: string(in.Role), GrantedBy: nullID(s.UserID), ExpiresAt: expires, Reason: reason})
+			if changeErr != nil {
+				return platformErr(changeErr, "Failed to grant the role to the group")
+			}
+			return nil
+		}); err != nil {
+			return uuid.Nil, err
 		}
 	}
 	if err := u.log(txCtx, repo, s, "grant", groupID, groupID, "group", string(in.Role), reason, in.Scope, in.EventID); err != nil {
@@ -747,16 +740,21 @@ func (u *Groups) RevokeFromGroup(ctx context.Context, groupID, grantID uuid.UUID
 			return err
 		}
 	}
-	if found.EventID.Valid {
-		_, err = repo.DeleteGroupEventGrant(txCtx, postgres.DeleteGroupEventGrantParams{ID: grantID, GroupID: groupID})
-	} else {
-		_, err = repo.DeleteGroupPlatformGrant(txCtx, postgres.DeleteGroupPlatformGrantParams{ID: grantID, GroupID: groupID})
-	}
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+	if err := accessUseCase.KeepFullAccess(txCtx, repo, func() (changeErr error) {
+		if found.EventID.Valid {
+			_, changeErr = repo.DeleteGroupEventGrant(txCtx, postgres.DeleteGroupEventGrantParams{ID: grantID, GroupID: groupID})
+		} else {
+			_, changeErr = repo.DeleteGroupPlatformGrant(txCtx, postgres.DeleteGroupPlatformGrantParams{ID: grantID, GroupID: groupID})
+		}
+		if errors.Is(changeErr, pgx.ErrNoRows) {
 			return accessGroupModel.ErrGrantNotFound.Err()
 		}
-		return platformErr(err, "Failed to revoke the grant")
+		if changeErr != nil {
+			return platformErr(changeErr, "Failed to revoke the grant")
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	scopeType, eventID := authz.ScopePlatform, uuid.Nil
 	if found.EventID.Valid {
@@ -778,7 +776,7 @@ func (u *Groups) log(ctx context.Context, repo Repository, actor authz.Subject, 
 		Action:      action,
 		ScopeType:   string(scope),
 		SubjectType: subjectType,
-		SubjectID:   subjectID,
+		SubjectID:   nullID(subjectID),
 		GroupID:     nullID(groupID),
 		RoleKey:     role,
 		Reason:      reason,

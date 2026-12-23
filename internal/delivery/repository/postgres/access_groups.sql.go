@@ -245,7 +245,7 @@ type InsertAccessGroupLogParams struct {
 	ScopeType   string        `json:"scope_type"`
 	EventID     uuid.NullUUID `json:"event_id"`
 	SubjectType string        `json:"subject_type"`
-	SubjectID   uuid.UUID     `json:"subject_id"`
+	SubjectID   uuid.NullUUID `json:"subject_id"`
 	GroupID     uuid.NullUUID `json:"group_id"`
 	RoleKey     string        `json:"role_key"`
 	Reason      string        `json:"reason"`

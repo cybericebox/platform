@@ -1,3 +1,6 @@
+GET    /api/access/grants | gate: self | layers: accessRole.requireRead | keys: access.grants.read @ platform
+POST   /api/access/grants | gate: self | layers: accessRole.requireManage,stepUpLayer | keys: access.grants.create @ platform
+DELETE /api/access/grants/:grantID | gate: self | layers: accessRole.requireManage,stepUpLayer | keys: access.grants.delete @ platform
 GET    /api/access/groups | gate: users.role.write | layers: - | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform
 POST   /api/access/groups | gate: * | layers: stepUpLayer | keys: access.groups.manage @ platform
 DELETE /api/access/groups/:id | gate: * | layers: stepUpLayer | keys: access.groups.manage @ platform
@@ -8,6 +11,13 @@ POST   /api/access/groups/:id/grants | gate: * | layers: stepUpLayer | keys: acc
 DELETE /api/access/groups/:id/grants/:grantID | gate: * | layers: stepUpLayer | keys: access.groups.manage @ platform
 DELETE /api/access/groups/:id/members/:userID | gate: * | layers: stepUpLayer | keys: access.groups.manage @ platform
 PUT    /api/access/groups/:id/members/:userID | gate: * | layers: stepUpLayer | keys: access.groups.manage @ platform
+GET    /api/access/me | gate: self | layers: - | keys: self @ self
+DELETE /api/access/me/grants/:grantID | gate: self | layers: stepUpLayer | keys: self @ self
+GET    /api/access/rights | gate: self | layers: - | keys: self @ self
+GET    /api/access/roles | gate: self | layers: accessRole.requireRead | keys: access.grants.read @ platform
+POST   /api/access/roles | gate: self | layers: accessRole.requireManage,stepUpLayer | keys: roles.manage @ platform
+DELETE /api/access/roles/:key | gate: self | layers: accessRole.requireManage,stepUpLayer | keys: roles.manage @ platform
+PATCH  /api/access/roles/:key | gate: self | layers: accessRole.requireManage,stepUpLayer | keys: roles.manage @ platform
 GET    /api/admin/assistant/statistics | gate: platform.settings.read | layers: - | keys: cyberbrain.stats.read @ platform
 PUT    /api/admin/assistant/statistics/defaults/:source | gate: platform.settings.write | layers: - | keys: cyberbrain.stats.update @ platform
 GET    /api/admin/assistant/statistics/events/:eventID | gate: platform.settings.read | layers: - | keys: anyOf(cyberbrain.stats.read,events.read) @ platform
@@ -266,6 +276,9 @@ POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | gate: se
 POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/return | gate: self | layers: event.requireManage | keys: event.requirements.review @ event(:id)
 POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/waive | gate: self | layers: event.requireManage | keys: event.requirements.review @ event(:id)
 PUT    /api/events/:id/manage/general | gate: self | layers: event.requireManage | keys: event.settings.update @ event(:id)
+GET    /api/events/:id/manage/grants | gate: self | layers: accessRole.requireRead | keys: anyOf(event.staff.read,events.read) @ event(:id)
+POST   /api/events/:id/manage/grants | gate: self | layers: accessRole.requireManage,accessRole.writable,stepUpLayer | keys: anyOf(event.staff.update,events.staff.update) @ event(:id)
+DELETE /api/events/:id/manage/grants/:grantID | gate: self | layers: accessRole.requireManage,accessRole.writable,stepUpLayer | keys: anyOf(event.staff.delete,events.staff.delete) @ event(:id)
 PUT    /api/events/:id/manage/head | gate: self | layers: eventStaff.requireHeadTransfer,eventStaff.writable,stepUpLayer | keys: anyOf(event.owner.transfer,events.owner.transfer) @ event(:id)
 GET    /api/events/:id/manage/hint-unlocks | gate: self | layers: event.requireRead | keys: event.attempts.read @ event(:id)
 GET    /api/events/:id/manage/hints | gate: self | layers: event.requireRead | keys: event.tasks.read @ event(:id)
@@ -401,6 +414,10 @@ PUT    /api/events/:id/manage/results-settings | gate: self | layers: event.requ
 GET    /api/events/:id/manage/results/export.csv | gate: self | layers: event.requireExport | keys: event.export @ event(:id) data(event.attempts.answers.read)
 POST   /api/events/:id/manage/results/notice | gate: self | layers: event.requireManage | keys: event.scoreboard.update @ event(:id)
 PUT    /api/events/:id/manage/results/opened | gate: self | layers: event.requireManage | keys: event.scoreboard.update @ event(:id)
+GET    /api/events/:id/manage/roles | gate: self | layers: accessRole.requireRead | keys: anyOf(event.staff.read,events.read) @ event(:id)
+POST   /api/events/:id/manage/roles | gate: self | layers: accessRole.requireManage,accessRole.writable,stepUpLayer | keys: anyOf(event.staff.update,events.staff.update) @ event(:id)
+DELETE /api/events/:id/manage/roles/:key | gate: self | layers: accessRole.requireManage,accessRole.writable,stepUpLayer | keys: anyOf(event.staff.delete,events.staff.delete) @ event(:id)
+PATCH  /api/events/:id/manage/roles/:key | gate: self | layers: accessRole.requireManage,accessRole.writable,stepUpLayer | keys: anyOf(event.staff.update,events.staff.update) @ event(:id)
 GET    /api/events/:id/manage/run | gate: self | layers: event.requireRead | keys: event.read @ event(:id)
 POST   /api/events/:id/manage/run/extend | gate: self | layers: event.requireManage | keys: event.run.control @ event(:id)
 POST   /api/events/:id/manage/run/finish | gate: self | layers: event.requireManage | keys: event.run.control @ event(:id)
@@ -547,6 +564,9 @@ POST   /api/exercises/:id/duplicate | gate: self | layers: exercise.authorize.fu
 GET    /api/exercises/:id/elevation | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
 POST   /api/exercises/:id/elevation | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 POST   /api/exercises/:id/files/lookup | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/grants | gate: self | layers: accessRole.requireRead | keys: exercises.audiences.update @ object(exercise)
+POST   /api/exercises/:id/grants | gate: self | layers: accessRole.requireManage,stepUpLayer | keys: exercises.audiences.update @ object(exercise)
+DELETE /api/exercises/:id/grants/:grantID | gate: self | layers: accessRole.requireManage,stepUpLayer | keys: exercises.audiences.update @ object(exercise)
 POST   /api/exercises/:id/images | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 POST   /api/exercises/:id/images/blobs | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 GET    /api/exercises/:id/images/blobs/:digest | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
