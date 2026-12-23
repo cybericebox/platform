@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	"github.com/cybericebox/backend/internal/useCase/eventStaff"
 )
@@ -16,8 +16,8 @@ func TestList_AddressesAreForThoseWhoMayChangeTheStaff(t *testing.T) {
 	f := newFixture(t)
 	ctx := f.as(f.owner)
 	f.user("analyst@x.test", "active", "user")
-	require.NoError(t, f.give(ctx, "analyst@x.test", authz.EventAnalyst, nil))
-	require.NoError(t, f.give(ctx, "late@x.test", authz.EventAnalyst, nil))
+	require.NoError(t, f.give(ctx, "analyst@x.test", rights.RoleEventAnalyst, nil))
+	require.NoError(t, f.give(ctx, "late@x.test", rights.RoleEventAnalyst, nil))
 	mod := f.user("mod@x.test", "active", "user")
 	f.makeManager(1, mod)
 	obs := f.user("obs@x.test", "active", "user")

@@ -60,6 +60,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/delivery/repository/requestIdempotencyRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/revealDeclineRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/signalOutboxRepo"
@@ -92,6 +93,8 @@ import (
 // (each now including its list/count shapes), so the use case holds no postgres.*
 // types. The gomock Querier and the real Queries both satisfy it structurally.
 type IRepository interface {
+	// The grants of a person, for the checker that reads them inside a change (rightsRepo).
+	rightsRepo.Queries
 	eventCopyQueries
 	// The head of an event (head.go).
 	ListEventHeads(context.Context, []uuid.UUID) ([]postgres.ListEventHeadsRow, error)

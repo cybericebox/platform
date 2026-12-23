@@ -9,7 +9,6 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/authz/rights"
 	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
@@ -82,7 +81,7 @@ func TestOldRoute_TheWriteOfTheOldModelIsInTheTransactionOfTheChecks(t *testing.
 	// By the page, by address.
 	f.user("page@x.test", "active", "user")
 	f.old.failAfter = errors.New("the old model fails after its write")
-	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "page@x.test", Role: authz.EventModerator})
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "page@x.test", Role: rights.RoleEventModerator})
 	require.Error(t, err)
 	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1`, f.event.ID), "only the owner")
 }
@@ -114,7 +113,7 @@ func TestOldRoute_TakesTheLockOfTheEventStaff(t *testing.T) {
 func TestClaim_ARoleOfTheOldModelIsMadeInTheTransactionOfTheClaim(t *testing.T) {
 	f := newFixture(t)
 	ctx := f.as(f.owner)
-	for _, in := range []eventStaff.GrantInput{{Email: "late@x.test", Role: authz.EventObserver}, {Email: "late@x.test", Role: authz.EventJury}} {
+	for _, in := range []eventStaff.GrantInput{{Email: "late@x.test", Role: rights.RoleEventObserver}, {Email: "late@x.test", Role: rights.RoleEventJury}} {
 		_, err := f.uc.GrantStaff(ctx, f.event.ID, in)
 		require.NoError(t, err)
 	}
@@ -127,9 +126,9 @@ func TestClaim_ARoleOfTheOldModelIsMadeInTheTransactionOfTheClaim(t *testing.T) 
 
 	// A failure after the write undoes the claim of the whole address.
 	f.old.refuse = nil
-	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "other@x.test", Role: authz.EventModerator})
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "other@x.test", Role: rights.RoleEventModerator})
 	require.NoError(t, err)
-	_, err = f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "other@x.test", Role: authz.EventJury})
+	_, err = f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "other@x.test", Role: rights.RoleEventJury})
 	require.NoError(t, err)
 	other := f.user("other@x.test", "active", "user")
 	f.old.failAfter = errors.New("boom")

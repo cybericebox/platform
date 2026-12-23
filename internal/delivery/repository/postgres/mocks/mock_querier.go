@@ -10551,21 +10551,6 @@ func (mr *MockQuerierMockRecorder) ListErrorTelegramChats(ctx any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListErrorTelegramChats", reflect.TypeOf((*MockQuerier)(nil).ListErrorTelegramChats), ctx)
 }
 
-// ListEventAccessGrants mocks base method.
-func (m *MockQuerier) ListEventAccessGrants(ctx context.Context, arg postgres.ListEventAccessGrantsParams) ([]postgres.ListEventAccessGrantsRow, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEventAccessGrants", ctx, arg)
-	ret0, _ := ret[0].([]postgres.ListEventAccessGrantsRow)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListEventAccessGrants indicates an expected call of ListEventAccessGrants.
-func (mr *MockQuerierMockRecorder) ListEventAccessGrants(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventAccessGrants", reflect.TypeOf((*MockQuerier)(nil).ListEventAccessGrants), ctx, arg)
-}
-
 // ListEventActivitySeries mocks base method.
 func (m *MockQuerier) ListEventActivitySeries(ctx context.Context, arg postgres.ListEventActivitySeriesParams) ([]postgres.ListEventActivitySeriesRow, error) {
 	m.ctrl.T.Helper()
@@ -14166,21 +14151,6 @@ func (mr *MockQuerierMockRecorder) ListPlainBlobs(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPlainBlobs", reflect.TypeOf((*MockQuerier)(nil).ListPlainBlobs), ctx, arg)
 }
 
-// ListPlatformAccessGrants mocks base method.
-func (m *MockQuerier) ListPlatformAccessGrants(ctx context.Context, subjectID uuid.UUID) ([]postgres.ListPlatformAccessGrantsRow, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListPlatformAccessGrants", ctx, subjectID)
-	ret0, _ := ret[0].([]postgres.ListPlatformAccessGrantsRow)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListPlatformAccessGrants indicates an expected call of ListPlatformAccessGrants.
-func (mr *MockQuerierMockRecorder) ListPlatformAccessGrants(ctx, subjectID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPlatformAccessGrants", reflect.TypeOf((*MockQuerier)(nil).ListPlatformAccessGrants), ctx, subjectID)
-}
-
 // ListPlatformAnalyticsEventSeries mocks base method.
 func (m *MockQuerier) ListPlatformAnalyticsEventSeries(ctx context.Context, arg postgres.ListPlatformAnalyticsEventSeriesParams) ([]postgres.ListPlatformAnalyticsEventSeriesRow, error) {
 	m.ctrl.T.Helper()
@@ -15559,21 +15529,6 @@ func (m *MockQuerier) ListUnsyncedClusterReservationAgents(ctx context.Context) 
 func (mr *MockQuerierMockRecorder) ListUnsyncedClusterReservationAgents(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUnsyncedClusterReservationAgents", reflect.TypeOf((*MockQuerier)(nil).ListUnsyncedClusterReservationAgents), ctx)
-}
-
-// ListUserEventAccessGrants mocks base method.
-func (m *MockQuerier) ListUserEventAccessGrants(ctx context.Context, subjectID uuid.UUID) ([]postgres.ListUserEventAccessGrantsRow, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListUserEventAccessGrants", ctx, subjectID)
-	ret0, _ := ret[0].([]postgres.ListUserEventAccessGrantsRow)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListUserEventAccessGrants indicates an expected call of ListUserEventAccessGrants.
-func (mr *MockQuerierMockRecorder) ListUserEventAccessGrants(ctx, subjectID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserEventAccessGrants", reflect.TypeOf((*MockQuerier)(nil).ListUserEventAccessGrants), ctx, subjectID)
 }
 
 // ListUserIDsAfter mocks base method.

@@ -8,7 +8,6 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/testhelpers"
@@ -42,15 +41,6 @@ func TestAccessRoles_SeedIsTheReadyRoles(t *testing.T) {
 		}
 		if !slices.Equal(got.Rights, want.Rights) {
 			t.Errorf("role %s: rights differ, stored %v, want %v", want.Key, got.Rights, want.Rights)
-		}
-	}
-	// Every role the current code can still grant has its row, or the foreign key would refuse the grant.
-	for _, r := range authz.BuiltinRoles() {
-		if r.Scope == authz.ScopeImplicit || r.Scope == authz.ScopePublic {
-			continue
-		}
-		if _, ok := byKey[string(r.Name)]; !ok {
-			t.Errorf("the built-in role %s of internal/authz has no row", r.Name)
 		}
 	}
 }

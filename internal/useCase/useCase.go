@@ -10,11 +10,9 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/advisory"
-	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/repository"
-	"github.com/cybericebox/backend/internal/delivery/repository/accessGrantRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/assistantRunRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/assistantSaveRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/assistantStatsRepo"
@@ -197,8 +195,6 @@ type (
 		// Brain is the connection to cyber-brain (BRAIN_*); an empty endpoint switches the assistant off. It uses
 		// PlatformCipher to seal its client key.
 		Brain config.BrainConfig
-		// Authorizer is the key check of the access model (the evaluator); nil: one over the grants of Repo.
-		Authorizer authz.Authorizer
 	}
 )
 
@@ -293,10 +289,6 @@ func (f *lateFactors) HasSecondFactor(ctx context.Context, userID uuid.UUID) (bo
 }
 
 func NewUseCase(deps Dependencies) *UseCase {
-	authorizer := deps.Authorizer
-	if authorizer == nil {
-		authorizer = authz.NewEvaluator(authz.NewCachedStore(accessGrantRepo.New(deps.Repo), 0), nil)
-	}
 	// Which node profiles an agent can run now: the fleet knows, a test double without it reports none.
 	profiles, _ := deps.LabAgent.(platformSettingsUseCase.IProfileAvailability)
 	// The platform settings come first: the retention periods, the archive limits and the test run leases saved in

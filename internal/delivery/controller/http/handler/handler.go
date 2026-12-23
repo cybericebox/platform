@@ -42,8 +42,6 @@ type (
 		useCase IUseCase
 		prot    Protector
 		cfg     config.AuthConfig
-		// access lists the effective keys of the caller (GET /api/auth/access); nil leaves the route unmounted.
-		access authHandler.AccessLister
 	}
 
 	// IUseCase is the union of every sub-handler's useCase port. The aggregate
@@ -110,12 +108,6 @@ func NewAPIHandler(useCase IUseCase, prot Protector, cfg config.AuthConfig) *Han
 	return &Handler{useCase: useCase, prot: prot, cfg: cfg}
 }
 
-// WithAccess sets the source of GET /api/auth/access.
-func (h *Handler) WithAccess(a authHandler.AccessLister) *Handler {
-	h.access = a
-	return h
-}
-
 func (h *Handler) Init(router *gin.Engine) {
 	baseAPI := router.Group("api")
 	{
@@ -164,6 +156,6 @@ func (h *Handler) Init(router *gin.Engine) {
 		eventselfHandler.NewEventSelfAPIHandler(h.useCase, h.prot).WithSignInByCode(h.useCase, h.prot.AuthenticateEventSession).Init(baseAPI, resolveTenant)
 		eventselfHandler.NewEventRenderAPIHandler(h.useCase, h.prot, h.cfg).Init(baseAPI)
 
-		authHandler.NewAuthAPIHandler(h.useCase, h.prot, h.cfg).WithAccess(h.access).Init(baseAPI, baseAPI)
+		authHandler.NewAuthAPIHandler(h.useCase, h.prot, h.cfg).Init(baseAPI, baseAPI)
 	}
 }

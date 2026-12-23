@@ -260,7 +260,7 @@ func (h *Handler) grant(c *gin.Context) {
 		response.AbortWithBadRequest(c, err)
 		return
 	}
-	res, err := h.useCase.GrantStaff(c.Request.Context(), eventID, eventStaffUseCase.GrantInput{Email: req.Email, Role: authz.RoleName(req.Role), Until: req.Until})
+	res, err := h.useCase.GrantStaff(c.Request.Context(), eventID, eventStaffUseCase.GrantInput{Email: req.Email, Role: req.Role, Until: req.Until})
 	if err != nil {
 		response.AbortWithError(c, err)
 		return

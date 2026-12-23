@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/useCase/eventStaff"
 )
 
@@ -15,7 +15,7 @@ import (
 func TestClaimInvitations_TwoSignInsOfOnePersonAtOnce(t *testing.T) {
 	f := newFixture(t)
 	ctx := f.as(f.owner)
-	for _, in := range []eventStaff.GrantInput{{Email: "late@x.test", Role: authz.EventModerator}, {Email: "late@x.test", Role: authz.EventJury}, {Email: "late@x.test", Role: authz.EventAnalyst}} {
+	for _, in := range []eventStaff.GrantInput{{Email: "late@x.test", Role: rights.RoleEventModerator}, {Email: "late@x.test", Role: rights.RoleEventJury}, {Email: "late@x.test", Role: rights.RoleEventAnalyst}} {
 		_, err := f.uc.GrantStaff(ctx, f.event.ID, in)
 		require.NoError(t, err)
 	}

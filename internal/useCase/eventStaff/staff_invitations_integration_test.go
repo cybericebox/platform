@@ -11,7 +11,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
@@ -34,9 +34,9 @@ func TestInvite_TheAnswerDoesNotTellWhetherTheAddressHasAnAccount(t *testing.T) 
 	f.user("here@x.test", "active", "user")
 	until := future(72 * time.Hour)
 
-	known, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "Here@X.test", Role: authz.EventJury, Until: until})
+	known, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "Here@X.test", Role: rights.RoleEventJury, Until: until})
 	require.NoError(t, err)
-	unknown, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "Nobody@X.test", Role: authz.EventJury, Until: until})
+	unknown, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "Nobody@X.test", Role: rights.RoleEventJury, Until: until})
 	require.NoError(t, err)
 	require.Equal(t, "here@x.test", known.Email)
 	require.Equal(t, "nobody@x.test", unknown.Email)
@@ -55,7 +55,7 @@ func TestInvite_TheAnswerDoesNotTellWhetherTheAddressHasAnAccount(t *testing.T) 
 
 	l, err := f.uc.ListStaff(ctx, f.event.ID)
 	require.NoError(t, err)
-	inv := f.itemFor(ctx, authz.EventJury, "nobody@x.test")
+	inv := f.itemFor(ctx, rights.RoleEventJury, "nobody@x.test")
 	require.NotNil(t, inv)
 	require.Equal(t, eventStaff.KindInvitation, inv.Kind)
 	require.True(t, inv.Pending)
@@ -81,19 +81,19 @@ func TestInvite_AccountsThatCannotHoldAccessAndAFailedLetter(t *testing.T) {
 	f.user("blocked@x.test", "blocked", "user")
 	f.mail.fail = true
 	for _, a := range []string{"new@x.test", "blocked@x.test"} {
-		_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: a, Role: authz.EventJury})
+		_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: a, Role: rights.RoleEventJury})
 		require.NoError(t, err)
 	}
 	require.Equal(t, 2, f.invitations())
 	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM event_access_grants WHERE role_key = 'event_jury'`))
-	inv := f.itemFor(ctx, authz.EventJury, "new@x.test")
+	inv := f.itemFor(ctx, rights.RoleEventJury, "new@x.test")
 	require.False(t, inv.Mailed)
 	// Inviting again renews the open invitation and sends the letter.
 	f.mail.fail = false
-	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "new@x.test", Role: authz.EventJury})
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "new@x.test", Role: rights.RoleEventJury})
 	require.NoError(t, err)
 	require.Equal(t, 2, f.invitations())
-	require.True(t, f.itemFor(ctx, authz.EventJury, "new@x.test").Mailed)
+	require.True(t, f.itemFor(ctx, rights.RoleEventJury, "new@x.test").Mailed)
 	require.Len(t, f.mail.sent, 1)
 }
 
@@ -102,9 +102,9 @@ func TestClaim_AnInvitationBecomesTheGrantWhenTheAddressSignsIn(t *testing.T) {
 	f := newFixture(t)
 	ctx := f.as(f.owner)
 	until := future(96 * time.Hour)
-	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: authz.EventJury, Until: until})
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: rights.RoleEventJury, Until: until})
 	require.NoError(t, err)
-	_, err = f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: authz.EventTaskAuthor})
+	_, err = f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: rights.RoleEventTaskAuthor})
 	require.NoError(t, err)
 	require.Equal(t, 2, f.invitations())
 
@@ -121,7 +121,7 @@ func TestClaim_AnInvitationBecomesTheGrantWhenTheAddressSignsIn(t *testing.T) {
 	require.Equal(t, 0, f.invitations())
 	require.Equal(t, 2, f.closedAs("claimed"))
 	require.Equal(t, map[string]bool{"event_jury": true, "event_task_author": true}, f.roles(unconfirmed))
-	require.True(t, f.holds(unconfirmed, authz.EventVerdictsDecide))
+	require.True(t, f.holds(unconfirmed, rights.EventVerdictsDecide))
 	var granter uuid.UUID
 	var end *time.Time
 	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT granted_by, expires_at FROM event_access_grants WHERE subject_id = $1 AND role_key = 'event_jury'`, unconfirmed).Scan(&granter, &end))
@@ -139,7 +139,7 @@ func TestClaim_WhatIsNotClaimed(t *testing.T) {
 	f := newFixture(t)
 	ctx := f.as(f.owner)
 	for _, a := range []string{"old@x.test", "withdrawn@x.test", "player@x.test"} {
-		_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: a, Role: authz.EventJury})
+		_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: a, Role: rights.RoleEventJury})
 		require.NoError(t, err)
 	}
 	// Past its 14 days.
@@ -149,11 +149,11 @@ func TestClaim_WhatIsNotClaimed(t *testing.T) {
 	require.Empty(t, f.roles(oldUser))
 	l, err := f.uc.ListStaff(ctx, f.event.ID)
 	require.NoError(t, err)
-	require.True(t, f.itemFor(ctx, authz.EventJury, "old@x.test").Expired)
+	require.True(t, f.itemFor(ctx, rights.RoleEventJury, "old@x.test").Expired)
 	_ = l
 
 	// Withdrawn by the inviter.
-	inv := f.itemFor(ctx, authz.EventJury, "withdrawn@x.test")
+	inv := f.itemFor(ctx, rights.RoleEventJury, "withdrawn@x.test")
 	require.NoError(t, f.uc.RemoveStaff(ctx, f.event.ID, inv.ID))
 	withdrawn := f.user("withdrawn@x.test", "active", "user")
 	require.NoError(t, f.uc.ClaimInvitations(context.Background(), withdrawn))
@@ -174,7 +174,7 @@ func TestClaim_WhatIsNotClaimed(t *testing.T) {
 func TestClaim_ARoleOfTheOldModel(t *testing.T) {
 	f := newFixture(t)
 	ctx := f.as(f.owner)
-	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: authz.EventModerator})
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: rights.RoleEventModerator})
 	require.NoError(t, err)
 	mod := f.user("mod@x.test", "active", "user")
 	require.NoError(t, f.uc.ClaimInvitations(context.Background(), mod))
@@ -189,13 +189,13 @@ func TestInvitation_ChangeEndAndWithdraw(t *testing.T) {
 	ctx := f.as(f.owner)
 	manager := f.user("manager@x.test", "active", "user")
 	f.grantRow(f.event.ID, manager, "event_manager", nil)
-	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: authz.EventJury})
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: rights.RoleEventJury})
 	require.NoError(t, err)
-	inv := f.itemFor(ctx, authz.EventJury, "late@x.test")
+	inv := f.itemFor(ctx, rights.RoleEventJury, "late@x.test")
 	// A manager appoints no jury, so changes no end of its invitation either; the owner does.
 	requireErr(t, f.uc.ChangeUntil(f.as(manager), f.event.ID, inv.ID, future(time.Hour)), accessGroupModel.ErrNotHeld)
 	require.NoError(t, f.uc.ChangeUntil(ctx, f.event.ID, inv.ID, future(time.Hour)))
-	require.NotNil(t, f.itemFor(ctx, authz.EventJury, "late@x.test").Until)
+	require.NotNil(t, f.itemFor(ctx, rights.RoleEventJury, "late@x.test").Until)
 	// An observer-level reader cannot withdraw.
 	obs := f.user("obs@x.test", "active", "user")
 	f.makeManager(2, obs)
@@ -211,7 +211,7 @@ func TestInvitation_ChangeEndAndWithdraw(t *testing.T) {
 // The migration goes down and up again over a database that holds invitations and their journal rows.
 func TestMigration0287RoundTrip(t *testing.T) {
 	f := newFixture(t)
-	_, err := f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: authz.EventJury})
+	_, err := f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: rights.RoleEventJury})
 	require.NoError(t, err)
 	dir := "../../delivery/repository/postgres/migrations/"
 	down, err := os.ReadFile(dir + "0287_event_staff_invitations.down.sql")
@@ -234,13 +234,13 @@ func TestClaim_AnInvitationDoesNotOutliveItsAuthor(t *testing.T) {
 	manager := f.user("manager@x.test", "active", "user")
 	f.grantRow(f.event.ID, manager, "event_manager", nil)
 	for _, a := range []string{"one@x.test", "two@x.test", "three@x.test"} {
-		_, err := f.uc.GrantStaff(f.as(manager), f.event.ID, eventStaff.GrantInput{Email: a, Role: authz.EventAnalyst})
+		_, err := f.uc.GrantStaff(f.as(manager), f.event.ID, eventStaff.GrantInput{Email: a, Role: rights.RoleEventAnalyst})
 		require.NoError(t, err)
 	}
-	_, err := f.uc.GrantStaff(f.as(manager), f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: authz.EventModerator})
+	_, err := f.uc.GrantStaff(f.as(manager), f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: rights.RoleEventModerator})
 	require.NoError(t, err)
 	// The manager is removed: their invitations die with their right.
-	require.NoError(t, f.uc.RemoveStaff(f.as(f.owner), f.event.ID, f.itemFor(f.as(f.owner), authz.EventManager, "manager@x.test").ID))
+	require.NoError(t, f.uc.RemoveStaff(f.as(f.owner), f.event.ID, f.itemFor(f.as(f.owner), rights.RoleEventManager, "manager@x.test").ID))
 	one := f.user("one@x.test", "active", "user")
 	require.NoError(t, f.uc.ClaimInvitations(context.Background(), one))
 	require.Empty(t, f.roles(one))
@@ -259,7 +259,7 @@ func TestClaim_AnInvitationDoesNotOutliveItsAuthor(t *testing.T) {
 	require.Equal(t, 3, f.closedAs("refused"))
 
 	// An author who still holds the right is honoured (the owner's invitation is claimed as before).
-	_, err = f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "four@x.test", Role: authz.EventJury})
+	_, err = f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "four@x.test", Role: rights.RoleEventJury})
 	require.NoError(t, err)
 	four := f.user("four@x.test", "active", "user")
 	require.NoError(t, f.uc.ClaimInvitations(context.Background(), four))
@@ -275,35 +275,35 @@ func TestInvite_TheLimits(t *testing.T) {
 		Mail: f.mail, EventDomain: "events.test", MaxOpenInvitations: 3, InvitationPause: time.Hour,
 	})
 	ctx := f.as(f.owner)
-	invite := func(addr string, role authz.RoleName) error {
+	invite := func(addr string, role string) error {
 		_, err := uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: addr, Role: role})
 		return err
 	}
-	require.NoError(t, invite("a@x.test", authz.EventJury))
+	require.NoError(t, invite("a@x.test", rights.RoleEventJury))
 	// The same address again, within the pause, for any role: no second letter.
-	requireErr(t, invite("a@x.test", authz.EventJury), eventStaffModel.ErrInvitationTooSoon)
-	requireErr(t, invite("a@x.test", authz.EventAnalyst), eventStaffModel.ErrInvitationTooSoon)
+	requireErr(t, invite("a@x.test", rights.RoleEventJury), eventStaffModel.ErrInvitationTooSoon)
+	requireErr(t, invite("a@x.test", rights.RoleEventAnalyst), eventStaffModel.ErrInvitationTooSoon)
 	require.Len(t, f.mail.sent, 1)
 	// Withdrawing and inviting at once does not get round the pause.
-	require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, authz.EventJury, "a@x.test").ID))
-	requireErr(t, invite("a@x.test", authz.EventJury), eventStaffModel.ErrInvitationTooSoon)
+	require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, rights.RoleEventJury, "a@x.test").ID))
+	requireErr(t, invite("a@x.test", rights.RoleEventJury), eventStaffModel.ErrInvitationTooSoon)
 	require.Len(t, f.mail.sent, 1)
 	// The pause passes.
 	f.exec(`UPDATE event_staff_invitations SET mailed_at = now() - interval '2 hours', created_at = now() - interval '2 hours' WHERE email = 'a@x.test'`)
 	f.exec(`UPDATE event_staff_letter_attempts SET attempted_at = now() - interval '2 hours' WHERE email = 'a@x.test'`)
-	require.NoError(t, invite("a@x.test", authz.EventJury))
+	require.NoError(t, invite("a@x.test", rights.RoleEventJury))
 	require.Len(t, f.mail.sent, 2)
 	// The cap: three wait, a fourth address is refused until one is withdrawn.
-	require.NoError(t, invite("b@x.test", authz.EventJury))
-	require.NoError(t, invite("c@x.test", authz.EventJury))
-	requireErr(t, invite("d@x.test", authz.EventJury), eventStaffModel.ErrTooManyInvitations)
+	require.NoError(t, invite("b@x.test", rights.RoleEventJury))
+	require.NoError(t, invite("c@x.test", rights.RoleEventJury))
+	requireErr(t, invite("d@x.test", rights.RoleEventJury), eventStaffModel.ErrTooManyInvitations)
 	require.Len(t, f.mail.sent, 4)
-	require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, authz.EventJury, "c@x.test").ID))
-	require.NoError(t, invite("d@x.test", authz.EventJury))
+	require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, rights.RoleEventJury, "c@x.test").ID))
+	require.NoError(t, invite("d@x.test", rights.RoleEventJury))
 	// A person with an account is not a letter and is not limited.
 	for i := 0; i < 5; i++ {
 		f.user(fmt.Sprintf("p%d@x.test", i), "active", "user")
-		require.NoError(t, invite(fmt.Sprintf("p%d@x.test", i), authz.EventAnalyst))
+		require.NoError(t, invite(fmt.Sprintf("p%d@x.test", i), rights.RoleEventAnalyst))
 	}
 }
 
@@ -314,28 +314,28 @@ func TestInvite_TheRulesAboutThePersonHoldForAnyAccountAndAtTheClaim(t *testing.
 	f := newFixture(t)
 	ctx := f.as(f.owner)
 	f.exec(`UPDATE users SET status = 'blocked' WHERE id = $1`, f.owner)
-	for _, role := range []authz.RoleName{authz.EventModerator, authz.EventObserver, authz.EventManager} {
+	for _, role := range []string{rights.RoleEventModerator, rights.RoleEventObserver, rights.RoleEventManager} {
 		requireErr(t, f.give(f.givingManager(), "owner@x.test", role, nil), eventStaffModel.ErrOwnerProtected)
 	}
-	requireErr(t, f.give(f.givingManager(), "owner@x.test", authz.EventModerator, nil), eventStaffModel.ErrOwnerProtected)
+	requireErr(t, f.give(f.givingManager(), "owner@x.test", rights.RoleEventModerator, nil), eventStaffModel.ErrOwnerProtected)
 	require.Equal(t, 0, f.invitations())
 	f.exec(`UPDATE users SET status = 'active' WHERE id = $1`, f.owner)
 
 	// A blocked moderator made an observer by somebody without the delete key.
 	mod := f.user("mod@x.test", "active", "user")
-	require.NoError(t, f.give(ctx, "mod@x.test", authz.EventModerator, nil))
+	require.NoError(t, f.give(ctx, "mod@x.test", rights.RoleEventModerator, nil))
 	f.exec(`UPDATE users SET status = 'blocked' WHERE id = $1`, mod)
 	limited := f.withoutDeleteKey()
-	_, err := limited.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: authz.EventObserver})
+	_, err := limited.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: rights.RoleEventObserver})
 	requireErr(t, err, accessGroupModel.ErrNotHeld)
 	require.Equal(t, 0, f.invitations())
 	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE user_id = $1 AND role = 1`, mod))
 
 	// An invitation made before the address became the owner is refused at the claim; so is a live moderator invited as an
 	// observer by an author without the delete key.
-	_, err = f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late-owner@x.test", Role: authz.EventAnalyst})
+	_, err = f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late-owner@x.test", Role: rights.RoleEventAnalyst})
 	require.NoError(t, err)
-	_, err = limited.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late-mod@x.test", Role: authz.EventObserver})
+	_, err = limited.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late-mod@x.test", Role: rights.RoleEventObserver})
 	require.NoError(t, err)
 	lateOwner := f.user("late-owner@x.test", "active", "user")
 	f.exec(`DELETE FROM event_access_grants WHERE event_id = $1 AND role_key = 'event_owner'`, f.event.ID)
@@ -359,7 +359,7 @@ func TestInvite_ThePauseCountsTheAttemptNotTheDelivery(t *testing.T) {
 	})
 	ctx := f.as(f.owner)
 	invite := func(addr string) error {
-		_, err := uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: addr, Role: authz.EventJury})
+		_, err := uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: addr, Role: rights.RoleEventJury})
 		return err
 	}
 	// Two at once: one letter, one refusal.
@@ -385,7 +385,7 @@ func TestInvite_ThePauseCountsTheAttemptNotTheDelivery(t *testing.T) {
 	f.mail.fail = false
 	requireErr(t, invite("failing@x.test"), eventStaffModel.ErrInvitationTooSoon)
 	// Withdrawn and invited again, also after a failed letter.
-	require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, authz.EventJury, "failing@x.test").ID))
+	require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, rights.RoleEventJury, "failing@x.test").ID))
 	requireErr(t, invite("failing@x.test"), eventStaffModel.ErrInvitationTooSoon)
 	require.Len(t, f.mail.sent, 1)
 }
@@ -398,7 +398,7 @@ func TestInvite_AnAddressGetsFiveLettersADayFromAllEvents(t *testing.T) {
 	f.exec(`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, now())`, other.ID, f.owner)
 	ctx := f.as(f.owner)
 	invite := func(event uuid.UUID, addr string) error {
-		_, err := f.uc.GrantStaff(ctx, event, eventStaff.GrantInput{Email: addr, Role: authz.EventJury})
+		_, err := f.uc.GrantStaff(ctx, event, eventStaff.GrantInput{Email: addr, Role: rights.RoleEventJury})
 		return err
 	}
 	// Three attempts in one event (the same invitation renewed twice), two in the other.
@@ -428,14 +428,14 @@ func TestInvite_AnEventWritesALimitedNumberOfLettersAnHour(t *testing.T) {
 	})
 	ctx := f.as(f.owner)
 	for i := 0; i < 3; i++ {
-		_, err := uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: fmt.Sprintf("a+%d@x.test", i), Role: authz.EventJury})
+		_, err := uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: fmt.Sprintf("a+%d@x.test", i), Role: rights.RoleEventJury})
 		require.NoError(t, err)
-		require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, authz.EventJury, fmt.Sprintf("a+%d@x.test", i)).ID))
+		require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, rights.RoleEventJury, fmt.Sprintf("a+%d@x.test", i)).ID))
 	}
-	_, err := uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "d@x.test", Role: authz.EventJury})
+	_, err := uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "d@x.test", Role: rights.RoleEventJury})
 	requireErr(t, err, eventStaffModel.ErrTooManyInvitations)
 	require.Len(t, f.mail.sent, 3)
 	f.exec(`UPDATE event_staff_letter_attempts SET attempted_at = now() - interval '2 hours'`)
-	_, err = uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "d@x.test", Role: authz.EventJury})
+	_, err = uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "d@x.test", Role: rights.RoleEventJury})
 	require.NoError(t, err)
 }

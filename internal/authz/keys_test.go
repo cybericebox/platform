@@ -3,8 +3,6 @@ package authz
 import (
 	"slices"
 	"testing"
-
-	platformSettingsModel "github.com/cybericebox/backend/internal/model/platformSettings"
 )
 
 // The catalogue tests of the access-control spec (platform/specs/access-control-design.md §10, Appendix A.2).
@@ -109,19 +107,5 @@ func TestLookup(t *testing.T) {
 	keys[0].Description = "changed"
 	if again, _ := Lookup(keys[0].Key); again.Description == "changed" {
 		t.Fatal("Catalogue exposes its backing array")
-	}
-}
-
-// §7.2: app_settings.required_permission keeps its strings, validated against the catalogue. A value is either a
-// catalogue key or the legacy permission of one (platform.settings.write: platform.settings.update/delete).
-func TestEverySettingRequiredPermissionIsKnown(t *testing.T) {
-	for _, value := range platformSettingsModel.ReadPermissions {
-		p := platformSettingsModel.PlatformSetting{RequiredPermission: value}.ReadPermission()
-		if _, ok := Lookup(Key(p)); ok {
-			continue
-		}
-		if len(KeysForLegacyPermission(p)) == 0 {
-			t.Errorf("required_permission %q (read as %q) is neither a key nor the legacy permission of one", value, p)
-		}
 	}
 }

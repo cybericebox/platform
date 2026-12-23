@@ -7,8 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
-	"github.com/cybericebox/backend/internal/delivery/repository/accessGrantRepo"
+	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/testhelpers"
 )
 
@@ -200,13 +200,13 @@ func TestAccessGrants_EventManagersAreMirrored(t *testing.T) {
 		t.Fatalf("second user mirrored as %q", got)
 	}
 
-	// Through the store and the evaluator: the observer reads, does not change.
-	ev := authz.NewEvaluator(authz.NewCachedStore(accessGrantRepo.New(db.Queries), 16), nil)
-	s := authz.Subject{UserID: userID, SignedIn: true}
-	if ok, err := ev.Check(context.Background(), s, authz.EventRead, authz.EventScope(event.ID)); err != nil || !ok {
+	// Through the store and the checker: the observer reads, does not change.
+	agExec(t, db, `UPDATE users SET status = 'active'`)
+	checker := rights.NewChecker(rightsRepo.New(db.Queries), rights.FactorsOff, nil)
+	if ok, err := checker.Check(context.Background(), userID, rights.EventOpen, rights.Event(event.ID)); err != nil || !ok {
 		t.Fatalf("observer must read the event: %v %v", ok, err)
 	}
-	if ok, _ := ev.Check(context.Background(), s, authz.EventSettingsUpdate, authz.EventScope(event.ID)); ok {
+	if ok, _ := checker.Check(context.Background(), userID, rights.EventSettingsEdit, rights.Event(event.ID)); ok {
 		t.Fatal("observer must not change the event")
 	}
 

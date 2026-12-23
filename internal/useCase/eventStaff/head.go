@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	signalOutboxRepo "github.com/cybericebox/backend/internal/delivery/repository/signalOutboxRepo"
@@ -149,14 +148,14 @@ func (u *Staff) InviteHeadIn(ctx context.Context, repo Repository, eventID, acto
 	if err != nil {
 		return nil, err
 	}
-	role := authz.EventOwner
+	role := rights.RoleEventOwner
 	if err = u.checkInvitationLimits(ctx, repo, eventID, addr, role); err != nil {
 		return nil, err
 	}
 	if _, err = repo.CloseHeadInvitations(ctx, eventID); err != nil {
 		return nil, platformErr(err, "Failed to withdraw the earlier invitation")
 	}
-	id, err := repo.UpsertStaffInvitation(ctx, postgres.UpsertStaffInvitationParams{EventID: eventID, Email: addr, RoleKey: string(role),
+	id, err := repo.UpsertStaffInvitation(ctx, postgres.UpsertStaffInvitationParams{EventID: eventID, Email: addr, RoleKey: role,
 		InvitedBy: nullID(actor), ValidUntil: u.now().Add(InvitationValidity)})
 	if err != nil {
 		return nil, platformErr(err, "Failed to write the invitation")
@@ -172,7 +171,7 @@ func (u *Staff) InviteHeadIn(ctx context.Context, repo Repository, eventID, acto
 		nil, in.Reason); err != nil {
 		return nil, err
 	}
-	if err = u.accessLog(ctx, repo, actor, eventID, "invite", "invitation", id, string(role), in.Reason); err != nil {
+	if err = u.accessLog(ctx, repo, actor, eventID, "invite", "invitation", id, role, in.Reason); err != nil {
 		return nil, err
 	}
 	return func(ctx context.Context) { u.sendInvitation(ctx, e, id, addr, GrantInput{Email: addr, Role: role}) }, nil
@@ -222,11 +221,11 @@ func (u *Staff) assignHead(ctx context.Context, repo Repository, e postgres.GetS
 		return nil, err
 	}
 	for _, former := range previous {
-		if err = u.accessLog(ctx, repo, actor, e.ID, "revoke", "user", former, string(authz.EventOwner), reason); err != nil {
+		if err = u.accessLog(ctx, repo, actor, e.ID, "revoke", "user", former, rights.RoleEventOwner, reason); err != nil {
 			return nil, err
 		}
 	}
-	if err = u.accessLog(ctx, repo, actor, e.ID, "grant", "user", target, string(authz.EventOwner), reason); err != nil {
+	if err = u.accessLog(ctx, repo, actor, e.ID, "grant", "user", target, rights.RoleEventOwner, reason); err != nil {
 		return nil, err
 	}
 	byThemselves := len(previous) > 0 && previous[0] == actor

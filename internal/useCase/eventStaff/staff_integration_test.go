@@ -11,9 +11,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/authz/rights"
-	"github.com/cybericebox/backend/internal/delivery/repository/accessGrantRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
@@ -33,8 +31,6 @@ type fixture struct {
 	t      *testing.T
 	db     *testhelpers.TestDB
 	uc     *eventStaff.Staff
-	cache  *authz.CachedStore
-	ev     authz.Authorizer
 	mail   *fakeMail
 	old    *fakeOld
 	event  eventModel.Event
@@ -154,8 +150,6 @@ func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	db := testhelpers.SetupTestDB(t)
 	f := &fixture{t: t, db: db, mail: &fakeMail{}, old: &fakeOld{db: db}}
-	f.cache = authz.NewCachedStore(accessGrantRepo.New(db.Queries), 0)
-	f.ev = authz.NewEvaluator(f.cache, nil)
 	f.rights = rights.NewChecker(rightsRepo.New(db.Queries), rights.FactorsOff, nil)
 	f.uc = eventStaff.New(eventStaff.Dependencies{
 		Repo: db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(db.Pool)),
@@ -234,11 +228,9 @@ func (f *fixture) groupGrant(g uuid.UUID, eventID uuid.UUID, role string) {
 	f.exec(`INSERT INTO event_access_grants (event_id, subject_type, subject_id, role_key) VALUES ($1, 'group', $2, $3)`, eventID, g, role)
 }
 
-func (f *fixture) holds(user uuid.UUID, key authz.Key) bool {
+func (f *fixture) holds(user uuid.UUID, right rights.Right) bool {
 	f.t.Helper()
-	var version int64
-	require.NoError(f.t, f.db.Pool.QueryRow(context.Background(), `SELECT access_version FROM users WHERE id = $1`, user).Scan(&version))
-	ok, err := f.ev.Check(context.Background(), authz.Subject{UserID: user, SignedIn: true, Version: version}, key, authz.EventScope(f.event.ID))
+	ok, err := f.rights.Check(context.Background(), user, right, rights.Event(f.event.ID))
 	require.NoError(f.t, err)
 	return ok
 }
@@ -271,7 +263,7 @@ func (f *fixture) journalActions() []string {
 	return out
 }
 
-func (f *fixture) itemFor(ctx context.Context, role authz.RoleName, mail string) *eventStaff.Item {
+func (f *fixture) itemFor(ctx context.Context, role string, mail string) *eventStaff.Item {
 	f.t.Helper()
 	l, err := f.uc.ListStaff(ctx, f.event.ID)
 	require.NoError(f.t, err)

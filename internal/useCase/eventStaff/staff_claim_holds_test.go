@@ -9,7 +9,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/useCase/eventStaff"
 	"github.com/cybericebox/backend/pkg/email"
@@ -51,7 +51,7 @@ func TestInvite_TwoLettersAtOnceToOneAddressAreOne(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _ = uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "victim@x.test", Role: authz.EventJury})
+			_, _ = uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "victim@x.test", Role: rights.RoleEventJury})
 		}()
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -65,7 +65,7 @@ func TestClaim_TheOwnerIsNotGivenAnotherRoleByAnInvitation(t *testing.T) {
 	f := newFixture(t)
 	manager := f.user("manager@x.test", "active", "user")
 	f.grantRow(f.event.ID, manager, "event_manager", nil)
-	require.NoError(t, f.give(f.as(manager), "late@x.test", authz.EventManager, nil))
+	require.NoError(t, f.give(f.as(manager), "late@x.test", rights.RoleEventManager, nil))
 	f.exec(`UPDATE users SET email = 'late@x.test' WHERE id = $1`, f.owner)
 	require.NoError(t, f.uc.ClaimInvitations(context.Background(), f.owner))
 	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM event_access_grants WHERE event_id = $1 AND subject_id = $2 AND role_key = 'event_manager'`, f.event.ID, f.owner),

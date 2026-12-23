@@ -3,7 +3,6 @@ package controller
 import (
 	"context"
 
-	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http"
@@ -31,8 +30,6 @@ type (
 		// Rights reads the grants the routes ask for; Factors says who has a second factor.
 		Rights  protection.RightsStore
 		Factors rights.Factors
-		// Authorizer lists the keys of GET /auth/access.
-		Authorizer authz.Authorizer
 	}
 )
 
@@ -48,7 +45,6 @@ func NewController(deps Dependencies) *Controller {
 				ErrorJournal: deps.ErrorJournal,
 				Rights:       deps.Rights,
 				Factors:      deps.Factors,
-				Authorizer:   deps.Authorizer,
 			},
 		),
 	}

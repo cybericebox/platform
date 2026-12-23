@@ -214,7 +214,7 @@ type Item struct {
 	LastName  string
 	GroupID   *uuid.UUID
 	GroupName string
-	Role      authz.RoleName
+	Role      string
 	// Until is the end of the grant; nil: no end. For an invitation it is the end the grant will have.
 	Until      *time.Time
 	GrantedBy  *uuid.UUID
@@ -233,7 +233,7 @@ type Item struct {
 
 // OfferedRole is a role the event can give, and whether this caller may give it now.
 type OfferedRole struct {
-	Role      authz.RoleName
+	Role      string
 	Grantable bool
 	Effect    string
 }
@@ -293,30 +293,30 @@ func tstz(t *time.Time) pgtype.Timestamptz {
 }
 
 // oldModel reports whether a role is one of the old model that event_managers still holds, and whether it is the observer.
-func oldModel(role authz.RoleName) (observer, ok bool) {
+func oldModel(role string) (observer, ok bool) {
 	switch role {
-	case authz.EventModerator:
+	case rights.RoleEventModerator:
 		return false, true
-	case authz.EventObserver:
+	case rights.RoleEventObserver:
 		return true, true
 	}
 	return false, false
 }
 
 // offered lists the roles an event can give: the ready roles of an event, without the owner.
-func offered() []authz.RoleName {
-	var out []authz.RoleName
+func offered() []string {
+	var out []string
 	for _, r := range rights.ReadyRoles() {
 		if r.Kind == rights.KindEvent && r.Key != rights.RoleEventOwner {
-			out = append(out, authz.RoleName(r.Key))
+			out = append(out, r.Key)
 		}
 	}
 	return out
 }
 
 // mayGive is the delegation rule for giving or taking away a role: every right of the role is held at the event.
-func (u *Staff) mayGive(ctx context.Context, repo Repository, actor uuid.UUID, name authz.RoleName, eventID uuid.UUID) error {
-	role, err := repo.GetAccessRole(ctx, string(name))
+func (u *Staff) mayGive(ctx context.Context, repo Repository, actor uuid.UUID, name string, eventID uuid.UUID) error {
+	role, err := repo.GetAccessRole(ctx, name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return eventStaffModel.ErrRoleNotOffered.Err()
 	}
@@ -439,7 +439,7 @@ func (u *Staff) ListStaff(ctx context.Context, eventID uuid.UUID) (List, error) 
 	}
 	out := List{Mode: "keys", JuryDecides: jury, CanChange: canChange, CanTransferHead: canAppoint, Items: make([]Item, 0, len(grants)+len(invitations))}
 	for _, g := range grants {
-		role := authz.RoleName(g.RoleKey)
+		role := g.RoleKey
 		through := g.SubjectType == "group"
 		it := Item{ID: g.ID, Role: role, GrantedBy: idPtr(g.GrantedBy), GrantedAt: g.GrantedAt, Until: timePtr(g.ExpiresAt),
 			Effect: EffectNow, Self: !through && g.SubjectID == s.UserID}
@@ -456,13 +456,13 @@ func (u *Staff) ListStaff(ctx context.Context, eventID uuid.UUID) (List, error) 
 			uid := g.SubjectID
 			it.UserID = &uid
 			_, old := oldModel(role)
-			it.Removable = role != authz.EventOwner
-			it.ChangeUntil = role != authz.EventOwner && !old
+			it.Removable = role != rights.RoleEventOwner
+			it.ChangeUntil = role != rights.RoleEventOwner && !old
 		}
 		out.Items = append(out.Items, it)
 	}
 	for _, i := range invitations {
-		role := authz.RoleName(i.RoleKey)
+		role := i.RoleKey
 		_, old := oldModel(role)
 		valid := i.ValidUntil
 		it := Item{ID: i.ID, Kind: KindInvitation, Email: i.Email, Role: role, Until: timePtr(i.ExpiresAt), GrantedBy: idPtr(i.InvitedBy),
@@ -470,7 +470,7 @@ func (u *Staff) ListStaff(ctx context.Context, eventID uuid.UUID) (List, error) 
 			Removable: true, ChangeUntil: !old}
 		it.Expired = !now.Before(valid)
 		// The invitation of a head has no end to change; those who appoint a head withdraw it.
-		if role == authz.EventOwner {
+		if role == rights.RoleEventOwner {
 			it.Removable, it.ChangeUntil = canAppoint, false
 		}
 		out.Items = append(out.Items, it)
@@ -508,10 +508,10 @@ func (u *Staff) accessLog(ctx context.Context, repo Repository, actor, eventID u
 }
 
 // notify tells a person that they became staff of the event (the notice of the event manager signal).
-func (u *Staff) notify(ctx context.Context, repo Repository, e postgres.GetStaffEventRow, userID uuid.UUID, role authz.RoleName) error {
+func (u *Staff) notify(ctx context.Context, repo Repository, e postgres.GetStaffEventRow, userID uuid.UUID, role string) error {
 	// The same person told the same thing within the hour is not told again: a grant, a removal and a grant again is one notice.
 	told, err := repo.HasRecentStaffNotice(ctx, postgres.HasRecentStaffNoticeParams{WindowSeconds: NoticeWindow.Seconds(), EventID: e.ID, UserID: userID,
-		ManagerRole: strings.TrimPrefix(string(role), "event_")})
+		ManagerRole: strings.TrimPrefix(role, "event_")})
 	if err != nil {
 		return platformErr(err, "Failed to read the earlier notices")
 	}
@@ -519,7 +519,7 @@ func (u *Staff) notify(ctx context.Context, repo Repository, e postgres.GetStaff
 		return nil
 	}
 	payload := &signalModel.EventManagerPayload{ScopeEventID: e.ID, SubjectUserID: userID, EventTag: e.Tag, EventName: e.Name,
-		ManagerRole: strings.TrimPrefix(string(role), "event_"), RoleName: usertext.StaffRoleInstrumental(string(role))}
+		ManagerRole: strings.TrimPrefix(role, "event_"), RoleName: usertext.StaffRoleInstrumental(role)}
 	if err := signalUseCase.NewPublisher(signalOutboxRepo.New(repo), u.now).Publish(ctx, signalModel.TypeEventManagerAssigned, payload); err != nil {
 		return platformErr(err, "Failed to publish the staff notice")
 	}
@@ -546,7 +546,7 @@ func cleanEmail(raw string) (string, error) {
 // GrantInput is a role to give: to the person with this address, who may or may not have an account yet.
 type GrantInput struct {
 	Email string
-	Role  authz.RoleName
+	Role  string
 	// Until is the end of the grant; nil: no end.
 	Until *time.Time
 }
@@ -554,7 +554,7 @@ type GrantInput struct {
 // GrantResult is what the caller learns: what they typed. It does not say whether the address has an account.
 type GrantResult struct {
 	Email string
-	Role  authz.RoleName
+	Role  string
 	Until *time.Time
 }
 
@@ -658,12 +658,12 @@ func (u *Staff) grantTo(txCtx, ctx context.Context, repo Repository, unit interf
 			return err
 		}
 	}
-	row, err := repo.InsertUserEventGrant(txCtx, postgres.InsertUserEventGrantParams{EventID: eventID, UserID: target, RoleKey: string(in.Role),
+	row, err := repo.InsertUserEventGrant(txCtx, postgres.InsertUserEventGrantParams{EventID: eventID, UserID: target, RoleKey: in.Role,
 		GrantedBy: nullID(s.UserID), ExpiresAt: tstz(in.Until), Reason: ""})
 	if err != nil {
 		return platformErr(err, "Failed to grant the role")
 	}
-	facts := eventJournalModel.Facts{"role": string(in.Role), "until": in.Until != nil}
+	facts := eventJournalModel.Facts{"role": in.Role, "until": in.Until != nil}
 	if in.Until != nil {
 		facts["until_at"] = in.Until.UTC()
 	}
@@ -678,7 +678,7 @@ func (u *Staff) grantTo(txCtx, ctx context.Context, repo Repository, unit interf
 	if !row.Inserted {
 		logAction = "update"
 	}
-	if err = u.accessLog(txCtx, repo, s.UserID, eventID, logAction, "user", target, string(in.Role), ""); err != nil {
+	if err = u.accessLog(txCtx, repo, s.UserID, eventID, logAction, "user", target, in.Role, ""); err != nil {
 		return err
 	}
 	if row.Inserted && target != s.UserID {
@@ -701,9 +701,9 @@ func (u *Staff) SetManager(ctx context.Context, eventID, userID uuid.UUID, obser
 	if err != nil {
 		return err
 	}
-	name := authz.EventModerator
+	name := rights.RoleEventModerator
 	if observer {
-		name = authz.EventObserver
+		name = rights.RoleEventObserver
 	}
 	if err = u.authorize(ctx, u.repo, s.UserID, eventID, name); err != nil {
 		return err
@@ -750,10 +750,10 @@ func (u *Staff) RemoveManagerOf(ctx context.Context, eventID, userID uuid.UUID) 
 		if g.SubjectType != "user" || g.SubjectID != userID {
 			continue
 		}
-		if authz.RoleName(g.RoleKey) == authz.EventOwner {
+		if g.RoleKey == rights.RoleEventOwner {
 			return eventStaffModel.ErrOwnerProtected.Err()
 		}
-		if _, old := oldModel(authz.RoleName(g.RoleKey)); old {
+		if _, old := oldModel(g.RoleKey); old {
 			return u.RemoveStaff(ctx, eventID, g.ID)
 		}
 	}
@@ -767,7 +767,7 @@ func (u *Staff) shortens(ctx context.Context, repo Repository, eventID, target u
 		return false, platformErr(err, "Failed to list the staff")
 	}
 	for _, g := range rows {
-		if g.SubjectType != "user" || g.SubjectID != target || g.RoleKey != string(in.Role) {
+		if g.SubjectType != "user" || g.SubjectID != target || g.RoleKey != in.Role {
 			continue
 		}
 		return shortensEnd(g.ExpiresAt, in.Until), nil
@@ -789,16 +789,16 @@ func shortensEnd(stored pgtype.Timestamptz, next *time.Time) bool {
 // personRule is the rule about who a role may be given to, whatever the status of their account and whether it is asked at the
 // grant or at the claim of an invitation (then actor is the author): the owner is never given another role (the one exception
 // is the owner giving themself the jury role), and a moderator made an observer loses rights, which needs the delete key.
-func (u *Staff) personRule(ctx context.Context, repo Repository, eventID uuid.UUID, actor subject, target uuid.UUID, role authz.RoleName) error {
-	owner, err := repo.HasLiveUserEventRole(ctx, postgres.HasLiveUserEventRoleParams{EventID: eventID, UserID: target, RoleKey: string(authz.EventOwner)})
+func (u *Staff) personRule(ctx context.Context, repo Repository, eventID uuid.UUID, actor subject, target uuid.UUID, role string) error {
+	owner, err := repo.HasLiveUserEventRole(ctx, postgres.HasLiveUserEventRoleParams{EventID: eventID, UserID: target, RoleKey: rights.RoleEventOwner})
 	if err != nil {
 		return platformErr(err, "Failed to read the owner")
 	}
 	if owner {
 		return eventStaffModel.ErrOwnerProtected.Err()
 	}
-	if role == authz.EventObserver {
-		wasModerator, err := repo.HasLiveUserEventRole(ctx, postgres.HasLiveUserEventRoleParams{EventID: eventID, UserID: target, RoleKey: string(authz.EventModerator)})
+	if role == rights.RoleEventObserver {
+		wasModerator, err := repo.HasLiveUserEventRole(ctx, postgres.HasLiveUserEventRoleParams{EventID: eventID, UserID: target, RoleKey: rights.RoleEventModerator})
 		if err != nil {
 			return platformErr(err, "Failed to read the moderator")
 		}
@@ -812,7 +812,7 @@ func (u *Staff) personRule(ctx context.Context, repo Repository, eventID uuid.UU
 }
 
 // authorize: the caller holds the right to give staff roles at the event and may give the role.
-func (u *Staff) authorize(ctx context.Context, repo Repository, actor, eventID uuid.UUID, role authz.RoleName) error {
+func (u *Staff) authorize(ctx context.Context, repo Repository, actor, eventID uuid.UUID, role string) error {
 	if err := u.require(ctx, actor, eventID, rights.EventStaffGrant); err != nil {
 		return err
 	}
@@ -824,7 +824,7 @@ func (u *Staff) invite(txCtx, ctx context.Context, repo Repository, unit interfa
 	if err := u.checkInvitationLimits(txCtx, repo, e.ID, addr, in.Role); err != nil {
 		return err
 	}
-	id, err := repo.UpsertStaffInvitation(txCtx, postgres.UpsertStaffInvitationParams{EventID: e.ID, Email: addr, RoleKey: string(in.Role),
+	id, err := repo.UpsertStaffInvitation(txCtx, postgres.UpsertStaffInvitationParams{EventID: e.ID, Email: addr, RoleKey: in.Role,
 		ExpiresAt: tstz(in.Until), InvitedBy: nullID(actor), ValidUntil: u.now().Add(InvitationValidity)})
 	if err != nil {
 		return platformErr(err, "Failed to store the invitation")
@@ -833,11 +833,11 @@ func (u *Staff) invite(txCtx, ctx context.Context, repo Repository, unit interfa
 	if err = repo.InsertStaffLetterAttempt(txCtx, postgres.InsertStaffLetterAttemptParams{EventID: e.ID, Email: addr}); err != nil {
 		return platformErr(err, "Failed to record the attempt")
 	}
-	facts := eventJournalModel.Facts{"role": string(in.Role), "until": in.Until != nil}
+	facts := eventJournalModel.Facts{"role": in.Role, "until": in.Until != nil}
 	if err = u.journal(txCtx, repo, e.ID, actor, eventJournalModel.ActionStaffInvited, id, nil, facts); err != nil {
 		return err
 	}
-	if err = u.accessLog(txCtx, repo, actor, e.ID, "invite", "invitation", id, string(in.Role), ""); err != nil {
+	if err = u.accessLog(txCtx, repo, actor, e.ID, "invite", "invitation", id, in.Role, ""); err != nil {
 		return err
 	}
 	if err = unit.Save(); err != nil {
@@ -849,12 +849,12 @@ func (u *Staff) invite(txCtx, ctx context.Context, repo Repository, unit interfa
 
 // checkInvitationLimits refuses an invitation that would pass the cap of the invitations that wait in the event, or that would
 // write to the same address again within the pause (whatever the role, and also after the first invitation was withdrawn).
-func (u *Staff) checkInvitationLimits(ctx context.Context, repo Repository, eventID uuid.UUID, addr string, role authz.RoleName) error {
+func (u *Staff) checkInvitationLimits(ctx context.Context, repo Repository, eventID uuid.UUID, addr string, role string) error {
 	// The attempts at one address are counted over all events: one writer at a time per address.
 	if err := repo.LockStaffAddress(ctx, addr); err != nil {
 		return platformErr(err, "Failed to lock the address")
 	}
-	l, err := repo.StaffInvitationLimits(ctx, postgres.StaffInvitationLimitsParams{EventID: eventID, Email: addr, RoleKey: string(role)})
+	l, err := repo.StaffInvitationLimits(ctx, postgres.StaffInvitationLimitsParams{EventID: eventID, Email: addr, RoleKey: role})
 	if err != nil {
 		return platformErr(err, "Failed to read the limits of the invitations")
 	}
@@ -886,7 +886,7 @@ func (u *Staff) sendInvitation(ctx context.Context, e postgres.GetStaffEventRow,
 		until = usertext.StaffUntil(*in.Until)
 	}
 	url := fmt.Sprintf("https://%s.%s/", e.Tag, u.eventDomain)
-	role := usertext.StaffRoleInstrumental(string(in.Role))
+	role := usertext.StaffRoleInstrumental(in.Role)
 	msg := email.Message{To: addr, Subject: usertext.StaffInvitationSubject(e.Name),
 		Text: usertext.StaffInvitationText(e.Name, role, until, url),
 		HTML: usertext.StaffInvitationHTML(html.EscapeString(e.Name), html.EscapeString(role), html.EscapeString(until), html.EscapeString(url))}
@@ -906,11 +906,11 @@ type target struct {
 	invitation *postgres.GetStaffInvitationRow
 }
 
-func (t target) role() authz.RoleName {
+func (t target) role() string {
 	if t.grant != nil {
-		return authz.RoleName(t.grant.RoleKey)
+		return t.grant.RoleKey
 	}
-	return authz.RoleName(t.invitation.RoleKey)
+	return t.invitation.RoleKey
 }
 
 // find reads one row of the event, locking it: a grant, otherwise an invitation. A row of another event is not found.
@@ -962,7 +962,7 @@ func (u *Staff) guard(ctx context.Context, repo Repository, s subject, eventID u
 	if t.grant != nil && t.grant.SubjectType == "group" {
 		return eventStaffModel.ErrThroughGroup.Err()
 	}
-	if role == authz.EventOwner {
+	if role == rights.RoleEventOwner {
 		// The head moves only by the transfer; the invitation of a head that waits is withdrawn by those who appoint one.
 		if t.invitation == nil || !remove {
 			return eventStaffModel.ErrOwnerProtected.Err()
@@ -1022,8 +1022,8 @@ func (u *Staff) ChangeUntil(ctx context.Context, eventID, id uuid.UUID, until *t
 			return err
 		}
 	}
-	before := eventJournalModel.Facts{"role": string(t.role()), "until": stored.Valid}
-	after := eventJournalModel.Facts{"role": string(t.role()), "until": until != nil}
+	before := eventJournalModel.Facts{"role": t.role(), "until": stored.Valid}
+	after := eventJournalModel.Facts{"role": t.role(), "until": until != nil}
 	if until != nil {
 		after["until_at"] = until.UTC()
 	}
@@ -1033,13 +1033,13 @@ func (u *Staff) ChangeUntil(ctx context.Context, eventID, id uuid.UUID, until *t
 			return platformErr(err, "Failed to change the end of the grant")
 		}
 		object = t.grant.SubjectID
-		err = u.accessLog(txCtx, repo, s.UserID, eventID, "update", "user", object, string(t.role()), "")
+		err = u.accessLog(txCtx, repo, s.UserID, eventID, "update", "user", object, t.role(), "")
 	} else {
 		if _, err = repo.UpdateStaffInvitationExpiry(txCtx, postgres.UpdateStaffInvitationExpiryParams{ExpiresAt: tstz(until), ID: id, EventID: eventID}); err != nil {
 			return platformErr(err, "Failed to change the end of the invitation")
 		}
 		object = id
-		err = u.accessLog(txCtx, repo, s.UserID, eventID, "update", "invitation", object, string(t.role()), "")
+		err = u.accessLog(txCtx, repo, s.UserID, eventID, "update", "invitation", object, t.role(), "")
 	}
 	if err != nil {
 		return err
@@ -1072,10 +1072,10 @@ func (u *Staff) RemoveStaff(ctx context.Context, eventID, id uuid.UUID) error {
 		if _, err = repo.CloseStaffInvitation(txCtx, postgres.CloseStaffInvitationParams{Reason: pgtype.Text{String: "withdrawn", Valid: true}, ID: id}); err != nil {
 			return platformErr(err, "Failed to withdraw the invitation")
 		}
-		if err = u.accessLog(txCtx, repo, s.UserID, eventID, "invite.withdraw", "invitation", id, string(role), ""); err != nil {
+		if err = u.accessLog(txCtx, repo, s.UserID, eventID, "invite.withdraw", "invitation", id, role, ""); err != nil {
 			return err
 		}
-		if err = u.journal(txCtx, repo, eventID, s.UserID, eventJournalModel.ActionStaffInvitationWithdrawn, id, eventJournalModel.Facts{"role": string(role)}, nil); err != nil {
+		if err = u.journal(txCtx, repo, eventID, s.UserID, eventJournalModel.ActionStaffInvitationWithdrawn, id, eventJournalModel.Facts{"role": role}, nil); err != nil {
 			return err
 		}
 		return u.save(unit, "Failed to save the withdrawal")
@@ -1101,11 +1101,11 @@ func (u *Staff) RemoveStaff(ctx context.Context, eventID, id uuid.UUID) error {
 		}
 		return platformErr(err, "Failed to remove the grant")
 	}
-	before := eventJournalModel.Facts{"role": string(role)}
+	before := eventJournalModel.Facts{"role": role}
 	if err = u.journal(txCtx, repo, eventID, s.UserID, eventJournalModel.ActionStaffRemoved, subject, before, nil); err != nil {
 		return err
 	}
-	if err = u.accessLog(txCtx, repo, s.UserID, eventID, "revoke", "user", subject, string(role), ""); err != nil {
+	if err = u.accessLog(txCtx, repo, s.UserID, eventID, "revoke", "user", subject, role, ""); err != nil {
 		return err
 	}
 	return u.save(unit, "Failed to save the removal")
@@ -1164,7 +1164,7 @@ func (u *Staff) claimOne(ctx context.Context, userID uuid.UUID, inv postgres.Lis
 		return nil
 	}
 	inv.ExpiresAt, inv.RoleKey, inv.InvitedBy = current.ExpiresAt, current.RoleKey, current.InvitedBy
-	role := authz.RoleName(inv.RoleKey)
+	role := inv.RoleKey
 	e, err := repo.GetStaffEvent(txCtx, inv.EventID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -1180,7 +1180,7 @@ func (u *Staff) claimOne(ctx context.Context, userID uuid.UUID, inv postgres.Lis
 	switch {
 	case participant:
 		err = u.refuse(txCtx, repo, inv, "participant")
-	case role == authz.EventOwner:
+	case role == rights.RoleEventOwner:
 		after, err = u.claimHead(txCtx, repo, e, inv, userID)
 	default:
 		// The invitation does not outlive the rights of its author: they must still be able to give the role.
@@ -1234,7 +1234,7 @@ func (u *Staff) authorStillMayGive(ctx context.Context, repo Repository, inv pos
 	if !inv.InvitedBy.Valid {
 		return false, nil
 	}
-	role := authz.RoleName(inv.RoleKey)
+	role := inv.RoleKey
 	if !slices.Contains(offered(), role) {
 		return false, nil
 	}
@@ -1312,5 +1312,5 @@ func (u *Staff) claim(ctx context.Context, repo Repository, e postgres.GetStaffE
 	if err := u.accessLog(ctx, repo, actor, inv.EventID, "grant", "user", userID, inv.RoleKey, "invitation"); err != nil {
 		return err
 	}
-	return u.notify(ctx, repo, e, userID, authz.RoleName(inv.RoleKey))
+	return u.notify(ctx, repo, e, userID, inv.RoleKey)
 }
