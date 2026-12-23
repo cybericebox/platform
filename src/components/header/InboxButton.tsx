@@ -242,7 +242,7 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
   const selectTab = useCallback((next: InboxTab) => {
     tabRef.current = next
     setTab(next)
-    setItems([])
+    // the rows on screen stay until the tab's own arrive: the block never flashes empty
     setOlderCursor(null)
     olderCursorRef.current = null
     setLoading(true)
@@ -424,7 +424,7 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
           {error && <p role="alert" className="ib-head-panel__error">{"key" in error ? t(error.key) : errorText(error.cause)}</p>}
           <div ref={scrollAreaRef} id="inbox-tabpanel" role={tabs.length ? "tabpanel" : undefined} aria-labelledby={tabs.length ? `inbox-tab-${tab}` : undefined} className="ib-head-panel__scroll">
             {/* loading, error and empty share one centered box of the same height, so nothing jumps */}
-            {loading || items.length === 0 ? <div className="ib-head-panel__state">{loading ? <Loader label={t("common.loading")} />
+            {items.length === 0 ? <div className="ib-head-panel__state">{loading ? <Loader label={t("common.loading")} />
               : loadFailure ? <LoadFailed message={t("inbox.loadError")} error={loadFailure.cause} onRetry={() => { setLoading(true); void refresh() }} />
                 : <Empty message={t(tab === "requests" ? "inbox.emptyRequests" : "inbox.empty")} />}</div>
               : <ul className="ib-head-list">{items.map((item, index) => {

@@ -112,7 +112,7 @@ function Choice({ icon: Icon, label, current, value, options, onValueChange, ope
     >
       {options.map((option) => (
         <Menu.RadioItem key={option.value} value={option.value} className="ib-head-menu__item ib-head-menu__option">
-          <span aria-hidden="true" className="ib-head-menu__dot"><Menu.ItemIndicator /></span>
+          <span aria-hidden="true" className="ib-head-menu__dot" />
           {option.content}
         </Menu.RadioItem>
       ))}
@@ -168,11 +168,11 @@ export function AccountMenu({ name, detail, phoneNote, picture, initials, links,
     </Menu.Trigger>
     <Menu.Portal>
       <Menu.Content align={align} side={side} sideOffset={4} collisionPadding={16} className="ib-head ib-head-menu">
-        <Menu.Label className="ib-head-menu__identity">
+        {name && <Menu.Label className="ib-head-menu__identity">
           <b data-overflow-tip={name}>{name}</b>
           {detail && <span data-overflow-tip={detail}>{detail}</span>}
           {phoneNote && <span className="ib-head-menu__note">{phoneNote}</span>}
-        </Menu.Label>
+        </Menu.Label>}
         {groups.map((group, index) => <Menu.Group key={index}>
           <Menu.Separator className="ib-head-menu__sep" />
           {group}
