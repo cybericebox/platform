@@ -17,6 +17,7 @@ import { flagCandidateErrorKey, flagTemplateCanProduce, parseFlagCandidate, TEMP
 import { getFlagPolicy, type FlagPolicy } from "@/api/exercises/flagPolicy"
 import { MAX_ANSWER_VALUES, type AnswerType } from "@/api/exercises/model"
 import { answerValueError } from "@/lib/editor/schemas/task"
+import { useOnline } from "@/lib/useOnline"
 import { useDraftKeyState } from "@/lib/draftKey"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { cn } from "@/utils/cn"
@@ -56,7 +57,8 @@ export function AnswerValues({ variantIndex, taskIndex, type, disabled, linked }
   const listError = useFieldError(path)
   // Without the draft key the values are not kept in the browser: until it arrives, or at all on a backend without draft keys.
   const keyState = useDraftKeyState()
-  const keyNote = keyState === "waiting" ? t("ed.b.answer.keptLater") : keyState === "unsupported" ? t("ed.b.answer.notKept") : null
+  const online = useOnline()
+  const keyNote = keyState === "waiting" ? t("ed.b.answer.keptLater") : keyState === "unsupported" && !online ? t("ed.b.answer.notKept") : null
   const [pending, setPending] = useState<{ index: number; lines: PasteLine[] } | null>(null)
   const [pasteMode, setPasteMode] = useState<"fixed" | "template">("fixed")
   const [policy, setPolicy] = useState<FlagPolicy | null>(null)

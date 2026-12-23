@@ -78,6 +78,7 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
       {readOnly ? <GeneralSectionHeading field="description" /> : <FieldLabel text={t("ed.a.general.description.label")} htmlFor="exercise-description" help={helpOf("description")} />}
       {readOnly ? <p className="general-read-value general-read-box" data-read-field>{description || <span className="text-muted-foreground">{t("ed.a.general.description.empty")}</span>}</p> : <>
         <Textarea disabled={disabled} id="exercise-description" rows={4} className="general-editor" aria-invalid={Boolean(errors.Description)} aria-describedby={errors.Description ? "fe-Description-error" : undefined} {...identityForm.register("Description", { onChange: () => { if (errors.Description?.type === "server") identityForm.clearErrors("Description") } })} />
+        <p className="text-xs text-muted-foreground">{t("ed.a.general.description.hint")}</p>
         <FieldError path="Description" message={errors.Description?.message} />
       </>}
     </div>

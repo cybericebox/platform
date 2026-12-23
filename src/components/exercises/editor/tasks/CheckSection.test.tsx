@@ -212,8 +212,11 @@ describe("CheckSection: the draft key", () => {
     resetDraftKeyForTests()
     vi.mocked(fetchDraftKey).mockRejectedValueOnce(new ApiError(404, null))
     await getDraftKey()
+    // Said only without a connection: saving is what keeps them then.
+    const offline = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
     renderInEditor(<CheckSection variantIndex={0} taskIndex={0} />, { variants: [{ tasks: [flagTask("task_1", "First", ["ICE{one-time}"])] }] })
     expect(await screen.findByText("ed.b.answer.notKept")).toBeInTheDocument()
+    offline.mockRestore()
     resetDraftKeyForTests()
   })
 })

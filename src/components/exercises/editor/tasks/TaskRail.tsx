@@ -1,7 +1,7 @@
 "use client"
 
 import { Activity, ArrowDown, ArrowUp, BookOpen, ChevronDown, CircleDot, Ellipsis, FileText, Flag, Link2, ListChecks, Plus, Trash2 } from "lucide-react"
-import type { ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -51,6 +51,8 @@ export function TaskRail({ rows, selected, onSelect, editable, phone, onAdd, onM
   onMove: (from: number, to: number) => void
   onRemove: (index: number) => void
 }) {
+  const dragged = useRef<number | null>(null)
+  const [over, setOver] = useState<number | null>(null)
   if (phone) {
     const current = rows[selected]
     return <DropdownMenu>
@@ -78,7 +80,12 @@ export function TaskRail({ rows, selected, onSelect, editable, phone, onAdd, onM
       {rows.map((task, index) => {
         const Icon = KIND_ICON[railChoiceOf(task)]
         const meta = railMeta(task, rows)
-        return <li key={task.Key || index} className="subtasks-item">
+        // Dragged into place with the pointer; the menu moves it from the keyboard.
+        return <li key={task.Key || index} className="subtasks-item" draggable={editable} data-drop={over === index ? "" : undefined}
+          onDragStart={(event) => { dragged.current = index; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", String(index)) }}
+          onDragOver={(event) => { if (dragged.current !== null) { event.preventDefault(); setOver(index) } }}
+          onDrop={(event) => { event.preventDefault(); if (dragged.current !== null && dragged.current !== index) onMove(dragged.current, index); dragged.current = null; setOver(null) }}
+          onDragEnd={() => { dragged.current = null; setOver(null) }}>
           <HoverTooltip text={taskName(task, index)} truncated className="subtasks-tip">
             <button type="button" className="subtasks-btn" aria-current={index === selected ? "page" : undefined} onClick={() => onSelect(index)} aria-label={`${taskName(task, index)}. ${meta}`}>
               <span className="subtasks-num" aria-hidden="true">{index + 1}</span>

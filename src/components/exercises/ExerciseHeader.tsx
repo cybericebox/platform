@@ -101,7 +101,7 @@ function StatusBadge({ badge }: { badge: HeaderBadge }) {
   )
 }
 
-function SaveIndicator({ status, onRetry }: { status: AutosaveStatus; onRetry: () => void }) {
+function SaveIndicator({ status, onRetry, stored }: { status: AutosaveStatus; onRetry: () => void; stored: boolean }) {
   if (status === "error") {
     return (
       <span role="status" className="inline-flex items-baseline gap-1.5 text-[13px] leading-[18px] text-destructive">
@@ -114,7 +114,8 @@ function SaveIndicator({ status, onRetry }: { status: AutosaveStatus; onRetry: (
       </span>
     )
   }
-  // Nothing waiting counts as saved: the indicator is always there beside the status.
+  // Nothing waiting counts as saved: the indicator is always there beside the status. A module that was never saved says nothing.
+  if (status === "idle" && !stored) return null
   const saved = status === "saved" || status === "idle"
   return (
     <span role="status" className="inline-flex items-baseline gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
@@ -208,7 +209,7 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
       <div className="general-context">
         {badge && <StatusBadge badge={badge} />}
         {props.meta}
-        {(mode === "edit" || mode === "new") && <SaveIndicator status={saveStatus} onRetry={props.onRetrySave} />}
+        {(mode === "edit" || mode === "new") && <SaveIndicator stored={props.mode !== "new"} status={saveStatus} onRetry={props.onRetrySave} />}
       </div>
     </div>
     <div className="general-utilities">

@@ -13,6 +13,8 @@ type FileInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" |
   chooseLabel?: string
   /** Only the button: the chosen name is shown elsewhere (a file bar). */
   buttonOnly?: boolean
+  /** Said in place of «no file»: what may be chosen (formats, the size limit). */
+  hint?: string
 }
 
 /**
@@ -20,7 +22,7 @@ type FileInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" |
  * browser's English text). The real input stays in the DOM, visually hidden: the field label, keyboard
  * (Space / Enter) and focus ring work through it. A file can also be dropped on the control.
  */
-export function FileInput({ file, onFile, className, disabled, chooseLabel, buttonOnly = false, ...props }: FileInputProps) {
+export function FileInput({ file, onFile, className, disabled, chooseLabel, buttonOnly = false, hint, ...props }: FileInputProps) {
   const [dragging, setDragging] = React.useState(false)
   return (
     <div
@@ -47,7 +49,7 @@ export function FileInput({ file, onFile, className, disabled, chooseLabel, butt
         {chooseLabel ?? t("admin.exImport.chooseFile")}
       </label>
       {!buttonOnly && <span className={cn("min-w-0 flex-1 truncate text-sm", file ? "text-foreground" : "text-muted-foreground")} title={file?.name}>
-        {file ? file.name : t("admin.exImport.noFile")}
+        {file ? file.name : hint ?? t("admin.exImport.noFile")}
       </span>}
     </div>
   )

@@ -124,7 +124,6 @@ export function NarrativeFields({ draftForm, disabled, readOnly, name }: { draft
       {readOnly
         ? <div className="general-read-box [overflow-wrap:anywhere]" data-read-field>{story && richTextHasContent(story) ? <TaskRichTextView value={story} variables={Object.fromEntries((config.variables ?? []).map((variable) => [variable.name, variable.example ?? variable.name]))} /> : <span className="text-sm text-muted-foreground">{t("ed.a.general.story.empty")}</span>}</div>
         : <>
-          <p className="text-xs text-muted-foreground">{t("ed.a.general.story.hint")}</p>
           <div {...fieldProps("Narrative.Story", storyError)} tabIndex={-1}>
             <Controller control={draftForm.control} name="Narrative.Story" render={({ field }) => (
               <RichTextEditor {...config} fieldName={field.name} ariaLabel={t("ed.a.general.story.label")} invalid={Boolean(storyError) || Boolean(placeholderError)} value={field.value ?? null} disabled={disabled}
