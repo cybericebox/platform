@@ -300,7 +300,12 @@ func (u *EventUseCase) rejectApprovedParticipant(ctx context.Context, eventID, u
 	if u.participants == nil {
 		return nil
 	}
-	p, err := u.participants.Get(ctx, eventID, userID)
+	// The claim of an invitation asks this from inside its transaction: then it reads through it.
+	participants := u.participants
+	if q, ok := postgres.QueriesOfTransaction(ctx); ok {
+		participants = participantRepo.New(q)
+	}
+	p, err := participants.Get(ctx, eventID, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return nil

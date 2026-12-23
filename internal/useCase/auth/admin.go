@@ -281,7 +281,7 @@ func (u *AuthUseCase) UpdateUserRole(ctx context.Context, userID uuid.UUID, role
 			}
 			// Guard: demoting the last super_admin is forbidden.
 			if role != rbac.RoleSuperAdmin {
-				if err := u.guardLastSuperAdmin(ctx, target); err != nil {
+				if err := u.guardLastSuperAdmin(ctx, users, target); err != nil {
 					return err
 				}
 			}
@@ -318,7 +318,7 @@ func (u *AuthUseCase) UpdateUserStatus(ctx context.Context, userID uuid.UUID, st
 			}
 			if status == userModel.UserStatusBlocked {
 				// Blocking the last active super_admin locks the platform just like deleting them.
-				if err := u.guardLastSuperAdmin(ctx, target); err != nil {
+				if err := u.guardLastSuperAdmin(ctx, users, target); err != nil {
 					return err
 				}
 				return target.Block(time.Now())
@@ -367,19 +367,19 @@ func (u *AuthUseCase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 // edit. A target that is already blocked is not counted on, so removing it
 // changes nothing. Callers hold u.superAdminMu: the count and the write that
 // follows are one decision, and two concurrent demotions must not both pass.
-func (u *AuthUseCase) guardLastSuperAdmin(ctx context.Context, target *userModel.User) error {
+func (u *AuthUseCase) guardLastSuperAdmin(ctx context.Context, users *userRepo.Repository, target *userModel.User) error {
 	if target.IsBlocked() {
 		return nil
 	}
 	// The person's own grant; a holder through a group is kept by the rule of full access (KeepFullAccess).
-	held, err := u.users.DirectRoles(ctx, target.ID)
+	held, err := users.DirectRoles(ctx, target.ID)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the roles of the user").Err()
 	}
 	if !slices.Contains(held, string(rbac.RoleSuperAdmin)) {
 		return nil
 	}
-	count, err := u.users.Count(ctx, "", []string{string(rbac.RoleSuperAdmin)}, string(userModel.UserStatusActive))
+	count, err := users.Count(ctx, "", []string{string(rbac.RoleSuperAdmin)}, string(userModel.UserStatusActive))
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to count super admins").Err()
 	}

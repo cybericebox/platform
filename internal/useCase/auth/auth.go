@@ -426,7 +426,7 @@ func (u *AuthUseCase) deleteUserCascade(ctx context.Context, userID uuid.UUID, a
 					return err
 				}
 			}
-			if err := u.guardLastSuperAdmin(ctx, user); err != nil {
+			if err := u.guardLastSuperAdmin(ctx, users, user); err != nil {
 				return err
 			}
 			return user.SoftDelete(time.Now())

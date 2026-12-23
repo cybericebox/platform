@@ -36,6 +36,23 @@ func newUoW(ctx context.Context, tx txHandle) *uow {
 	return &uow{ctx: ctx, tx: tx}
 }
 
+// openKey carries the unit of work of a context, to tell a transaction that is still open from one that is over.
+type openKey struct{}
+
+// QueriesOfTransaction returns the queries of the unit of work ctx belongs to, while it is open. A reader that is built
+// once on the pool and called from inside a transaction (the check of rights, the second factor of a person) reads
+// through it: asking the pool for a second connection while holding one can stop a full pool for good.
+func QueriesOfTransaction(ctx context.Context) (*Queries, bool) {
+	tx, ok := TransactionFromContext(ctx)
+	if !ok {
+		return nil, false
+	}
+	if unit, known := ctx.Value(openKey{}).(*uow); known && unit.done {
+		return nil, false
+	}
+	return New(tx), true
+}
+
 func (u *uow) Save() error {
 	if u.done {
 		return nil
@@ -107,6 +124,7 @@ func (w *UnitOfWorker[R]) UnitOfWork(ctx context.Context) (context.Context, R, U
 			WithMessage("Failed to begin unit of work").
 			Err()
 	}
-	txCtx := ContextWithTransaction(ctx, tx)
-	return txCtx, w.bind(w.db.q.WithTx(tx)), newUoW(txCtx, tx), nil
+	unit := newUoW(ContextWithTransaction(ctx, tx), tx)
+	txCtx := context.WithValue(unit.ctx, openKey{}, unit)
+	return txCtx, w.bind(w.db.q.WithTx(tx)), unit, nil
 }

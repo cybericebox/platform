@@ -138,7 +138,12 @@ func (u *AuthUseCase) inFactorChange(ctx context.Context, userID uuid.UUID, chan
 // HasSecondFactor reports a confirmed authenticator app or a passkey that counts (user verification, not compromised).
 // Google sign-in, email codes and SMS never count. The access evaluator asks it for keys with the second_factor flag.
 func (u *AuthUseCase) HasSecondFactor(ctx context.Context, userID uuid.UUID) (bool, error) {
-	n, err := countFactors(ctx, u.factors, userID)
+	// The check of rights asks this from inside transactions too: then it reads through theirs.
+	factors := u.factors
+	if q, ok := postgres.QueriesOfTransaction(ctx); ok {
+		factors = secondFactorRepo.New(q)
+	}
+	n, err := countFactors(ctx, factors, userID)
 	return n > 0, err
 }
 

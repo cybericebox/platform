@@ -7,6 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
 	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
@@ -55,7 +57,7 @@ func (u *ResourceCalendarUseCase) requireWindowBounds(e eventModel.Event, w calM
 
 // requireReservationBounds is the same check for the window of a reservation of an event, found by id.
 func (u *ResourceCalendarUseCase) requireReservationBounds(ctx context.Context, eventID uuid.UUID, w calModel.Window) error {
-	e, err := u.events.GetByID(ctx, eventID)
+	e, err := u.eventsOf(ctx).GetByID(ctx, eventID)
 	if err != nil {
 		if notFound(err) {
 			return nil
@@ -110,7 +112,7 @@ func (u *ResourceCalendarUseCase) fitWindow(ctx context.Context, eventID uuid.UU
 		}
 		return time.Time{}, time.Time{}, false, false, platformErr(err, "Failed to read the event reservation")
 	}
-	e, err := u.events.GetByID(ctx, eventID)
+	e, err := u.eventsOf(ctx).GetByID(ctx, eventID)
 	if err != nil {
 		if notFound(err) {
 			return time.Time{}, time.Time{}, false, false, eventModel.ErrEventNotFound.Err()
@@ -180,4 +182,12 @@ func (u *ResourceCalendarUseCase) RunWithReservation(ctx context.Context, eventI
 		}
 		return true, err
 	}
+}
+
+// eventsOf reads the events through the unit of work of ctx when there is one.
+func (u *ResourceCalendarUseCase) eventsOf(ctx context.Context) EventSource {
+	if q, ok := postgres.QueriesOfTransaction(ctx); ok {
+		return eventRepo.New(q)
+	}
+	return u.events
 }

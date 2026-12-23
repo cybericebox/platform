@@ -21,10 +21,18 @@ type Queries interface {
 	ListFileExerciseIDs(ctx context.Context, arg postgres.ListFileExerciseIDsParams) ([]uuid.UUID, error)
 }
 
-// Repository implements rights.Store on the database, without a cache.
-type Repository struct{ q Queries }
+// Repository implements rights.Store on the database, without a cache. Inside a unit of work it reads through its
+// transaction, whatever it was built on.
+type Repository struct{ pool Queries }
 
-func New(q Queries) *Repository { return &Repository{q: q} }
+func New(q Queries) *Repository { return &Repository{pool: q} }
+
+func (r *Repository) queries(ctx context.Context) Queries {
+	if q, ok := postgres.QueriesOfTransaction(ctx); ok {
+		return q
+	}
+	return r.pool
+}
 
 var (
 	_ rights.Store   = (*Repository)(nil)
@@ -41,7 +49,7 @@ func asRights(names []string) []rights.Right {
 
 // Grants implements rights.Store.
 func (r *Repository) Grants(ctx context.Context, userID uuid.UUID) (rights.Grants, error) {
-	rows, err := r.q.ListUserRoleGrants(ctx, userID)
+	rows, err := r.queries(ctx).ListUserRoleGrants(ctx, userID)
 	if err != nil {
 		return rights.Grants{}, err
 	}
@@ -50,7 +58,7 @@ func (r *Repository) Grants(ctx context.Context, userID uuid.UUID) (rights.Grant
 
 // RecordGrants implements rights.Records.
 func (r *Repository) RecordGrants(ctx context.Context, userID uuid.UUID) (rights.Grants, error) {
-	records, err := r.q.ListUserRoleGrantRecords(ctx, userID)
+	records, err := r.queries(ctx).ListUserRoleGrantRecords(ctx, userID)
 	if err != nil {
 		return rights.Grants{}, err
 	}
@@ -107,7 +115,7 @@ func grantsOf(rows []postgres.ListUserRoleGrantsRow) rights.Grants {
 
 // Roles returns the roles that are not composed for one event, as the database has them now.
 func (r *Repository) Roles(ctx context.Context) ([]rights.Role, error) {
-	rows, err := r.q.ListReadyRoleRights(ctx)
+	rows, err := r.queries(ctx).ListReadyRoleRights(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +129,7 @@ func (r *Repository) Roles(ctx context.Context) ([]rights.Role, error) {
 
 // ModuleOwner returns the event that owns the module; uuid.Nil for a catalog module and for one that is not there.
 func (r *Repository) ModuleOwner(ctx context.Context, moduleID uuid.UUID) (uuid.UUID, error) {
-	owner, err := r.q.RightsModuleOwner(ctx, moduleID)
+	owner, err := r.queries(ctx).RightsModuleOwner(ctx, moduleID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return uuid.Nil, nil
@@ -133,5 +141,5 @@ func (r *Repository) ModuleOwner(ctx context.Context, moduleID uuid.UUID) (uuid.
 
 // FileModules returns the modules whose versions hold the file.
 func (r *Repository) FileModules(ctx context.Context, fileID uuid.UUID) ([]uuid.UUID, error) {
-	return r.q.ListFileExerciseIDs(ctx, postgres.ListFileExerciseIDsParams{FileID: fileID, RefType: mediaModel.RefTypeExerciseVersion})
+	return r.queries(ctx).ListFileExerciseIDs(ctx, postgres.ListFileExerciseIDsParams{FileID: fileID, RefType: mediaModel.RefTypeExerciseVersion})
 }
