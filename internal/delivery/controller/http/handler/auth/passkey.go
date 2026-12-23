@@ -157,7 +157,7 @@ func (h *Handler) listPasskeys(ctx *gin.Context) {
 // @Tags     auth
 // @Accept   json
 // @Produce  json
-// @Param    body  body      reauthRequest  false  "current password (accounts without a password need a recent sign-in instead)"
+// @Param    body  body      reauthRequest  false  "optional: the password of an account without a second factor"
 // @Success  200  {object}  response.Response{data=passkeyCeremonyResponse}
 // @Failure  400  {object}  response.Response
 // @Failure  403  {object}  response.Response
@@ -218,7 +218,7 @@ func (h *Handler) passkeyRegistrationFinish(ctx *gin.Context) {
 // @Accept   json
 // @Produce  json
 // @Param    id    path  string         true   "passkey ID"
-// @Param    body  body  reauthRequest  false  "current password (accounts without a password need a recent sign-in instead)"
+// @Param    body  body  reauthRequest  false  "optional: the password of an account without a second factor"
 // @Success  200  {object}  response.Response
 // @Failure  400  {object}  response.Response
 // @Failure  403  {object}  response.Response

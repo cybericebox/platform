@@ -192,55 +192,6 @@ func (u *AuthUseCase) StepUpState(ctx context.Context, sessionID uuid.UUID) (sec
 	return u.stepUpOf(ctx, sessionID)
 }
 
-// requireFactorChangeStepUp is the confirmation a change of the factors of an account that has one needs: a step-up on
-// this session in the last StepUpWindow, made with an existing factor (or a recovery code standing in for a lost one).
-func (u *AuthUseCase) requireFactorChangeStepUp(ctx context.Context, userID uuid.UUID) error {
-	sessionID, err := currentSession(ctx)
-	if err != nil {
-		return err
-	}
-	s, err := u.stepUpOf(ctx, sessionID)
-	if err != nil {
-		return err
-	}
-	if !s.Fresh(time.Now(), secondFactorModel.StepUpWindow) {
-		return secondFactorModel.ErrStepUpRequired.Err()
-	}
-	has, err := u.HasSecondFactor(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if has && !s.Method.ConfirmsFactorChange() {
-		return secondFactorModel.ErrStepUpRequired.WithError(errors.New("the step-up was not made with a second factor")).Err()
-	}
-	return nil
-}
-
-// confirmNewFactor is the confirmation that adds a factor. An account that has one confirms with it
-// (requireFactorChangeStepUp); only the first factor may be confirmed with a fresh step-up of any kind, the password,
-// or for an account without a password a sign-in of the last RecentSignInWindow.
-func (u *AuthUseCase) confirmNewFactor(ctx context.Context, userID uuid.UUID, currentPassword string) error {
-	has, err := u.HasSecondFactor(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if has {
-		return u.requireFactorChangeStepUp(ctx, userID)
-	}
-	sessionID, err := currentSession(ctx)
-	if err != nil {
-		return err
-	}
-	s, err := u.stepUpOf(ctx, sessionID)
-	if err != nil {
-		return err
-	}
-	if s.Fresh(time.Now(), secondFactorModel.StepUpWindow) {
-		return nil
-	}
-	return u.reauthenticateWithin(ctx, userID, currentPassword, secondFactorModel.RecentSignInWindow)
-}
-
 // BeginTOTPEnrolment starts adding an authenticator app: a new secret is sealed and stored unconfirmed, and its URI is
 // returned for the QR code. A setup started earlier and never confirmed is replaced; a confirmed app is refused.
 func (u *AuthUseCase) BeginTOTPEnrolment(ctx context.Context, userID uuid.UUID, currentPassword string) (TOTPEnrolment, error) {
@@ -254,7 +205,7 @@ func (u *AuthUseCase) BeginTOTPEnrolment(ctx context.Context, userID uuid.UUID, 
 	if found && t.ConfirmedAt != nil {
 		return TOTPEnrolment{}, secondFactorModel.ErrTOTPAlreadyEnabled.Err()
 	}
-	if err = u.confirmNewFactor(ctx, userID, currentPassword); err != nil {
+	if err = u.confirmIdentity(ctx, userID, currentPassword, confirmFactors); err != nil {
 		return TOTPEnrolment{}, err
 	}
 	user, err := u.users.GetByID(ctx, userID)
@@ -329,7 +280,7 @@ func (u *AuthUseCase) FinishTOTPEnrolment(ctx context.Context, userID uuid.UUID,
 		return nil, nil, err
 	}
 	if has {
-		if err = u.requireFactorChangeStepUp(ctx, userID); err != nil {
+		if err = u.confirmIdentity(ctx, userID, "", confirmFactors); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -410,7 +361,7 @@ func (u *AuthUseCase) RemoveTOTP(ctx context.Context, userID uuid.UUID) error {
 	if !found || t.ConfirmedAt == nil {
 		return secondFactorModel.ErrTOTPNotEnabled.Err()
 	}
-	if err = u.requireFactorChangeStepUp(ctx, userID); err != nil {
+	if err = u.confirmIdentity(ctx, userID, "", confirmFactors); err != nil {
 		return err
 	}
 	err = u.inFactorChange(ctx, userID, func(ctx context.Context, tx factorTx) error {

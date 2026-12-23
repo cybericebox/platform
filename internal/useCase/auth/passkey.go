@@ -194,9 +194,7 @@ func (u *AuthUseCase) BeginPasskeyRegistration(
 	if !ok || claims.SessionID == uuid.Nil {
 		return PasskeyCeremony{}, authModel.ErrAuthReauthRequired.Err()
 	}
-	// An account that has a second factor adds another one only with a step-up made with it; the first factor is
-	// confirmed with the password (a recent sign-in without one).
-	if err := u.confirmNewFactor(ctx, userID, currentPassword); err != nil {
+	if err := u.confirmIdentity(ctx, userID, currentPassword, confirmFactors); err != nil {
 		return PasskeyCeremony{}, err
 	}
 	user, err := u.users.GetByID(ctx, userID)
@@ -281,6 +279,18 @@ func (u *AuthUseCase) FinishPasskeyRegistration(
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx)
 	if !ok || claims.SessionID == uuid.Nil {
 		return passkeyModel.Passkey{}, nil, nil, authModel.ErrAuthReauthRequired.Err()
+	}
+
+	// Another factor is confirmed again here, before the ceremony is used up: the client confirms and sends the same
+	// answer once more.
+	has, err := u.HasSecondFactor(ctx, userID)
+	if err != nil {
+		return passkeyModel.Passkey{}, nil, nil, err
+	}
+	if has {
+		if err = u.confirmIdentity(ctx, userID, "", confirmFactors); err != nil {
+			return passkeyModel.Passkey{}, nil, nil, err
+		}
 	}
 
 	var ceremony passkeyRegistrationCeremony
@@ -607,24 +617,13 @@ func (u *AuthUseCase) ListPasskeys(
 }
 
 // RemovePasskey deletes the account's passkey, refusing when it is the last way to sign in (lockout guard) or the last
-// second factor of a holder of a second-factor key. An account with a second factor confirms with a step-up made with
-// a factor (or a recovery code); one without (only compromised keys) with the password, or a sign-in from the last
-// minutes for an account without one. With the last factor the recovery codes go.
+// second factor of a holder of a second-factor key, after confirmIdentity. With the last factor the recovery codes go.
 func (u *AuthUseCase) RemovePasskey(
 	ctx context.Context,
 	userID, passkeyID uuid.UUID,
 	currentPassword string,
 ) error {
-	has, err := u.HasSecondFactor(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if has {
-		err = u.requireFactorChangeStepUp(ctx, userID)
-	} else {
-		err = u.reauthenticate(ctx, userID, currentPassword)
-	}
-	if err != nil {
+	if err := u.confirmIdentity(ctx, userID, currentPassword, confirmFactors); err != nil {
 		return err
 	}
 	owned, err := u.passkeys.ListByUser(ctx, userID)

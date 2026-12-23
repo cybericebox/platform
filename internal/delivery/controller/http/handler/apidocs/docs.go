@@ -2577,6 +2577,7 @@ const docTemplate = `{
                 }
             },
             "delete": {
+                "description": "Needs a confirmation of the session (POST /auth/step-up, 5 minutes), made with a passkey or the authenticator app when the account has one; else 401 STEP_UP_REQUIRED (53801). An account without a second factor may send its password instead.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2589,7 +2590,7 @@ const docTemplate = `{
                 "summary": "Delete (soft-delete) the authenticated user's account",
                 "parameters": [
                     {
-                        "description": "current password (accounts without a password need a recent sign-in instead)",
+                        "description": "optional: the password of an account without a second factor",
                         "name": "body",
                         "in": "body",
                         "schema": {
@@ -2669,6 +2670,7 @@ const docTemplate = `{
         },
         "/auth/account/email": {
             "post": {
+                "description": "Needs a confirmation of the session (POST /auth/step-up, 5 minutes), made with a passkey or the authenticator app when the account has one; else 401 STEP_UP_REQUIRED (53801). An account without a second factor may send its password instead.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2747,7 +2749,7 @@ const docTemplate = `{
         },
         "/auth/account/export": {
             "get": {
-                "description": "Needs a sign-in from the last minutes or a confirmation of this session (POST /auth/step-up) in the last 5 minutes (403 ErrAuthReauthRequired otherwise) and is limited to 5 downloads per 10 minutes (429 with RetryAfterSeconds). The answer is the file itself, not the usual envelope.",
+                "description": "Needs a confirmation of this session (POST /auth/step-up) in the last 5 minutes, made with a passkey or the authenticator app when the account has one (401 STEP_UP_REQUIRED, 53801, otherwise). It is a plain link, so a client asks GET /auth/second-factor (StepUpMethod, StepUpExpiresAt) before it navigates. It is limited to 5 downloads per 10 minutes (429 with RetryAfterSeconds). The answer is the file itself, not the usual envelope.",
                 "produces": [
                     "application/json"
                 ],
@@ -2762,8 +2764,8 @@ const docTemplate = `{
                             "$ref": "#/definitions/userModel.DataExport"
                         }
                     },
-                    "403": {
-                        "description": "Forbidden",
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -3081,7 +3083,7 @@ const docTemplate = `{
                 "summary": "Begin linking Google to the authenticated account (the owner is confirmed first)",
                 "parameters": [
                     {
-                        "description": "current password (accounts without a password need a recent sign-in instead)",
+                        "description": "optional: the password of an account without a second factor",
                         "name": "body",
                         "in": "body",
                         "schema": {
@@ -3135,10 +3137,9 @@ const docTemplate = `{
                 "summary": "Unlink Google from the authenticated user's account",
                 "parameters": [
                     {
-                        "description": "current password",
+                        "description": "optional: the password of an account without a second factor",
                         "name": "body",
                         "in": "body",
-                        "required": true,
                         "schema": {
                             "$ref": "#/definitions/auth.reauthRequest"
                         }
@@ -3514,7 +3515,7 @@ const docTemplate = `{
                 "summary": "Begin adding a passkey (the owner is confirmed first)",
                 "parameters": [
                     {
-                        "description": "current password (accounts without a password need a recent sign-in instead)",
+                        "description": "optional: the password of an account without a second factor",
                         "name": "body",
                         "in": "body",
                         "schema": {
@@ -3727,7 +3728,7 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "current password (accounts without a password need a recent sign-in instead)",
+                        "description": "optional: the password of an account without a second factor",
                         "name": "body",
                         "in": "body",
                         "schema": {
@@ -3765,6 +3766,7 @@ const docTemplate = `{
         },
         "/auth/password/change": {
             "post": {
+                "description": "Needs a confirmation of the session (POST /auth/step-up, 5 minutes), made with a passkey or the authenticator app when the account has one; else 401 STEP_UP_REQUIRED (53801). An account without a second factor may send its password instead.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3777,7 +3779,7 @@ const docTemplate = `{
                 "summary": "Change the authenticated user's password",
                 "parameters": [
                     {
-                        "description": "old + new password",
+                        "description": "the new password; OldPassword is optional (an account without a second factor)",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -4750,7 +4752,7 @@ const docTemplate = `{
         },
         "/auth/totp/begin": {
             "post": {
-                "description": "An account with a second factor confirms with a step-up made with it in the last 5 minutes. For the first factor: a fresh step-up, or the current password (a sign-in of the last 5 minutes for an account without one).",
+                "description": "Needs a step-up in the last 5 minutes, made with the factor (or a recovery code) when the account has one; else 401 STEP_UP_REQUIRED (53801). For the first factor the password confirms too.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4763,7 +4765,7 @@ const docTemplate = `{
                 "summary": "Start adding an authenticator app: a new secret and its otpauth:// URI for the QR code (N25)",
                 "parameters": [
                     {
-                        "description": "current password",
+                        "description": "optional: the password of an account without a second factor",
                         "name": "body",
                         "in": "body",
                         "schema": {

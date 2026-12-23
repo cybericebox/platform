@@ -102,7 +102,8 @@ func (h *Handler) resetPassword(ctx *gin.Context) {
 // @Tags     auth
 // @Accept   json
 // @Produce  json
-// @Param    body  body      changePasswordRequest  true  "old + new password"
+// @Param    body  body      changePasswordRequest  true  "the new password; OldPassword is optional (an account without a second factor)"
+// @Description  Needs a confirmation of the session (POST /auth/step-up, 5 minutes), made with a passkey or the authenticator app when the account has one; else 401 STEP_UP_REQUIRED (53801). An account without a second factor may send its password instead.
 // @Success  200
 // @Failure  400  {object}  response.Response
 // @Failure  401  {object}  response.Response

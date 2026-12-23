@@ -79,10 +79,9 @@ func (u *AuthUseCase) DeleteInactiveAccount(ctx context.Context, userID uuid.UUI
 // and provider links so the freed email + identities can be reused.
 //
 // It is the end of the account, so the person proves they are the owner now, not only that
-// somebody holds a session: the account password, or for an account without one (Google only)
-// a sign-in from the last minutes.
+// somebody holds a session (confirmIdentity).
 func (u *AuthUseCase) DeleteAccount(ctx context.Context, userID uuid.UUID, currentPassword string) error {
-	if err := u.reauthenticate(ctx, userID, currentPassword); err != nil {
+	if err := u.confirmIdentity(ctx, userID, currentPassword, confirmAccount); err != nil {
 		return err
 	}
 	if err := u.requireNoHeadedEvents(ctx, userID, eventStaffModel.ErrHeadOfActiveEvents); err != nil {
@@ -91,17 +90,8 @@ func (u *AuthUseCase) DeleteAccount(ctx context.Context, userID uuid.UUID, curre
 	return u.deleteUserCascade(ctx, userID, nil)
 }
 
-// recentSignInWindow is how recent the sign-in must be for an account without a password to
-// confirm a sensitive action.
-const recentSignInWindow = 15 * time.Minute
-
-// reauthenticate re-confirms the owner before an action that cannot be undone or that gives the
-// account away. A stolen session alone must not be enough.
-func (u *AuthUseCase) reauthenticate(ctx context.Context, userID uuid.UUID, currentPassword string) error {
-	return u.reauthenticateWithin(ctx, userID, currentPassword, recentSignInWindow)
-}
-
-// reauthenticateWithin is reauthenticate with its own window for the sign-in that stands in for a missing password.
+// reauthenticateWithin checks what the password step-up is made with: the password, or for an account without one a
+// sign-in of the last window.
 func (u *AuthUseCase) reauthenticateWithin(ctx context.Context, userID uuid.UUID, currentPassword string, window time.Duration) error {
 	user, err := u.users.GetByID(ctx, userID)
 	if err != nil {

@@ -12,11 +12,15 @@ import (
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/repository/passkeyRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/tablePrefsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/temporalCodeRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
+	authModel "github.com/cybericebox/backend/internal/model/auth"
 	passkeyModel "github.com/cybericebox/backend/internal/model/passkey"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
@@ -90,12 +94,17 @@ func TestDeletedAccountAddressIsFreeAndTheNewAccountIsClean(t *testing.T) {
 		)
 	}
 
+	session, err := sessionRepo.New(db.Queries).Create(ctx, authModel.NewSession(oldID, authModel.SessionMetadata{}, time.Hour, time.Now()))
+	require.NoError(t, err)
 	owner := rbac.ContextWithCurrentUserSession(ctx, rbac.Claims{
 		UserID:     oldID,
-		SessionID:  uuid.Must(uuid.NewV7()),
+		SessionID:  session.ID,
 		Role:       rbac.RoleUser,
 		SignedInAt: time.Now(),
 	})
+	// The old account has a factor: the confirmation was made with it.
+	_, err = secondFactorRepo.New(db.Queries).SetStepUp(ctx, session.ID, oldID, secondFactorModel.StepUp{At: time.Now(), Method: secondFactorModel.MethodPasskey})
+	require.NoError(t, err)
 	require.NoError(t, uc.DeleteAccount(owner, oldID, ""))
 
 	// Nothing of the old account is left to hang on to.

@@ -311,8 +311,8 @@ func (e *passkeyEnv) authenticator() *softAuthenticator {
 // register runs a whole registration ceremony and returns the stored passkey.
 func (e *passkeyEnv) register(a *softAuthenticator, name string) passkeyModel.Passkey {
 	e.t.Helper()
-	if len(e.keys) > 0 {
-		e.steppedUp(0) // a further passkey is added with a step-up made with the first
+	if len(e.keys) > 0 || !e.user.HashedPassword.Valid {
+		e.steppedUp(0) // a further passkey, and any change of an account without a password, needs a step-up
 	}
 	ceremony, err := e.uc.BeginPasskeyRegistration(e.signedIn(0), e.user.ID, passkeyPass)
 	if err != nil {
@@ -547,6 +547,7 @@ func TestPasskey_RegisterReplayedChallenge(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
+	e.steppedUp(0) // the account has a factor now
 	_, _, _, err := e.uc.FinishPasskeyRegistration(
 		e.signedIn(0),
 		e.user.ID,
@@ -603,12 +604,13 @@ func TestPasskey_RegisterNeedsReauthentication(t *testing.T) {
 	_, err := e.uc.BeginPasskeyRegistration(e.signedIn(0), e.user.ID, "wrong")
 	wantErr(t, err, authModel.ErrAuthInvalidOldPassword)
 
-	// An account without a password confirms with a recent sign-in.
+	// An account without a password confirms with a step-up; the sign-in alone is not enough.
 	e = newPasskeyEnv(t, false)
-	_, err = e.uc.BeginPasskeyRegistration(e.signedIn(time.Hour), e.user.ID, "")
-	wantErr(t, err, authModel.ErrAuthReauthRequired)
-	if _, err = e.uc.BeginPasskeyRegistration(e.signedIn(time.Minute), e.user.ID, ""); err != nil {
-		t.Fatalf("recent sign-in: %v", err)
+	_, err = e.uc.BeginPasskeyRegistration(e.signedIn(time.Minute), e.user.ID, "")
+	wantErr(t, err, secondFactorModel.ErrStepUpRequired)
+	e.steppedUp(time.Minute)
+	if _, err = e.uc.BeginPasskeyRegistration(e.signedIn(time.Hour), e.user.ID, ""); err != nil {
+		t.Fatalf("step-up: %v", err)
 	}
 	// And no session at all is refused.
 	_, err = e.uc.BeginPasskeyRegistration(context.Background(), e.user.ID, passkeyPass)
