@@ -32,6 +32,11 @@ export function t(key: MessageKey | string, vars?: Record<string, string | numbe
   return keepBrand(msg.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m)))
 }
 
+/** A counted noun: the message of the plural form of `n` (`key.one`, `key.few`, `key.many`, `key.other`) with {n}. */
+export function plural(key: string, n: number): string {
+  return t(`${key}.${new Intl.PluralRules(locale).select(n)}`, { n })
+}
+
 /**
  * Like t(), but placeholders may be elements (a link): returns the text split
  * around them (keyed fragments), ready to render as children.

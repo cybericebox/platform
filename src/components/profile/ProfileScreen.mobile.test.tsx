@@ -42,22 +42,22 @@ describe("ProfileScreen on a phone", () => {
 
   const render = async () => { await act(async () => { root.render(<ProfileScreen />) }) }
   const button = (text: string) => Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes(text))
-  const memberSince = () => host.textContent?.includes("На платформі з")
+  const identity = () => host.querySelector("[data-identity]")
 
-  it("shows the identity card on the list of sections only", async () => {
+  it("shows who is signed in on the list of sections only", async () => {
     await render()
-    expect(memberSince()).toBe(true)
-    nav.params = new URLSearchParams("tab=sessions")
+    expect(identity()).not.toBeNull()
+    nav.params = new URLSearchParams("tab=privacy")
     await render()
     expect(button("Назад до розділів")).toBeDefined()
-    expect(memberSince()).toBe(false)
+    expect(identity()).toBeNull()
   })
 
   it("goes back in the history when the section was opened from the list", async () => {
     await render()
-    await act(async () => { button("Сеанси")!.click() })
-    expect(nav.push).toHaveBeenCalledWith("/profile?tab=sessions", { scroll: false })
-    nav.params = new URLSearchParams("tab=sessions")
+    await act(async () => { button("Дані та приватність")!.click() })
+    expect(nav.push).toHaveBeenCalledWith("/profile?tab=privacy", { scroll: false })
+    nav.params = new URLSearchParams("tab=privacy")
     await render()
     await act(async () => { button("Назад до розділів")!.click() })
     expect(nav.back).toHaveBeenCalledTimes(1)
@@ -65,11 +65,57 @@ describe("ProfileScreen on a phone", () => {
   })
 
   it("replaces the entry when the section came from a link", async () => {
-    nav.params = new URLSearchParams("tab=sessions")
+    nav.params = new URLSearchParams("tab=privacy")
     await render()
     await act(async () => { button("Назад до розділів")!.click() })
     expect(nav.back).not.toHaveBeenCalled()
     expect(nav.push).not.toHaveBeenCalled()
     expect(nav.replace).toHaveBeenCalledWith("/profile", { scroll: false })
+  })
+
+  it("goes back one level from a page of sign-in and security", async () => {
+    nav.params = new URLSearchParams("tab=security&section=password")
+    await render()
+    expect(button("Назад до розділів")).toBeUndefined()
+    await act(async () => { host.querySelector<HTMLButtonElement>('#security-password button[aria-label="Назад"]')!.click() })
+    expect(nav.replace).toHaveBeenCalledWith("/profile?tab=security", { scroll: false })
+  })
+
+  it("pushes a page opened from the list and goes back in the history", async () => {
+    nav.params = new URLSearchParams("tab=security")
+    await render()
+    await act(async () => { host.querySelector<HTMLAnchorElement>("#security-row-password")!.click() })
+    expect(nav.push).toHaveBeenCalledWith("/profile?tab=security&section=password", { scroll: false })
+    nav.params = new URLSearchParams("tab=security&section=password")
+    await render()
+    await act(async () => { host.querySelector<HTMLButtonElement>('#security-password button[aria-label="Назад"]')!.click() })
+    expect(nav.back).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ["tab=sessions", "sessions"],
+    ["tab=connections", "google"],
+    ["tab=connections&error=email_mismatch", "google"],
+    ["error=link_failed", "google"],
+    ["tab=security&section=two-step", "two-step"],
+    ["tab=security&section=nonsense", null],
+    ["tab=account", null],
+  ])("?%s opens the right page", async (query, section) => {
+    nav.params = new URLSearchParams(query)
+    await render()
+    expect(Array.from(host.querySelectorAll('section[id^="security-"]:not([hidden])'), (el) => el.id)).toEqual(section ? [`security-${section}`] : [])
+  })
+
+  it("has no footer: the account menu holds the theme, the cookie settings and the feedback link", async () => {
+    nav.params = new URLSearchParams("tab=privacy")
+    await render()
+    expect(host.querySelector("footer")).toBeNull()
+    const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="Меню облікового запису"]')!
+    await act(async () => { trigger.focus(); trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })) })
+    const items = Array.from(document.body.querySelectorAll('[role="menuitem"]'), (el) => el.textContent)
+    for (const name of ["Тема", "Файли cookie", "Надіслати відгук"]) {
+      expect(items.some((item) => item?.includes(name)), name).toBe(true)
+    }
+    expect(document.body.querySelector('[role="menuitem"][aria-label="Налаштування файлів cookie"]')).not.toBeNull()
   })
 })

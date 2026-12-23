@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
-// "Sign-in and security" is one card of rows: collapsed at first, one open at a time, links land on their row.
-import { act } from "react"
+// "Sign-in and security" is short lists of points; a point opens its own page (?section=).
+import { act, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const get = vi.hoisted(() => vi.fn())
-const post = vi.hoisted(() => vi.fn())
-vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), apiGet: get, apiPost: post }))
+vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), apiGet: get }))
 
 import type { Account } from "./types"
 import { LoginSecurityTab } from "./LoginSecurityTab"
+import { SECTIONS, type Section } from "./SecurityPage"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -21,26 +21,45 @@ const factors = {
   TOTPEnabled: false, TOTPConfirmedAt: null, Passkeys: 0, RecoveryCodesLeft: 0, HasSecondFactor: false,
   StepUpMethod: null as string | null, StepUpExpiresAt: null as string | null,
 }
+const passkey = { ID: "p1", Name: "Laptop", CreatedAt: "2026-12-01T00:00:00Z", LastUsedAt: null, Compromised: false, CompromisedAt: null }
+const session = { ID: "s1", UserAgent: "", IP: "10.0.0.1", LastSeen: "2026-10-18T16:16:00Z", CreatedAt: "2026-10-01T10:00:00Z", IsCurrent: true }
 
-describe("LoginSecurityTab rows", () => {
+describe("Sign-in and security", () => {
   let host: HTMLElement
   let root: ReturnType<typeof createRoot>
+  let data: { factors: typeof factors; keys: unknown[] }
+  const opened = vi.fn()
   beforeEach(() => {
     vi.clearAllMocks()
-    window.history.replaceState(null, "", "/profile/?tab=security")
-    get.mockImplementation(async (path: string) => (path === "/api/auth/second-factor" ? factors : []))
+    data = { factors, keys: [] }
+    get.mockImplementation(async (path: string) =>
+      path === "/api/auth/second-factor" ? data.factors : path === "/api/auth/passkeys" ? data.keys : [session])
     host = document.body.appendChild(document.createElement("div"))
     root = createRoot(host)
   })
   afterEach(() => { act(() => root.unmount()); document.body.replaceChildren() })
 
-  const render = async (acc: Account = account, props: { focusGoogle?: boolean; linkError?: string } = {}) => {
-    await act(async () => { root.render(<LoginSecurityTab account={acc} linkError={props.linkError ?? null} focusGoogle={props.focusGoogle} onUpdated={vi.fn()} />) })
+  function Harness({ acc, start }: { acc: Account; start: Section | null }) {
+    const [section, setSection] = useState(start)
+    return (
+      <LoginSecurityTab
+        account={acc}
+        linkError={null}
+        section={section}
+        onOpen={(key, mode) => { opened(key, mode); setSection(key) }}
+        onBack={() => setSection(null)}
+        onUpdated={() => {}}
+      />
+    )
   }
-  const row = (key: string) => host.querySelector<HTMLElement>(`#security-${key}`)!
-  const toggle = (key: string) => row(key).querySelector<HTMLButtonElement>("button[aria-controls]")!
-  const opened = () => Array.from(host.querySelectorAll("li")).filter((li) => li.querySelector('button[aria-expanded="true"]')).map((li) => li.id)
-  const click = async (el: HTMLElement) => { await act(async () => { el.click() }) }
+  const render = async (acc: Account = account, start: Section | null = null) => {
+    await act(async () => { root.render(<Harness acc={acc} start={start} />) })
+  }
+  const row = (key: Section) => host.querySelector<HTMLAnchorElement>(`#security-row-${key}`)
+  const page = (key: Section) => host.querySelector<HTMLElement>(`#security-${key}`)!
+  const shown = () => SECTIONS.filter((key) => !page(key).hidden)
+  const listHidden = () => row("email")!.closest("[hidden]") !== null
+  const click = async (el: Element) => { await act(async () => { (el as HTMLElement).click() }) }
   const type = async (selector: string, value: string) => {
     const el = host.querySelector<HTMLInputElement>(selector)!
     await act(async () => {
@@ -49,108 +68,80 @@ describe("LoginSecurityTab rows", () => {
     })
   }
 
-  it("shows every row collapsed, with its state", async () => {
+  it("lists the points in groups with their state, without the recovery codes while there is no factor", async () => {
     await render()
-    expect(opened()).toEqual([])
-    expect(Array.from(host.querySelectorAll("h3")).map((h) => h.textContent)).toEqual(["Електронна пошта", "Пароль", "Ключі доступу", "Двоетапна перевірка", "Google"])
-    expect(row("email").textContent).toContain("olena@example.com")
-    expect(row("email").textContent).not.toContain("Не підтверджено")
-    expect(row("password").textContent).toContain("Встановлено")
-    expect(row("passkeys").textContent).toContain("Немає")
-    expect(toggle("passkeys").textContent).toBe("Додати")
-    expect(row("second-factor").textContent).toContain("Вимкнено")
-    expect(row("google").textContent).toContain("Не підключено")
-    expect(row("google").querySelector("[aria-controls]")).toBeNull()
+    expect(shown()).toEqual([])
+    expect(Array.from(host.querySelectorAll("section[aria-label] > h2"), (h) => h.textContent)).toEqual(["Способи входу", "Додатковий захист", "Пристрої"])
+    expect(row("email")!.textContent).toBe("Електронна поштаolena@example.com")
+    expect(row("password")!.textContent).toContain("Встановлено")
+    expect(row("passkeys")!.textContent).toContain("Немає")
+    expect(row("google")!.textContent).toContain("Не підключено")
+    expect(row("two-step")!.textContent).toContain("Вимкнено")
+    expect(row("recovery")).toBeNull()
+    expect(row("sessions")!.textContent).toContain("1 пристрій")
+    expect(row("sessions")!.getAttribute("href")).toBe("?tab=security&section=sessions")
   })
 
-  it("marks an address that is not confirmed in the closed row", async () => {
+  it("counts keys and codes, and marks an address that is not confirmed", async () => {
+    data = { factors: { ...factors, Passkeys: 2, HasSecondFactor: true, RecoveryCodesLeft: 8 }, keys: [passkey, { ...passkey, ID: "p2" }] }
     await render({ ...account, EmailConfirmed: false })
-    expect(row("email").textContent).toContain("Не підтверджено")
-    expect(opened()).toEqual([])
+    expect(row("passkeys")!.textContent).toContain("2 ключі")
+    expect(row("email")!.textContent).toContain("не підтверджено")
+    expect(row("two-step")!.querySelector(".text-ok")!.textContent).toBe("Увімкнено")
+    expect(row("recovery")!.textContent).toContain("Залишилось 8 з 10")
   })
 
-  it("opens one row at a time, keeps the typed text over a collapse and puts the row into the URL", async () => {
+  it("opens a page alone with the focus on its title, keeps typed text and returns to the row", async () => {
     await render()
-    await click(toggle("password"))
-    expect(opened()).toEqual(["security-password"])
-    expect(window.location.hash).toBe("#password")
-    expect(toggle("password").textContent).toBe("Згорнути")
-    const panel = document.getElementById(toggle("password").getAttribute("aria-controls")!)!
-    expect(panel.hidden).toBe(false)
-    await type('input[autocomplete="current-password"][name="OldPassword"]', "typed")
-    await click(toggle("email"))
-    expect(opened()).toEqual(["security-email"])
-    expect(panel.hidden).toBe(true)
-    await click(toggle("email"))
-    expect(opened()).toEqual([])
-    expect(window.location.hash).toBe("")
-    await click(toggle("password"))
+    await click(row("password")!)
+    expect(opened).toHaveBeenCalledWith("password", undefined)
+    expect(shown()).toEqual(["password"])
+    expect(listHidden()).toBe(true)
+    expect(document.activeElement!.id).toBe("security-password-title")
+    await type('input[name="OldPassword"]', "typed")
+    await click(page("password").querySelector('button[aria-label="Назад"]')!)
+    expect(shown()).toEqual([])
+    expect(document.activeElement).toBe(row("password"))
+    await click(row("password")!)
     expect(host.querySelector<HTMLInputElement>('input[name="OldPassword"]')!.value).toBe("typed")
   })
 
-  it("does not collapse a row while its request runs", async () => {
-    let resolve: () => void = () => {}
-    post.mockReturnValueOnce(new Promise<void>((done) => { resolve = done }))
+  it("opens the two-step page after a sign-in with a recovery code", async () => {
+    data.factors = { ...factors, StepUpMethod: "recovery-code", StepUpExpiresAt: new Date(Date.now() + 60_000).toISOString() }
     await render()
-    await click(toggle("password"))
-    await type('input[name="OldPassword"]', "OldPassword1")
-    await type('input[name="NewPassword"]', "NewPassword1")
-    await type('input[name="ConfirmPassword"]', "NewPassword1")
-    await act(async () => { row("password").querySelector("form")!.requestSubmit() })
-    expect(toggle("password").disabled).toBe(true)
-    expect(toggle("email").disabled).toBe(true)
-    await act(async () => resolve())
-    expect(toggle("password").disabled).toBe(false)
+    expect(opened).toHaveBeenCalledWith("two-step", "replace")
+    expect(shown()).toEqual(["two-step"])
   })
 
-  it("opens the row named in the URL", async () => {
-    window.history.replaceState(null, "", "/profile/?tab=security#passkeys")
-    await render()
-    expect(opened()).toEqual(["security-passkeys"])
+  it("says in the two-step page that a passkey counts, and leads to the keys", async () => {
+    data = { factors: { ...factors, Passkeys: 1, HasSecondFactor: true, RecoveryCodesLeft: 10 }, keys: [passkey] }
+    await render(account, "two-step")
+    expect(page("two-step").textContent).toContain("Двоетапну перевірку ввімкнено ключем доступу.")
+    await click(page("two-step").querySelector('a[href$="section=passkeys"]')!)
+    expect(shown()).toEqual(["passkeys"])
   })
 
-  it("opens two-step verification after a sign-in with a recovery code", async () => {
-    get.mockImplementation(async (path: string) => path === "/api/auth/second-factor"
-      ? { ...factors, StepUpMethod: "recovery-code", StepUpExpiresAt: new Date(Date.now() + 60_000).toISOString() }
-      : [])
-    await render()
-    expect(opened()).toEqual(["security-second-factor"])
-  })
-
-  it.each([
-    ["a Google link callback", { focusGoogle: true, linkError: "email_mismatch" }],
-    ["an old ?tab=connections link", { focusGoogle: true }],
-  ])("%s lands on the Google row", async (_name, props) => {
-    await render(account, props)
-    expect(document.activeElement).toBe(row("google"))
-  })
-
-  it("says in the closed row that the keys could not be loaded", async () => {
+  it("says in the row that the keys could not be loaded", async () => {
     get.mockImplementation(async (path: string) => {
       if (path === "/api/auth/passkeys") throw new Error("offline")
-      return factors
+      return path === "/api/auth/second-factor" ? factors : []
     })
     await render()
-    expect(row("passkeys").textContent).toContain("Не вдалося завантажити")
-    await click(toggle("passkeys"))
-    expect(row("passkeys").querySelector("[data-load-error]")).not.toBeNull()
+    expect(row("passkeys")!.textContent).toContain("Не вдалося завантажити")
+    expect(page("passkeys").querySelector("[data-load-error]")).not.toBeNull()
   })
 
-  it("explains in the row why Google cannot be disconnected", async () => {
-    await render({ ...account, HasPassword: false, Providers: ["google"] })
-    const button = row("google").querySelector("button")!
+  it("explains on the Google page why it cannot be disconnected", async () => {
+    await render({ ...account, HasPassword: false, Providers: ["google"] }, "google")
+    const button = Array.from(page("google").querySelectorAll("button")).find((b) => b.textContent === "Відʼєднати")!
     expect(button.disabled).toBe(true)
     expect(document.getElementById(button.getAttribute("aria-describedby")!)!.textContent).toContain("єдиний спосіб входу")
-    expect(toggle("password").textContent).toBe("Встановити")
   })
 
   it("removes a passkey with the danger icon button", async () => {
-    get.mockImplementation(async (path: string) => path === "/api/auth/passkeys"
-      ? [{ ID: "p1", Name: "Laptop", CreatedAt: "2026-12-01T00:00:00Z", LastUsedAt: null, Compromised: false, CompromisedAt: null }]
-      : factors)
-    await render()
-    expect(row("passkeys").textContent).toContain("Ключів: 1")
-    const bin = row("passkeys").querySelector('button[aria-label="Видалити ключ доступу: Laptop"]')!
+    data.keys = [passkey]
+    await render(account, "passkeys")
+    const bin = page("passkeys").querySelector('button[aria-label="Видалити ключ доступу: Laptop"]')!
     expect(bin.className).toContain("hover:text-danger")
     expect(bin.className).toContain("focus-visible:bg-danger-bg")
   })

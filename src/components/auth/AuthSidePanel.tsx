@@ -18,7 +18,6 @@ import {
 } from "lucide-react"
 import { Logo } from "@/components/brand/Logo"
 import { ThemeSwitch } from "@/components/ThemeToggle"
-import { YEAR } from "@/lib/year"
 import { FeedbackLink } from "@/components/FeedbackLink"
 import { EmailOff } from "@/components/EmailOff"
 import { LegalLinks } from "@/components/PageFooter"
@@ -71,6 +70,9 @@ const PANELS: Record<AuthVariant, Item[]> = {
     { icon: Code, key: "authPanel.item.openSource" },
   ],
 }
+
+// Static export: the year is fixed at build time.
+const YEAR = new Date().getFullYear()
 
 // Faint isometric ice-cube lattice behind the panel copy, fading towards the text side.
 function PanelArt() {

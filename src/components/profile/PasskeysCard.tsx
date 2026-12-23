@@ -15,10 +15,10 @@ import { apiGet, apiPost, apiDelete, ApiError } from "@/api/client"
 import { enrolmentUrl, type FactorResult } from "@/api/secondFactor"
 import { redirectToSignIn } from "@/lib/auth"
 import { localizedError } from "@/i18n/apiError"
-import { t, locale } from "@/i18n/t"
+import { t, plural, locale } from "@/i18n/t"
 import { createPasskey, isPasskeyDismissed, passkeysSupported, type PasskeyCeremony } from "@/lib/passkey"
 import type { Account } from "./types"
-import { SecurityRow } from "./SecurityRow"
+import { SecurityPage, useRowInfo } from "./SecurityPage"
 import { ReauthPasswordField } from "./ReauthPasswordField"
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog"
 
@@ -142,21 +142,15 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
     }
   }
 
+  const compromised = items?.some((p) => p.Compromised)
+  useRowInfo("passkeys", {
+    state: loadError ? t("profile.rows.loadError") : items === null ? undefined : items.length === 0 ? t("profile.rows.none") : plural("profile.rows.keys", items.length),
+    note: compromised ? t("profile.passkeys.compromised") : undefined,
+    noteTone: "danger",
+  })
+
   return (
-    <SecurityRow
-      rowKey="passkeys"
-      title={t("profile.passkeys.title")}
-      toggleLabel={items?.length === 0 ? t("profile.rows.add") : t("profile.rows.manage")}
-      state={
-        loadError ? t("profile.rows.loadError") : items === null ? undefined : items.length === 0 ? t("profile.rows.none") : (
-          <>
-            <span>{t("profile.rows.keys", { n: items.length })}</span>
-            {items.some((p) => p.Compromised) && <span className="text-danger">{t("profile.passkeys.compromised")}</span>}
-          </>
-        )
-      }
-    >
-        <p className="text-sm text-dim">{t("profile.passkeys.description")}</p>
+    <SecurityPage section="passkeys" title={t("profile.passkeys.title")} hint={t("profile.passkeys.description")}>
         {items === null && !loadError ? (
           <LoadingArea label={t("common.loading")} />
         ) : loadError ? (
@@ -185,11 +179,11 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
                     </div>
                   )}
                   <p className="mt-1 text-xs text-dim">
+                    {t("profile.passkeys.created", { date: formatDate(p.CreatedAt) })}
+                    {" · "}
                     {p.LastUsedAt
                       ? t("profile.passkeys.lastUsed", { date: formatDate(p.LastUsedAt) })
                       : t("profile.passkeys.neverUsed")}
-                    {" · "}
-                    {t("profile.passkeys.created", { date: formatDate(p.CreatedAt) })}
                   </p>
                 </div>
                 <div className="flex gap-1">
@@ -282,6 +276,6 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
         </ConfirmDialog>
 
         <RecoveryCodesDialog codes={codes} email={account.Email} onDone={() => setCodes(null)} />
-    </SecurityRow>
+    </SecurityPage>
   )
 }

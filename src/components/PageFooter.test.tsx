@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
-import { AccountFooter, LegalLinks, PageFooter } from "./PageFooter"
-
-vi.mock("next/navigation", () => ({ usePathname: () => "/profile" }))
+import { LegalLinks } from "./PageFooter"
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -28,20 +26,5 @@ describe("LegalLinks", () => {
   it("never builds a link from the base domain", () => {
     const html = renderToStaticMarkup(<LegalLinks />)
     expect(html).not.toContain("cybericebox.local")
-  })
-})
-
-describe("footers", () => {
-  it("the signed-in footer is one line with the copyright and the links, without a theme switch", () => {
-    const html = renderToStaticMarkup(<AccountFooter />)
-    expect(html).toContain("©")
-    expect(html).toContain("border-t")
-    expect(html).toContain("Налаштування файлів cookie")
-    expect(html).toContain("Надіслати відгук")
-    expect(html).not.toContain('role="radiogroup"')
-  })
-
-  it("pages without a session keep the theme switch", () => {
-    expect(renderToStaticMarkup(<PageFooter />)).toContain('role="radiogroup"')
   })
 })

@@ -22,7 +22,7 @@ import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
 import { apiPost } from "@/api/client"
 import { t } from "@/i18n/t"
 import type { Account } from "./types"
-import { SecurityRow } from "./SecurityRow"
+import { SecurityPage, useRowInfo } from "./SecurityPage"
 
 // NewPassword is checked against the live backend policy (read from the ref).
 function buildSchema(hasPassword: boolean, policyRef: React.RefObject<PasswordPolicy>) {
@@ -107,14 +107,10 @@ export function PasswordCard({ account }: { account: Account }) {
     }
   }
 
+  useRowInfo("password", { state: account.HasPassword ? t("profile.rows.passwordSet") : t("profile.rows.passwordNotSet") })
+
   return (
-    <SecurityRow
-      rowKey="password"
-      title={t("profile.security.title")}
-      toggleLabel={account.HasPassword ? t("profile.rows.change") : t("profile.rows.set")}
-      busy={isSubmitting}
-      state={account.HasPassword ? t("profile.rows.passwordSet") : t("profile.rows.passwordNotSet")}
-    >
+    <SecurityPage section="password" title={t("profile.security.title")}>
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(onSubmit)}
@@ -194,6 +190,6 @@ export function PasswordCard({ account }: { account: Account }) {
             </div>
           </form>
         </Form>
-    </SecurityRow>
+    </SecurityPage>
   )
 }

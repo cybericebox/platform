@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useCallback, useEffect, useRef, useState } from "react"
-import { Copy, ListOrdered, Smartphone, Trash2 } from "lucide-react"
+import { Copy, Trash2 } from "lucide-react"
 
 import { ApiError } from "@/api/client"
 import {
@@ -19,11 +19,12 @@ import {
   type SecondFactorStatus,
   type TotpEnrolment,
 } from "@/api/secondFactor"
+import { KeyGroups } from "@/components/KeyGroups"
 import { QrCode } from "@/components/QrCode"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { fieldErrorMessage } from "@/components/ui/form-error"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -31,21 +32,19 @@ import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
-import { locale, t } from "@/i18n/t"
+import { t } from "@/i18n/t"
 import { redirectToSignIn } from "@/lib/auth"
+import { cn } from "@/utils/cn"
+import { inlineLinkClass } from "@/components/auth/parts"
 import { passkeysSupported } from "@/lib/passkey"
-import { cleanTotpCode, confirmMethods, factorStepUpFresh, groupSecret, TOTP_DIGITS } from "@/lib/stepUp"
+import { cleanTotpCode, confirmMethods, factorStepUpFresh, TOTP_DIGITS } from "@/lib/stepUp"
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog"
 import { ConfirmFields, confirmErrorPlace, useConfirmForm, type ConfirmForm } from "./StepUpFields"
 import type { Account } from "./types"
-import { SecurityRow, useSecurityRows } from "./SecurityRow"
+import { SecurityPage, useRowInfo, useSecurity } from "./SecurityPage"
 
 const STEP_UP_WINDOW_MS = 5 * 60_000
 const RECOVERY_CODE_COUNT = 10
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })
-}
 
 /**
  * "Two-step verification" in Sign-in and security: the authenticator app (set up with a QR code and its first code,
@@ -78,16 +77,12 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   }, [])
   useEffect(() => { void load() }, [load, refreshKey])
 
-  // Just signed in with a recovery code: the lost factor is replaced here, far down the tab, so bring it into view.
-  const sectionRef = useRef<HTMLLIElement>(null)
-  const { show } = useSecurityRows()
+  // Just signed in with a recovery code: the lost factor is replaced on the two-step page, so open it.
   const recovering = status?.StepUpMethod === "recovery-code" && factorStepUpFresh(status)
+  const { recover, open } = useSecurity()
   useEffect(() => {
-    if (!recovering) return
-    show("second-factor")
-    sectionRef.current?.focus({ preventScroll: true })
-    sectionRef.current?.scrollIntoView?.({ block: "start" })
-  }, [recovering, show])
+    if (recovering) recover()
+  }, [recovering, recover])
 
   const fresh = factorStepUpFresh(status)
   const methods = status ? confirmMethods(status, passkeysSupported()) : []
@@ -160,9 +155,11 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   const [scanError, setScanError] = useState("")
   const [scanBusy, setScanBusy] = useState(false)
   const codeRef = useRef<HTMLInputElement>(null)
+  // "Cannot scan?": from 640 px up the key opens on request, in the room kept for it; a phone always shows it.
+  const [keyShown, setKeyShown] = useState(false)
   const [shownCodes, setShownCodes] = useState<string[] | null>(null)
   // The secret and the typed code go with the dialog.
-  const closeScan = () => { setEnrolment(null); setScanCode(""); setScanCodeError(null); setScanError("") }
+  const closeScan = () => { setKeyShown(false); setEnrolment(null); setScanCode(""); setScanCodeError(null); setScanError("") }
 
   const finish = async () => {
     if (scanCode.length !== TOTP_DIGITS) { setScanCodeError(t("validation.totpCode")); return }
@@ -282,40 +279,38 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   const needsFields = !fresh
   const lastFactor = status ? status.Passkeys === 0 : false
 
+  const unknown = status ? undefined : loadError ? t("profile.rows.loadError") : undefined
+  const codesLeft = status?.HasSecondFactor ? t("recoveryCodes.left", { n: status.RecoveryCodesLeft, total: RECOVERY_CODE_COUNT }) : undefined
+  useRowInfo("two-step", {
+    state: status ? (status.HasSecondFactor ? t("profile.rows.on") : t("profile.rows.off")) : unknown,
+    tone: status?.HasSecondFactor ? "ok" : undefined,
+  })
+  useRowInfo("recovery", {
+    state: codesLeft,
+    tone: status?.HasSecondFactor && status.RecoveryCodesLeft === 0 ? "danger" : undefined,
+    absent: !status?.HasSecondFactor,
+  })
+  // the two pages share the loading and the load error of the one status
+  const pending = status !== null ? null : loadError
+    ? <LoadError message={t("secondFactor.loadError")} error={loadError} onRetry={() => { setLoadError(null); void load() }} />
+    : <LoadingArea label={t("common.loading")} />
+
   return (
-    <SecurityRow
-      ref={sectionRef}
-      rowKey="second-factor"
-      title={t("secondFactor.title")}
-      toggleLabel={t("profile.rows.configure")}
-      state={status ? (status.HasSecondFactor ? t("profile.rows.on") : t("profile.rows.off")) : loadError ? t("profile.rows.loadError") : undefined}
-    >
-        <p className="text-sm text-dim">{t("secondFactor.description")}</p>
-        {status === null && !loadError ? (
-          <LoadingArea label={t("common.loading")} />
-        ) : status === null ? (
-          <LoadError message={t("secondFactor.loadError")} error={loadError} onRetry={() => { setLoadError(null); void load() }} />
-        ) : (
+    <>
+    <SecurityPage section="two-step" title={t("secondFactor.title")} hint={t("secondFactor.description")}>
+        {pending}
+        {status && (
           <>
             {status.StepUpMethod === "recovery-code" && fresh && (
               <Alert>
                 <AlertDescription>{t("secondFactor.recoveryNotice")}</AlertDescription>
               </Alert>
             )}
-            {status.Passkeys > 0 && <p className="text-xs text-dim">{t("secondFactor.passkeys", { n: status.Passkeys })}</p>}
-
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md border p-3">
-              <div className="min-w-0">
-                <p className="flex items-center gap-2 text-sm font-semibold">
-                  <Smartphone className="h-4 w-4 shrink-0 text-dim" aria-hidden="true" />
-                  {t("totp.title")}
-                </p>
-                <p className="mt-1 text-xs text-dim">
-                  {status.TOTPEnabled
-                    ? (status.TOTPConfirmedAt ? t("totp.enabledSince", { date: formatDate(status.TOTPConfirmedAt) }) : t("totp.enabled"))
-                    : t("totp.notSet")}
-                </p>
-              </div>
+            <div className="flex min-h-10 items-center justify-between gap-3 border-y border-line py-2">
+              <p className="min-w-0 text-sm">
+                <span className="font-medium text-ink">{t("totp.title")}</span>
+                <span className="text-dim"> · {status.TOTPEnabled ? t("totp.enabled") : t("totp.notSet")}</span>
+              </p>
               {status.TOTPEnabled ? (
                 <Button variant="danger-ghost" size="icon-sm" aria-label={t("totp.removeLabel")} onClick={openRemove}>
                   <Trash2 aria-hidden="true" />
@@ -324,27 +319,29 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
                 <Button variant="outline" onClick={openStart}>{t("totp.setUp")}</Button>
               )}
             </div>
-
-            <div className="flex flex-col items-start gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="flex items-center gap-2 text-sm font-semibold">
-                  <ListOrdered className="h-4 w-4 shrink-0 text-dim" aria-hidden="true" />
-                  {t("recoveryCodes.title")}
-                </p>
-                <p className={status.HasSecondFactor && status.RecoveryCodesLeft === 0 ? "mt-1 text-xs text-danger" : "mt-1 text-xs text-dim"}>
-                  {!status.HasSecondFactor
-                    ? t("recoveryCodes.needFactor")
-                    : status.RecoveryCodesLeft > 0
-                      ? t("recoveryCodes.left", { n: status.RecoveryCodesLeft, total: RECOVERY_CODE_COUNT })
-                      : t("recoveryCodes.none")}
-                </p>
-              </div>
-              {status.HasSecondFactor && (
-                <Button variant="outline" onClick={openRegen}>{t("recoveryCodes.regenerate")}</Button>
-              )}
-            </div>
+            <p className="text-sm text-dim">
+              {status.Passkeys > 0 && !status.TOTPEnabled ? t("secondFactor.byPasskey") : t("secondFactor.passkeyCounts")}{" "}
+              <a
+                href="?tab=security&section=passkeys"
+                className={inlineLinkClass}
+                onClick={(event) => { event.preventDefault(); open("passkeys") }}
+              >
+                {t("profile.passkeys.title")}
+              </a>
+            </p>
           </>
         )}
+    </SecurityPage>
+    <SecurityPage section="recovery" title={t("recoveryCodes.title")} hint={t("recoveryCodes.hint")}>
+        {pending}
+        {status && !status.HasSecondFactor && <p className="text-sm text-ink">{t("recoveryCodes.needFactor")}</p>}
+        {status?.HasSecondFactor && (
+          <div className="flex min-h-10 flex-wrap items-center justify-between gap-3">
+            <p className={status.RecoveryCodesLeft === 0 ? "text-sm text-danger" : "text-sm text-ink"}>{codesLeft}</p>
+            <Button variant="outline" onClick={openRegen}>{t("recoveryCodes.regenerate")}</Button>
+          </div>
+        )}
+    </SecurityPage>
 
         <ConfirmDialog
           open={startOpen}
@@ -364,48 +361,71 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
         </ConfirmDialog>
 
         <Dialog open={enrolment !== null} onOpenChange={(next) => { if (!next && !scanBusy) closeScan() }}>
-          <DialogContent className="max-w-md" onOpenAutoFocus={(event) => { event.preventDefault(); codeRef.current?.focus() }}>
+          <DialogContent
+            className="max-w-2xl"
+            aria-describedby={undefined}
+            onOpenAutoFocus={(event) => {
+              event.preventDefault()
+              // a phone would only raise its keyboard over the key
+              if (window.matchMedia?.("(min-width: 640px)").matches === false) (event.target as HTMLElement).focus()
+              else codeRef.current?.focus()
+            }}
+          >
             <DialogHeader>
-              <DialogTitle>{t("totp.scanTitle")}</DialogTitle>
-              <DialogDescription>{t("totp.scanBody")}</DialogDescription>
+              <DialogTitle>{t("totp.title")}</DialogTitle>
             </DialogHeader>
             {enrolment && (
-              <form className="flex flex-col gap-4" noValidate onSubmit={(event) => { event.preventDefault(); if (!scanBusy) void finish() }}>
-                <div className="flex justify-center">
+              <form className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-6" noValidate onSubmit={(event) => { event.preventDefault(); if (!scanBusy) void finish() }}>
+                <div className="space-y-2 sm:col-start-2 sm:row-start-1">
+                  <p className="text-sm font-medium text-ink">{t("totp.stepScan")}</p>
+                  <button
+                    type="button"
+                    aria-expanded={keyShown}
+                    aria-controls="totp-key"
+                    onClick={() => setKeyShown((shown) => !shown)}
+                    className="ib-tap hidden text-sm text-dim underline underline-offset-4 hover:text-ink sm:inline-block"
+                  >
+                    {t("totp.cannotScan")}
+                  </button>
+                  <div id="totp-key" className={cn("space-y-1.5", !keyShown && "sm:invisible")}>
+                    <p className="text-sm text-dim">{t("totp.manualShort")}</p>
+                    <div className="flex items-center gap-2">
+                      <KeyGroups secret={enrolment.Secret} />
+                      <Button type="button" variant="outline" size="icon-sm" aria-label={t("totp.copySecret")} onClick={() => void copySecret()}>
+                        <Copy aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex justify-center sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:self-start">
                   <QrCode
                     value={enrolment.URI}
                     label={t("totp.qrLabel")}
-                    className="rounded-md border"
-                    fallback={<p className="text-sm text-dim">{t("totp.qrUnavailable")}</p>}
+                    className="h-36 w-36 rounded-md border sm:h-48 sm:w-48"
+                    fallback={<p className="max-w-48 text-sm text-dim">{t("totp.qrUnavailable")}</p>}
                   />
                 </div>
-                <div className="space-y-2">
-                  <p className="text-sm text-dim">{t("totp.manual")}</p>
-                  <div className="flex items-center gap-2">
-                    <code className="min-w-0 flex-1 select-all break-all rounded-md border bg-paper px-3 py-2 font-mono text-sm text-ink">{groupSecret(enrolment.Secret)}</code>
-                    <Button type="button" variant="outline" size="sm" aria-label={t("totp.copySecret")} onClick={() => void copySecret()}>
-                      <Copy aria-hidden="true" />
-                    </Button>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="totp-code">{t("totp.code")}</Label>
+                <div className="space-y-2 sm:col-start-2 sm:row-start-2">
+                  <Label htmlFor="totp-code">{t("totp.stepCode")}</Label>
                   <Input
                     ref={codeRef}
                     id="totp-code"
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    className="font-mono tracking-[0.2em]"
+                    maxLength={TOTP_DIGITS}
+                    className="max-w-40 font-mono tracking-[0.2em]"
                     value={scanCode}
                     disabled={scanBusy}
                     aria-invalid={Boolean(scanCodeError)}
                     aria-describedby={scanCodeError ? "totp-code-error" : undefined}
+                    // "123 456" is pasted whole: cleaned before the length limit would cut its last digit
+                    onPaste={(e) => { e.preventDefault(); setScanCode(cleanTotpCode(e.clipboardData.getData("text"))); setScanCodeError(null) }}
                     onChange={(e) => { setScanCode(cleanTotpCode(e.target.value)); setScanCodeError(null) }}
                   />
                   {scanCodeError && <p id="totp-code-error" role="alert" className="text-xs font-medium text-destructive">{scanCodeError}</p>}
+                  {scanError && <p role="alert" className="text-sm text-destructive">{scanError}</p>}
                 </div>
-                {scanError && <p role="alert" className="text-sm text-destructive">{scanError}</p>}
-                <DialogFooter>
+                <DialogFooter className="sm:col-span-2">
                   <Button type="button" variant="outline" disabled={scanBusy} onClick={closeScan}>{t("common.cancel")}</Button>
                   <Button type="submit" busy={scanBusy} busyLabel={t("common.busy.checking")} disabled={scanCode.length !== TOTP_DIGITS}>{t("totp.confirm")}</Button>
                 </DialogFooter>
@@ -447,6 +467,6 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
         </ConfirmDialog>
 
         <RecoveryCodesDialog codes={shownCodes} email={account.Email} onDone={() => setShownCodes(null)} />
-    </SecurityRow>
+    </>
   )
 }

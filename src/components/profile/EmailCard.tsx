@@ -27,7 +27,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ReauthPasswordField } from "./ReauthPasswordField"
 import { ResendMail, CaptchaError } from "@/components/auth/ResendMail"
 import type { Account } from "./types"
-import { SecurityRow } from "./SecurityRow"
+import { SecurityPage, useRowInfo } from "./SecurityPage"
 import { accountEmailDraftKey } from "@/lib/storageKeys"
 
 
@@ -140,19 +140,20 @@ export function EmailCard({ account }: { account: Account }) {
     }
   }
 
+  const unconfirmed = account.EmailConfirmed ? undefined : t("profile.account.unconfirmed")
+  const waiting = pending && pending.email !== account.Email ? t("profile.rows.pendingEmail", { email: pending.email }) : undefined
+  useRowInfo("email", { state: account.Email, note: waiting ?? unconfirmed, noteTone: "warn" })
+
   return (
     <>
-      <SecurityRow
-        rowKey="email"
+      <SecurityPage
+        section="email"
         title={t("profile.account.title")}
-        toggleLabel={t("profile.rows.change")}
-        busy={isSubmitting || resendBusy}
-        state={
+        hint={
           <>
-            {/* a narrow row breaks the address after the "@" first */}
-            <span>{account.Email.split("@")[0]}@<wbr />{account.Email.split("@")[1]}</span>
-            {!account.EmailConfirmed && <span className="text-warn">{t("profile.account.unconfirmed")}</span>}
-            {pending && pending.email !== account.Email && <span className="w-full text-warn">{t("profile.rows.pendingEmail", { email: pending.email })}</span>}
+            {/* a narrow line breaks the address after the "@" first */}
+            <span className="[overflow-wrap:anywhere]">{account.Email.split("@")[0]}@<wbr />{account.Email.split("@")[1]}</span>
+            {unconfirmed && <span className="ml-2 text-warn">{unconfirmed}</span>}
           </>
         }
       >
@@ -241,7 +242,7 @@ export function EmailCard({ account }: { account: Account }) {
               </div>
             </form>
           </Form>
-      </SecurityRow>
+      </SecurityPage>
 
       <ConfirmDialog
         open={resendOpen}

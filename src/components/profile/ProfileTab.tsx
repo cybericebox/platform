@@ -29,13 +29,27 @@ import { FormError, reportFormError } from "@/components/ui/form-error"
 import { apiPatch, apiUrl, mediaUrl } from "@/api/client"
 import { uploadWithProgress } from "@/api/upload"
 import { localizedError, localizedResponseError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
+import { t, locale } from "@/i18n/t"
 import { initials } from "@/lib/initials"
 import type { Account } from "./types"
 
 import { AvatarCropDialog } from "./AvatarCropDialog"
 import { profileNameDraftKey } from "@/lib/storageKeys"
 import { fitImage, fitImageMaxSide } from "@/lib/fitImage"
+
+// Format the join date for "Member since"; returns "" for missing/invalid input.
+function memberSince(createdAt: string): string {
+  if (!createdAt) return ""
+  const d = new Date(createdAt)
+  if (Number.isNaN(d.getTime())) return ""
+  // Include the day so locales with grammatical cases (e.g. Ukrainian) render the
+  // month in the genitive (a day number, the month name and the year) rather than nominative (the bare month name).
+  return d.toLocaleDateString(locale, {
+    day: "numeric",
+    year: "numeric",
+    month: "long",
+  })
+}
 
 const ProfileSchema = z.object({
   FirstName: z.string().min(1, { message: t("validation.required") }).max(255),
@@ -324,6 +338,7 @@ export function ProfileTab({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+            <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
             <FormField
               control={form.control}
               name="FirstName"
@@ -351,6 +366,8 @@ export function ProfileTab({
               )}
             />
 
+            </div>
+
             <div className="flex min-h-10 flex-wrap gap-2">
               <Button
                 type="submit"
@@ -372,6 +389,9 @@ export function ProfileTab({
             </div>
           </form>
         </Form>
+        {memberSince(account.CreatedAt) && (
+          <p className="text-xs text-dim">{t("profile.memberSinceDate", { date: memberSince(account.CreatedAt) })}</p>
+        )}
       </CardContent>
     </Card>
   )

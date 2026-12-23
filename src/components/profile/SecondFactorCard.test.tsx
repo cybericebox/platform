@@ -18,6 +18,7 @@ import { ApiError } from "@/api/client"
 import type { SecondFactorStatus } from "@/api/secondFactor"
 import type { Account } from "./types"
 import { SecondFactorCard } from "./SecondFactorCard"
+import { SecurityContext } from "./SecurityPage"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -57,7 +58,7 @@ describe("SecondFactorCard", () => {
   const body = () => document.body
   // a busy-capable button holds its idle and busy faces; the idle face is its label
   const label = (b: Element) => (b.querySelector(".ib-btn__face") ?? b).textContent?.trim()
-  const button = (text: string) => Array.from(body().querySelectorAll("button:not([aria-controls])")).find((b) => label(b) === text) as HTMLButtonElement | undefined
+  const button = (text: string) => Array.from(body().querySelectorAll("button")).find((b) => label(b) === text) as HTMLButtonElement | undefined
   const input = (id: string) => body().querySelector<HTMLInputElement>(`#${id}`)!
   const type = async (el: HTMLInputElement, value: string) => {
     await act(async () => {
@@ -81,8 +82,8 @@ describe("SecondFactorCard", () => {
   it("shows the status from /second-factor", async () => {
     await render(on)
     expect(get).toHaveBeenCalledWith("/api/auth/second-factor")
-    expect(host.textContent).toContain("Увімкнено")
-    expect(host.textContent).toContain("Залишилося кодів: 10 з 10")
+    expect(host.textContent).toContain("· налаштовано")
+    expect(host.textContent).toContain("Залишилось 10 з 10")
   })
 
   it("enrols: password, QR and the key, the first code, then the 10 codes once; the status turns on without a loader", async () => {
@@ -93,7 +94,7 @@ describe("SecondFactorCard", () => {
     await submit(button("Продовжити"))
     expect(post).toHaveBeenCalledWith("/api/auth/totp/begin", { CurrentPassword: "secret-pass" })
     expect(body().querySelector('svg[role="img"]')).not.toBeNull()
-    expect(body().textContent).toContain("JBSW Y3DP EHPK 3PXP")
+    expect(Array.from(body().querySelectorAll("#totp-key code span"), (g) => g.textContent)).toEqual(["JBSW", "Y3DP", "EHPK", "3PXP"])
 
     post.mockResolvedValueOnce({ RecoveryCodes: CODES })
     await type(input("totp-code"), "123 456")
@@ -112,7 +113,7 @@ describe("SecondFactorCard", () => {
     expect(body().querySelector("ol")).toBeNull()
     // the codes are gone from the page once the dialog is done
     expect(body().textContent).not.toContain(CODES[0])
-    expect(host.textContent).toContain("Увімкнено")
+    expect(host.textContent).toContain("· налаштовано")
     expect(host.querySelector(".loading-area")).toBeNull()
   })
 
@@ -128,25 +129,43 @@ describe("SecondFactorCard", () => {
     await type(input("totp-code"), "123456")
     await submit(button("Підтвердити"))
     expect(assign).toHaveBeenCalledWith(`/second-factor/?return_to=${encodeURIComponent("https://id.cybericebox.local/profile/?tab=security")}`)
-    expect(host.textContent).not.toContain("Увімкнено")
+    expect(host.textContent).not.toContain("· налаштовано")
     vi.unstubAllGlobals()
   })
 
-  it("after a sign-in with a recovery code brings the section into view and focuses it", async () => {
-    const scroll = vi.fn()
-    HTMLElement.prototype.scrollIntoView = scroll
-    await render({ ...on, StepUpMethod: "recovery-code", StepUpExpiresAt: new Date(Date.now() + 60_000).toISOString() })
-    expect(scroll).toHaveBeenCalledTimes(1)
-    expect(document.activeElement).toBe(scroll.mock.contexts[0])
-    expect(document.activeElement!.textContent).toContain("Двоетапна перевірка")
+  it("after a sign-in with a recovery code asks for the two-step page, and not otherwise", async () => {
+    const recover = vi.fn()
+    const security = { active: null, report: () => {}, back: () => {}, open: () => {}, recover }
+    get.mockResolvedValue(on)
+    await act(async () => { root.render(<SecurityContext value={security}><SecondFactorCard account={account} /></SecurityContext>) })
+    expect(recover).not.toHaveBeenCalled()
+    get.mockResolvedValue({ ...on, StepUpMethod: "recovery-code", StepUpExpiresAt: new Date(Date.now() + 60_000).toISOString() })
+    await act(async () => { root.render(<SecurityContext value={security}><SecondFactorCard account={account} refreshKey={1} /></SecurityContext>) })
+    expect(recover).toHaveBeenCalledTimes(1)
   })
 
-  it("leaves the page where it is otherwise", async () => {
-    const scroll = vi.fn()
-    HTMLElement.prototype.scrollIntoView = scroll
-    await render(on)
-    expect(scroll).not.toHaveBeenCalled()
-    expect(document.activeElement).toBe(document.body)
+  it("the key opens on request and a pasted code is cleaned", async () => {
+    await render(off)
+    await click(button("Налаштувати"))
+    await type(input("totp-start-password"), "secret-pass")
+    post.mockResolvedValueOnce({ Secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", URI })
+    await submit(button("Продовжити"))
+    const key = body().querySelector<HTMLElement>("#totp-key")!
+    expect(key.querySelector("code")!.className).toContain("grid-cols-4")
+    expect(key.querySelectorAll("code span")).toHaveLength(8)
+    expect(key.className).toContain("sm:invisible")
+    await click(body().querySelector('button[aria-controls="totp-key"]')!)
+    expect(key.className).not.toContain("sm:invisible")
+
+    const field = input("totp-code")
+    expect(field.maxLength).toBe(6)
+    expect(field.getAttribute("inputmode")).toBe("numeric")
+    expect(field.getAttribute("autocomplete")).toBe("one-time-code")
+    expect(document.activeElement).toBe(field)
+    const paste = new Event("paste", { bubbles: true, cancelable: true })
+    Object.assign(paste, { clipboardData: { getData: () => "123 456" } })
+    await act(async () => { field.dispatchEvent(paste) })
+    expect(field.value).toBe("123456")
   })
 
   it("a wrong first code stays beside the code field", async () => {
@@ -182,7 +201,7 @@ describe("SecondFactorCard", () => {
     await type(input("totp-code"), "123456")
     await click(button("Скасувати"))
     expect(body().querySelector("#totp-code")).toBeNull()
-    expect(body().textContent).not.toContain("JBSW Y3DP")
+    expect(body().textContent).not.toContain("JBSW")
     await click(button("Налаштувати"))
     expect(input("totp-start-password").value).toBe("")
   })
@@ -229,7 +248,7 @@ describe("SecondFactorCard", () => {
     expect(post).toHaveBeenCalledWith("/api/auth/step-up", { Method: "totp", Code: "654321" })
     expect(del).toHaveBeenCalledWith("/api/auth/totp")
     expect(post.mock.invocationCallOrder[0]).toBeLessThan(del.mock.invocationCallOrder[0])
-    expect(host.textContent).toContain("Вимкнено")
+    expect(host.textContent).toContain("· не налаштовано")
   })
 
   it("a fresh factor step-up removes without asking for a code", async () => {
@@ -254,7 +273,7 @@ describe("SecondFactorCard", () => {
 
   it("a pending save keeps the other controls enabled", async () => {
     await render({ ...on, StepUpMethod: "totp", StepUpExpiresAt: new Date(Date.now() + 120_000).toISOString() })
-    await click(button("Створити нові коди"))
+    await click(button("Створити нові"))
     const pending = deferred<{ RecoveryCodes: string[] }>()
     post.mockReturnValueOnce(pending.promise)
     await submit(button("Замінити"))
@@ -266,7 +285,7 @@ describe("SecondFactorCard", () => {
 
   it("regenerating answers step-up required: the code field appears with the message", async () => {
     await render(on)
-    await click(button("Створити нові коди"))
+    await click(button("Створити нові"))
     await type(input("codes-regenerate-code"), "111111")
     post.mockResolvedValueOnce({ Method: "totp", At: "", ExpiresAt: "" })
     post.mockRejectedValueOnce(new ApiError(401, null, undefined, undefined, 53801))
