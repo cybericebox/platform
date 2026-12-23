@@ -152,12 +152,13 @@ function FileBlock({ name, picked: has = Boolean(name), media, disabled, onFile 
   return <div className="space-y-1">
     <div className="flex flex-wrap items-center gap-2">
       {name && <span className="min-w-0 break-all text-sm">{name}</span>}
-      {!disabled && (busy !== null
-        ? <Button type="button" variant="outline" size="sm" disabled><Spinner size="sm" />{t("admin.exFiles.uploadingProgress", { percent: busy })}</Button>
-        // The file is dropped here or chosen; the input is emptied, so the same file can be chosen again.
-        : <FileInput id={id} className="min-w-0 flex-1" data-testid="block-file-input" accept={media?.accept.join(",")} file={null} onFile={(file) => void picked(file)}
+      {!disabled && <>
+        {busy !== null && <Button type="button" variant="outline" size="sm" disabled><Spinner size="sm" />{t("admin.exFiles.uploadingProgress", { percent: busy })}</Button>}
+        {/* The file is dropped here or chosen; the input is emptied, so the same file can be chosen again. */}
+        <FileInput id={id} disabled={busy !== null} className={busy !== null ? "hidden" : "min-w-0 flex-1"} data-testid="block-file-input" accept={media?.accept.join(",")} file={null} onFile={(file) => void picked(file)}
           onClick={(event) => { event.currentTarget.value = "" }} chooseLabel={t(has ? "ed.b.block.replaceFile" : "ed.b.block.pickFile")}
-          hint={media === MEDIA.image ? t("ed.b.block.imageLimits", { max: MEDIA.image.max / 1024 / 1024 }) : media === MEDIA.video ? t("ed.b.block.videoLimits", { max: MEDIA.video.max / 1024 / 1024 }) : t("ed.b.block.dropFile")} />)}
+          hint={media === MEDIA.image ? t("ed.b.block.imageLimits", { max: MEDIA.image.max / 1024 / 1024 }) : media === MEDIA.video ? t("ed.b.block.videoLimits", { max: MEDIA.video.max / 1024 / 1024 }) : t("ed.b.block.dropFile")} />
+      </>}
     </div>
     {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
   </div>
