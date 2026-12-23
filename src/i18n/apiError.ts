@@ -11,9 +11,11 @@ import errorsEn from "../../messages/errors.en.json"
 import { ApiError } from "@/api/client"
 import { isOverloadCode, isOverloadError } from "@/api/retry"
 import { isUnavailableStatus } from "@/lib/serviceStatus"
+import { LANG } from "@/lib/language"
 import { t } from "./t"
 
-const uk = errorsUk as Record<string, string>
+// The English build has no Ukrainian overrides.
+const uk: Record<string, string> = LANG === "en" ? {} : errorsUk
 const en = errorsEn as Record<string, string>
 
 /**

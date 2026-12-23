@@ -1,5 +1,6 @@
 "use client"
 
+import { appPath } from "@/lib/language"
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { CircleCheck, LinkIcon } from "lucide-react"
@@ -52,7 +53,7 @@ export function ConfirmSecondFactorScreen() {
 
   const toSignIn = useCallback((signInUrl?: string) => {
     // return to this link, with its token (the address no longer has it)
-    const link = `${window.location.origin}/confirm-second-factor/?token=${encodeURIComponent(keptTokenRef.current ?? "")}`
+    const link = `${window.location.origin}${appPath("/confirm-second-factor/")}?token=${encodeURIComponent(keptTokenRef.current ?? "")}`
     redirectToSignIn(signInUrl, link)
   }, [])
 

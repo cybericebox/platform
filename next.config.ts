@@ -36,6 +36,10 @@ const settingProblems = [
 })
 if (settingProblems.length > 0) throw new Error(`Invalid optional settings: ${settingProblems.join("; ")}`)
 
+// The interface language of this build (src/lib/language.ts): the English one lives under /en.
+const LOCALE = process.env.NEXT_PUBLIC_LOCALE || "uk"
+if (LOCALE !== "uk" && LOCALE !== "en") throw new Error(`NEXT_PUBLIC_LOCALE must be uk or en, got: ${LOCALE}`)
+
 // Dev-only: the app is served through a proxy on the real hosts (not localhost), so Next's dev
 // resources (fonts, HMR) are cross-origin and blocked by default. DEV_ALLOWED_ORIGINS (comma
 // list) overrides; otherwise the configured hosts and every event site are allowed.
@@ -94,6 +98,11 @@ const nextConfig: NextConfig = {
   // route (profile, profile/sessions) exported both profile.html and a profile/ directory, which nginx answered with 403.
   // nginx redirects a slashless page path once to the slashed one (deploy/nginx/server.conf).
   trailingSlash: true,
+  basePath: LOCALE === "en" ? "/en" : "",
+  // The English export must not carry the Ukrainian catalogs: a constant condition does not drop an imported JSON module.
+  ...(LOCALE === "en"
+    ? { turbopack: { resolveAlias: { "../../messages/uk.json": "./messages/en.json", "../../messages/errors.uk.json": "./src/i18n/errors.none.json" } } }
+    : {}),
   allowedDevOrigins: devOrigins,
 }
 

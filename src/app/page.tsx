@@ -1,5 +1,6 @@
 "use client"
 
+import { appPath } from "@/lib/language"
 import { useEffect } from "react"
 import { fetchMe } from "@/lib/auth"
 import { t } from "@/i18n/t"
@@ -11,8 +12,8 @@ export default function RootPage() {
   useEffect(() => {
     let cancelled = false
     fetchMe()
-      .then((me) => me ? "/profile/" : "/sign-in/")
-      .catch(() => "/sign-in/")
+      .then((me) => appPath(me ? "/profile/" : "/sign-in/"))
+      .catch(() => appPath("/sign-in/"))
       .then((to) => { if (!cancelled) window.location.replace(to) })
     return () => { cancelled = true }
   }, [])
@@ -21,7 +22,7 @@ export default function RootPage() {
   return (
     <>
       <PageLoader />
-      <noscript><a href="/sign-in/">{t("common.signIn")}</a></noscript>
+      <noscript><a href={appPath("/sign-in/")}>{t("common.signIn")}</a></noscript>
     </>
   )
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { appPath } from "@/lib/language"
 import { useState } from "react"
 import Link from "next/link"
 import { Check, Copy } from "lucide-react"
@@ -20,7 +21,7 @@ export function goBack() {
   if (window.history.length > 1) window.history.back()
   // a full load leaves the failed render state behind
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  else window.location.assign("/")
+  else window.location.assign(appPath("/"))
 }
 
 /**

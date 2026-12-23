@@ -115,6 +115,7 @@ async function executeTurnstile(action: string): Promise<string> {
         sitekey: siteKey(),
         action,
         appearance: "interaction-only",
+        language: LANG,
         execution: "execute",
         callback: (token: string) => {
           cleanup()
@@ -143,4 +144,5 @@ export async function executeCaptcha(action: string): Promise<string> {
     default:
       return NONE_TOKEN
   }
-}
+}import { LANG } from "@/lib/language"
+

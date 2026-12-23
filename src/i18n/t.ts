@@ -1,33 +1,32 @@
 // Static-export-safe i18n wrapper.
-// Build-time JSON import — no runtime locale provider, no locale switching.
+// Build-time JSON import — no runtime locale provider. The language is fixed per build (lib/language: the export is built
+// once per language), so t() stays synchronous and works at module level.
 //
 // Two catalogs are maintained: messages/en.json (source of truth for the key set)
-// and messages/uk.json (the ACTIVE language). The UI ships in Ukrainian; English
-// is kept in sync as the reference/fallback. To switch the active language, change
-// the `active` import below. Copy both catalogs to other apps per the DS sync
-// procedure (see README).
+// and messages/uk.json. Copy both catalogs to other apps per the DS sync procedure (see README).
 import en from "../../messages/en.json"
 import uk from "../../messages/uk.json"
 import { createElement, Fragment, type ReactNode } from "react"
+import { LANG } from "@/lib/language"
 import { keepBrand } from "./brand"
 
-// `en` defines the canonical key set; `uk` is what users see.
-const active = uk
+// `en` defines the canonical key set.
+const active: Record<string, string> = LANG === "en" ? en : uk
 
 // BCP-47 locale of the active language — use for Intl/date formatting so dates
 // match the UI language (e.g. Ukrainian month names) instead of the browser default.
-export const locale = "uk-UA"
+export const locale = LANG === "en" ? "en-GB" : "uk-UA"
 const fallback = en
 
 type MessageKey = keyof typeof en
 
 /**
- * Translate a message key to the active-language (Ukrainian) string.
+ * Translate a message key to the string of this build's language.
  * Falls back to English, then to the key itself (safe for static export).
  * `{name}` placeholders are filled from `vars`.
  */
 export function t(key: MessageKey | string, vars?: Record<string, string | number>): string {
-  const msg = (active as Record<string, string>)[key] ?? (fallback as Record<string, string>)[key] ?? key
+  const msg = active[key] ?? (fallback as Record<string, string>)[key] ?? key
   if (!vars) return keepBrand(msg)
   return keepBrand(msg.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m)))
 }
