@@ -62,6 +62,7 @@ func TestAccessRoles_CheckerReadsTheGrants(t *testing.T) {
 	other := mustSeedEventForParticipants(t, db, "access-roles-other").ID
 	user := mustSeedUser(t, db, "access-roles@test.test")
 	member := mustSeedUser(t, db, "access-roles-member@test.test")
+	agExec(t, db, `UPDATE users SET status = 'active'`)
 	checker := rights.NewChecker(rightsRepo.New(db.Queries), rights.FactorsOff, nil)
 	may := func(r rights.Right, o rights.Object) bool {
 		t.Helper()

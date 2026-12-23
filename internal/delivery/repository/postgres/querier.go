@@ -2284,7 +2284,8 @@ type Querier interface {
 	ListUserProvidersForUsers(ctx context.Context, userIds []uuid.UUID) ([]ListUserProvidersForUsersRow, error)
 	// Every role a person holds, their own and through groups (an archived group gives nothing), on all objects (both
 	// ids null), on single events and on single modules, with what each role holds. Expired ones are included: the checker
-	// drops them by the clock.
+	// drops them by the clock. An account that is not in use (blocked, deleted, not set up yet) holds nothing, as in
+	// access_holdings.
 	ListUserRoleGrants(ctx context.Context, userID uuid.UUID) ([]ListUserRoleGrantsRow, error)
 	ListUserSettings(ctx context.Context, userID uuid.UUID) ([]NotificationUserSetting, error)
 	ListUserSignInAttempts(ctx context.Context, userID uuid.UUID) ([]ListUserSignInAttemptsRow, error)

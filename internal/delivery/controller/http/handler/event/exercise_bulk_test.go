@@ -134,3 +134,18 @@ func TestBulkExerciseActionsRefuseAnEmptySelection(t *testing.T) {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
 }
+
+func TestBulkShowingSetsEveryModuleAtOnce(t *testing.T) {
+	actor, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	path := "/api/events/" + eventID.String() + "/manage/exercises/bulk/showing"
+	body := `{"ExerciseIDs":["` + uuid.Must(uuid.NewV7()).String() + `"],"OpenMode":3,"OpenAfterSeconds":600}`
+	u := &bulkUC{}
+	w := httptest.NewRecorder()
+	testEventCRUDRouter(&eventCRUDContractUC{IUseCase: u}, actor).ServeHTTP(w, httptest.NewRequest(http.MethodPut, path, strings.NewReader(body)))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
+	}
+	if u.showing.OpenMode != eventExerciseModel.OpenAfterStart || u.showing.OpenAfterSeconds == nil || *u.showing.OpenAfterSeconds != 600 {
+		t.Fatalf("showing = %+v", u.showing)
+	}
+}

@@ -266,6 +266,7 @@ func TestReimportRechecksPreviewAgainstConcurrentFamilyAndActorChanges(t *testin
 			ctx := context.Background()
 			repo := exerciseRepo.New(db.Queries)
 			user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "recheck@test.test", importJobT0)
+			user.Status = userModel.UserStatusActive
 			user.Role = rbac.RoleSuperAdmin
 			_, err := userRepo.New(db.Queries).Create(ctx, user)
 			require.NoError(t, err)
