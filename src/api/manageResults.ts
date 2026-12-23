@@ -15,9 +15,7 @@ const scoreboardEntrySchema = z.object({
     // The questions solved in every big task of the snapshot's BigTasks, in the same order; only when a table shows them.
     TaskDone: z.array(z.number().int()).optional(),
 }).transform(entry => entry.NameHidden ? {...entry, TeamName: t("scoreboard.nameHidden")} : entry);
-const timelineEntrySchema = z.object({EventTeamID: id, EventChallengeID: id, ChallengeName: z.string(), Points: z.number().int(), SolvedAt: z.string(),
-    // Points of a question that is not solved: they count, a solve they are not.
-    Partial: z.boolean().optional()});
+const timelineEntrySchema = z.object({EventTeamID: id, EventChallengeID: id, ChallengeName: z.string(), Points: z.number().int(), SolvedAt: z.string()});
 // The overall rating of the event: the parts that count (only those that have begun and have a weight) and the teams
 // ranked by it, each with its standing in every part it takes part in.
 const ratingSchema = z.object({

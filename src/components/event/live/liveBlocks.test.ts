@@ -114,9 +114,9 @@ describe("table and solves options", () => {
         expect(liveTableSource(teams, {offset: 2}).offset).toBe(0);
     });
 
-    it("does not take a partly credited answer for a solve", () => {
-        const partial = {EventTeamID: id(2), EventChallengeID: id(102), ChallengeName: "Quiz", Points: 40, SolvedAt: "2026-10-20T07:10:00Z", Partial: true};
-        const timeline = [partial, ...results.Timeline];
+    it("does not take the penalty of a hint for a solve", () => {
+        const penalty = {EventTeamID: id(2), EventChallengeID: id(102), ChallengeName: "Quiz", Points: -10, SolvedAt: "2026-10-20T07:10:00Z"};
+        const timeline = [penalty, ...results.Timeline];
         expect(liveSolveItems(timeline, "first", 5).map(item => item.ChallengeName)).not.toContain("Quiz");
         expect(liveSolveItems(timeline, "recent", 9)).toHaveLength(results.Timeline.length);
         const facts = liveFacts(["solves", "solvedTasks", "firstBlood"], event, {...results, Timeline: timeline});

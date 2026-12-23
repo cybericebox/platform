@@ -35,7 +35,7 @@ import {choiceInput, isChoice, lastAnswerText, noChoice, type Choice} from "./an
 import {EventLoading} from "@/components/event/EventLoading";
 import {richTextHasContent, richTextVariableNames} from "@/components/event/content/richTextState";
 import {useEventVpn} from "@/components/event/vpn/EventVpn";
-import {attemptsLeft, awardedPoints, difficultyLabel, formatClock, NO_SPEND, spendAttempt, type AttemptSpend} from "./challengeBoardModel";
+import {attemptsLeft, awardedPoints, isUnscored, difficultyLabel, formatClock, NO_SPEND, spendAttempt, type AttemptSpend} from "./challengeBoardModel";
 import {t, tPlural} from "@/i18n/t";
 import {overloadedMessage} from "@/i18n/apiError";
 import {richMessage} from "./richMessage";
@@ -129,14 +129,15 @@ function ModeratorsBlock({lab, lifecycle, infrastructure}: {lab: LabRuntime | un
 
 // The solved state replaces the answer form: the points the team got (with the hint price), when and by whom.
 function SolvedPanel({challenge, at}: {challenge: OwnChallenge; at: string}) {
+    const unscored = isUnscored(challenge);
     const awarded = awardedPoints(challenge);
     const penalty = challenge.HintPenalty ?? 0;
     const when = [challenge.SolvedBy?.Name, formatClock(at)].filter(Boolean).join(", ");
     return <div className="ib-cmodal__ok event-cmodal__solved" role="status">
         {ICON.check}
         <span className="event-cmodal__solved-main">
-            <b>{t("challenges.modal.solved")}</b>
-            <span className="ib-num">{penalty > 0 ? t("challenges.modal.solvedPenalty", {awarded, total: awarded + penalty, penalty}) : `+${awarded}`}</span>
+            <b>{t(unscored ? "challenges.modal.completed" : "challenges.modal.solved")}</b>
+            {!unscored && <span className="ib-num">{penalty > 0 ? t("challenges.modal.solvedPenalty", {awarded, total: awarded + penalty, penalty}) : `+${awarded}`}</span>}
             {(challenge.FirstSolveBonus ?? 0) > 0 && <small>{t("challenges.modal.solvedBonus", {bonus: challenge.FirstSolveBonus!})}</small>}
             {when && <small>{when}</small>}
         </span>
@@ -656,7 +657,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 <h2 className="ib-cmodal__title" id={`${id}-t`} tabIndex={-1} ref={titleRef}>{challenge.Snapshot.name}</h2>
                 <p className="ib-cmodal__meta">
                     {theory && <span className="ib-tag">{t("challenges.theory.label")}</span>}
-                    {!inline && !theory && <span className="ib-num">{pointsLabel(challenge.Points)}</span>}
+                    {!inline && !theory && <span className="ib-num">{isUnscored(challenge) ? t("challenges.points.none") : pointsLabel(challenge.Points)}</span>}
                     {challenge.Infrastructure && !inline && <span className="ib-tag event-cmodal__lab-tag" aria-label={t("challenges.modal.lab")} title={t("challenges.modal.lab")}><Network aria-hidden="true" /><span>{t("challenges.modal.lab")}</span></span>}
                     {showDifficulty && !inline && !theory && <span className="ib-tag">{difficultyLabel(challenge.Snapshot.difficulty)}</span>}
                     {solved && !inline && <span className="ib-tag ib-tag--ok">{ICON.check}{t("challenges.modal.solved")}</span>}
@@ -699,7 +700,6 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 {!theory && hints.length > 0 && <HintsBlock key={challenge.EventChallengeID} challenge={{...challenge, Hints: hints}} eventID={eventID} moderators={moderators} teamMode={teamMode} previewMode={isPreview} chargeMode={hintChargeMode} closed={stageClosed || withdrawn} locked={!moderators && submitBlocked.length > 0} variables={values.variables} links={values.links} openVariables={openVariables} onUnlocked={() => onHintUnlocked?.()} onRuntimeRetry={() => void lab.refetch()} runtimeUnavailable={runtimeWithdrawn || !!effectiveLifecycle?.LogicalClosed || runtimeEnded || unavailable} />}
                 {stageClosed && <p className="event-cmodal__closed" role="status">{t("challenges.modal.stageClosed")}</p>}
                 {withdrawn && <p className="event-cmodal__closed" role="status">{t("challenges.modal.withdrawn")}</p>}
-                {!theory && !solved && !accepted && (challenge.PartialPoints ?? 0) > 0 && <p className="ib-cmodal__hint" role="status">{tPlural("challenges.partial", challenge.PartialPoints!)}</p>}
                 {!theory && (solved || accepted) && <SolvedPanel challenge={challenge} at={challenge.SolvedAt ?? new Date(now).toISOString()} />}
                 {!theory && !solved && finished && !moderators && <p className="event-cmodal__closed" role="status">{richMessage(t("challenges.modal.finished"), {strong: <b>{t("challenges.modal.finishedStrong")}</b>})}</p>}
             </div>

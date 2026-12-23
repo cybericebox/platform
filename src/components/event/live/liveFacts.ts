@@ -25,8 +25,8 @@ export function liveFactItems(widget: LiveWidget): LiveFactKey[] {
 export type LiveFact = {key: LiveFactKey; value: string; label: string; text: boolean};
 
 export function liveFacts(keys: LiveFactKey[], event: PublicEventInfo, results: ManageResultsSnapshot | undefined): LiveFact[] {
-    // Partly credited answers are points, not solves.
-    const timeline = (results?.Timeline ?? []).filter(item => !item.Partial);
+    // The penalty of a hint is a line of the timeline, never a solve.
+    const timeline = (results?.Timeline ?? []).filter(item => item.Points >= 0);
     // A cut reader (a screen link, a results block) gets ready numbers instead of the solve list.
     const facts = results?.Facts ?? null;
     const out: LiveFact[] = [];

@@ -525,7 +525,7 @@ function LiveTable({widget, event, results, now, metrics, edit, suffix, legend, 
 // “Latest solves”, or in “First solves” only the first solve of
 // each task (first blood), newest first.
 export function liveSolveItems(timeline: ManageResultsSnapshot["Timeline"], mode: unknown, rows: number): ManageResultsSnapshot["Timeline"] {
-    const sorted = timeline.filter(item => !item.Partial).sort((a, b) => a.SolvedAt.localeCompare(b.SolvedAt));
+    const sorted = timeline.filter(item => item.Points >= 0).sort((a, b) => a.SolvedAt.localeCompare(b.SolvedAt));
     const firsts = new Map<string, typeof sorted[number]>();
     for (const item of sorted) if (!firsts.has(item.EventChallengeID)) firsts.set(item.EventChallengeID, item);
     const items = mode === "first" ? [...firsts.values()] : sorted;
