@@ -83,6 +83,7 @@ type (
 		ListVersions(ctx context.Context, exerciseID uuid.UUID) ([]exerciseUseCase.VersionListItem, error)
 		// deploy (per-variant test)
 		DeployVariantTest(ctx context.Context, userID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error)
+		DeployVariantWalkthrough(ctx context.Context, userID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error)
 		TestRunLengths(ctx context.Context) (allowed []int, defaultMinutes int)
 		DeployTestStatus(ctx context.Context, userID, deployID uuid.UUID) (exerciseModel.LabDeployStatus, error)
 		TestDeployDossier(ctx context.Context, actor exerciseUseCase.Actor, deployID uuid.UUID) (exerciseUseCase.DossierView, error)

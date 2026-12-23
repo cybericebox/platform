@@ -327,6 +327,20 @@ func (u *ExerciseUseCase) DeployEventPreviewVariantTest(ctx context.Context, eve
 	return u.deployVariantTest(ctx, &eventID, ownerID, versionID, variantID, length, nil)
 }
 
+// DeployVariantWalkthrough is the test of a variant without its laboratory, even when it has one: the author walks through
+// the module as a participant reads it and tries the answers. What a task asks of the laboratory is not checked.
+func (u *ExerciseUseCase) DeployVariantWalkthrough(ctx context.Context, ownerID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error) {
+	lease, err := u.testLength(ctx, length)
+	if err != nil {
+		return exerciseModel.DeployHandle{}, err
+	}
+	_, variant, _, err := u.loadVersionVariant(ctx, versionID, variantID)
+	if err != nil {
+		return exerciseModel.DeployHandle{}, err
+	}
+	return u.deployStaticTest(ctx, ownerID, versionID, variant, lease)
+}
+
 // TestRunLengths are the run lengths an author may choose and the one taken when none is chosen.
 func (u *ExerciseUseCase) TestRunLengths(ctx context.Context) (allowed []int, defaultMinutes int) {
 	leases := u.testRunLeases(ctx)

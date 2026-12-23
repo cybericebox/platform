@@ -307,6 +307,9 @@ func (f *fakeUC) DeployVariantTest(_ context.Context, _, _, _ uuid.UUID, length 
 	f.deployLength = length
 	return f.deployHandle, f.err
 }
+func (f *fakeUC) DeployVariantWalkthrough(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, time.Duration) (exerciseModel.DeployHandle, error) {
+	return f.deployHandle, f.err
+}
 func (f *fakeUC) TestRunLengths(context.Context) ([]int, int) { return []int{15, 30, 45, 60, 120}, 120 }
 func (f *fakeUC) DeployTestStatus(_ context.Context, _, _ uuid.UUID) (exerciseModel.LabDeployStatus, error) {
 	return f.deployStatus, f.err

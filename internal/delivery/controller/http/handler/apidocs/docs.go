@@ -50024,6 +50024,10 @@ const docTemplate = `{
                 "LeaseMinutes": {
                     "description": "LeaseMinutes is the run length the author chose: one of the lengths offered (GET /exercises/test-runs/lengths);\n0 or absent takes the lease in force.",
                     "type": "integer"
+                },
+                "NoLab": {
+                    "description": "NoLab: walk through the module without its laboratory (answers can be tried, nothing is deployed).",
+                    "type": "boolean"
                 }
             }
         },
