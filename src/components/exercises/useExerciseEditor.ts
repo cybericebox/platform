@@ -415,8 +415,11 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
       try {
         if (!exerciseId) {
           const key = pendingBufferKey(knownUserId, null)
-          const pending = readPendingChanges(key)
-          if (pending && !canWrite) clearPendingChanges(key)
+          let pending = readPendingChanges(key)
+          // A visit without typing leaves a blank form behind: nothing to restore, nothing to say.
+          const blank = pending !== null && !pending.sealed && !hasDraftContent(pending.identity, pending.draft)
+          if (pending && (!canWrite || blank)) clearPendingChanges(key)
+          if (blank) pending = null
           const opened: OpenedSecrets = pending?.sealed && canWrite ? await openPendingSecrets(key, pending) : { status: "none" }
           if (pending && canWrite && !cancelled) {
             if (opened.status === "later") heldSecretsRef.current = { key, pending }

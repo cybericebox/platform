@@ -17,7 +17,9 @@ export { timeLeft }
  * previous list, so it never flickers.
  */
 export function RunningTestsMenu() {
-  const { items, refresh, forget } = useActiveDeploys(null, true)
+  const { items: deploys, refresh, forget } = useActiveDeploys(null, true)
+  // A run without a lab ("static") is not a running lab: neither counted nor listed here.
+  const items = deploys.filter((item) => item.Kind !== "static")
   // A test may have been started or ended on another page: look again whenever the page changes.
   const pathname = usePathname()
   useEffect(() => { void refresh() }, [pathname, refresh])

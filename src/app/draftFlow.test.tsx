@@ -32,6 +32,7 @@ vi.mock("@/api/exercises/versions", () => ({
 }))
 
 import { listExerciseTags } from "@/api/exercises/catalog"
+import { toast } from "@/components/ui/toast"
 import NewExercisePage from "./new/page"
 import CatalogPage from "./page"
 
@@ -53,6 +54,18 @@ beforeEach(() => {
 })
 
 describe("unsaved draft flow", () => {
+  it("says nothing about a restore after a visit of the new task page without typing", async () => {
+    const first = render(<NewExercisePage />)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1500)) })
+    first.unmount()
+    await act(async () => {})
+    const second = render(<NewExercisePage />)
+    await screen.findByLabelText(/ed.a.general.name.label/)
+    await act(async () => {})
+    expect(toast.success).not.toHaveBeenCalledWith("admin.ex.create.localOmitted")
+    second.unmount()
+  })
+
   it.each(["description", "name too short"])("shows the draft in the catalog after leaving the new task page (%s)", async (what) => {
     const first = render(<NewExercisePage />)
     vi.useFakeTimers()
