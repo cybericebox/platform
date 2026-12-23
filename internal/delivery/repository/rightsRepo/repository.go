@@ -3,16 +3,21 @@ package rightsRepo
 
 import (
 	"context"
+	"errors"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	mediaModel "github.com/cybericebox/backend/internal/model/media"
 )
 
 type Queries interface {
 	ListUserRoleGrants(ctx context.Context, userID uuid.UUID) ([]postgres.ListUserRoleGrantsRow, error)
 	ListReadyRoleRights(ctx context.Context) ([]postgres.ListReadyRoleRightsRow, error)
+	RightsModuleOwner(ctx context.Context, moduleID uuid.UUID) (uuid.NullUUID, error)
+	ListFileExerciseIDs(ctx context.Context, arg postgres.ListFileExerciseIDsParams) ([]uuid.UUID, error)
 }
 
 // Repository implements rights.Store on the database, without a cache.
@@ -66,4 +71,21 @@ func (r *Repository) Roles(ctx context.Context) ([]rights.Role, error) {
 			Builtin: row.Builtin, System: row.System, Rights: rights.NewSet(asRights(row.Rights)...).List()}
 	}
 	return out, nil
+}
+
+// ModuleOwner returns the event that owns the module; uuid.Nil for a catalog module and for one that is not there.
+func (r *Repository) ModuleOwner(ctx context.Context, moduleID uuid.UUID) (uuid.UUID, error) {
+	owner, err := r.q.RightsModuleOwner(ctx, moduleID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return uuid.Nil, nil
+	case err != nil:
+		return uuid.Nil, err
+	}
+	return owner.UUID, nil
+}
+
+// FileModules returns the modules whose versions hold the file.
+func (r *Repository) FileModules(ctx context.Context, fileID uuid.UUID) ([]uuid.UUID, error) {
+	return r.q.ListFileExerciseIDs(ctx, postgres.ListFileExerciseIDsParams{FileID: fileID, RefType: mediaModel.RefTypeExerciseVersion})
 }

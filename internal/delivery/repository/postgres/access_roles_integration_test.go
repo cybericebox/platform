@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofrs/uuid"
+
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
@@ -173,5 +175,24 @@ func TestAccessRoles_OneStatementMovesTheVersionOnce(t *testing.T) {
 		if got := versions(); got != want {
 			t.Errorf("%s: access_version = %v, want %v", name, got, want)
 		}
+	}
+}
+
+func TestAccessRoles_ModuleOwner(t *testing.T) {
+	ctx := context.Background()
+	db := testhelpers.SetupTestDB(t)
+	repo := rightsRepo.New(db.Queries)
+	event := mustSeedEventForParticipants(t, db, "access-roles-module").ID
+	catalog, owned := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	agExec(t, db, `INSERT INTO exercises (id, name, created_at, updated_at) VALUES ($1, 'catalog', now(), now())`, catalog)
+	agExec(t, db, `INSERT INTO exercises (id, name, created_at, updated_at, scope, owner_event_id) VALUES ($1, 'owned', now(), now(), 1, $2)`, owned, event)
+	for id, want := range map[uuid.UUID]uuid.UUID{catalog: uuid.Nil, owned: event, uuid.Must(uuid.NewV7()): uuid.Nil} {
+		got, err := repo.ModuleOwner(ctx, id)
+		if err != nil || got != want {
+			t.Errorf("owner of %s = %s, %v; want %s", id, got, err, want)
+		}
+	}
+	if modules, err := repo.FileModules(ctx, uuid.Must(uuid.NewV7())); err != nil || len(modules) != 0 {
+		t.Errorf("modules of a file nobody uses: %v %v", modules, err)
 	}
 }

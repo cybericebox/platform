@@ -42,3 +42,9 @@ SELECT role.key,
 FROM access_roles role
 WHERE role.event_id IS NULL
 ORDER BY role.key;
+
+-- name: RightsModuleOwner :one
+-- The event that owns a module; null for a catalog module.
+SELECT owner_event_id
+FROM exercises
+WHERE id = sqlc.arg(module_id);
