@@ -31,7 +31,7 @@ import { safeReturnTo } from "@/lib/auth"
 import { apiDelete, apiGet, apiPost } from "@/api/client"
 import { googleHint, googleStartUrl } from "@/lib/googleStart"
 import { signInWithPasskey } from "@/api/passkeySignIn"
-import { afterSignInUrl } from "@/api/secondFactor"
+import { afterSignInUrl, secondStepUrl, type FirstStepResult } from "@/api/secondFactor"
 import { conditionalPasskeysAvailable, isPasskeyDismissed, passkeysSupported } from "@/lib/passkey"
 import { localizedError } from "@/i18n/apiError"
 import { KeyRound } from "lucide-react"
@@ -53,7 +53,8 @@ type SignInValues = z.infer<typeof SignInSchema>
 export function SignInScreen() {
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? ""
-  useGuestOnly(params !== null, returnTo || undefined)
+  // reauth=1: a signed-in person signs in again (a lost second factor), so the form stays.
+  useGuestOnly(params !== null && params.get("reauth") !== "1", returnTo || undefined)
 
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -182,7 +183,7 @@ export function SignInScreen() {
       // required:false — a 401 here means "credentials rejected", which must be
       // shown inline. Without it the client would treat the 401 as "not signed
       // in" and redirect to this very page, swallowing the error.
-      const { RedirectURL } = await apiPost<{ RedirectURL: string }>(
+      const { RedirectURL, SecondStep } = await apiPost<FirstStepResult>(
         "/api/auth/sign-in",
         body,
         undefined,
@@ -190,6 +191,10 @@ export function SignInScreen() {
       )
 
       // The button stays busy while the browser navigates: a second click would open a second session.
+      if (SecondStep) {
+        window.location.assign(secondStepUrl(returnTo || undefined))
+        return
+      }
       window.location.assign(await afterSignInUrl(RedirectURL || safeReturnTo(returnTo || undefined)))
     } catch (err) {
       // Localized by the error's stable code (Status.Code), not the English message.

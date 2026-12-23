@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
+import { hosts } from "@/lib/hosts"
 import { isPasskeyDismissed } from "@/lib/passkey"
 import { cleanTotpCode, TOTP_DIGITS } from "@/lib/stepUp"
 import { ReauthPasswordField } from "./ReauthPasswordField"
@@ -86,11 +87,11 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, 
   hasPassword: boolean
   disabled?: boolean
 }) {
-  // reauth=1: the person is signed in, so the recovery page must not send them away as a guest-only page does.
-  // The recovery sign-in checks the password too: an account without one is not offered it.
-  const recovery = hasPassword && (
+  // The recovery code is taken on the second step of a new sign-in (password or Google); reauth=1 keeps the signed-in
+  // person on the sign-in form.
+  const recovery = (
     <p className="flex justify-center text-center">
-      <Link href={`/sign-in/recovery?reauth=1${returnTo ? `&return_to=${encodeURIComponent(returnTo)}` : ""}`} className={authLinkClass}>
+      <Link href={`/sign-in?reauth=1&return_to=${encodeURIComponent(returnTo ?? `https://${hosts().id}/profile/?tab=security`)}`} className={authLinkClass}>
         {t("stepUp.useRecoveryCode")}
       </Link>
     </p>

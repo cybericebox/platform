@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The request shapes of the second-factor calls against the real api client (fetch stubbed), and how a 401 travels:
-// a dead session goes to sign-in, a step-up request reaches the caller, a failed recovery sign-in stays on the form.
+// a dead session goes to sign-in, a step-up request reaches the caller, a failed second step stays on its page.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const getPasskey = vi.hoisted(() => vi.fn())
@@ -13,7 +13,7 @@ import {
   finishTotp,
   regenerateRecoveryCodes,
   removeTotp,
-  signInWithRecoveryCode,
+  secondStepWithCode,
   stepUp,
 } from "./secondFactor"
 import { reportServiceAvailable } from "@/lib/serviceStatus"
@@ -112,13 +112,13 @@ describe("second-factor calls", () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it("a failed recovery sign-in (401) stays on the form", async () => {
+  it("a failed second step (401) stays on its page", async () => {
     answers.push(json({ code: 53807 }, 401))
-    const err = await signInWithRecoveryCode({ Email: "a@b.c", Password: "pw", Code: "AAAA-BBBB-CCCC", RecaptchaToken: "none" }).catch((e: unknown) => e)
+    const err = await secondStepWithCode("recovery", "AAAA-BBBB-CCCC").catch((e: unknown) => e)
     expect(err).toBeInstanceOf(ApiError)
     expect((err as ApiError).code).toBe(53807)
     expect(replace).not.toHaveBeenCalled()
-    expect(calls[0].body).toEqual({ Email: "a@b.c", Password: "pw", Code: "AAAA-BBBB-CCCC", RecaptchaToken: "none" })
+    expect(calls[0].body).toEqual({ Code: "AAAA-BBBB-CCCC" })
   })
 
   it("a sign-in goes to the enrolment screen while the account must still set up a second factor", async () => {
