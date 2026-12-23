@@ -65,10 +65,6 @@ export async function downloadExport(stored: StoredExport, idCount: number, onPr
   return { blob, filename: name || stored.Name || (idCount === 1 ? "exercise.cybericebox.zip" : "exercises.cybericebox.zip") }
 }
 
-export async function exportExercises(input: ExportInput, onProgress?: (percent: number) => void, onStage?: (stage: ArchiveStage) => void): Promise<ExportedArchive> {
-  return downloadExport(await createExport(input, onStage), input.IDs.length, onProgress)
-}
-
 /** A ready-to-import example task archive. */
 export async function downloadImportExample(): Promise<ExportedArchive> {
   const { blob, filename } = await apiGetBlob(`${BASE}/import/example`)

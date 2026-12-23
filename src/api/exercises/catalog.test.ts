@@ -8,7 +8,6 @@ vi.mock('@/api/client')
 
 import * as client from '@/api/client'
 import {
-  listExercises,
   listExercisesPage,
   listExerciseTags,
   listExerciseAuthors,
@@ -53,36 +52,6 @@ const rawExercise = {
   UpdatedAt: '2026-01-02T00:00:00Z',
   UpdatedBy: null,
 }
-
-describe('listExercises', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('calls apiGet with the bare base path when no filter', async () => {
-    mockApiGet.mockResolvedValueOnce({ Items: [], Total: 0 })
-    await listExercises()
-    expect(mockApiGet.mock.calls[0][0]).toBe('/api/exercises')
-  })
-
-  it('builds search, repeated tags, cursor and pageSize params', async () => {
-    mockApiGet.mockResolvedValueOnce({ Items: [], Total: 0 })
-    await listExercises({ search: 'sql', tags: ['web', 'crypto'], cursor: EX_ID, pageSize: 50 })
-    const [path] = mockApiGet.mock.calls[0]
-    expect(path).toBe(`/api/exercises?search=sql&tags=web&tags=crypto&cursor=${EX_ID}&pageSize=50`)
-  })
-
-  it('normalises null Exercises and null Tags', async () => {
-    mockApiGet.mockResolvedValueOnce({ Items: null, Total: 0 })
-    const empty = await listExercises()
-    expect(empty.Items).toEqual([])
-
-    mockApiGet.mockResolvedValueOnce({
-      Items: [{ ...rawListItem, Tags: null }],
-      Total: 1,
-    })
-    const result = await listExercises()
-    expect(result.Items[0].Tags).toEqual([])
-  })
-})
 
 describe('listExercisesPage', () => {
   beforeEach(() => vi.clearAllMocks())

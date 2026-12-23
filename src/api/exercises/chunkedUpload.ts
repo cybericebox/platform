@@ -12,7 +12,7 @@
  */
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
-import { ApiError, apiDelete, apiGet, apiPost } from "@/api/client"
+import { ApiError, apiGet, apiPost } from "@/api/client"
 import { sendXhr } from "@/api/exercises/xhr"
 import type { UploadedFile } from "@/api/exercises/files"
 import { chunkedUploadKey } from "@/lib/storageKeys"
@@ -214,12 +214,4 @@ export async function uploadChunks(
 /** Forgets the stored upload id of the file (the server is not asked): the next upload of the file starts anew. */
 export function forgetChunkedUpload(file: File, purpose?: string): void {
   writeStored(fileKey(file, purpose), null)
-}
-
-/** Gives up an upload: the server drops it with its chunks and the browser forgets it. */
-export async function abandonChunkedUpload(file: File): Promise<void> {
-  const key = fileKey(file)
-  const stored = readStored(key)
-  writeStored(key, null)
-  if (stored) await apiDelete(`${UPLOADS}/${stored}`).catch(() => undefined)
 }

@@ -19,7 +19,7 @@
  *    is stored; an empty Value on save means "keep the stored one";
  *  - VisualRender is opaque backend JSON; the editor preserves its canvas layout.
  */
-import { apiDelete, apiGet, apiPost, apiPut, apiKeepalive } from "@/api/client"
+import { apiGet, apiPost, apiPut, apiKeepalive } from "@/api/client"
 import { normalizeElevation, type Elevation } from "./elevation"
 import { readPublishWarnings, type PublishWarning } from "./publishWarnings"
 import type { ResourceAmount } from "./capabilities"
@@ -622,10 +622,6 @@ export function saveDraftKeepalive(exerciseId: string, input: SaveDraftInput, re
   return apiKeepalive("PUT", `${BASE}/${exerciseId}/draft`, { ...input, Revision: revision })
 }
 
-/** DELETE /api/exercises/:id/draft?revision= — discards the working copy the caller saw at `revision` (409 when it changed). */
-export async function discardDraft(exerciseId: string, revision: string): Promise<void> {
-  await apiDelete<void>(`${BASE}/${exerciseId}/draft?${new URLSearchParams({ revision })}`)
-}
 /** POST /api/exercises/:id/checkpoints — snapshot of the working copy with an optional caption (≤ 500). */
 export async function createCheckpoint(exerciseId: string, note = ""): Promise<Version> {
   const trimmed = note.trim()

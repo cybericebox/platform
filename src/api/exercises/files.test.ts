@@ -3,7 +3,7 @@ import { ApiError } from "@/api/client"
 import { apiOrigin } from "@/lib/origins"
 import { isServiceDown, reportServiceAvailable } from "@/lib/serviceStatus"
 import * as client from "@/api/client"
-import { uploadExerciseAttachment, uploadExerciseFile, exerciseFileURL } from "./files"
+import { uploadExerciseAttachment, uploadExerciseFile } from "./files"
 
 vi.mock("@/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/client")>()),
@@ -97,12 +97,6 @@ describe("exercise file upload", () => {
     expect(setCookie).toHaveBeenCalledWith(expect.stringContaining("cib_return_to="))
     expect(replace).toHaveBeenCalledWith("https://id.cybericebox-dev.pp.ua/sign-in")
     expect(settled).not.toHaveBeenCalled()
-  })
-})
-
-describe("exerciseFileURL", () => {
-  it("builds the cookie-authenticated download URL", () => {
-    expect(exerciseFileURL(FILE_ID)).toBe(`${apiOrigin}/api/exercises/files/${FILE_ID}`)
   })
 })
 
