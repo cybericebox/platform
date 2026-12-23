@@ -18,3 +18,11 @@ export const TOTP_DIGITS = 6
 export function cleanTotpCode(raw: string): string {
   return raw.replace(/\D/g, "").slice(0, TOTP_DIGITS)
 }
+
+/** The session was confirmed (here or in another tab) and the confirmation still counts. */
+export function stepUpFresh(status: SecondFactorStatus, now = Date.now()): boolean {
+  return Boolean(status.StepUpMethod && status.StepUpExpiresAt && Date.parse(status.StepUpExpiresAt) > now)
+}
+
+/** The page of ID that confirms with a passkey: the server takes it from the sign-in site only. */
+export const passkeyPage = (id: string, returnTo: string) => `${id}/step-up/?return_to=${encodeURIComponent(returnTo)}`

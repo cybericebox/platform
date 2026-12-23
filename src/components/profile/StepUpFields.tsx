@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/input"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { idOrigin } from "@/lib/origins"
-import { isPasskeyDismissed } from "@/lib/passkey"
 import { cleanTotpCode, TOTP_DIGITS } from "@/lib/stepUp"
 import { ReauthPasswordField } from "./ReauthPasswordField"
 
@@ -24,7 +23,6 @@ const CODE_FIELD_ERRORS = [STEP_UP_FAILED, TOTP_CODE_USED, TOTP_INVALID_CODE]
 
 /** Where a failed confirmation is shown: beside its field, or on the form (dialog). */
 export function confirmErrorPlace(err: unknown, method: ConfirmMethod): { field?: () => string; form?: () => string } {
-  if (isPasskeyDismissed(err)) return { form: () => t("stepUp.passkeyCancelled") }
   if (err instanceof ApiError && err.status < 500 && err.code != null) {
     if (method === "totp" && CODE_FIELD_ERRORS.includes(err.code)) return { field: () => localizedError(err) }
     if (method === "password" && err.code === WRONG_PASSWORD) return { field: () => localizedError(err) }

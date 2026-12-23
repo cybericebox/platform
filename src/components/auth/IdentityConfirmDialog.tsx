@@ -10,8 +10,8 @@ import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { t } from "@/i18n/t"
 import { registerIdentityConfirm } from "@/lib/identityConfirm"
-import { passkeysSupported } from "@/lib/passkey"
-import { confirmMethods } from "@/lib/stepUp"
+import { idOrigin } from "@/lib/origins"
+import { confirmMethods, passkeyPage, stepUpFresh } from "@/lib/stepUp"
 
 type Loaded = { status: SecondFactorStatus; hasPassword: boolean }
 
@@ -27,7 +27,8 @@ export function IdentityConfirmDialog() {
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
-  const methods = data ? confirmMethods(data.status, passkeysSupported()) : []
+  // The passkey is used on the page of ID, so this browser's support for it does not matter here.
+  const methods = data ? confirmMethods(data.status, true) : []
   const form = useConfirmForm(methods, data?.hasPassword ?? false)
   const { reset } = form
 
@@ -69,6 +70,16 @@ export function IdentityConfirmDialog() {
     settle.current = null
   }
 
+  // Confirmed in another tab (the passkey): back here, go on by itself.
+  const closeRef = useRef(close)
+  useEffect(() => { closeRef.current = close })
+  useEffect(() => {
+    if (!open) return
+    const check = () => { getSecondFactorStatus().then((status) => { if (settle.current && stepUpFresh(status)) closeRef.current(true) }, () => undefined) }
+    window.addEventListener("focus", check)
+    return () => window.removeEventListener("focus", check)
+  }, [open])
+
   // The field to type in takes the focus once it is there. Only then: a later change of method leaves the focus on the
   // radio, so the arrow keys keep working.
   const body = useRef<HTMLDivElement>(null)
@@ -83,6 +94,11 @@ export function IdentityConfirmDialog() {
 
   const submit = async () => {
     if (!form.ready || !method || busy) return
+    // The server takes a passkey from the sign-in site only.
+    if (method === "passkey") {
+      window.open(passkeyPage(idOrigin, window.location.href), "_blank", "noopener")
+      return
+    }
     setBusy(true)
     setFormError(null)
     form.setFieldError(null)

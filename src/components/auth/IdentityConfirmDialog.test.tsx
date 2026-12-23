@@ -9,16 +9,18 @@ const ok = (data?: unknown) => json(200, { Status: { Code: 10000 }, Data: data }
 
 describe("the confirmation of the person", () => {
   let confirmed = false
+  let factors: Record<string, unknown>
   let refusal = 53801
   const calls: string[] = []
   beforeEach(() => {
     confirmed = false
     refusal = 53801
+    factors = { TOTPEnabled: true, Passkeys: 0, HasSecondFactor: true }
     calls.length = 0
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
       const path = new URL(url).pathname
       calls.push(`${init.method} ${path}`)
-      if (path === "/api/auth/second-factor") return ok({ TOTPEnabled: true, Passkeys: 0, HasSecondFactor: true })
+      if (path === "/api/auth/second-factor") return ok(factors)
       if (path === "/api/auth/account") return ok({ HasPassword: true })
       if (path === "/api/auth/step-up") { confirmed = true; return ok() }
       return confirmed ? ok("done") : json(refusal === 53801 ? 401 : 403, { Status: { Code: refusal } })
@@ -55,6 +57,23 @@ describe("the confirmation of the person", () => {
     await first
     void apiPost("/api/anything", {}).catch(() => {})
     expect(await screen.findByLabelText("Код із застосунку")).toHaveValue("")
+  })
+
+  it("sends a passkey to ID in a new tab and goes on once the session is confirmed", async () => {
+    factors = { TOTPEnabled: false, Passkeys: 1, HasSecondFactor: true }
+    const open = vi.spyOn(window, "open").mockReturnValue(null)
+    render(<IdentityConfirmDialog />)
+    const result = apiPost("/api/anything", {})
+    await screen.findByText("Підтвердження відкриється в новій вкладці.")
+    fireEvent.click(screen.getByRole("button", { name: "Підтвердити ключем доступу" }))
+    expect(open).toHaveBeenCalledWith(expect.stringContaining("/step-up/?return_to="), "_blank", "noopener")
+    // Confirmed over there: the status says so when the person comes back.
+    confirmed = true
+    factors = { ...factors, StepUpMethod: "passkey", StepUpExpiresAt: new Date(Date.now() + 60_000).toISOString() }
+    window.dispatchEvent(new Event("focus"))
+    await expect(result).resolves.toBe("done")
+    expect(calls).not.toContain("POST /api/auth/step-up")
+    open.mockRestore()
   })
 
   it("says that a second factor is missing", async () => {

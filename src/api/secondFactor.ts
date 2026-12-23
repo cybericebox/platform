@@ -1,7 +1,6 @@
 // The second factor of the account and the step-up (the confirmation). The same names as in id-frontend; here only what a
 // confirmation needs: the factors are managed on ID.
 import { apiGet, apiPost, STEP_UP_REQUIRED } from "@/api/client"
-import { getPasskey, type PasskeyCeremony } from "@/lib/passkey"
 
 export { STEP_UP_REQUIRED }
 
@@ -35,16 +34,10 @@ export type ConfirmInput = { code?: string; password?: string }
 export const getSecondFactorStatus = () => apiGet<SecondFactorStatus>("/api/auth/second-factor")
 
 /**
- * N29: confirm this session for 5 minutes. A passkey runs its own ceremony (the server asks for user verification);
- * the browser prompt throws a DOMException when it is closed (lib/passkey isPasskeyDismissed).
+ * N29: confirm this session for 5 minutes. A passkey is not sent from here: the server takes it on the page of ID only
+ * (lib/stepUp passkeyPage).
  */
 export async function stepUp(method: ConfirmMethod, input: ConfirmInput = {}): Promise<void> {
-  if (method === "passkey") {
-    const ceremony = await apiPost<PasskeyCeremony>("/api/auth/step-up/passkey/begin", {})
-    const Credential = await getPasskey(ceremony.Options)
-    await apiPost("/api/auth/step-up", { Method: "passkey", CeremonyID: ceremony.CeremonyID, Credential })
-    return
-  }
   const body = method === "totp" ? { Method: "totp", Code: input.code ?? "" } : { Method: "password", Password: input.password ?? "" }
   await apiPost("/api/auth/step-up", body)
 }
