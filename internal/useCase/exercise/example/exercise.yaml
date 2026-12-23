@@ -24,10 +24,10 @@ schema: cib-exercise/2.0  # обовʼязкове. пишеться перши�
 # Теорія та нові види відповіді є лише в 2.0. Платформа сама пише 2.0 лише модулю, якому це потрібно, іншому — 1.0. Ключі:
 #   у завданні
 #     kind: theory  — можна пропустити (типово practice). теорія лише читається: у неї є content і немає difficulty, check, description, hints і placeholders; інші завдання не можуть на неї чекати
-#     content:  — лише для теорії, блоки по порядку, до 30; при публікації щонайменше один
+#     content:  — лише для теорії, блоки по порядку, до 100; при публікації щонайменше один
 #       - {type: text, doc: …}  — документ редактора, як опис завдання
-#       - {type: image, file: files/arp.png, name: arp.png, alt: Схема запиту}
-#       - {type: video, file: files/demo.mp4, title: Демонстрація}
+#       - {type: image, file: files/arp.png, name: arp.png, alt: Схема запиту, caption: Як іде запит}
+#       - {type: video, file: files/demo.mp4, title: Демонстрація, poster: files/demo.png, subtitles: files/demo.vtt}
 #       - {type: file, file: files/dump.pcap, name: dump.pcap}
 #       - {type: embed, provider: youtube, video_id: dQw4w9WgXcQ, title: Лекція}  — provider: youtube або vimeo; адреса й HTML не приймаються
 #   у check.answer
@@ -232,15 +232,15 @@ versions:  # обовʼязкове. версії модуля, щонаймен
           - key: intro  # можна пропустити. назва завдання в межах варіанта (див. вище)
             name: Як працює OSPF  # обовʼязкове. назва завдання, 3–50 символів без пробілів на краях
             kind: theory  # обовʼязкове. practice | theory; типово practice. Теорія лише читається: у неї є content і немає difficulty, check, description, hints і placeholders; інші завдання не можуть на неї чекати
-            content:  # обовʼязкове. лише для теорії: блоки по порядку, до 30, для публікації щонайменше один
+            content:  # обовʼязкове. лише для теорії: блоки по порядку, до 100, для публікації щонайменше один
               - type: text  # обовʼязкове. text | image | video | embed | file
                 doc: Маршрутизатори OSPF будують карту мережі й самі знаходять найкоротші шляхи.  # обовʼязкове. лише для text: текст або документ редактора, як опис завдання; без підстановок
               - type: embed  # обовʼязкове. text | image | video | embed | file
                 provider: youtube  # обовʼязкове. лише для embed: youtube | vimeo; адреса й HTML не приймаються
                 video_id: dQw4w9WgXcQ  # обовʼязкове. лише для embed: ідентифікатор ролика (youtube — 11 символів, vimeo — 6–12 цифр)
                 title: Лекція  # можна пропустити. підпис відео (video і embed), до 300 символів
-              # - {type: image, file: files/map.png, name: map.png, alt: Схема мережі}  — картинка PNG, JPEG або WebP до 5 МБ; alt до 300 символів
-              # - {type: video, file: files/demo.mp4, title: Демонстрація}  — відео MP4 або WebM до 50 МБ
+              # - {type: image, file: files/map.png, name: map.png, alt: Схема мережі, caption: Мережа стенда}  — картинка PNG, JPEG або WebP до 5 МБ; alt і caption (видимий підпис, також для video та embed) до 300 символів
+              # - {type: video, file: files/demo.mp4, title: Демонстрація, poster: files/demo.png, subtitles: files/demo.vtt}  — відео MP4 або WebM до 50 МБ; poster (також для embed) — картинка обкладинки, subtitles — WebVTT до 1 МБ
               # - {type: file, file: files/capture.pcap, name: capture.pcap}  — файл для завантаження
           - key: ports  # можна пропустити. назва завдання в межах варіанта (див. вище)
             name: Порти служб  # обовʼязкове. назва завдання, 3–50 символів без пробілів на краях

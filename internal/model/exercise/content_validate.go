@@ -16,7 +16,7 @@ import (
 
 // Limits of a theory task.
 const (
-	MaxContentBlocks   = 30
+	MaxContentBlocks   = 100
 	MaxContentBytes    = 200 << 10
 	MaxBlockLabelRunes = 300
 	maxFileNameRunes   = 255
@@ -29,8 +29,9 @@ var videoIDRe = map[EmbedProvider]*regexp.Regexp{
 
 // Limits of the media a theory task shows inside the page; a longer film is an embed.
 const (
-	MaxTheoryImageBytes = 5 << 20
-	MaxTheoryVideoBytes = 50 << 20
+	MaxTheoryImageBytes     = 5 << 20
+	MaxTheoryVideoBytes     = 50 << 20
+	MaxTheorySubtitlesBytes = 1 << 20
 )
 
 // StoredFile is what the media check reads of a file.
@@ -40,35 +41,54 @@ type StoredFile interface {
 	Head(id uuid.UUID) ([]byte, error)
 }
 
-// ValidateContentMedia refuses a picture or a film of a theory task over its limit or of a type a page does not show
-// (PNG, JPEG, WebP; MP4, WebM), judged by the content and not the name. A block without a file yet passes: a draft keeps
-// what is half-filled.
+// ValidateContentMedia refuses what a theory task shows inside the page when it is over its limit or of a type a page
+// does not take (pictures and posters: PNG, JPEG, WebP; films: MP4, WebM; subtitles: WebVTT), judged by the content and
+// not the name. A block without a file yet passes: a draft keeps what is half-filled.
 func (v Variant) ValidateContentMedia(files StoredFile) error {
-	kinds := map[ContentType]struct {
+	type kind struct {
 		limit int64
 		media string
-	}{ContentImage: {MaxTheoryImageBytes, "image/"}, ContentVideo: {MaxTheoryVideoBytes, "video/"}}
+	}
+	picture, film, subtitles := kind{MaxTheoryImageBytes, "image/"}, kind{MaxTheoryVideoBytes, "video/"}, kind{MaxTheorySubtitlesBytes, "text/vtt"}
 	for _, task := range v.Tasks {
 		for i, block := range task.Content {
-			kind, checked := kinds[block.Type]
-			if !checked || block.FileID == uuid.Nil {
-				continue
+			check := func(id uuid.UUID, key string, want kind) error {
+				if id == uuid.Nil {
+					return nil
+				}
+				field := fmt.Sprintf("content[%d].%s", i+1, key)
+				n, err := files.Size(id)
+				if err != nil {
+					return err
+				}
+				if n > want.limit {
+					return forTask(ErrTheoryMediaTooLarge, task).WithPublicContext("field", field).WithPublicContext("limit", want.limit).Err()
+				}
+				head, err := files.Head(id)
+				if err != nil {
+					return err
+				}
+				if contentType, ok := mediaModel.InlineType(head); !ok || !strings.HasPrefix(contentType, want.media) || contentType == "image/gif" {
+					// A page can show a GIF (a module cover), but the theory takes no animated picture.
+					return forTask(ErrTheoryMediaType, task).WithPublicContext("field", field).Err()
+				}
+				return nil
 			}
-			field := fmt.Sprintf("content[%d].file", i+1)
-			n, err := files.Size(block.FileID)
+			var err error
+			switch block.Type {
+			case ContentImage:
+				err = check(block.FileID, "file", picture)
+			case ContentVideo:
+				err = check(block.FileID, "file", film)
+			}
+			if err == nil && block.Poster != nil {
+				err = check(block.Poster.FileID, "poster", picture)
+			}
+			if err == nil && block.Subtitles != nil {
+				err = check(block.Subtitles.FileID, "subtitles", subtitles)
+			}
 			if err != nil {
 				return err
-			}
-			if n > kind.limit {
-				return forTask(ErrTheoryMediaTooLarge, task).WithPublicContext("field", field).WithPublicContext("limit", kind.limit).Err()
-			}
-			head, err := files.Head(block.FileID)
-			if err != nil {
-				return err
-			}
-			if contentType, ok := mediaModel.InlineType(head); !ok || !strings.HasPrefix(contentType, kind.media) || contentType == "image/gif" {
-				// A page can show a GIF (a module cover), but the theory takes no animated picture.
-				return forTask(ErrTheoryMediaType, task).WithPublicContext("field", field).Err()
 			}
 		}
 	}
@@ -147,6 +167,15 @@ func validateContent(task Task) error {
 		if b.Type != ContentVideo && b.Type != ContentEmbed && b.Title != "" || !validLabel(b.Title, MaxBlockLabelRunes) {
 			return at("title")
 		}
+		if b.Type != ContentImage && b.Type != ContentVideo && b.Type != ContentEmbed && b.Caption != "" || !validLabel(b.Caption, MaxBlockLabelRunes) {
+			return at("caption")
+		}
+		if b.Poster != nil && (b.Type != ContentVideo && b.Type != ContentEmbed || !validFileRef(*b.Poster)) {
+			return at("poster")
+		}
+		if b.Subtitles != nil && (b.Type != ContentVideo || !validFileRef(*b.Subtitles)) {
+			return at("subtitles")
+		}
 		if b.Type != ContentEmbed && (b.Provider != "" || b.VideoID != "") {
 			return at("provider")
 		}
@@ -173,6 +202,11 @@ func validateContent(task Task) error {
 		}
 	}
 	return nil
+}
+
+// validFileRef: a file of a block names a file and the name it is saved under.
+func validFileRef(ref AttachmentRef) bool {
+	return ref.FileID != uuid.Nil && validLabel(ref.Name, maxFileNameRunes) && strings.TrimSpace(ref.Name) != "" && !strings.ContainsAny(ref.Name, `/\`)
 }
 
 func validLabel(s string, limit int) bool {

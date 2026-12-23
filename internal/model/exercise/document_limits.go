@@ -7,7 +7,7 @@ type DocumentLimits struct {
 	NameMin, NameMax, Description, Tags, TagBytes int
 	// A task. Hints are held to HintsMax and HintBytes at publication.
 	HintsMax, HintBytes, ContentBlocks, ContentBytes, BlockLabel, FileName int
-	ImageBytes, VideoBytes                                                 int64
+	ImageBytes, VideoBytes, SubtitlesBytes                                 int64
 	// An answer.
 	Values, TextRunes, InputHint, Accept, Pattern, ChoicesMin, ChoicesMax, MatchRight, OptionRunes, MatchItemRunes int
 	// A task of the variant and a state.
@@ -26,7 +26,7 @@ func Limits() DocumentLimits {
 	return DocumentLimits{
 		NameMin: nameMinLen, NameMax: nameMaxLen, Description: descriptionMaxLen, Tags: tagsMaxCount, TagBytes: tagMaxLen,
 		HintsMax: hintsMaxCount, HintBytes: hintTextMaxLen, ContentBlocks: MaxContentBlocks, ContentBytes: MaxContentBytes,
-		BlockLabel: MaxBlockLabelRunes, FileName: maxFileNameRunes, ImageBytes: MaxTheoryImageBytes, VideoBytes: MaxTheoryVideoBytes,
+		BlockLabel: MaxBlockLabelRunes, FileName: maxFileNameRunes, ImageBytes: MaxTheoryImageBytes, VideoBytes: MaxTheoryVideoBytes, SubtitlesBytes: MaxTheorySubtitlesBytes,
 		Values: MaxAnswerValues, TextRunes: MaxTextAnswerRunes, InputHint: MaxInputHintRunes, Accept: MaxAcceptedSpellings,
 		Pattern: MaxPatternRunes, ChoicesMin: MinChoices, ChoicesMax: MaxChoices, MatchRight: MaxMatchRightItems,
 		OptionRunes: MaxOptionRunes, MatchItemRunes: MaxMatchItemRunes,

@@ -74,7 +74,7 @@ func draftFilePaths(version exerciseModel.ExerciseVersion, hashes map[uuid.UUID]
 	}
 	for xi, variant := range version.Variants {
 		for ti, task := range variant.Tasks {
-			for ai, ref := range task.Attachments {
+			for ai, ref := range task.FileRefs() {
 				files[ref.FileID] = hashOf(ref.FileID)
 				uses = append(uses, fileUse{Hash: hashOf(ref.FileID), Name: ref.Name, Version: 1, Variant: xi + 1, Task: ti + 1, Attachment: ai + 1})
 			}

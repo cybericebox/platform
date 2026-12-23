@@ -6,7 +6,7 @@ import "bytes"
 const InlineHeadBytes = 64
 
 // InlineType is the media type a browser may show inside a page, read from the first bytes of the content (never from
-// the name or the type the uploader gave): PNG, JPEG, GIF, WebP, MP4 and WebM. Everything else, SVG included, is ok=false
+// the name or the type the uploader gave): PNG, JPEG, GIF, WebP, MP4, WebM and WebVTT. Everything else, SVG included, is ok=false
 // and is only ever downloaded.
 func InlineType(head []byte) (contentType string, ok bool) {
 	switch {
@@ -23,8 +23,17 @@ func InlineType(head []byte) (contentType string, ok bool) {
 	case bytes.HasPrefix(head, []byte{0x1a, 0x45, 0xdf, 0xa3}) && bytes.Contains(head, []byte("webm")):
 		// EBML with the WebM document type; a Matroska file of another type is not shown.
 		return "video/webm", true
+	case isWebVTT(head):
+		return "text/vtt", true
 	}
 	return "", false
+}
+
+// isWebVTT: the signature of a subtitle file, a byte order mark before it allowed, alone on its line or followed by a
+// space and a title.
+func isWebVTT(head []byte) bool {
+	rest, found := bytes.CutPrefix(bytes.TrimPrefix(head, []byte{0xef, 0xbb, 0xbf}), []byte("WEBVTT"))
+	return found && (len(rest) == 0 || bytes.ContainsRune([]byte(" \t\r\n"), rune(rest[0])))
 }
 
 // isMP4Brand keeps the MP4 video brands: the same box starts HEIC and AVIF pictures and QuickTime films.

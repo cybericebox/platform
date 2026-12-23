@@ -47,6 +47,19 @@ func (r *Repository) FileHashes(ctx context.Context, ids []uuid.UUID) (map[uuid.
 	return out, nil
 }
 
+// FileSizes maps each existing file to its size in bytes; a file that does not exist is absent.
+func (r *Repository) FileSizes(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
+	rows, err := r.q.ListFileSizes(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]int64, len(rows))
+	for _, row := range rows {
+		out[row.ID] = row.SizeBytes
+	}
+	return out, nil
+}
+
 // HeldFiles returns which of the files the task stores as its copy of a content.
 func (r *Repository) HeldFiles(ctx context.Context, exerciseID uuid.UUID, fileIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	ids, err := r.q.ListExerciseHeldFiles(ctx, postgres.ListExerciseHeldFilesParams{ExerciseID: exerciseID, FileIds: fileIDs})

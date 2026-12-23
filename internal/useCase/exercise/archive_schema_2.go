@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"reflect"
+	"strconv"
 
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 )
@@ -149,7 +150,9 @@ func schemaContent2(g *schemaGenerator, limits exerciseModel.DocumentLimits) {
 	own["file"] = object{"type": "string"}
 	own["name"] = object{"type": "string", "maxLength": limits.FileName, "pattern": `^[^/\\\x00-\x1F\x7F-\x9F]*$`}
 	label := object{"type": "string", "maxLength": limits.BlockLabel, "pattern": schemaOneLine}
-	own["alt"], own["title"] = label, label
+	own["alt"], own["title"], own["caption"] = label, label, label
+	own["poster"] = object{"type": "string", "description": "a picture file of the task folder shown until the film is played: png, jpeg or webp, up to " + strconv.FormatInt(limits.ImageBytes>>20, 10) + " MB"}
+	own["subtitles"] = object{"type": "string", "description": "a WebVTT file of the task folder, up to " + strconv.FormatInt(limits.SubtitlesBytes>>20, 10) + " MB"}
 	block["required"] = []string{"type"}
 
 	absent := object{"type": "string", "maxLength": 0}
@@ -176,10 +179,10 @@ func schemaContent2(g *schemaGenerator, limits exerciseModel.DocumentLimits) {
 	file := []string{"file"}
 	rules := []any{
 		only(exerciseModel.ContentText, []string{"doc"}, "doc"),
-		only(exerciseModel.ContentImage, file, "file", "name", "alt"),
-		only(exerciseModel.ContentVideo, file, "file", "name", "title"),
+		only(exerciseModel.ContentImage, file, "file", "name", "alt", "caption"),
+		only(exerciseModel.ContentVideo, file, "file", "name", "title", "caption", "poster", "subtitles"),
 		only(exerciseModel.ContentFile, file, "file", "name"),
-		only(exerciseModel.ContentEmbed, []string{"provider", "video_id"}, "provider", "video_id", "title"),
+		only(exerciseModel.ContentEmbed, []string{"provider", "video_id"}, "provider", "video_id", "title", "caption", "poster"),
 		object{"if": object{"required": []string{"file"}}, "then": object{"properties": object{"file": object{"minLength": 1}}}},
 	}
 	for _, provider := range []exerciseModel.EmbedProvider{exerciseModel.EmbedYouTube, exerciseModel.EmbedVimeo} {

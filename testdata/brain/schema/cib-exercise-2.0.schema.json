@@ -1290,6 +1290,10 @@
                 "maxLength": 0,
                 "type": "string"
               },
+              "caption": {
+                "maxLength": 0,
+                "type": "string"
+              },
               "file": {
                 "maxLength": 0,
                 "type": "string"
@@ -1298,7 +1302,15 @@
                 "maxLength": 0,
                 "type": "string"
               },
+              "poster": {
+                "maxLength": 0,
+                "type": "string"
+              },
               "provider": {
+                "maxLength": 0,
+                "type": "string"
+              },
+              "subtitles": {
                 "maxLength": 0,
                 "type": "string"
               },
@@ -1330,7 +1342,15 @@
           "then": {
             "properties": {
               "doc": false,
+              "poster": {
+                "maxLength": 0,
+                "type": "string"
+              },
               "provider": {
+                "maxLength": 0,
+                "type": "string"
+              },
+              "subtitles": {
                 "maxLength": 0,
                 "type": "string"
               },
@@ -1397,8 +1417,20 @@
                 "maxLength": 0,
                 "type": "string"
               },
+              "caption": {
+                "maxLength": 0,
+                "type": "string"
+              },
               "doc": false,
+              "poster": {
+                "maxLength": 0,
+                "type": "string"
+              },
               "provider": {
+                "maxLength": 0,
+                "type": "string"
+              },
+              "subtitles": {
                 "maxLength": 0,
                 "type": "string"
               },
@@ -1439,6 +1471,10 @@
                 "type": "string"
               },
               "name": {
+                "maxLength": 0,
+                "type": "string"
+              },
+              "subtitles": {
                 "maxLength": 0,
                 "type": "string"
               }
@@ -1516,6 +1552,11 @@
           "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$",
           "type": "string"
         },
+        "caption": {
+          "maxLength": 300,
+          "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$",
+          "type": "string"
+        },
         "doc": {
           "oneOf": [
             {
@@ -1557,11 +1598,19 @@
           "pattern": "^[^/\\\\\\x00-\\x1F\\x7F-\\x9F]*$",
           "type": "string"
         },
+        "poster": {
+          "description": "a picture file of the task folder shown until the film is played: png, jpeg or webp, up to 5 MB",
+          "type": "string"
+        },
         "provider": {
           "enum": [
             "youtube",
             "vimeo"
           ],
+          "type": "string"
+        },
+        "subtitles": {
+          "description": "a WebVTT file of the task folder, up to 1 MB",
           "type": "string"
         },
         "title": {
@@ -2148,7 +2197,7 @@
           "items": {
             "$ref": "#/$defs/archiveContentV2"
           },
-          "maxItems": 30,
+          "maxItems": 100,
           "type": "array"
         },
         "description": {
