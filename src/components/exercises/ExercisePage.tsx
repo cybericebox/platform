@@ -55,10 +55,11 @@ import { useRole } from "@/lib/useRole"
 import { useExerciseAccess } from "@/components/shell/AccessContext"
 import { headerStatus } from "@/lib/catalogList"
 import { useReturnContext } from "@/components/shell/ReturnContext"
-import { defaultOwner, editorPermissions, infrastructureAllowed, isReadOnlyCatalogView, ownerOptions } from "@/lib/exerciseRights"
+import { canDuplicate, defaultOwner, editorPermissions, infrastructureAllowed, isReadOnlyCatalogView, ownerOptions } from "@/lib/exerciseRights"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { AccessDialog } from "./AccessDialog"
 import { EventReturnCallout, InfrastructureBlockedNote, ReadOnlyBanner } from "./EventBanners"
+import { DuplicateDialog } from "./DuplicateDialog"
 import { ProposeDialog } from "./ProposeDialog"
 import { SuitabilityBadge } from "./catalog/CatalogCells"
 import { NoAccessScreen } from "@/components/shell/NoAccessScreen"
@@ -66,7 +67,7 @@ import { functionalAllowed } from "@/lib/consent"
 
 // eventId: owner event of a new exercise (from /new?event=…), used from Phase 2 on.
 type Props = { exerciseId: string | null; versionId: string | null; eventId?: string | null }
-type DialogName = "history" | "snapshot" | "revert" | "restore" | "archive" | "delete" | "export" | "access" | "propose" | "import" | "test" | "reload"
+type DialogName = "history" | "snapshot" | "revert" | "restore" | "archive" | "delete" | "export" | "access" | "propose" | "duplicate" | "import" | "test" | "reload"
 
 export function ExercisePage(props: Props) {
   const { isLoading } = useRole()
@@ -375,6 +376,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         onAccess={canManageAccess ? () => setDialog("access") : undefined}
         onPropose={canPropose ? () => setDialog("propose") : undefined}
         proposalPending={Boolean(exercise?.PendingProposalID)}
+        onDuplicate={exercise && access && canDuplicate(exercise, access) ? () => setDialog("duplicate") : undefined}
       />
       {!exercise && owners.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
@@ -435,6 +437,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     {dialog === "export" && exercise && <ExportDialog exerciseIds={[exercise.ID]} onClose={() => setDialog(null)} />}
     {dialog === "access" && exercise && <AccessDialog exercise={exercise} originEventName={originEventName} onClose={() => setDialog(null)}
       onSaved={(updated) => { editor.setExercise(updated) }} />}
+    {dialog === "duplicate" && exercise && <DuplicateDialog module={{ ID: exercise.ID, Name: exercise.Name }} onClose={() => setDialog(null)} />}
     {dialog === "propose" && exercise && <ProposeDialog exerciseId={exercise.ID} onClose={() => setDialog(null)}
       onProposed={(proposal) => { editor.setExercise({ ...exercise, PendingProposalID: proposal.ID }); setDialog(null) }} />}
     <RunningLabsDialog open={limitReached !== null && limitReached.items.length > 0} items={limitReached?.items ?? []} onExpired={() => void activeDeploys.refresh()}

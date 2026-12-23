@@ -32,6 +32,14 @@ export function writableEvents(access: ExerciseAccess): AccessEvent[] {
   return access.Events.filter((event) => event.CanWrite)
 }
 
+/**
+ * A copy of a module: for whoever reads it in full and may create modules where it lives (the server checks the same).
+ */
+export function canDuplicate(exercise: Pick<ExerciseOwnership, "Scope" | "OwnerEventID" | "Permissions">, access: ExerciseAccess): boolean {
+  if (isReadOnlyCatalogView(access, exercise) || exercise.Permissions?.CanRead === false) return false
+  return exercise.Scope === "event" ? writableEvents(access).some((event) => event.ID === exercise.OwnerEventID) : access.CanCreateCatalog
+}
+
 export function canCreateExercise(access: ExerciseAccess): boolean {
   return access.CanCreateCatalog || writableEvents(access).length > 0
 }

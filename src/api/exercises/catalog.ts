@@ -290,6 +290,12 @@ export async function createExercise(input: ExerciseCreateInput): Promise<Exerci
   return normalizeExercise(raw)
 }
 
+/** POST /api/exercises/:id/duplicate — a new closed module with a draft of this one, under the given name. */
+export async function duplicateExercise(id: string, name: string): Promise<Exercise> {
+  const raw = await apiPost<RawExercise>(`${BASE}/${encodeURIComponent(id)}/duplicate`, { Name: name })
+  return normalizeExercise(raw)
+}
+
 /**
  * PATCH /api/exercises/:id — the identity lives in the working copy: `revision` is the card's DraftRevision the edit
  * started from ("" when it had none); a stale one is refused with 409 (70922). The answer carries the new DraftRevision.
