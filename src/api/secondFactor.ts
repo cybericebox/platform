@@ -3,7 +3,6 @@
 // the caller (api/client). Only the second step of a sign-in opts out: there is no session yet, so its 401 is shown on the page.
 import { appPath } from "@/lib/language"
 import { apiDelete, apiGet, apiPost, SECOND_FACTOR_ENROLMENT_REQUIRED, STEP_UP_REQUIRED, type ApiOptions } from "@/api/client"
-import { hosts } from "@/lib/hosts"
 import { createPasskey, getPasskey, type PasskeyCeremony } from "@/lib/passkey"
 
 export { SECOND_FACTOR_ENROLMENT_REQUIRED, STEP_UP_REQUIRED }
@@ -181,9 +180,13 @@ export async function stepUp(method: ConfirmMethod, input: ConfirmInput = {}): P
 /** What a first step of a sign-in (password, Google link, setup) answers: where to go, or that the second step is due. */
 export type FirstStepResult = { RedirectURL?: string; SecondStep?: boolean }
 
-/** The second step page on the ID site; return_to only feeds its "start over" link, the server keeps the real target. */
-export function secondStepUrl(returnTo?: string): string {
-  return `https://${hosts().id}${appPath("/sign-in/second-step/")}${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`
+/**
+ * The second step page for the router; return_to only feeds its "start over" link, the server keeps the real target.
+ * No host and no language prefix: the router stays in the build that is loaded (and adds its own prefix), whatever
+ * language is shown. An address with the prefix of a language switched to in place would load the other build.
+ */
+export function secondStepPath(returnTo?: string): string {
+  return `/sign-in/second-step/${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""}`
 }
 
 /** What the sign-in waiting in this browser may be finished with, besides a recovery code. */

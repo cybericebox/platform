@@ -15,6 +15,8 @@ vi.mock("@/lib/captcha", () => ({ executeCaptcha: async () => "none" }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push }), usePathname: () => "/sign-in/" }))
 
 import { SignInScreen } from "./SignInScreen"
+import { loadCatalog } from "@/i18n/t"
+import { BUILD_LANG, setLang } from "@/lib/language"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -30,7 +32,7 @@ describe("sign-in with a second factor", () => {
     host = document.body.appendChild(document.createElement("div"))
     root = createRoot(host)
   })
-  afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals() })
+  afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); setLang(BUILD_LANG) })
 
   it("goes to the second step when the password is not enough", async () => {
     await act(async () => { root.render(<SignInScreen />) })
@@ -47,6 +49,26 @@ describe("sign-in with a second factor", () => {
     await act(async () => {})
     // the second step is a page of this site: no new document
     expect(push).toHaveBeenCalledWith(expect.stringMatching(/\/sign-in\/second-step\/\?return_to=https%3A%2F%2Fadmin\.cybericebox\.local%2F$/))
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it("stays in the loaded build when the language was switched in place", async () => {
+    await loadCatalog("en")
+    setLang("en")
+    await act(async () => { root.render(<SignInScreen />) })
+    for (const [selector, value] of [['input[type="email"]', "olena@example.com"], ['input[type="password"]', "pw"]]) {
+      const input = host.querySelector<HTMLInputElement>(selector)!
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value)
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+    }
+    post.mockResolvedValueOnce({ SecondStep: true })
+    await act(async () => { host.querySelector("form")!.requestSubmit() })
+    await act(async () => {})
+    await act(async () => {})
+    // the router of this build adds its own prefix: the address carries none, and no host
+    expect(push).toHaveBeenCalledWith("/sign-in/second-step/?return_to=https%3A%2F%2Fadmin.cybericebox.local%2F")
     expect(assign).not.toHaveBeenCalled()
   })
 
