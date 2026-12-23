@@ -976,7 +976,7 @@
   "exercises.filter.suitability.mixed": "Змішані",
   "exercises.help.suitability.basis": "За опублікованою версією.",
   "exercises.help.suitability.competition": "Для змагань: усі завдання з прапором.",
-  "exercises.help.suitability.mixed": "Змішані: є й інші види.",
+  "exercises.help.suitability.mixed": "Змішані: є й інші види, на заході вони без балів.",
   "exercises.help.suitability.not_for_events": "Не для заходів: захід такий модуль не прийме.",
   "exercises.filter.infra": "Інфраструктура",
   "exercises.filter.infraAll": "Усі",

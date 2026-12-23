@@ -976,7 +976,7 @@
   "exercises.filter.suitability.mixed": "Mixed",
   "exercises.help.suitability.basis": "By the published version.",
   "exercises.help.suitability.competition": "For competitions: every task is answered by a flag.",
-  "exercises.help.suitability.mixed": "Mixed: there are other kinds too.",
+  "exercises.help.suitability.mixed": "Mixed: there are other kinds too, and an event gives no points for them.",
   "exercises.help.suitability.not_for_events": "Not for events: an event does not take such a module.",
   "exercises.filter.infra": "Infrastructure",
   "exercises.filter.infraAll": "All",
