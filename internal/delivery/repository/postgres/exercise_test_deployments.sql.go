@@ -29,6 +29,26 @@ func (q *Queries) CountActiveExerciseTestDeploys(ctx context.Context, arg CountA
 	return count, err
 }
 
+const countExerciseTestLabs = `-- name: CountExerciseTestLabs :one
+SELECT count(*) FROM exercise_test_deployments d
+JOIN exercise_versions v ON v.id = d.version_id
+WHERE v.exercise_id = $1 AND d.group_name <> ''
+  AND (NOT $2::bool OR v.status = 'draft')
+`
+
+type CountExerciseTestLabsParams struct {
+	ExerciseID uuid.UUID `json:"exercise_id"`
+	DraftsOnly bool      `json:"drafts_only"`
+}
+
+// Test runs that hold a laboratory on a version of the module (or on its draft).
+func (q *Queries) CountExerciseTestLabs(ctx context.Context, arg CountExerciseTestLabsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countExerciseTestLabs, arg.ExerciseID, arg.DraftsOnly)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createExerciseTestDeploy = `-- name: CreateExerciseTestDeploy :one
 INSERT INTO exercise_test_deployments (id, group_name, lab_name, version_id, variant_id, created_by, created_at, expires_at, flags, event_id, run_seconds, dossier)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier
@@ -82,6 +102,24 @@ func (q *Queries) CreateExerciseTestDeploy(ctx context.Context, arg CreateExerci
 		&i.Dossier,
 	)
 	return i, err
+}
+
+const deleteLablessExerciseTestDeploys = `-- name: DeleteLablessExerciseTestDeploys :exec
+DELETE FROM exercise_test_deployments d
+USING exercise_versions v
+WHERE v.id = d.version_id AND v.exercise_id = $1 AND d.group_name = ''
+  AND (NOT $2::bool OR v.status = 'draft')
+`
+
+type DeleteLablessExerciseTestDeploysParams struct {
+	ExerciseID uuid.UUID `json:"exercise_id"`
+	DraftsOnly bool      `json:"drafts_only"`
+}
+
+// Test runs without a laboratory go with the module (or with its draft); runs with one are never dropped here.
+func (q *Queries) DeleteLablessExerciseTestDeploys(ctx context.Context, arg DeleteLablessExerciseTestDeploysParams) error {
+	_, err := q.db.Exec(ctx, deleteLablessExerciseTestDeploys, arg.ExerciseID, arg.DraftsOnly)
+	return err
 }
 
 const deleteOwnedExerciseTestDeploy = `-- name: DeleteOwnedExerciseTestDeploy :execrows
