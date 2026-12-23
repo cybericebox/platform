@@ -75,6 +75,9 @@ const (
 	PasskeyLoginCodeType
 	// PasskeyStepUpCodeType keeps the server half of a passkey step-up (challenge, person, session).
 	PasskeyStepUpCodeType
+	// SignInSecondStepCodeType marks a sign-in whose first step (password, Google) passed and whose second factor is
+	// still to come: it is no session, opens nothing but the second step and counts the answers given to it.
+	SignInSecondStepCodeType
 )
 
 // Error-code convention: see internal/model/auth/errors.go. Enforced by

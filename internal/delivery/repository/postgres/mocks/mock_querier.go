@@ -1876,6 +1876,21 @@ func (mr *MockQuerierMockRecorder) CountTargetsByChannelStatusSince(ctx, created
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountTargetsByChannelStatusSince", reflect.TypeOf((*MockQuerier)(nil).CountTargetsByChannelStatusSince), ctx, createdAt)
 }
 
+// CountTemporalCodeAttempt mocks base method.
+func (m *MockQuerier) CountTemporalCodeAttempt(ctx context.Context, arg postgres.CountTemporalCodeAttemptParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountTemporalCodeAttempt", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountTemporalCodeAttempt indicates an expected call of CountTemporalCodeAttempt.
+func (mr *MockQuerierMockRecorder) CountTemporalCodeAttempt(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountTemporalCodeAttempt", reflect.TypeOf((*MockQuerier)(nil).CountTemporalCodeAttempt), ctx, arg)
+}
+
 // CountUnreadInbox mocks base method.
 func (m *MockQuerier) CountUnreadInbox(ctx context.Context, arg postgres.CountUnreadInboxParams) (int64, error) {
 	m.ctrl.T.Helper()

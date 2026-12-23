@@ -107,7 +107,7 @@ func (u *AuthUseCase) GoogleAuth(
 		return "", safeRedirect, err
 	}
 
-	cookie, err := u.createSession(ctx, user.ID, meta)
+	cookie, err := u.firstStepPassed(ctx, user.ID, firstStepGoogle, safeRedirect, meta)
 	if err != nil {
 		return "", safeRedirect, err
 	}
@@ -200,7 +200,7 @@ func (u *AuthUseCase) BeginGoogleRegistration(
 			return GoogleRegistrationResult{}, err
 		}
 		// Same session path as GoogleAuth's sign-in.
-		cookie, err := u.createSession(ctx, linked.ID, meta)
+		cookie, err := u.firstStepPassed(ctx, linked.ID, firstStepGoogle, u.resolveRedirect(stateRedirect), meta)
 		if err != nil {
 			return GoogleRegistrationResult{}, err
 		}

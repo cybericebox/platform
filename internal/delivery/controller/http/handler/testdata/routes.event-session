@@ -102,7 +102,11 @@ DELETE /api/auth/sessions/:id | refused
 GET /api/auth/setup | refused
 POST /api/auth/setup | refused
 POST /api/auth/sign-in | refused
-POST /api/auth/sign-in/recovery | refused
+GET /api/auth/sign-in/second-step | refused
+POST /api/auth/sign-in/second-step/passkey | refused
+POST /api/auth/sign-in/second-step/passkey/begin | refused
+POST /api/auth/sign-in/second-step/recovery | refused
+POST /api/auth/sign-in/second-step/totp | refused
 POST /api/auth/sign-out | any
 POST /api/auth/sign-up | refused
 POST /api/auth/step-up | refused
