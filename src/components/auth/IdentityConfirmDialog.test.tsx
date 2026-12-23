@@ -45,6 +45,18 @@ describe("the confirmation of the person", () => {
     await expect(result).resolves.toBe(53801)
   })
 
+  it("puts the cursor in the code field and forgets what was typed when closed", async () => {
+    render(<IdentityConfirmDialog />)
+    const first = apiPost("/api/anything", {}).catch(() => {})
+    const code = await screen.findByLabelText("Код із застосунку")
+    await waitFor(() => expect(code).toHaveFocus())
+    fireEvent.change(code, { target: { value: "123" } })
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати" }))
+    await first
+    void apiPost("/api/anything", {}).catch(() => {})
+    expect(await screen.findByLabelText("Код із застосунку")).toHaveValue("")
+  })
+
   it("says that a second factor is missing", async () => {
     refusal = 63817
     render(<SecondFactorNeededDialog />)
