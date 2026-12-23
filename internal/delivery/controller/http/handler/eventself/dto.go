@@ -2,7 +2,6 @@ package eventself
 
 import (
 	"encoding/json"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -11,6 +10,7 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 	"github.com/cybericebox/backend/pkg/pagination"
