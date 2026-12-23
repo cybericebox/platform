@@ -598,5 +598,6 @@
   "profile.privacy.exportSignIn": "Увійти ще раз",
   "profile.privacy.exportSignInBody": "Щоб отримати файл, увійдіть ще раз.",
   "profile.privacy.exportRefused": "Підтвердження не прийнято. Увійдіть ще раз.",
-  "common.busy.redirecting": "Переходимо…"
+  "common.busy.redirecting": "Переходимо…",
+  "accountMenu.label": "Меню облікового запису"
 }

@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { InboxButton } from "./InboxButton"
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/" }))
 const api = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock("@/api/client", () => ({ apiGet: api.get, apiPatch: vi.fn(), apiPost: vi.fn() }))
 

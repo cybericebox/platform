@@ -598,5 +598,6 @@
   "profile.privacy.exportSignIn": "Sign in again",
   "profile.privacy.exportSignInBody": "Sign in again to get the file.",
   "profile.privacy.exportRefused": "The confirmation was not accepted. Sign in again.",
-  "common.busy.redirecting": "Redirecting…"
+  "common.busy.redirecting": "Redirecting…",
+  "accountMenu.label": "Account menu"
 }
