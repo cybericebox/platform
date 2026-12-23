@@ -13,7 +13,6 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import { Wordmark } from "@/components/brand/Wordmark"
 import { apiGet } from "@/api/client"
 import { safeReturnTo } from "@/lib/auth"
 import { backLabel } from "@/lib/backLink"
@@ -21,9 +20,9 @@ import { useBackLink } from "@/lib/useBackLink"
 import { Tooltip } from "@/components/ui/tooltip"
 import { ErrorScreen } from "@/components/ErrorPage"
 import { isBackendUnreachable, onServiceRestored, reportServiceUnavailable } from "@/lib/serviceStatus"
-import { PageLoader } from "@/components/ui/spinner"
 import { getLocale } from "@/i18n/t"
 import type { Account } from "@/components/profile/types"
+import { PROFILE_MAIN_CLASS, ProfileBar, ProfileFrame } from "@/components/profile/ProfileFrame"
 import { ProfileTab } from "@/components/profile/ProfileTab"
 import { LoginSecurityTab } from "@/components/profile/LoginSecurityTab"
 import { sectionOf, type Section } from "@/components/profile/SecurityPage"
@@ -209,19 +208,33 @@ function ProfileShell() {
   // Backend came back after an outage (the app-wide overlay handled it) → refetch.
   useEffect(() => onServiceRestored(() => void load()), [load])
 
-  // Only show the full-page loading state on the INITIAL load. A refetch (e.g.
-  // after an avatar upload) keeps the rendered profile mounted, so the avatar
-  // doesn't unmount/remount and flash the initials placeholder before the image.
-  // Keep the error page (not the loader) during its own background retries.
-  if (isLoading && !account && !loadError) {
-    return <PageLoader />
-  }
+  // The back arrow is known only in the browser: the title shows once it is, so it never moves to make room for it.
+  const [placed, setPlaced] = useState(false)
+  useEffect(() => { queueMicrotask(() => setPlaced(true)) }, [])
+
+  // The page title with the way back to the site the person came from: in the left column on a desktop (so nothing
+  // slides under it while the right column scrolls), above the content on a phone.
+  const heading = (
+        <div className={placed ? "flex items-center gap-3" : "invisible flex items-center gap-3"}>
+          {back && backKey ? (
+            <Tooltip content={t(backKey)} align="start">
+              <a href={back.href} aria-label={t(backKey)} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></a>
+            </Tooltip>
+          ) : returnTo && (
+            <Tooltip content={t("common.back")} align="start">
+              <Link href={returnTo} aria-label={t("common.back")} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></Link>
+            </Tooltip>
+          )}
+          <h1 className="text-2xl font-semibold">{t("profile.heading")}</h1>
+        </div>
+  )
 
   if (!account) {
     // A failed session check (5xx, network) shows the error page with a retry, never an endless
     // loader. The app-wide overlay (ServiceStatusGate) may come on top of it; a refetch on restore
     // clears it. A 401 never lands here: the api client redirects to sign-in.
-    if (!loadError) return <PageLoader />
+    // Until the account is read (the first time), only the content area waits; a later read keeps the page mounted.
+    if (!loadError) return <ProfileFrame heading={heading} />
     return <ErrorScreen onRetry={load} error={loadError.error} title={t("profile.loadError")} />
   }
 
@@ -242,38 +255,16 @@ function ProfileShell() {
   const since = memberSince(account.CreatedAt)
   const sinceLine = since && <p data-since className="mt-1 whitespace-nowrap text-xs text-dim">{t("profile.memberSinceDate", since)}</p>
 
-  // The page title with the way back to the site the person came from: in the left column on a desktop (so nothing
-  // slides under it while the right column scrolls), above the content on a phone.
-  const heading = (
-        <div className="flex items-center gap-3">
-          {back && backKey ? (
-            <Tooltip content={t(backKey)} align="start">
-              <a href={back.href} aria-label={t(backKey)} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></a>
-            </Tooltip>
-          ) : returnTo && (
-            <Tooltip content={t("common.back")} align="start">
-              <Link href={returnTo} aria-label={t("common.back")} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></Link>
-            </Tooltip>
-          )}
-          <h1 className="text-2xl font-semibold">{t("profile.heading")}</h1>
-        </div>
-  )
-
   return (
     <>
-    {/* The bar of an event site: the whole window, opaque, stays at the top; its content is as wide as the page. */}
-    <header data-topbar className="sticky top-0 z-[var(--z-topbar)] shrink-0 border-b border-line bg-surface">
-      <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between gap-3 px-4 sm:px-6 md:h-15">
-        <Wordmark size="bar" />
-        {/* another account starts its bell and menu from nothing */}
-        <div key={account.ID} className="flex items-center gap-3">
-          <InboxButton />
-          <AccountMenu account={account} />
-        </div>
+    <ProfileBar>
+      {/* another account starts its bell and menu from nothing */}
+      <div key={account.ID} className="flex items-center gap-3">
+        <InboxButton />
+        <AccountMenu account={account} />
       </div>
-    </header>
-    {/* overflow-visible: the base style makes main a scroll box, which would stop the left column from sticking */}
-    <main id="main" tabIndex={-1} className="mx-auto w-full max-w-4xl overflow-visible px-4 pb-10 pt-6 outline-none sm:px-6">
+    </ProfileBar>
+    <main id="main" tabIndex={-1} className={PROFILE_MAIN_CLASS}>
       {!isDesktop && (
         <div className="mb-6">
           {heading}
@@ -381,7 +372,7 @@ function ProfileShell() {
 
 export function ProfileScreen() {
   return (
-    <Suspense fallback={<PageLoader />}>
+    <Suspense fallback={<ProfileFrame />}>
       <ProfileShell />
     </Suspense>
   )
