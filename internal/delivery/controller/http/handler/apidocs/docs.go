@@ -40140,6 +40140,10 @@ const docTemplate = `{
                 "EventChallengeID": {
                     "type": "string"
                 },
+                "EventExerciseID": {
+                    "description": "EventExerciseID is the module of the task: the board groups the tasks by it.",
+                    "type": "string"
+                },
                 "Files": {
                     "type": "array",
                     "items": {
@@ -40805,6 +40809,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "EventExerciseID": {
+                    "description": "EventExerciseID is the module of the task: the board groups the tasks by it.",
                     "type": "string"
                 },
                 "Files": {

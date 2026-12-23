@@ -25,9 +25,11 @@ import (
 // (teams/challenges/mine) plus BoardPublished. On this board Locked is always
 // false. SolveCount and LastAnswer follow the participant visibility settings of the event (the board is the organizers' preview).
 type moderatorsBoardItemResponse struct {
-	ID               uuid.UUID       `json:"ID"`
-	EventChallengeID uuid.UUID       `json:"EventChallengeID"`
-	Snapshot         json.RawMessage `json:"Snapshot" swaggertype:"object"`
+	ID               uuid.UUID `json:"ID"`
+	EventChallengeID uuid.UUID `json:"EventChallengeID"`
+	// EventExerciseID is the module of the task: the board groups the tasks by it.
+	EventExerciseID uuid.UUID       `json:"EventExerciseID"`
+	Snapshot        json.RawMessage `json:"Snapshot" swaggertype:"object"`
 	// AnswerMaxBytes: the longest answer the question takes (a flag is short, a text is longer).
 	AnswerMaxBytes int                           `json:"AnswerMaxBytes"`
 	Readiness      int16                         `json:"Readiness"`
@@ -125,7 +127,7 @@ type moderatorsSolvesPageResponse struct {
 }
 
 func toModeratorsBoardItemResponse(v eventUseCase.OwnChallengeView) moderatorsBoardItemResponse {
-	out := moderatorsBoardItemResponse{ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, AnswerMaxBytes: eventChallengeModel.AnswerMaxBytes(v.Snapshot), Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt,
+	out := moderatorsBoardItemResponse{ID: v.ID, EventChallengeID: v.EventChallengeID, EventExerciseID: v.EventExerciseID, Snapshot: v.Snapshot, AnswerMaxBytes: eventChallengeModel.AnswerMaxBytes(v.Snapshot), Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt,
 		Points: v.Points, Order: v.Order, ModuleName: v.ModuleName,
 		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, Locked: v.Locked, SolveCount: v.SolveCount, BoardPublished: v.BoardPublished,
 		Prerequisites: make([]boardPrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]boardFileResponse, 0, len(v.Files)),
