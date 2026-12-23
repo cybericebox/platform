@@ -269,6 +269,20 @@ func (u *MailUseCase) GetPlatformMailSettings(ctx context.Context) (PlatformSett
 	return view, nil
 }
 
+// PlatformMailConfigured reports whether platform mail has a server to go out through: an enabled saved provider, or
+// SMTP_* of the server configuration.
+func (u *MailUseCase) PlatformMailConfigured(ctx context.Context) (bool, error) {
+	if u.envActive() {
+		return true, nil
+	}
+	providers, err := u.mail.PlatformProviders(ctx)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).
+			WithMessage("Failed to load SMTP providers").Err()
+	}
+	return anyEnabled(providers), nil
+}
+
 func (u *MailUseCase) providerViews(providers []mailModel.SMTPConfig) []ProviderView {
 	now := u.now()
 	out := make([]ProviderView, 0, len(providers))

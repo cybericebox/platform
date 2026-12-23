@@ -680,6 +680,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 		adminDashboardUseCase.New(
 			dashboardRepo.New(deps.Repo),
 			platformAnalyticsRepo.New(deps.Repo),
+			mailUC,
 		),
 		imageRegistryUC,
 		inboxRequests,
