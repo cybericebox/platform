@@ -2576,8 +2576,6 @@
   "admin.previewSettings.saveFailed": "Не вдалося зберегти вибір модулів. Спробуйте ще раз.",
   "admin.previewSettings.inheritance": "Організатори можуть замінити ці модулі в налаштуваннях свого заходу.",
   "admin.previewSettings.visibility": "Ці модулі бачить команда кожного заходу, навіть якщо вони закриті.",
-  "admin.previewSettings.groupName": "Назва групи",
-  "admin.previewSettings.defaultGroupName": "Тестові модулі",
   "admin.notif.banners.scopeHint": "Оберіть сайти та відвідувачів, які побачать банер.",
   "admin.notif.banners.targets.title": "Де показувати",
   "admin.notif.banners.targets.all": "На всіх сайтах",
