@@ -2,10 +2,10 @@
 
 import DOMPurify from "isomorphic-dompurify";
 import type {ManageInAppTemplateInput} from "@/api/manageNotifications";
-import {NotificationMessageCard} from "@/components/event/NotificationMessageCard";
-import {popInBodyHTML, popInDuration} from "@/components/event/NotificationPopIn";
+import {NotificationMessageCard} from "@/components/header/NotificationCard";
+import {NotificationPopIn} from "@/components/header/NotificationPopIn";
+import {popInDuration, safeHref} from "@/components/header/inboxModel";
 import {t} from "@/i18n/t";
-import {safeHref} from "@/components/event/inboxModel";
 import {fillSamples} from "./notificationModel";
 
 const hrefIsSafe = (value: string) => safeHref(value) !== null;
@@ -23,20 +23,17 @@ export function InAppPreview({template, values, surface}: {template: ManageInApp
     return <div className="event-manage-notifications__stage">
         {surface !== "toast" && <div className="event-manage-notifications__stage-item">
             {!surface && <h3>{t("manage.notifications.previewInbox")}</h3>}
-            <ul className="event-notifications__list event-manage-notifications__inbox">
+            <ul className="ib-head ib-head-list event-manage-notifications__inbox">
                 <li><NotificationMessageCard icon={template.Icon} tone={template.Tone} accentColor={template.AccentColor} title={title} unread compact
                     body={body ? <span dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(body, {ALLOWED_TAGS: [], ALLOWED_ATTR: []})}} /> : undefined}
-                    timestamp={<span className="event-notifications__meta">{t("manage.notifications.previewJustNow")}</span>}
+                    timestamp={<span className="ib-head-list__meta">{t("manage.notifications.previewJustNow")}</span>}
                     actions={inboxAction ? <button type="button" tabIndex={-1}>{inboxAction}</button> : undefined} /></li>
             </ul>
         </div>}
         {surface !== "inbox" && <div className="event-manage-notifications__stage-item">
             {!surface && <h3>{t("manage.notifications.previewPopIn")}</h3>}
-            <div className="event-notification-popin">
-                <div className="event-notification-popin__content"><NotificationMessageCard icon={template.Icon} tone={template.Tone} accentColor={template.AccentColor} title={title}
-                    body={body ? <div dangerouslySetInnerHTML={{__html: popInBodyHTML(body)}} /> : undefined}
-                    actions={action ? <button type="button" tabIndex={-1}>{action.label}</button> : undefined} /></div>
-            </div>
+            <NotificationPopIn preview message={{ID: "preview", Title: title, Body: body, Icon: template.Icon, Tone: template.Tone, AccentColor: template.AccentColor,
+                AutoDismissMs: template.AutoDismissMs, Actions: action ? [action] : []}} onClose={() => {}} onAction={() => {}} />
             <small>{t("manage.notifications.previewPopInTime", {seconds})}</small>
         </div>}
     </div>;

@@ -24,7 +24,7 @@ describe("On-site notification page", () => {
         fakeServer("in_app", subs, [inAppTemplate(1)]);
         const {container} = renderPage();
         await screen.findByText("Спливаюче повідомлення");
-        expect(container.querySelector(".event-notification-popin strong")?.textContent).toBe("CTF 2027");
+        expect(container.querySelector(".ib-head-popin strong")?.textContent).toBe("CTF 2027");
         expect(screen.getByRole("textbox", {name: "Заголовок", hidden: true}).closest("[inert]")).not.toBeNull();
         expect(screen.getByRole("button", {name: "Налаштувати для заходу"})).toBeTruthy();
         expect(screen.getByTestId("template-notice").textContent).toContain("шаблон за замовчуванням");

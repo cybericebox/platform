@@ -85,8 +85,8 @@ describe("pending lifecycle work across actual account-menu logout", () => {
         // The modal blocks the account menu: close its UI while the request is still pending.
         // The moderators board shows the question in the page: there is no dialog to close.
         if (!moderators) fireEvent.click(screen.getByRole("button", {name: t("common.close")}));
-        fireEvent.click(screen.getByRole("button", {name: t("account.menu")}));
-        await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Вийти"}));});
+        fireEvent.keyDown(screen.getByRole("button", {name: t("accountMenu.label")}), {key: "ArrowDown"});
+        await act(async () => {fireEvent.click(screen.getByRole("menuitem", {name: "Вийти"}));});
         expect(screen.getByText("Signed out")).toBeTruthy();
         expect(client.getQueryCache().getAll()).toHaveLength(0);
         await act(async () => {
@@ -111,8 +111,8 @@ it("pending runtime retry cannot recreate board authority after actual account-m
     fireEvent.click(await screen.findByRole("button", {name: /^Pending task/}));
     fireEvent.click(await screen.findByRole("button", {name: "Спробувати ще раз"}));
     await waitFor(() => expect(api.runtime).toHaveBeenCalledTimes(2));
-    fireEvent.click(screen.getByRole("button", {name: t("account.menu")}));
-    fireEvent.click(screen.getByRole("button", {name: "Вийти"}));
+    fireEvent.keyDown(screen.getByRole("button", {name: t("accountMenu.label")}), {key: "ArrowDown"});
+    fireEvent.click(screen.getByRole("menuitem", {name: "Вийти"}));
     await screen.findByText("Signed out");
     await act(async () => retried.resolve(runtime));
     expect(client.getQueryCache().getAll()).toHaveLength(0);

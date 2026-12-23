@@ -19,10 +19,10 @@ describe("notification preview channels", () => {
   fireEvent.click(screen.getByRole("button", {name: /Телефон/}));
   fireEvent.keyDown(screen.getByRole("tab", {name: "Лист"}), {key: "ArrowRight"});
   expect(document.activeElement).toBe(screen.getByRole("tab", {name: "Стрічка сповіщень"}));
-  expect(screen.getByRole("tabpanel").querySelector(".event-notifications__list")).toBeTruthy();
-  expect(screen.getByRole("tabpanel").querySelector(".event-notification-popin")).toBeNull();
+  expect(screen.getByRole("tabpanel").querySelector(".ib-head-list")).toBeTruthy();
+  expect(screen.getByRole("tabpanel").querySelector(".ib-head-popin")).toBeNull();
   fireEvent.keyDown(document.activeElement!, {key: "End"});
-  expect(screen.getByRole("tabpanel").querySelector(".event-notification-popin")).toBeTruthy();
+  expect(screen.getByRole("tabpanel").querySelector(".ib-head-popin")).toBeTruthy();
   fireEvent.click(screen.getByRole("tab", {name: "Лист"}));
   expect(screen.getByRole("button", {name: /Телефон/}).getAttribute("aria-pressed")).toBe("true");
  });

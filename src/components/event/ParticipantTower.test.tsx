@@ -9,9 +9,9 @@ import {ParticipantFrame, towerClock} from "./ParticipantTower";
 vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
 
 const route = vi.hoisted(() => ({pathname: "/challenges"}));
-vi.mock("next/navigation", () => ({usePathname: () => route.pathname}));
+vi.mock("next/navigation", () => ({usePathname: () => route.pathname, useRouter: () => ({push: vi.fn()})}));
 vi.mock("./EventNavigation", () => ({AccountMenu: ({tower}: {tower?: {team: string | null}}) => <button type="button" className="ib-tower__who">Person {tower?.team}</button>}));
-vi.mock("./InboxButton", () => ({InboxButton: () => <button type="button" className="ib-tower__item">Сповіщення 3</button>}));
+vi.mock("@/components/header/InboxButton", () => ({InboxButton: () => <button type="button" className="ib-tower__item">Сповіщення 3</button>}));
 vi.mock("./vpn/EventVpn", () => ({VpnTowerItem: () => <button type="button" className="ib-tower__item">VPN</button>}));
 
 const event = {
@@ -111,6 +111,14 @@ describe("ParticipantFrame", () => {
         fireEvent.click(screen.getByRole("link", {name: "About"}));
         expect(shell.classList.contains("is-drawer-open")).toBe(false);
         expect(container.querySelector("main")!.hasAttribute("inert")).toBe(false);
+    });
+    it("keeps the drawer open while the person uses the window or the menu drawn over it", () => {
+        frame();
+        fireEvent.click(screen.getByRole("button", {name: "Відкрити меню"}));
+        const layer = document.body.appendChild(Object.assign(document.createElement("div"), {className: "ib-head"}));
+        fireEvent.pointerDown(layer);
+        expect(screen.getByRole("button", {name: "Закрити меню", expanded: true})).toBeTruthy();
+        layer.remove();
     });
     it("shows the page next to the menu", () => {
         frame();

@@ -54,7 +54,6 @@ import "@/styles/event-participation.css";
 import "@/styles/admin-sidebar.css";
 import "@/styles/toc.css";
 import "@/styles/event-manage.css";
-import "@/styles/event-inbox.css";
 import "@/styles/event-navbar-account.css";
 import "@/styles/event-manage-brand.css";
 import "@/styles/event-manage-access.css";

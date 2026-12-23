@@ -32,7 +32,7 @@ describe("inbox API", () => {
         vi.stubGlobal("fetch", reply(200, {Status: {Code: 0}, Data: {Items: [item], NextCursor: ""}}));
         const page = await getInbox("?site=event");
         expect(page.Items[0]).toMatchObject({Resolvable: true, Surface: "dropdown", Dismissible: true});
-        const { canResolve } = await import("@/components/event/inboxModel");
+        const { canResolve } = await import("@/components/header/inboxModel");
         expect(canResolve(page.Items[0] as never)).toBe(true);
     });
 
