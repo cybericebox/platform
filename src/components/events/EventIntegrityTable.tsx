@@ -16,6 +16,7 @@ import {
 import { formatClock, formatCount, formatDateTime, kindLabel, kindReason, levelLabel, signalEvidence } from "./eventAnalyticsFormat"
 import { REPORT_POLL_MS, useEventReport } from "./useEventReport"
 import { useState } from "react"
+import { HoverTooltip } from "@/components/ui/hover-tooltip"
 
 const P = "admin.events.analytics.integrity"
 const reviewedOptions: IntegrityReviewedFilter[] = ["no", "yes", "all"]
@@ -24,7 +25,7 @@ const BLOCK_HEIGHT = 320
 function SignalChip({ signal }: { signal: IntegritySignal }) {
   const tone = signal.Kind === "cross_flag" ? "bg-destructive/10 text-destructive" : signal.Info ? "bg-secondary text-muted-foreground" : "bg-[var(--ib-warn-bg,hsl(var(--secondary)))] text-foreground"
   const label = signal.Info ? t(`${P}.infoKind`, { kind: kindLabel(signal.Kind) }) : kindLabel(signal.Kind)
-  return <span title={kindReason(signal.Kind)} className={cn("inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", tone)}>{label}</span>
+  return <HoverTooltip text={kindReason(signal.Kind)} describe><span className={cn("inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", tone)}>{label}</span></HoverTooltip>
 }
 
 function SignalEvidence({ signal, item }: { signal: IntegritySignal; item: IntegrityItem }) {
@@ -82,11 +83,11 @@ export function EventIntegrityTable({ eventID, tag, canOpenJournal }: { eventID:
     body = <>
       <p className="mb-3 text-sm text-muted-foreground">{t(`${P}.notice`)}</p>
       <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label={t(`${P}.signalFilter`)}>
-        {integrityKinds.map((kind: IntegrityKind) => <button key={kind} type="button" aria-pressed={filters.signal === kind} title={kindReason(kind)} data-kind={kind}
+        {integrityKinds.map((kind: IntegrityKind) => <HoverTooltip key={kind} text={kindReason(kind)} describe><button type="button" aria-pressed={filters.signal === kind} data-kind={kind}
           className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs hover:bg-accent aria-pressed:bg-secondary aria-pressed:font-medium"
           onClick={() => setFilters((current) => ({ ...current, signal: current.signal === kind ? null : kind }))}>
           {kindLabel(kind)} <span className="tabular-nums text-muted-foreground">{data ? formatCount(data.Counts[kind]) : "–"}</span>
-        </button>)}
+        </button></HoverTooltip>)}
       </div>
       <div className="mb-3 inline-flex rounded-lg bg-muted p-1" role="group" aria-label={t(`${P}.reviewedFilter`)}>
         {reviewedOptions.map((value) => <button key={value} type="button" aria-pressed={filters.reviewed === value}

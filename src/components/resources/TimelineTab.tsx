@@ -123,7 +123,7 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
           <CardHeader className="pb-0"><CardTitle className="text-base">{t("admin.resources.timeline.maintenance")}</CardTitle></CardHeader>
           <CardContent className="space-y-2 pt-3">
             {tracks.map((track) => <div key={track.agentID} className="flex items-center gap-3 text-sm">
-              <span className="w-32 shrink-0 truncate font-medium" title={track.agentName}>{track.agentName}</span>
+              <span className="w-32 shrink-0 truncate font-medium" data-overflow-tip={track.agentName}>{track.agentName}</span>
               <div className="relative h-7 flex-1 rounded-sm bg-muted" role="group" aria-label={t("admin.resources.timeline.maintenanceTrack", { agent: track.agentName })}>
                 {track.bands.map((band) => <div key={`${band.window.From}-${band.window.Name}`} className="absolute inset-y-0" style={{ left: `${band.left}%`, width: `max(${band.width}%, 24px)` }}>
                   <HoverTooltip text={maintenanceText(band)} className="flex h-full w-full">

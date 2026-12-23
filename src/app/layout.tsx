@@ -8,6 +8,7 @@ import { ChunkRecovery } from "@/components/ChunkRecovery"
 import { CHUNK_RECOVERY_BOOT_SCRIPT } from "@/lib/chunkRecovery"
 import { THEME_BOOT_SCRIPT } from "@/lib/theme"
 import { ToastProvider } from "@/components/ui/toast"
+import { OverflowTipLayer } from "@/components/ui/overflow-tip"
 import { APP_ROOT_ID } from "@/lib/appRoot"
 import { t } from "@/i18n/t"
 import { Analytics } from "@/components/consent/Analytics"
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </RoleProvider>
         </div>
         <ServiceStatusGate />
+        <OverflowTipLayer />
         {/* the consent panel is always mounted ("Cookie settings"); GA loads only when configured */}
         <Analytics gaId={process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID} />
       </body>

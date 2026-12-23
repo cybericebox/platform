@@ -259,7 +259,7 @@ function UsersList() {
     switch (key) {
       case "user": return <div className="ib-person">
         <Avatar picture={u.Picture} firstName={u.FirstName} lastName={u.LastName} email={u.Email} />
-        <Link href={`/users/detail?id=${u.ID}`} title={fullName(u)} className="ib-table__name block min-w-0 truncate py-1 hover:underline">{fullName(u)}</Link>
+        <Link href={`/users/detail?id=${u.ID}`} data-overflow-tip={fullName(u)} className="ib-table__name block min-w-0 truncate py-1 hover:underline">{fullName(u)}</Link>
       </div>
       case "email": return u.Email
       case "role": return <RoleBadge role={u.Role} size="sm" />

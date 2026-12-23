@@ -97,8 +97,8 @@ export function TopBar({ crumbs, onMenuClick, menuOpen = false, ref }: { crumbs:
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="account-menu" collisionPadding={16}>
             <DropdownMenuLabel className="account-menu__identity">
-              <span className="truncate font-medium" title={fullName}>{fullName}</span>
-              <span className="truncate text-xs font-normal text-muted-foreground" title={me?.Email}>{me?.Email}</span>
+              <span className="truncate font-medium" data-overflow-tip={fullName}>{fullName}</span>
+              <span className="truncate text-xs font-normal text-muted-foreground" data-overflow-tip={me?.Email}>{me?.Email}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             {role === "admin_viewer" && <DropdownMenuLabel className="text-[length:var(--ib-fs-13)] font-medium text-muted-foreground md:hidden">{t("admin.role.viewOnlyBadge")}</DropdownMenuLabel>}

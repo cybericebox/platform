@@ -44,7 +44,7 @@ const COLUMN_KEYS = [
 
 function Elevations() {
   const columns = useMemo<ColumnDef<ElevationRequest>[]>(() => [
-    { key: IDENTITY, label: t("admin.elevations.col.exercise"), sort: "exercise", width: 260, cell: (item) => <Link href={`/elevations/detail?id=${encodeURIComponent(item.ID)}`} className="ib-table__name block min-w-0 truncate text-primary hover:underline" title={item.ExerciseName}>{item.ExerciseName}</Link> },
+    { key: IDENTITY, label: t("admin.elevations.col.exercise"), sort: "exercise", width: 260, cell: (item) => <Link href={`/elevations/detail?id=${encodeURIComponent(item.ID)}`} className="ib-table__name block min-w-0 truncate text-primary hover:underline" data-overflow-tip={item.ExerciseName}>{item.ExerciseName}</Link> },
     { key: "author", label: t("admin.elevations.col.author"), sort: "author", width: 180, cell: (item) => item.RequestedByName || "—" },
     { key: "requested", label: t("admin.elevations.col.requestedAt"), sort: "requested", firstDesc: true, dim: true, width: 180, cell: (item) => <TimeText iso={item.RequestedAt}>{formatDateTime(item.RequestedAt)}</TimeText> },
     { key: "devices", label: t("admin.elevations.col.devices"), sort: "devices", firstDesc: true, width: 130, cell: (item) => t("admin.elevations.devicesCount", { count: item.Requested.length }) },

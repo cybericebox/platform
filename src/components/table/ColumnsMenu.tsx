@@ -1,5 +1,6 @@
 "use client"
 
+import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { useRef, useState } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { Columns3, GripVertical, Lock } from "lucide-react"
@@ -70,7 +71,7 @@ export function ColumnsMenu({ cols, allKeys, identity, label, onChange, onReset,
               className={`relative flex items-center gap-2 rounded-md px-1 py-1 ${drag?.key === entry.key ? "bg-accent" : ""}`}>
               {line && <span aria-hidden="true" className="absolute inset-x-1 -top-px h-0.5 rounded bg-[var(--ib-action)]" />}
               {entry.locked
-                ? <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground" title={t("admin.table.columnsPinned")}><Lock aria-hidden="true" className="h-3.5 w-3.5" /></span>
+                ? <HoverTooltip text={t("admin.table.columnsPinned")}><span role="img" aria-label={t("admin.table.columnsPinned")} className="inline-flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground"><Lock aria-hidden="true" className="h-3.5 w-3.5" /></span></HoverTooltip>
                 : entry.on
                   ? <button type="button" aria-label={t("admin.table.columnsMove", { name: label(entry.key) })} disabled={!!needle}
                     className="inline-flex h-7 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:bg-accent disabled:cursor-default disabled:opacity-40"
