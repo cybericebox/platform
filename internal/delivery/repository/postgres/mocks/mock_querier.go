@@ -6704,10 +6704,10 @@ func (mr *MockQuerierMockRecorder) GetEventPreviewRun(ctx, arg any) *gomock.Call
 }
 
 // GetEventPreviewSettings mocks base method.
-func (m *MockQuerier) GetEventPreviewSettings(ctx context.Context, eventID uuid.UUID) (postgres.GetEventPreviewSettingsRow, error) {
+func (m *MockQuerier) GetEventPreviewSettings(ctx context.Context, eventID uuid.UUID) ([]byte, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetEventPreviewSettings", ctx, eventID)
-	ret0, _ := ret[0].(postgres.GetEventPreviewSettingsRow)
+	ret0, _ := ret[0].([]byte)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

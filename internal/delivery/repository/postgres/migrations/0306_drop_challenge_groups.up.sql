@@ -4,3 +4,7 @@ ALTER TABLE event_challenges
     DROP COLUMN board_order;
 
 DROP TABLE event_challenge_groups;
+
+-- The test board of the organizers had its own group name; it groups nothing now.
+ALTER TABLE event_preview_settings
+    DROP COLUMN group_name;

@@ -37279,9 +37279,6 @@ const docTemplate = `{
         "event.PreviewSettings": {
             "type": "object",
             "properties": {
-                "DefaultGroupName": {
-                    "type": "string"
-                },
                 "DefaultSelections": {
                     "type": "array",
                     "items": {
@@ -37297,12 +37294,6 @@ const docTemplate = `{
                         "$ref": "#/definitions/event.PreviewSelection"
                     }
                 },
-                "GroupName": {
-                    "type": "string"
-                },
-                "GroupNameOverride": {
-                    "type": "string"
-                },
                 "Inherit": {
                     "type": "boolean"
                 },
@@ -37317,9 +37308,6 @@ const docTemplate = `{
         "event.PreviewSettingsInput": {
             "type": "object",
             "properties": {
-                "GroupName": {
-                    "type": "string"
-                },
                 "Inherit": {
                     "type": "boolean"
                 },

@@ -7,13 +7,12 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	preview "github.com/cybericebox/backend/internal/model/participantPreview"
 	"github.com/gofrs/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 	"time"
 )
 
 type Queries interface {
 	ListEventPreviewRuns(context.Context, postgres.ListEventPreviewRunsParams) ([]postgres.EventPreviewRun, error)
-	GetEventPreviewSettings(context.Context, uuid.UUID) (postgres.GetEventPreviewSettingsRow, error)
+	GetEventPreviewSettings(context.Context, uuid.UUID) ([]byte, error)
 	UpsertEventPreviewSettings(context.Context, postgres.UpsertEventPreviewSettingsParams) error
 	DeleteEventPreviewSettings(context.Context, uuid.UUID) error
 	LockEventPreviewOwner(context.Context, string) error
@@ -25,19 +24,15 @@ type Repository struct{ q Queries }
 
 func New(q Queries) *Repository { return &Repository{q: q} }
 func (r *Repository) Configuration(ctx context.Context, event uuid.UUID) (preview.Settings, error) {
-	row, err := r.q.GetEventPreviewSettings(ctx, event)
+	selections, err := r.q.GetEventPreviewSettings(ctx, event)
 	if err != nil {
 		return preview.Settings{}, err
 	}
-	out := preview.Settings{Inherit: len(row.Selections) == 0, Selections: []preview.Selection{}}
+	out := preview.Settings{Inherit: len(selections) == 0, Selections: []preview.Selection{}}
 	if !out.Inherit {
-		if err = json.Unmarshal(row.Selections, &out.Selections); err != nil {
+		if err = json.Unmarshal(selections, &out.Selections); err != nil {
 			return out, err
 		}
-	}
-	if row.GroupName.Valid {
-		name := row.GroupName.String
-		out.GroupName = &name
 	}
 	return out, nil
 }
@@ -45,7 +40,7 @@ func (r *Repository) Settings(ctx context.Context, event uuid.UUID) ([]preview.S
 	config, err := r.Configuration(ctx, event)
 	return config.Selections, err
 }
-func (r *Repository) SaveConfiguration(ctx context.Context, event uuid.UUID, items []preview.Selection, inherit bool, name *string, now time.Time) error {
+func (r *Repository) SaveConfiguration(ctx context.Context, event uuid.UUID, items []preview.Selection, inherit bool, now time.Time) error {
 	var data []byte
 	var err error
 	if !inherit {
@@ -54,11 +49,7 @@ func (r *Repository) SaveConfiguration(ctx context.Context, event uuid.UUID, ite
 			return err
 		}
 	}
-	group := pgtype.Text{}
-	if name != nil {
-		group = pgtype.Text{String: *name, Valid: true}
-	}
-	return r.q.UpsertEventPreviewSettings(ctx, postgres.UpsertEventPreviewSettingsParams{EventID: event, Selections: data, GroupName: group, UpdatedAt: now})
+	return r.q.UpsertEventPreviewSettings(ctx, postgres.UpsertEventPreviewSettingsParams{EventID: event, Selections: data, UpdatedAt: now})
 }
 
 func (r *Repository) SaveSettings(ctx context.Context, event uuid.UUID, items []preview.Selection, now time.Time) error {

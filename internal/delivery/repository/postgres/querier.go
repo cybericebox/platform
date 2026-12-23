@@ -798,7 +798,7 @@ type Querier interface {
 	GetEventParticipantProfile(ctx context.Context, arg GetEventParticipantProfileParams) (GetEventParticipantProfileRow, error)
 	GetEventPlannedMaxUsers(ctx context.Context, eventID uuid.UUID) (int64, error)
 	GetEventPreviewRun(ctx context.Context, arg GetEventPreviewRunParams) (EventPreviewRun, error)
-	GetEventPreviewSettings(ctx context.Context, eventID uuid.UUID) (GetEventPreviewSettingsRow, error)
+	GetEventPreviewSettings(ctx context.Context, eventID uuid.UUID) ([]byte, error)
 	// Scoped by event: a secret of another event is simply not found.
 	GetEventRegistrySecret(ctx context.Context, arg GetEventRegistrySecretParams) (EventRegistrySecret, error)
 	// Revision and document come from the same snapshot, so concurrent publication

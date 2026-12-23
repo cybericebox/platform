@@ -11,8 +11,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
@@ -56,16 +54,12 @@ type PreviewSelection struct {
 }
 type PreviewSettings struct {
 	DefaultSelections   []PreviewSelection `json:"DefaultSelections"`
-	DefaultGroupName    string             `json:"DefaultGroupName"`
 	DynamicAllocated    bool               `json:"DynamicAllocated"`
-	GroupName           string             `json:"GroupName"`
-	GroupNameOverride   *string            `json:"GroupNameOverride"`
 	Inherit             bool               `json:"Inherit"`
 	Selections          []PreviewSelection `json:"Selections"`
 	EffectiveSelections []PreviewSelection `json:"EffectiveSelections"`
 }
 type PreviewSettingsInput struct {
-	GroupName  *string            `json:"GroupName"`
 	Inherit    bool               `json:"Inherit"`
 	Selections []PreviewSelection `json:"Selections"`
 }
@@ -296,16 +290,6 @@ func (u *EventUseCase) previewSelections(ctx context.Context, event uuid.UUID) (
 	}
 	return config.Selections, false, err
 }
-func normalizePreviewGroupName(in *string) (*string, error) {
-	if in == nil {
-		return nil, nil
-	}
-	name := strings.TrimSpace(*in)
-	if name == "" || utf8.RuneCountInString(name) > 100 || strings.IndexFunc(*in, unicode.IsControl) >= 0 {
-		return nil, preview.ErrGroupNameInvalid.Err()
-	}
-	return &name, nil
-}
 
 // previewSelectionViews lists the chosen tasks. One that left the catalog is dropped; a dynamic one that cannot
 // run now stays with its Reason, so the page can say why (the participant board never offers it).
@@ -347,10 +331,6 @@ func (u *EventUseCase) GetPreviewSettings(ctx context.Context, event, user uuid.
 	if config.Inherit {
 		selected = []PreviewSelection{}
 	}
-	name := defaults.GroupName
-	if config.GroupName != nil {
-		name = *config.GroupName
-	}
 	// A dynamic preview takes the starting staff member's test lease, so only the event's infrastructure switch matters.
 	allocated := false
 	if u.previewLabs != nil {
@@ -360,7 +340,7 @@ func (u *EventUseCase) GetPreviewSettings(ctx context.Context, event, user uuid.
 		}
 		allocated = ev.InfrastructureAllowed
 	}
-	return PreviewSettings{Inherit: config.Inherit, Selections: selected, EffectiveSelections: effective, GroupName: name, GroupNameOverride: config.GroupName, DefaultSelections: u.previewSelectionViews(ctx, event, defaults.Selections), DefaultGroupName: defaults.GroupName, DynamicAllocated: allocated}, nil
+	return PreviewSettings{Inherit: config.Inherit, Selections: selected, EffectiveSelections: effective, DefaultSelections: u.previewSelectionViews(ctx, event, defaults.Selections), DynamicAllocated: allocated}, nil
 }
 func (u *EventUseCase) PutPreviewSettings(ctx context.Context, event, user uuid.UUID, in PreviewSettingsInput) (PreviewSettings, error) {
 	if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
@@ -369,10 +349,7 @@ func (u *EventUseCase) PutPreviewSettings(ctx context.Context, event, user uuid.
 	if err := u.RequireEventWritable(ctx, event); err != nil {
 		return PreviewSettings{}, err
 	}
-	name, err := normalizePreviewGroupName(in.GroupName)
-	if err != nil {
-		return PreviewSettings{}, err
-	}
+	var err error
 	items := []preview.Selection{}
 	if !in.Inherit {
 		current, _, e := u.previewSelections(ctx, event)
@@ -388,7 +365,7 @@ func (u *EventUseCase) PutPreviewSettings(ctx context.Context, event, user uuid.
 			return PreviewSettings{}, err
 		}
 	}
-	if err = participantPreviewRepo.New(u.repo).SaveConfiguration(ctx, event, items, in.Inherit, name, time.Now()); err != nil {
+	if err = participantPreviewRepo.New(u.repo).SaveConfiguration(ctx, event, items, in.Inherit, time.Now()); err != nil {
 		return PreviewSettings{}, previewFailure(err)
 	}
 	return u.GetPreviewSettings(ctx, event, user)
@@ -399,21 +376,14 @@ func (u *EventUseCase) GetPreviewDefaults(ctx context.Context) (PreviewSettings,
 		return PreviewSettings{}, err
 	}
 	views := u.previewSelectionViews(ctx, uuid.Nil, defaults.Selections)
-	return PreviewSettings{GroupName: defaults.GroupName, Selections: views, EffectiveSelections: views, DefaultSelections: views, DefaultGroupName: defaults.GroupName, DynamicAllocated: true}, nil
+	return PreviewSettings{Selections: views, EffectiveSelections: views, DefaultSelections: views, DynamicAllocated: true}, nil
 }
 func (u *EventUseCase) PutPreviewDefaults(ctx context.Context, in PreviewSettingsInput) (PreviewSettings, error) {
-	name, err := normalizePreviewGroupName(in.GroupName)
-	if err != nil {
-		return PreviewSettings{}, err
-	}
 	items, views, err := u.validatePreviewSelections(ctx, uuid.Nil, in.Selections, nil)
 	if err != nil {
 		return PreviewSettings{}, err
 	}
 	defaults := preview.Defaults{Selections: items}
-	if name != nil {
-		defaults.GroupName = *name
-	}
 	data, err := json.Marshal(defaults)
 	if err != nil {
 		return PreviewSettings{}, previewFailure(err)
@@ -422,7 +392,7 @@ func (u *EventUseCase) PutPreviewDefaults(ctx context.Context, in PreviewSetting
 	if err != nil {
 		return PreviewSettings{}, previewFailure(err)
 	}
-	return PreviewSettings{GroupName: defaults.GroupName, Selections: views, EffectiveSelections: views, DefaultSelections: views, DefaultGroupName: defaults.GroupName, DynamicAllocated: true}, nil
+	return PreviewSettings{Selections: views, EffectiveSelections: views, DefaultSelections: views, DynamicAllocated: true}, nil
 }
 
 // Reasons a catalog task cannot be chosen for a preview.

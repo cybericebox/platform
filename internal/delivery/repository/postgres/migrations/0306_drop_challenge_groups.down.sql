@@ -18,3 +18,6 @@ ALTER TABLE event_challenges
 CREATE INDEX event_challenge_groups_event_order_idx
     ON event_challenge_groups (event_id, order_index);
 CREATE INDEX event_challenges_group_idx ON event_challenges (group_id);
+
+ALTER TABLE event_preview_settings
+    ADD COLUMN group_name text CHECK (group_name IS NULL OR char_length(group_name) BETWEEN 1 AND 100);

@@ -1832,8 +1832,6 @@ definitions:
     type: object
   event.PreviewSettings:
     properties:
-      DefaultGroupName:
-        type: string
       DefaultSelections:
         items:
           $ref: '#/definitions/event.PreviewSelection'
@@ -1844,10 +1842,6 @@ definitions:
         items:
           $ref: '#/definitions/event.PreviewSelection'
         type: array
-      GroupName:
-        type: string
-      GroupNameOverride:
-        type: string
       Inherit:
         type: boolean
       Selections:
@@ -1857,8 +1851,6 @@ definitions:
     type: object
   event.PreviewSettingsInput:
     properties:
-      GroupName:
-        type: string
       Inherit:
         type: boolean
       Selections:

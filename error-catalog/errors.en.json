@@ -255,7 +255,6 @@
   "22618": "Laboratory command data is invalid",
   "22702": "Preview requires unique published modules and fixed variants",
   "22704": "Use participant preview settings to select published modules",
-  "22705": "Preview group name must contain 1 to 100 characters without control characters",
   "22804": "Invalid image registry settings",
   "22805": "Invalid platform image reference",
   "22806": "Invalid registry credentials",

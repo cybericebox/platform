@@ -37272,9 +37272,6 @@
         "event.PreviewSettings": {
             "type": "object",
             "properties": {
-                "DefaultGroupName": {
-                    "type": "string"
-                },
                 "DefaultSelections": {
                     "type": "array",
                     "items": {
@@ -37290,12 +37287,6 @@
                         "$ref": "#/definitions/event.PreviewSelection"
                     }
                 },
-                "GroupName": {
-                    "type": "string"
-                },
-                "GroupNameOverride": {
-                    "type": "string"
-                },
                 "Inherit": {
                     "type": "boolean"
                 },
@@ -37310,9 +37301,6 @@
         "event.PreviewSettingsInput": {
             "type": "object",
             "properties": {
-                "GroupName": {
-                    "type": "string"
-                },
                 "Inherit": {
                     "type": "boolean"
                 },
