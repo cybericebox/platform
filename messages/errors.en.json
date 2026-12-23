@@ -624,5 +624,5 @@
   "73714": "No connected laboratory agent offers the kernel log on a console port",
   "74112": "This person is the owner of the event already",
   "74115": "Pass the event on to another owner first",
-  "74116": "Appoint another owner of the events of this person first"
+  "74116": "This person is the owner of the events: {events}. Appoint another owner first"
 }

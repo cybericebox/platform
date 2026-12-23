@@ -57,6 +57,14 @@ describe("EventAdminDetail", () => {
     expect(screen.queryByText("admin.events.reservation.none")).not.toBeInTheDocument()
   })
 
+  it("says nothing about resources on an archived event", async () => {
+    mock.get.mockResolvedValue({ ...infra, Status: "archived" })
+    render(<EventAdminDetail id="event-1" />)
+    await screen.findByText("access:false")
+    expect(screen.queryByTestId("event-reservation")).not.toBeInTheDocument()
+    expect(api.reservation).not.toHaveBeenCalled()
+  })
+
   it("opens a just created event with the reservation editor, and forgets that once it is closed", async () => {
     mock.get.mockResolvedValue(infra)
     window.history.replaceState(null, "", "/events/detail?id=event-1&reserve=1")
