@@ -20,12 +20,27 @@ func idPtr(id uuid.UUID) *uuid.UUID {
 	return &id
 }
 
+func refToDomain(ref *attachmentDTO) *exerciseModel.AttachmentRef {
+	if ref == nil {
+		return nil
+	}
+	return &exerciseModel.AttachmentRef{FileID: ref.FileID, Name: ref.Name}
+}
+
+func refToDTO(ref *exerciseModel.AttachmentRef) *attachmentDTO {
+	if ref == nil {
+		return nil
+	}
+	return &attachmentDTO{FileID: ref.FileID, Name: ref.Name}
+}
+
 func contentToDomain(blocks []contentDTO) []exerciseModel.ContentBlock {
 	var out []exerciseModel.ContentBlock
 	for _, b := range blocks {
 		out = append(out, exerciseModel.ContentBlock{
 			Type: exerciseModel.ContentType(b.Type), Doc: b.Doc, FileID: idOf(b.FileID), Name: b.Name, Alt: b.Alt, Title: b.Title,
 			Provider: exerciseModel.EmbedProvider(b.Provider), VideoID: b.VideoID,
+			Caption: b.Caption, Poster: refToDomain(b.Poster), Subtitles: refToDomain(b.Subtitles),
 		})
 	}
 	return out
@@ -37,6 +52,7 @@ func contentToDTO(blocks []exerciseModel.ContentBlock) []contentDTO {
 		out = append(out, contentDTO{
 			Type: string(b.Type), Doc: b.Doc, FileID: idPtr(b.FileID), Name: b.Name, Alt: b.Alt, Title: b.Title,
 			Provider: string(b.Provider), VideoID: b.VideoID,
+			Caption: b.Caption, Poster: refToDTO(b.Poster), Subtitles: refToDTO(b.Subtitles),
 		})
 	}
 	return out

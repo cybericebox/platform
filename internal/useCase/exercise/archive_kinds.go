@@ -17,14 +17,18 @@ const archiveSchemaTheory = "cib-exercise/2.0"
 type (
 	// archiveContentV2 is one block of a theory task; file names a file of the task folder.
 	archiveContentV2 struct {
-		Type     exerciseModel.ContentType   `json:"type"`
-		Doc      json.RawMessage             `json:"doc,omitempty"`
-		File     string                      `json:"file,omitempty"`
-		Name     string                      `json:"name,omitempty"`
-		Alt      string                      `json:"alt,omitempty"`
-		Title    string                      `json:"title,omitempty"`
-		Provider exerciseModel.EmbedProvider `json:"provider,omitempty"`
-		VideoID  string                      `json:"video_id,omitempty"`
+		Type    exerciseModel.ContentType `json:"type"`
+		Doc     json.RawMessage           `json:"doc,omitempty"`
+		File    string                    `json:"file,omitempty"`
+		Name    string                    `json:"name,omitempty"`
+		Alt     string                    `json:"alt,omitempty"`
+		Title   string                    `json:"title,omitempty"`
+		Caption string                    `json:"caption,omitempty"`
+		// Poster and Subtitles name files of the task folder, like File.
+		Poster    string                      `json:"poster,omitempty"`
+		Subtitles string                      `json:"subtitles,omitempty"`
+		Provider  exerciseModel.EmbedProvider `json:"provider,omitempty"`
+		VideoID   string                      `json:"video_id,omitempty"`
 	}
 
 	archiveOptionV2 struct {

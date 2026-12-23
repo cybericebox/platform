@@ -43,6 +43,8 @@ type ownChallengeResponse struct {
 	Locked        bool                            `json:"Locked"`
 	Prerequisites []challengePrerequisiteResponse `json:"Prerequisites"`
 	Files         []challengeFileResponse         `json:"Files"`
+	// ContentFiles are the files of the file blocks of a theory task, with their sizes; the content shows them.
+	ContentFiles []challengeFileResponse `json:"ContentFiles,omitempty"`
 	// Read: the caller marked this theory task as read.
 	Read bool `json:"Read"`
 	// Withdrawn: the organizers withdrew the question; its text stays readable and it takes no answers or hints.
@@ -565,6 +567,9 @@ func toOwnChallengeResponse(v eventUseCase.OwnChallengeView) ownChallengeRespons
 	}
 	for _, f := range v.Files {
 		out.Files = append(out.Files, challengeFileResponse{FileID: f.FileID, Name: f.Name, Size: f.Size})
+	}
+	for _, f := range v.ContentFiles {
+		out.ContentFiles = append(out.ContentFiles, challengeFileResponse{FileID: f.FileID, Name: f.Name, Size: f.Size})
 	}
 	return out
 }

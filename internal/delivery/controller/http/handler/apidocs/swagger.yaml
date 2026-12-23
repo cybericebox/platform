@@ -8866,6 +8866,12 @@ definitions:
         type: integer
       Closed:
         type: boolean
+      ContentFiles:
+        description: ContentFiles are the files of the file blocks of a theory task,
+          with their sizes; the content shows them.
+        items:
+          $ref: '#/definitions/eventself.challengeFileResponse'
+        type: array
       EventChallengeID:
         type: string
       EventExerciseID:
@@ -10277,17 +10283,29 @@ definitions:
     properties:
       Alt:
         type: string
+      Caption:
+        description: |-
+          Caption (image, video, embed) is the visible line under it; Poster (video, embed) and Subtitles (video, WebVTT)
+          are files of the exercise.
+        type: string
       Doc:
         type: object
       FileID:
         type: string
       Name:
         type: string
+      Poster:
+        $ref: '#/definitions/exercise.attachmentDTO'
       Provider:
         enum:
         - youtube
         - vimeo
         type: string
+      Size:
+        description: Size (response only) is the size of the file of a file block.
+        type: integer
+      Subtitles:
+        $ref: '#/definitions/exercise.attachmentDTO'
       Title:
         type: string
       Type:

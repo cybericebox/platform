@@ -295,6 +295,8 @@ type VersionView struct {
 	// FileHashes is the sha256 hex of each attached file's bytes by file id.
 	SecretGroups [][][]int
 	FileHashes   map[uuid.UUID]string
+	// FileSizes is the size of each file a theory task offers to download.
+	FileSizes map[uuid.UUID]int64
 	// MissingSecrets lists the secret variables that have no value yet (a task made automatically declares them empty);
 	// HasMissingSecrets is whether there are any. Publishing is refused while there are.
 	MissingSecrets    []exerciseModel.MissingSecret

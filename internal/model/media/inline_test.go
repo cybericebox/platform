@@ -6,6 +6,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestInlineTypeTakesWebVTT(t *testing.T) {
+	for _, head := range []string{"WEBVTT", "WEBVTT\n\n", "WEBVTT - lecture", "\xef\xbb\xbfWEBVTT\r\n"} {
+		if got, ok := InlineType([]byte(head)); !ok || got != "text/vtt" {
+			t.Fatalf("%q = %q, %v", head, got, ok)
+		}
+	}
+	for _, head := range []string{"WEBVTTX", "webvtt\n", " WEBVTT", "<svg>"} {
+		if got, ok := InlineType([]byte(head)); ok {
+			t.Fatalf("%q = %q", head, got)
+		}
+	}
+}
+
 func TestInlineTypeReadsTheContent(t *testing.T) {
 	for name, c := range map[string]struct{ head, want string }{
 		"png":  {"\x89PNG\r\n\x1a\n....", "image/png"},

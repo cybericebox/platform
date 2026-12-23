@@ -723,7 +723,7 @@ func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[u
 func (u *EventUseCase) fillFileSizes(ctx context.Context, views []OwnChallengeView) error {
 	ids := make([]uuid.UUID, 0)
 	for _, view := range views {
-		for _, file := range view.Files {
+		for _, file := range slices.Concat(view.Files, view.ContentFiles) {
 			ids = append(ids, file.FileID)
 		}
 	}
@@ -737,6 +737,9 @@ func (u *EventUseCase) fillFileSizes(ctx context.Context, views []OwnChallengeVi
 	for i := range views {
 		for j := range views[i].Files {
 			views[i].Files[j].Size = sizes[views[i].Files[j].FileID]
+		}
+		for j := range views[i].ContentFiles {
+			views[i].ContentFiles[j].Size = sizes[views[i].ContentFiles[j].FileID]
 		}
 	}
 	return nil

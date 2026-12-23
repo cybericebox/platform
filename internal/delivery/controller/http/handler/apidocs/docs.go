@@ -48279,6 +48279,13 @@ const docTemplate = `{
                 "Closed": {
                     "type": "boolean"
                 },
+                "ContentFiles": {
+                    "description": "ContentFiles are the files of the file blocks of a theory task, with their sizes; the content shows them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.challengeFileResponse"
+                    }
+                },
                 "EventChallengeID": {
                     "type": "string"
                 },
@@ -50286,6 +50293,10 @@ const docTemplate = `{
                 "Alt": {
                     "type": "string"
                 },
+                "Caption": {
+                    "description": "Caption (image, video, embed) is the visible line under it; Poster (video, embed) and Subtitles (video, WebVTT)\nare files of the exercise.",
+                    "type": "string"
+                },
                 "Doc": {
                     "type": "object"
                 },
@@ -50295,12 +50306,22 @@ const docTemplate = `{
                 "Name": {
                     "type": "string"
                 },
+                "Poster": {
+                    "$ref": "#/definitions/exercise.attachmentDTO"
+                },
                 "Provider": {
                     "type": "string",
                     "enum": [
                         "youtube",
                         "vimeo"
                     ]
+                },
+                "Size": {
+                    "description": "Size (response only) is the size of the file of a file block.",
+                    "type": "integer"
+                },
+                "Subtitles": {
+                    "$ref": "#/definitions/exercise.attachmentDTO"
                 },
                 "Title": {
                     "type": "string"

@@ -360,6 +360,13 @@ type contentDTO struct {
 	Title    string          `json:"Title,omitempty"`
 	Provider string          `json:"Provider,omitempty" enums:"youtube,vimeo"`
 	VideoID  string          `json:"VideoID,omitempty"`
+	// Caption (image, video, embed) is the visible line under it; Poster (video, embed) and Subtitles (video, WebVTT)
+	// are files of the exercise.
+	Caption   string         `json:"Caption,omitempty"`
+	Poster    *attachmentDTO `json:"Poster,omitempty"`
+	Subtitles *attachmentDTO `json:"Subtitles,omitempty"`
+	// Size (response only) is the size of the file of a file block.
+	Size int64 `json:"Size,omitempty"`
 }
 
 // answerDTO: how a practice task is answered.
@@ -1652,7 +1659,7 @@ func versionToResponse(v exerciseUseCase.VersionView) versionResponse {
 	return versionResponse{
 		ID: v.ID, ExerciseID: v.ExerciseID, Status: v.Status, AdminNote: v.AdminNote, Label: v.Label, Narrative: narrativeToDTO(v.Narrative, v.FileHashes),
 		Name: v.Name, Description: v.Description, Tags: taskNames(v.Tags),
-		Variants:  withContentHashes(variantsToDTO(v.Variants), v.SecretGroups, v.FileHashes),
+		Variants:  withFileSizes(withContentHashes(variantsToDTO(v.Variants), v.SecretGroups, v.FileHashes), v.FileSizes),
 		CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, AuthorName: v.AuthorName, PublishedAt: v.PublishedAt,
 		Resources: versionResourcesToResponse(v.Resources), Elevation: elevationPtr(v.Elevation),
 		MissingSecrets: missingSecretsToResponse(v.MissingSecrets), HasMissingSecrets: v.HasMissingSecrets,
@@ -1666,6 +1673,20 @@ func missingSecretsToResponse(missing []exerciseModel.MissingSecret) []missingSe
 		out = append(out, missingSecretResponse(m))
 	}
 	return out
+}
+
+// withFileSizes sets Size on the file blocks of theory tasks.
+func withFileSizes(variants []variantDTO, sizes map[uuid.UUID]int64) []variantDTO {
+	for vi := range variants {
+		for ti := range variants[vi].Tasks {
+			for bi := range variants[vi].Tasks[ti].Content {
+				if block := &variants[vi].Tasks[ti].Content[bi]; block.Type == string(exerciseModel.ContentFile) && block.FileID != nil {
+					block.Size = sizes[*block.FileID]
+				}
+			}
+		}
+	}
+	return variants
 }
 
 // withContentHashes sets ValueGroup on every stored secret (groups is [variant][device][env], aligned with the

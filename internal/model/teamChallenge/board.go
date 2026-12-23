@@ -66,14 +66,21 @@ func SnapshotContentFiles(snapshot json.RawMessage) ([]Attachment, error) {
 	return files, nil
 }
 
+// mediaRef is the file of a poster or of subtitles in a snapshot.
+type mediaRef struct {
+	FileID uuid.UUID `json:"file_id"`
+}
+
 // SnapshotMedia reads the files of a pinned snapshot that are shown inside the page: the pictures and films of a
 // theory task. A practice task has none, whatever it attaches.
 func SnapshotMedia(snapshot json.RawMessage) ([]uuid.UUID, error) {
 	var value struct {
 		Kind    string `json:"kind"`
 		Content []struct {
-			Type   string    `json:"type"`
-			FileID uuid.UUID `json:"file_id"`
+			Type      string    `json:"type"`
+			FileID    uuid.UUID `json:"file_id"`
+			Poster    mediaRef  `json:"poster"`
+			Subtitles mediaRef  `json:"subtitles"`
 		} `json:"content"`
 	}
 	if err := json.Unmarshal(snapshot, &value); err != nil {
@@ -86,6 +93,13 @@ func SnapshotMedia(snapshot json.RawMessage) ([]uuid.UUID, error) {
 	for _, block := range value.Content {
 		if (block.Type == "image" || block.Type == "video") && !block.FileID.IsNil() {
 			ids = append(ids, block.FileID)
+		}
+		// The poster and the subtitles of a film are shown inside the page too, under the same access rule.
+		if (block.Type == "video" || block.Type == "embed") && !block.Poster.FileID.IsNil() {
+			ids = append(ids, block.Poster.FileID)
+		}
+		if block.Type == "video" && !block.Subtitles.FileID.IsNil() {
+			ids = append(ids, block.Subtitles.FileID)
 		}
 	}
 	return ids, nil

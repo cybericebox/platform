@@ -693,6 +693,9 @@
         "alt": {
           "type": "string"
         },
+        "caption": {
+          "type": "string"
+        },
         "doc": {
           "oneOf": [
             {
@@ -732,11 +735,17 @@
         "name": {
           "type": "string"
         },
+        "poster": {
+          "type": "string"
+        },
         "provider": {
           "enum": [
             "youtube",
             "vimeo"
           ],
+          "type": "string"
+        },
+        "subtitles": {
           "type": "string"
         },
         "title": {
