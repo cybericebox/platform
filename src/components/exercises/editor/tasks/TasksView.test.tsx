@@ -45,7 +45,7 @@ describe("TasksView: the rail", () => {
 
   it("adds a task to every variant with the same generated key and opens it", () => {
     const { values } = renderInEditor(<TasksView />, { variants: [{ tasks: [flagTask("task_1", "First")] }, { tasks: [flagTask("task_1", "First")] }] })
-    fireEvent.click(screen.getAllByRole("button", { name: "ed.b.rail.addKind" })[0])
+    fireEvent.click(screen.getByRole("button", { name: /ed\.b\.rail\.addKind.*practice/ }))
     expect(values().Variants.map((variant) => variant.Tasks.map((item) => item.Key))).toEqual([["task_1", "task_2"], ["task_1", "task_2"]])
     expect(within(rail()).getAllByRole("listitem")).toHaveLength(2)
     expect(screen.getByLabelText("admin.exTask.name")).toHaveValue("")
