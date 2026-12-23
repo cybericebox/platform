@@ -32,13 +32,15 @@ export const staffListSchema = z.object({
     // The event has a live jury, so only its holders decide the cases of fair play.
     JuryDecides: z.boolean().catch(false),
     CanChange: z.boolean().catch(false),
+    // The caller may pass the role of the head on.
+    CanTransferHead: z.boolean().catch(false),
     Roles: z.array(roleSchema).nullish().transform(value => value ?? []),
     Items: z.array(staffItemSchema).nullish().transform(value => value ?? []),
 });
 export type StaffList = z.infer<typeof staffListSchema>;
 
 // The full codes of the server (staff errors: object 41, accessGroup 39): the UI matches the last four digits.
-export const staffError = {notFound: 4101, ownerProtected: 4102, ownAccess: 4103, untilUnsupported: 4104, emailInvalid: 4105, roleNotOffered: 4106, throughGroup: 4107, tooMany: 4110, tooSoon: 4111, notHeld: 3907, participant: 3912, expiryInvalid: 3913} as const;
+export const staffError = {notFound: 4101, ownerProtected: 4102, ownAccess: 4103, untilUnsupported: 4104, emailInvalid: 4105, roleNotOffered: 4106, throughGroup: 4107, alreadyHead: 4112, reasonTooLong: 4114, tooMany: 4110, tooSoon: 4111, notHeld: 3907, participant: 3912, expiryInvalid: 3913} as const;
 
 async function call<T>(eventID: string, path: string, schema: z.ZodType<T>, method: "GET" | "POST" | "PATCH" | "DELETE" = "GET", payload?: unknown): Promise<T> {
     const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/staff${path}`, {
@@ -50,6 +52,18 @@ async function call<T>(eventID: string, path: string, schema: z.ZodType<T>, meth
     return z.object({Data: schema}).parse(await response.json().catch(() => ({Data: null}))).Data;
 }
 const anything = z.unknown();
+
+export type PassHeadInput = {Email: string};
+// Pending: the address has no account yet, an invitation waits and the current owner stays.
+export async function passHead(eventID: string, input: PassHeadInput): Promise<{Pending: boolean}> {
+    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/head`, {
+        method: "PUT", credentials: "include", cache: "no-store",
+        headers: {Accept: "application/json", "Content-Type": "application/json"},
+        body: JSON.stringify({...input, Reason: ""}),
+    });
+    if (!response.ok) throw await manageApiError(response);
+    return z.object({Data: z.object({Pending: z.boolean().catch(false)})}).parse(await response.json()).Data;
+}
 
 export const getStaff = (eventID: string) => call(eventID, "", staffListSchema);
 export type AddStaffInput = {Email: string; Role: string; Until: string | null};
