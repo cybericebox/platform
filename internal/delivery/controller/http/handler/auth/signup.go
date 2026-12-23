@@ -111,6 +111,9 @@ func (h *Handler) completeSetup(ctx *gin.Context) {
 		req.Redirect,
 		meta,
 	)
+	if secondStepAnswered(ctx, err) {
+		return
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

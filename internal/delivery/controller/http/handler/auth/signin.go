@@ -63,6 +63,9 @@ func (h *Handler) signIn(ctx *gin.Context) {
 		req.Redirect,
 		meta,
 	)
+	if secondStepAnswered(ctx, err) {
+		return
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

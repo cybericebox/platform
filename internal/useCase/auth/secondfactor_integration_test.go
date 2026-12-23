@@ -152,6 +152,16 @@ func (e *factorEnv) signedIn(signedInAgo time.Duration) context.Context {
 
 func (e *factorEnv) ctx() context.Context { return e.signedIn(time.Hour) }
 
+// firstStep signs in with the password and returns the mark of the second step.
+func (e *factorEnv) firstStep() string {
+	e.t.Helper()
+	cookie, _, err := e.uc.SignIn(context.Background(), e.email, factorPass, "", authModel.SessionMetadata{})
+	require.Empty(e.t, cookie, "no session before the second step")
+	var next *auth.SecondStepRequired
+	require.ErrorAs(e.t, err, &next)
+	return next.Mark
+}
+
 // code is the authenticator code offset steps from now.
 func code(t *testing.T, enrolment auth.TOTPEnrolment, offset int64) string {
 	t.Helper()
@@ -371,21 +381,19 @@ func TestRemovingTheLastFactorNeedsAFactorStepUpKeepsAKeyHolderAndDropsTheCodes(
 	wantErr(t, e.uc.RemoveTOTP(e.ctx(), e.userID), secondFactorModel.ErrTOTPNotEnabled)
 }
 
-func TestARecoveryCodeSignsInOnceIsJournaledAndMailedAndAllowsReplacingTheFactor(t *testing.T) {
+func TestARecoveryCodeFinishesASignInOnceIsJournaledAndMailedAndAllowsReplacingTheFactor(t *testing.T) {
 	e := newFactorEnv(t, true)
 	_, codes := e.enrol(e.ctx(), factorPass)
+	meta := authModel.SessionMetadata{}
 
-	// A wrong password does not use the code up.
-	_, _, err := e.uc.SignInWithRecoveryCode(context.Background(), e.email, "wrong", codes[0], "", authModel.SessionMetadata{})
+	mark := e.firstStep()
+	_, _, err := e.uc.SecondStepRecovery(context.Background(), mark, "AAAA-AAAA-AAAA", meta)
 	wantErr(t, err, secondFactorModel.ErrRecoverySignInFailed)
-	_, _, err = e.uc.SignInWithRecoveryCode(context.Background(), "nobody@example.test", factorPass, codes[0], "", authModel.SessionMetadata{})
-	wantErr(t, err, secondFactorModel.ErrRecoverySignInFailed)
-
-	cookie, _, err := e.uc.SignInWithRecoveryCode(context.Background(), " ANN@example.test", factorPass, strings.ToLower(codes[0]), "", authModel.SessionMetadata{})
+	cookie, _, err := e.uc.SecondStepRecovery(context.Background(), mark, strings.ToLower(codes[0]), meta)
 	require.NoError(t, err)
 	require.NotEmpty(t, cookie)
 
-	_, _, err = e.uc.SignInWithRecoveryCode(context.Background(), e.email, factorPass, codes[0], "", authModel.SessionMetadata{})
+	_, _, err = e.uc.SecondStepRecovery(context.Background(), e.firstStep(), codes[0], meta)
 	wantErr(t, err, secondFactorModel.ErrRecoverySignInFailed)
 
 	require.Contains(t, e.journal.actions(), secondFactorModel.ActionRecoveryCodeUsed)
@@ -407,21 +415,12 @@ func TestARecoveryCodeSignsInOnceIsJournaledAndMailedAndAllowsReplacingTheFactor
 	require.False(t, state.Method.IsSecondFactor())
 	require.NoError(t, e.uc.RemoveTOTP(recovered, e.userID))
 
-	// With no factor left the codes are gone and a recovery sign-in is refused; the new app is the first factor again.
-	_, _, err = e.uc.SignInWithRecoveryCode(context.Background(), e.email, factorPass, codes[1], "", authModel.SessionMetadata{})
-	wantErr(t, err, secondFactorModel.ErrRecoverySignInFailed)
+	// With no factor left there is no second step: the password signs in again.
+	signedIn, _, err := e.uc.SignIn(context.Background(), e.email, factorPass, "", meta)
+	require.NoError(t, err)
+	require.NotEmpty(t, signedIn)
 	_, err = e.uc.BeginTOTPEnrolment(recovered, e.userID, factorPass)
 	require.NoError(t, err)
-}
-
-// A recovery code is never the only credential: an account without a password cannot sign in with one.
-func TestARecoveryCodeDoesNotSignInAnAccountWithoutAPassword(t *testing.T) {
-	e := newFactorEnv(t, false)
-	_, codes := e.enrol(e.signedIn(time.Minute), "")
-	require.Len(t, codes, secondFactorModel.RecoveryCodeCount)
-	_, _, err := e.uc.SignInWithRecoveryCode(context.Background(), e.email, "", codes[0], "", authModel.SessionMetadata{})
-	wantErr(t, err, secondFactorModel.ErrRecoverySignInFailed)
-	require.Equal(t, secondFactorModel.RecoveryCodeCount, e.count(`SELECT count(*) FROM user_recovery_codes WHERE user_id = $1 AND used_at IS NULL`))
 }
 
 // The codes are stored as an HMAC under the platform key and keep working after the key is rotated.
@@ -433,10 +432,10 @@ func TestRecoveryCodesAreKeyedHashesThatSurviveAKeyRotation(t *testing.T) {
 	require.Len(t, stored, 32)
 
 	e.uc.SetSecondFactorCipher(e.cipher("k2:" + factorKeyNew + ",k1:" + factorKeyOld))
-	_, _, err := e.uc.SignInWithRecoveryCode(context.Background(), e.email, factorPass, codes[2], "", authModel.SessionMetadata{})
+	_, _, err := e.uc.SecondStepRecovery(context.Background(), e.firstStep(), codes[2], authModel.SessionMetadata{})
 	require.NoError(t, err)
 	e.uc.SetSecondFactorCipher(e.cipher("k3:" + strings.Repeat("ab", 32)))
-	_, _, err = e.uc.SignInWithRecoveryCode(context.Background(), e.email, factorPass, codes[3], "", authModel.SessionMetadata{})
+	_, _, err = e.uc.SecondStepRecovery(context.Background(), e.firstStep(), codes[3], authModel.SessionMetadata{})
 	wantErr(t, err, secondFactorModel.ErrRecoverySignInFailed)
 }
 
@@ -454,9 +453,9 @@ func TestRecoveryCodesAreRegeneratedOnlyWithAFactorAndAStepUp(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, fresh, secondFactorModel.RecoveryCodeCount)
 
-	_, _, err = e.uc.SignInWithRecoveryCode(context.Background(), e.email, factorPass, old[1], "", authModel.SessionMetadata{})
+	_, _, err = e.uc.SecondStepRecovery(context.Background(), e.firstStep(), old[1], authModel.SessionMetadata{})
 	wantErr(t, err, secondFactorModel.ErrRecoverySignInFailed)
-	_, _, err = e.uc.SignInWithRecoveryCode(context.Background(), e.email, factorPass, fresh[1], "", authModel.SessionMetadata{})
+	_, _, err = e.uc.SecondStepRecovery(context.Background(), e.firstStep(), fresh[1], authModel.SessionMetadata{})
 	require.NoError(t, err)
 }
 

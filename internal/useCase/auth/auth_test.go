@@ -71,6 +71,7 @@ func newUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *passwo
 			signInAttempts.Store(t, append(signInAttemptsOf(t), arg))
 			return nil
 		}).AnyTimes()
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{
 		Repo:     repo,
 		Token:    tk,
@@ -79,6 +80,12 @@ func newUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *passwo
 		Sessions: testSessions(t),
 	})
 	return uc, repo, pw
+}
+
+// noSecondFactor: the account has neither an authenticator app nor a passkey.
+func noSecondFactor(repo *postgresMocks.MockQuerier) {
+	repo.EXPECT().GetUserTOTP(gomock.Any(), gomock.Any()).Return(postgres.UserTotp{}, pgx.ErrNoRows).AnyTimes()
+	repo.EXPECT().CountUserFactorPasskeys(gomock.Any(), gomock.Any()).Return(int64(0), nil).AnyTimes()
 }
 
 func TestSignIn_Success(t *testing.T) {
@@ -151,6 +158,7 @@ func TestSignIn_AttemptLogRunsThroughTheAsyncHook(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
 	var queued []func()
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{
 		Repo: repo, Password: password.New(password.Config{HashCost: 4}),
 		Token:      token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),

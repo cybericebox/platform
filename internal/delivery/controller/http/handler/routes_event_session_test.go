@@ -52,3 +52,23 @@ func TestEventSessionRoutes(t *testing.T) {
 		t.Errorf("the routes an event-only session reaches differ from %s: review, then run with -update", eventSessionPath)
 	}
 }
+
+// A sign-in by entry code opens one event and nothing else: it asks for no second factor, so it must reach neither
+// the account (ID) nor the platform panels.
+func TestEventSessionReachesNeitherTheAccountNorThePanels(t *testing.T) {
+	allowed := []string{"GET /api/auth/me", "POST /api/auth/sign-out"}
+	for _, route := range protection.EventSessionRoutes() {
+		_, path, _ := strings.Cut(route, " ")
+		if slices.Contains(allowed, route) {
+			continue
+		}
+		for _, prefix := range []string{"/api/auth/", "/api/admin/", "/api/settings/", "/api/users", "/api/exercises", "/api/access/"} {
+			if strings.HasPrefix(path, prefix) {
+				t.Errorf("%s is open to an event-only session", route)
+			}
+		}
+		if strings.HasPrefix(path, "/api/events/") && strings.Contains(path, "/manage") {
+			t.Errorf("%s: an event-only session must not reach event management", route)
+		}
+	}
+}
