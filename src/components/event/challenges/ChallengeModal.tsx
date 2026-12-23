@@ -661,7 +661,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 <p className="ib-cmodal__meta">
                     {theory && <span className="ib-tag">{t("challenges.theory.label")}</span>}
                     {!inline && !theory && <span className="ib-num">{isUnscored(challenge) ? t("challenges.points.none") : pointsLabel(challenge.Points)}</span>}
-                    {challenge.Infrastructure && !inline && <span className="ib-tag event-cmodal__lab-tag" aria-label={t("challenges.modal.lab")} title={t("challenges.modal.lab")}><Network aria-hidden="true" /><span>{t("challenges.modal.lab")}</span></span>}
+                    {challenge.Infrastructure && !inline && <span className="ib-tag event-cmodal__lab-tag" aria-label={t("challenges.modal.lab")}><Network aria-hidden="true" /><span>{t("challenges.modal.lab")}</span></span>}
                     {showDifficulty && !inline && !theory && <span className="ib-tag">{difficultyLabel(challenge.Snapshot.difficulty)}</span>}
                     {solved && !inline && <span className="ib-tag ib-tag--ok">{ICON.check}{t("challenges.modal.solved")}</span>}
                     {stageClosed && <span className="ib-tag">{t("challenges.modal.closedTag")}</span>}

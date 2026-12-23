@@ -75,6 +75,7 @@ import {GeistMono} from "geist/font/mono";
 import {Providers} from "@/utils/providers";
 import {AppShell} from "@/components/event/AppShell";
 import {EventActionToaster} from "@/components/ui/EventActionToaster";
+import {OverflowTipLayer} from "@/components/ui/overflow-tip";
 import {cookies, headers} from "next/headers";
 import {settingsAttrs} from "@/utils/settings";
 import {PREVIEW_COOKIE, parsePreviewCookie} from "@/utils/previewCookie";
@@ -207,6 +208,7 @@ export default async function RootLayout({
             </EventBrandProvider>
             <EventReadSession hasGrant={hasGrant} expiresAt={expiresAt} serverPath={serverPath} revision={revision} publicEvent={!!event} />
             <EventActionToaster />
+            <OverflowTipLayer />
             <PageScrollbar />
         </Providers>
         {/* the consent panel is always mounted (“Cookie settings”); GA loads only when configured */}
