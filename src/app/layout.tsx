@@ -68,12 +68,14 @@ import "@/styles/join-preview.css";
 import "@/styles/page-scrollbar.css";
 import "@/styles/event-touch.css";
 import "@/styles/danger-icon.css";
-import type React from "react";
+import React, {Suspense} from "react";
 import {Analytics} from "@/components/consent/Analytics";
 import {GeistSans} from "geist/font/sans";
 import {GeistMono} from "geist/font/mono";
 import {Providers} from "@/utils/providers";
 import {AppShell} from "@/components/event/AppShell";
+import {EventLoading} from "@/components/event/EventLoading";
+import {RouteWait} from "@/components/event/RouteWait";
 import {EventActionToaster} from "@/components/ui/EventActionToaster";
 import {OverflowTipLayer} from "@/components/ui/overflow-tip";
 import {cookies, headers} from "next/headers";
@@ -203,8 +205,11 @@ export default async function RootLayout({
         <Providers>
             <EventBrandProvider logoURL={brandUnknown ? null : known?.LogoURL ?? ""} faviconURL={known?.FaviconURL} name={known?.Name ?? ""} persist={!event && !!known}>
             <AppShell previewCookie={previewCookie} event={event} privateEvent={privateEvent ?? undefined} unavailable={unavailable} failure={failure}>
-                {children}
+                {/* One boundary for every page, not one per route (no app/loading.tsx): the crest covers the first load of the
+                    site only, and on the way to another page the one on the screen stays until the next is ready. */}
+                <Suspense fallback={<EventLoading full label={t("shell.loadingEvent")} />}>{children}</Suspense>
             </AppShell>
+            <RouteWait />
             </EventBrandProvider>
             <EventReadSession hasGrant={hasGrant} expiresAt={expiresAt} serverPath={serverPath} revision={revision} publicEvent={!!event} />
             <EventActionToaster />
