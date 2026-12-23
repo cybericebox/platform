@@ -13,8 +13,12 @@ import (
 	userModel "github.com/cybericebox/backend/internal/model/user"
 )
 
-// dataExportInterval is how often one person may download their data.
-const dataExportInterval = 10 * time.Minute
+// One person may download their data dataExportLimit times in dataExportInterval: a file the browser did not save can be
+// asked for again.
+const (
+	dataExportLimit    = 5
+	dataExportInterval = 10 * time.Minute
+)
 
 // requireRecentSignIn is the "fresh session" check of a sensitive action that has no password to send (a plain
 // download link): the sign-in must be from the last minutes, or this session must have been confirmed
@@ -40,8 +44,8 @@ func (u *AuthUseCase) requireRecentSignIn(ctx context.Context) error {
 
 // ExportMyData collects what the platform stores about the signed-in person: profile, the ways to sign in (kind,
 // name, dates; never a hash or key), active sessions, event participations, teams (by title), their own flag
-// submissions and form answers, invitations and the inbox. Nothing about other people is read. At most once in
-// dataExportInterval per person, and only on a fresh sign-in or a fresh confirmation of the session.
+// submissions and form answers, invitations and the inbox. Nothing about other people is read. At most dataExportLimit
+// times in dataExportInterval per person, and only on a fresh sign-in or a fresh confirmation of the session.
 func (u *AuthUseCase) ExportMyData(
 	ctx context.Context,
 	userID uuid.UUID,

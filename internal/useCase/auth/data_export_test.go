@@ -269,12 +269,14 @@ func TestExportMyData_NeedsAFreshSignInOrConfirmation(t *testing.T) {
 	})
 }
 
-func TestExportMyData_OncePerTenMinutes(t *testing.T) {
+func TestExportMyData_FiveTimesInTenMinutes(t *testing.T) {
 	uc, repo := newExportUC(t)
 	uid := uuid.Must(uuid.NewV7())
-	expectOwnRows(repo, uid)
-	if _, e := uc.ExportMyData(freshCtx(uid, time.Minute), uid); e != nil {
-		t.Fatal(e)
+	for range 5 {
+		expectOwnRows(repo, uid)
+		if _, e := uc.ExportMyData(freshCtx(uid, time.Minute), uid); e != nil {
+			t.Fatal(e)
+		}
 	}
 	_, e := uc.ExportMyData(freshCtx(uid, time.Minute), uid)
 	tooMany(t, e)

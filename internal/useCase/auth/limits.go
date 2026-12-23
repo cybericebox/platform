@@ -51,7 +51,7 @@ func newAuthLimits() *authLimits {
 		mail:             ratelimit.NewRecipient(c.AccountMailGap, c.AccountMailPerHour),
 		mailRequests:     ratelimit.NewRecipient(c.AccountMailGap, c.AccountMailPerHour),
 		emailChangeUsers: ratelimit.NewWindow(c.EmailChangesPerHour, time.Hour),
-		dataExport:       ratelimit.NewWindow(1, dataExportInterval),
+		dataExport:       ratelimit.NewWindow(dataExportLimit, dataExportInterval),
 		secondFactor: ratelimit.NewLockout(
 			c.SignInMaxFailures,
 			c.SignInFailureWindow,
