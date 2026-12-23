@@ -55,11 +55,14 @@ export const answerOptionsSchema = z.object({
 });
 export type AnswerOptions = z.infer<typeof answerOptionsSchema>;
 // One block of a theory task. A video of a provider is named by provider and id, never by an address.
+// The poster or the subtitles of a film: a file of the task, shown inside the page like the film.
+const mediaRefSchema = z.object({file_id: id}).optional().catch(undefined);
+const captionSchema = z.string().optional().catch(undefined);
 const contentBlockSchema = z.discriminatedUnion("type", [
     z.object({type: z.literal("text"), doc: z.unknown()}),
-    z.object({type: z.literal("image"), file_id: id, alt: z.string().nullish().transform(value => value ?? "")}),
-    z.object({type: z.literal("video"), file_id: id, title: z.string().nullish().transform(value => value ?? "")}),
-    z.object({type: z.literal("embed"), provider: z.enum(["youtube", "vimeo"]), video_id: z.string(), title: z.string().nullish().transform(value => value ?? "")}),
+    z.object({type: z.literal("image"), file_id: id, alt: z.string().nullish().transform(value => value ?? ""), caption: captionSchema}),
+    z.object({type: z.literal("video"), file_id: id, title: z.string().nullish().transform(value => value ?? ""), caption: captionSchema, poster: mediaRefSchema, subtitles: mediaRefSchema}),
+    z.object({type: z.literal("embed"), provider: z.enum(["youtube", "vimeo"]), video_id: z.string(), title: z.string().nullish().transform(value => value ?? ""), caption: captionSchema, poster: mediaRefSchema}),
     z.object({type: z.literal("file"), file_id: id, name: z.string().nullish().transform(value => value ?? "")}),
 ]);
 export type ContentBlock = z.infer<typeof contentBlockSchema>;
@@ -114,6 +117,8 @@ export const challengeSchema = z.object({
     LockedBusy: z.boolean().optional(),
     Prerequisites: z.array(prerequisiteSchema).nullish().transform(value => value ?? []),
     Files: z.array(fileSchema).nullish().transform(value => value ?? null),
+    // The files of the file blocks of a theory task, with their sizes.
+    ContentFiles: z.array(fileSchema).optional(),
     SolveCount: z.number().int().nullish().transform(value => value ?? null),
     Hints: z.array(hintSchema).nullish().transform(value => value ?? []),
     HintCostTotal: z.number().int().nullish().transform(value => value ?? 0),
