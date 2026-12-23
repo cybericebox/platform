@@ -17,10 +17,10 @@ import {VpnHeaderButton} from "./vpn/EventVpn";
 import {ManagerEntry} from "./manage/ManagerEntry";
 import {clearManualDrafts, useDraftNavigation} from "./manage/manualDraft";
 import {useStaffAccess} from "./useStaffAccess";
-import {InboxButton} from "@/components/header/InboxButton";
-import {AccountMenu as HeaderAccountMenu} from "@/components/header/AccountMenu";
-import {accountLinks} from "@/components/header/accountLinks";
-import "@/components/header/header.css";
+import {InboxButton} from "@/components/user-menus/InboxButton";
+import {AccountMenu as HeaderAccountMenu} from "@/components/user-menus/AccountMenu";
+import {accountLinks} from "@/components/user-menus/accountLinks";
+import "@/components/user-menus/user-menus.css";
 import {navigationRight} from "./navigationRight";
 import {FeedbackLink} from "@/components/FeedbackLink";
 import {beforeChallenges, comparePageOrder} from "./content/pageNavigationOrder";
@@ -53,7 +53,7 @@ function identityHref(path: string, event: PublicEventInfo) {
     return `${idOrigin}${path}?return_to=${encodeURIComponent(`${back}/`)}`;
 }
 
-// The shared account menu (components/header): what this site shows in it. The event's own item follows the platform links.
+// The shared account menu (components/user-menus): what this site shows in it. The event's own item follows the platform links.
 
 // tower: the trigger of the participant sidebar (avatar, name and the team name under it) and the menu opens upward.
 export function AccountMenu({event, approved, pinned, theme, tower}: Required<Pick<Props, "event" | "approved">> & {pinned: boolean; theme: boolean; tower?: {team: string | null}}) {

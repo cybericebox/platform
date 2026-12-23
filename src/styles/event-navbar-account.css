@@ -1,4 +1,4 @@
-/* The shared header window and pop-ins stand above the phone drawer of the event (80) and below the dialogs. */
+/* The shared notifications window and pop-ins stand above the phone drawer of the event (80) and below the dialogs. */
 :root{--z-popover:90;--z-popin:95}
 /* Event navigation uses the platform administration topbar action rhythm. */
 /* Header symbols use one size and stroke across every VPN state. */

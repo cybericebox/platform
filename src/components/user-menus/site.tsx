@@ -1,6 +1,6 @@
 "use client"
 
-// What the shared header core (the other files of this folder) takes from this site. Only this file differs
+// What the shared user menus (the other files of this folder) takes from this site. Only this file differs
 // between the frontends; it keeps the same exports everywhere.
 
 import { cloneElement, type ReactElement } from "react"

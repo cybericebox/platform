@@ -13,7 +13,7 @@ import {useScrollMemory} from "./useScrollMemory";
 import {STORAGE_TOWER_COLLAPSED} from "@/utils/storageKeys";
 import {EventBrandLogo} from "./EventBrandLogo";
 import {AccountMenu} from "./EventNavigation";
-import {InboxButton} from "@/components/header/InboxButton";
+import {InboxButton} from "@/components/user-menus/InboxButton";
 import {useEventOnly} from "./signin/useEventOnly";
 import {VpnTowerItem} from "./vpn/EventVpn";
 import {comparePageOrder} from "./content/pageNavigationOrder";

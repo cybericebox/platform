@@ -2,9 +2,9 @@
 
 import DOMPurify from "isomorphic-dompurify";
 import type {ManageInAppTemplateInput} from "@/api/manageNotifications";
-import {NotificationMessageCard} from "@/components/header/NotificationCard";
-import {NotificationPopIn} from "@/components/header/NotificationPopIn";
-import {popInDuration, safeHref} from "@/components/header/inboxModel";
+import {NotificationMessageCard} from "@/components/user-menus/NotificationCard";
+import {NotificationPopIn} from "@/components/user-menus/NotificationPopIn";
+import {popInDuration, safeHref} from "@/components/user-menus/inboxModel";
 import {t} from "@/i18n/t";
 import {fillSamples} from "./notificationModel";
 

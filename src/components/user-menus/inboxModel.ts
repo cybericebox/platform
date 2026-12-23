@@ -1,5 +1,5 @@
 // Inbox categories (docs/INBOX-DESIGN.md §2–3): pure logic shared by InboxButton and its tests.
-// Part of the shared header core (the same bytes in every frontend). No imports, so any test runner loads it.
+// Part of the shared user menus (the same bytes in every frontend). No imports, so any test runner loads it.
 
 export type InboxCategory = "requests" | "personal" | "activity"
 export type InboxTab = "all" | InboxCategory
