@@ -15,7 +15,7 @@ export function ReauthPasswordField({
   error,
 }: {
   id: string
-  hint: string
+  hint?: string
   value: string
   onChange: (next: string) => void
   disabled?: boolean
@@ -24,7 +24,7 @@ export function ReauthPasswordField({
   const t = useT()
   return (
     <div className="space-y-2">
-      <p className="text-sm text-dim">{hint}</p>
+      {hint && <p className="text-sm text-dim">{hint}</p>}
       <Label htmlFor={id}>{t("profile.security.currentPassword")}</Label>
       <PasswordInput
         id={id}

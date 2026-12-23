@@ -126,7 +126,6 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, 
       )}
       {method === "totp" && (
         <div className="space-y-2">
-          <p className="text-sm text-dim">{t("stepUp.totpHint")}</p>
           <Label htmlFor={codeId}>{t("totp.code")}</Label>
           <Input
             id={codeId}
@@ -147,7 +146,6 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, 
       {method === "password" && (hasPassword ? (
         <ReauthPasswordField
           id={`${idPrefix}-password`}
-          hint={t("stepUp.passwordHint")}
           value={form.password}
           error={form.fieldError}
           disabled={disabled}
