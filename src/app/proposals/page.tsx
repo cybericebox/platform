@@ -30,7 +30,7 @@ const STATUSES: ProposalStatus[] = ["pending", "approved", "rejected"]
 
 function ApproveDialog({ proposal, onClose, onDone }: { proposal: Proposal; onClose: () => void; onDone: (proposal: Proposal) => void }) {
   const [name, setName] = useState(proposal.ExerciseName)
-  const [access, setAccess] = useState<AccessValue>({ level: "own", eventIds: [] })
+  const [access, setAccess] = useState<AccessValue>({ level: "none", eventIds: [] })
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)
   const [accessError, setAccessError] = useState<string | null>(null)

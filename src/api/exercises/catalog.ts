@@ -13,7 +13,7 @@ const BASE = "/api/exercises"
 
 export type ExerciseScope = "catalog" | "event"
 /** Catalog access level ("none" = no event may use it); "" for event-scoped exercises. */
-export type AccessLevel = "all" | "selected" | "own" | "none" | ""
+export type AccessLevel = "selected" | "own" | "none" | ""
 export type ForkedFrom = { ExerciseID: string; ExerciseName: string; VersionID: string }
 export type EventRef = { ID: string; Name: string }
 /** Server-derived single status of a list item. */
