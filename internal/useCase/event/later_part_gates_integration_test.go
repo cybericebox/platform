@@ -38,6 +38,7 @@ func (f *standFixture) attachSecret(t *testing.T, part uuid.UUID) laterPartTask 
 	exercises := exerciseRepo.New(f.db.Queries)
 	value, err := exerciseModel.NewExercise("SECRET-EXERCISE", "desc", []string{"web"}, uuid.Nil, now)
 	require.NoError(t, err)
+	value.AccessLevel, value.OriginEventID = exerciseModel.AccessOriginEvent, uuid.NullUUID{UUID: f.eventID, Valid: true}
 	value, err = exercises.Create(ctx, value)
 	require.NoError(t, err)
 	out.exerciseID = value.ID

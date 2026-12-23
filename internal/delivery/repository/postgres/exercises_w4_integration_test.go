@@ -148,6 +148,8 @@ func TestExerciseVisibilityAndEventCatalog(t *testing.T) {
 		}
 		return created
 	}
+	closed, _ := exerciseModel.NewExercise("Closed", "", nil, uuid.Nil, itNow)
+	closed = publish(closed)
 	all, _ := exerciseModel.NewExercise("Open to all", "", []string{"web", "crypto"}, uuid.Nil, itNow)
 	selected, _ := exerciseModel.NewExercise("Only selected", "", []string{"pwn"}, uuid.Nil, itNow)
 	selected.AccessLevel = exerciseModel.AccessSelectedEvents
@@ -159,6 +161,7 @@ func TestExerciseVisibilityAndEventCatalog(t *testing.T) {
 	if err := repo.ReplaceAccessEvents(ctx, selected.ID, []uuid.UUID{eventA.ID}); err != nil {
 		t.Fatal(err)
 	}
+	mustShareWithEvents(t, db, all.ID, eventA.ID, eventB.ID)
 
 	for _, tc := range []struct {
 		name     string
@@ -167,7 +170,8 @@ func TestExerciseVisibilityAndEventCatalog(t *testing.T) {
 		readable bool
 		want     bool
 	}{
-		{"all levels admit any event", all.ID, eventB.ID, true, true},
+		{"closed admits no event", closed.ID, eventA.ID, false, false},
+		{"shared with both events", all.ID, eventB.ID, true, true},
 		{"selected admits a listed event", selected.ID, eventA.ID, true, true},
 		{"selected refuses others", selected.ID, eventB.ID, true, false},
 		{"origin admits only its origin", origin.ID, eventA.ID, false, false},

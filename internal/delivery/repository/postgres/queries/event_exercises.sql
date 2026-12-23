@@ -187,9 +187,37 @@ SELECT ex.id, published.name, published.description, published.tags, ex.scope, e
         FROM exercises avail
         WHERE avail.published_version_id IS NOT NULL
           AND avail.archived_at IS NULL
-          AND exercise_available_to_event(avail.id, sqlc.arg(event_id)))::integer AS available_count
+          AND exercise_available_to_event(avail.id, sqlc.arg(event_id)))::integer AS available_count,
+       -- Where the module (with its forks, source and proposed copy) was already shown: in how many other events
+       -- that started while it was connected, when the latest of them started, and the names of those the viewer is
+       -- in the team of. Nobody else learns which events they were.
+       shown.shown_count, shown.last_shown_at, shown.shown_event_names
 FROM exercises ex
 JOIN exercise_versions published ON published.id = ex.published_version_id
+CROSS JOIN LATERAL (
+    SELECT count(*)::integer AS shown_count,
+           COALESCE(max(ev.start_at), 'epoch'::timestamptz)::timestamptz AS last_shown_at,
+           COALESCE(array_agg(COALESCE(NULLIF(ev.internal_name, ''), ev.name) ORDER BY ev.start_at DESC, ev.id)
+                        FILTER (WHERE EXISTS (SELECT 1
+                                              FROM event_managers member
+                                              WHERE member.event_id = ev.id
+                                                AND member.user_id = sqlc.arg(viewer_id))), '{}')::text[] AS shown_event_names
+    FROM events ev
+    WHERE ev.id <> sqlc.arg(event_id)
+      AND ev.start_at <= now()
+      AND EXISTS (SELECT 1
+                  FROM event_exercises ee
+                  JOIN exercises used ON used.id = ee.exercise_id
+                  WHERE ee.event_id = ev.id
+                    AND (ee.detached_at IS NULL OR ee.detached_at > ev.start_at)
+                    AND (used.id = ex.id
+                      OR used.forked_from_exercise_id = ex.id
+                      OR ex.forked_from_exercise_id = used.id
+                      OR EXISTS (SELECT 1
+                                 FROM exercise_proposals p
+                                 WHERE p.catalog_exercise_id = ex.id
+                                   AND p.exercise_id = used.id)))
+    ) AS shown
 WHERE ex.published_version_id IS NOT NULL
   AND ex.archived_at IS NULL
   AND exercise_available_to_event(ex.id, sqlc.arg(event_id))

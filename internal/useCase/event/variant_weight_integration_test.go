@@ -84,6 +84,7 @@ func newVariantEvent(t *testing.T, weights []int) *variantEvent {
 	if err != nil {
 		t.Fatal(err)
 	}
+	value.AccessLevel, value.OriginEventID = exerciseModel.AccessOriginEvent, uuid.NullUUID{UUID: created.ID, Valid: true}
 	if value, err = exercises.Create(ctx, value); err != nil {
 		t.Fatal(err)
 	}

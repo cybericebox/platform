@@ -41,6 +41,7 @@ func (a afterFixture) withActiveOther(t *testing.T) afterFixture {
 	exercises := exerciseRepo.New(a.db.Queries)
 	value, err := exerciseModel.NewExercise("Order "+uuid.Must(uuid.NewV7()).String()[24:], "desc", []string{"web"}, uuid.Nil, now)
 	require.NoError(t, err)
+	value.AccessLevel, value.OriginEventID = exerciseModel.AccessOriginEvent, uuid.NullUUID{UUID: a.eventID, Valid: true}
 	value, err = exercises.Create(ctx, value)
 	require.NoError(t, err)
 	taskID := uuid.Must(uuid.NewV7())

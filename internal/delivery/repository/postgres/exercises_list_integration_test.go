@@ -75,6 +75,15 @@ func TestExerciseCatalogList(t *testing.T) {
 	save(ownA, "edited")
 	save(same, "")
 	save(draftOnly, "")
+	// The catalog modules the manager reads are open to every event of the test.
+	for _, e := range []exerciseModel.Exercise{published, changed, same, draftOnly, none, archived} {
+		mustShareWithEvents(t, db, e.ID, eventA.ID, eventB.ID, eventC.ID)
+	}
+	for _, e := range []*exerciseModel.Exercise{&changed, &same, &draftOnly} {
+		if *e, err = repo.GetByID(ctx, e.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err = repo.ReplaceAccessEvents(ctx, selected.ID, []uuid.UUID{eventB.ID, eventC.ID}); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +185,7 @@ func TestExerciseCatalogList(t *testing.T) {
 		t.Fatal(err)
 	}
 	refs := access[selected.ID]
-	if len(refs) != 2 || refs[0].ID != eventB.ID || refs[1].ID != eventC.ID || refs[0].Name == "" || len(access[published.ID]) != 0 {
+	if len(refs) != 2 || refs[0].ID != eventB.ID || refs[1].ID != eventC.ID || refs[0].Name == "" || len(access[published.ID]) != 3 {
 		t.Fatalf("selected events by name: %+v", access)
 	}
 

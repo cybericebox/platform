@@ -79,7 +79,7 @@ type ExerciseScopeView struct {
 	// OwnerEvent is OwnerEventID/OwnerEventName as one reference (nil for
 	// catalog exercises and orphans of a deleted event).
 	OwnerEvent  *EventRef
-	AccessLevel string // all | selected | own | none
+	AccessLevel string // selected | own | none
 	// AccessEventIDs/AccessEvents: the "selected events" of a catalog
 	// exercise, for platform readers only (empty otherwise).
 	AccessEventIDs []uuid.UUID
@@ -155,18 +155,14 @@ func accessLevelName(l exerciseModel.AccessLevel) string {
 		return "selected"
 	case exerciseModel.AccessOriginEvent:
 		return "own"
-	case exerciseModel.AccessNone:
-		return "none"
 	default:
-		return "all"
+		return "none"
 	}
 }
 
 // ParseAccessLevel maps the API names back; ok is false for unknown ones.
 func ParseAccessLevel(name string) (exerciseModel.AccessLevel, bool) {
 	switch name {
-	case "all":
-		return exerciseModel.AccessAllEvents, true
 	case "selected":
 		return exerciseModel.AccessSelectedEvents, true
 	case "own":

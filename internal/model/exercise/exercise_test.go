@@ -215,7 +215,7 @@ func TestExercise_SetAccess(t *testing.T) {
 		eventScoped  bool
 		wantErr      bool
 	}{
-		{name: "all events", level: exerciseModel.AccessAllEvents},
+		{name: "open to all events is gone", level: 0, wantErr: true},
 		{name: "selected needs a selection", level: exerciseModel.AccessSelectedEvents, wantErr: true},
 		{name: "selected events", level: exerciseModel.AccessSelectedEvents, hasSelection: true},
 		{name: "origin needs an origin event", level: exerciseModel.AccessOriginEvent, wantErr: true},
@@ -237,7 +237,7 @@ func TestExercise_SetAccess(t *testing.T) {
 			later := fixedNow.Add(time.Hour)
 			err = e.SetAccess(tc.level, tc.hasSelection, adminID, later)
 			if tc.wantErr {
-				if err == nil || e.AccessLevel != exerciseModel.AccessAllEvents {
+				if err == nil || e.AccessLevel != exerciseModel.AccessNone {
 					t.Fatalf("want an error and no change: level=%d err=%v", e.AccessLevel, err)
 				}
 				return
@@ -246,6 +246,14 @@ func TestExercise_SetAccess(t *testing.T) {
 				t.Fatalf("level=%d updated=%v err=%v", e.AccessLevel, e.UpdatedAt, err)
 			}
 		})
+	}
+}
+
+// Nothing is created open: a catalog module stays closed until it is shared.
+func TestNewExercise_IsClosed(t *testing.T) {
+	e, err := exerciseModel.NewExercise("Closed", "", nil, adminID, fixedNow)
+	if err != nil || e.AccessLevel != exerciseModel.AccessNone {
+		t.Fatalf("level=%d err=%v", e.AccessLevel, err)
 	}
 }
 

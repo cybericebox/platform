@@ -8,14 +8,17 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 )
 
 // pointsByDifficulty is the table a new event starts with.
@@ -179,6 +182,10 @@ func (s *Seeder) buildBoard(ctx context.Context, eventID, by uuid.UUID, exercise
 		link, found := active[item.ExerciseID]
 		switch {
 		case !found:
+			// A catalog module is closed until it is shared with the event.
+			if err = s.shareWithEvent(ctx, item.ExerciseID, eventID, by); err != nil {
+				return fmt.Errorf("share %q with the event: %w", item.Spec.Name, err)
+			}
 			if link, err = s.eventUC.AttachExercise(ctx, eventID, eventUseCase.AttachExerciseInput{ExerciseVersionID: item.VersionID, VariantMode: eventExerciseModel.VariantModePerTeam}, by); err != nil {
 				return fmt.Errorf("attach %q: %w", item.Spec.Name, err)
 			}
@@ -196,6 +203,21 @@ func (s *Seeder) buildBoard(ctx context.Context, eventID, by uuid.UUID, exercise
 	}
 	s.logf("board: %d exercises attached", len(exercises))
 	return nil
+}
+
+// shareWithEvent adds the event to the events a catalog module is open to.
+func (s *Seeder) shareWithEvent(ctx context.Context, exerciseID, eventID, by uuid.UUID) error {
+	access, err := exerciseRepo.New(s.deps.Queries).AccessEventsOf(ctx, []uuid.UUID{exerciseID})
+	if err != nil {
+		return err
+	}
+	ids := []uuid.UUID{eventID}
+	for _, ref := range access[exerciseID] {
+		ids = append(ids, ref.ID)
+	}
+	_, err = s.exercises.SetExerciseAccess(ctx, exerciseUseCase.Actor{UserID: by, Role: rbac.RoleAdmin}, exerciseID,
+		exerciseUseCase.SetAccessInput{AccessLevel: exerciseModel.AccessSelectedEvents, EventIDs: ids, UpdatedBy: by})
+	return err
 }
 
 // showAtStart shows the module to the teams when the event starts.

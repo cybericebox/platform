@@ -674,7 +674,7 @@ func (h *Handler) listPublishedExercisesForEvent(ctx *gin.Context) {
 		}
 	}
 	items, err := h.useCase.ListPublishedExercisesForEvent(ctx, eventID, eventUseCase.EventCatalogFilter{Search: ctx.Query("search"),
-		Infrastructure: ctx.Query("infrastructure"), Fit: ctx.Query("suitability"), Tags: ctx.QueryArray("tags"), Difficulties: difficulties, Attached: ctx.Query("attached")})
+		Infrastructure: ctx.Query("infrastructure"), Fit: ctx.Query("suitability"), Tags: ctx.QueryArray("tags"), Difficulties: difficulties, Attached: ctx.Query("attached"), Viewer: previewUser(ctx)})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -689,7 +689,8 @@ func (h *Handler) listPublishedExercisesForEvent(ctx *gin.Context) {
 			Tags: tags, Scope: item.Scope, Infrastructure: item.Infrastructure, UsesConsole: item.UsesConsole, Attached: item.Attached, Fit: item.Fit, WithoutFlag: item.WithoutFlag,
 			Resources: rangeResponse(item.Resources), ResourceHeavy: item.ResourceHeavy,
 			AvgDifficulty: item.AvgDifficulty, TaskCount: item.TaskCount, TaskNames: nonNilStrings(item.TaskNames),
-			MatchedCount: item.MatchedCount, AvailableCount: item.AvailableCount})
+			MatchedCount: item.MatchedCount, AvailableCount: item.AvailableCount,
+			ShownCount: item.ShownCount, LastShownAt: item.LastShownAt, ShownEventNames: nonNilStrings(item.ShownEventNames)})
 	}
 	response.AbortWithData(ctx, out)
 }

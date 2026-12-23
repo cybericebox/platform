@@ -187,6 +187,8 @@ type (
 		// LeaseMinutes is the run length the author chose: one of the lengths offered (GET /exercises/test-runs/lengths);
 		// 0 or absent takes the lease in force.
 		LeaseMinutes int `json:"LeaseMinutes"`
+		// NoLab: walk through the module without its laboratory (answers can be tried, nothing is deployed).
+		NoLab bool `json:"NoLab"`
 	}
 
 	// testRunLengthsResponse are the run lengths an author may choose when starting a test laboratory.
@@ -324,7 +326,11 @@ func (h *Handler) deploy(ctx *gin.Context) {
 			return
 		}
 	}
-	handle, err := h.useCase.DeployVariantTest(ctx, claims.UserID, versionID, variantID, time.Duration(in.LeaseMinutes)*time.Minute)
+	start := h.useCase.DeployVariantTest
+	if in.NoLab {
+		start = h.useCase.DeployVariantWalkthrough
+	}
+	handle, err := start(ctx, claims.UserID, versionID, variantID, time.Duration(in.LeaseMinutes)*time.Minute)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

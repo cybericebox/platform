@@ -558,6 +558,7 @@ DELETE /api/exercises/:id/draft | keys: anyOf(exercises.update,event.exercises.u
 GET    /api/exercises/:id/draft | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise) | data: - | A.3 #457
 PUT    /api/exercises/:id/draft | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #458
 GET    /api/exercises/:id/draft/document | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise) | data: - | A.3 #459
+POST   /api/exercises/:id/duplicate | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise) | data: - | not in A.3; override: copy of a module (2026-12-23); who reads it in full, and the use case requires the right to create modules where it lives
 GET    /api/exercises/:id/elevation | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise) | data: - | A.3 #460
 POST   /api/exercises/:id/elevation | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #461
 POST   /api/exercises/:id/files/lookup | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #462

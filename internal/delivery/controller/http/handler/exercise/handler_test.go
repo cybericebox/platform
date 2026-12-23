@@ -307,6 +307,9 @@ func (f *fakeUC) DeployVariantTest(_ context.Context, _, _, _ uuid.UUID, length 
 	f.deployLength = length
 	return f.deployHandle, f.err
 }
+func (f *fakeUC) DeployVariantWalkthrough(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, time.Duration) (exerciseModel.DeployHandle, error) {
+	return f.deployHandle, f.err
+}
 func (f *fakeUC) TestRunLengths(context.Context) ([]int, int) { return []int{15, 30, 45, 60, 120}, 120 }
 func (f *fakeUC) DeployTestStatus(_ context.Context, _, _ uuid.UUID) (exerciseModel.LabDeployStatus, error) {
 	return f.deployStatus, f.err
@@ -1986,6 +1989,10 @@ func (f *fakeUC) RedactFlags(_ context.Context, _ exerciseUseCase.Actor, v exerc
 func (f *fakeUC) GetAccessSummary(_ context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error) {
 	return exerciseUseCase.AccessSummary{IsAdmin: actor.Role.HasPermission(rbac.PermExercisesRead)}, f.err
 }
+func (f *fakeUC) DuplicateExercise(context.Context, exerciseUseCase.Actor, uuid.UUID, string) (exerciseUseCase.ExerciseView, error) {
+	return exerciseUseCase.ExerciseView{}, nil
+}
+
 func (f *fakeUC) CreateExerciseFor(ctx context.Context, _ exerciseUseCase.Actor, in exerciseUseCase.CreateExerciseInput) (exerciseUseCase.ExerciseView, error) {
 	return f.CreateExercise(ctx, in)
 }
