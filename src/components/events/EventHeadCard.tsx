@@ -7,14 +7,13 @@ import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { Input } from "@/components/ui/input"
-import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { EMAIL_RE } from "@/lib/emailParse"
 
-/** The one head of the event: who it is (or who is invited), and the appointment of another one. */
+/** The one owner of the event: who it is (or who is invited), and the appointment of another one. */
 export function EventHeadCard({ eventID, head, editable, onChanged }: {
   eventID: string
   head: EventHead | undefined
@@ -24,7 +23,6 @@ export function EventHeadCard({ eventID, head, editable, onChanged }: {
   const [open, setOpen] = useState(false)
   const [email, setEmail] = useState("")
   const [reason, setReason] = useState("")
-  const [keep, setKeep] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
@@ -36,13 +34,13 @@ export function EventHeadCard({ eventID, head, editable, onChanged }: {
   ]
   const ready = EMAIL_RE.test(email.trim()) && reason.trim() !== ""
 
-  function start() { setEmail(""); setReason(""); setKeep(false); setError(""); setOpen(true) }
+  function start() { setEmail(""); setReason(""); setError(""); setOpen(true) }
 
   async function confirm() {
     setBusy(true)
     setError("")
     try {
-      const result = await setEventHead(eventID, { Email: email.trim(), KeepPrevious: keep, Reason: reason.trim() })
+      const result = await setEventHead(eventID, { Email: email.trim(), Reason: reason.trim() })
       setOpen(false)
       toast.success(t(result.Pending ? "admin.events.head.invitedToast" : "admin.events.head.changedToast", { email: result.Email }))
       onChanged()
@@ -70,8 +68,6 @@ export function EventHeadCard({ eventID, head, editable, onChanged }: {
           </FieldValidation></div>
         <div className="space-y-1.5"><label htmlFor="head-reason" className="text-sm font-medium">{t("admin.events.head.reason")}</label>
           <Textarea id="head-reason" rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></div>
-        {current && <div className="flex items-center gap-2"><Switch id="head-keep" checked={keep} onCheckedChange={setKeep} />
-          <label htmlFor="head-keep" className="cursor-pointer select-none text-sm">{t("admin.events.head.keep", { email: current })}</label></div>}
       </div>
     </ConfirmDialog>
   </CardContent></Card>

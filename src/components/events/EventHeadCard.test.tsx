@@ -11,7 +11,7 @@ const head = { Email: "old@example.com", FirstName: "", LastName: "", Assigned: 
 describe("EventHeadCard", () => {
   beforeEach(() => mocks.set.mockReset().mockResolvedValue({ Email: "new@example.com", Pending: false }))
 
-  it("changes the head only with an address and a reason, the former head not kept by default", async () => {
+  it("changes the owner only with an address and a reason, with no switch to keep the former owner", async () => {
     const changed = vi.fn()
     render(<EventHeadCard eventID="e1" head={head} editable onChanged={changed} />)
     fireEvent.click(screen.getByRole("button", { name: "admin.events.head.change" }))
@@ -20,13 +20,13 @@ describe("EventHeadCard", () => {
     fireEvent.change(screen.getByLabelText("admin.events.head.email"), { target: { value: "new@example.com" } })
     expect(confirm()).toBeDisabled()
     fireEvent.change(screen.getByLabelText("admin.events.head.reason"), { target: { value: "left" } })
-    expect(screen.getByRole("switch")).not.toBeChecked()
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument()
     fireEvent.click(confirm())
     await waitFor(() => expect(changed).toHaveBeenCalled())
-    expect(mocks.set).toHaveBeenCalledWith("e1", { Email: "new@example.com", KeepPrevious: false, Reason: "left" })
+    expect(mocks.set).toHaveBeenCalledWith("e1", { Email: "new@example.com", Reason: "left" })
   })
 
-  it("says there is no head and offers to appoint one", () => {
+  it("says there is no owner and offers to appoint one", () => {
     render(<EventHeadCard eventID="e1" head={{ ...head, Email: "", Assigned: false, InvitedEmail: "late@example.com" }} editable onChanged={vi.fn()} />)
     expect(screen.getByText("admin.events.head.none")).toBeInTheDocument()
     expect(screen.getByText("admin.events.head.invited")).toBeInTheDocument()

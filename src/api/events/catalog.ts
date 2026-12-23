@@ -126,8 +126,8 @@ export async function getInfrastructureAvailable(): Promise<boolean> {
   return status.Available && status.Healthy !== false
 }
 
-/** PUT /api/events/:id/manage/head: pass the role of the head on; Pending means an invitation waits. */
-export async function setEventHead(id: string, input: { Email: string; KeepPrevious: boolean; Reason: string }): Promise<{ Email: string; Pending: boolean }> {
+/** PUT /api/events/:id/manage/head: pass the event to another owner; Pending means an invitation waits. */
+export async function setEventHead(id: string, input: { Email: string; Reason: string }): Promise<{ Email: string; Pending: boolean }> {
   return apiPut<{ Email: string; Pending: boolean }>(`${BASE}/${id}/manage/head`, input)
 }
 
