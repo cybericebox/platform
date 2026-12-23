@@ -22,6 +22,7 @@ export type Group = { ID: string; Name: string; Description: string; MemberCount
 export type GroupMember = { UserID: string; Email: string; FirstName: string; LastName: string }
 export type GroupDetail = Group & { Members: GroupMember[] | null }
 export type GroupGrant = { ID: string; Scope: string; EventID: string | null; Role: string; ExpiresAt: string | null }
+/** Action: grant, revoke, update (the end), invite, invite.withdraw, role.create/update/delete, group.* and member.*. */
 export type JournalEntry = {
   ID: number; At: string; ActorID: string | null; ActorName: string; Action: string; Scope: string
   EventID: string | null; ModuleID: string | null; ObjectName: string

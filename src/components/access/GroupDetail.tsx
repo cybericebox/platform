@@ -16,7 +16,7 @@ import { LoadError } from "@/components/ui/load-error"
 import { PageHeader } from "@/components/ui/page-header"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
 import { useRole } from "@/lib/useRole"
@@ -73,7 +73,7 @@ export function GroupDetail({ groupID }: { groupID: string }) {
       setRemoving(null)
       after()
     } catch (err) {
-      setActionError(overloadOr(err, t("admin.access.saveError")))
+      setActionError(errorOr(err, t("admin.access.saveError")))
     } finally {
       setBusy(false)
     }

@@ -3,8 +3,10 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr, localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
+
+const GROUP_NAME_TAKEN = 43903
 
 /** Name and description of a group, to create or to rename it. */
 export function GroupDialog({ title, submitLabel, busyLabel, initial, onClose, onSubmit }: {
@@ -30,7 +32,8 @@ export function GroupDialog({ title, submitLabel, busyLabel, initial, onClose, o
     try {
       await onSubmit({ Name: name.trim(), Description: description.trim() })
     } catch (err) {
-      setError(overloadOr(err, t("admin.access.saveError")))
+      if ((err as { code?: number }).code === GROUP_NAME_TAKEN) setNameError(localizedError(err))
+      else setError(errorOr(err, t("admin.access.saveError")))
       setBusy(false)
     }
   }

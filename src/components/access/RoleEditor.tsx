@@ -16,13 +16,14 @@ import { PageHeader } from "@/components/ui/page-header"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr, localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
 import { fitsKind, roleName } from "@/lib/accessModel"
 import { formatListDateTime } from "@/lib/locale"
 
 const KINDS: RoleKind[] = ["platform", "event", "module"]
+const ROLE_NAME_TAKEN = 44203
 const crumb = () => ({ label: t("admin.nav.roles"), href: "/access" })
 
 /** One role: its name and rights. `mode` «new» composes one, «copy» starts from another. */
@@ -111,7 +112,9 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
       setBase({ name, stored, rights: new Set(chosen) })
       onSaved(saved.Key)
     } catch (err) {
-      toast.error(overloadOr(err, t("admin.access.saveError")))
+      // A taken name belongs to its field; everything else is about the whole form.
+      if ((err as { code?: number }).code === ROLE_NAME_TAKEN) setNameError(localizedError(err))
+      else toast.error(errorOr(err, t("admin.access.saveError")))
     } finally {
       setBusy(false)
     }
@@ -126,13 +129,13 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
       toast.success(t("admin.access.roles.deleted"))
       onDeleted()
     } catch (err) {
-      setDeleteError(overloadOr(err, t("admin.access.saveError")))
+      setDeleteError(errorOr(err, t("admin.access.saveError")))
       setDeleteBusy(false)
     }
   }
 
   const title = creating ? t("admin.access.roles.newTitle") : base.name
-  const holderNames = (holders ?? []).map((h) => h.SubjectName || h.SubjectEmail).join(", ")
+  const holderNames = (holders ?? []).map(holderName).join(", ")
   const saveButton = (className: string) => !readOnly && (
     <Button className={className} disabled={!dirty} onClick={() => void save()} busy={busy} busyLabel={t("busy.saving")}>{t("admin.access.roles.save")}</Button>
   )
@@ -185,6 +188,9 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
   )
 }
 
+// The address is empty for who neither gives roles nor reads personal data.
+const holderName = (holder: Grant) => holder.SubjectName || holder.SubjectEmail || holder.SubjectID.slice(0, 8)
+
 function Holders({ holders, error, onRetry }: { holders: Grant[] | null; error: unknown; onRetry: () => void }) {
   const state = error && !holders ? "error" : !holders ? "loading" : holders.length === 0 ? "empty" : null
   return (
@@ -198,7 +204,7 @@ function Holders({ holders, error, onRetry }: { holders: Grant[] | null; error: 
               <tr key={holder.ID}>
                 <td className="ib-table__primary">
                   <Link href={holder.SubjectType === "group" ? `/access/groups/detail?id=${encodeURIComponent(holder.SubjectID)}` : `/users/detail?id=${encodeURIComponent(holder.SubjectID)}`}
-                    className="ib-table__name block py-1 hover:underline">{holder.SubjectName || holder.SubjectEmail}</Link>
+                    className="ib-table__name block py-1 hover:underline">{holderName(holder)}</Link>
                 </td>
                 <td className="ib-table__dim" data-label={t("admin.access.roles.holderType")}>{t(`admin.access.subject.${holder.SubjectType}`)}</td>
                 <td className="ib-table__dim" data-label={t("admin.access.grants.until")}>{holder.ExpiresAt ? <time dateTime={holder.ExpiresAt}>{formatListDateTime(holder.ExpiresAt)}</time> : t("admin.access.grants.noEnd")}</td>

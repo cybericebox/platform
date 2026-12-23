@@ -3434,5 +3434,12 @@
   "stepUp.useRecoveryCode": "Увійти за кодом відновлення",
   "totp.code": "Код із застосунку",
   "common.password": "Пароль",
-  "profile.security.currentPassword": "Поточний пароль"
+  "profile.security.currentPassword": "Поточний пароль",
+  "admin.access.action.update": "Змінено термін ролі",
+  "admin.access.action.invite": "Запрошено з роллю",
+  "admin.access.action.invite_withdraw": "Запрошення відкликано",
+  "admin.access.action.role_create": "Створено роль",
+  "admin.access.action.role_update": "Змінено роль",
+  "admin.access.action.role_delete": "Видалено роль",
+  "admin.access.journal.deletedRole": "Видалена роль"
 }

@@ -3434,5 +3434,12 @@
   "stepUp.useRecoveryCode": "Sign in with a recovery code",
   "totp.code": "Code from the app",
   "common.password": "Password",
-  "profile.security.currentPassword": "Current password"
+  "profile.security.currentPassword": "Current password",
+  "admin.access.action.update": "Role end changed",
+  "admin.access.action.invite": "Invited with a role",
+  "admin.access.action.invite_withdraw": "Invitation withdrawn",
+  "admin.access.action.role_create": "Role created",
+  "admin.access.action.role_update": "Role changed",
+  "admin.access.action.role_delete": "Role deleted",
+  "admin.access.journal.deletedRole": "Deleted role"
 }

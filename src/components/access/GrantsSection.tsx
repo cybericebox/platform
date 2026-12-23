@@ -9,7 +9,7 @@ import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { toast } from "@/components/ui/toast"
-import { overloadOr } from "@/i18n/apiError"
+import { errorOr, localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
 import { givenOnEverything, mayGive, roleName } from "@/lib/accessModel"
@@ -58,7 +58,7 @@ export function GrantsSection({ headingID, subject, rows, error, onRetry, onChan
       setTaking(null)
       onChanged()
     } catch (err) {
-      setTakeError(overloadOr(err, t("admin.access.saveError")))
+      setTakeError(errorOr(err, t("admin.access.saveError")))
     } finally {
       setBusy(false)
     }
@@ -109,6 +109,8 @@ export function GrantsSection({ headingID, subject, rows, error, onRetry, onChan
   )
 }
 
+const END_IN_PAST = 24217
+
 function GrantRoleDialog({ subject, roles, onClose, onGiven }: {
   subject: { type: "user" | "group"; id: string }
   roles: ReturnType<typeof useAccess>["roles"]
@@ -132,7 +134,8 @@ function GrantRoleDialog({ subject, roles, onClose, onGiven }: {
       toast.success(t("admin.access.grants.given"))
       onGiven()
     } catch (err) {
-      setError(overloadOr(err, t("admin.access.saveError")))
+      if ((err as { code?: number }).code === END_IN_PAST) setUntilError(localizedError(err))
+      else setError(errorOr(err, t("admin.access.saveError")))
       setBusy(false)
     }
   }

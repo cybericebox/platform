@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { LoadError } from "@/components/ui/load-error"
 import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
-import { roleName } from "@/lib/accessModel"
+import { roleName, SEEDED_ROLES } from "@/lib/accessModel"
 import { useCachedState } from "@/lib/pageCache"
 import { formatListDateTime } from "@/lib/locale"
 
@@ -75,6 +75,12 @@ export function Journal() {
     ? <Link href={`/users/detail?id=${encodeURIComponent(id)}`} className="hover:underline">{name || id.slice(0, 8)}</Link>
     : name || id.slice(0, 8)
 
+  // A role that is gone leaves only its key in the journal.
+  const roleCell = (entry: JournalEntry) => {
+    const name = roles.find((r) => r.Key === entry.Role)?.Name ?? entry.RoleName
+    return name || SEEDED_ROLES.has(entry.Role) ? roleName(entry.Role, name) : t("admin.access.journal.deletedRole")
+  }
+
   const objectCell = (entry: JournalEntry) => {
     const kind = entry.EventID ? "event" : entry.ModuleID ? "module" : null
     if (!kind && (entry.Action.startsWith("group.") || entry.Action.startsWith("member."))) {
@@ -109,10 +115,10 @@ export function Journal() {
                 <td data-label={t("admin.access.journal.who")}>{who(entry.ActorID, entry.ActorName)}</td>
                 <td data-label={t("admin.access.journal.action")}>{t(`admin.access.action.${entry.Action.replace(".", "_")}`)}</td>
                 <td data-label={t("admin.access.journal.subject")}>{entry.SubjectType === "group"
-                  ? entry.SubjectID ? <Link href={`/access/groups/detail?id=${encodeURIComponent(entry.SubjectID)}`} className="hover:underline">{entry.SubjectName || entry.SubjectID.slice(0, 8)}</Link> : null
+                  ? entry.SubjectID ? <Link href={`/access/groups/detail?id=${encodeURIComponent(entry.SubjectID)}`} className="hover:underline">{entry.SubjectName || groups[entry.SubjectID] || entry.SubjectID.slice(0, 8)}</Link> : null
                   : who(entry.SubjectID, entry.SubjectName)}</td>
                 {/* An empty cell carries no label, so a phone card does not list it. */}
-                <td data-label={entry.Role ? t("admin.access.journal.role") : undefined} className={entry.Role ? undefined : "max-md:hidden"}>{entry.Role && roleName(entry.Role, roles.find((r) => r.Key === entry.Role)?.Name ?? entry.RoleName)}</td>
+                <td data-label={entry.Role ? t("admin.access.journal.role") : undefined} className={entry.Role ? undefined : "max-md:hidden"}>{entry.Role && roleCell(entry)}</td>
                 <td data-label={objectCell(entry) ? t("admin.access.journal.object") : undefined} className={objectCell(entry) ? undefined : "max-md:hidden"}>{objectCell(entry)}</td>
               </tr>
             ))}</tbody>

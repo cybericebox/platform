@@ -758,5 +758,6 @@
   "74206": "The role is given to somebody; take it back first",
   "74210": "Somebody must always hold full access",
   "74212": "This role is still set on the account or on the staff page of the event",
-  "74216": "A participant of the event cannot be given a role at it"
+  "74216": "A participant of the event cannot be given a role at it",
+  "74301": "A test laboratory is running for this module. End it and try again."
 }

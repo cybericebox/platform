@@ -10,6 +10,8 @@ const SEEDED: Record<string, string> = {
   catalog_editor: "Editor", module_export: "Export", module_owner: "Module owner", catalog_manager: "Catalog owner", cyberbrain_user: "Cyber Brain",
 }
 
+export const SEEDED_ROLES: ReadonlySet<string> = new Set(Object.keys(SEEDED))
+
 export function roleName(key: string, name?: string): string {
   return SEEDED[key] && (!name || name === SEEDED[key]) ? t(`admin.access.preset.${key}`) : name || key
 }
