@@ -1174,6 +1174,7 @@
   "exercises.access.help.none": "Only platform administrators see it. Events that already added the module keep using it",
   "exercises.access.help.ownNamed": "Only the event it came from: {name}",
   "exercises.accessCol.selectedCount": "Selected events · {count}",
+  "exercises.accessCol.count": "· {count}",
   "exercises.help.accessCol.none": "“Closed”: every new module starts so, and only platform administrators see it.",
   "exercises.help.statusFilter.changed": "\"Unpublished changes\": published, with edits not published yet.",
   "admin.exTopo.tabHelp.diagram.what": "The diagram shows the lab's devices, gateways and connections.",

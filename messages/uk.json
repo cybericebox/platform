@@ -1174,6 +1174,7 @@
   "exercises.access.help.none": "Бачать лише адміністратори платформи. Заходи, які вже додали модуль, і далі його використовують",
   "exercises.access.help.ownNamed": "Лише захід, з якого він надійшов: {name}",
   "exercises.accessCol.selectedCount": "Обраним заходам · {count}",
+  "exercises.accessCol.count": "· {count}",
   "exercises.help.accessCol.none": "«Закритий»: так починається кожен новий модуль, і його бачать лише адміністратори платформи.",
   "exercises.help.statusFilter.changed": "«Є неопубліковані зміни» — опубліковано, але є ще не опубліковані правки.",
   "admin.exTopo.tabHelp.diagram.what": "Схема показує пристрої, шлюзи та зʼєднання лабораторії.",
