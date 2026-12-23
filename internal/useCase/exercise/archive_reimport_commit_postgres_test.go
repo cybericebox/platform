@@ -19,7 +19,6 @@ import (
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -70,9 +69,9 @@ func TestSourceReimportAtomicallyUpdatesDraftAndCreatesNewFamily(t *testing.T) {
 			db := testhelpers.SetupTestDB(t)
 			ctx := context.Background()
 			user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "atomic-import@test.test", importJobT0)
-			user.Role = rbac.RoleSuperAdmin
 			_, err := userRepo.New(db.Queries).Create(ctx, user)
 			require.NoError(t, err)
+			testhelpers.GiveRole(t, db, user.ID, "super_admin")
 			repo := exerciseRepo.New(db.Queries)
 			entity, err := exerciseModel.NewExercise("Existing public task", "public description", []string{"web"}, user.ID, importJobT0)
 			require.NoError(t, err)
@@ -212,9 +211,9 @@ func testAtomicImportOutcome(t *testing.T) {
 			db := testhelpers.SetupTestDB(t)
 			ctx := context.Background()
 			user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "import-outcome@test.test", importJobT0)
-			user.Role = rbac.RoleSuperAdmin
 			_, err := userRepo.New(db.Queries).Create(ctx, user)
 			require.NoError(t, err)
+			testhelpers.GiveRole(t, db, user.ID, "super_admin")
 			sources := newPostgresSources(t, db)
 			sources.stage(archiveUpID, user.ID, mustExerciseArchive(t, `{"name":"Atomic durable import"}`, `[{"status":"draft","variants":[]}]`), mediaModel.UploadPurposeExerciseArchive)
 			worker := outcomeWorker{IUnitOfWorker: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool)), failDone: mode == "outcome-write-rolls-back", lostAck: mode == "lost-commit-ack"}
@@ -267,9 +266,9 @@ func TestReimportRechecksPreviewAgainstConcurrentFamilyAndActorChanges(t *testin
 			repo := exerciseRepo.New(db.Queries)
 			user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "recheck@test.test", importJobT0)
 			user.Status = userModel.UserStatusActive
-			user.Role = rbac.RoleSuperAdmin
 			_, err := userRepo.New(db.Queries).Create(ctx, user)
 			require.NoError(t, err)
+			testhelpers.GiveRole(t, db, user.ID, "super_admin")
 			e, err := exerciseModel.NewExercise("Concurrent target", "", nil, user.ID, importJobT0)
 			require.NoError(t, err)
 			e, err = repo.Create(ctx, e)
@@ -305,7 +304,7 @@ func TestReimportRechecksPreviewAgainstConcurrentFamilyAndActorChanges(t *testin
 				case "delete":
 					_, err = repo.Delete(ctx, e.ID)
 				case "role-revoked":
-					_, err = db.Pool.Exec(ctx, `UPDATE users SET role='user' WHERE id=$1`, user.ID)
+					_, err = db.Pool.Exec(ctx, `DELETE FROM access_grants WHERE subject_id=$1`, user.ID)
 				}
 				require.NoError(t, err)
 				before = state()
@@ -339,9 +338,9 @@ func TestQueuedReimportRestoresPlanAndRechecksRightsBeforeMutation(t *testing.T)
 			ctx := context.Background()
 			repo := exerciseRepo.New(db.Queries)
 			user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "queued-plan@test.test", importJobT0)
-			user.Role = rbac.RoleSuperAdmin
 			_, err := userRepo.New(db.Queries).Create(ctx, user)
 			require.NoError(t, err)
+			testhelpers.GiveRole(t, db, user.ID, "super_admin")
 			e, err := exerciseModel.NewExercise("Queued target", "", nil, user.ID, importJobT0)
 			require.NoError(t, err)
 			e, err = repo.Create(ctx, e)
@@ -403,9 +402,9 @@ func TestConcurrentReimportsWithReversedChoicesSerializeWithoutDeadlock(t *testi
 	defer cancel()
 	repo := exerciseRepo.New(db.Queries)
 	user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "lock-order@test.test", importJobT0)
-	user.Role = rbac.RoleSuperAdmin
 	_, err := userRepo.New(db.Queries).Create(ctx, user)
 	require.NoError(t, err)
+	testhelpers.GiveRole(t, db, user.ID, "super_admin")
 	ids := make([]uuid.UUID, 2)
 	for i, name := range []string{"Lock order first", "Lock order second"} {
 		e, err := exerciseModel.NewExercise(name, "", nil, user.ID, importJobT0)

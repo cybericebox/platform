@@ -7,7 +7,6 @@ import (
 	"github.com/gofrs/uuid"
 
 	authModel "github.com/cybericebox/backend/internal/model/auth"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/pkg/tools"
 )
 
@@ -21,7 +20,6 @@ type User struct {
 	LastName       string
 	HashedPassword string
 	Picture        string
-	Role           rbac.Role
 	Status         UserStatus
 	EmailConfirmed bool
 	TosAcceptedAt  *time.Time
@@ -63,7 +61,6 @@ func NewIncompleteUser(id uuid.UUID, email string, now time.Time) User {
 	return User{
 		ID:        id,
 		Email:     NormalizeEmail(email),
-		Role:      rbac.RoleUser,
 		Status:    UserStatusIncomplete,
 		LastSeen:  now,
 		UpdatedAt: now,
@@ -72,13 +69,12 @@ func NewIncompleteUser(id uuid.UUID, email string, now time.Time) User {
 }
 
 // NewInvitedUser is the factory for admin invitations: the account carries the
-// invited role and name and is email-preconfirmed (the invitation itself is
+// invited name and is email-preconfirmed (the role it is invited with is a grant, not part of the account) (the invitation itself is
 // admin-authorized), but stays incomplete until the invitee finishes setup.
-func NewInvitedUser(id uuid.UUID, email, firstName, lastName string, role rbac.Role, now time.Time) User {
+func NewInvitedUser(id uuid.UUID, email, firstName, lastName string, now time.Time) User {
 	u := NewIncompleteUser(id, email, now)
 	u.FirstName = firstName
 	u.LastName = lastName
-	u.Role = role
 	u.EmailConfirmed = true
 	return u
 }
@@ -247,14 +243,3 @@ func (u *User) SoftDelete(now time.Time) error {
 	return nil
 }
 
-// ChangeRole assigns a new role. Authorization (CanAssignRole, last-super-admin
-// guard) is the use case's job — those need the caller's identity and DB counts;
-// the entity only enforces that the role itself is assignable.
-func (u *User) ChangeRole(role rbac.Role, now time.Time) error {
-	if !rbac.ValidRole(string(role)) {
-		return authModel.ErrInvalidRole.Err()
-	}
-	u.Role = role
-	u.touch(now)
-	return nil
-}

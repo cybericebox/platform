@@ -18,7 +18,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/useCase/keyrotation"
 	"github.com/cybericebox/backend/pkg/secret"
@@ -67,7 +66,6 @@ func (w *world) event() uuid.UUID {
 	w.t.Helper()
 	ctx := w.ctx
 	user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "keys-test@test.test", w.clock)
-	user.Role = rbac.RoleSuperAdmin
 	_, err := userRepo.New(w.queries).Create(ctx, user)
 	require.NoError(w.t, err)
 	ev, err := eventModel.NewEvent("keyspin", "Pinned", w.clock, w.clock.Add(time.Hour), user.ID, w.clock)

@@ -231,7 +231,7 @@ func TestInviteEntries_PerLineRolesAndCodes(t *testing.T) {
 	uc, repo, notifier := newInviteUC(t)
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "new@b.test").Return(postgres.User{}, pgx.ErrNoRows)
 	repo.EXPECT().CreateUser(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateUserParams) (postgres.User, error) {
-		if p.Role != string(rbac.RoleUser) || p.FirstName != "Olena" || p.LastName != "Koval" || p.Status != string(userModel.UserStatusIncomplete) {
+		if p.FirstName != "Olena" || p.LastName != "Koval" || p.Status != string(userModel.UserStatusIncomplete) {
 			t.Fatalf("unexpected pending account: %+v", p)
 		}
 		return postgres.User{ID: p.ID}, nil

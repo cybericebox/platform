@@ -110,6 +110,7 @@ func newFactorEnv(t *testing.T, withPassword bool) *factorEnv {
 	t.Helper()
 	ctx := context.Background()
 	e := &factorEnv{t: t, db: testhelpers.SetupTestDB(t), mail: &mailSpy{}, journal: &journalStub{}}
+	testhelpers.GrantAccountRoles(t, e.db)
 	e.uc = e.newUC()
 	e.userID, e.email = uuid.Must(uuid.NewV7()), "ann@example.test"
 	user := userModel.NewGoogleUser(e.userID, e.email, "Ann", "Lee", time.Now())

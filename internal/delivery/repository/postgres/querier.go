@@ -14,6 +14,8 @@ import (
 
 type Querier interface {
 	AcceptEventFormDelivery(ctx context.Context, arg AcceptEventFormDeliveryParams) (int64, error)
+	// The person, when they can hold access (no row: not found, blocked or deleted).
+	AccessActiveUser(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	AccessEventExists(ctx context.Context, id uuid.UUID) (bool, error)
 	AccessModuleExists(ctx context.Context, id uuid.UUID) (bool, error)
 	// Whether the person holds the role anywhere, their own or through a group.
@@ -23,8 +25,6 @@ type Querier interface {
 	AccessUserByEmail(ctx context.Context, email string) (AccessUserByEmailRow, error)
 	// An account by its id: its status. Only the status and the id leave the use case.
 	AccessUserByID(ctx context.Context, id uuid.UUID) (AccessUserByIDRow, error)
-	// The stored role of an active person (no row: not found or cannot hold access).
-	AccessUserRole(ctx context.Context, id uuid.UUID) (string, error)
 	// The current access_version of a person: the caller of a request carries the version of the request's start.
 	AccessUserVersion(ctx context.Context, id uuid.UUID) (int64, error)
 	// Whether an account can be given the role: a role of the platform, not of one event, and no owner role (an event and a
@@ -1078,7 +1078,7 @@ type Querier interface {
 	// moment and whether every prerequisite is solved by the team.
 	GetTeamTaskAccessFacts(ctx context.Context, arg GetTeamTaskAccessFactsParams) (GetTeamTaskAccessFactsRow, error)
 	GetTemporalCodeByCode(ctx context.Context, code string) (TemporalCode, error)
-	// The one query per signed-in request: the global role and the status (blocked) of the caller.
+	// The one query per signed-in request: the status (blocked) of the caller and the version of what they were given.
 	GetUserAccess(ctx context.Context, id uuid.UUID) (GetUserAccessRow, error)
 	// The address arrives normalized (trimmed, lower case): the plain unique
 	// index on email does the lookup.

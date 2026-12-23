@@ -426,10 +426,8 @@ func (u *AuthUseCase) deleteUserCascade(ctx context.Context, userID uuid.UUID, a
 					return err
 				}
 			}
-			if user.Role == rbac.RoleSuperAdmin {
-				if err := u.guardLastSuperAdmin(ctx, user); err != nil {
-					return err
-				}
+			if err := u.guardLastSuperAdmin(ctx, user); err != nil {
+				return err
 			}
 			return user.SoftDelete(time.Now())
 		}); err != nil || repo == nil {

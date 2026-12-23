@@ -13,6 +13,7 @@ import (
 // registration and active counts are shared with the overview.
 func TestPlatformAnalyticsUsers_RolesAndBlocked(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	repo := platformAnalyticsRepo.New(db.Queries)
 	f := paovSeed(t, db)

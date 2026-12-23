@@ -10,7 +10,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -20,9 +19,9 @@ func TestDuplicateExerciseMakesAClosedDraft(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
 	user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "duplicate@test.test", importJobT0)
-	user.Role = rbac.RoleSuperAdmin
 	_, err := userRepo.New(db.Queries).Create(ctx, user)
 	require.NoError(t, err)
+	testhelpers.GiveRole(t, db, user.ID, "super_admin")
 	repo := exerciseRepo.New(db.Queries)
 	source, err := exerciseModel.NewExercise("Incident day", "card text", []string{"web"}, user.ID, importJobT0)
 	require.NoError(t, err)

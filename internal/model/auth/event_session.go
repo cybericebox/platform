@@ -5,7 +5,6 @@ import (
 
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
 // EventSessionState is what an event-only session depends on at this moment: the event and the person in it.
@@ -50,7 +49,6 @@ func (s EventSessionState) Member() bool {
 // EventSessionAccount is what of the account an event-only session depends on. An account whose set-up is not finished
 // may have one: it takes its name and the documents first (userModel.EventStepRequired).
 type EventSessionAccount struct {
-	Role    rbac.Role
 	Blocked bool
 }
 
@@ -67,7 +65,7 @@ func OpenEventSessionRefusal(account EventSessionAccount, state EventSessionStat
 
 func eventSessionRefusal(account EventSessionAccount, state EventSessionState, now time.Time, afterFinish time.Duration) error {
 	switch {
-	case account.Role != rbac.RoleUser || state.Staff:
+	case state.Staff:
 		return ErrAuthEventSessionStaff.Err()
 	case account.Blocked:
 		return ErrAuthEventSessionBlocked.Err()

@@ -29,7 +29,6 @@ func TestUsersPage_FiltersBySignInConfirmationAndInactivity(t *testing.T) {
 			ID:        id,
 			Email:     name + "@filters.test",
 			FirstName: name,
-			Role:      string(rbac.RoleUser),
 			Status: string(
 				userModel.UserStatusActive,
 			),
@@ -128,6 +127,7 @@ func TestUserParticipationsListEventsAndTeams(t *testing.T) {
 // The facet of a field counts the users per value under the other filters.
 func TestUsersFacets(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	repo := userRepo.New(db.Queries)
 	seed := func(name, role string, confirmed, password, google bool) {
@@ -136,7 +136,6 @@ func TestUsersFacets(t *testing.T) {
 			ID:        id,
 			Email:     name + "@facets.test",
 			FirstName: name,
-			Role:      role,
 			Status: string(
 				userModel.UserStatusActive,
 			),
@@ -147,6 +146,8 @@ func TestUsersFacets(t *testing.T) {
 			params.HashedPassword = pgtype.Text{String: "hash", Valid: true}
 		}
 		_, err := db.Queries.CreateUser(ctx, params)
+		require.NoError(t, err)
+		_, err = db.Pool.Exec(ctx, `UPDATE users SET role = $2 WHERE id = $1`, id, role)
 		require.NoError(t, err)
 		if google {
 			_, err = db.Pool.Exec(

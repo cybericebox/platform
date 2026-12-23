@@ -59,7 +59,7 @@ type Repository interface {
 	GetAccessRole(ctx context.Context, key string) (postgres.GetAccessRoleRow, error)
 	ListLiveAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]postgres.ListLiveAccessGroupGrantsRow, error)
 	IsApprovedParticipant(ctx context.Context, arg postgres.IsApprovedParticipantParams) (bool, error)
-	AccessUserRole(ctx context.Context, id uuid.UUID) (string, error)
+	AccessActiveUser(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	LockEventUserAccess(ctx context.Context, arg postgres.LockEventUserAccessParams) error
 	LockFullAccess(ctx context.Context) error
 	PermanentFullAccessExists(ctx context.Context) (bool, error)
@@ -364,7 +364,7 @@ func (u *Groups) AddMember(ctx context.Context, groupID, userID uuid.UUID) error
 	if err := u.lockGroup(txCtx, repo, s, groupID, true); err != nil {
 		return err
 	}
-	_, err = repo.AccessUserRole(txCtx, userID)
+	_, err = repo.AccessActiveUser(txCtx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return accessGroupModel.ErrMemberNotFound.Err()
 	}

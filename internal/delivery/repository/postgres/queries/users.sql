@@ -15,9 +15,9 @@ WHERE id = $1
 -- name: CreateUser :one
 -- Timestamps come from the domain factory, not DB defaults — one source of
 -- truth for entity defaults.
-INSERT INTO users (id, email, first_name, last_name, hashed_password, picture, role, status,
+INSERT INTO users (id, email, first_name, last_name, hashed_password, picture, status,
                    email_confirmed, last_seen, updated_at, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *;
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *;
 
 -- name: UpdateUser :execrows
 -- Whole-aggregate write for the User entity: the repository maps the full
@@ -48,8 +48,8 @@ SET last_seen = GREATEST(last_seen, sqlc.arg(seen_at))
 WHERE id = sqlc.arg(id);
 
 -- name: GetUserAccess :one
--- The one query per signed-in request: the global role and the status (blocked) of the caller.
-SELECT role, status, access_version
+-- The one query per signed-in request: the status (blocked) of the caller and the version of what they were given.
+SELECT status, access_version
 FROM users
 WHERE id = $1
   AND deleted_at IS NULL;

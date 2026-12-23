@@ -22,6 +22,7 @@ import (
 // the platform nor the operator's link nor the break-glass gives it back.
 func TestTheDesignatedAddressGetsNothingOnceSomebodyElseHoldsFullAccess(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	users := userRepo.New(db.Queries)
 	person := func(email string) uuid.UUID {

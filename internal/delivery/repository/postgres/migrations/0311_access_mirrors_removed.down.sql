@@ -1,16 +1,16 @@
 DROP FUNCTION access_user_role(uuid);
 DROP FUNCTION access_user_roles(uuid);
 
-DROP TRIGGER access_grants_copy_user_role ON access_grants;
-DROP FUNCTION access_copy_user_role();
-DROP TRIGGER users_access_sync ON users;
-CREATE TRIGGER users_access_sync
-    AFTER INSERT OR UPDATE OF role
-    ON users
-    FOR EACH ROW
-EXECUTE FUNCTION access_sync_user_role();
+-- The old columns take what the grants hold now, so the triggers start from the same state.
+UPDATE users u
+SET role = coalesce((SELECT g.role_key
+                     FROM access_grants g
+                     WHERE g.subject_type = 'user'
+                       AND g.subject_id = u.id
+                       AND g.role_key IN ('super_admin', 'admin', 'admin_viewer')
+                     ORDER BY array_position(ARRAY ['super_admin', 'admin', 'admin_viewer'], g.role_key)
+                     LIMIT 1), 'user');
 
--- The old table takes what the grants hold now, so its trigger starts from the same state.
 DELETE FROM event_managers;
 INSERT INTO event_managers (event_id, user_id, role, created_at)
 SELECT DISTINCT ON (g.event_id, g.subject_id) g.event_id,
@@ -21,6 +21,50 @@ FROM event_access_grants g
 WHERE g.subject_type = 'user'
   AND g.role_key IN ('event_owner', 'event_moderator', 'event_observer')
 ORDER BY g.event_id, g.subject_id, role;
+
+CREATE FUNCTION access_sync_user_role() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    IF TG_OP = 'UPDATE' AND NEW.role IS NOT DISTINCT FROM OLD.role THEN
+        RETURN NULL;
+    END IF;
+    -- An ordinary new account has nothing to mirror.
+    IF TG_OP = 'INSERT' AND NEW.role NOT IN ('super_admin', 'admin', 'admin_viewer') THEN
+        RETURN NULL;
+    END IF;
+
+    WITH gone AS (
+        DELETE FROM access_grants
+            WHERE subject_type = 'user'
+                AND subject_id = NEW.id
+                AND role_key IN ('super_admin', 'admin', 'admin_viewer')
+                AND role_key <> NEW.role
+            RETURNING role_key)
+    INSERT
+    INTO access_grant_log (action, scope_type, subject_id, role_key, reason)
+    SELECT 'revoke', 'platform', NEW.id, role_key, 'users.role'
+    FROM gone;
+
+    IF NEW.role IN ('super_admin', 'admin', 'admin_viewer') THEN
+        INSERT INTO access_grants (subject_id, role_key, reason)
+        VALUES (NEW.id, NEW.role, 'users.role')
+        ON CONFLICT DO NOTHING;
+        IF FOUND THEN
+            INSERT INTO access_grant_log (action, scope_type, subject_id, role_key, reason)
+            VALUES ('grant', 'platform', NEW.id, NEW.role, 'users.role');
+        END IF;
+    END IF;
+
+    RETURN NULL;
+END
+$$;
+
+CREATE TRIGGER users_access_sync
+    AFTER INSERT OR UPDATE OF role
+    ON users
+    FOR EACH ROW
+EXECUTE FUNCTION access_sync_user_role();
 
 CREATE FUNCTION access_sync_event_manager() RETURNS trigger
     LANGUAGE plpgsql AS

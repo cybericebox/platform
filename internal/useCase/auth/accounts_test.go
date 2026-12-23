@@ -8,6 +8,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
@@ -19,6 +20,15 @@ func holdsRole(userID uuid.UUID, role rbac.Role) { testRoles.Store(userID, role)
 
 // directRoles answers the grants of a test account from what holdsRole recorded.
 func directRoles(repo *postgresMocks.MockQuerier) {
+	repo.EXPECT().ListUserRolesOf(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ids []uuid.UUID) ([]postgres.ListUserRolesOfRow, error) {
+		out := []postgres.ListUserRolesOfRow{}
+		for _, id := range ids {
+			if role, ok := testRoles.Load(id); ok {
+				out = append(out, postgres.ListUserRolesOfRow{ID: id, Roles: []string{string(role.(rbac.Role))}})
+			}
+		}
+		return out, nil
+	}).AnyTimes()
 	repo.EXPECT().ListUserDirectRoles(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, id uuid.UUID) ([]string, error) {
 		if role, ok := testRoles.Load(id); ok && role.(rbac.Role) != rbac.RoleUser {
 			return []string{string(role.(rbac.Role))}, nil

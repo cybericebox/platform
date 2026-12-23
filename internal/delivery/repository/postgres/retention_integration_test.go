@@ -337,6 +337,7 @@ VALUES ($1, $2, 1, $3, $4, 1, $5)`, event, userID, rtNow, team.ID, pseudonyms[us
 // since.
 func TestRetentionInactivityQueries(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	repo := retentionRepo.New(db.Queries)
 	inactiveSince := rtNow.AddDate(-3, 0, 0)

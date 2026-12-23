@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -61,6 +62,10 @@ func (u *AuthUseCase) ExportMyData(
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get user").Err()
 	}
+	roles, err := u.users.RolesOf(ctx, []uuid.UUID{userID})
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the roles of the user").Err()
+	}
 	out := &userModel.DataExport{
 		ExportedAt: time.Now().UTC(),
 		Profile: userModel.ExportProfile{
@@ -68,9 +73,7 @@ func (u *AuthUseCase) ExportMyData(
 			Email:     user.Email,
 			FirstName: user.FirstName,
 			LastName:  user.LastName,
-			Role: string(
-				user.Role,
-			),
+			Role:           strings.Join(roles[userID], ", "),
 			Status:         string(user.Status),
 			EmailConfirmed: user.EmailConfirmed,
 			CreatedAt:      user.CreatedAt,

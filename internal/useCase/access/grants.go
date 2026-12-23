@@ -141,7 +141,7 @@ func (u *Roles) ownRights(ctx context.Context, repo Repository, actor uuid.UUID,
 func (u *Roles) subject(ctx context.Context, repo Repository, o Object, subjectType string, id uuid.UUID) error {
 	switch subjectType {
 	case subjectUser:
-		if _, err := repo.AccessUserRole(ctx, id); err != nil {
+		if _, err := repo.AccessActiveUser(ctx, id); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return accessRoleModel.ErrSubjectNotFound.Err()
 			}

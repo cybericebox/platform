@@ -13,7 +13,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -71,9 +70,9 @@ func TestSaveDraftRefusesATextThatIsNotADocumentAndStillReadsAStoredOne(t *testi
 	ctx := context.Background()
 	now := time.Now()
 	user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "rich@test.test", now)
-	user.Role = rbac.RoleSuperAdmin
 	_, err := userRepo.New(db.Queries).Create(ctx, user)
 	require.NoError(t, err)
+	testhelpers.GiveRole(t, db, user.ID, "super_admin")
 	repo := exerciseRepo.New(db.Queries)
 	entity, err := exerciseModel.NewExercise("Rich text", "", nil, user.ID, now)
 	require.NoError(t, err)

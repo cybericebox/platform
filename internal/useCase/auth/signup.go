@@ -185,7 +185,7 @@ func (u *AuthUseCase) CompleteRegistration(
 	// existed behind the token) for both a read miss and a lost-race re-read miss;
 	// a row still present on the re-read yields ErrUserModified from the helper.
 	// mutateUserReturning owns the optimistic lock (snapshot BEFORE the mutation),
-	// so the CompleteSetup/ChangeRole touches can't leak into the guard.
+	// so the touches of CompleteSetup can't leak into the guard.
 	tokenUserGone := authModel.ErrInvalidToken.WithError(errors.New("complete-registration: user behind setup token no longer exists")).Err()
 	promote := false
 	user, err := u.mutateUserReturning(ctx, userID, tokenUserGone, func(user *userModel.User) error {
@@ -203,7 +203,6 @@ func (u *AuthUseCase) CompleteRegistration(
 		// somebody else handed over proves nothing about the mailbox, and a role must never follow the address alone.
 		if addressProven && !held && u.isDesignatedSuperAdmin(user.Email) {
 			promote = true
-			return user.ChangeRole(rbac.RoleSuperAdmin, time.Now())
 		}
 		return nil
 	})

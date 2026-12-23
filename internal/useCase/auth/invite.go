@@ -78,17 +78,12 @@ func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rba
 	switch {
 	case repositoryTools.IsObjectNotFoundError(dbErr):
 		userID = tools.NewUUIDv7()
-		// The column takes only the roles it knew; any other is given as a grant after the account is there.
-		column := role
-		if !rbac.ValidRole(string(role)) {
-			column = rbac.RoleUser
-		}
-		if _, err := u.users.Create(ctx, userModel.NewInvitedUser(userID, emailAddr, firstName, lastName, column, time.Now())); err != nil {
+		if _, err := u.users.Create(ctx, userModel.NewInvitedUser(userID, emailAddr, firstName, lastName, time.Now())); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to create user").Err()
 		}
-		if column != role {
-			if err := u.users.SetPlatformRole(ctx, userID, role); err != nil {
-				return model.ErrPlatform.WithError(err).WithMessage("Failed to set the role of the user").Err()
+		if role != rbac.RoleUser {
+			if err := setAccountRole(ctx, u.users, userID, role); err != nil {
+				return err
 			}
 		}
 	case user.Status == userModel.UserStatusIncomplete:

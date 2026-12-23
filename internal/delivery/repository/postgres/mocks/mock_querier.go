@@ -59,6 +59,21 @@ func (mr *MockQuerierMockRecorder) AcceptEventFormDelivery(ctx, arg any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AcceptEventFormDelivery", reflect.TypeOf((*MockQuerier)(nil).AcceptEventFormDelivery), ctx, arg)
 }
 
+// AccessActiveUser mocks base method.
+func (m *MockQuerier) AccessActiveUser(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AccessActiveUser", ctx, id)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AccessActiveUser indicates an expected call of AccessActiveUser.
+func (mr *MockQuerierMockRecorder) AccessActiveUser(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccessActiveUser", reflect.TypeOf((*MockQuerier)(nil).AccessActiveUser), ctx, id)
+}
+
 // AccessEventExists mocks base method.
 func (m *MockQuerier) AccessEventExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	m.ctrl.T.Helper()
@@ -147,21 +162,6 @@ func (m *MockQuerier) AccessUserByID(ctx context.Context, id uuid.UUID) (postgre
 func (mr *MockQuerierMockRecorder) AccessUserByID(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccessUserByID", reflect.TypeOf((*MockQuerier)(nil).AccessUserByID), ctx, id)
-}
-
-// AccessUserRole mocks base method.
-func (m *MockQuerier) AccessUserRole(ctx context.Context, id uuid.UUID) (string, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "AccessUserRole", ctx, id)
-	ret0, _ := ret[0].(string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// AccessUserRole indicates an expected call of AccessUserRole.
-func (mr *MockQuerierMockRecorder) AccessUserRole(ctx, id any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccessUserRole", reflect.TypeOf((*MockQuerier)(nil).AccessUserRole), ctx, id)
 }
 
 // AccessUserVersion mocks base method.

@@ -13,6 +13,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const accessActiveUser = `-- name: AccessActiveUser :one
+SELECT id FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL
+`
+
+// The person, when they can hold access (no row: not found, blocked or deleted).
+func (q *Queries) AccessActiveUser(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, accessActiveUser, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const accessEventExists = `-- name: AccessEventExists :one
 SELECT EXISTS (SELECT 1 FROM events WHERE id = $1)::boolean
 `
@@ -22,18 +34,6 @@ func (q *Queries) AccessEventExists(ctx context.Context, id uuid.UUID) (bool, er
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
-}
-
-const accessUserRole = `-- name: AccessUserRole :one
-SELECT role::text AS role FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL
-`
-
-// The stored role of an active person (no row: not found or cannot hold access).
-func (q *Queries) AccessUserRole(ctx context.Context, id uuid.UUID) (string, error) {
-	row := q.db.QueryRow(ctx, accessUserRole, id)
-	var role string
-	err := row.Scan(&role)
-	return role, err
 }
 
 const addAccessGroupMember = `-- name: AddAccessGroupMember :execrows

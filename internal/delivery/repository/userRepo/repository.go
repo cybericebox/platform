@@ -14,6 +14,7 @@ package userRepo
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -163,6 +164,26 @@ func (r *Repository) CountFiltered(ctx context.Context, p PageParams) (int64, er
 	})
 }
 
+// PrimaryRole is the one role shown where there is room for one, out of those held on everything: full access, the
+// administrator, the observer; an account with none of them is a user.
+func PrimaryRole(roles []string) rbac.Role {
+	for _, role := range []rbac.Role{rbac.RoleSuperAdmin, rbac.RoleAdmin, rbac.RoleAdminViewer} {
+		if slices.Contains(roles, string(role)) {
+			return role
+		}
+	}
+	return rbac.RoleUser
+}
+
+// RoleOf is PrimaryRole of one account.
+func (r *Repository) RoleOf(ctx context.Context, userID uuid.UUID) (rbac.Role, error) {
+	roles, err := r.RolesOf(ctx, []uuid.UUID{userID})
+	if err != nil {
+		return "", err
+	}
+	return PrimaryRole(roles[userID]), nil
+}
+
 // DirectRoles are the roles given to the person themself on everything.
 func (r *Repository) DirectRoles(ctx context.Context, userID uuid.UUID) ([]string, error) {
 	return r.q.ListUserDirectRoles(ctx, userID)
@@ -258,7 +279,6 @@ func (r *Repository) TouchLastSeen(ctx context.Context, id uuid.UUID, at time.Ti
 
 // Access is what a request needs to know of its caller: the global role and the status.
 type Access struct {
-	Role   string
 	Status userModel.UserStatus
 	// Version is users.access_version: it changes with every change of the user's grants.
 	Version int64
@@ -270,7 +290,7 @@ func (r *Repository) GetAccess(ctx context.Context, id uuid.UUID) (Access, error
 	if err != nil {
 		return Access{}, err
 	}
-	return Access{Role: row.Role, Status: userModel.UserStatus(row.Status), Version: row.AccessVersion}, nil
+	return Access{Status: userModel.UserStatus(row.Status), Version: row.AccessVersion}, nil
 }
 
 // ── provider links (part of the User aggregate identity) ──
@@ -350,7 +370,6 @@ func (r *Repository) Create(ctx context.Context, u userModel.User) (userModel.Us
 		LastName:       u.LastName,
 		HashedPassword: textFromString(u.HashedPassword),
 		Picture:        u.Picture,
-		Role:           string(u.Role),
 		Status:         string(u.Status),
 		EmailConfirmed: u.EmailConfirmed,
 		LastSeen:       u.LastSeen,
@@ -416,7 +435,6 @@ func ToDomain(row postgres.User) userModel.User {
 		LastName:       row.LastName,
 		HashedPassword: row.HashedPassword.String,
 		Picture:        row.Picture,
-		Role:           rbac.Role(row.Role),
 		Status:         userModel.UserStatus(row.Status),
 		EmailConfirmed: row.EmailConfirmed,
 		TosAcceptedAt:  ptrFromTimestamptz(row.TosAcceptedAt),

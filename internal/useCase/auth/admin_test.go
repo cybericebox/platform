@@ -36,7 +36,6 @@ func newAdminUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier) {
 		Notifier: &fakeNotifier{},
 		Config:   config.AuthConfig{},
 	})
-	repo.EXPECT().ListUserRolesOf(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	directRoles(repo)
 	return uc, repo
 }

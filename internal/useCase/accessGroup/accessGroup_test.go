@@ -138,12 +138,11 @@ func (f *fakeRepo) IsApprovedParticipant(_ context.Context, a postgres.IsApprove
 	f.calls = append(f.calls, "read")
 	return f.participants[[2]uuid.UUID{a.EventID, a.UserID}], nil
 }
-func (f *fakeRepo) AccessUserRole(_ context.Context, u uuid.UUID) (string, error) {
-	role, ok := f.users[u]
-	if !ok {
-		return "", pgx.ErrNoRows
+func (f *fakeRepo) AccessActiveUser(_ context.Context, u uuid.UUID) (uuid.UUID, error) {
+	if _, ok := f.users[u]; !ok {
+		return uuid.Nil, pgx.ErrNoRows
 	}
-	return role, nil
+	return u, nil
 }
 func (f *fakeRepo) LockEventUserAccess(_ context.Context, a postgres.LockEventUserAccessParams) error {
 	f.calls = append(f.calls, "lock")

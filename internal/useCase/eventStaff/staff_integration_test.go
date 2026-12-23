@@ -154,6 +154,7 @@ func (f *fixture) withoutDeleteKey() *eventStaff.Staff { return f.without(rights
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	f := &fixture{t: t, db: db, mail: &fakeMail{}, old: &fakeOld{db: db}}
 	f.rights = rights.NewChecker(rightsRepo.New(db.Queries), rights.FactorsOff, nil)
 	f.uc = eventStaff.New(eventStaff.Dependencies{

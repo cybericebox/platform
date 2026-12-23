@@ -58,9 +58,9 @@ func (u *AuthUseCase) LoadCaller(ctx context.Context, pass SessionPass) (authMod
 		return authModel.AuthClaims{}, authModel.ErrAuthInvalidSession.
 			WithError(errors.New("user of the session is blocked")).Err()
 	}
-	claims := authModel.AuthClaims{SessionID: pass.Ticket.SessionID, UserID: pass.Ticket.UserID, Role: rbac.Role(access.Role), SignedInAt: pass.Ticket.SignedInAt, AccessVersion: access.Version}
+	claims := authModel.AuthClaims{SessionID: pass.Ticket.SessionID, UserID: pass.Ticket.UserID, Role: rbac.RoleUser, SignedInAt: pass.Ticket.SignedInAt, AccessVersion: access.Version}
 	if eventID := pass.Ticket.EventID; eventID != uuid.Nil {
-		state, stateErr := u.eventSessionState(ctx, eventID, claims.UserID, access.Status, claims.Role)
+		state, stateErr := u.eventSessionState(ctx, eventID, claims.UserID, access.Status)
 		if stateErr != nil {
 			return authModel.AuthClaims{}, stateErr
 		}

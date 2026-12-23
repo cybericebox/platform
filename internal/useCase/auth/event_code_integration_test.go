@@ -52,6 +52,7 @@ func newCodeEnv(t *testing.T) *codeEnv {
 	t.Helper()
 	e := &codeEnv{t: t, db: testhelpers.SetupTestDB(t),
 		cfg: config.AuthConfig{SessionIdleTTL: time.Hour, SessionAbsoluteTTL: 48 * time.Hour, Hosts: testHosts("example.test")}}
+	testhelpers.GrantAccountRoles(t, e.db)
 	e.auth = e.instance()
 	e.events = event.NewEventUseCase(event.Dependencies{Repo: e.db.Queries, UoW: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(e.db.Pool))})
 	e.events.SetEntryCodes(testEntryKeys, e.auth)

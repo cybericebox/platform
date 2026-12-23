@@ -37,6 +37,7 @@ func bcIDs(rs []broadcastModel.Recipient) map[uuid.UUID]bool {
 
 func TestBroadcastAudience_PlatformScope(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
+	testhelpers.GrantAccountRoles(t, db)
 	ctx := context.Background()
 	repo := broadcastRepo.New(db.Queries)
 	a := mustSeedUser(t, db, "bc-plat-a@test.test")

@@ -9,7 +9,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -23,9 +22,9 @@ func TestReimportOfTheSameContentLeavesTheDraftAlone(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
 	user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "same-import@test.test", importJobT0)
-	user.Role = rbac.RoleSuperAdmin
 	_, err := userRepo.New(db.Queries).Create(ctx, user)
 	require.NoError(t, err)
+	testhelpers.GiveRole(t, db, user.ID, "super_admin")
 	repo := exerciseRepo.New(db.Queries)
 	entity, err := exerciseModel.NewExercise("Same task", "", nil, user.ID, importJobT0)
 	require.NoError(t, err)
@@ -84,9 +83,9 @@ func TestRepeatedCommitOfANewTaskCreatesItOnce(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
 	user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "twice-import@test.test", importJobT0)
-	user.Role = rbac.RoleSuperAdmin
 	_, err := userRepo.New(db.Queries).Create(ctx, user)
 	require.NoError(t, err)
+	testhelpers.GiveRole(t, db, user.ID, "super_admin")
 	archive, err := exercise.BuildArchiveV1(map[string][]byte{
 		"a/exercise.json": []byte(`{"schema":"cib-exercise/1.0","exercise":{"name":"Only once"},"versions":[{"status":"draft","variants":[{"tasks":[{"name":"One"}]}]}]}`),
 	})

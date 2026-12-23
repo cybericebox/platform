@@ -262,9 +262,9 @@ func (q *Queries) CountUsersFacet(ctx context.Context, arg CountUsersFacetParams
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (id, email, first_name, last_name, hashed_password, picture, role, status,
+INSERT INTO users (id, email, first_name, last_name, hashed_password, picture, status,
                    email_confirmed, last_seen, updated_at, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, email, first_name, last_name, hashed_password, picture, role, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, email, first_name, last_name, hashed_password, picture, role, status, email_confirmed, last_seen, updated_at, updated_by, created_at, tos_accepted_at, deleted_at, inactivity_warned_at, personal_data_purged_at, invitation_sent_at, legal_documents, access_version
 `
 
 type CreateUserParams struct {
@@ -274,7 +274,6 @@ type CreateUserParams struct {
 	LastName       string             `json:"last_name"`
 	HashedPassword pgtype.Text        `json:"hashed_password"`
 	Picture        string             `json:"picture"`
-	Role           string             `json:"role"`
 	Status         string             `json:"status"`
 	EmailConfirmed bool               `json:"email_confirmed"`
 	LastSeen       time.Time          `json:"last_seen"`
@@ -292,7 +291,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.LastName,
 		arg.HashedPassword,
 		arg.Picture,
-		arg.Role,
 		arg.Status,
 		arg.EmailConfirmed,
 		arg.LastSeen,
@@ -326,23 +324,22 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 }
 
 const getUserAccess = `-- name: GetUserAccess :one
-SELECT role, status, access_version
+SELECT status, access_version
 FROM users
 WHERE id = $1
   AND deleted_at IS NULL
 `
 
 type GetUserAccessRow struct {
-	Role          string `json:"role"`
 	Status        string `json:"status"`
 	AccessVersion int64  `json:"access_version"`
 }
 
-// The one query per signed-in request: the global role and the status (blocked) of the caller.
+// The one query per signed-in request: the status (blocked) of the caller and the version of what they were given.
 func (q *Queries) GetUserAccess(ctx context.Context, id uuid.UUID) (GetUserAccessRow, error) {
 	row := q.db.QueryRow(ctx, getUserAccess, id)
 	var i GetUserAccessRow
-	err := row.Scan(&i.Role, &i.Status, &i.AccessVersion)
+	err := row.Scan(&i.Status, &i.AccessVersion)
 	return i, err
 }
 

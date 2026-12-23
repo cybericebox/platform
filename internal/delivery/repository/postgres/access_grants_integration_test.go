@@ -31,46 +31,6 @@ func agExec(t *testing.T, db *testhelpers.TestDB, sql string, args ...any) {
 	}
 }
 
-// users.role is mirrored into a platform grant of the same name, in the same statement: a change of the role swaps
-// the grant, user holds none, and every change bumps access_version and leaves a journal row.
-func TestAccessGrants_UserRoleIsMirrored(t *testing.T) {
-	db := testhelpers.SetupTestDB(t)
-	userID := mustSeedUser(t, db, "access-role@test.test")
-	grants := func() int64 {
-		return agScalar(t, db, `SELECT count(*) FROM access_grants WHERE subject_id = $1`, userID)
-	}
-	version := func() int64 { return agScalar(t, db, `SELECT access_version FROM users WHERE id = $1`, userID) }
-
-	if grants() != 0 {
-		t.Fatal("a new user holds no platform grant")
-	}
-	v0 := version()
-	agExec(t, db, `UPDATE users SET role = 'admin' WHERE id = $1`, userID)
-	if grants() != 1 || agScalar(t, db, `SELECT count(*) FROM access_grants WHERE subject_id = $1 AND role_key = 'admin'`, userID) != 1 {
-		t.Fatal("role admin must become the admin grant")
-	}
-	if version() <= v0 {
-		t.Fatal("access_version must change with the grant")
-	}
-	agExec(t, db, `UPDATE users SET role = 'admin_viewer' WHERE id = $1`, userID)
-	if grants() != 1 || agScalar(t, db, `SELECT count(*) FROM access_grants WHERE subject_id = $1 AND role_key = 'admin_viewer'`, userID) != 1 {
-		t.Fatal("a new role replaces the grant")
-	}
-	agExec(t, db, `UPDATE users SET role = 'user' WHERE id = $1`, userID)
-	if grants() != 0 {
-		t.Fatal("role user holds no grant")
-	}
-	if n := agScalar(t, db, `SELECT count(*) FROM access_grant_log WHERE subject_id = $1`, userID); n != 4 {
-		t.Fatalf("journal rows = %d, want 4 (grant, revoke+grant, revoke)", n)
-	}
-	// A change of something else leaves the grants and the version alone.
-	v := version()
-	agExec(t, db, `UPDATE users SET first_name = 'x' WHERE id = $1`, userID)
-	if version() != v {
-		t.Fatal("an unrelated update must not bump access_version")
-	}
-}
-
 // access_version moves with the grant rows themselves, whoever writes them.
 func TestAccessGrants_GrantTablesBumpAccessVersion(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
@@ -110,43 +70,37 @@ func TestAccessGrants_GrantTablesBumpAccessVersion(t *testing.T) {
 	}
 }
 
-// The role column is a copy of the grants: it shows the highest of the three it can hold, and a change of the column by the
-// copy changes no grant.
-func TestAccessGrants_UserRoleColumnCopiesTheGrants(t *testing.T) {
+// The role of an account is one personal grant on everything; the plain user holds none.
+func TestAccessGrants_TheRoleOfAnAccountIsAGrant(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
-	userID := mustSeedUser(t, db, "access-copy@test.test")
-	column := func() string {
-		var role string
-		if err := db.Pool.QueryRow(context.Background(), `SELECT role FROM users WHERE id = $1`, userID).Scan(&role); err != nil {
+	ctx := context.Background()
+	userID := mustSeedUser(t, db, "access-role@test.test")
+	version := func() int64 { return agScalar(t, db, `SELECT access_version FROM users WHERE id = $1`, userID) }
+	set := func(role string) {
+		if err := db.Queries.SetUserPlatformRole(ctx, postgres.SetUserPlatformRoleParams{UserID: userID, Role: role}); err != nil {
 			t.Fatal(err)
 		}
-		return role
 	}
-	agExec(t, db, `INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'admin_viewer')`, userID)
-	if column() != "admin_viewer" {
-		t.Fatalf("column %q after the observer grant", column())
+	held := func(role string) int64 {
+		return agScalar(t, db, `SELECT count(*) FROM users WHERE id = $1 AND access_user_roles(id) = ARRAY [$2::text] AND access_user_role(id) = $2`, userID, role)
 	}
-	agExec(t, db, `INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'admin')`, userID)
-	if column() != "admin" {
-		t.Fatalf("column %q after the administrator grant", column())
+	if held("user") != 1 {
+		t.Fatal("a new account is a plain user")
 	}
-	if n := agScalar(t, db, `SELECT count(*) FROM access_grants WHERE subject_id = $1`, userID); n != 2 {
-		t.Fatalf("both grants stay, got %d", n)
+	v := version()
+	set("admin")
+	set("admin")
+	set("support")
+	if held("support") != 1 || version() <= v {
+		t.Fatal("one role replaces the other and moves the version")
 	}
-	if err := db.Queries.SetUserPlatformRole(context.Background(), postgres.SetUserPlatformRoleParams{UserID: userID, Role: "support"}); err != nil {
-		t.Fatal(err)
+	set("user")
+	if held("user") != 1 {
+		t.Fatal("no role is left")
 	}
-	if column() != "user" || agScalar(t, db, `SELECT count(*) FROM access_grants WHERE subject_id = $1 AND role_key = 'support'`, userID) != 1 {
-		t.Fatalf("one role replaces the others, column %q", column())
-	}
-	if n := agScalar(t, db, `SELECT count(*) FROM users WHERE id = $1 AND access_user_role(id) = 'support'`, userID); n != 1 {
-		t.Fatal("the list shows the role held")
-	}
-	if err := db.Queries.SetUserPlatformRole(context.Background(), postgres.SetUserPlatformRoleParams{UserID: userID, Role: "user"}); err != nil {
-		t.Fatal(err)
-	}
-	if n := agScalar(t, db, `SELECT count(*) FROM users WHERE id = $1 AND access_user_roles(id) = '{user}'`, userID); n != 1 {
-		t.Fatal("no role is the plain user")
+	// grant, revoke and grant, revoke: a repeat writes nothing.
+	if n := agScalar(t, db, `SELECT count(*) FROM access_grant_log WHERE subject_id = $1`, userID); n != 4 {
+		t.Fatalf("journal rows = %d, want 4", n)
 	}
 }
 
@@ -206,11 +160,6 @@ func TestAccessGrants_EventStaffIsTheGrants(t *testing.T) {
 	if n := agScalar(t, db, `SELECT count(*) FROM access_grant_log WHERE event_id = $1 AND subject_id = $2`, event.ID, person); n != 4 {
 		t.Fatalf("journal rows = %d, want 4", n)
 	}
-	agExec(t, db, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, now())`, event.ID, person)
-	if grants(person) != 0 {
-		t.Fatal("the old table is not copied")
-	}
-
 	// Through the store and the checker: the observer reads, does not change.
 	agExec(t, db, `UPDATE users SET status = 'active'`)
 	if _, err = put(person, eventManagerModel.RoleViewer); err != nil {

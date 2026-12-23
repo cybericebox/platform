@@ -95,6 +95,7 @@ type Users interface {
 	Update(ctx context.Context, u userModel.User, expectedUpdatedAt time.Time) (int64, error)
 	ListCursor(ctx context.Context, p userRepo.ListParams) ([]userModel.User, error)
 	DeleteProviders(ctx context.Context, userID uuid.UUID) (int64, error)
+	RoleOf(ctx context.Context, userID uuid.UUID) (rbac.Role, error)
 }
 
 // Sessions is the narrow session repository the service needs.
@@ -177,7 +178,7 @@ func (s *Service) createOne(ctx context.Context, run string, n int, now time.Tim
 		return Account{}, fmt.Errorf("hash password: %w", err)
 	}
 	first, last := "Load", fmt.Sprintf("Test%03d", n)
-	created, err := s.users.Create(ctx, userModel.NewInvitedUser(uuid.Must(uuid.NewV7()), email, first, last, rbac.RoleUser, now))
+	created, err := s.users.Create(ctx, userModel.NewInvitedUser(uuid.Must(uuid.NewV7()), email, first, last, now))
 	if err != nil {
 		return Account{}, fmt.Errorf("create user: %w", err)
 	}
@@ -223,8 +224,12 @@ func (s *Service) Delete(ctx context.Context, run string, dryRun bool) (DeleteRe
 	}
 	lifetimes := sessionPkg.Lifetimes{Idle: 30 * 24 * time.Hour, Absolute: 30 * 24 * time.Hour}
 	for _, user := range accounts {
-		if user.Role != rbac.RoleUser {
-			report.Kept = append(report.Kept, fmt.Sprintf("%s: role %s is never removed", user.Email, user.Role))
+		role, err := s.users.RoleOf(ctx, user.ID)
+		if err != nil {
+			return report, fmt.Errorf("read the role of %s: %w", user.Email, err)
+		}
+		if role != rbac.RoleUser {
+			report.Kept = append(report.Kept, fmt.Sprintf("%s: role %s is never removed", user.Email, role))
 			continue
 		}
 		if !dryRun {

@@ -100,7 +100,7 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 				Picture:        r.Picture,
 				Email:          r.Email,
 				EmailConfirmed: r.EmailConfirmed,
-				Role:           r.Role,
+				Role:           userRepo.PrimaryRole(roles[r.ID]),
 				Status:         r.Status,
 				LastSeen:       r.LastSeen,
 				CreatedAt:      r.CreatedAt,
@@ -144,7 +144,7 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 	for _, r := range rows {
 		users = append(users, UserInfo{
 			Roles: roleKeys[r.ID], ID: r.ID, FirstName: r.FirstName, LastName: r.LastName, Picture: r.Picture,
-			Email: r.Email, EmailConfirmed: r.EmailConfirmed, Role: r.Role, Status: r.Status,
+			Email: r.Email, EmailConfirmed: r.EmailConfirmed, Role: userRepo.PrimaryRole(roleKeys[r.ID]), Status: r.Status,
 			LastSeen: r.LastSeen, CreatedAt: r.CreatedAt,
 		})
 	}
@@ -247,7 +247,7 @@ func (u *AuthUseCase) GetUser(ctx context.Context, userID uuid.UUID) (*UserDetai
 		FirstName:      usr.FirstName,
 		LastName:       usr.LastName,
 		Email:          usr.Email,
-		Role:           rbac.Role(usr.Role),
+		Role:           userRepo.PrimaryRole(roles[userID]),
 		Status:         userModel.UserStatus(usr.Status),
 		EmailConfirmed: usr.EmailConfirmed,
 		Picture:        usr.Picture,
@@ -280,7 +280,7 @@ func (u *AuthUseCase) UpdateUserRole(ctx context.Context, userID uuid.UUID, role
 				return err
 			}
 			// Guard: demoting the last super_admin is forbidden.
-			if target.Role == rbac.RoleSuperAdmin && role != rbac.RoleSuperAdmin {
+			if role != rbac.RoleSuperAdmin {
 				if err := u.guardLastSuperAdmin(ctx, target); err != nil {
 					return err
 				}
@@ -288,7 +288,7 @@ func (u *AuthUseCase) UpdateUserRole(ctx context.Context, userID uuid.UUID, role
 			if err := u.mayGiveAccountRole(ctx, users, caller.UserID, userID, role); err != nil {
 				return err
 			}
-			return target.ChangeRole(role, time.Now())
+			return nil
 		})
 		if err != nil {
 			return err
@@ -318,10 +318,8 @@ func (u *AuthUseCase) UpdateUserStatus(ctx context.Context, userID uuid.UUID, st
 			}
 			if status == userModel.UserStatusBlocked {
 				// Blocking the last active super_admin locks the platform just like deleting them.
-				if target.Role == rbac.RoleSuperAdmin {
-					if err := u.guardLastSuperAdmin(ctx, target); err != nil {
-						return err
-					}
+				if err := u.guardLastSuperAdmin(ctx, target); err != nil {
+					return err
 				}
 				return target.Block(time.Now())
 			}
@@ -371,6 +369,14 @@ func (u *AuthUseCase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 // follows are one decision, and two concurrent demotions must not both pass.
 func (u *AuthUseCase) guardLastSuperAdmin(ctx context.Context, target *userModel.User) error {
 	if target.IsBlocked() {
+		return nil
+	}
+	// The person's own grant; a holder through a group is kept by the rule of full access (KeepFullAccess).
+	held, err := u.users.DirectRoles(ctx, target.ID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the roles of the user").Err()
+	}
+	if !slices.Contains(held, string(rbac.RoleSuperAdmin)) {
 		return nil
 	}
 	count, err := u.users.Count(ctx, "", []string{string(rbac.RoleSuperAdmin)}, string(userModel.UserStatusActive))
@@ -447,7 +453,8 @@ func (u *AuthUseCase) ResendUserInvitation(ctx context.Context, userID uuid.UUID
 	if target.Status != userModel.UserStatusIncomplete {
 		return userModel.ErrUserNotIncomplete.Err()
 	}
-	return u.invite(ctx, target.Email, target.Role, target.FirstName, target.LastName, true)
+	// Only the letter is sent again: nothing is given, so no role is named.
+	return u.invite(ctx, target.Email, rbac.RoleUser, target.FirstName, target.LastName, true)
 }
 
 // Bulk actions on users.

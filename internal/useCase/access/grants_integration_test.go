@@ -84,7 +84,7 @@ func TestAnEarlierEndNeedsTheRightToTake(t *testing.T) {
 		require.NoError(t, errOf(f.uc.GrantAccessRole(as(root), access.Object{}, access.GrantInput{SubjectType: "user", SubjectID: person, Role: role, ExpiresAt: at(96)})), role)
 	}
 	var shown string
-	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT role FROM users WHERE id = $1`, person).Scan(&shown))
+	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT access_user_role($1)`, person).Scan(&shown))
 	require.Equal(t, rights.RoleAdministrator, shown)
 }
 

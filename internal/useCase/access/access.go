@@ -57,7 +57,7 @@ type Repository interface {
 	DeleteModuleGrant(context.Context, uuid.UUID) error
 	AccessModuleExists(context.Context, uuid.UUID) (bool, error)
 	AccessEventExists(context.Context, uuid.UUID) (bool, error)
-	AccessUserRole(context.Context, uuid.UUID) (string, error)
+	AccessActiveUser(context.Context, uuid.UUID) (uuid.UUID, error)
 	AccessUserByEmail(context.Context, string) (postgres.AccessUserByEmailRow, error)
 	LockAccessGroup(context.Context, uuid.UUID) (postgres.LockAccessGroupRow, error)
 	ListAccessGroupMembers(context.Context, uuid.UUID) ([]postgres.ListAccessGroupMembersRow, error)

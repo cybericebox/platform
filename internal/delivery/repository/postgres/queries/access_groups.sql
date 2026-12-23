@@ -118,9 +118,9 @@ ORDER BY lower(g.name);
 -- name: AccessEventExists :one
 SELECT EXISTS (SELECT 1 FROM events WHERE id = $1)::boolean;
 
--- name: AccessUserRole :one
--- The stored role of an active person (no row: not found or cannot hold access).
-SELECT role::text AS role FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL;
+-- name: AccessActiveUser :one
+-- The person, when they can hold access (no row: not found, blocked or deleted).
+SELECT id FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL;
 
 -- name: LockEventUserAccess :exec
 -- Serialises, for one person at one event, the grant of staff access (to the person or through a group) and the

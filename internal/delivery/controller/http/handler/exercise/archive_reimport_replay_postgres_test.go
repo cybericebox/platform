@@ -17,7 +17,6 @@ import (
 	imageModel "github.com/cybericebox/backend/internal/model/imageRegistry"
 	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -78,9 +77,9 @@ func TestSourceHTTPRecoversOwnedActiveAndCompletedReimport(t *testing.T) {
 				ctx := context.Background()
 				now := time.Now()
 				user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "replay@test.test", now)
-				user.Role = rbac.RoleSuperAdmin
 				_, err := userRepo.New(db.Queries).Create(ctx, user)
 				require.NoError(t, err)
+				testhelpers.GiveRole(t, db, user.ID, "super_admin")
 				repo := exerciseRepo.New(db.Queries)
 				entity, err := exerciseModel.NewExercise("Replay original", "", nil, user.ID, now)
 				require.NoError(t, err)
@@ -155,9 +154,9 @@ func TestSourceHTTPRecoversOwnedActiveAndCompletedReimport(t *testing.T) {
 				require.Equal(t, http.StatusConflict, response.Code, response.Body.String())
 				require.Equal(t, opens, sources.opens)
 				foreign := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "foreign-replay@test.test", now)
-				foreign.Role = rbac.RoleSuperAdmin
 				_, err = userRepo.New(db.Queries).Create(ctx, foreign)
 				require.NoError(t, err)
+				testhelpers.GiveRole(t, db, foreign.ID, "super_admin")
 				response = jsonRequest(newEngine(fake, foreign.ID), http.MethodPost, endpoint, string(body))
 				require.Equal(t, http.StatusNotFound, response.Code, response.Body.String())
 				require.NotContains(t, response.Body.String(), jobID.String())

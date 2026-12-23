@@ -3,12 +3,13 @@ package exercise_test
 import (
 	"bytes"
 	"context"
-	"github.com/cybericebox/backend/internal/config"
-	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
-	mediaUseCase "github.com/cybericebox/backend/internal/useCase/media"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/cybericebox/backend/internal/config"
+	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
+	mediaUseCase "github.com/cybericebox/backend/internal/useCase/media"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
@@ -17,7 +18,6 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -31,9 +31,9 @@ func correctionTarget(t *testing.T) (*testhelpers.TestDB, context.Context, userM
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	t.Cleanup(cancel)
 	user := userModel.NewIncompleteUser(uuid.Must(uuid.NewV7()), "correction@test.test", importJobT0)
-	user.Role = rbac.RoleSuperAdmin
 	_, err := userRepo.New(db.Queries).Create(ctx, user)
 	require.NoError(t, err)
+	testhelpers.GiveRole(t, db, user.ID, "super_admin")
 	e, err := exerciseModel.NewExercise("Existing correction target", "", nil, user.ID, importJobT0)
 	require.NoError(t, err)
 	e, err = exerciseRepo.New(db.Queries).Create(ctx, e)

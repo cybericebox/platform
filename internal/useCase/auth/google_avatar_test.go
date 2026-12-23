@@ -19,7 +19,6 @@ import (
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/session"
 	"github.com/cybericebox/backend/internal/useCase/auth"
@@ -151,7 +150,7 @@ func TestLinkGoogleToAccountFromOAuth_DoesNotImportAvatar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	repo.EXPECT().GetUserAccess(gomock.Any(), uid).Return(postgres.GetUserAccessRow{Role: string(rbac.RoleUser), Status: string(userModel.UserStatusActive)}, nil)
+	repo.EXPECT().GetUserAccess(gomock.Any(), uid).Return(postgres.GetUserAccessRow{Status: string(userModel.UserStatusActive)}, nil)
 	repo.EXPECT().GetUserByProvider(gomock.Any(), gomock.Any()).Return(postgres.User{}, pgx.ErrNoRows)
 	repo.EXPECT().CreateUserProvider(gomock.Any(), gomock.Any()).Return(postgres.UserProvider{}, nil)
 	repo.EXPECT().TouchSession(gomock.Any(), gomock.Any()).Return(int64(1), nil)
@@ -208,7 +207,7 @@ func TestLinkGoogleToAccountFromOAuth_LinksOnlyTheAccountEmail(t *testing.T) {
 			t.Fatal(err)
 		}
 		repo.EXPECT().GetUserAccess(gomock.Any(), uid).
-			Return(postgres.GetUserAccessRow{Role: string(rbac.RoleUser), Status: string(userModel.UserStatusActive)}, nil)
+			Return(postgres.GetUserAccessRow{Status: string(userModel.UserStatusActive)}, nil)
 		repo.EXPECT().TouchSession(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 		repo.EXPECT().UpdateUserLastSeen(gomock.Any(), gomock.Any()).
 			Return(int64(1), nil).AnyTimes()
