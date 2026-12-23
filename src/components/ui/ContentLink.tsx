@@ -1,8 +1,8 @@
 "use client";
 
-import {useContext, type AnchorHTMLAttributes, type MouseEvent} from "react";
-import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
+import {type AnchorHTMLAttributes, type MouseEvent} from "react";
 import {internalPath} from "@/utils/internalPath";
+import {useOptionalRouter} from "@/utils/useOptionalRouter";
 import {safeLinkHref} from "@/utils/safeUrl";
 
 /**
@@ -13,8 +13,8 @@ import {safeLinkHref} from "@/utils/safeUrl";
  */
 export function ContentLink({href: address, onClick, onPointerEnter, onFocus, children, ...props}: AnchorHTMLAttributes<HTMLAnchorElement> & {href: string}) {
     const href = safeLinkHref(address, {schemes: ["https:", "http:", "mailto:"], anchors: true}) ?? undefined;
-    // content is also rendered outside the router (an isolated preview): there the anchor stays a plain one
-    const router = useContext(AppRouterContext);
+    // without a router the anchor stays a plain one
+    const router = useOptionalRouter();
     const prefetch = () => {
         const path = router && href && internalPath(href);
         if (path) router!.prefetch(path);

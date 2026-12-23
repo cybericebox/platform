@@ -1,8 +1,9 @@
 "use client";
 
+import {useOptionalRouter} from "@/utils/useOptionalRouter";
 import {BlockContent} from "./BlockContent";
 import type {BlockLayoutProps} from "./blockLayout";
-import {useContext, useEffect, useState} from "react";
+import {useEffect, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {getCurrentUser, getInvitationInfo, getJoinStatus} from "@/api/clientAuth";
 import {useStaffAccess} from "@/components/event/useStaffAccess";
@@ -10,7 +11,6 @@ import {useParticipation} from "@/components/event/participation/participationRu
 import {useParticipantPreview} from "@/components/event/ParticipantPreview";
 import {t} from "@/i18n/t";
 import {joinIntentHref} from "@/utils/joinIntent";
-import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
 import {ContentLink} from "@/components/ui/ContentLink";
 
 type Action = {label: string; kind?: "link" | "join_event"; href?: string};
@@ -100,7 +100,7 @@ export function ActionBlock({layoutProps, id, title, text, variant, alignment, s
     eventID: string;
 }) {
     const participantPreview = useParticipantPreview(eventID);
-    const router = useContext(AppRouterContext);
+    const router = useOptionalRouter();
     const hasJoin = actions.some(action => action.kind === "join_event");
     const viewer = preview ? previewViewer ?? "guest" : undefined;
     const [now, setNow] = useState(() => Date.now());
