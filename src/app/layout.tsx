@@ -10,6 +10,7 @@ import { CHUNK_RECOVERY_BOOT_SCRIPT } from "@/lib/chunkRecovery"
 import { THEME_BOOT_SCRIPT } from "@/lib/theme"
 import { ToastProvider } from "@/components/ui/toast"
 import { t } from "@/i18n/t"
+import { IdentityConfirmDialog } from "@/components/auth/IdentityConfirmDialog"
 import { FixtureGate } from "@/components/dev/FixtureGate"
 import { Analytics } from "@/components/consent/Analytics"
 import { labDomainsAttrs } from "@/lib/labDomains"
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </RoleProvider>
           </FixtureGate>
         </div>
+        <IdentityConfirmDialog />
         <ServiceStatusGate />
         <OverflowTipLayer />
         {/* the consent panel is always mounted (“Cookie settings”); GA loads only when configured */}
