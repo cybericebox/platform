@@ -5,7 +5,7 @@ import { Sidebar } from "./Sidebar"
 import { TopBar } from "./TopBar"
 import { useRole } from "@/lib/useRole"
 import { t } from "@/i18n/t"
-import { PageLoader } from "@/components/ui/spinner"
+import { ShellFrame } from "./ShellFrame"
 import { ErrorPage } from "@/components/ErrorPage"
 import { SiteBannerBar } from "./SiteBanner"
 import { NoAccessScreen } from "./NoAccessScreen"
@@ -52,8 +52,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   // Top bar trail: the page's own crumbs, else just the section as plain text (a top-level page never links to itself).
   const crumbs: readonly Crumb[] = pageMeta?.crumbs ?? [{ label: sectionTitle ?? t("admin.shell.title") }]
 
+  // Until the session is known: the frame stands, only the content area waits.
   if (isLoading) {
-    return <PageLoader label={t("admin.loading")} />
+    return <ShellFrame />
   }
 
   // The session check failed (5xx / network error): never the endless loader, the 500 page with a retry.
