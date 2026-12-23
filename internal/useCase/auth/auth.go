@@ -107,6 +107,7 @@ type IAvatarStorage interface {
 }
 
 type AuthUseCase struct {
+	accounts AccountRule
 	sessions *sessionRepo.Repository
 	// entryCodes and entryKeys are the sign-in by the entry code of an event.
 	entryCodes *eventSignInRepo.Repository
@@ -225,6 +226,8 @@ type Dependencies struct {
 	AttemptLog func(func())
 	// SetupTokens is shared with the event invitations; nil builds one from Repo and Token.
 	SetupTokens *SetupTokenStore
+	// Accounts is the rule of what may be done to the account of somebody else; nil refuses all of it.
+	Accounts AccountRule
 }
 
 // isOAuthConfigured returns true only when deps.OAuth is a non-nil interface
@@ -248,6 +251,7 @@ func NewAuthUseCase(deps Dependencies) *AuthUseCase {
 		setupTokens = NewSetupTokenStore(deps.Repo, deps.Token)
 	}
 	uc := &AuthUseCase{
+		accounts:          deps.Accounts,
 		setupTokens:       setupTokens,
 		sessions:          sessionRepo.New(deps.Repo),
 		entryCodes:        eventSignInRepo.New(deps.Repo),

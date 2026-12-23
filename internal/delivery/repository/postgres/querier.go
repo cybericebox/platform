@@ -2276,6 +2276,9 @@ type Querier interface {
 	ListUserParticipations(ctx context.Context, userID uuid.UUID) ([]ListUserParticipationsRow, error)
 	ListUserPasskeys(ctx context.Context, userID uuid.UUID) ([]UserPasskey, error)
 	ListUserProvidersForUsers(ctx context.Context, userIds []uuid.UUID) ([]ListUserProvidersForUsersRow, error)
+	// ListUserRoleGrants whatever the state of the account: what a person was given, for the rule of who may act on their
+	// account. A blocked person keeps their grants.
+	ListUserRoleGrantRecords(ctx context.Context, userID uuid.UUID) ([]ListUserRoleGrantRecordsRow, error)
 	// Every role a person holds, their own and through groups (an archived group gives nothing), on all objects (both
 	// ids null), on single events and on single modules, with what each role holds. Expired ones are included: the checker
 	// drops them by the clock. An account that is not in use (blocked, deleted, not set up yet) holds nothing, as in

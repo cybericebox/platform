@@ -201,12 +201,21 @@ func (h held) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
 	return out, nil
 }
 
+// records reads what a person was given from the role the fake repo names for them.
+type records struct{ repo *fakeRepo }
+
+func (r records) RecordGrants(_ context.Context, userID uuid.UUID) (rights.Grants, error) {
+	return held{platform: r.repo.users[userID]}.Grants(context.Background(), userID)
+}
+
+func (records) RoleSet(context.Context, string) (rights.Set, bool, error) { return nil, false, nil }
+
 // setup builds the use case for a caller who holds the platform role (and, optionally, roles at an event).
 func setup(role string, atEvent map[uuid.UUID]string) (*harness, context.Context) {
 	repo, uow := newRepo(), &fakeUoW{}
 	h := &harness{repo: repo, uow: uow, caller: id()}
 	checker := rights.NewChecker(held{platform: role, events: atEvent}, rights.FactorsOff, func() time.Time { return clock })
-	h.uc = accessGroup.New(repo, fakeWorker{repo, uow}, checker, func() time.Time { return clock })
+	h.uc = accessGroup.New(repo, fakeWorker{repo, uow}, checker, records{repo}, func() time.Time { return clock })
 	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: h.caller, Role: rbac.RoleSuperAdmin, AccessVersion: 1})
 	return h, ctx
 }
@@ -344,16 +353,15 @@ func TestACallWithoutASessionIsRefused(t *testing.T) {
 
 func TestAddMemberOnlyAnAccountTheCallerManages(t *testing.T) {
 	target := id()
-	// A super admin manages everyone; a plain role (here the one a catalog manager has) manages nobody above user.
+	// Full access manages everyone; an administrator manages nobody who holds more than they do.
 	h, ctx := setup(rights.RoleFullAccess, nil)
 	g := h.repo.addGroup(false)
 	h.repo.users[target] = "admin"
 	require.NoError(t, h.uc.AddMember(ctx, g, target))
 
-	h, _ = setup(rights.RoleFullAccess, nil)
-	ctx = rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: h.caller, Role: rbac.RoleAdmin})
+	h, ctx = setup(rights.RoleAdministrator, nil)
 	g = h.repo.addGroup(false)
-	h.repo.users[target] = "admin"
+	h.repo.users[target] = rights.RoleFullAccess
 	isErr(t, h.uc.AddMember(ctx, g, target), accessGroupModel.ErrNotHeld)
 	assert.Empty(t, h.repo.members[g])
 	h.repo.users[target] = "user"
@@ -379,18 +387,22 @@ func TestAddMemberLocksThePersonAtEveryEventBeforeReadingTheParticipation(t *tes
 	assert.Equal(t, []string{"lock", "lock", "read", "read"}, h.repo.calls)
 }
 
-func TestRemoveMemberManagesOnlyLowerAccounts(t *testing.T) {
-	h, _ := setup(rights.RoleFullAccess, nil)
+func TestRemoveMemberNeedsEverythingThePersonHolds(t *testing.T) {
+	h, ctx := setup(rights.RoleAdministrator, nil)
 	g := h.repo.addGroup(false)
 	boss, plain := id(), id()
-	h.repo.users[boss], h.repo.users[plain] = "super_admin", "user"
+	h.repo.users[boss], h.repo.users[plain] = rights.RoleFullAccess, "user"
 	h.repo.members[g] = []uuid.UUID{boss, plain}
 
-	admin := ctxAs(rbac.RoleAdmin)
-	isErr(t, h.uc.RemoveMember(admin, g, boss), accessGroupModel.ErrNotHeld)
+	isErr(t, h.uc.RemoveMember(ctx, g, boss), accessGroupModel.ErrNotHeld)
 	assert.Contains(t, h.repo.members[g], boss)
-	require.NoError(t, h.uc.RemoveMember(admin, g, plain))
-	require.NoError(t, h.uc.RemoveMember(ctxAs(rbac.RoleSuperAdmin), g, boss))
+	require.NoError(t, h.uc.RemoveMember(ctx, g, plain))
+
+	top, topCtx := setup(rights.RoleFullAccess, nil)
+	g2 := top.repo.addGroup(false)
+	top.repo.users[boss] = rights.RoleFullAccess
+	top.repo.members[g2] = []uuid.UUID{boss}
+	require.NoError(t, top.uc.RemoveMember(topCtx, g2, boss))
 }
 
 func TestUpdateAndArchiveNeedEverythingTheGroupHolds(t *testing.T) {

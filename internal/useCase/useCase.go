@@ -541,6 +541,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 
 	authUC := authUseCase.NewAuthUseCase(
 		authUseCase.Dependencies{
+			Accounts: rights.NewAccounts(jobRights, rightsRepo.New(deps.Repo)),
 			Repo:     deps.Repo,
 			Token:    deps.Token,
 			Password: deps.Password,
@@ -711,7 +712,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 		assistantUC,
 		labActivityUC,
 		clientAddressUseCase.New(deps.Repo),
-		accessGroupUseCase.New(deps.Repo, postgres.NewUnitOfWorker[accessGroupUseCase.Repository](deps.Repo.UoWFactory()), jobRights, nil),
+		accessGroupUseCase.New(deps.Repo, postgres.NewUnitOfWorker[accessGroupUseCase.Repository](deps.Repo.UoWFactory()), jobRights, rightsRepo.New(deps.Repo), nil),
 		fairplayUseCase.NewScanner(deps.Repo, nil),
 		fairplayUseCase.NewFindings(deps.Repo),
 		eventStaffUC,

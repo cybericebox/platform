@@ -15,6 +15,7 @@ import (
 
 type Queries interface {
 	ListUserRoleGrants(ctx context.Context, userID uuid.UUID) ([]postgres.ListUserRoleGrantsRow, error)
+	ListUserRoleGrantRecords(ctx context.Context, userID uuid.UUID) ([]postgres.ListUserRoleGrantRecordsRow, error)
 	ListReadyRoleRights(ctx context.Context) ([]postgres.ListReadyRoleRightsRow, error)
 	RightsModuleOwner(ctx context.Context, moduleID uuid.UUID) (uuid.NullUUID, error)
 	ListFileExerciseIDs(ctx context.Context, arg postgres.ListFileExerciseIDsParams) ([]uuid.UUID, error)
@@ -25,7 +26,10 @@ type Repository struct{ q Queries }
 
 func New(q Queries) *Repository { return &Repository{q: q} }
 
-var _ rights.Store = (*Repository)(nil)
+var (
+	_ rights.Store   = (*Repository)(nil)
+	_ rights.Records = (*Repository)(nil)
+)
 
 func asRights(names []string) []rights.Right {
 	out := make([]rights.Right, len(names))
@@ -41,6 +45,41 @@ func (r *Repository) Grants(ctx context.Context, userID uuid.UUID) (rights.Grant
 	if err != nil {
 		return rights.Grants{}, err
 	}
+	return grantsOf(rows), nil
+}
+
+// RecordGrants implements rights.Records.
+func (r *Repository) RecordGrants(ctx context.Context, userID uuid.UUID) (rights.Grants, error) {
+	records, err := r.q.ListUserRoleGrantRecords(ctx, userID)
+	if err != nil {
+		return rights.Grants{}, err
+	}
+	rows := make([]postgres.ListUserRoleGrantsRow, len(records))
+	for i, record := range records {
+		rows[i] = postgres.ListUserRoleGrantsRow(record)
+	}
+	return grantsOf(rows), nil
+}
+
+// RoleSet implements rights.Records: the rights of a role that is not composed for one event.
+func (r *Repository) RoleSet(ctx context.Context, key string) (rights.Set, bool, error) {
+	roles, err := r.Roles(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, role := range roles {
+		if role.Key == key {
+			names := make([]string, len(role.Rights))
+			for i, right := range role.Rights {
+				names[i] = string(right)
+			}
+			return rights.RoleSet(role.Builtin, names), true, nil
+		}
+	}
+	return nil, false, nil
+}
+
+func grantsOf(rows []postgres.ListUserRoleGrantsRow) rights.Grants {
 	var out rights.Grants
 	for _, row := range rows {
 		g := rights.Grant{Role: row.RoleKey, Full: row.Builtin, Rights: asRights(row.Rights)}
@@ -63,7 +102,7 @@ func (r *Repository) Grants(ctx context.Context, userID uuid.UUID) (rights.Grant
 		}
 		out.Events[row.EventID.UUID] = append(out.Events[row.EventID.UUID], g)
 	}
-	return out, nil
+	return out
 }
 
 // Roles returns the roles that are not composed for one event, as the database has them now.

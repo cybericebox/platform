@@ -64,7 +64,7 @@ func bareUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *token
 	repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	tk := token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"})
 	noSecondFactor(repo)
-	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
+	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t), Accounts: testAccounts(),
 		Repo: repo, Token: tk, Password: password.New(password.Config{HashCost: 4}), Notifier: &fakeNotifier{},
 		Config: config.AuthConfig{SessionIdleTTL: time.Hour, TemporalCodeTTL: time.Hour, Hosts: testHosts("example.test"), TermsURL: "https://example.org/terms", PrivacyURL: "https://example.org/privacy"},
 	})

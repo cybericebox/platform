@@ -29,7 +29,7 @@ func newAdminUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier) {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
-	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
+	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t), Accounts: testAccounts(),
 		Repo:     repo,
 		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
 		Password: password.New(password.Config{HashCost: 4}),
@@ -40,8 +40,10 @@ func newAdminUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier) {
 }
 
 func adminCtx(role rbac.Role) context.Context {
+	actor := uuid.Must(uuid.NewV7())
+	holdsRole(actor, role)
 	return rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{
-		UserID:    uuid.Must(uuid.NewV7()),
+		UserID:    actor,
 		SessionID: uuid.Must(uuid.NewV7()),
 		Role:      role,
 	})
@@ -201,11 +203,13 @@ func TestAdminUpdateUserRole_MissingSessionReturnsUnauthenticated(t *testing.T) 
 }
 
 func TestAdminUpdateUserRole_CannotAssignAbove(t *testing.T) {
-	uc, _ := newAdminUC(t)
+	uc, repo := newAdminUC(t)
 	// admin cannot assign super_admin
 	ctx := adminCtx(rbac.RoleAdmin)
 
-	err := uc.UpdateUserRole(ctx, uuid.Must(uuid.NewV7()), rbac.RoleSuperAdmin)
+	uid := uuid.Must(uuid.NewV7())
+	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleUser), Status: "active"}, nil)
+	err := uc.UpdateUserRole(ctx, uid, rbac.RoleSuperAdmin)
 	if !errors.Is(err, authModel.ErrCannotAssignRole.Err()) {
 		t.Fatalf("want ErrCannotAssignRole, got %v", err)
 	}
@@ -217,6 +221,7 @@ func TestAdminUpdateUserRole_Success(t *testing.T) {
 	actor, _ := rbac.CurrentUserSessionFromContext(ctx)
 	uid := uuid.Must(uuid.NewV7())
 
+	holdsRole(uid, rbac.RoleUser)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleUser), Status: "active"}, nil)
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, arg postgres.UpdateUserParams) (int64, error) {
@@ -240,6 +245,7 @@ func TestAdminUpdateUserRole_DemoteSuperAdmin_LastOne(t *testing.T) {
 	uid := uuid.Must(uuid.NewV7())
 
 	// target user IS a super_admin and demoting to admin
+	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin)}, nil)
 	// only 1 super_admin exists
 	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Status: "active"}).Return(int64(1), nil)
@@ -254,6 +260,7 @@ func TestAdminUpdateUserRole_OrdinaryAdminCannotDemoteSuperAdmin(t *testing.T) {
 	uc, repo := newAdminUC(t)
 	ctx := adminCtx(rbac.RoleAdmin)
 	uid := uuid.Must(uuid.NewV7())
+	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "active"}, nil)
 
 	err := uc.UpdateUserRole(ctx, uid, rbac.RoleUser)
@@ -268,6 +275,7 @@ func TestAdminUpdateUserRole_UserNotFound(t *testing.T) {
 	uid := uuid.Must(uuid.NewV7())
 
 	// target user is a regular user (no lockout check triggered)
+	holdsRole(uid, rbac.RoleUser)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleUser)}, nil)
 	// UpdateUser returns 0 rows affected and the re-read misses too —
 	// the user vanished (404), not a concurrent modification (409).
@@ -287,6 +295,7 @@ func TestAdminDeleteUser_LastSuperAdminBlocked(t *testing.T) {
 	ctx := adminCtx(rbac.RoleSuperAdmin)
 	uid := uuid.Must(uuid.NewV7())
 
+	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin)}, nil)
 	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Status: "active"}).Return(int64(1), nil)
 
@@ -300,6 +309,7 @@ func TestAdminDeleteUser_OrdinaryAdminCannotDeleteSuperAdmin(t *testing.T) {
 	uc, repo := newAdminUC(t)
 	ctx := adminCtx(rbac.RoleAdmin)
 	uid := uuid.Must(uuid.NewV7())
+	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "active"}, nil)
 
 	err := uc.DeleteUser(ctx, uid)
@@ -308,12 +318,14 @@ func TestAdminDeleteUser_OrdinaryAdminCannotDeleteSuperAdmin(t *testing.T) {
 	}
 }
 
-// An admin deletes no account of its own level or above: not another admin, not an admin_viewer.
-func TestAdminDeleteUser_AdminCannotDeletePeers(t *testing.T) {
-	for _, target := range []rbac.Role{rbac.RoleAdmin, rbac.RoleAdminViewer} {
+// An admin deletes no account that holds something they do not: not the full access, not the observer (who reads the
+// settings and the error journal).
+func TestAdminDeleteUser_AdminCannotDeleteWhoHoldsMore(t *testing.T) {
+	for _, target := range []rbac.Role{rbac.RoleSuperAdmin, rbac.RoleAdminViewer} {
 		t.Run(string(target), func(t *testing.T) {
 			uc, repo := newAdminUC(t)
 			uid := uuid.Must(uuid.NewV7())
+			holdsRole(uid, target)
 			repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(target), Status: "active"}, nil)
 			if err := uc.DeleteUser(adminCtx(rbac.RoleAdmin), uid); !errors.Is(err, authModel.ErrInsufficientPermission.Err()) {
 				t.Fatalf("want ErrInsufficientPermission, got %v", err)
@@ -382,6 +394,7 @@ func TestAdminUpdateUserStatus_OrdinaryAdminCannotBlockSuperAdmin(t *testing.T) 
 	uc, repo := newAdminUC(t)
 	ctx := adminCtx(rbac.RoleAdmin)
 	uid := uuid.Must(uuid.NewV7())
+	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "active"}, nil)
 
 	err := uc.UpdateUserStatus(ctx, uid, userModel.UserStatusBlocked)
@@ -490,6 +503,7 @@ func TestAdminUpdateUserStatus_BlockLastActiveSuperAdminRefused(t *testing.T) {
 	uc, repo := newAdminUC(t)
 	ctx := adminCtx(rbac.RoleSuperAdmin)
 	uid := uuid.Must(uuid.NewV7())
+	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "active"}, nil)
 	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Status: "active"}).Return(int64(1), nil)
 	// no UpdateUser, no session revocation
@@ -505,6 +519,7 @@ func TestAdminDemoteBlockedSuperAdminIsAllowed(t *testing.T) {
 	uc, repo := newAdminUC(t)
 	ctx := adminCtx(rbac.RoleSuperAdmin)
 	uid := uuid.Must(uuid.NewV7())
+	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "blocked"}, nil)
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	if err := uc.UpdateUserRole(ctx, uid, rbac.RoleAdmin); err != nil {
@@ -517,6 +532,8 @@ func TestAdminDemoteBlockedSuperAdminIsAllowed(t *testing.T) {
 func TestAdminConcurrentDemotionsLeaveOneSuperAdmin(t *testing.T) {
 	uc, repo := newAdminUC(t)
 	a, b := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	holdsRole(a, rbac.RoleSuperAdmin)
+	holdsRole(b, rbac.RoleSuperAdmin)
 	active := int64(2)
 	var mu sync.Mutex
 	repo.EXPECT().GetUserByID(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, id uuid.UUID) (postgres.User, error) {
@@ -558,14 +575,13 @@ func TestAdminConcurrentDemotionsLeaveOneSuperAdmin(t *testing.T) {
 	}
 }
 
-// An admin lowers another admin but never raises anyone to admin.
-// Only a higher role manages a role (admin and admin_viewer are one level): per caller and target role, the role
+// There are no ranks: an account is managed by whoever holds everything it holds. Per caller and target, the role
 // change, the block and the delete are allowed or refused alike.
 func TestAdminAccountManagementByRole(t *testing.T) {
 	roles := []rbac.Role{rbac.RoleSuperAdmin, rbac.RoleAdmin, rbac.RoleAdminViewer, rbac.RoleUser}
 	manages := map[rbac.Role]map[rbac.Role]bool{
 		rbac.RoleSuperAdmin: {rbac.RoleSuperAdmin: true, rbac.RoleAdmin: true, rbac.RoleAdminViewer: true, rbac.RoleUser: true},
-		rbac.RoleAdmin:      {rbac.RoleUser: true},
+		rbac.RoleAdmin:      {rbac.RoleAdmin: true, rbac.RoleUser: true},
 	}
 	for _, caller := range []rbac.Role{rbac.RoleSuperAdmin, rbac.RoleAdmin} {
 		for _, target := range roles {
@@ -574,6 +590,7 @@ func TestAdminAccountManagementByRole(t *testing.T) {
 			t.Run(name+"/block", func(t *testing.T) {
 				uc, repo := newAdminUC(t)
 				uid := uuid.Must(uuid.NewV7())
+				holdsRole(uid, target)
 				repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(target), Status: "active"}, nil)
 				if allowed {
 					// The last-super-admin guard counts first; two active super_admins leave one.
@@ -590,6 +607,7 @@ func TestAdminAccountManagementByRole(t *testing.T) {
 			t.Run(name+"/role to user", func(t *testing.T) {
 				uc, repo := newAdminUC(t)
 				uid := uuid.Must(uuid.NewV7())
+				holdsRole(uid, target)
 				repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(target), Status: "active"}, nil)
 				if allowed {
 					repo.EXPECT().CountUsers(gomock.Any(), gomock.Any()).Return(int64(2), nil).AnyTimes()
@@ -604,16 +622,17 @@ func TestAdminAccountManagementByRole(t *testing.T) {
 	}
 }
 
-// Below super_admin only the user role is given: an admin never makes a viewer or an admin.
-func TestAdminUpdateUserRole_AdminGivesOnlyUser(t *testing.T) {
-	for _, target := range []rbac.Role{rbac.RoleAdminViewer, rbac.RoleAdmin, rbac.RoleSuperAdmin} {
+// A role is given by whoever holds every right of it: an admin makes neither a viewer nor a super admin.
+func TestAdminUpdateUserRole_AdminGivesOnlyWhatTheyHold(t *testing.T) {
+	for _, target := range []rbac.Role{rbac.RoleAdminViewer, rbac.RoleSuperAdmin} {
 		t.Run(string(target), func(t *testing.T) {
 			uc, repo := newAdminUC(t)
 			uid := uuid.Must(uuid.NewV7())
+			holdsRole(uid, rbac.RoleUser)
 			repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleUser), Status: "active"}, nil).AnyTimes()
 			err := uc.UpdateUserRole(adminCtx(rbac.RoleAdmin), uid, target)
 			if err == nil {
-				t.Fatal("an admin must not give a role at or above its own level")
+				t.Fatal("an admin must not give a role that holds more than they do")
 			}
 		})
 	}
@@ -636,6 +655,8 @@ func TestBulkUserAction_OneResultPerUserAndTheSingleActionChecks(t *testing.T) {
 		uuid.NewV7(),
 	)
 
+	holdsRole(caller, rbac.RoleAdmin)
+	holdsRole(peer, rbac.RoleSuperAdmin)
 	repo.EXPECT().
 		GetUserByID(gomock.Any(), plain).
 		Return(postgres.User{ID: plain, Role: string(rbac.RoleUser), Status: "active"}, nil)
@@ -643,7 +664,7 @@ func TestBulkUserAction_OneResultPerUserAndTheSingleActionChecks(t *testing.T) {
 	repo.EXPECT().DeleteAllUserDraftKeys(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	repo.EXPECT().
 		GetUserByID(gomock.Any(), peer).
-		Return(postgres.User{ID: peer, Role: string(rbac.RoleAdmin), Status: "active"}, nil)
+		Return(postgres.User{ID: peer, Role: string(rbac.RoleSuperAdmin), Status: "active"}, nil)
 	repo.EXPECT().GetUserByID(gomock.Any(), missing).Return(postgres.User{}, pgx.ErrNoRows)
 
 	results, err := uc.BulkUserAction(
@@ -716,5 +737,15 @@ func TestResendUserInvitation_OnlyForAnUnfinishedRegistration(t *testing.T) {
 		userModel.ErrUserNotIncomplete.Err(),
 	) {
 		t.Fatalf("want ErrUserNotIncomplete, got %v", err)
+	}
+}
+
+// Nobody changes their own role.
+func TestAdminUpdateUserRole_NotOwn(t *testing.T) {
+	uc, _ := newAdminUC(t)
+	ctx := adminCtx(rbac.RoleSuperAdmin)
+	actor, _ := rbac.CurrentUserSessionFromContext(ctx)
+	if err := uc.UpdateUserRole(ctx, actor.UserID, rbac.RoleUser); !errors.Is(err, authModel.ErrInsufficientPermission.Err()) {
+		t.Fatalf("want ErrInsufficientPermission, got %v", err)
 	}
 }

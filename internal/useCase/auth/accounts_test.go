@@ -1,0 +1,51 @@
+package auth_test
+
+import (
+	"context"
+	"sync"
+
+	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/model/rbac"
+)
+
+// testRoles is the platform role of the people of the tests, by account: what the rule of the accounts reads.
+var testRoles sync.Map
+
+func holdsRole(userID uuid.UUID, role rbac.Role) { testRoles.Store(userID, role) }
+
+type testGrants struct{}
+
+func (testGrants) Grants(_ context.Context, userID uuid.UUID) (rights.Grants, error) {
+	role, ok := testRoles.Load(userID)
+	if !ok {
+		return rights.Grants{}, nil
+	}
+	for _, ready := range rights.ReadyRoles() {
+		if ready.Key == string(role.(rbac.Role)) {
+			return rights.Grants{All: []rights.Grant{{Role: ready.Key, Full: ready.Builtin, Rights: ready.Rights}}}, nil
+		}
+	}
+	return rights.Grants{}, nil
+}
+
+func (g testGrants) RecordGrants(ctx context.Context, userID uuid.UUID) (rights.Grants, error) {
+	return g.Grants(ctx, userID)
+}
+
+func (testGrants) RoleSet(_ context.Context, key string) (rights.Set, bool, error) {
+	for _, ready := range rights.ReadyRoles() {
+		if ready.Key == key {
+			if ready.Builtin {
+				return rights.AllRights(), true, nil
+			}
+			return rights.NewSet(ready.Rights...), true, nil
+		}
+	}
+	return nil, false, nil
+}
+
+func testAccounts() *rights.Accounts {
+	return rights.NewAccounts(rights.NewChecker(testGrants{}, rights.FactorsOff, nil), testGrants{})
+}

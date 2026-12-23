@@ -239,8 +239,7 @@ func (u *AuthUseCase) GetUser(ctx context.Context, userID uuid.UUID) (*UserDetai
 }
 
 // UpdateUserRole changes the role of user userID to role. Requires
-// PermUsersRoleWrite; the caller must also be able to assign the target role
-// (CanAssignRole). When demoting the last super_admin the operation is blocked.
+// PermUsersRoleWrite; the caller must give both the new role and the old one. When demoting the last super_admin the operation is blocked.
 func (u *AuthUseCase) UpdateUserRole(ctx context.Context, userID uuid.UUID, role rbac.Role) error {
 	if !rbac.ValidRole(string(role)) {
 		return authModel.ErrInvalidRole.Err()
@@ -249,19 +248,19 @@ func (u *AuthUseCase) UpdateUserRole(ctx context.Context, userID uuid.UUID, role
 	if !ok {
 		return authModel.ErrAuthInvalidSession.Err()
 	}
-	if !rbac.CanAssignRole(caller.Role, role) {
-		return authModel.ErrCannotAssignRole.Err()
+	// Nobody changes their own rights; giving one up is its own action (DELETE /access/me/grants/{id}).
+	if caller.UserID == userID {
+		return authModel.ErrInsufficientPermission.Err()
 	}
 
 	u.superAdminMu.Lock()
 	defer u.superAdminMu.Unlock()
 	return u.mutateUser(ctx, userID, func(target *userModel.User) error {
-		if err := requireManageableTarget(caller.Role, rbac.Role(target.Role)); err != nil {
+		if err := u.requireManageable(ctx, caller.UserID, userID); err != nil {
 			return err
 		}
-		// Below super_admin only the user role is given (rbac.CanSetRole).
-		if !rbac.CanSetRole(caller.Role, target.Role, role) {
-			return authModel.ErrCannotAssignRole.Err()
+		if err := u.requireMayGive(ctx, caller.UserID, rbac.Role(target.Role), role); err != nil {
+			return err
 		}
 		// Guard: demoting the last super_admin is forbidden.
 		if target.Role == rbac.RoleSuperAdmin && role != rbac.RoleSuperAdmin {
@@ -289,7 +288,7 @@ func (u *AuthUseCase) UpdateUserStatus(ctx context.Context, userID uuid.UUID, st
 	defer u.superAdminMu.Unlock()
 	if err := u.keepingFullAccess(ctx, func(ctx context.Context, users *userRepo.Repository, _ IRepository) error {
 		_, err := mutateUserIn(ctx, users, userID, userModel.ErrUserNotFound.Err(), func(target *userModel.User) error {
-			if err := requireManageableTarget(caller.Role, rbac.Role(target.Role)); err != nil {
+			if err := u.requireManageable(ctx, caller.UserID, userID); err != nil {
 				return err
 			}
 			if status == userModel.UserStatusBlocked {
@@ -332,20 +331,11 @@ func (u *AuthUseCase) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	}
 	// Authorize against the loaded target before the cascade mutates it.
 	return u.deleteUserCascade(ctx, userID, func(target *userModel.User) error {
-		if err := requireManageableTarget(caller.Role, rbac.Role(target.Role)); err != nil {
+		if err := u.requireManageable(ctx, caller.UserID, userID); err != nil {
 			return err
 		}
 		return u.requireNoHeadedEvents(ctx, userID, eventStaffModel.ErrUserHeadOfActiveEvents)
 	})
-}
-
-// requireManageableTarget: only a higher role manages an account (rbac.CanManageAccount); an admin never blocks,
-// demotes or deletes another admin, admin_viewer or super_admin.
-func requireManageableTarget(caller, target rbac.Role) error {
-	if !rbac.CanManageAccount(caller, target) {
-		return authModel.ErrInsufficientPermission.Err()
-	}
-	return nil
 }
 
 // guardLastSuperAdmin returns ErrLastSuperAdmin when taking target out of
@@ -393,7 +383,7 @@ func (u *AuthUseCase) ListUserParticipations(
 }
 
 // EndUserSessions signs the user out everywhere. An administrator never ends their own sessions this way and only
-// a higher role manages an account. Requires PermUsersStatusWrite.
+// somebody who holds everything the person holds manages an account. Requires PermUsersStatusWrite.
 func (u *AuthUseCase) EndUserSessions(ctx context.Context, userID uuid.UUID) error {
 	caller, ok := rbac.CurrentUserSessionFromContext(ctx)
 	if !ok {
@@ -402,17 +392,16 @@ func (u *AuthUseCase) EndUserSessions(ctx context.Context, userID uuid.UUID) err
 	if caller.UserID == userID {
 		return authModel.ErrInsufficientPermission.Err()
 	}
-	target, err := u.users.GetByID(ctx, userID)
-	if err != nil {
+	if _, err := u.users.GetByID(ctx, userID); err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return userModel.ErrUserNotFound.Err()
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get user").Err()
 	}
-	if err = requireManageableTarget(caller.Role, target.Role); err != nil {
+	if err := u.requireManageable(ctx, caller.UserID, userID); err != nil {
 		return err
 	}
-	if _, err = u.revokeAll(ctx, userID); err != nil {
+	if _, err := u.revokeAll(ctx, userID); err != nil {
 		return model.ErrPlatform.WithError(err).
 			WithMessage("Failed to end the sessions of the user").
 			Err()
@@ -452,8 +441,8 @@ type BulkUserResult struct {
 	Err    error
 }
 
-// BulkUserAction applies one action to every listed user with the checks of the single action (not oneself, only a
-// higher role, the last super admin stays). A failure of one user never stops the others; the result keeps the
+// BulkUserAction applies one action to every listed user with the checks of the single action (not oneself, only an
+// account whose rights the caller holds, the last super admin stays). A failure of one user never stops the others; the result keeps the
 // request order.
 func (u *AuthUseCase) BulkUserAction(
 	ctx context.Context,

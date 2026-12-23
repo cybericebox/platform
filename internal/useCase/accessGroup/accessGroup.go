@@ -32,6 +32,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	accessUseCase "github.com/cybericebox/backend/internal/useCase/access"
 )
 
@@ -71,18 +72,19 @@ type UnitOfWorker = postgres.IUnitOfWorker[Repository]
 
 // Groups serves the access groups.
 type Groups struct {
-	repo   Repository
-	uow    UnitOfWorker
-	rights *rights.Checker
-	now    func() time.Time
+	repo     Repository
+	uow      UnitOfWorker
+	rights   *rights.Checker
+	accounts *rights.Accounts
+	now      func() time.Time
 }
 
 // New builds the use case; now is the clock (nil: time.Now).
-func New(repo Repository, uow UnitOfWorker, checker *rights.Checker, now func() time.Time) *Groups {
+func New(repo Repository, uow UnitOfWorker, checker *rights.Checker, records rights.Records, now func() time.Time) *Groups {
 	if now == nil {
 		now = time.Now
 	}
-	return &Groups{repo: repo, uow: uow, rights: checker, now: now}
+	return &Groups{repo: repo, uow: uow, rights: checker, accounts: rights.NewAccounts(checker, records), now: now}
 }
 
 // Group is a group with the number of its members.
@@ -363,17 +365,16 @@ func (u *Groups) AddMember(ctx context.Context, groupID, userID uuid.UUID) error
 	if err := u.lockGroup(txCtx, repo, s, groupID, true); err != nil {
 		return err
 	}
-	targetRole, err := repo.AccessUserRole(txCtx, userID)
+	_, err = repo.AccessUserRole(txCtx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return accessGroupModel.ErrMemberNotFound.Err()
 	}
 	if err != nil {
 		return platformErr(err, "Failed to check the person")
 	}
-	// "Manage only lower" (spec §6.4): the caller changes the access only of an account they manage, so a group never
-	// lifts an account the caller could not touch.
-	if claims, ok := rbac.CurrentUserSessionFromContext(ctx); !ok || !rbac.CanManageAccount(claims.Role, rbac.Role(targetRole)) {
-		return accessGroupModel.ErrNotHeld.Err()
+	// The caller changes the access only of an account whose rights they hold.
+	if err := u.requireManageable(ctx, s.UserID, userID); err != nil {
+		return err
 	}
 	held, err := repo.ListLiveAccessGroupGrants(txCtx, groupID)
 	if err != nil {
@@ -439,16 +440,9 @@ func (u *Groups) RemoveMember(ctx context.Context, groupID, userID uuid.UUID) er
 	if err := u.lockGroup(txCtx, repo, s, groupID, false); err != nil {
 		return err
 	}
-	// "Manage only lower" (spec §6.4): a lower admin cannot strip the access of an account they do not manage. A
-	// person who is already gone has nothing to protect.
-	memberRole, err := repo.AccessUserStoredRole(txCtx, userID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return platformErr(err, "Failed to check the person")
-	}
-	if err == nil {
-		if claims, ok := rbac.CurrentUserSessionFromContext(ctx); !ok || !rbac.CanManageAccount(claims.Role, rbac.Role(memberRole)) {
-			return accessGroupModel.ErrNotHeld.Err()
-		}
+	// A caller who does not hold what the person holds cannot take access from them either.
+	if err := u.requireManageable(ctx, s.UserID, userID); err != nil {
+		return err
 	}
 	var removed int64
 	if err := accessUseCase.KeepFullAccess(txCtx, repo, func() (changeErr error) {
@@ -484,6 +478,21 @@ func (u *Groups) ListGroupGrants(ctx context.Context, groupID uuid.UUID) ([]Gran
 		out[i] = Grant{r.ID, r.ScopeType, idPtr(r.EventID), r.RoleKey, idPtr(r.GrantedBy), r.GrantedAt, timePtr(r.ExpiresAt), r.Reason}
 	}
 	return out, nil
+}
+
+// requireManageable refuses a caller who does not hold everything the person holds.
+func (u *Groups) requireManageable(ctx context.Context, actor, userID uuid.UUID) error {
+	ok, err := u.accounts.MayManage(ctx, actor, userID)
+	if errors.Is(err, secondFactorModel.ErrSecondFactorNeeded.Err()) {
+		return err
+	}
+	if err != nil {
+		return platformErr(err, "Failed to check the access")
+	}
+	if !ok {
+		return accessGroupModel.ErrNotHeld.Err()
+	}
+	return nil
 }
 
 // lockEventUser serialises the grant of staff access to a person at an event with their approval as a participant.

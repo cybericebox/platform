@@ -48,7 +48,7 @@ func (u *AuthUseCase) InviteUser(ctx context.Context, emailAddr string, role rba
 }
 
 func (u *AuthUseCase) inviteWithRepository(ctx context.Context, repo IRepository, emailAddr string, role rbac.Role, firstName, lastName string) error {
-	bound := &AuthUseCase{users: userRepo.New(repo), codes: temporalCodeRepo.New(repo), factors: secondFactorRepo.New(repo), token: u.token, notifier: u.notifier, cfg: u.cfg, limits: u.limits, setupTokens: NewSetupTokenStore(repo, u.token)}
+	bound := &AuthUseCase{accounts: u.accounts, users: userRepo.New(repo), codes: temporalCodeRepo.New(repo), factors: secondFactorRepo.New(repo), token: u.token, notifier: u.notifier, cfg: u.cfg, limits: u.limits, setupTokens: NewSetupTokenStore(repo, u.token)}
 	return bound.inviteUser(ctx, emailAddr, role, firstName, lastName)
 }
 
@@ -88,8 +88,19 @@ func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rba
 			// A re-invitation rewrites the role of the existing account: the caller must manage that account too, so
 			// an admin cannot turn an invited admin or viewer into a user this way.
 			caller, ok := rbac.CurrentUserSessionFromContext(ctx)
-			if !ok || !rbac.CanSetRole(caller.Role, user.Role, role) {
+			if !ok {
 				return authModel.ErrCannotAssignRole.Err()
+			}
+			if err := u.requireManageable(ctx, caller.UserID, user.ID); err != nil {
+				if errors.Is(err, authModel.ErrInsufficientPermission.Err()) {
+					return authModel.ErrCannotAssignRole.Err()
+				}
+				return err
+			}
+			if user.Role != role {
+				if err := u.requireMayGive(ctx, caller.UserID, user.Role, role); err != nil {
+					return err
+				}
 			}
 			return user.ChangeRole(role, time.Now())
 		}); err != nil {
@@ -147,11 +158,8 @@ func (u *AuthUseCase) assertCanInvite(ctx context.Context, role rbac.Role) error
 	if !ok {
 		return authModel.ErrAuthInvalidSession.Err()
 	}
-	// An invitation creates the account at that role: a raise like any other.
-	if !rbac.CanSetRole(caller.Role, "", role) {
-		return authModel.ErrCannotAssignRole.Err()
-	}
-	return nil
+	// An invitation creates the account at that role: giving it like any other.
+	return u.requireMayGive(ctx, caller.UserID, role)
 }
 
 // Platform invitation outcome codes: the client shows its own text for each.
@@ -212,7 +220,7 @@ func (u *AuthUseCase) InviteEntries(ctx context.Context, entries []InviteEntry) 
 			result.Code = InviteCodeEmailInvalid
 		case !rbac.ValidRole(string(role)):
 			result.Code = InviteCodeRoleInvalid
-		case !rbac.CanSetRole(caller.Role, "", role):
+		case u.requireMayGive(ctx, caller.UserID, role) != nil:
 			result.Code = InviteCodeRoleForbidden
 		default:
 			if err := u.InviteUser(ctx, emailAddr, role, strings.TrimSpace(entry.FirstName), strings.TrimSpace(entry.LastName)); err != nil {

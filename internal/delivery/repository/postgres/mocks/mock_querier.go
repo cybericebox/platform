@@ -15606,6 +15606,21 @@ func (mr *MockQuerierMockRecorder) ListUserProvidersForUsers(ctx, userIds any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserProvidersForUsers", reflect.TypeOf((*MockQuerier)(nil).ListUserProvidersForUsers), ctx, userIds)
 }
 
+// ListUserRoleGrantRecords mocks base method.
+func (m *MockQuerier) ListUserRoleGrantRecords(ctx context.Context, userID uuid.UUID) ([]postgres.ListUserRoleGrantRecordsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUserRoleGrantRecords", ctx, userID)
+	ret0, _ := ret[0].([]postgres.ListUserRoleGrantRecordsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUserRoleGrantRecords indicates an expected call of ListUserRoleGrantRecords.
+func (mr *MockQuerierMockRecorder) ListUserRoleGrantRecords(ctx, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserRoleGrantRecords", reflect.TypeOf((*MockQuerier)(nil).ListUserRoleGrantRecords), ctx, userID)
+}
+
 // ListUserRoleGrants mocks base method.
 func (m *MockQuerier) ListUserRoleGrants(ctx context.Context, userID uuid.UUID) ([]postgres.ListUserRoleGrantsRow, error) {
 	m.ctrl.T.Helper()

@@ -33,7 +33,7 @@ func newInviteUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *
 		notifier.marked = append(notifier.marked, p.ID)
 		return 1, nil
 	}).AnyTimes()
-	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
+	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t), Accounts: testAccounts(),
 		Repo:     repo,
 		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
 		Password: password.New(password.Config{HashCost: 4}),
@@ -44,7 +44,9 @@ func newInviteUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *
 }
 
 func inviteCtx(role rbac.Role) context.Context {
-	return rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{Role: role})
+	actor := uuid.Must(uuid.NewV7())
+	holdsRole(actor, role)
+	return rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: actor, Role: role})
 }
 
 func TestInviteUser_CannotAssignAbove(t *testing.T) {
@@ -105,8 +107,8 @@ func TestInviteUser_IncompleteAccount_Reinvites(t *testing.T) {
 	}
 }
 
-// Only a higher role manages a role: an admin invites only users; admin_viewer, admin and super_admin come from a
-// super_admin.
+// A role is given by whoever holds every right of it: an admin invites users and admins; a viewer and a super admin
+// come from full access.
 func TestInviteUser_RoleByCaller(t *testing.T) {
 	cases := []struct {
 		caller, role rbac.Role
@@ -117,7 +119,7 @@ func TestInviteUser_RoleByCaller(t *testing.T) {
 		{rbac.RoleSuperAdmin, rbac.RoleAdminViewer, true},
 		{rbac.RoleSuperAdmin, rbac.RoleUser, true},
 		{rbac.RoleAdmin, rbac.RoleSuperAdmin, false},
-		{rbac.RoleAdmin, rbac.RoleAdmin, false},
+		{rbac.RoleAdmin, rbac.RoleAdmin, true},
 		{rbac.RoleAdmin, rbac.RoleAdminViewer, false},
 		{rbac.RoleAdmin, rbac.RoleUser, true},
 	}
@@ -140,6 +142,7 @@ func TestInviteUser_RoleByCaller(t *testing.T) {
 func TestInviteUser_AdminCannotReinviteHigherAccount(t *testing.T) {
 	uc, repo, notifier := newInviteUC(t)
 	uid := uuid.Must(uuid.NewV7())
+	holdsRole(uid, rbac.RoleAdminViewer)
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "inc@b.test").Return(postgres.User{ID: uid, Role: string(rbac.RoleAdminViewer), Status: string(userModel.UserStatusIncomplete)}, nil)
 	repo.EXPECT().DeleteUserProviders(gomock.Any(), uid).Return(int64(0), nil).AnyTimes()
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleAdminViewer), Status: string(userModel.UserStatusIncomplete)}, nil)
@@ -314,9 +317,9 @@ func TestInviteUser_InvalidEmailRefused(t *testing.T) {
 }
 
 // Admin rights are not handed out by admins: an admin cannot invite one (a super_admin can).
-func TestInviteUser_AdminCannotInviteAnAdmin(t *testing.T) {
+func TestInviteUser_AdminCannotInviteWhoWouldHoldMore(t *testing.T) {
 	uc, _, _ := newInviteUC(t)
-	if err := uc.InviteUser(inviteCtx(rbac.RoleAdmin), "x@b.test", rbac.RoleAdmin, "A", "B"); !errors.Is(err, authModel.ErrCannotAssignRole.Err()) {
+	if err := uc.InviteUser(inviteCtx(rbac.RoleAdmin), "x@b.test", rbac.RoleAdminViewer, "A", "B"); !errors.Is(err, authModel.ErrCannotAssignRole.Err()) {
 		t.Fatalf("want ErrCannotAssignRole, got %v", err)
 	}
 }
