@@ -1,7 +1,7 @@
 package rbac
 
-// Role is a coarse, static authorization role; each maps to a held permission
-// set (see permission.go). Stored on the user as a string.
+// Role is the platform role stored on the account. It gives rights through the grant mirrored from it and decides
+// nothing by itself.
 type Role string
 
 const (
@@ -20,31 +20,6 @@ func ValidRole(s string) bool {
 	default:
 		return false
 	}
-}
-
-// IsAdminTier reports whether the role is permitted to access the admin
-// subdomain. super_admin, admin, and admin_viewer all pass the coarse gate;
-// user, public, and unknown roles do not.
-func (r Role) IsAdminTier() bool {
-	switch r {
-	case RoleSuperAdmin, RoleAdmin, RoleAdminViewer:
-		return true
-	default:
-		return false
-	}
-}
-
-func (r Role) Permissions() []Permission {
-	return rolePermissions[r]
-}
-
-func (r Role) HasPermission(required Permission) bool {
-	for _, held := range r.Permissions() {
-		if covers(held, required) {
-			return true
-		}
-	}
-	return false
 }
 
 func RolesFromStrings(rolesStrings []string) []Role {

@@ -28,28 +28,3 @@ func TestCurrentUserSessionContext_Absent(t *testing.T) {
 		t.Fatal("empty context must report no session")
 	}
 }
-
-func TestHasPermissionInContext_Absent(t *testing.T) {
-	if rbac.HasPermissionInContext(context.Background(), rbac.PermUsersRead) {
-		t.Fatal("no session in context must fail-closed")
-	}
-}
-
-func TestHasPermissionInContext_RoleCovered(t *testing.T) {
-	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{
-		UserID:    uuid.Must(uuid.NewV7()),
-		SessionID: uuid.Must(uuid.NewV7()),
-		Role:      rbac.RoleAdminViewer,
-	})
-	assert.True(t, rbac.HasPermissionInContext(ctx, rbac.PermUsersRead))
-	assert.False(t, rbac.HasPermissionInContext(ctx, rbac.PermUsersDelete))
-}
-
-func TestAnalyticsPermissionsAreSuperAdminOnly(t *testing.T) {
-	for _, perm := range []rbac.Permission{rbac.PermAnalyticsRead, rbac.PermAnalyticsUsersRead} {
-		assert.True(t, rbac.RoleSuperAdmin.HasPermission(perm), perm)
-		for _, role := range []rbac.Role{rbac.RoleAdmin, rbac.RoleAdminViewer, rbac.RoleUser, rbac.RolePublic} {
-			assert.False(t, role.HasPermission(perm), "%s must not hold %s", role, perm)
-		}
-	}
-}

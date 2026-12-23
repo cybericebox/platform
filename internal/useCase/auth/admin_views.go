@@ -14,6 +14,8 @@ import (
 type (
 	// UserInfo is the admin list / self-profile row view.
 	UserInfo struct {
+		// Permissions are those the sites show (see SelfAccess); only the own profile carries them.
+		Permissions    []rbac.Permission
 		ID             uuid.UUID
 		FirstName      string
 		LastName       string

@@ -208,7 +208,7 @@ func (s routeSummary) line() string {
 	gates := make([]string, len(s.gates))
 	for i, g := range s.gates {
 		gates[i] = string(g)
-		if rbac.RolePublic.HasPermission(g) {
+		if !g.RequireAuthentication() {
 			gates[i] += "(public)"
 		}
 	}
@@ -376,7 +376,7 @@ func TestRouteInvariants(t *testing.T) {
 		id := s.method + " " + s.path
 		var real, public []rbac.Permission
 		for _, g := range s.gates {
-			if rbac.RolePublic.HasPermission(g) {
+			if !g.RequireAuthentication() {
 				public = append(public, g)
 			} else {
 				real = append(real, g)
@@ -434,7 +434,7 @@ func TestPublicMediaRoutesMatchTheMiddlewareSet(t *testing.T) {
 				t.Errorf("%s %s: public media is read-only", s.method, s.path)
 			}
 			for _, g := range s.gates {
-				if !rbac.RolePublic.HasPermission(g) {
+				if g.RequireAuthentication() {
 					t.Errorf("%s: public media must be unauthenticated, it has the real gate %v", s.path, g)
 				}
 			}
@@ -487,7 +487,7 @@ func TestPublicReadRoutesMatchTheMountedRouter(t *testing.T) {
 		}
 		public := true
 		for _, g := range s.gates {
-			if !rbac.RolePublic.HasPermission(g) {
+			if g.RequireAuthentication() {
 				public = false
 			}
 		}

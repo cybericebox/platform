@@ -38,10 +38,31 @@ func (u *AuthUseCase) PromoteSuperAdminIfDesignated(ctx context.Context) error {
 	if !user.EmailConfirmed {
 		return nil
 	}
+	// The address is given full access only while nobody holds it: afterwards access is given by those who have it.
+	if held, hErr := u.fullAccessHeld(ctx); hErr != nil || held {
+		return hErr
+	}
 	if user.Role == rbac.RoleSuperAdmin {
 		return nil
 	}
 	return u.mutateUser(ctx, user.ID, func(target *userModel.User) error {
 		return target.ChangeRole(rbac.RoleSuperAdmin, time.Now())
 	})
+}
+
+// holderReader answers whether somebody holds full access.
+type holderReader interface {
+	PermanentFullAccessExists(context.Context) (bool, error)
+}
+
+// fullAccessHeld reports whether an account in use holds full access for good.
+func (u *AuthUseCase) fullAccessHeld(ctx context.Context) (bool, error) {
+	if u.holders == nil {
+		return false, nil
+	}
+	held, err := u.holders.PermanentFullAccessExists(ctx)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check who holds full access").Err()
+	}
+	return held, nil
 }

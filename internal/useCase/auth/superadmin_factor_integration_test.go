@@ -8,8 +8,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
@@ -60,6 +62,7 @@ func TestAPasskeyAsTheFirstFactorIssuesRecoveryCodes(t *testing.T) {
 func (e *factorEnv) breakGlassUC() *auth.AuthUseCase {
 	uc := auth.NewAuthUseCase(auth.Dependencies{
 		Repo:     e.db.Queries,
+		Accounts: rights.NewAccounts(rights.NewChecker(rightsRepo.New(e.db.Queries), rights.FactorsOff, nil), rightsRepo.New(e.db.Queries)),
 		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
 		Password: password.New(password.Config{HashCost: 4}),
 		Notifier: e.mail,

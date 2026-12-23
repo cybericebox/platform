@@ -10,7 +10,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 )
@@ -44,7 +43,14 @@ func (u *AuthUseCase) ResetSuperAdminSecondFactor(ctx context.Context) error {
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get user by email").Err()
 	}
-	if user.Role != rbac.RoleSuperAdmin || user.Status != userModel.UserStatusActive {
+	if user.Status != userModel.UserStatusActive || u.accounts == nil {
+		return ErrBreakGlassNotSuperAdmin
+	}
+	holds, err := u.accounts.HoldsFullAccess(ctx, user.ID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to check the access").Err()
+	}
+	if !holds {
 		return ErrBreakGlassNotSuperAdmin
 	}
 	if !user.HasPassword() {

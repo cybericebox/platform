@@ -173,6 +173,14 @@ func (u *AuthUseCase) CompleteRegistration(
 		}
 	}
 
+	// The configured address is given full access only while nobody holds it.
+	held := false
+	if u.cfg.SuperAdminEmail != "" {
+		if held, err = u.fullAccessHeld(ctx); err != nil {
+			return "", "", err
+		}
+	}
+
 	// Setup speaks the anti-enumeration ErrInvalidToken (never reveal a user
 	// existed behind the token) for both a read miss and a lost-race re-read miss;
 	// a row still present on the re-read yields ErrUserModified from the helper.
@@ -192,7 +200,7 @@ func (u *AuthUseCase) CompleteRegistration(
 		}
 		// The designated super admin role goes only with a proven address, whatever kind of link finished the set-up: a link that
 		// somebody else handed over proves nothing about the mailbox, and a role must never follow the address alone.
-		if addressProven && u.isDesignatedSuperAdmin(user.Email) {
+		if addressProven && !held && u.isDesignatedSuperAdmin(user.Email) {
 			return user.ChangeRole(rbac.RoleSuperAdmin, time.Now())
 		}
 		return nil

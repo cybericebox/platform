@@ -108,7 +108,7 @@ func (h *Handler) getSelfProfile(ctx *gin.Context) {
 		Email:       p.Email,
 		Picture:     p.Picture,
 		Role:        p.Role,
-		Permissions: p.Role.Permissions(),
+		Permissions: p.Permissions,
 	}
 	if claims.EventID != uuid.Nil {
 		out.Email, out.EventOnly, out.ProfileUnfinished = "", &claims.EventID, claims.ProfileUnfinished

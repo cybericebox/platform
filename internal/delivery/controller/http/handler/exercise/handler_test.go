@@ -372,7 +372,7 @@ type roleProt struct{ role rbac.Role }
 
 func (p roleProt) RequirePermission(permission rbac.Permission) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if !p.role.HasPermission(permission) {
+		if !roleHolds(p.role, permission) {
 			c.AbortWithStatus(http.StatusForbidden)
 			return
 		}
@@ -1928,13 +1928,13 @@ func (f *fakeUC) AuthorizeExercise(ctx context.Context, actor exerciseUseCase.Ac
 	if f.access != nil {
 		return *f.access, nil
 	}
-	if !roleOf(ctx).HasPermission(fakeActionPermission(action)) {
+	if !roleHolds(roleOf(ctx), fakeActionPermission(action)) {
 		return exerciseUseCase.Access{}, exerciseModel.ErrExerciseForbidden.Err()
 	}
 	return exerciseUseCase.Access{Full: true, Flags: true}, nil
 }
 func (f *fakeUC) AuthorizeFileUpload(ctx context.Context, actor exerciseUseCase.Actor) error {
-	if !roleOf(ctx).HasPermission(rbac.PermExercisesWrite) {
+	if !roleHolds(roleOf(ctx), rbac.PermExercisesWrite) {
 		return exerciseModel.ErrExerciseForbidden.Err()
 	}
 	return nil
@@ -1942,14 +1942,14 @@ func (f *fakeUC) AuthorizeFileUpload(ctx context.Context, actor exerciseUseCase.
 
 // RequireAuthor, AuthorizeImport and AuthorizeExport mirror the use case policy: RBAC, else the managed event.
 func (f *fakeUC) RequireAuthor(ctx context.Context, actor exerciseUseCase.Actor) error {
-	if roleOf(ctx).HasPermission(rbac.PermExercisesWrite) || f.managedEvent != uuid.Nil {
+	if roleHolds(roleOf(ctx), rbac.PermExercisesWrite) || f.managedEvent != uuid.Nil {
 		return nil
 	}
 	return exerciseModel.ErrExerciseForbidden.Err()
 }
 func (f *fakeUC) AuthorizeImport(ctx context.Context, actor exerciseUseCase.Actor, owner *uuid.UUID) error {
 	f.importTargets = append(f.importTargets, owner)
-	if roleOf(ctx).HasPermission(rbac.PermExercisesWrite) || (owner != nil && *owner == f.managedEvent && f.managedEvent != uuid.Nil) {
+	if roleHolds(roleOf(ctx), rbac.PermExercisesWrite) || (owner != nil && *owner == f.managedEvent && f.managedEvent != uuid.Nil) {
 		return nil
 	}
 	return exerciseModel.ErrExerciseForbidden.Err()
@@ -1959,7 +1959,7 @@ func (f *fakeUC) AuthorizeExportSecrets(context.Context, exerciseUseCase.Actor, 
 }
 
 func (f *fakeUC) AuthorizeExport(ctx context.Context, actor exerciseUseCase.Actor, ids []uuid.UUID) error {
-	if roleOf(ctx).HasPermission(rbac.PermExercisesExport) {
+	if roleHolds(roleOf(ctx), rbac.PermExercisesExport) {
 		return nil
 	}
 	for _, id := range ids {
@@ -1974,7 +1974,7 @@ func (f *fakeUC) ListExerciseAuthors(_ context.Context, _ exerciseUseCase.Actor,
 	return f.authors, f.err
 }
 func (f *fakeUC) AuthorizeFileDownload(ctx context.Context, actor exerciseUseCase.Actor, _ mediaModel.File) error {
-	if !roleOf(ctx).HasPermission(rbac.PermExercisesRead) {
+	if !roleHolds(roleOf(ctx), rbac.PermExercisesRead) {
 		return mediaModel.ErrFileNotFound.Err()
 	}
 	return nil
@@ -1987,7 +1987,7 @@ func (f *fakeUC) RedactFlags(_ context.Context, _ exerciseUseCase.Actor, v exerc
 	return v, nil
 }
 func (f *fakeUC) GetAccessSummary(ctx context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error) {
-	return exerciseUseCase.AccessSummary{IsAdmin: roleOf(ctx).HasPermission(rbac.PermExercisesRead)}, f.err
+	return exerciseUseCase.AccessSummary{IsAdmin: roleHolds(roleOf(ctx), rbac.PermExercisesRead)}, f.err
 }
 func (f *fakeUC) DuplicateExercise(context.Context, exerciseUseCase.Actor, uuid.UUID, string) (exerciseUseCase.ExerciseView, error) {
 	return exerciseUseCase.ExerciseView{}, nil

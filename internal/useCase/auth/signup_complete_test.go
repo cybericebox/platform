@@ -28,6 +28,7 @@ func newCompleteUC(t *testing.T, superAdminEmail string) (*auth.AuthUseCase, *po
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	nobodyHoldsFullAccess(repo)
 	allowSetupLinkIssue(repo)
 	tk := token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"})
 	noSecondFactor(repo)
@@ -296,6 +297,7 @@ func TestCompleteRegistration_SuperAdminNeedsAProvenAddress(t *testing.T) {
 func TestSetupTokenStore_OnlyTheAuthFlowsVouchForTheAddress(t *testing.T) {
 	for _, proven := range []bool{false, true} {
 		repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		nobodyHoldsFullAccess(repo)
 		tk := token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"})
 		var stored []byte
 		repo.EXPECT().DeleteTemporalCodesForUser(gomock.Any(), gomock.Any()).Return(int64(0), nil)

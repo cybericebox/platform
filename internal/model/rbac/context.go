@@ -19,7 +19,7 @@ type Claims struct {
 	// SignedInAt is when the session was opened (from the cookie ticket), not when the cookie was last
 	// re-issued; the "recent sign-in" check of sensitive actions reads it.
 	SignedInAt time.Time
-	// AccessVersion is users.access_version at the time of the request: the key of the grant cache (authz.CachedStore).
+	// AccessVersion is users.access_version at the time of the request.
 	AccessVersion int64
 	// EventID limits the session to one event (sign-in with an entry code); uuid.Nil: a normal session. EventTag is
 	// that event's site tag. The route gate lets such a session through on a fixed list of routes only.
@@ -32,16 +32,6 @@ type Claims struct {
 }
 
 type currentUserSessionCtxKey struct{}
-
-// HasPermissionInContext reports whether the caller (role from ctx) holds a
-// permission covering required. The single seam handlers/use-cases check.
-func HasPermissionInContext(ctx context.Context, required Permission) bool {
-	claims, ok := CurrentUserSessionFromContext(ctx)
-	if !ok {
-		return false
-	}
-	return claims.Role.HasPermission(required)
-}
 
 // ContextWithCurrentUserSession stores the caller's identity in ctx. Identity
 // is always written and read as one bundle — there are deliberately no

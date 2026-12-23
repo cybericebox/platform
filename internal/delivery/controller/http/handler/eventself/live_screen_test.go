@@ -120,13 +120,9 @@ type sessionProtection struct{}
 
 func (sessionProtection) RequirePermission(permission rbac.Permission) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		claims, found := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+		_, found := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
 		if permission.RequireAuthentication() && !found {
 			ctx.AbortWithStatus(http.StatusUnauthorized)
-			return
-		}
-		if found && !claims.Role.HasPermission(permission) {
-			ctx.AbortWithStatus(http.StatusForbidden)
 			return
 		}
 		ctx.Next()

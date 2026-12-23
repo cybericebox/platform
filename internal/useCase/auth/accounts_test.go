@@ -5,8 +5,10 @@ import (
 	"sync"
 
 	"github.com/gofrs/uuid"
+	"go.uber.org/mock/gomock"
 
 	"github.com/cybericebox/backend/internal/authz/rights"
+	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
@@ -48,4 +50,9 @@ func (testGrants) RoleSet(_ context.Context, key string) (rights.Set, bool, erro
 
 func testAccounts() *rights.Accounts {
 	return rights.NewAccounts(rights.NewChecker(testGrants{}, rights.FactorsOff, nil), testGrants{})
+}
+
+// nobodyHoldsFullAccess is a fresh platform: the configured address may be given full access.
+func nobodyHoldsFullAccess(repo *postgresMocks.MockQuerier) {
+	repo.EXPECT().PermanentFullAccessExists(gomock.Any()).Return(false, nil).AnyTimes()
 }

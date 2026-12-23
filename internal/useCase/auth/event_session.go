@@ -68,6 +68,11 @@ func (u *AuthUseCase) eventSessionState(ctx context.Context, eventID, userID uui
 		}
 		return state, model.ErrPlatform.WithError(err).WithMessage("Failed to check the event session").Err()
 	}
+	if !state.Staff {
+		if state.Staff, err = u.staffRights(ctx, userID); err != nil {
+			return state, err
+		}
+	}
 	if refusal := authModel.OpenEventSessionRefusal(eventSessionAccount(status, role), state, time.Now()); refusal != nil {
 		return state, authModel.ErrAuthInvalidSession.WithError(refusal).Err()
 	}
@@ -91,6 +96,11 @@ func (u *AuthUseCase) CreateEventSession(ctx context.Context, userID, eventID uu
 			return "", &eventSessionRefused{reason: authModel.ErrAuthEventSessionEventOver.Err()}
 		}
 		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to check the event session").Err()
+	}
+	if !state.Staff {
+		if state.Staff, err = u.staffRights(ctx, userID); err != nil {
+			return "", err
+		}
 	}
 	now := time.Now()
 	if refusal := authModel.EventSessionRefusal(eventSessionAccount(user.Status, user.Role), state, now); refusal != nil {
