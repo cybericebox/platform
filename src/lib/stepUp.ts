@@ -19,9 +19,13 @@ export function cleanTotpCode(raw: string): string {
   return raw.replace(/\D/g, "").slice(0, TOTP_DIGITS)
 }
 
-/** The session was confirmed (here or in another tab) and the confirmation still counts. */
+/**
+ * The session was confirmed (here or in another tab) and the confirmation still counts. An account with a second factor
+ * counts only a factor: after a recovery code or a password the server would refuse the request again.
+ */
 export function stepUpFresh(status: SecondFactorStatus, now = Date.now()): boolean {
-  return Boolean(status.StepUpMethod && status.StepUpExpiresAt && Date.parse(status.StepUpExpiresAt) > now)
+  if (!status.StepUpMethod || !status.StepUpExpiresAt || !(Date.parse(status.StepUpExpiresAt) > now)) return false
+  return !status.HasSecondFactor || status.StepUpMethod === "totp" || status.StepUpMethod === "passkey"
 }
 
 /** The page of ID that confirms with a passkey: the server takes it from the sign-in site only. */
