@@ -1,9 +1,11 @@
 "use client"
 
+import { useEffect } from "react"
 import { TriangleAlert } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { t } from "@/i18n/t"
+import { onServiceRestored } from "@/lib/serviceStatus"
 import { cn } from "@/utils/cn"
 
 // Error code carried by an API error: the numeric Status.Code first, then the HTTP status.
@@ -36,6 +38,8 @@ export function LoadError({ message = t("error.load.title"), help, onRetry, erro
   details?: React.ReactNode
 }) {
   const code = errorCode(error)
+  // A block that failed during an outage reads again when the service is back; the rest of the page is left alone.
+  useEffect(() => (onRetry ? onServiceRestored(onRetry) : undefined), [onRetry])
   return (
     <div data-load-error role="alert" className={cn("flex w-full flex-col items-center justify-center px-4 text-center", compact ? "min-h-24 gap-2 py-4" : "min-h-40 gap-3 py-8", className)}>
       <TriangleAlert size={compact ? 20 : 24} className="text-destructive" aria-hidden />

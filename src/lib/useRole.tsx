@@ -1,7 +1,8 @@
 "use client"
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react"
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 import { fetchMe, type Me } from "@/lib/auth"
+import { ACCESS_REFUSED_EVENT, clearPageCache } from "@/lib/pageCache"
 import { isBackendUnreachable, onServiceRestored, reportServiceUnavailable } from "@/lib/serviceStatus"
 
 export type Role = "user" | "admin_viewer" | "admin" | "super_admin"
@@ -12,8 +13,16 @@ function covers(held: string, required: string): boolean {
   return held === "*" || held === required || required.startsWith(held + ".")
 }
 
+// Who is signed in and with which rights: what was read belongs to exactly this.
+const identityOf = (me: Me) => JSON.stringify([me.ID, me.Role, [...(me.Permissions ?? [])].sort()])
+
+// The session is checked again when the person comes back to the tab, at most this often.
+export const RECHECK_AFTER_MS = 5_000
+
 export interface RoleState {
   me: Me | null
+  /** Changes with the account or its rights: the shell starts the page over on it. */
+  identity?: string
   role: Role | null
   isLoading: boolean
   /** The session check failed (5xx, network): neither signed in nor anonymous. `retry` runs it again. */
@@ -40,15 +49,35 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [attempt, setAttempt] = useState(0)
+  const [identity, setIdentity] = useState("")
+  const known = useRef<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
+    let checkedAt = 0
     const load = () => {
+      checkedAt = Date.now()
       void fetchMe()
-        .then((m) => { if (!cancelled) { setMe(m); setError(null); setIsLoading(false) } })
+        .then((m) => {
+          if (cancelled) return
+          const next = m ? identityOf(m) : null
+          // Signed out, another account or other rights: nothing read for the previous one may be shown again.
+          // Cleared before the new state renders, so the pages that start over find nothing.
+          if (known.current !== null && known.current !== next) clearPageCache()
+          known.current = next
+          setIdentity(next ?? "")
+          setMe(m)
+          setError(null)
+          setIsLoading(false)
+        })
         // A failed check must not leave the app on the loader: the shell shows the error page.
         .catch((e: unknown) => {
           if (cancelled) return
+          // A re-check of a known session that did not get through changes nothing on screen.
+          if (known.current !== null) {
+            if (isBackendUnreachable(e)) reportServiceUnavailable()
+            return
+          }
           // The backend cannot be reached: the service gate probes once after the grace period and shows its overlay, the loader stays, and the check re-runs when the gate sees the backend back.
           if (isBackendUnreachable(e)) { setError(null); setMe(null); reportServiceUnavailable(); return }
           setError(e ?? new Error("session check failed"))
@@ -57,7 +86,20 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
     }
     load()
     const unsubscribe = onServiceRestored(load)
-    return () => { cancelled = true; unsubscribe() }
+    const recheck = () => {
+      if (document.hidden || known.current === null || Date.now() - checkedAt < RECHECK_AFTER_MS) return
+      load()
+    }
+    window.addEventListener("focus", recheck)
+    window.addEventListener(ACCESS_REFUSED_EVENT, recheck)
+    document.addEventListener("visibilitychange", recheck)
+    return () => {
+      cancelled = true
+      unsubscribe()
+      window.removeEventListener("focus", recheck)
+      window.removeEventListener(ACCESS_REFUSED_EVENT, recheck)
+      document.removeEventListener("visibilitychange", recheck)
+    }
   }, [attempt])
 
   const retry = useCallback(() => {
@@ -74,7 +116,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   )
 
   return (
-    <RoleContext.Provider value={{ me, role, isLoading, error, retry, permissions, can }}>
+    <RoleContext.Provider value={{ me, identity, role, isLoading, error, retry, permissions, can }}>
       {children}
     </RoleContext.Provider>
   )

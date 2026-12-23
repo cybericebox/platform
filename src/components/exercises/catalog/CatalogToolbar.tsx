@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useCallback, useRef, useState, type ReactNode } from "react"
 import { MoreHorizontal, Plus, Search, SlidersHorizontal, Upload, X } from "lucide-react"
 import { listExerciseAuthors, type InfrastructureFilter, type ScopeFilter, type SuitabilityFilter } from "@/api/exercises/catalog"
@@ -191,7 +192,7 @@ function PhoneToolbar({ search, onSearch, onClearSearch, canImport, canWrite, on
       </HoverTooltip>
       <DropdownMenuContent align="end">
         {canImport && <DropdownMenuItem onSelect={onImport}><Upload aria-hidden="true" className="mr-2 h-4 w-4" />{t("exercises.catalog.importTip")}</DropdownMenuItem>}
-        <DropdownMenuItem asChild><a href={guideHref("zavdannia")}>{t("admin.exGuide.zavdannia")}</a></DropdownMenuItem>
+        <DropdownMenuItem asChild><Link href={guideHref("zavdannia")}>{t("admin.exGuide.zavdannia")}</Link></DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
     {canWrite && <HoverTooltip text={t("exercises.catalog.create")}>
