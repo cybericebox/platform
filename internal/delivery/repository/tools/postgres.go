@@ -117,7 +117,8 @@ func ForeignKeyViolationError(err error, isDelete ...bool) (liberr.ErrorCreator,
 // violation (23503), e.g. a DELETE blocked by an ON DELETE RESTRICT reference.
 func IsForeignKeyViolation(err error) bool {
 	pgErr, ok := errors.AsType[*pgconn.PgError](err)
-	return ok && pgErr.Code == pgerrcode.ForeignKeyViolation
+	// Since PostgreSQL 18 an ON DELETE RESTRICT refusal is restrict_violation (23001), not 23503.
+	return ok && (pgErr.Code == pgerrcode.ForeignKeyViolation || pgErr.Code == pgerrcode.RestrictViolation)
 }
 
 // IsLockNotAvailable reports whether err is a lock wait that hit lock_timeout (55P03).

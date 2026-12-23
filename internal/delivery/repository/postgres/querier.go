@@ -215,6 +215,8 @@ type Querier interface {
 	// field's own filter empty). field: status, infrastructure or organizer (an event counts once per manager).
 	CountEventsFacet(ctx context.Context, arg CountEventsFacetParams) ([]CountEventsFacetRow, error)
 	CountEventsPage(ctx context.Context, arg CountEventsPageParams) (int64, error)
+	// Test runs that hold a laboratory on a version of the module (or on its draft).
+	CountExerciseTestLabs(ctx context.Context, arg CountExerciseTestLabsParams) (int64, error)
 	CountExercises(ctx context.Context, arg CountExercisesParams) (int64, error)
 	CountExercisesPage(ctx context.Context, arg CountExercisesPageParams) (int64, error)
 	// The appeals a team already sent against the decision of a case (the decision is as of its time: a revision is a new decision).
@@ -507,6 +509,8 @@ type Querier interface {
 	DeleteLabGroupPlacement(ctx context.Context, labGroupName string) error
 	// Closes the entries chosen as settled, by (user_id, queued_at): an entry queued again meanwhile (a new time) stays.
 	DeleteLabTelemetryErasures(ctx context.Context, entries []byte) error
+	// Test runs without a laboratory go with the module (or with its draft); runs with one are never dropped here.
+	DeleteLablessExerciseTestDeploys(ctx context.Context, arg DeleteLablessExerciseTestDeploysParams) error
 	DeleteMediaUpload(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteModuleGrant(ctx context.Context, id uuid.UUID) error
 	DeleteNonOwnerEventManager(ctx context.Context, arg DeleteNonOwnerEventManagerParams) (int64, error)

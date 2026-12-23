@@ -61,5 +61,5 @@ var (
 				WithMessage("Pass the event on to another owner first").WithDetailCode(15)
 	// ErrUserHeadOfActiveEvents: the same, told to an administrator who deletes the account of somebody else.
 	ErrUserHeadOfActiveEvents = err.ErrConflict.WithObjectCode(model.EventStaffObjectCode).
-					WithMessage("Appoint another owner of the events of this person first").WithDetailCode(16)
+					WithMessage("This person is the owner of the events: {events}. Appoint another owner first").WithDetailCode(16)
 )

@@ -107,6 +107,22 @@ func TestNewEvent_RejectsArchiveNotAfterAvailable(t *testing.T) {
 	}
 }
 
+func TestNewEvent_RejectsArchiveNotAfterNow(t *testing.T) {
+	for _, end := range []time.Time{fixedNow, fixedNow.Add(-time.Hour)} {
+		if _, err := NewEvent("winter", "Winter", fixedNow.Add(-24*time.Hour), end, someUser, fixedNow); !errors.Is(err, ErrEventDatesInvalid.Err()) {
+			t.Fatalf("end %v: want ErrEventDatesInvalid, got %v", end, err)
+		}
+	}
+}
+
+// An archived event keeps its past end through an edit.
+func TestUpdateEvent_KeepsAPastArchiveDate(t *testing.T) {
+	e, _ := NewEvent("winter", "Winter", from, until, someUser, fixedNow)
+	if err := e.UpdateEvent("winter", "Renamed", from, until, someUser, until.Add(24*time.Hour)); err != nil {
+		t.Fatalf("editing an archived event: %v", err)
+	}
+}
+
 func TestUpdateEvent_AppliesAndTouchesAudit(t *testing.T) {
 	e, _ := NewEvent("winter", "Old", from, until, someUser, fixedNow)
 	later := fixedNow.Add(time.Hour)

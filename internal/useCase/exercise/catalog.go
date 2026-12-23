@@ -498,11 +498,12 @@ func (u *ExerciseUseCase) GetExerciseUsage(ctx context.Context, id uuid.UUID) (E
 }
 
 // DeleteExercise removes the entry (versions cascade in SQL) unless an event
-// uses it, then closes the admins' requests of its pending resource elevations
-// and clears the versions' media references. Reference cleanup runs
-// AFTER the delete: if it fails the files simply stay referenced until an
-// operator retries — never the other way around (premature GC). Route gate:
-// exercises.delete.
+// uses it or a test run of it holds a laboratory; test runs without one go with
+// it in the same transaction. Then it closes the admins' requests of its pending
+// resource elevations and clears the versions' media references. Reference
+// cleanup runs AFTER the delete: if it fails the files simply stay referenced
+// until an operator retries — never the other way around (premature GC). Route
+// gate: exercises.delete.
 func (u *ExerciseUseCase) DeleteExercise(ctx context.Context, id uuid.UUID) error {
 	if err := u.ensureUnused(ctx, id); err != nil {
 		return err
@@ -513,22 +514,62 @@ func (u *ExerciseUseCase) DeleteExercise(ctx context.Context, id uuid.UUID) erro
 	}
 	// The elevation rows cascade with the exercise; their admin inbox requests are closed after the delete.
 	pendingElevations := u.pendingElevations(ctx, id)
-	affected, err := u.exercises.Delete(ctx, id)
-	if err != nil {
+	if err = u.deleteExerciseRows(ctx, id); err != nil {
 		if repositoryTools.IsForeignKeyViolation(err) {
-			// event_exercises.exercise_id is ON DELETE RESTRICT: an event
-			// attached the exercise between the usage check and the DELETE.
+			// A reference appeared between the checks and the DELETE: an event attached the
+			// exercise (event_exercises), or a test run started (exercise_test_deployments).
 			if usedErr := u.ensureUnused(ctx, id); usedErr != nil {
 				return usedErr
 			}
+			return exerciseModel.ErrExerciseTestLabRunning.Err()
+		}
+		return err
+	}
+	u.elevationsWithdrawn(ctx, pendingElevations)
+	return u.media.RemoveReferencesBatch(ctx, mediaModel.RefTypeExerciseVersion, versionIDs)
+}
+
+// deleteExerciseRows drops the labless test runs and the module in one transaction.
+// A foreign key violation is returned as the repository gave it.
+func (u *ExerciseUseCase) deleteExerciseRows(ctx context.Context, id uuid.UUID) error {
+	txCtx, local, _, unit, err := u.beginCatalog(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unit.Restore() }()
+	if err = local.dropLablessTestRuns(txCtx, id, false); err != nil {
+		return err
+	}
+	affected, err := local.exercises.Delete(txCtx, id)
+	if err != nil {
+		if repositoryTools.IsForeignKeyViolation(err) {
+			return err
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete exercise").Err()
 	}
 	if affected == 0 {
 		return exerciseModel.ErrExerciseNotFound.Err()
 	}
-	u.elevationsWithdrawn(ctx, pendingElevations)
-	return u.media.RemoveReferencesBatch(ctx, mediaModel.RefTypeExerciseVersion, versionIDs)
+	if err = unit.Save(); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete exercise").Err()
+	}
+	return nil
+}
+
+// dropLablessTestRuns removes the test runs without a laboratory that block a version's
+// removal and refuses when one with a laboratory remains. Call it inside a transaction.
+func (u *ExerciseUseCase) dropLablessTestRuns(ctx context.Context, exerciseID uuid.UUID, draftsOnly bool) error {
+	if err := u.exercises.DeleteLablessTestRuns(ctx, exerciseID, draftsOnly); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to remove the test runs").Err()
+	}
+	labs, err := u.exercises.CountTestLabs(ctx, exerciseID, draftsOnly)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to check the test laboratories").Err()
+	}
+	if labs > 0 {
+		return exerciseModel.ErrExerciseTestLabRunning.Err()
+	}
+	return nil
 }
 
 func (u *ExerciseUseCase) ensureUnused(ctx context.Context, id uuid.UUID) error {

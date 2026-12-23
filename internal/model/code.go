@@ -50,4 +50,7 @@ const (
 	EventStaffObjectCode
 	// AccessRoleObjectCode is the errors of the roles and grants of the access model (detail codes from 1, never above 99).
 	AccessRoleObjectCode
+	// ExerciseLifecycleObjectCode continues ExerciseObjectCode, which has no free detail code left: the refusals
+	// to remove a module or its draft (detail codes from 1, never above 99).
+	ExerciseLifecycleObjectCode
 )

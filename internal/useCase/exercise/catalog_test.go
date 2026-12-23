@@ -353,6 +353,12 @@ func (q testCatalogQueries) DeleteFileReferences(ctx context.Context, in postgre
 func (q testCatalogQueries) DeleteFileReferencesBatch(ctx context.Context, in postgres.DeleteFileReferencesBatchParams) (int64, error) {
 	return 0, q.media.RemoveReferencesBatch(ctx, in.RefType, in.RefIds)
 }
+func (q testCatalogQueries) DeleteLablessExerciseTestDeploys(context.Context, postgres.DeleteLablessExerciseTestDeploysParams) error {
+	return nil
+}
+func (q testCatalogQueries) CountExerciseTestLabs(context.Context, postgres.CountExerciseTestLabsParams) (int64, error) {
+	return 0, nil
+}
 func newTestExerciseUseCase(deps exercise.Dependencies) *exercise.ExerciseUseCase {
 	deps.CatalogUoW = testCatalogWorker{deps.Repo, deps.Media}
 	return exercise.NewExerciseUseCase(deps)

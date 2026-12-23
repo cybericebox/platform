@@ -1590,6 +1590,21 @@ func (mr *MockQuerierMockRecorder) CountEventsPage(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEventsPage", reflect.TypeOf((*MockQuerier)(nil).CountEventsPage), ctx, arg)
 }
 
+// CountExerciseTestLabs mocks base method.
+func (m *MockQuerier) CountExerciseTestLabs(ctx context.Context, arg postgres.CountExerciseTestLabsParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountExerciseTestLabs", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountExerciseTestLabs indicates an expected call of CountExerciseTestLabs.
+func (mr *MockQuerierMockRecorder) CountExerciseTestLabs(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountExerciseTestLabs", reflect.TypeOf((*MockQuerier)(nil).CountExerciseTestLabs), ctx, arg)
+}
+
 // CountExercises mocks base method.
 func (m *MockQuerier) CountExercises(ctx context.Context, arg postgres.CountExercisesParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -4248,6 +4263,20 @@ func (m *MockQuerier) DeleteLabTelemetryErasures(ctx context.Context, entries []
 func (mr *MockQuerierMockRecorder) DeleteLabTelemetryErasures(ctx, entries any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteLabTelemetryErasures", reflect.TypeOf((*MockQuerier)(nil).DeleteLabTelemetryErasures), ctx, entries)
+}
+
+// DeleteLablessExerciseTestDeploys mocks base method.
+func (m *MockQuerier) DeleteLablessExerciseTestDeploys(ctx context.Context, arg postgres.DeleteLablessExerciseTestDeploysParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteLablessExerciseTestDeploys", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteLablessExerciseTestDeploys indicates an expected call of DeleteLablessExerciseTestDeploys.
+func (mr *MockQuerierMockRecorder) DeleteLablessExerciseTestDeploys(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteLablessExerciseTestDeploys", reflect.TypeOf((*MockQuerier)(nil).DeleteLablessExerciseTestDeploys), ctx, arg)
 }
 
 // DeleteMediaUpload mocks base method.
