@@ -33,6 +33,18 @@ const difficultyFilters: CatalogDifficulty[] = ["elementary", "trivial", "easy",
 
 const difficulties = new Set(["elementary", "trivial", "easy", "medium", "hard", "insane"]);
 
+const monthYear = new Intl.DateTimeFormat("uk-UA", {month: "long", year: "numeric"});
+
+// «Вже показували: N разів, востаннє <month year>»; only the caller's own events are named.
+function ShownBefore({choice}: {choice: PublishedExerciseChoice}) {
+    if (!choice.ShownCount || !choice.LastShownAt) return null;
+    const when = monthYear.format(new Date(choice.LastShownAt)).replace(/\s*р\.$/, "");
+    return <span className="event-exercise-picker__shown">
+        {tPlural("manage.exercises.attachDialog.shown", choice.ShownCount, {when})}
+        {choice.ShownEventNames.length > 0 && <> · {t("manage.exercises.attachDialog.shownOwn", {names: choice.ShownEventNames.join(", ")})}</>}
+    </span>;
+}
+
 function difficultyLabel(value: string): string {
     return difficulties.has(value) ? t(`manage.exercises.difficulty.${value}`) : value;
 }
@@ -236,6 +248,7 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
                             <ResourceHeavyTag show={choice.ResourceHeavy} />
                         </span>
                         <ResourcesLine resources={choice.Resources} className="event-exercise-picker__resources" />
+                        <ShownBefore choice={choice} />
                         {reason(choice) && <span className="event-exercise-picker__reason" id={`exercise-reason-${choice.ID}`}>{reason(choice)}</span>}
                     </label>
                     {/* Outside the row's button (no button in a button): the count opens the subtask names. */}
