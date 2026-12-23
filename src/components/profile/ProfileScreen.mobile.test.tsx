@@ -42,15 +42,32 @@ describe("ProfileScreen on a phone", () => {
 
   const render = async () => { await act(async () => { root.render(<ProfileScreen />) }) }
   const button = (text: string) => Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes(text))
-  const identity = () => host.querySelector("[data-identity]")
+  const since = () => host.querySelector("[data-since]")
 
-  it("shows who is signed in on the list of sections only", async () => {
+  it("shows the join date under the title on the list of sections only, with the year spelled out", async () => {
     await render()
-    expect(identity()).not.toBeNull()
-    nav.params = new URLSearchParams("tab=privacy")
+    expect(since()!.textContent).toBe("З нами з 27 червня 2026 року")
+    expect(since()!.className).toContain("whitespace-nowrap")
+    nav.params = new URLSearchParams("tab=profile")
     await render()
     expect(button("Назад до розділів")).toBeDefined()
-    expect(identity()).toBeNull()
+    expect(since()).toBeNull()
+  })
+
+  it("has no line without a join date", async () => {
+    get.mockImplementation(async (path: string) => (path === "/api/auth/account" ? { ...account, CreatedAt: "" } : []))
+    await render()
+    expect(since()).toBeNull()
+  })
+
+  it("on a desktop keeps the line in the left column, and no block of the person anywhere", async () => {
+    window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    nav.params = new URLSearchParams("tab=privacy")
+    await render()
+    const side = host.querySelector("[data-side]")!
+    expect(side.textContent).toContain("З нами з 27 червня 2026 року")
+    expect(side.textContent).not.toContain(account.Email)
+    expect(host.querySelector("main")!.textContent).not.toContain("Olena Koval")
   })
 
   it("keeps the bar at the top and opens a page from its top", async () => {
@@ -70,18 +87,6 @@ describe("ProfileScreen on a phone", () => {
     const side = host.querySelector("[data-side]")!
     expect(side.querySelector("h1")).not.toBeNull()
     expect(side.className).toContain("[@media(min-height:500px)]:sticky")
-  })
-
-  it("shows the photo, name and address, and no role for anybody", async () => {
-    get.mockImplementation(async (path: string) => (path === "/api/auth/account" ? { ...account, Role: "super_admin" } : []))
-    await render()
-    expect(identity()!.textContent).toBe("OKOlena Kovalolena@example.test")
-  })
-
-  it("words the join date with the year spelled out", async () => {
-    nav.params = new URLSearchParams("tab=profile")
-    await render()
-    expect(host.textContent).toContain("З нами з 27 червня 2026 року")
   })
 
   it("goes back in the history when the section was opened from the list", async () => {
