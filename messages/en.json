@@ -389,7 +389,7 @@
   "profile.privacy.exportButton": "Download my data",
   "profile.privacy.exportReady": "The file is ready.",
   "profile.privacy.exportSaveAgain": "Save it again",
-  "profile.privacy.exportLimit": "The file was already issued several times in a row. You can get a new one in {wait}.",
+  "profile.privacy.exportLimit": "The file has already been issued several times in a row. You can get a new one in {wait}.",
   "profile.privacy.legalTitle": "Cookies and documents",
   "profile.privacy.legalDescription": "Set your cookie preferences and read the platform rules.",
   "common.busy.preparing": "Preparing the file…",
