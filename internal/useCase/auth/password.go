@@ -98,7 +98,7 @@ func (u *AuthUseCase) ResetPassword(ctx context.Context, bsCode, newPassword str
 	// The other reset links still sitting in the mailbox are dead too: one link, one reset.
 	// A pending email change was requested with the old password: it dies with it (it would give the
 	// account away through the new address).
-	if err = u.revokeCodes(ctx, data.UserID, temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType); err != nil {
+	if err = u.revokeCodes(ctx, data.UserID, temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType, temporalCodeModel.SignInSecondStepCodeType); err != nil {
 		return err
 	}
 	// Whoever held a session when the password was lost (a stolen cookie is the
@@ -129,7 +129,7 @@ func (u *AuthUseCase) SetAccountPassword(ctx context.Context, userID uuid.UUID, 
 	if err = u.applyNewPassword(ctx, userID, newPassword); err != nil {
 		return err
 	}
-	if err = u.revokeCodes(ctx, userID, temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType); err != nil {
+	if err = u.revokeCodes(ctx, userID, temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType, temporalCodeModel.SignInSecondStepCodeType); err != nil {
 		return err
 	}
 	// Every other device signs in again with the new password; this one stays.

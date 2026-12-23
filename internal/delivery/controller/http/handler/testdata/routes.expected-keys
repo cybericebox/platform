@@ -111,6 +111,11 @@ GET    /api/auth/setup | keys: - @ public | data: - | A.3 #42
 POST   /api/auth/setup | keys: - @ public | data: - | A.3 #43
 POST   /api/auth/sign-in | keys: - @ public | data: - | A.3 #44
 POST   /api/auth/sign-in/recovery | keys: - @ public | data: - | A.3 #N32
+GET    /api/auth/sign-in/second-step | keys: - @ public | data: - | not in A.3; override: second step of a sign-in (owner decision 2026-12-23): the mark of the first step is the credential
+POST   /api/auth/sign-in/second-step/passkey | keys: - @ public | data: - | not in A.3; override: second step of a sign-in (owner decision 2026-12-23)
+POST   /api/auth/sign-in/second-step/passkey/begin | keys: - @ public | data: - | not in A.3; override: second step of a sign-in (owner decision 2026-12-23)
+POST   /api/auth/sign-in/second-step/recovery | keys: - @ public | data: - | not in A.3; override: second step of a sign-in (owner decision 2026-12-23): replaces the recovery sign-in (N32)
+POST   /api/auth/sign-in/second-step/totp | keys: - @ public | data: - | not in A.3; override: second step of a sign-in (owner decision 2026-12-23)
 POST   /api/auth/sign-out | keys: self @ self | data: - | A.3 #45
 POST   /api/auth/sign-up | keys: - @ public | data: - | A.3 #46
 POST   /api/auth/step-up | keys: self @ self | data: - | A.3 #N29

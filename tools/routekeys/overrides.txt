@@ -2,6 +2,11 @@
 # METHOD /api/path | keys: <declaration> | data: <key,key> | reason; "+METHOD /api/path" adds a mounted route A.3 lacks.
 # The spec commit these overrides were last read against; routes.expected-keys must name the same one.
 # spec: 83580d5e49a72263df33a3ab0edde11582f6d801
++GET /api/auth/sign-in/second-step | keys: - @ public | second step of a sign-in (owner decision 2026-12-23): the mark of the first step is the credential
++POST /api/auth/sign-in/second-step/totp | keys: - @ public | second step of a sign-in (owner decision 2026-12-23)
++POST /api/auth/sign-in/second-step/passkey/begin | keys: - @ public | second step of a sign-in (owner decision 2026-12-23)
++POST /api/auth/sign-in/second-step/passkey | keys: - @ public | second step of a sign-in (owner decision 2026-12-23)
++POST /api/auth/sign-in/second-step/recovery | keys: - @ public | second step of a sign-in (owner decision 2026-12-23): replaces the recovery sign-in (N32)
 +GET /api/admin/fairplay/findings | keys: platform.addresses.read @ platform | fair play address findings of one event for the platform admin (the staff part, no address); owner decision 2026-11-28: findings are recorded, staff are not told yet
 +GET /api/admin/fairplay/findings/:findingID/evidence | keys: platform.addresses.read @ platform | the addresses behind one fair play finding; owner decision 2026-11-28 Q7: platform.addresses.read
 +GET /api/events/:id/manage/participant-preview/selections/:selectionID/files/:fileID | keys: event.preview.participant @ event(:id) | files of the whole module in the participant preview (owner decision 2026-12-22: a module opens with its description and files)
