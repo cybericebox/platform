@@ -13,15 +13,23 @@ function covers(held: string, required: string): boolean {
   return held === "*" || held === required || required.startsWith(held + ".")
 }
 
-// Who is signed in and with which rights: what was read belongs to exactly this.
-const identityOf = (me: Me) => JSON.stringify([me.ID, me.Role, [...(me.Permissions ?? [])].sort()])
+const RANK: Record<string, number> = { user: 0, admin_viewer: 1, admin: 2, super_admin: 3 }
+
+// What was read is no longer this person's to see: signed out, another account, a lower role or a right taken away.
+// A right that is added is no loss, so the page goes on and nothing typed in it is lost.
+function loses(before: Me, after: Me | null): boolean {
+  if (!after || after.ID !== before.ID) return true
+  if (after.Role !== before.Role && !((RANK[after.Role] ?? -1) > (RANK[before.Role] ?? Number.MAX_SAFE_INTEGER))) return true
+  const held = after.Permissions ?? []
+  return (before.Permissions ?? []).some((required) => !held.some((right) => covers(right, required)))
+}
 
 // The session is checked again when the person comes back to the tab, at most this often.
 export const RECHECK_AFTER_MS = 5_000
 
 export interface RoleState {
   me: Me | null
-  /** Changes with the account or its rights: the shell starts the page over on it. */
+  /** Changes on another account or a lost right: the shell starts the page over on it. */
   identity?: string
   role: Role | null
   isLoading: boolean
@@ -50,7 +58,8 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<unknown>(null)
   const [attempt, setAttempt] = useState(0)
   const [identity, setIdentity] = useState("")
-  const known = useRef<string | null>(null)
+  const known = useRef<Me | null>(null)
+  const losses = useRef(0)
 
   useEffect(() => {
     let cancelled = false
@@ -60,12 +69,13 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       void fetchMe()
         .then((m) => {
           if (cancelled) return
-          const next = m ? identityOf(m) : null
-          // Signed out, another account or other rights: nothing read for the previous one may be shown again.
           // Cleared before the new state renders, so the pages that start over find nothing.
-          if (known.current !== null && known.current !== next) clearPageCache()
-          known.current = next
-          setIdentity(next ?? "")
+          if (known.current !== null && loses(known.current, m)) {
+            losses.current += 1
+            clearPageCache()
+          }
+          known.current = m
+          setIdentity(m ? `${m.ID}:${losses.current}` : "")
           setMe(m)
           setError(null)
           setIsLoading(false)
