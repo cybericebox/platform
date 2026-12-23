@@ -1,12 +1,12 @@
 "use client"
 
-// Part of the shared header core: the same bytes in every frontend (core.sha256.json). Change it in all five.
+// Part of the shared user menus: the same bytes in every frontend (core.sha256.json). Change it in all five.
 
 import type { ComponentType, ReactNode } from "react"
 import { AlertTriangle, Bell, CalendarDays, CheckCircle2, CircleHelp, Info, Mail, ShieldCheck, Trophy, UserRound, XCircle, type LucideProps } from "lucide-react"
 
 import { useHeaderText } from "./site"
-import "./header.css"
+import "./user-menus.css"
 
 const icons: Record<string, ComponentType<LucideProps>> = {
   info: Info, success: CheckCircle2, warning: AlertTriangle, error: XCircle,

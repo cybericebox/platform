@@ -2,9 +2,9 @@
 import DOMPurify from "isomorphic-dompurify"
 import { t } from "@/i18n/t"
 import { accentOf } from "./inAppOptions"
-import { NotificationMessageCard } from "@/components/header/NotificationCard"
-import { NotificationPopIn } from "@/components/header/NotificationPopIn"
-import { popInDuration } from "@/components/header/inboxModel"
+import { NotificationMessageCard } from "@/components/user-menus/NotificationCard"
+import { NotificationPopIn } from "@/components/user-menus/NotificationPopIn"
+import { popInDuration } from "@/components/user-menus/inboxModel"
 
 // ── Variable substitution ─────────────────────────────────────────────────────
 

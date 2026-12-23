@@ -1,8 +1,8 @@
 "use client"
 import Link from "next/link"
-import { AccountMenu } from "@/components/header/AccountMenu"
-import { accountLinks } from "@/components/header/accountLinks"
-import { InboxButton } from "@/components/header/InboxButton"
+import { AccountMenu } from "@/components/user-menus/AccountMenu"
+import { accountLinks } from "@/components/user-menus/accountLinks"
+import { InboxButton } from "@/components/user-menus/InboxButton"
 import { useRole } from "@/lib/useRole"
 import { apiPost, mediaUrl } from "@/api/client"
 import { t } from "@/i18n/t"
@@ -48,7 +48,7 @@ export function TopBar({ crumbs, onMenuClick, menuOpen = false, ref }: { crumbs:
             : <span aria-current="page" className="block truncate text-sm font-semibold text-foreground">{section.label}</span>}
         </nav>}
       </div>
-      <div className="ib-head-tools shrink-0">
+      <div className="flex shrink-0 items-center gap-3">
         <InboxButton enabled={can("notifications.self")} />
         {role === "admin_viewer" && (
           <span className="text-[length:var(--ib-fs-13)] font-medium text-muted-foreground max-md:hidden">

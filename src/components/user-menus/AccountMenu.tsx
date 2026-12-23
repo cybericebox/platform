@@ -1,6 +1,6 @@
 "use client"
 
-// Part of the shared header core: the same bytes in every frontend (core.sha256.json). Change it in all five.
+// Part of the shared user menus: the same bytes in every frontend (core.sha256.json). Change it in all five.
 
 // The account menu: the same header, order, sizes, icons and dividers on every site. A site passes only what to show:
 // identity, links, its own items, the feedback link, the cookie panel and sign-out.
@@ -11,7 +11,7 @@ import { ChevronDown, Languages, MessageSquare, Monitor, Moon, Sun, type LucideI
 
 import { ACCOUNT_MENU_ICON_PROPS, ACCOUNT_MENU_ICONS, ACCOUNT_MENU_LABELS, type AccountLink } from "./accountLinks"
 import { useHeaderText, useLanguageChoice, useThemeChoice } from "./site"
-import "./header.css"
+import "./user-menus.css"
 
 const THEMES: { value: string; icon: LucideIcon; label: string }[] = [
   { value: "light", icon: Sun, label: "theme.light" },

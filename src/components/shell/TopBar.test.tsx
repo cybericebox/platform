@@ -7,7 +7,7 @@ vi.mock("@/lib/useRole", () => ({ useRole: () => ({ role: role.value, me: { Firs
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/api/client", () => ({ apiPost: vi.fn(), mediaUrl: (value: string) => value }))
 vi.mock("@/lib/origins", () => ({ idOrigin: "https://id.test", exercisesOrigin: "https://ex.test" }))
-vi.mock("@/components/header/InboxButton", () => ({ InboxButton: () => <button>inbox</button> }))
+vi.mock("@/components/user-menus/InboxButton", () => ({ InboxButton: () => <button>inbox</button> }))
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn() }) }))
 
 describe("top bar", () => {
