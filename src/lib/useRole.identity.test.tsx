@@ -57,6 +57,26 @@ describe("what the pages read belongs to one account", () => {
     expect(recall("page")).toBeUndefined()
   })
 
+  it.each([
+    ["a right is added", me("a", ["events.read", "users.read"])],
+    ["a right becomes wider", me("a", ["events"])],
+    ["the role grows", { ...me("a"), Role: "super_admin" } as Me],
+  ])("goes on with the page when %s", async (_name, next) => {
+    await open()
+    const page = screen.getByTestId("page")
+    vi.mocked(fetchMe).mockResolvedValue(next)
+    await comeBack()
+    expect(screen.getByTestId("page")).toBe(page)
+    expect(recall("page")).toBe("private data of a")
+  })
+
+  it("drops it for a lower role with the same rights", async () => {
+    await open()
+    vi.mocked(fetchMe).mockResolvedValue({ ...me("a"), Role: "admin_viewer" } as Me)
+    await comeBack()
+    expect(recall("page")).toBeUndefined()
+  })
+
   it("checks again when the server refuses a request", async () => {
     await open()
     vi.mocked(fetchMe).mockResolvedValue(me("a", []))
