@@ -9,7 +9,8 @@ import { uploadExerciseFile } from "@/api/exercises/files"
 import RichTextEditor from "@/components/editor/RichTextEditor"
 import { AttachmentList } from "@/components/exercises/AttachmentList"
 import { AutoCover } from "@/components/exercises/AutoCover"
-import { FieldError, fieldProps } from "@/components/exercises/editor/fieldErrors"
+import { FieldError, fieldProps, useErrorsAt } from "@/components/exercises/editor/fieldErrors"
+import { placeholderMessages, useTextEditor } from "@/components/exercises/editor/tasks/useTextEditor"
 import { TaskRichTextView } from "@/components/exercises/TaskRichTextView"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -78,6 +79,9 @@ export function NarrativeFields({ draftForm, disabled, readOnly, name }: { draft
   const coverError = refused || errors.Narrative?.Cover?.message
   const storyError = errors.Narrative?.Story?.message as string | undefined
   const filesError = errors.Narrative?.Files?.message
+  // The story opens every variant; its placeholders are picked from the first one and checked against all at publication.
+  const { config, dialog } = useTextEditor(0, "Narrative.Placeholders")
+  const placeholderError = placeholderMessages(useErrorsAt("Narrative.Placeholders"), "Narrative.Placeholders").join(" ")
 
   const setCover = (id: string) => { draftForm.setValue("Narrative.Cover", id, { shouldDirty: true }); draftForm.clearErrors("Narrative.Cover") }
 
@@ -118,17 +122,19 @@ export function NarrativeFields({ draftForm, disabled, readOnly, name }: { draft
     <div className="general-field">
       {readOnly ? <FieldLabel as="h3" text={t("ed.a.general.story.label")} help={helpOf("story")} /> : <FieldLabel as="span" text={t("ed.a.general.story.label")} help={helpOf("story")} />}
       {readOnly
-        ? <div className="general-read-box [overflow-wrap:anywhere]" data-read-field>{story && richTextHasContent(story) ? <TaskRichTextView value={story} /> : <span className="text-sm text-muted-foreground">{t("ed.a.general.story.empty")}</span>}</div>
+        ? <div className="general-read-box [overflow-wrap:anywhere]" data-read-field>{story && richTextHasContent(story) ? <TaskRichTextView value={story} variables={Object.fromEntries((config.variables ?? []).map((variable) => [variable.name, variable.example ?? variable.name]))} /> : <span className="text-sm text-muted-foreground">{t("ed.a.general.story.empty")}</span>}</div>
         : <>
           <p className="text-xs text-muted-foreground">{t("ed.a.general.story.hint")}</p>
           <div {...fieldProps("Narrative.Story", storyError)} tabIndex={-1}>
             <Controller control={draftForm.control} name="Narrative.Story" render={({ field }) => (
-              <RichTextEditor fieldName={field.name} ariaLabel={t("ed.a.general.story.label")} invalid={Boolean(storyError)} value={field.value ?? null} disabled={disabled}
+              <RichTextEditor {...config} fieldName={field.name} ariaLabel={t("ed.a.general.story.label")} invalid={Boolean(storyError) || Boolean(placeholderError)} value={field.value ?? null} disabled={disabled}
                 // An untouched empty editor writes nothing: an empty document is not a story.
                 onChange={(value) => { if (!field.value && !richTextHasContent(value)) return; field.onChange(value); if (storyError) draftForm.clearErrors("Narrative.Story") }} />
             )} />
           </div>
           <FieldError path="Narrative.Story" message={storyError} />
+          {placeholderError && <div {...fieldProps("Narrative.Placeholders", placeholderError)} tabIndex={-1}><FieldError path="Narrative.Placeholders" message={placeholderError} /></div>}
+          {dialog}
         </>}
     </div>
     <div className="general-field">

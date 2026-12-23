@@ -37,7 +37,7 @@
   "ed.a.general.files.empty": "Файлів немає",
   "ed.a.general.story.label": "Легенда",
   "ed.a.general.story.hint": "Опис — картка в каталозі для авторів, легенду бачить учасник перед завданнями.",
-  "ed.a.general.story.helpIntro": "Обставини й мета модуля словами для учасника. Без підстановок.",
+  "ed.a.general.story.helpIntro": "Обставини й мета модуля словами для учасника. Заповнювачі — ті самі, що в описі завдання; поки стенд не запущено, замість значення риска.",
   "ed.a.general.story.helpLimit": "До 64 КБ",
   "ed.a.general.story.helpDefault": "Без легенди.",
   "ed.a.general.story.empty": "Легенди немає",

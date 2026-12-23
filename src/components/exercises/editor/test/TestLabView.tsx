@@ -376,7 +376,8 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
               <div className={cn("flex flex-col gap-6", consoleDevice && "@[980px]:flex-row @[980px]:items-start")}>
                 <div className="min-w-0 flex-1 space-y-6">
                   {/* The module's cover and story open it: they stand over its first task. */}
-                  {index === 0 && meta?.narrative && <ModuleIntro narrative={meta.narrative} name={meta.exercise.Name} />}
+                  {index === 0 && meta?.narrative && <ModuleIntro narrative={meta.narrative} name={meta.exercise.Name} status={resolveStatus} labReady={labReadyForCheck && !isStatic} openingKey={openingKey}
+                    onOpenExternal={(target, destination) => (target.port === CONSOLE_PORT ? openConsole(target.device) : deploy.openLink(target.device, target.port, destination))} />}
                   {task && values && <ParticipantTask key={task.ID} task={task} number={index + 1} values={values} deployId={deploy.deployId} runAnswer={deploy.tasks.find((entry) => entry.TaskID === task.ID)?.Answer} labReady={labReadyForCheck}
                     waitingForLab={!isStatic && !ready} locked={unsolvedRequires(task).map((entry) => ({ key: entry.Key, name: entry.Name }))}
                     randomFlag={isStatic && task.Check.Answer?.Type === "flag" && (task.Check.Answer.Values ?? []).length === 0} solvedAt={solvedAt} stateView={stateView}

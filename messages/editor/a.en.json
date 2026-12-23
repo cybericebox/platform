@@ -37,7 +37,7 @@
   "ed.a.general.files.empty": "No files",
   "ed.a.general.story.label": "Story",
   "ed.a.general.story.hint": "The description is the catalog card for authors; the participant sees the story before the tasks.",
-  "ed.a.general.story.helpIntro": "The setting and the goal of the module, in words for the participant. No substitutions.",
+  "ed.a.general.story.helpIntro": "The setting and the goal of the module, in words for the participant. The same placeholders as a task text; until the lab runs, a dash stands for the value.",
   "ed.a.general.story.helpLimit": "Up to 64 KB",
   "ed.a.general.story.helpDefault": "No story.",
   "ed.a.general.story.empty": "No story",

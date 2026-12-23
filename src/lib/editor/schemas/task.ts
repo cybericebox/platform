@@ -135,7 +135,7 @@ const hasRef = (value: string) => value.includes("{{")
 
 // ── Schemas ───────────────────────────────────────────────────────────────────
 
-const placeholderSchema = z
+export const placeholderSchema = z
   .object({
     Key: z.string().min(1),
     Kind: z.enum(["gateway.subnet", "ip", "external.link"]),
