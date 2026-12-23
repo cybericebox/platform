@@ -19,9 +19,12 @@ export function appPath(path: string): string {
   return prefix(LANG) + path
 }
 
-/** The path without the language prefix. */
+/**
+ * The path without the language prefix. Always one leading slash: "/en//host" (or a backslash) must not turn into a
+ * protocol-relative address of another site.
+ */
 export function barePath(pathname: string): string {
-  return pathname.replace(/^\/en(?=\/|$)/, "") || "/"
+  return "/" + pathname.replace(/^\/en(?=\/|$)/, "").replace(/^[/\\]+/, "")
 }
 
 /** The same page (query and hash kept) in `lang`. */
@@ -32,7 +35,10 @@ export function pageIn(lang: Lang, { pathname, search, hash }: { pathname: strin
 /** Remember the choice for a year and open the same page in it. */
 export function switchLanguage(lang: Lang): void {
   document.cookie = `${COOKIE_LANGUAGE}=${lang}; Path=/; SameSite=Lax; Secure; Max-Age=${MAX_AGE}`
-  window.location.assign(pageIn(lang, window.location))
+  const target = pageIn(lang, window.location)
+  // the address comes from the current one: only this site is ever opened
+  const { origin } = window.location
+  window.location.assign(new URL(target, origin).origin === origin ? target : "/")
 }
 
 /**

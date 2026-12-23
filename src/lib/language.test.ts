@@ -1,10 +1,10 @@
 import { runInNewContext } from "node:vm"
 import { describe, expect, it, vi } from "vitest"
-import { LANGUAGE_BOOT_SCRIPT, appPath, barePath, pageIn } from "./language"
+import { LANGUAGE_BOOT_SCRIPT, appPath, barePath, pageIn, switchLanguage } from "./language"
 
 // The head script in a fake page: what it does with an address and a cookie.
 function boot(address: string, cookie = "") {
-  const url = new URL(address, "https://id.example.test")
+  const url = new URL(address.startsWith("https:") ? address : "https://id.example.test" + address)
   const replace = vi.fn()
   const stop = vi.fn()
   const meta: { name?: string; content?: string }[] = []
@@ -44,6 +44,32 @@ describe("language boot script", () => {
 })
 
 describe("language paths", () => {
+  it("never builds an address of another site", () => {
+    const site = "https://id.example.test"
+    for (const pathname of ["/en//evil.com/", "/en/\\evil.com", "//evil.com", "/\\evil.com", "/en/\\/evil.com", "/en", "/english/"]) {
+      for (const lang of ["uk", "en"] as const) {
+        const target = pageIn(lang, { pathname, search: "", hash: "" })
+        expect(new URL(target, site).origin, `${lang} ${pathname}`).toBe(site)
+      }
+      // the head script of the Ukrainian pages builds its own address
+      const moved = boot(site + pathname, "cib_lang=en").to
+      if (moved) expect(new URL(moved, site).origin, `boot ${pathname}`).toBe(site)
+    }
+    expect(barePath("/en//evil.com/")).toBe("/evil.com/")
+    expect(barePath("/en/\\evil.com")).toBe("/evil.com")
+    expect(barePath("//evil.com")).toBe("/evil.com")
+    expect(barePath("/english/")).toBe("/english/")
+  })
+
+  it("switches to the root page rather than to another site", () => {
+    const assign = vi.fn()
+    vi.stubGlobal("document", { cookie: "" })
+    vi.stubGlobal("window", { location: { pathname: "/en//evil.com/", search: "?a=1", hash: "", origin: "https://id.example.test", assign } })
+    switchLanguage("uk")
+    expect(assign).toHaveBeenCalledWith("/evil.com/?a=1")
+    vi.unstubAllGlobals()
+  })
+
   it("strips the prefix and moves a page between the languages", () => {
     expect(barePath("/en/profile/")).toBe("/profile/")
     expect(barePath("/en")).toBe("/")

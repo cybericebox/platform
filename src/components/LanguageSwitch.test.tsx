@@ -35,7 +35,7 @@ describe("LanguageSwitch", () => {
 
   it("remembers the choice for this host only and opens the same page with its query", () => {
     const assign = vi.fn()
-    vi.stubGlobal("location", { pathname: "/sign-in/", search: "?return_to=x", hash: "", assign })
+    vi.stubGlobal("location", { pathname: "/sign-in/", search: "?return_to=x", hash: "", origin: "https://id.example.test", assign })
     const cookie = vi.spyOn(document, "cookie", "set")
     act(() => host.querySelector("a")!.click())
     expect(cookie).toHaveBeenCalledWith("cib_lang=en; Path=/; SameSite=Lax; Secure; Max-Age=31536000")
