@@ -66,7 +66,8 @@ func (s Spec) Dangerous() bool { return s.Reveals != 0 || s.Traits != 0 }
 var secondFactorRights = []Right{
 	RolesManage, RolesGrant, GroupsManage, EventStaffGrant, EventStaffRevoke, EventOwnerReplace, ModuleAccessGrant,
 	ModuleOwnerReplace, UsersDelete, UsersStatus, EventDelete, ModuleDelete, ModuleExportSecrets, EventMailSecrets,
-	SettingsEdit, MailEdit, InfraOperate, InfraAgents, InfraDelete, AuditAddresses, EventExport,
+	SettingsEdit, MailEdit, InfraOperate, InfraAgents, InfraDelete, AuditAddresses, EventExport, EventParticipantsSignin,
+	EventRegistryEdit,
 }
 
 var byRight = func() map[Right]Spec {

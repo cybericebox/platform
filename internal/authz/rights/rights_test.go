@@ -180,7 +180,7 @@ func TestSecondFactorRights(t *testing.T) {
 			}
 		}
 	}
-	if len(got) != len(secondFactorRights) || len(got) != 21 {
+	if len(got) != len(secondFactorRights) || len(got) != 23 {
 		t.Errorf("rights with a second factor = %d: %v", len(got), got)
 	}
 	// The ordinary work of a jury, a moderator and an author needs none.
@@ -189,6 +189,22 @@ func TestSecondFactorRights(t *testing.T) {
 			if s, _ := Lookup(r); s.RequiresSecondFactor {
 				t.Errorf("%s holds %s, which needs a second factor", key, r)
 			}
+		}
+	}
+}
+
+// secretsWithoutFactor are the rights that reveal secrets and still work without a second factor, each with the reason.
+var secretsWithoutFactor = map[Right]string{}
+
+// A right that reveals secrets needs a second factor, unless it is listed with a reason.
+func TestRightsThatRevealSecretsNeedASecondFactor(t *testing.T) {
+	for _, s := range Catalogue() {
+		reason, excepted := secretsWithoutFactor[s.Right]
+		switch needs := s.Reveals&RevealsSecrets != 0 && !s.RequiresSecondFactor; {
+		case needs && !excepted:
+			t.Errorf("%s reveals secrets and needs no second factor", s.Right)
+		case excepted && (!needs || reason == ""):
+			t.Errorf("%s: a stale exception or one without a reason", s.Right)
 		}
 	}
 }
