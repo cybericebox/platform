@@ -235,11 +235,13 @@ function ProfileShell() {
         return <PrivacyTab account={account} />
     }
   }
-  const name = `${account.FirstName} ${account.LastName}`.trim()
+
   // "With us since": one quiet line under the title; no date, no line.
   const since = memberSince(account.CreatedAt)
   const sinceLine = since && <p data-since className="mt-1 whitespace-nowrap text-xs text-dim">{t("profile.memberSinceDate", since)}</p>
 
+  // The page title with the way back to the site the person came from: in the left column on a desktop (so nothing
+  // slides under it while the right column scrolls), above the content on a phone.
   const heading = (
         <div className="flex items-center gap-3">
           {back && backKey ? (

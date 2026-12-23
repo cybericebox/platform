@@ -9,6 +9,7 @@ import { ChunkRecovery } from "@/components/ChunkRecovery"
 import { CHUNK_RECOVERY_BOOT_SCRIPT } from "@/lib/chunkRecovery"
 import { THEME_BOOT_SCRIPT } from "@/lib/theme"
 import { ToastProvider } from "@/components/ui/toast"
+import { OverflowTipLayer } from "@/components/ui/overflow-tip"
 import { SiteBanners } from "@/components/SiteBanners"
 import { t } from "@/i18n/t"
 import { settingsAttrs } from "@/lib/settings"
@@ -43,6 +44,7 @@ export default function RootLayout({
         <SiteBanners />
         <QueryProvider><ToastProvider>{children}</ToastProvider></QueryProvider>
         <ServiceStatusGate />
+        <OverflowTipLayer />
         {/* the consent panel is always mounted ("Cookie settings"); GA loads only when configured */}
         <Analytics gaId={process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID} />
       </body>

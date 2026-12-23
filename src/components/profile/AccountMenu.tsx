@@ -77,8 +77,8 @@ export function AccountMenu({ account }: { account: Account }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="account-menu max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto" collisionPadding={16}>
         <DropdownMenuLabel className="account-menu__identity">
-          <span className="account-menu__label font-medium" title={fullName}>{fullName}</span>
-          <span className="account-menu__label text-xs font-normal text-dim" title={account.Email}>{account.Email}</span>
+          <span className="account-menu__label font-medium" data-overflow-tip={fullName}>{fullName}</span>
+          <span className="account-menu__label text-xs font-normal text-dim" data-overflow-tip={account.Email}>{account.Email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {entries.filter((entry) => entry.kind === "link").map((entry) => {
