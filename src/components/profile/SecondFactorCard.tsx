@@ -15,6 +15,7 @@ import {
   getSecondFactorStatus,
   regenerateRecoveryCodes,
   removeTotp,
+  stepUp,
   type ConfirmMethod,
   type SecondFactorStatus,
   type TotpEnrolment,
@@ -35,7 +36,7 @@ import { localizedError } from "@/i18n/apiError"
 
 import { redirectToSignInAgain } from "@/lib/auth"
 import { inlineLinkClass } from "@/components/auth/parts"
-import { passkeysSupported } from "@/lib/passkey"
+import { isPasskeyDismissed, passkeysSupported } from "@/lib/passkey"
 import { cleanTotpCode, confirmMethods, factorStepUpFresh, TOTP_DIGITS } from "@/lib/stepUp"
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog"
 import { ConfirmFields, confirmErrorPlace, useConfirmForm, type ConfirmForm } from "./StepUpFields"
@@ -160,13 +161,32 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   // The secret and the typed code go with the dialog.
   const closeScan = () => { setEnrolment(null); setScanCode(""); setScanCodeError(null); setScanError(null) }
 
+  // The confirmation made at the start holds five minutes, and an app takes longer to install: past that the account's
+  // passkey (its only factor while the authenticator is being set up) is asked for again and the setup goes on.
+  const canConfirmAgain = Boolean(status?.HasSecondFactor) && methods.includes("passkey")
+  const confirmAgain = async () => {
+    await stepUp("passkey")
+    markStepUp("passkey")
+  }
+  const sendCode = async () => {
+    if (canConfirmAgain && !factorStepUpFresh(status)) await confirmAgain()
+    try {
+      return await finishTotpFactor(scanCode)
+    } catch (err) {
+      // the server's clock decides, whatever this page thought
+      if (!canConfirmAgain || !(err instanceof ApiError) || err.code !== STEP_UP_REQUIRED) throw err
+      await confirmAgain()
+      return finishTotpFactor(scanCode)
+    }
+  }
+
   const finish = async () => {
     if (scanCode.length !== TOTP_DIGITS) { setScanCodeError(() => t("validation.totpCode")); return }
     setScanBusy(true)
     setScanError(null)
     setScanCodeError(null)
     try {
-      const { RecoveryCodes: codes, Pending } = await finishTotpFactor(scanCode)
+      const { RecoveryCodes: codes, Pending } = await sendCode()
       // A super administrator's first factor is held until the mailed link is opened: that step has its own screen.
       if (Pending) {
         closeScan()
@@ -189,6 +209,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
     } catch (err) {
       const fieldError = fieldErrorMessage(err, [TOTP_INVALID_CODE, TOTP_CODE_USED])
       if (fieldError) setScanCodeError(fieldError)
+      else if (isPasskeyDismissed(err)) setScanError(() => t("stepUp.passkeyCancelled"))
       else if (err instanceof ApiError && err.code === STEP_UP_REQUIRED) { clearStepUp(); setScanError(() => localizedError(err)) }
       else setScanError(() => localizedError(err))
     } finally {
