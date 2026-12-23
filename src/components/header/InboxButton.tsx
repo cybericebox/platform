@@ -282,6 +282,9 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
 
   if (!enabled) return null
 
+  // A window beside a sidebar trigger has no room beside it on a phone: there it opens under the trigger.
+  const panelSide = side === "right" && typeof window !== "undefined" && window.innerWidth < 768 ? "bottom" : side
+
   const badge = bellCount(unread, counts)
   const badgeText = badge > 99 ? "99+" : badge > 0 ? String(badge) : ""
   const bell = bellLabel(unread, counts)
@@ -406,7 +409,7 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
         </button>}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align={align} side={side} sideOffset={side === "bottom" ? 20 : 8} collisionPadding={12} aria-label={t("inbox.title")} className="ib-head ib-head-panel">
+        <Popover.Content align={align} side={panelSide} sideOffset={side === "bottom" ? 20 : 8} collisionPadding={12} aria-label={t("inbox.title")} className="ib-head ib-head-panel">
           <div className="ib-head-panel__head">
             <h2><span className="ib-head-sr">{t("inbox.title")}</span><Bell size={19} strokeWidth={2} aria-hidden="true" /></h2>
             <div>
