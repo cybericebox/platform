@@ -130,3 +130,17 @@ func (q *Queries) ListUserRoleGrants(ctx context.Context, userID uuid.UUID) ([]L
 	}
 	return items, nil
 }
+
+const rightsModuleOwner = `-- name: RightsModuleOwner :one
+SELECT owner_event_id
+FROM exercises
+WHERE id = $1
+`
+
+// The event that owns a module; null for a catalog module.
+func (q *Queries) RightsModuleOwner(ctx context.Context, moduleID uuid.UUID) (uuid.NullUUID, error) {
+	row := q.db.QueryRow(ctx, rightsModuleOwner, moduleID)
+	var owner_event_id uuid.NullUUID
+	err := row.Scan(&owner_event_id)
+	return owner_event_id, err
+}

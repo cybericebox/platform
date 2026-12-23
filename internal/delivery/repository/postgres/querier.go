@@ -2783,6 +2783,8 @@ type Querier interface {
 	RevokeUserSession(ctx context.Context, arg RevokeUserSessionParams) ([]RevokeUserSessionRow, error)
 	RevokeUserSessions(ctx context.Context, arg RevokeUserSessionsParams) ([]RevokeUserSessionsRow, error)
 	RevokeUserSessionsExcept(ctx context.Context, arg RevokeUserSessionsExceptParams) ([]RevokeUserSessionsExceptRow, error)
+	// The event that owns a module; null for a catalog module.
+	RightsModuleOwner(ctx context.Context, moduleID uuid.UUID) (uuid.NullUUID, error)
 	RollbackEmailTemplate(ctx context.Context, arg RollbackEmailTemplateParams) (NotificationEmailTemplate, error)
 	RollbackInAppTemplate(ctx context.Context, arg RollbackInAppTemplateParams) (NotificationInAppTemplate, error)
 	// Folds up to batch_size observations after the cursor, in arrival order, into

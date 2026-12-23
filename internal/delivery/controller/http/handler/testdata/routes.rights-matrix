@@ -1,0 +1,629 @@
+GET /access/groups | roles.view or groups.manage or event.staff.grant | all: admin,admin_viewer,super_admin
+POST /access/groups | groups.manage | all: admin,super_admin | 2fa
+DELETE /access/groups/:id | groups.manage | all: admin,super_admin | 2fa
+GET /access/groups/:id | roles.view or groups.manage or event.staff.grant | all: admin,admin_viewer,super_admin
+PATCH /access/groups/:id | groups.manage | all: admin,super_admin | 2fa
+GET /access/groups/:id/grants | roles.view | all: admin,admin_viewer,super_admin
+POST /access/groups/:id/grants | roles.grant | all: admin,super_admin | 2fa
+DELETE /access/groups/:id/grants/:grantID | roles.grant | all: admin,super_admin | 2fa
+DELETE /access/groups/:id/members/:userID | groups.manage | all: admin,super_admin | 2fa
+PUT /access/groups/:id/members/:userID | groups.manage | all: admin,super_admin | 2fa
+GET /admin/assistant/statistics | brain.stats | all: super_admin
+PUT /admin/assistant/statistics/defaults/:source | brain.stats | all: super_admin
+GET /admin/assistant/statistics/events/:eventID | brain.stats or event.stats_source | all: admin,super_admin
+PUT /admin/assistant/statistics/events/:eventID | brain.stats or event.stats_source | all: admin,super_admin
+GET /admin/audit-log | audit.view | all: admin,admin_viewer,super_admin
+GET /admin/audit-log/export | audit.view | all: admin,admin_viewer,super_admin
+GET /admin/client-addresses | audit.addresses | all: super_admin | 2fa
+GET /admin/dashboard | event.see or infra.view or module.elevation.decide or errors.view or analytics.view or users.view | all: admin,admin_viewer,catalog_manager,super_admin,support,sysadmin
+GET /admin/errors | errors.view | all: admin_viewer,super_admin,sysadmin
+GET /admin/errors/:groupID | errors.view | all: admin_viewer,super_admin,sysadmin
+PATCH /admin/errors/:groupID/status | errors.manage | all: super_admin,sysadmin
+POST /admin/errors/bulk/ignore | errors.manage | all: super_admin,sysadmin
+POST /admin/errors/bulk/reopen | errors.manage | all: super_admin,sysadmin
+POST /admin/errors/bulk/resolve | errors.manage | all: super_admin,sysadmin
+GET /admin/errors/not-found | errors.view | all: admin_viewer,super_admin,sysadmin
+GET /admin/errors/settings | errors.view | all: admin_viewer,super_admin,sysadmin
+PUT /admin/errors/settings | errors.manage | all: super_admin,sysadmin
+POST /admin/errors/settings/test | errors.manage | all: super_admin,sysadmin
+GET /admin/errors/stream | errors.view | all: admin_viewer,super_admin,sysadmin
+GET /admin/fairplay/findings | audit.addresses | all: super_admin | 2fa
+GET /admin/fairplay/findings/:findingID/evidence | audit.addresses | all: super_admin | 2fa
+GET /analytics/events | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/events/export.csv | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/events/table | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/infrastructure | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/infrastructure/export.csv | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/mail | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/mail/export.csv | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/overview | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/overview/export.csv | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/tasks | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/tasks/export.csv | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/tasks/table | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/users | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/users/export.csv | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/users/people | analytics.people | all: super_admin
+GET /assistant/ideas | brain.use | all: cyberbrain_user,super_admin
+POST /assistant/sessions | brain.use | all: cyberbrain_user,super_admin
+DELETE /assistant/sessions/:id | brain.use | all: cyberbrain_user,super_admin
+GET /assistant/sessions/:id/archive | brain.use | all: cyberbrain_user,super_admin
+POST /assistant/sessions/:id/attachments | brain.use | all: cyberbrain_user,super_admin
+DELETE /assistant/sessions/:id/attachments/:aid | brain.use | all: cyberbrain_user,super_admin
+GET /assistant/sessions/:id/events | brain.use | all: cyberbrain_user,super_admin
+POST /assistant/sessions/:id/messages | brain.use | all: cyberbrain_user,super_admin
+POST /assistant/sessions/:id/save | brain.use | all: cyberbrain_user,super_admin
+POST /assistant/sessions/:id/start | brain.use | all: cyberbrain_user,super_admin
+POST /assistant/sessions/:id/stop | brain.use | all: cyberbrain_user,super_admin
+GET /events | event.see | all: admin,admin_viewer,super_admin
+POST /events | event.create | all: admin,super_admin
+DELETE /events/:id | event.delete | all: admin,super_admin | 2fa
+GET /events/:id | event.see | all: admin,admin_viewer,super_admin | event: event_analyst,event_communications,event_content,event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author,event_teams
+PUT /events/:id | event.basics.edit | all: admin,super_admin | event: event_manager,event_owner
+POST /events/:id/archive | event.archive | all: admin,super_admin | event: event_owner
+GET /events/:id/config | event.settings.view | all: admin,admin_viewer,super_admin
+PUT /events/:id/config | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+PUT /events/:id/infrastructure | event.limits.edit | all: admin,super_admin
+GET /events/:id/manage/access | event.open | all: admin,admin_viewer,super_admin | event: event_analyst,event_communications,event_content,event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author,event_teams
+GET /events/:id/manage/analytics/access | event.stats.view or event.stats.sensitive | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/communications | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/communications/export.csv | event.export and event.stats.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/analytics/integrity | event.stats.sensitive | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/analytics/integrity/dismissals | event.stats.sensitive | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/analytics/integrity/dismissals | event.stats.review | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/analytics/integrity/dismissals/:dismissalID | event.stats.review | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/analytics/integrity/export.csv | event.export and event.stats.sensitive | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/analytics/integrity/flags | event.stats.sensitive | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/analytics/integrity/solves/:teamChallengeID/review | event.stats.review | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+PUT /events/:id/manage/analytics/integrity/solves/:teamChallengeID/review | event.stats.review | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/analytics/lab-telemetry | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/lab-telemetry/transitions | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/overview | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/overview/export.csv | event.export and event.stats.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/analytics/participants | event.stats.people | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/analytics/participants/export.csv | event.export and event.stats.people | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/analytics/progress/heatmap | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/progress/inactive | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/progress/inactive/export.csv | event.export and event.stats.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/analytics/progress/matrix | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/progress/matrix/export.csv | event.export and event.stats.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/analytics/progress/scores | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/report | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/report/export.zip | event.export and event.stats.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/analytics/stands | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/stands/export.csv | event.export and event.stats.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/analytics/submissions | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/submissions/export.csv | event.export and event.stats.people | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/analytics/tasks | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/tasks/:challengeID | event.stats.view | all: admin,admin_viewer,super_admin | event: event_analyst,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/analytics/tasks/:challengeID/choices | event.stats.sensitive | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/analytics/tasks/:challengeID/wrong-answers | event.stats.sensitive | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/analytics/tasks/export.csv | event.export and event.stats.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/analytics/usage | event.stats.people | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/analytics/usage/export.csv | event.export and event.stats.people | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+POST /events/:id/manage/answer-files | event.forms.answers | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+GET /events/:id/manage/answer-files/:fileID | event.forms.answers | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+PUT /events/:id/manage/appearance | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/banners | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/banners | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/banners/:bannerID | event.comms.delete | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/banners/:bannerID | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/brand-drafts/:kind | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/broadcasts | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/broadcasts | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/broadcasts/:broadcastID | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/broadcasts/:broadcastID/cancel | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/broadcasts/:broadcastID/deliveries | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/broadcasts/:broadcastID/deliveries/export | event.export and event.comms.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+POST /events/:id/manage/broadcasts/audience-count | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/config | event.settings.view | all: admin,admin_viewer,super_admin | event: event_content,event_manager,event_moderator,event_observer,event_owner
+PUT /events/:id/manage/config | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/content | event.pages.view | all: admin,admin_viewer,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_observer,event_owner
+POST /events/:id/manage/content-images | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/content/landing | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/content/landing/draft | event.pages.delete | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+POST /events/:id/manage/content/landing/publish | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/content/live | event.pages.view | all: admin,admin_viewer,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_observer,event_owner
+PUT /events/:id/manage/content/live | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+POST /events/:id/manage/content/live/logos | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+POST /events/:id/manage/content/live/publish | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/content/live/screen-link | event.pages.delete | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/content/live/screen-link | event.pages.view | all: admin,admin_viewer,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_observer,event_owner
+POST /events/:id/manage/content/live/screen-link | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+POST /events/:id/manage/content/live/screen-link/regenerate | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/content/live/screen-order | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/content/live/screens | event.pages.view | all: admin,admin_viewer,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_observer,event_owner
+POST /events/:id/manage/content/live/screens | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/content/live/screens/:screenID | event.pages.delete | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/content/live/screens/:screenID | event.pages.view | all: admin,admin_viewer,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_observer,event_owner
+PATCH /events/:id/manage/content/live/screens/:screenID | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/content/live/screens/:screenID/draft | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+POST /events/:id/manage/content/live/screens/:screenID/duplicate | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/content/live/screens/:screenID/link | event.pages.delete | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/content/live/screens/:screenID/link | event.pages.view | all: admin,admin_viewer,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_observer,event_owner
+POST /events/:id/manage/content/live/screens/:screenID/link | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+POST /events/:id/manage/content/live/screens/:screenID/link/regenerate | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+POST /events/:id/manage/content/live/screens/:screenID/publish | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/content/live/screens/:screenID/version | event.pages.view | all: admin,admin_viewer,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/content/live/version | event.pages.view | all: admin,admin_viewer,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/content/variables | event.pages.view | all: admin,admin_viewer,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/exercise-catalog | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author
+GET /events/:id/manage/exercise-catalog/:versionID | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author
+GET /events/:id/manage/exercise-catalog/tags | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author
+GET /events/:id/manage/exercises | event.tasks.view | all: admin,admin_viewer,super_admin | event: event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author
+POST /events/:id/manage/exercises | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+DELETE /events/:id/manage/exercises/:exerciseID | event.tasks.remove | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+GET /events/:id/manage/exercises/:exerciseID/challenges | event.tasks.view | all: admin,admin_viewer,super_admin | event: event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author
+PUT /events/:id/manage/exercises/:exerciseID/challenges/:challengeID | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+PUT /events/:id/manage/exercises/:exerciseID/challenges/:challengeID/hints | event.tasks.hints | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+PUT /events/:id/manage/exercises/:exerciseID/challenges/:challengeID/relations | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+PUT /events/:id/manage/exercises/:exerciseID/challenges/scoring | event.tasks.scoring | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/exercises/:exerciseID/fork | module.copy | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/exercises/:exerciseID/open | event.tasks.show | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+PUT /events/:id/manage/exercises/:exerciseID/placement | event.tasks.show | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/exercises/:exerciseID/replace | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+POST /events/:id/manage/exercises/:exerciseID/revert | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+PUT /events/:id/manage/exercises/:exerciseID/stage | event.tasks.show | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/exercises/:exerciseID/team-copies | event.tasks.view | all: admin,admin_viewer,super_admin | event: event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author
+POST /events/:id/manage/exercises/:exerciseID/team-copies/sync | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+POST /events/:id/manage/exercises/:exerciseID/update | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+POST /events/:id/manage/exercises/:exerciseID/update/preview | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+POST /events/:id/manage/exercises/bulk/detach | event.tasks.remove | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+PUT /events/:id/manage/exercises/bulk/scoring | event.tasks.scoring | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+PUT /events/:id/manage/exercises/bulk/showing | event.tasks.show | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+PUT /events/:id/manage/exercises/order | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+GET /events/:id/manage/fairplay/cases | event.fairplay.view | all: admin,admin_viewer,super_admin | event: event_jury,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/fairplay/cases/:caseId | event.fairplay.view | all: admin,admin_viewer,super_admin | event: event_jury,event_manager,event_moderator,event_observer,event_owner
+POST /events/:id/manage/fairplay/cases/:caseId/decision | event.verdicts.decide | all: admin,super_admin | event: event_jury,event_owner
+POST /events/:id/manage/fairplay/cases/:caseId/revision | event.verdicts.decide | all: admin,super_admin | event: event_jury,event_owner
+GET /events/:id/manage/fairplay/reports | event.fairplay.view | all: admin,admin_viewer,super_admin | event: event_jury,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/fairplay/reports/:reportId | event.fairplay.view | all: admin,admin_viewer,super_admin | event: event_jury,event_manager,event_moderator,event_observer,event_owner
+POST /events/:id/manage/fairplay/reports/:reportId/answer | event.fairplay.answer | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/fairplay/reports/:reportId/case | event.fairplay.answer | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/fairplay/tasks | event.fairplay.view | all: admin,admin_viewer,super_admin | event: event_jury,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/fairplay/timeline | event.fairplay.view | all: admin,admin_viewer,super_admin | event: event_jury,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/forms | event.forms.view | all: admin,admin_viewer,super_admin | event: event_content,event_manager,event_moderator,event_observer,event_owner,event_teams
+POST /events/:id/manage/forms | event.forms.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/forms/:formID | event.forms.view | all: admin,admin_viewer,super_admin | event: event_content,event_manager,event_moderator,event_observer,event_owner,event_teams
+PUT /events/:id/manage/forms/:formID | event.forms.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/forms/:formID/answers | event.forms.answers | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+GET /events/:id/manage/forms/:formID/assignments | event.forms.view | all: admin,admin_viewer,super_admin | event: event_content,event_manager,event_moderator,event_observer,event_owner,event_teams
+DELETE /events/:id/manage/forms/:formID/assignments/:assignmentID | event.forms.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/forms/:formID/assignments/:assignmentID/blocks | event.forms.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/forms/:formID/assignments/:assignmentID/impact | event.forms.view | all: admin,admin_viewer,super_admin | event: event_content,event_manager,event_moderator,event_observer,event_owner,event_teams
+POST /events/:id/manage/forms/:formID/assignments/:assignmentID/remind | event.forms.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/forms/:formID/assignments/:assignmentID/remind | event.forms.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/forms/:formID/deliveries | event.forms.answers | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/forms/:formID/deliveries | event.forms.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+POST /events/:id/manage/forms/:formID/deliveries/:userID/accept | event.forms.review | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/forms/:formID/deliveries/:userID/return | event.forms.review | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/forms/:formID/deliveries/:userID/waive | event.forms.review | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+PUT /events/:id/manage/general | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/head | event.owner.replace | all: admin,super_admin | event: event_owner | 2fa
+GET /events/:id/manage/hint-unlocks | event.attempts.view | all: admin,admin_viewer,super_admin | event: event_jury,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/hints | event.tasks.view | all: admin,admin_viewer,super_admin | event: event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author
+PUT /events/:id/manage/hints | event.tasks.hints | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/images/availability | event.registry.view | all: admin,admin_viewer,super_admin | event: event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author
+GET /events/:id/manage/journal | event.journal.view | all: admin,admin_viewer,super_admin | event: event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/labs | event.labs.view | all: admin,admin_viewer,super_admin | event: event_lab_operator,event_manager,event_moderator,event_observer,event_owner
+POST /events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/rescue | event.labs.operate | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+POST /events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/reset | event.labs.operate | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+GET /events/:id/manage/labs/:teamID/detail | event.labs.view | all: admin,admin_viewer,super_admin | event: event_lab_operator,event_manager,event_moderator,event_observer,event_owner
+POST /events/:id/manage/labs/:teamID/recreate | event.labs.operate | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+GET /events/:id/manage/labs/moderators/board | event.labs.modteam | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+GET /events/:id/manage/labs/moderators/challenges | event.labs.modteam | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+GET /events/:id/manage/labs/moderators/challenges/:challengeID/files/:fileID | event.labs.modteam | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+GET /events/:id/manage/labs/moderators/challenges/:challengeID/lab | event.labs.modteam | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+POST /events/:id/manage/labs/moderators/challenges/:challengeID/lab/link | event.labs.modteam | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+GET /events/:id/manage/labs/moderators/challenges/:challengeID/solves | event.labs.modteam | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+POST /events/:id/manage/labs/moderators/challenges/:challengeID/submit | event.labs.modteam | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+GET /events/:id/manage/labs/moderators/team | event.labs.modteam | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+GET /events/:id/manage/labs/moderators/vpn | event.labs.modteam | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+GET /events/:id/manage/labs/moderators/vpn/status | event.labs.modteam | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/labs/settings | event.labs.operate | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+GET /events/:id/manage/lifecycle | event.settings.view | all: admin,admin_viewer,super_admin | event: event_content,event_manager,event_moderator,event_observer,event_owner
+PUT /events/:id/manage/lifecycle | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/lifecycle/changes | event.settings.view | all: admin,admin_viewer,super_admin | event: event_content,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/list-columns/:list | event.settings.view | all: admin,admin_viewer,super_admin | event: event_content,event_manager,event_moderator,event_observer,event_owner
+PUT /events/:id/manage/list-columns/:list | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/logo | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+POST /events/:id/manage/logo | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/mail | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/mail/identity | event.mail.secrets | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/mail/journal | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/mail/smtp | event.mail.secrets | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+PUT /events/:id/manage/mail/smtp | event.mail.secrets | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+POST /events/:id/manage/mail/smtp/test | event.mail.secrets | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/name | event.open | all: admin,admin_viewer,super_admin | event: event_analyst,event_communications,event_content,event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author,event_teams
+PUT /events/:id/manage/name | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/notification-subscriptions | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/notification-subscriptions | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/notification-subscriptions/:signalType/:channel | event.comms.delete | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/notification-templates/custom | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/custom | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/notification-templates/custom/:templateID | event.comms.delete | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/notification-templates/custom/:templateID | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/notification-templates/custom/:templateID | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/notification-templates/email | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/email | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/notification-templates/email/:templateID | event.comms.delete | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/notification-templates/email/:templateID | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/notification-templates/email/:templateID | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/email/:templateID/customize | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/email/:templateID/images | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/email/:templateID/publish | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/email/:templateID/rollback | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/email/:templateID/test | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/notification-templates/email/brand/logo | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/notification-templates/email/images/:fileID | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/notification-templates/email/presets | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/email/preview | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/notification-templates/email/type/:notificationType | event.comms.delete | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/notification-templates/in-app | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/in-app | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/notification-templates/in-app/:templateID | event.comms.delete | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/notification-templates/in-app/:templateID | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/notification-templates/in-app/:templateID | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/in-app/:templateID/customize | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/in-app/:templateID/publish | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/in-app/:templateID/rollback | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/notification-templates/in-app/type/:notificationType | event.comms.delete | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/notification-types | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+GET /events/:id/manage/page-gates/:pageID | event.pages.view | all: admin,admin_viewer,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_observer,event_owner
+PUT /events/:id/manage/page-gates/:pageID | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+POST /events/:id/manage/page-gates/:pageID/waive | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/pages | event.pages.view | all: admin,admin_viewer,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_observer,event_owner
+POST /events/:id/manage/pages | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/pages/:pageID | event.pages.delete | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+PUT /events/:id/manage/pages/:pageID | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/pages/:pageID/draft | event.pages.delete | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+POST /events/:id/manage/pages/:pageID/publish | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/pages/:slug | event.pages.view | all: admin,admin_viewer,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/participant-form | event.forms.view | all: admin,admin_viewer,super_admin | event: event_content,event_manager,event_moderator,event_observer,event_owner,event_teams
+PUT /events/:id/manage/participant-form | event.forms.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/participant-form/answers | event.forms.answers | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+GET /events/:id/manage/participant-preview/board | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/participant-preview/catalog | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/participant-preview/labs/:deployID | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/participant-preview/runs | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/participant-preview/selections/:selectionID/cover | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/participant-preview/selections/:selectionID/files/:fileID | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/participant-preview/selections/:selectionID/lab | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/participant-preview/selections/:selectionID/proxy | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+DELETE /events/:id/manage/participant-preview/selections/:selectionID/run | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/participant-preview/selections/:selectionID/start | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/files/:fileID | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/hints/:hintID/unlock | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/solves | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/submit | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/participant-preview/selections/:selectionID/vpn | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/participant-preview/settings | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+PUT /events/:id/manage/participant-preview/settings | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/participants | event.participants.view | all: admin,admin_viewer,super_admin | event: event_manager,event_moderator,event_observer,event_owner,event_teams
+GET /events/:id/manage/participants/:userID | event.participants.view | all: admin,admin_viewer,super_admin | event: event_manager,event_moderator,event_observer,event_owner,event_teams
+POST /events/:id/manage/participants/:userID/approve | event.participants.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+DELETE /events/:id/manage/participants/:userID/invitation | event.participants.delete | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/participants/:userID/invitation/accept | event.participants.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+PUT /events/:id/manage/participants/:userID/invitation/email | event.participants.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/participants/:userID/invitation/resend | event.participants.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/participants/:userID/reject | event.participants.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/participants/:userID/sign-in-code | event.participants.signin | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams | 2fa
+GET /events/:id/manage/participants/:userID/staff-fields | event.participants.personal | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+PUT /events/:id/manage/participants/:userID/staff-fields | event.participants.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+PUT /events/:id/manage/participants/:userID/team/:teamID | event.participants.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+PUT /events/:id/manage/participants/:userID/visibility | event.participants.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/participants/invitations | event.participants.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+DELETE /events/:id/manage/preview-picture | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+POST /events/:id/manage/preview-picture | event.pages.edit | all: admin,super_admin | event: event_communications,event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/question-corrections | event.answers.view | all: admin,super_admin | event: event_jury,event_manager,event_moderator,event_owner
+POST /events/:id/manage/question-corrections | event.attempts.decide | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/question-corrections/choices | event.answers.view | all: admin,super_admin | event: event_jury,event_manager,event_moderator,event_owner
+POST /events/:id/manage/question-corrections/preview | event.attempts.decide | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/readiness | event.open | all: admin,admin_viewer,super_admin | event: event_analyst,event_communications,event_content,event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author,event_teams
+GET /events/:id/manage/registry-secrets | event.registry.view | all: admin,admin_viewer,super_admin | event: event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author
+POST /events/:id/manage/registry-secrets | event.registry.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+DELETE /events/:id/manage/registry-secrets/:secretId | event.registry.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+PUT /events/:id/manage/registry-secrets/:secretId | event.registry.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+POST /events/:id/manage/registry-secrets/:secretId/check | event.registry.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/resource-plan | event.labs.view | all: admin,admin_viewer,super_admin | event: event_lab_operator,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/resources | event.labs.view | all: admin,admin_viewer,super_admin | event: event_lab_operator,event_manager,event_moderator,event_observer,event_owner
+POST /events/:id/manage/resources/change-requests | event.labs.operate | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+GET /events/:id/manage/results | event.results.view | all: admin,admin_viewer,super_admin | event: event_jury,event_manager,event_moderator,event_observer,event_owner
+GET /events/:id/manage/results-settings | event.results.view | all: admin,admin_viewer,super_admin | event: event_jury,event_manager,event_moderator,event_observer,event_owner
+PUT /events/:id/manage/results-settings | event.results.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/results/export.csv | event.export and event.results.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+POST /events/:id/manage/results/notice | event.results.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+PUT /events/:id/manage/results/opened | event.results.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/run | event.open | all: admin,admin_viewer,super_admin | event: event_analyst,event_communications,event_content,event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author,event_teams
+POST /events/:id/manage/run/extend | event.run | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/run/finish | event.run | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/run/live | event.open | all: admin,admin_viewer,super_admin | event: event_analyst,event_communications,event_content,event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author,event_teams
+GET /events/:id/manage/run/pulse | event.open | all: admin,admin_viewer,super_admin | event: event_analyst,event_communications,event_content,event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author,event_teams
+POST /events/:id/manage/run/start | event.run | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/run/start/cancel | event.run | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/scoring | event.tasks.view | all: admin,admin_viewer,super_admin | event: event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author
+PUT /events/:id/manage/scoring | event.tasks.scoring | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/showing | event.tasks.show | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+GET /events/:id/manage/sign-in-code | event.settings.view | all: admin,admin_viewer,super_admin | event: event_content,event_manager,event_moderator,event_observer,event_owner
+PUT /events/:id/manage/sign-in-code | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/solution-attempts | event.answers.view | all: admin,super_admin | event: event_jury,event_manager,event_moderator,event_owner
+PATCH /events/:id/manage/solution-attempts/:attemptID/decision | event.attempts.decide | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/solution-attempts/annul | event.verdicts.decide | all: admin,super_admin | event: event_jury,event_owner
+GET /events/:id/manage/solution-attempts/export.csv | event.export and event.answers.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
+GET /events/:id/manage/solution-attempts/live | event.answers.view | all: admin,super_admin | event: event_jury,event_manager,event_moderator,event_owner
+GET /events/:id/manage/staff | event.staff.view | all: admin,admin_viewer,super_admin | event: event_manager,event_observer,event_owner
+POST /events/:id/manage/staff | event.staff.grant | all: admin,super_admin | event: event_manager,event_owner | 2fa
+DELETE /events/:id/manage/staff/:staffID | event.staff.revoke | all: admin,super_admin | event: event_manager,event_owner | 2fa
+PATCH /events/:id/manage/staff/:staffID | event.staff.grant | all: admin,super_admin | event: event_manager,event_owner | 2fa
+GET /events/:id/manage/stages | event.tasks.view | all: admin,admin_viewer,super_admin | event: event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author
+POST /events/:id/manage/stages | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+DELETE /events/:id/manage/stages/:stageID | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+PUT /events/:id/manage/stages/:stageID | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+GET /events/:id/manage/stages/:stageID/teams | event.tasks.view | all: admin,admin_viewer,super_admin | event: event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author
+PUT /events/:id/manage/stages/:stageID/teams | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+POST /events/:id/manage/stages/:stageID/teams/copy | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
+GET /events/:id/manage/stages/:stageID/teams/preview | event.tasks.view | all: admin,admin_viewer,super_admin | event: event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author
+GET /events/:id/manage/team-fields | event.forms.view | all: admin,admin_viewer,super_admin | event: event_content,event_manager,event_moderator,event_observer,event_owner,event_teams
+PUT /events/:id/manage/team-fields | event.forms.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/manage/teams | event.teams.view | all: admin,admin_viewer,super_admin | event: event_manager,event_moderator,event_observer,event_owner,event_teams
+POST /events/:id/manage/teams | event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+DELETE /events/:id/manage/teams/:teamID | event.teams.delete | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+GET /events/:id/manage/teams/:teamID | event.teams.view | all: admin,admin_viewer,super_admin | event: event_manager,event_moderator,event_observer,event_owner,event_teams
+PUT /events/:id/manage/teams/:teamID | event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+PUT /events/:id/manage/teams/:teamID/admission | event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+PUT /events/:id/manage/teams/:teamID/captain/:userID | event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/teams/:teamID/form | event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+PUT /events/:id/manage/teams/:teamID/hidden | event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/teams/:teamID/invitations | event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+DELETE /events/:id/manage/teams/:teamID/members/:userID | event.teams.delete | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/teams/:teamID/members/:userID | event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+PUT /events/:id/manage/teams/:teamID/members/:userID/replace | event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+GET /events/:id/manage/teams/:teamID/staff-fields | event.teams.view | all: admin,admin_viewer,super_admin | event: event_manager,event_moderator,event_observer,event_owner,event_teams
+PUT /events/:id/manage/teams/:teamID/staff-fields | event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/teams/batch | event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/teams/form | event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+PUT /events/:id/manage/theme | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+GET /events/:id/managers | event.staff.view | all: admin,admin_viewer,super_admin
+DELETE /events/:id/managers/:userID | event.staff.revoke | all: admin,super_admin | 2fa
+PUT /events/:id/managers/:userID | event.staff.grant | all: admin,super_admin | 2fa
+GET /events/:id/participants | event.participants.view | all: admin,admin_viewer,super_admin
+POST /events/:id/participants/:userID/approve | event.participants.edit | all: admin,super_admin
+POST /events/:id/participants/:userID/reject | event.participants.edit | all: admin,super_admin
+GET /events/:id/results/participation | event.labs.modteam | all: admin,super_admin | event: event_lab_operator,event_manager,event_moderator,event_owner
+GET /events/:id/solution-attempts | event.answers.view | all: admin,super_admin
+PATCH /events/:id/solution-attempts/:attemptID/decision | event.attempts.decide | all: admin,super_admin
+PUT /events/:id/theme | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
+POST /events/:id/unarchive | event.archive | all: admin,super_admin | event: event_owner
+POST /events/bulk/archive | event.archive | all: admin,super_admin
+GET /events/facets | event.see | all: admin,admin_viewer,super_admin
+GET /events/organizers | event.see | all: admin,admin_viewer,super_admin
+POST /events/self/render-grant | event.open | all: admin,admin_viewer,super_admin | event: event_analyst,event_communications,event_content,event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author,event_teams
+GET /exercises | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses
+POST /exercises | module.create | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+DELETE /exercises/:id | module.delete | all: admin,catalog_manager,super_admin | module: module_owner | event-module: event_manager,event_moderator,event_owner | 2fa
+GET /exercises/:id | module.open.full or module.open.participant | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses | event-module: event_manager,event_moderator,event_owner,event_task_author
+PATCH /exercises/:id | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+PUT /exercises/:id/access | module.access.grant | all: admin,catalog_manager,super_admin | module: module_owner | 2fa
+POST /exercises/:id/archive | module.archive | all: admin,catalog_manager,super_admin | module: catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
+POST /exercises/:id/checkpoints | module.publish | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
+DELETE /exercises/:id/draft | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+GET /exercises/:id/draft | module.open.full | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+PUT /exercises/:id/draft | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+GET /exercises/:id/draft/document | module.open.full | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/duplicate | module.copy | all: admin,catalog_manager,super_admin | module: module_owner | event-module: event_manager,event_moderator,event_owner
+GET /exercises/:id/elevation | module.open.full | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/elevation | module.elevation.request | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
+POST /exercises/:id/files/lookup | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/images | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/images/blobs | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+GET /exercises/:id/images/blobs/:digest | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/images/blobs/missing | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/images/check | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/images/service | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/proposals | module.propose | all: admin,catalog_manager,super_admin | module: module_owner | event-module: event_manager,event_moderator,event_owner
+POST /exercises/:id/publish | module.publish | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
+POST /exercises/:id/unarchive | module.archive | all: admin,catalog_manager,super_admin | module: catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
+GET /exercises/:id/usage | module.usage | all: admin,admin_viewer,catalog_manager,super_admin | module: module_owner | event-module: event_manager,event_moderator,event_owner
+GET /exercises/:id/variant-stats | module.usage | all: admin,admin_viewer,catalog_manager,super_admin | module: module_owner | event-module: event_manager,event_moderator,event_owner
+GET /exercises/:id/versions | module.open.full | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+GET /exercises/:id/versions/:versionID | module.open.full or module.open.participant | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/versions/:versionID/restore | module.publish | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
+POST /exercises/:id/versions/:versionID/rollback | module.publish | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
+POST /exercises/:id/versions/:versionID/variants/:variantID/deploy | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+GET /exercises/:id/versions/:versionID/variants/:variantID/measure | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/versions/:versionID/variants/:variantID/measure | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+GET /exercises/:id/versions/:versionID/variants/:variantID/measure/:runID | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+GET /exercises/:id/versions/:versionID/variants/:variantID/measure/:runID/events | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/versions/:versionID/variants/:variantID/measure/:runID/stop | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+GET /exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+GET /exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+GET /exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID/events | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID/stop | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/versions/:versionID/variants/:variantID/opponents/try | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/answer-check | module.edit | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+GET /exercises/authors | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses
+PUT /exercises/bulk/access | module.access.grant | all: admin,catalog_manager,super_admin | module: module_owner | 2fa
+POST /exercises/bulk/archive | module.archive | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: catalog_editor,module_owner
+POST /exercises/bulk/unarchive | module.archive | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: catalog_editor,module_owner
+GET /exercises/capabilities | module.create or module.edit | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+GET /exercises/elevations | module.elevation.decide | all: admin,catalog_manager,super_admin,sysadmin
+GET /exercises/elevations/:elevationID | module.elevation.decide | all: admin,catalog_manager,super_admin,sysadmin
+POST /exercises/elevations/:elevationID/approve | module.elevation.decide | all: admin,catalog_manager,super_admin,sysadmin
+POST /exercises/elevations/:elevationID/reject | module.elevation.decide | all: admin,catalog_manager,super_admin,sysadmin
+GET /exercises/elevations/pending-count | module.elevation.decide | all: admin,catalog_manager,super_admin,sysadmin
+POST /exercises/export | module.export | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_export,module_owner
+POST /exercises/files | module.create or module.edit | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+GET /exercises/files/:fileID | module.files | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner
+GET /exercises/files/:fileID/chunks/:index | module.files | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner
+GET /exercises/files/:fileID/inline | module.files | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner
+GET /exercises/files/:fileID/meta | module.files | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner
+GET /exercises/flag-policy | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses
+POST /exercises/import | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
+GET /exercises/import/example | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
+GET /exercises/import/example/document | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
+POST /exercises/import/preview | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
+GET /exercises/import/targets | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
+POST /exercises/import/upload | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
+POST /exercises/import/uploaded | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
+GET /exercises/proposals | module.proposals.decide | all: admin,catalog_manager,super_admin
+POST /exercises/proposals/:proposalID/approve | module.proposals.decide | all: admin,catalog_manager,super_admin
+POST /exercises/proposals/:proposalID/reject | module.proposals.decide | all: admin,catalog_manager,super_admin
+GET /exercises/tags | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses
+GET /exercises/test-labs/bookings | module.checks | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+POST /exercises/test-labs/bookings | module.checks | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+DELETE /exercises/test-labs/bookings/:bookingID | module.checks | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+GET /exercises/test-labs/room | module.checks | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+GET /exercises/test-runs/lengths | module.checks | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+POST /exercises/uploads | module.create or module.edit or module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+DELETE /exercises/uploads/:uploadID | module.create or module.edit or module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+GET /exercises/uploads/:uploadID | module.create or module.edit or module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+PUT /exercises/uploads/:uploadID/chunks/:index | module.create or module.edit or module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+POST /exercises/uploads/:uploadID/complete | module.create or module.edit or module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
+GET /infrastructure/agents | infra.view | all: admin_viewer,super_admin,sysadmin
+POST /infrastructure/agents | infra.agents | all: super_admin,sysadmin | 2fa
+DELETE /infrastructure/agents/:agentID | infra.delete | all: super_admin,sysadmin | 2fa
+PUT /infrastructure/agents/:agentID | infra.agents | all: super_admin,sysadmin | 2fa
+POST /infrastructure/agents/:agentID/check | infra.agents | all: super_admin,sysadmin | 2fa
+GET /infrastructure/agents/:agentID/delete-preview | infra.view | all: admin_viewer,super_admin,sysadmin
+POST /infrastructure/agents/:agentID/reconnect | infra.agents | all: super_admin,sysadmin | 2fa
+POST /infrastructure/agents/:agentID/renew-certificate | infra.agents | all: super_admin,sysadmin | 2fa
+POST /infrastructure/agents/:agentID/rotate-access-key | infra.agents | all: super_admin,sysadmin | 2fa
+GET /infrastructure/calendar/alarms | infra.view | all: admin_viewer,super_admin,sysadmin
+POST /infrastructure/calendar/alarms/:alarmID/acknowledge | infra.operate | all: super_admin,sysadmin | 2fa
+GET /infrastructure/calendar/capacity | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /infrastructure/calendar/change-requests | infra.view | all: admin_viewer,super_admin,sysadmin
+POST /infrastructure/calendar/change-requests/:requestID/decision | infra.operate | all: super_admin,sysadmin | 2fa
+DELETE /infrastructure/calendar/events/:eventID/reservation | infra.delete | all: super_admin,sysadmin | 2fa
+GET /infrastructure/calendar/events/:eventID/reservation | infra.view | all: admin_viewer,super_admin,sysadmin
+PUT /infrastructure/calendar/events/:eventID/reservation | infra.operate | all: super_admin,sysadmin | 2fa
+POST /infrastructure/calendar/recheck | infra.operate | all: super_admin,sysadmin | 2fa
+POST /infrastructure/calendar/reservations/:reservationID/replan | infra.operate | all: super_admin,sysadmin | 2fa
+GET /infrastructure/calendar/settings | infra.view | all: admin_viewer,super_admin,sysadmin
+PUT /infrastructure/calendar/settings | infra.operate | all: super_admin,sysadmin | 2fa
+GET /infrastructure/calendar/stats | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /infrastructure/calendar/timeline | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /infrastructure/monitoring/capacity/current | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /infrastructure/monitoring/capacity/observations | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /infrastructure/monitoring/current | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /infrastructure/monitoring/observations | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /infrastructure/stands | infra.view | all: admin_viewer,super_admin,sysadmin
+POST /infrastructure/stands/:eventID/:teamID/challenges/:challengeID/devices/:device/rescue | infra.operate | all: super_admin,sysadmin | 2fa
+POST /infrastructure/stands/:eventID/:teamID/challenges/:challengeID/devices/:device/reset | infra.operate | all: super_admin,sysadmin | 2fa
+GET /infrastructure/stands/:eventID/:teamID/detail | infra.view | all: admin_viewer,super_admin,sysadmin
+POST /infrastructure/stands/:eventID/:teamID/recreate | infra.operate | all: super_admin,sysadmin | 2fa
+POST /infrastructure/stands/bulk/recreate | infra.operate | all: super_admin,sysadmin | 2fa
+GET /infrastructure/stands/events | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /infrastructure/stands/facets | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /infrastructure/status | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /infrastructure/summary | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /infrastructure/test-labs | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /infrastructure/test-labs/:labID/detail | infra.view | all: admin_viewer,super_admin,sysadmin
+POST /infrastructure/test-labs/:labID/devices/:device/rescue | infra.operate | all: super_admin,sysadmin | 2fa
+POST /infrastructure/test-labs/:labID/devices/:device/reset | infra.operate | all: super_admin,sysadmin | 2fa
+POST /infrastructure/test-labs/:labID/terminate | infra.operate | all: super_admin,sysadmin | 2fa
+POST /infrastructure/test-labs/bulk/terminate | infra.operate | all: super_admin,sysadmin | 2fa
+GET /infrastructure/test-labs/facets | infra.view | all: admin_viewer,super_admin,sysadmin
+GET /mail/settings | mail.view | all: super_admin
+PUT /mail/settings/footer | mail.edit | all: super_admin | 2fa
+POST /mail/settings/footer/preview | mail.edit | all: super_admin | 2fa
+PUT /mail/settings/identity | mail.edit | all: super_admin | 2fa
+POST /mail/settings/providers | mail.edit | all: super_admin | 2fa
+DELETE /mail/settings/providers/:providerId | mail.edit | all: super_admin | 2fa
+PUT /mail/settings/providers/:providerId | mail.edit | all: super_admin | 2fa
+PATCH /mail/settings/providers/:providerId/enabled | mail.edit | all: super_admin | 2fa
+POST /mail/settings/providers/:providerId/test | mail.edit | all: super_admin | 2fa
+PUT /mail/settings/providers/order | mail.edit | all: super_admin | 2fa
+POST /mail/settings/providers/test | mail.edit | all: super_admin | 2fa
+GET /notifications/broadcasts | broadcast.view | all: admin,super_admin
+POST /notifications/broadcasts | broadcast.send | all: admin,super_admin
+GET /notifications/broadcasts/:broadcastID | broadcast.view | all: admin,super_admin
+POST /notifications/broadcasts/:broadcastID/cancel | broadcast.send | all: admin,super_admin
+GET /notifications/broadcasts/:broadcastID/deliveries | broadcast.view | all: admin,super_admin
+GET /notifications/broadcasts/:broadcastID/deliveries/export | broadcast.view | all: admin,super_admin
+POST /notifications/broadcasts/audience-count | broadcast.send | all: admin,super_admin
+GET /notifications/dispatches | mail.view | all: super_admin
+GET /notifications/dispatches/:id | mail.view | all: super_admin
+GET /notifications/dispatches/facets | mail.view | all: super_admin
+POST /notifications/dispatches/resend | mail.resend | all: super_admin
+GET /notifications/settings/global | templates.view | all: admin_viewer,super_admin
+PUT /notifications/settings/global | templates.edit | all: super_admin
+GET /notifications/signal-defaults | templates.view | all: admin_viewer,super_admin
+PUT /notifications/signal-defaults | templates.edit | all: super_admin
+GET /notifications/site-banners | broadcast.view | all: admin,super_admin
+POST /notifications/site-banners | broadcast.send | all: admin,super_admin
+DELETE /notifications/site-banners/:bannerID | broadcast.delete | all: super_admin
+PUT /notifications/site-banners/:bannerID | broadcast.send | all: admin,super_admin
+GET /notifications/stats | mail.view | all: super_admin
+GET /notifications/templates/custom | templates.view | all: admin_viewer,super_admin
+POST /notifications/templates/custom | templates.edit | all: super_admin
+DELETE /notifications/templates/custom/:templateID | templates.delete | all: super_admin
+GET /notifications/templates/custom/:templateID | templates.view | all: admin_viewer,super_admin
+PUT /notifications/templates/custom/:templateID | templates.edit | all: super_admin
+GET /notifications/templates/email | templates.view | all: admin_viewer,super_admin
+POST /notifications/templates/email | templates.edit | all: super_admin
+DELETE /notifications/templates/email/:id | templates.delete | all: super_admin
+GET /notifications/templates/email/:id | templates.view | all: admin_viewer,super_admin
+PUT /notifications/templates/email/:id | templates.edit | all: super_admin
+POST /notifications/templates/email/:id/publish | templates.edit | all: super_admin
+POST /notifications/templates/email/:id/rollback | templates.edit | all: super_admin
+GET /notifications/templates/email/block-presets | templates.view | all: admin_viewer,super_admin
+POST /notifications/templates/email/block-presets | templates.edit | all: super_admin
+DELETE /notifications/templates/email/block-presets/:id | templates.delete | all: super_admin
+GET /notifications/templates/email/block-presets/:id | templates.view | all: admin_viewer,super_admin
+PUT /notifications/templates/email/block-presets/:id | templates.edit | all: super_admin
+GET /notifications/templates/email/brand/logo | templates.view | all: admin_viewer,super_admin
+POST /notifications/templates/email/images | templates.edit | all: super_admin
+GET /notifications/templates/email/images/:fileID | templates.view | all: admin_viewer,super_admin
+GET /notifications/templates/email/latest | templates.view | all: admin_viewer,super_admin
+POST /notifications/templates/email/preview | templates.edit | all: super_admin
+GET /notifications/templates/inapp | templates.view | all: admin_viewer,super_admin
+POST /notifications/templates/inapp | templates.edit | all: super_admin
+DELETE /notifications/templates/inapp/:id | templates.delete | all: super_admin
+GET /notifications/templates/inapp/:id | templates.view | all: admin_viewer,super_admin
+PUT /notifications/templates/inapp/:id | templates.edit | all: super_admin
+POST /notifications/templates/inapp/:id/publish | templates.edit | all: super_admin
+POST /notifications/templates/inapp/:id/rollback | templates.edit | all: super_admin
+GET /notifications/templates/inapp/latest | templates.view | all: admin_viewer,super_admin
+POST /notifications/test | templates.edit | all: super_admin
+GET /notifications/types | templates.view | all: admin_viewer,super_admin
+GET /notifications/types/:type | templates.view | all: admin_viewer,super_admin
+GET /settings | settings.view | all: admin_viewer,super_admin,sysadmin
+GET /settings/:key | settings.view | all: admin_viewer,super_admin,sysadmin
+PUT /settings/:key | settings.edit | all: super_admin,sysadmin | 2fa
+GET /settings/:key/value | settings.view | all: admin_viewer,super_admin,sysadmin
+DELETE /settings/archive-limits | settings.edit | all: super_admin,sysadmin | 2fa
+GET /settings/archive-limits | settings.view | all: admin_viewer,super_admin,sysadmin
+PUT /settings/archive-limits | settings.edit | all: super_admin,sysadmin | 2fa
+DELETE /settings/image-registry | settings.edit | all: super_admin,sysadmin | 2fa
+GET /settings/image-registry | settings.view | all: admin_viewer,super_admin,sysadmin
+PUT /settings/image-registry | settings.edit | all: super_admin,sysadmin | 2fa
+POST /settings/image-registry/check | settings.edit | all: super_admin,sysadmin | 2fa
+POST /settings/image-registry/repositories | settings.edit | all: super_admin,sysadmin | 2fa
+DELETE /settings/node-profiles | settings.edit | all: super_admin,sysadmin | 2fa
+GET /settings/node-profiles | settings.view | all: admin_viewer,super_admin,sysadmin
+PUT /settings/node-profiles | settings.edit | all: super_admin,sysadmin | 2fa
+GET /settings/participant-preview | settings.view | all: admin_viewer,super_admin,sysadmin
+PUT /settings/participant-preview | settings.edit | all: super_admin,sysadmin | 2fa
+GET /settings/participant-preview/catalog | settings.view | all: admin_viewer,super_admin,sysadmin
+DELETE /settings/retention | settings.edit | all: super_admin,sysadmin | 2fa
+GET /settings/retention | settings.view | all: admin_viewer,super_admin,sysadmin
+PUT /settings/retention | settings.edit | all: super_admin,sysadmin | 2fa
+DELETE /settings/test-runs | settings.edit | all: super_admin,sysadmin | 2fa
+GET /settings/test-runs | settings.view | all: admin_viewer,super_admin,sysadmin
+PUT /settings/test-runs | settings.edit | all: super_admin,sysadmin | 2fa
+GET /users | users.view | all: admin,admin_viewer,super_admin,support
+DELETE /users/:userID | users.delete | all: admin,super_admin | 2fa
+GET /users/:userID | users.view | all: admin,admin_viewer,super_admin,support
+POST /users/:userID/invitation/resend | users.invite | all: admin,super_admin,support
+GET /users/:userID/participations | users.view | all: admin,admin_viewer,super_admin,support
+PATCH /users/:userID/role | roles.grant | all: admin,super_admin | 2fa
+POST /users/:userID/sessions/end | users.status | all: admin,super_admin,support | 2fa
+PATCH /users/:userID/status | users.status | all: admin,super_admin,support | 2fa
+POST /users/bulk/block | users.status | all: admin,super_admin,support | 2fa
+POST /users/bulk/end-sessions | users.status | all: admin,super_admin,support | 2fa
+POST /users/bulk/resend-invitation | users.invite | all: admin,super_admin,support
+POST /users/bulk/unblock | users.status | all: admin,super_admin,support | 2fa
+GET /users/facets | users.view | all: admin,admin_viewer,super_admin,support
+POST /users/invite | users.invite | all: admin,super_admin,support
+GET /users/stats | users.view | all: admin,admin_viewer,super_admin,support

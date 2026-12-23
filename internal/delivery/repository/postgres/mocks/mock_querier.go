@@ -18741,6 +18741,21 @@ func (mr *MockQuerierMockRecorder) RevokeUserSessionsExcept(ctx, arg any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevokeUserSessionsExcept", reflect.TypeOf((*MockQuerier)(nil).RevokeUserSessionsExcept), ctx, arg)
 }
 
+// RightsModuleOwner mocks base method.
+func (m *MockQuerier) RightsModuleOwner(ctx context.Context, moduleID uuid.UUID) (uuid.NullUUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RightsModuleOwner", ctx, moduleID)
+	ret0, _ := ret[0].(uuid.NullUUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RightsModuleOwner indicates an expected call of RightsModuleOwner.
+func (mr *MockQuerierMockRecorder) RightsModuleOwner(ctx, moduleID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RightsModuleOwner", reflect.TypeOf((*MockQuerier)(nil).RightsModuleOwner), ctx, moduleID)
+}
+
 // RollbackEmailTemplate mocks base method.
 func (m *MockQuerier) RollbackEmailTemplate(ctx context.Context, arg postgres.RollbackEmailTemplateParams) (postgres.NotificationEmailTemplate, error) {
 	m.ctrl.T.Helper()
