@@ -53,22 +53,27 @@ type Spec struct {
 	Reveals     Reveals
 	Traits      Traits
 	Description string
+	// RequiresSecondFactor: the right does not act until the holder has a second factor, on any object. The same flag
+	// says where a fresh confirmation (step-up) is asked.
+	RequiresSecondFactor bool
 }
 
-// Dangerous reports that holding the right calls for a second factor.
+// Dangerous reports that the right reveals something hidden or does more than look and work.
 func (s Spec) Dangerous() bool { return s.Reveals != 0 || s.Traits != 0 }
 
-// SecondFactorRequired is the one place that says which grants make a second factor mandatory: a dangerous right held
-// on all objects. For a grant on one event or one module the second factor is offered, not forced.
-func SecondFactorRequired(r Right, onAll bool) bool {
-	s, ok := Lookup(r)
-	return ok && onAll && s.Dangerous()
+// secondFactorRights are the rights with RequiresSecondFactor: the one list to change. Verdicts, answers, flags and the
+// ordinary work of a jury, moderators and authors are not in it.
+var secondFactorRights = []Right{
+	RolesManage, RolesGrant, GroupsManage, EventStaffGrant, EventStaffRevoke, EventOwnerReplace, ModuleAccessGrant,
+	ModuleOwnerReplace, UsersDelete, UsersStatus, EventDelete, ModuleDelete, ModuleExportSecrets, EventMailSecrets,
+	SettingsEdit, MailEdit, InfraOperate, InfraAgents, InfraDelete, AuditAddresses, EventExport,
 }
 
 var byRight = func() map[Right]Spec {
 	m := make(map[Right]Spec, len(catalogue))
-	for _, s := range catalogue {
-		m[s.Right] = s
+	for i := range catalogue {
+		catalogue[i].RequiresSecondFactor = slices.Contains(secondFactorRights, catalogue[i].Right)
+		m[catalogue[i].Right] = catalogue[i]
 	}
 	return m
 }()

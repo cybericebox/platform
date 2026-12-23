@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 )
 
 // Object is what a right is asked about: all objects, one event or one module.
@@ -108,57 +110,124 @@ func (g Grants) Scopes(now time.Time, r Right) Scopes {
 	return out
 }
 
-// SecondFactorDue reports that the person holds a right that makes a second factor mandatory.
-func (g Grants) SecondFactorDue(now time.Time) bool {
-	for r := range g.Held(now, All()) {
-		if SecondFactorRequired(r, true) {
-			return true
-		}
-	}
-	return false
-}
-
 // Store reads the grants of one person.
 type Store interface {
 	Grants(ctx context.Context, userID uuid.UUID) (Grants, error)
 }
 
-// Checker answers whether a person holds a right on an object. It is the one check of the platform.
-type Checker struct {
-	store Store
-	now   func() time.Time
+// Factors says whether a person has a second factor: a passkey or an authenticator app that counts.
+type Factors interface {
+	HasSecondFactor(ctx context.Context, userID uuid.UUID) (bool, error)
 }
 
-// NewChecker builds a Checker; now is the clock (nil: time.Now).
-func NewChecker(store Store, now func() time.Time) *Checker {
+type factorsOff struct{}
+
+func (factorsOff) HasSecondFactor(context.Context, uuid.UUID) (bool, error) { return true, nil }
+
+// FactorsOff switches the second factor requirement off; only a local or development environment may use it.
+var FactorsOff Factors = factorsOff{}
+
+// Access is what a person holds on an object: the rights that act, and those that sleep until a second factor is
+// added.
+type Access struct {
+	Active   Set
+	Inactive Set
+}
+
+// Checker answers whether a person holds a right on an object. It is the one check of the platform.
+type Checker struct {
+	store   Store
+	factors Factors
+	now     func() time.Time
+}
+
+// NewChecker builds a Checker; now is the clock (nil: time.Now). Without factors nobody has one.
+func NewChecker(store Store, factors Factors, now func() time.Time) *Checker {
 	if now == nil {
 		now = time.Now
 	}
-	return &Checker{store: store, now: now}
+	return &Checker{store: store, factors: factors, now: now}
 }
 
-// Check reports whether the person holds the right on the object. Nobody (uuid.Nil) holds nothing.
+// Check reports whether the person may use the right on the object. A right that is held but sleeps for the lack of a
+// second factor is refused with secondFactorModel.ErrSecondFactorNeeded. Nobody (uuid.Nil) holds nothing.
 func (c *Checker) Check(ctx context.Context, userID uuid.UUID, r Right, o Object) (bool, error) {
-	held, err := c.Held(ctx, userID, o)
-	return held.Has(r), err
+	access, err := c.Access(ctx, userID, o)
+	switch {
+	case err != nil:
+		return false, err
+	case access.Active.Has(r):
+		return true, nil
+	case access.Inactive.Has(r):
+		return false, secondFactorModel.ErrSecondFactorNeeded.Err()
+	}
+	return false, nil
 }
 
-// Held returns what the person holds on the object.
-func (c *Checker) Held(ctx context.Context, userID uuid.UUID, o Object) (Set, error) {
+// Access returns what the person holds on the object, active and inactive.
+func (c *Checker) Access(ctx context.Context, userID uuid.UUID, o Object) (Access, error) {
 	g, err := c.grants(ctx, userID)
 	if err != nil {
-		return nil, err
+		return Access{}, err
 	}
-	return g.Held(c.now(), o), nil
+	return c.split(ctx, userID, g.Held(c.now(), o))
 }
 
-// Scopes returns where the person holds the right.
+// split puts to sleep the rights that need a second factor the person has not added, and those that require them. The
+// factor is asked for only when such a right is held.
+func (c *Checker) split(ctx context.Context, userID uuid.UUID, held Set) (Access, error) {
+	awake := Set{}
+	for r := range held {
+		if spec, _ := Lookup(r); !spec.RequiresSecondFactor {
+			awake.Add(r)
+		}
+	}
+	if len(awake) == len(held) {
+		return Access{Active: held, Inactive: Set{}}, nil
+	}
+	has, err := c.hasFactor(ctx, userID)
+	if err != nil {
+		return Access{}, err
+	}
+	if has {
+		return Access{Active: held, Inactive: Set{}}, nil
+	}
+	out := Access{Active: awake.effective(), Inactive: Set{}}
+	for r := range held {
+		if !out.Active.Has(r) {
+			out.Inactive.Add(r)
+		}
+	}
+	return out, nil
+}
+
+// Scopes returns where the person may use the right, for lists. When the right is held somewhere but sleeps for the
+// lack of a second factor, the answer is secondFactorModel.ErrSecondFactorNeeded.
 func (c *Checker) Scopes(ctx context.Context, userID uuid.UUID, r Right) (Scopes, error) {
 	g, err := c.grants(ctx, userID)
 	if err != nil {
 		return Scopes{}, err
 	}
-	return g.Scopes(c.now(), r), nil
+	out := g.Scopes(c.now(), r)
+	spec, _ := Lookup(r)
+	if !spec.RequiresSecondFactor || (!out.All && len(out.Events) == 0 && len(out.Modules) == 0) {
+		return out, nil
+	}
+	has, err := c.hasFactor(ctx, userID)
+	if err != nil {
+		return Scopes{}, err
+	}
+	if !has {
+		return Scopes{}, secondFactorModel.ErrSecondFactorNeeded.Err()
+	}
+	return out, nil
+}
+
+func (c *Checker) hasFactor(ctx context.Context, userID uuid.UUID) (bool, error) {
+	if c.factors == nil {
+		return false, nil
+	}
+	return c.factors.HasSecondFactor(ctx, userID)
 }
 
 func (c *Checker) grants(ctx context.Context, userID uuid.UUID) (Grants, error) {

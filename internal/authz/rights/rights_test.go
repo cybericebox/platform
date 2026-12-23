@@ -2,12 +2,15 @@ package rights
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid"
+
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 )
 
 func role(t *testing.T, key string) Role {
@@ -156,30 +159,82 @@ func TestHeld(t *testing.T) {
 	}
 }
 
-func TestSecondFactorIsDueForDangerousRightsOnAll(t *testing.T) {
-	now := time.Now()
-	id := uuid.Must(uuid.NewV7())
-	danger := []Grant{{Rights: []Right{UsersView, UsersDelete}}}
-	if !(Grants{All: danger}).SecondFactorDue(now) {
-		t.Error("a dangerous right on everything calls for the second factor")
-	}
-	if (Grants{All: []Grant{{Rights: []Right{UsersView}}}}).SecondFactorDue(now) {
-		t.Error("looking does not")
-	}
-	if (Grants{Events: map[uuid.UUID][]Grant{id: {{Rights: role(t, RoleEventOwner).Rights}}}}).SecondFactorDue(now) {
-		t.Error("a grant on one event does not force it")
-	}
-	if !(Grants{All: []Grant{{Full: true}}}).SecondFactorDue(now) {
-		t.Error("full access calls for it")
-	}
-}
-
 type fixedStore struct{ g Grants }
 
 func (s fixedStore) Grants(context.Context, uuid.UUID) (Grants, error) { return s.g, nil }
 
+type factor bool
+
+func (f factor) HasSecondFactor(context.Context, uuid.UUID) (bool, error) { return bool(f), nil }
+
+func TestSecondFactorRights(t *testing.T) {
+	var got []Right
+	for _, s := range Catalogue() {
+		if s.RequiresSecondFactor {
+			got = append(got, s.Right)
+		}
+		// Nothing that works without a factor depends on a right that sleeps without one.
+		for _, req := range s.Requires {
+			if spec, _ := Lookup(req); spec.RequiresSecondFactor && !s.RequiresSecondFactor {
+				t.Errorf("%s requires %s, which needs a second factor", s.Right, req)
+			}
+		}
+	}
+	if len(got) != len(secondFactorRights) || len(got) != 21 {
+		t.Errorf("rights with a second factor = %d: %v", len(got), got)
+	}
+	// The ordinary work of a jury, a moderator and an author needs none.
+	for _, key := range []string{RoleEventJury, RoleModuleAuthor} {
+		for _, r := range role(t, key).Rights {
+			if s, _ := Lookup(r); s.RequiresSecondFactor {
+				t.Errorf("%s holds %s, which needs a second factor", key, r)
+			}
+		}
+	}
+}
+
+func TestRightsSleepWithoutSecondFactor(t *testing.T) {
+	ctx := context.Background()
+	user, event := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	full := fixedStore{Grants{All: []Grant{{Full: true}}}}
+	onEvent := fixedStore{Grants{Events: map[uuid.UUID][]Grant{event: {{Rights: role(t, RoleEventOwner).Rights}}}}}
+
+	for name, c := range map[string]*Checker{"no factor": NewChecker(full, factor(false), nil), "no factor source": NewChecker(full, nil, nil)} {
+		if ok, err := c.Check(ctx, user, SettingsView, All()); !ok || err != nil {
+			t.Errorf("%s: ordinary work goes on: %v %v", name, ok, err)
+		}
+		if ok, err := c.Check(ctx, user, SettingsEdit, All()); ok || !errors.Is(err, secondFactorModel.ErrSecondFactorNeeded.Err()) {
+			t.Errorf("%s: full access sleeps too: %v %v", name, ok, err)
+		}
+		access, err := c.Access(ctx, user, All())
+		if err != nil || access.Active.Has(RolesGrant) || !access.Inactive.Has(RolesGrant) || !access.Active.Has(RolesView) {
+			t.Errorf("%s: held but inactive: %v", name, err)
+		}
+		if _, err = c.Scopes(ctx, user, EventDelete); !errors.Is(err, secondFactorModel.ErrSecondFactorNeeded.Err()) {
+			t.Errorf("%s: scopes of a sleeping right: %v", name, err)
+		}
+		if s, err := c.Scopes(ctx, user, EventSee); err != nil || !s.All {
+			t.Errorf("%s: scopes of an awake right: %+v %v", name, s, err)
+		}
+	}
+
+	// The rule is the same for a grant on one event.
+	if ok, err := NewChecker(onEvent, factor(false), nil).Check(ctx, user, EventStaffGrant, Event(event)); ok || !errors.Is(err, secondFactorModel.ErrSecondFactorNeeded.Err()) {
+		t.Errorf("event grant without factor: %v %v", ok, err)
+	}
+	// A right that is not held is just refused.
+	if ok, err := NewChecker(onEvent, factor(false), nil).Check(ctx, user, SettingsEdit, All()); ok || err != nil {
+		t.Errorf("not held: %v %v", ok, err)
+	}
+	for name, c := range map[string]*Checker{"with factor": NewChecker(onEvent, factor(true), nil), "switched off": NewChecker(onEvent, FactorsOff, nil)} {
+		if ok, err := c.Check(ctx, user, EventStaffGrant, Event(event)); !ok || err != nil {
+			t.Errorf("%s: %v %v", name, ok, err)
+		}
+	}
+}
+
 func TestNobodyHoldsNothing(t *testing.T) {
-	c := NewChecker(fixedStore{Grants{All: []Grant{{Full: true}}}}, nil)
+	c := NewChecker(fixedStore{Grants{All: []Grant{{Full: true}}}}, FactorsOff, nil)
 	if ok, err := c.Check(context.Background(), uuid.Nil, UsersView, All()); ok || err != nil {
 		t.Errorf("nobody: %v %v", ok, err)
 	}
