@@ -40,6 +40,8 @@ type Queries interface {
 	GetExerciseByID(ctx context.Context, id uuid.UUID) (postgres.Exercise, error)
 	UpdateExercise(ctx context.Context, arg postgres.UpdateExerciseParams) (int64, error)
 	DeleteExercise(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteLablessExerciseTestDeploys(context.Context, postgres.DeleteLablessExerciseTestDeploysParams) error
+	CountExerciseTestLabs(context.Context, postgres.CountExerciseTestLabsParams) (int64, error)
 	GetDraftVersion(ctx context.Context, exerciseID uuid.UUID) (postgres.ExerciseVersion, error)
 	GetExerciseVersionByID(ctx context.Context, id uuid.UUID) (postgres.ExerciseVersion, error)
 	ListExerciseVersions(ctx context.Context, exerciseID uuid.UUID) ([]postgres.ExerciseVersion, error)
@@ -446,6 +448,16 @@ func (r *Repository) Update(ctx context.Context, e exerciseModel.Exercise, expec
 
 func (r *Repository) Delete(ctx context.Context, id uuid.UUID) (int64, error) {
 	return r.q.DeleteExercise(ctx, id)
+}
+
+// DeleteLablessTestRuns removes the test runs without a laboratory of the module's versions (draftsOnly: of its draft).
+func (r *Repository) DeleteLablessTestRuns(ctx context.Context, exerciseID uuid.UUID, draftsOnly bool) error {
+	return r.q.DeleteLablessExerciseTestDeploys(ctx, postgres.DeleteLablessExerciseTestDeploysParams{ExerciseID: exerciseID, DraftsOnly: draftsOnly})
+}
+
+// CountTestLabs counts the test runs that hold a laboratory on the module's versions (draftsOnly: on its draft).
+func (r *Repository) CountTestLabs(ctx context.Context, exerciseID uuid.UUID, draftsOnly bool) (int64, error) {
+	return r.q.CountExerciseTestLabs(ctx, postgres.CountExerciseTestLabsParams{ExerciseID: exerciseID, DraftsOnly: draftsOnly})
 }
 
 func (r *Repository) GetDraft(ctx context.Context, exerciseID uuid.UUID) (exerciseModel.ExerciseVersion, error) {

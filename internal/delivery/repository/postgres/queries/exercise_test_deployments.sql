@@ -33,3 +33,15 @@ SELECT count(*) FROM exercise_test_deployments WHERE created_by = sqlc.arg(creat
 UPDATE exercise_test_deployments
 SET solved = CASE WHEN solved @> jsonb_build_array(sqlc.arg(task_id)::text) THEN solved ELSE solved || jsonb_build_array(sqlc.arg(task_id)::text) END
 WHERE id = sqlc.arg(id) AND created_by = sqlc.arg(created_by) RETURNING *;
+-- name: DeleteLablessExerciseTestDeploys :exec
+-- Test runs without a laboratory go with the module (or with its draft); runs with one are never dropped here.
+DELETE FROM exercise_test_deployments d
+USING exercise_versions v
+WHERE v.id = d.version_id AND v.exercise_id = sqlc.arg(exercise_id) AND d.group_name = ''
+  AND (NOT sqlc.arg(drafts_only)::bool OR v.status = 'draft');
+-- name: CountExerciseTestLabs :one
+-- Test runs that hold a laboratory on a version of the module (or on its draft).
+SELECT count(*) FROM exercise_test_deployments d
+JOIN exercise_versions v ON v.id = d.version_id
+WHERE v.exercise_id = sqlc.arg(exercise_id) AND d.group_name <> ''
+  AND (NOT sqlc.arg(drafts_only)::bool OR v.status = 'draft');

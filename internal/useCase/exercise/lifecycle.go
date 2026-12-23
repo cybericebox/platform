@@ -2,6 +2,7 @@ package exercise
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"time"
@@ -348,8 +349,15 @@ func (u *ExerciseUseCase) DiscardDraft(ctx context.Context, exerciseID uuid.UUID
 	if err != nil {
 		return err
 	}
-	draftID, err := u.exercises.Discard(ctx, exerciseID, expected)
+	draftID, err := u.discardDraftRows(ctx, exerciseID, expected)
 	if err != nil {
+		// The only reference that can block the removal: a test run started meanwhile.
+		if repositoryTools.IsForeignKeyViolation(err) {
+			return exerciseModel.ErrExerciseTestLabRunning.Err()
+		}
+		if errors.Is(err, exerciseModel.ErrExerciseTestLabRunning.Err()) {
+			return err
+		}
 		if repositoryTools.IsObjectNotFoundError(err) {
 			if _, readErr := u.exercises.GetDraftRevision(ctx, exerciseID); readErr == nil {
 				return u.draftModified(ctx, exerciseID)
@@ -360,6 +368,27 @@ func (u *ExerciseUseCase) DiscardDraft(ctx context.Context, exerciseID uuid.UUID
 	}
 	u.withdrawMootAfterDiscard(ctx, e)
 	return u.media.RemoveReferences(ctx, mediaModel.RefTypeExerciseVersion, draftID)
+}
+
+// discardDraftRows drops the labless test runs of the draft and the draft in one transaction.
+// Foreign key and no-rows errors are returned as the repository gave them.
+func (u *ExerciseUseCase) discardDraftRows(ctx context.Context, exerciseID uuid.UUID, expected time.Time) (uuid.UUID, error) {
+	txCtx, local, _, unit, err := u.beginCatalog(ctx)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer func() { _ = unit.Restore() }()
+	if err = local.dropLablessTestRuns(txCtx, exerciseID, true); err != nil {
+		return uuid.Nil, err
+	}
+	draftID, err := local.exercises.Discard(txCtx, exerciseID, expected)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err = unit.Save(); err != nil {
+		return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to discard draft").Err()
+	}
+	return draftID, nil
 }
 
 // withdrawMootAfterDiscard withdraws a pending elevation the published version (the working copy again) does not

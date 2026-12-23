@@ -82,6 +82,11 @@ var (
 	ErrExerciseInUse = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
 				WithMessage("Module is used by events").WithDetailCode(49)
 
+	// ErrExerciseTestLabRunning: delete (of the module or its draft) refused — a test run with a laboratory
+	// still uses a version. Dropping its row would orphan the laboratory.
+	ErrExerciseTestLabRunning = err.ErrConflict.WithObjectCode(model.ExerciseLifecycleObjectCode).
+					WithMessage("A test laboratory is running for this module. End it and try again.").WithDetailCode(1)
+
 	// ── identity validation ──
 	ErrExerciseNameInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
 				WithMessage("Module name must be 3-50 characters").WithDetailCode(8)
