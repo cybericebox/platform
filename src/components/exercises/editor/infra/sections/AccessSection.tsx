@@ -77,5 +77,6 @@ export function AccessSection({ variantIndex, deviceIndex, disabled }: SectionPr
         </div>
       </>}
     </SwitchBlock>
-    <UnavailableRow label={t("ed.c.access.vnc")} reason={t("ed.c.access.vncReason")} help={{ intro: [t("ed.c.access.vncHelp"), t("ed.c.access.vncReason")], default: t("ed.c.access.off") }} />  </SwitchList>
+    <UnavailableRow label={t("ed.c.access.vnc")} reason={t("ed.c.access.vncReason")} help={{ intro: [t("ed.c.access.vncHelp"), t("ed.c.access.vncReason")], default: t("ed.c.access.off") }} />
+  </SwitchList>
 }
