@@ -14608,6 +14608,21 @@ func (mr *MockQuerierMockRecorder) ListQuestionVariants(ctx, eventChallengeID an
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListQuestionVariants", reflect.TypeOf((*MockQuerier)(nil).ListQuestionVariants), ctx, eventChallengeID)
 }
 
+// ListReadyRoleRights mocks base method.
+func (m *MockQuerier) ListReadyRoleRights(ctx context.Context) ([]postgres.ListReadyRoleRightsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListReadyRoleRights", ctx)
+	ret0, _ := ret[0].([]postgres.ListReadyRoleRightsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListReadyRoleRights indicates an expected call of ListReadyRoleRights.
+func (mr *MockQuerierMockRecorder) ListReadyRoleRights(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListReadyRoleRights", reflect.TypeOf((*MockQuerier)(nil).ListReadyRoleRights), ctx)
+}
+
 // ListRecentAssistantRunAnswers mocks base method.
 func (m *MockQuerier) ListRecentAssistantRunAnswers(ctx context.Context, arg postgres.ListRecentAssistantRunAnswersParams) ([]postgres.ListRecentAssistantRunAnswersRow, error) {
 	m.ctrl.T.Helper()
@@ -15491,6 +15506,21 @@ func (m *MockQuerier) ListUserProvidersForUsers(ctx context.Context, userIds []u
 func (mr *MockQuerierMockRecorder) ListUserProvidersForUsers(ctx, userIds any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserProvidersForUsers", reflect.TypeOf((*MockQuerier)(nil).ListUserProvidersForUsers), ctx, userIds)
+}
+
+// ListUserRoleGrants mocks base method.
+func (m *MockQuerier) ListUserRoleGrants(ctx context.Context, userID uuid.UUID) ([]postgres.ListUserRoleGrantsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUserRoleGrants", ctx, userID)
+	ret0, _ := ret[0].([]postgres.ListUserRoleGrantsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUserRoleGrants indicates an expected call of ListUserRoleGrants.
+func (mr *MockQuerierMockRecorder) ListUserRoleGrants(ctx, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserRoleGrants", reflect.TypeOf((*MockQuerier)(nil).ListUserRoleGrants), ctx, userID)
 }
 
 // ListUserSettings mocks base method.

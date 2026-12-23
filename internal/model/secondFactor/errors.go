@@ -10,7 +10,7 @@ import (
 
 // Error-code convention: see internal/model/auth/errors.go. Enforced by `mise run lint:errors`.
 //
-// SecondFactorObjectCode — next free detail code: 17.
+// SecondFactorObjectCode — next free detail code: 18.
 //
 //nolint:gochecknoglobals,mnd // the error registry: one var per code, parsed by tools/errorcatalog
 var (
@@ -79,4 +79,9 @@ var (
 	ErrSecondFactorMailLimit = err.ErrInvalidData.WithObjectCode(model.SecondFactorObjectCode).
 					WithMessage("Mail limit reached, restart the setup later").WithDetailCode(16).
 					WithHTTPCode(http.StatusTooManyRequests)
+	// ErrSecondFactorNeeded (HTTP 403): the caller holds the right, but it does not act until the account has a passkey
+	// or an authenticator app. Nothing else of the account is limited; the client offers to add one.
+	// multi-site: every check of a right that needs a second factor returns it.
+	ErrSecondFactorNeeded = err.ErrForbidden.WithObjectCode(model.SecondFactorObjectCode).
+				WithMessage("Add a passkey or an authenticator app to do this").WithDetailCode(17)
 )

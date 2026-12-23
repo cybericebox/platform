@@ -2119,6 +2119,8 @@ type Querier interface {
 	ListQuestionOpeners(ctx context.Context, eventChallengeID uuid.UUID) ([]uuid.UUID, error)
 	// The variants of a question the teams hold: the items each shows, the key that judges it and how many teams have it.
 	ListQuestionVariants(ctx context.Context, eventChallengeID uuid.UUID) ([]ListQuestionVariantsRow, error)
+	// The roles that are not composed for one event, with what each holds.
+	ListReadyRoleRights(ctx context.Context) ([]ListReadyRoleRightsRow, error)
 	// The judged answers of the run since a moment, oldest first (the answer rate limit).
 	ListRecentAssistantRunAnswers(ctx context.Context, arg ListRecentAssistantRunAnswersParams) ([]ListRecentAssistantRunAnswersRow, error)
 	// Open alarms first, then the resolved ones, newest first; only_open leaves the resolved out.
@@ -2266,6 +2268,10 @@ type Querier interface {
 	ListUserParticipations(ctx context.Context, userID uuid.UUID) ([]ListUserParticipationsRow, error)
 	ListUserPasskeys(ctx context.Context, userID uuid.UUID) ([]UserPasskey, error)
 	ListUserProvidersForUsers(ctx context.Context, userIds []uuid.UUID) ([]ListUserProvidersForUsersRow, error)
+	// Every role a person holds, their own and through groups (an archived group gives nothing), on all objects
+	// (event_id is null) and on single events, with what each role holds. Expired ones are included: the checker drops
+	// them by the clock.
+	ListUserRoleGrants(ctx context.Context, userID uuid.UUID) ([]ListUserRoleGrantsRow, error)
 	ListUserSettings(ctx context.Context, userID uuid.UUID) ([]NotificationUserSetting, error)
 	ListUserSignInAttempts(ctx context.Context, userID uuid.UUID) ([]ListUserSignInAttemptsRow, error)
 	ListUserVPNConfigs(ctx context.Context, userID uuid.UUID) ([]UserVpnConfig, error)
