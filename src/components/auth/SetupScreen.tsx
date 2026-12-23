@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { appPath } from "@/lib/language"
 import React, { useId, useState, useEffect, useRef, useMemo } from "react"
 import { useForm, type SubmitHandler } from "react-hook-form"
@@ -114,6 +115,7 @@ function ErrorCard({
 // the form block shows the crest loader while the token is read and the invite is fetched.
 // ---------------------------------------------------------------------------
 export function SetupScreen() {
+  const router = useRouter()
   const t = useT()
   const params = useUrlParams()
   // The token leaves the address once read (useUrlToken); the tab keeps it for a reload.
@@ -323,7 +325,7 @@ export function SetupScreen() {
       forgetUrlToken()
       // The button stays busy while the browser navigates, so a second click cannot submit the used token again.
       if (SecondStep) {
-        window.location.assign(secondStepUrl(returnTo || undefined))
+        router.push(secondStepUrl(returnTo || undefined))
       } else if (RedirectURL) {
         // A super administrator (the setup link of the first account) must enrol a second factor before anything else.
         window.location.assign(await afterSignInUrl(RedirectURL))

@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { functionalAllowed } from "@/lib/consent"
 import React, { useEffect, useRef, useState } from "react"
 import Link from "next/link"
@@ -22,6 +23,7 @@ import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
 import { AuthLayout } from "./AuthLayout"
+import { keepTypedEmail, typedEmail } from "@/lib/typedEmail"
 import { useOneShotParam } from "@/lib/useOneShotParam"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { useGuestOnly } from "@/lib/useGuestOnly"
@@ -51,6 +53,7 @@ type SignInValues = z.infer<typeof SignInSchema>
 // URL on the client, and a signed-in visitor is redirected when `/me` answers.
 // ---------------------------------------------------------------------------
 export function SignInScreen() {
+  const router = useRouter()
   const t = useT()
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? ""
@@ -111,8 +114,14 @@ export function SignInScreen() {
   const form = useForm<SignInValues>({
     resolver: zodResolver(SignInSchema),
     mode: "onSubmit",
-    defaultValues: { Email: "", Password: "" },
+    defaultValues: { Email: typedEmail(), Password: "" },
   })
+  // Kept as it changes: the next entry page renders before this one is gone.
+  useEffect(() => {
+    // only what the person typed: an address filled in by the page (a hint, the last sign-in) is filled in again there
+    const subscription = form.watch((values, { type }) => { if (type === "change") keepTypedEmail(values.Email ?? "") })
+    return () => subscription.unsubscribe()
+  }, [form])
 
   // A caller that knows the address (an invitation) passes ?login_hint=: it fills the field and preselects the
   // Google account.
@@ -193,7 +202,7 @@ export function SignInScreen() {
 
       // The button stays busy while the browser navigates: a second click would open a second session.
       if (SecondStep) {
-        window.location.assign(secondStepUrl(returnTo || undefined))
+        router.push(secondStepUrl(returnTo || undefined))
         return
       }
       window.location.assign(await afterSignInUrl(RedirectURL || safeReturnTo(returnTo || undefined)))

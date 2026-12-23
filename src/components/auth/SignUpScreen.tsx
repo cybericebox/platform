@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import React, { useState } from "react"
 import { useForm, type SubmitHandler } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -20,6 +21,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
 import { CircleAlert, MailCheck } from "lucide-react"
 import { AuthLayout } from "./AuthLayout"
+import { keepTypedEmail, typedEmail } from "@/lib/typedEmail"
 import { useOneShotParam } from "@/lib/useOneShotParam"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { useGuestOnly } from "@/lib/useGuestOnly"
@@ -68,8 +70,14 @@ export function SignUpScreen() {
   const form = useForm<RegisterValues>({
     resolver: zodResolver(RegisterSchema),
     mode: "onTouched",
-    defaultValues: { Email: "" },
+    defaultValues: { Email: typedEmail() },
   })
+  // Kept as it changes: the next entry page renders before this one is gone.
+  useEffect(() => {
+    // only what the person typed: an address filled in by the page (a hint, the last sign-in) is filled in again there
+    const subscription = form.watch((values, { type }) => { if (type === "change") keepTypedEmail(values.Email ?? "") })
+    return () => subscription.unsubscribe()
+  }, [form])
 
   const onSubmit: SubmitHandler<RegisterValues> = async (data) => {
     clearGoogleError()
