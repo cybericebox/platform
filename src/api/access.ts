@@ -3,7 +3,7 @@
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/api/client"
 
 export type ObjectClass = "platform" | "event" | "module"
-export type RightInfo = { Right: string; Object: ObjectClass; AllOnly: boolean; Requires: string[]; SecondFactor: boolean; Dangerous: boolean }
+export type RightInfo = { Right: string; Object: ObjectClass; Section: string; AllOnly: boolean; Requires: string[]; SecondFactor: boolean; Dangerous: boolean }
 export type Held = { Name?: string; Active: string[]; Inactive: string[] }
 export type Mine = {
   All: Held
@@ -12,7 +12,7 @@ export type Mine = {
   Own: { ID: string; Role: string; EventID: string | null; ModuleID: string | null }[]
 }
 export type RoleKind = "platform" | "event" | "module"
-export type AccessRole = { Key: string; Name: string; Description: string; Kind: RoleKind; EventID: string | null; Builtin: boolean; System: boolean; Rights: string[] }
+export type AccessRole = { Key: string; Name: string; Description: string; Kind: RoleKind; EventID: string | null; Builtin: boolean; System: boolean; Rights: string[]; HoldersPeople: number; HoldersGroups: number }
 export type Grant = { ID: string; SubjectType: "user" | "group"; SubjectID: string; SubjectName: string; SubjectEmail: string; Role: string; ExpiresAt: string | null }
 export type PersonGrant = {
   ID: string; EventID: string | null; ModuleID: string | null; ObjectName: string; Role: string; RoleName: string
@@ -21,14 +21,16 @@ export type PersonGrant = {
 export type Group = { ID: string; Name: string; Description: string; MemberCount: number }
 export type GroupMember = { UserID: string; Email: string; FirstName: string; LastName: string }
 export type GroupDetail = Group & { Members: GroupMember[] | null }
-export type GroupGrant = { ID: string; Scope: string; EventID: string | null; Role: string; ExpiresAt: string | null }
+export type GroupGrant = { ID: string; Scope: string; EventID: string | null; ModuleID: string | null; ObjectName: string; Role: string; RoleName: string; ExpiresAt: string | null }
 /** Action: grant, revoke, update (the end), invite, invite.withdraw, role.create/update/delete, group.* and member.*. */
 export type JournalEntry = {
   ID: number; At: string; ActorID: string | null; ActorName: string; Action: string; Scope: string
   EventID: string | null; ModuleID: string | null; ObjectName: string
-  SubjectType: string; SubjectID: string | null; SubjectName: string; GroupID: string | null; Role: string; RoleName: string; Reason: string
+  SubjectType: string; SubjectID: string | null; SubjectName: string; GroupID: string | null; GroupName: string; Role: string; RoleName: string; Reason: string
+  /** The rights a change of a role added and took away. */
+  AddedRights: string[] | null; RemovedRights: string[] | null
 }
-export type JournalFilter = { eventID?: string; moduleID?: string; personID?: string; before?: number }
+export type JournalFilter = { eventID?: string; moduleID?: string; personID?: string; role?: string; before?: number }
 
 const id = encodeURIComponent
 
@@ -62,6 +64,7 @@ export function listJournal(filter: JournalFilter) {
   if (filter.eventID) p.set("eventID", filter.eventID)
   if (filter.moduleID) p.set("moduleID", filter.moduleID)
   if (filter.personID) p.set("personID", filter.personID)
+  if (filter.role) p.set("role", filter.role)
   if (filter.before) p.set("before", String(filter.before))
   const q = p.toString()
   return apiGet<{ Entries: JournalEntry[]; More: boolean }>(`/api/access/journal${q ? `?${q}` : ""}`)

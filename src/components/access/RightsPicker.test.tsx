@@ -5,7 +5,7 @@ import type { RightInfo, RoleKind } from "@/api/access"
 import { RightsPicker } from "./RightsPicker"
 
 const right = (Right: string, Object: RightInfo["Object"], Requires: string[] = [], SecondFactor = false): RightInfo =>
-  ({ Right, Object, AllOnly: Object === "platform", Requires, SecondFactor, Dangerous: false })
+  ({ Right, Object, Section: Object === "platform" ? "people" : Object === "module" ? "modules" : "event", AllOnly: Object === "platform", Requires, SecondFactor, Dangerous: false })
 const catalogue = [
   right("users.view", "platform"), right("users.delete", "platform", ["users.view"], true),
   right("event.see", "event"), right("module.list", "module"),

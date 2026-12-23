@@ -2,8 +2,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { addMember, archiveGroup, getGroup, listGroupGrants, removeMember, updateGroup, type GroupDetail as Detail, type GroupGrant, type GroupMember } from "@/api/access"
-import { getEvent } from "@/api/events/catalog"
+import { addMember, archiveGroup, getGroup, listGroupGrants, removeMember, updateGroup, type GroupDetail as Detail, type GroupMember } from "@/api/access"
 import { GrantsSection, type GrantRow } from "@/components/access/GrantsSection"
 import { GroupDialog } from "@/components/access/GroupDialog"
 import { TableState, TableWrap, Th } from "@/components/common/DsTable"
@@ -49,11 +48,8 @@ export function GroupDetail({ groupID }: { groupID: string }) {
     let active = true
     void (async () => {
       try {
-        const list: GroupGrant[] = await listGroupGrants(groupID)
-        // The answer names events by id only.
-        const ids = [...new Set(list.flatMap((g) => g.EventID ? [g.EventID] : []))]
-        const names = new Map(await Promise.all(ids.map(async (id) => [id, await getEvent(id).then((e) => e.Name).catch(() => "")] as const)))
-        if (active) { setGrants(list.map((g) => ({ ID: g.ID, Role: g.Role, EventID: g.EventID, ModuleID: null, ObjectName: g.EventID ? names.get(g.EventID) ?? "" : "", ExpiresAt: g.ExpiresAt }))); setGrantsError(null) }
+        const list = await listGroupGrants(groupID)
+        if (active) { setGrants(list.map((g) => ({ ID: g.ID, Role: g.Role, RoleName: g.RoleName, EventID: g.EventID, ModuleID: g.ModuleID, ObjectName: g.ObjectName, ExpiresAt: g.ExpiresAt }))); setGrantsError(null) }
       } catch (cause) {
         if (active) setGrantsError(cause)
       }

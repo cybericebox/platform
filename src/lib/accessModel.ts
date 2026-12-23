@@ -18,37 +18,14 @@ export function roleName(key: string, name?: string): string {
 
 export const rightLabel = (right: string) => t(`admin.access.right.${right.replaceAll(".", "_")}`)
 
-// The blocks of the role page, in order, by the beginning of the right's name.
-const BLOCKS: [block: string, prefixes: string[]][] = [
-  ["people", ["users."]],
-  ["access", ["roles.", "groups."]],
-  ["journals", ["audit.", "errors."]],
-  ["settings", ["settings."]],
-  ["notifications", ["mail.", "templates.", "broadcast."]],
-  ["analytics", ["analytics."]],
-  ["infrastructure", ["infra.", "brain."]],
-  ["eventPages", ["event.pages.", "event.forms."]],
-  ["eventPeople", ["event.participants.", "event.teams."]],
-  ["eventTasks", ["event.tasks."]],
-  ["eventResults", ["event.attempts.", "event.answers.", "event.verdicts.", "event.fairplay.", "event.results."]],
-  ["eventStands", ["event.labs.", "event.registry."]],
-  ["eventComms", ["event.comms.", "event.mail."]],
-  ["eventStats", ["event.stats."]],
-  ["eventStaff", ["event.staff."]],
-  ["event", ["event."]],
-  ["modules", ["module."]],
-]
-// The order on screen: the event as a whole comes before its parts.
-const ORDER = ["people", "access", "journals", "settings", "notifications", "analytics", "infrastructure",
-  "event", "eventPages", "eventPeople", "eventTasks", "eventResults", "eventStands", "eventComms", "eventStats", "eventStaff", "modules"]
+// The sections of the role page in the order of the screen; the server says which section a right is in.
+const ORDER = ["people", "roles", "journals", "settings", "messages", "analytics", "infrastructure", "brain",
+  "event", "eventSettings", "pages", "forms", "participants", "teams", "tasks", "judging", "labs", "communications", "staff", "modules"]
 
-export function blockOf(right: string): string {
-  return BLOCKS.find(([, prefixes]) => prefixes.some((prefix) => right.startsWith(prefix)))?.[0] ?? "event"
-}
-
-/** The rights by block, in the order of the screen. */
+/** The rights by section, in the order of the screen; a section this panel does not know yet stands last. */
 export function groupRights(rights: RightInfo[]): { block: string; rights: RightInfo[] }[] {
-  return ORDER.map((block) => ({ block, rights: rights.filter((r) => blockOf(r.Right) === block) })).filter((group) => group.rights.length > 0)
+  const sections = [...ORDER, ...new Set(rights.map((r) => r.Section).filter((section) => !ORDER.includes(section)))]
+  return sections.map((block) => ({ block, rights: rights.filter((r) => r.Section === block) })).filter((group) => group.rights.length > 0)
 }
 
 export function fitsKind(right: RightInfo, kind: RoleKind): boolean {

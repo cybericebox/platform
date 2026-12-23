@@ -24,6 +24,14 @@ import { formatListDateTime } from "@/lib/locale"
 
 const KINDS: RoleKind[] = ["platform", "event", "module"]
 const ROLE_NAME_TAKEN = 44203
+const ROLE_IN_USE = 74206
+
+/** The refusal to delete a role that is given says to how many. */
+function inUse(err: unknown): string | null {
+  const { code, body } = err as { code?: number; body?: { Status?: { Context?: Record<string, number> } } }
+  const held = body?.Status?.Context
+  return code === ROLE_IN_USE && held ? t("admin.access.roles.inUse", { people: held.people ?? 0, groups: held.groups ?? 0, objects: held.objects ?? 0, invitations: held.invitations ?? 0 }) : null
+}
 const crumb = () => ({ label: t("admin.nav.roles"), href: "/access" })
 
 /** One role: its name and rights. `mode` «new» composes one, «copy» starts from another. */
@@ -129,7 +137,7 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
       toast.success(t("admin.access.roles.deleted"))
       onDeleted()
     } catch (err) {
-      setDeleteError(errorOr(err, t("admin.access.saveError")))
+      setDeleteError(inUse(err) ?? errorOr(err, t("admin.access.saveError")))
       setDeleteBusy(false)
     }
   }
@@ -139,8 +147,9 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
   const saveButton = (className: string) => !readOnly && (
     <Button className={className} disabled={!dirty} onClick={() => void save()} busy={busy} busyLabel={t("busy.saving")}>{t("admin.access.roles.save")}</Button>
   )
-  // The holders of a role of events or modules are only known here when it is given on everything.
-  const showHolders = !creating && (source?.Kind === "platform" || !!holders?.length)
+  // The counts cover every object; the list only the grants on everything.
+  const holding = creating || !source ? { people: 0, groups: 0 } : { people: source.HoldersPeople, groups: source.HoldersGroups }
+  const taken = holding.people + holding.groups > 0 || !!holders?.length
 
   return (
     <div className="space-y-6">
@@ -175,14 +184,14 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
       <RightsPicker key={kind} kind={kind} catalogue={catalogue} chosen={chosen} held={held} readOnly={readOnly}
         onChange={setChosen} />
 
-      {showHolders && <Holders holders={holders} error={holdersError} onRetry={onRetryHolders} />}
+      {!creating && <Holders holders={holders} counts={holding} error={holdersError} onRetry={onRetryHolders} />}
 
       {!readOnly && <div className="sticky -bottom-4 z-10 -mx-4 bg-background px-4 py-3 md:hidden">{saveButton("w-full")}</div>}
 
       <ConfirmDialog open={deleting} tone="danger" busy={deleteBusy} busyLabel={t("busy.deleting")} error={deleteError}
         title={t("admin.access.roles.deleteTitle", { name: base.name })}
-        description={holders?.length ? t("admin.access.roles.deleteHeld", { names: holderNames }) : t("admin.access.roles.deleteBody")}
-        disabled={!!holders?.length} confirmLabel={t("admin.access.roles.delete")}
+        description={!taken ? t("admin.access.roles.deleteBody") : holderNames ? t("admin.access.roles.deleteHeld", { names: holderNames }) : t("admin.access.roles.deleteHeldElsewhere", holding)}
+        disabled={taken} confirmLabel={t("admin.access.roles.delete")}
         onCancel={() => { if (!deleteBusy) setDeleting(false) }} onConfirm={() => void remove()} />
     </div>
   )
@@ -191,15 +200,16 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
 // The address is empty for who neither gives roles nor reads personal data.
 const holderName = (holder: Grant) => holder.SubjectName || holder.SubjectEmail || holder.SubjectID.slice(0, 8)
 
-function Holders({ holders, error, onRetry }: { holders: Grant[] | null; error: unknown; onRetry: () => void }) {
+function Holders({ holders, counts, error, onRetry }: { holders: Grant[] | null; counts: { people: number; groups: number }; error: unknown; onRetry: () => void }) {
   const state = error && !holders ? "error" : !holders ? "loading" : holders.length === 0 ? "empty" : null
   return (
     <section aria-labelledby="role-holders" className="space-y-3">
-      <h2 id="role-holders" className="text-base font-semibold text-foreground">{t("admin.access.roles.holders")}</h2>
+      <h2 id="role-holders" className="text-base font-semibold text-foreground">{t("admin.access.roles.holders")}
+        <span className="font-normal text-muted-foreground"> · {t("admin.access.roles.counts", counts)}</span></h2>
       <TableWrap label={t("admin.access.roles.holders")} rows={3}>
         <table aria-labelledby="role-holders" className="ib-table ib-table--cards">
           <thead><tr><Th>{t("admin.access.roles.holder")}</Th><Th>{t("admin.access.roles.holderType")}</Th><Th>{t("admin.access.grants.until")}</Th></tr></thead>
-          {state ? <TableState colSpan={3} kind={state} message={t(state === "error" ? "admin.access.grants.loadError" : "admin.access.roles.noHolders")} error={error} onRetry={onRetry} /> : (
+          {state ? <TableState colSpan={3} kind={state} message={t(state === "error" ? "admin.access.grants.loadError" : counts.people + counts.groups > 0 ? "admin.access.roles.heldElsewhere" : "admin.access.roles.noHolders")} error={error} onRetry={onRetry} /> : (
             <tbody>{holders!.map((holder) => (
               <tr key={holder.ID}>
                 <td className="ib-table__primary">

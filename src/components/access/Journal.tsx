@@ -2,15 +2,16 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { X } from "lucide-react"
-import { listGroups, listJournal, type JournalEntry, type JournalFilter } from "@/api/access"
+import { listJournal, type JournalEntry, type JournalFilter } from "@/api/access"
 import { AuditUserFilter, type PickedUser } from "@/components/audit/AuditUserFilter"
 import { TableState, TableWrap, Th, TimeText } from "@/components/common/DsTable"
 import { PageHeader } from "@/components/ui/page-header"
 import { Button } from "@/components/ui/button"
+import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { LoadError } from "@/components/ui/load-error"
 import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
-import { roleName, SEEDED_ROLES } from "@/lib/accessModel"
+import { rightLabel, roleName, SEEDED_ROLES } from "@/lib/accessModel"
 import { useCachedState } from "@/lib/pageCache"
 import { formatListDateTime } from "@/lib/locale"
 
@@ -23,23 +24,14 @@ export function Journal() {
   const { has, roles } = useAccess()
   const [person, setPerson] = useState<PickedUser | null>(null)
   const [object, setObject] = useState<Picked | null>(null)
+  const [role, setRole] = useState<{ key: string; name: string } | null>(null)
   const [data, setData] = useCachedState<Shown | null>("access:journal", null)
   const [failure, setFailure] = useState<{ key: string; cause: unknown } | null>(null)
   const [moreBusy, setMoreBusy] = useState(false)
   const [moreError, setMoreError] = useState<unknown>(null)
   const [reload, setReload] = useState(0)
   const latest = useRef(0)
-  // The journal names a group by id in a change of the group or its members; the names come from the list of groups.
-  const [groups, setGroups] = useState<Record<string, string>>({})
-  const seesGroups = has("groups.manage")
-  useEffect(() => {
-    if (!seesGroups) return
-    let active = true
-    listGroups(true).then((list) => { if (active) setGroups(Object.fromEntries(list.map((g) => [g.ID, g.Name]))) }).catch(() => {})
-    return () => { active = false }
-  }, [seesGroups])
-
-  const filter: JournalFilter = { personID: person?.id, eventID: object?.kind === "event" ? object.id : undefined, moduleID: object?.kind === "module" ? object.id : undefined }
+  const filter: JournalFilter = { personID: person?.id, role: role?.key, eventID: object?.kind === "event" ? object.id : undefined, moduleID: object?.kind === "module" ? object.id : undefined }
   const key = `${JSON.stringify(filter)}|${reload}`
 
   useEffect(() => {
@@ -68,7 +60,7 @@ export function Journal() {
   const failed = failure?.key === key
   const rows = data?.rows
   const state = failed ? "error" : !rows ? "loading" : rows.length === 0 ? "empty" : null
-  const filtered = !!person || !!object
+  const filtered = !!person || !!object || !!role
 
   // Without the right to personal data the server sends no names; a person shows as the start of their id.
   const who = (id: string | null, name: string) => !id ? null : has("users.view")
@@ -86,7 +78,7 @@ export function Journal() {
     if (!kind && (entry.Action.startsWith("group.") || entry.Action.startsWith("member."))) {
       const groupID = entry.GroupID ?? (entry.SubjectType === "group" ? entry.SubjectID : null)
       if (!groupID) return null
-      return <Link href={`/access/groups/detail?id=${encodeURIComponent(groupID)}`} className="hover:underline">{groups[groupID] ?? groupID.slice(0, 8)}</Link>
+      return <Link href={`/access/groups/detail?id=${encodeURIComponent(groupID)}`} className="hover:underline">{entry.GroupName || entry.SubjectName || groupID.slice(0, 8)}</Link>
     }
     if (!kind) return t("admin.access.kind.platform")
     const id = (entry.EventID ?? entry.ModuleID)!
@@ -98,10 +90,8 @@ export function Journal() {
     <div className="flex min-h-full min-w-0 flex-col gap-4 md:h-full md:min-h-0">
       <PageHeader title={t("admin.nav.accessJournal")} filters={<>
         {has("users.view") && <AuditUserFilter value={person} onChange={setPerson} placeholder={t("admin.access.journal.person")} />}
-        {object && <div className="inline-flex h-10 max-w-full items-center gap-2 rounded-md border border-border bg-card px-3 text-sm">
-          <span className="min-w-0 max-w-64 truncate">{object.name}</span>
-          <button type="button" onClick={() => setObject(null)} aria-label={t("admin.access.journal.clearObject")} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" aria-hidden="true" /></button>
-        </div>}
+        {object && <Chip name={object.name} label={t("admin.access.journal.clearObject")} onClear={() => setObject(null)} />}
+        {role && <Chip name={role.name} label={t("admin.access.journal.clearRole")} onClear={() => setRole(null)} />}
       </>} />
 
       <TableWrap label={t("admin.nav.accessJournal")} rows={10} className="min-h-0">
@@ -115,10 +105,13 @@ export function Journal() {
                 <td data-label={t("admin.access.journal.who")}>{who(entry.ActorID, entry.ActorName)}</td>
                 <td data-label={t("admin.access.journal.action")}>{t(`admin.access.action.${entry.Action.replace(".", "_")}`)}</td>
                 <td data-label={t("admin.access.journal.subject")}>{entry.SubjectType === "group"
-                  ? entry.SubjectID ? <Link href={`/access/groups/detail?id=${encodeURIComponent(entry.SubjectID)}`} className="hover:underline">{entry.SubjectName || groups[entry.SubjectID] || entry.SubjectID.slice(0, 8)}</Link> : null
+                  ? entry.SubjectID ? <Link href={`/access/groups/detail?id=${encodeURIComponent(entry.SubjectID)}`} className="hover:underline">{entry.SubjectName || entry.GroupName || entry.SubjectID.slice(0, 8)}</Link> : null
                   : who(entry.SubjectID, entry.SubjectName)}</td>
                 {/* An empty cell carries no label, so a phone card does not list it. */}
-                <td data-label={entry.Role ? t("admin.access.journal.role") : undefined} className={entry.Role ? undefined : "max-md:hidden"}>{entry.Role && roleCell(entry)}</td>
+                <td data-label={entry.Role ? t("admin.access.journal.role") : undefined} className={entry.Role ? undefined : "max-md:hidden"}>{entry.Role && <>
+                  <button type="button" className="text-left hover:underline" aria-label={t("admin.access.journal.filterBy", { name: roleCell(entry) })} onClick={() => setRole({ key: entry.Role, name: roleCell(entry) })}>{roleCell(entry)}</button>
+                  <RightsChange added={entry.AddedRights ?? []} removed={entry.RemovedRights ?? []} />
+                </>}</td>
                 <td data-label={objectCell(entry) ? t("admin.access.journal.object") : undefined} className={objectCell(entry) ? undefined : "max-md:hidden"}>{objectCell(entry)}</td>
               </tr>
             ))}</tbody>
@@ -131,5 +124,25 @@ export function Journal() {
           : <Button variant="outline" busy={moreBusy} busyLabel={t("busy.loading")} onClick={() => void loadMore()}>{t("admin.access.journal.more")}</Button>}
       </div> : null}
     </div>
+  )
+}
+
+function Chip({ name, label, onClear }: { name: string; label: string; onClear: () => void }) {
+  return (
+    <div className="inline-flex h-10 max-w-full items-center gap-2 rounded-md border border-border bg-card px-3 text-sm">
+      <span className="min-w-0 max-w-64 truncate">{name}</span>
+      <button type="button" onClick={onClear} aria-label={label} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" aria-hidden="true" /></button>
+    </div>
+  )
+}
+
+// How many rights a change of a role added and took away; the names on hover or focus.
+function RightsChange({ added, removed }: { added: string[]; removed: string[] }) {
+  return (
+    <span className="ml-2 inline-flex gap-2 text-xs text-muted-foreground">
+      {([["admin.access.journal.added", added], ["admin.access.journal.removed", removed]] as const).map(([key, rights]) => rights.length > 0 && (
+        <HoverTooltip key={key} text={rights.map(rightLabel).join("\n")}><span tabIndex={0}>{t(key, { count: rights.length })}</span></HoverTooltip>
+      ))}
+    </span>
   )
 }
