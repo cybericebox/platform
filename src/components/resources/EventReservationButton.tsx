@@ -18,16 +18,15 @@ import { formatWindow } from "./resourceView"
  * The resources of one event on its card: what is allocated, and the reservation editor for whoever may reserve.
  * initialOpen opens the editor at once (a just created event); onClosed says it was closed.
  */
-export function EventReservationButton({ eventID, name, writable = true, initialOpen = false, onClosed }: {
+export function EventReservationButton({ eventID, name, initialOpen = false, onClosed }: {
   eventID: string
   name: string
-  writable?: boolean
   initialOpen?: boolean
   onClosed?: () => void
 }) {
   const { can } = useRole()
   const canRead = can("infrastructure.read")
-  const canWrite = writable && can("infrastructure.write")
+  const canWrite = can("infrastructure.write")
   const [editing, setEditing] = useState(initialOpen)
   const [cancelling, setCancelling] = useState(false)
   // undefined: not known yet; null: nothing is reserved.

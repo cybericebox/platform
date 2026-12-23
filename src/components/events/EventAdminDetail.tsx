@@ -281,7 +281,7 @@ export function EventAdminDetail({ id, initialTab, initialReserve = false }: { i
           <label htmlFor="event-infrastructure" className="cursor-pointer select-none text-sm font-medium">{t("admin.events.field.infrastructure")}</label>
           <FieldHelp text={t("admin.events.field.infrastructureHelp")} />
         </div>
-        {event.InfrastructureAllowed && <div data-testid="event-reservation"><EventReservationButton eventID={event.ID} name={event.Name} writable={event.Status !== "archived"} initialOpen={reserve} onClosed={forgetReserve} /></div>}
+        {event.InfrastructureAllowed && event.Status !== "archived" && <div data-testid="event-reservation"><EventReservationButton eventID={event.ID} name={event.Name} initialOpen={reserve} onClosed={forgetReserve} /></div>}
         {writable && <div className="flex justify-end"><SaveButton type="submit" dirty={isDirty} busy={saving}>{t("admin.events.dialog.submit")}</SaveButton></div>}
       </form>
     </CardContent></Card>
