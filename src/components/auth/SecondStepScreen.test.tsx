@@ -75,6 +75,23 @@ describe("SecondStepScreen", () => {
     expect(assign).not.toHaveBeenCalled()
   })
 
+  it.each([[23808, "Код не підійшов"], [23802, "Неправильний код застосунку-автентифікатора"], [23811, "Цей код уже використано, дочекайтеся наступного"]])("answer %i about the authenticator code stays beside its field", async (status, text) => {
+    await render()
+    post.mockRejectedValueOnce(new ApiError(400, null, undefined, undefined, status))
+    await submit("000000")
+    const input = host.querySelector('input[name="Code"]')!
+    expect(input.getAttribute("aria-invalid")).toBe("true")
+    expect(host.querySelector("#second-step-code-error")!.textContent).toBe(text)
+  })
+
+  it("a rejected recovery code keeps its own words", async () => {
+    await render()
+    await press("Введіть код відновлення")
+    post.mockRejectedValueOnce(new ApiError(400, null, undefined, undefined, 53807))
+    await submit("aaaa-bbbb-cccc")
+    expect(host.querySelector("#second-step-code-error")!.textContent).toBe("Не вдалося увійти за кодом відновлення")
+  })
+
   it("an expired second step sends the person to sign in again", async () => {
     search.value = "return_to=https%3A%2F%2Fadmin.cybericebox.local%2F"
     get.mockRejectedValueOnce(new ApiError(401, null, undefined, undefined, 50449))
