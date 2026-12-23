@@ -375,7 +375,7 @@ func (u *AuthUseCase) noticeFactorChange(ctx context.Context, userID uuid.UUID, 
 		log.Warn().Err(err).Str("user_id", userID.String()).Msg("Failed to load the account for a second-factor notice")
 		return
 	}
-	url := u.cfg.Hosts.IDURL("/profile/")
+	url := u.cfg.Hosts.IDURL(securityPage)
 	var payload notificationTypes.NotificationPayload
 	switch change {
 	case factorAdded:
