@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	"github.com/cybericebox/backend/internal/useCase/auth"
@@ -32,6 +33,8 @@ func TestTheSecondStepIsNotShownToAWrongPassword(t *testing.T) {
 	}
 
 	passwordless := newFactorEnv(t, false)
+	_, stepErr := passwordless.uc.StepUp(passwordless.signedIn(time.Minute), passwordless.userID, auth.StepUpRequest{Method: secondFactorModel.MethodPassword})
+	require.NoError(t, stepErr)
 	passwordless.enrol(passwordless.signedIn(time.Minute), "")
 	_, _, err := passwordless.uc.SignIn(ctx, passwordless.email, factorPass, "", meta)
 	wantErr(t, err, authModel.ErrAuthInvalidUserCredentials)
@@ -129,8 +132,11 @@ func TestAPasswordChangeEndsTheSecondStep(t *testing.T) {
 	e := newFactorEnv(t, true)
 	enrolment, _ := e.enrol(e.ctx(), factorPass)
 	mark := e.firstStep()
-	require.NoError(t, e.uc.SetAccountPassword(e.ctx(), e.userID, factorPass, "Another!2"))
-	_, _, err := e.uc.SecondStepTOTP(context.Background(), mark, code(t, enrolment, 1), authModel.SessionMetadata{})
+	// The change needs the factor; the step-up is recorded directly, so the next code stays unused.
+	_, err := secondFactorRepo.New(e.db.Queries).SetStepUp(context.Background(), e.session, e.userID, secondFactorModel.StepUp{At: time.Now(), Method: secondFactorModel.MethodTOTP})
+	require.NoError(t, err)
+	require.NoError(t, e.uc.SetAccountPassword(e.ctx(), e.userID, "", "Another!2"))
+	_, _, err = e.uc.SecondStepTOTP(context.Background(), mark, code(t, enrolment, 1), authModel.SessionMetadata{})
 	wantErr(t, err, authModel.ErrAuthSecondStepExpired)
 }
 

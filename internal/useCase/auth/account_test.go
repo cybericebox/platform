@@ -19,6 +19,7 @@ import (
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/useCase/auth"
 	"github.com/cybericebox/backend/pkg/password"
@@ -29,6 +30,7 @@ func newAccountUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier) 
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
 		Repo:     repo,
 		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
@@ -226,13 +228,14 @@ func TestDeleteAccount_WrongPasswordDeletesNothing(t *testing.T) {
 	}
 }
 
-// An account without a password (Google only) re-confirms with a sign-in from the last minutes.
-func TestDeleteAccount_GoogleOnlyNeedsARecentSignIn(t *testing.T) {
-	for name, age := range map[string]time.Duration{"recent": 2 * time.Minute, "old": 3 * time.Hour} {
+// An account without a password (Google only) re-confirms with a step-up; the sign-in alone is not enough.
+func TestDeleteAccount_GoogleOnlyNeedsAStepUp(t *testing.T) {
+	for name, age := range map[string]time.Duration{"recent": 2 * time.Minute, "old": secondFactorModel.StepUpWindow + time.Second} {
 		t.Run(name, func(t *testing.T) {
 			uc, repo := newAccountUC(t)
 			uid, sid := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-			ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: uid, SessionID: sid, Role: rbac.RoleUser, SignedInAt: time.Now().Add(-age)})
+			ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: uid, SessionID: sid, Role: rbac.RoleUser, SignedInAt: time.Now()})
+			repo.EXPECT().GetSessionStepUp(gomock.Any(), sid).Return(stepUpRow("recent-sign-in", age), nil)
 			repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Status: "active"}, nil).AnyTimes()
 			if name == "recent" {
 				repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil)
@@ -247,12 +250,12 @@ func TestDeleteAccount_GoogleOnlyNeedsARecentSignIn(t *testing.T) {
 				repo.EXPECT().DeleteUserTOTP(gomock.Any(), postgres.DeleteUserTOTPParams{UserID: uid}).Return(int64(0), nil)
 				repo.EXPECT().DeleteUserRecoveryCodes(gomock.Any(), uid).Return(int64(0), nil)
 				if err := uc.DeleteAccount(ctx, uid, ""); err != nil {
-					t.Fatalf("a recent sign-in must be enough: %v", err)
+					t.Fatalf("a fresh step-up must be enough: %v", err)
 				}
 				return
 			}
-			if err := uc.DeleteAccount(ctx, uid, ""); !errors.Is(err, authModel.ErrAuthReauthRequired.Err()) {
-				t.Fatalf("an old session of a Google-only account must be refused, got %v", err)
+			if err := uc.DeleteAccount(ctx, uid, ""); !errors.Is(err, secondFactorModel.ErrStepUpRequired.Err()) {
+				t.Fatalf("an expired step-up must be refused, got %v", err)
 			}
 		})
 	}

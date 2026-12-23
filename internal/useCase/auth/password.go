@@ -109,27 +109,18 @@ func (u *AuthUseCase) ResetPassword(ctx context.Context, bsCode, newPassword str
 	return u.clearStepUps(ctx, data.UserID)
 }
 
-// SetAccountPassword sets the authenticated user's password. With an existing
-// password it verifies oldPassword (change); with none it sets the first
-// password and ignores oldPassword.
+// SetAccountPassword sets the authenticated user's password (the first one, or a
+// change), after confirmIdentity.
 func (u *AuthUseCase) SetAccountPassword(ctx context.Context, userID uuid.UUID, oldPassword, newPassword string) error {
-	user, err := u.users.GetByID(ctx, userID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get user").Err()
-	}
-	if user.HasPassword() {
-		if err = u.checkCurrentPassword(userID, oldPassword, user.HashedPassword); err != nil {
-			return err
-		}
-	} else if err = u.reauthenticate(ctx, userID, ""); err != nil {
-		// The first password of a Google-only account is the key to the email change and the
-		// recovery: a stolen session alone must not be able to set it.
+	// A change, and the first password of a Google-only account too (it is the key to the email change and the
+	// recovery): a stolen session alone must not be able to do either.
+	if err := u.confirmIdentity(ctx, userID, oldPassword, confirmAccount); err != nil {
 		return err
 	}
-	if err = u.applyNewPassword(ctx, userID, newPassword); err != nil {
+	if err := u.applyNewPassword(ctx, userID, newPassword); err != nil {
 		return err
 	}
-	if err = u.revokeCodes(ctx, userID, temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType, temporalCodeModel.SignInSecondStepCodeType); err != nil {
+	if err := u.revokeCodes(ctx, userID, temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType, temporalCodeModel.SignInSecondStepCodeType); err != nil {
 		return err
 	}
 	// Every other device signs in again with the new password; this one stays.
@@ -137,7 +128,7 @@ func (u *AuthUseCase) SetAccountPassword(ctx context.Context, userID uuid.UUID, 
 	if claims, ok := rbac.CurrentUserSessionFromContext(ctx); ok && claims.UserID == userID {
 		keep = claims.SessionID
 	}
-	if err = u.revokeSessions(ctx, userID, keep); err != nil {
+	if err := u.revokeSessions(ctx, userID, keep); err != nil {
 		return err
 	}
 	return u.clearStepUps(ctx, userID)

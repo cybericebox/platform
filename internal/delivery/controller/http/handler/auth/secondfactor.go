@@ -145,8 +145,8 @@ func (h *Handler) secondFactorStatus(ctx *gin.Context) {
 // @Tags     auth
 // @Accept   json
 // @Produce  json
-// @Description  An account with a second factor confirms with a step-up made with it in the last 5 minutes. For the first factor: a fresh step-up, or the current password (a sign-in of the last 5 minutes for an account without one).
-// @Param    body  body      reauthRequest  false  "current password"
+// @Description  Needs a step-up in the last 5 minutes, made with the factor (or a recovery code) when the account has one; else 401 STEP_UP_REQUIRED (53801). For the first factor the password confirms too.
+// @Param    body  body      reauthRequest  false  "optional: the password of an account without a second factor"
 // @Success  200  {object}  response.Response{data=totpBeginResponse}
 // @Failure  400  {object}  response.Response
 // @Failure  403  {object}  response.Response

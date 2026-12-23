@@ -100,6 +100,7 @@ type (
 		ForgetDraftKey(ctx context.Context, userID uuid.UUID, cookieID string) error
 		ForgetOtherDraftKeys(ctx context.Context, userID uuid.UUID, cookieID string) error
 		ExportMyData(ctx context.Context, userID uuid.UUID) (*userModel.DataExport, error)
+		RequireConfirmation(ctx context.Context, userID uuid.UUID) error
 		UpdateAccountProfile(
 			ctx context.Context,
 			userID uuid.UUID,
@@ -273,6 +274,7 @@ func (h *Handler) Init(public, secured *gin.RouterGroup) {
 		"account/email",
 		own,
 		selfCheck,
+		h.confirmedBeforeCaptcha,
 		h.prot.RequireCaptcha("emailChange"),
 		h.requestEmailChange,
 	)

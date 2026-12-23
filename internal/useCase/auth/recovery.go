@@ -59,7 +59,7 @@ func (u *AuthUseCase) RegenerateRecoveryCodes(ctx context.Context, userID uuid.U
 	if !has {
 		return nil, secondFactorModel.ErrNoSecondFactor.Err()
 	}
-	if err = u.requireFactorChangeStepUp(ctx, userID); err != nil {
+	if err = u.confirmIdentity(ctx, userID, "", confirmFactors); err != nil {
 		return nil, err
 	}
 	return u.issueRecoveryCodes(ctx, u.factors, userID)

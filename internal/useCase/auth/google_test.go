@@ -44,6 +44,7 @@ func newGoogleUC(t *testing.T, gu *oauth.GoogleUser) (*auth.AuthUseCase, *postgr
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	noSecondFactor(repo)
 	allowSetupLinkIssue(repo)
 	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
@@ -62,6 +63,7 @@ func newGoogleUCRedirect(t *testing.T, gu *oauth.GoogleUser, redirect string) (*
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
+	noSecondFactor(repo)
 	allowSetupLinkIssue(repo)
 	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),

@@ -306,7 +306,7 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 // @Summary  Begin linking Google to the authenticated account (the owner is confirmed first)
 // @Tags     auth
 // @Accept   json
-// @Param    body  body  reauthRequest  false  "current password (accounts without a password need a recent sign-in instead)"
+// @Param    body  body  reauthRequest  false  "optional: the password of an account without a second factor"
 // @Produce  json
 // @Success  200  {object}  response.Response{data=googleLinkResponse}
 // @Failure  400  {object}  response.Response
@@ -347,7 +347,7 @@ type googleLinkResponse struct {
 // @Summary  Unlink Google from the authenticated user's account
 // @Tags     auth
 // @Accept   json
-// @Param    body  body  reauthRequest  true  "current password"
+// @Param    body  body  reauthRequest  false  "optional: the password of an account without a second factor"
 // @Produce  json
 // @Success  200
 // @Failure  400  {object}  response.Response

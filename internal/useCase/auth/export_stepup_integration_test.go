@@ -5,16 +5,15 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	authModel "github.com/cybericebox/backend/internal/model/auth"
 	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	"github.com/cybericebox/backend/internal/useCase/auth"
 )
 
-// A session signed in long ago downloads the data after a confirmation on it.
+// A session downloads the data after a confirmation on it, the password one for an account without a factor.
 func TestExportAfterAStepUp(t *testing.T) {
 	e := newFactorEnv(t, true)
 	_, err := e.uc.ExportMyData(e.ctx(), e.userID)
-	wantErr(t, err, authModel.ErrAuthReauthRequired)
+	wantErr(t, err, secondFactorModel.ErrStepUpRequired)
 
 	_, err = e.uc.StepUp(e.ctx(), e.userID, auth.StepUpRequest{Method: secondFactorModel.MethodPassword, Password: factorPass})
 	require.NoError(t, err)
@@ -31,7 +30,7 @@ func TestExportWithASecondFactorNeedsIt(t *testing.T) {
 	_, err := e.uc.StepUp(e.ctx(), e.userID, auth.StepUpRequest{Method: secondFactorModel.MethodPassword, Password: factorPass})
 	wantErr(t, err, secondFactorModel.ErrStepUpMethodNotAllowed)
 	_, err = e.uc.ExportMyData(e.ctx(), e.userID)
-	wantErr(t, err, authModel.ErrAuthReauthRequired)
+	wantErr(t, err, secondFactorModel.ErrStepUpRequired)
 
 	require.NoError(t, e.totpStepUp(enrolment, 1))
 	_, err = e.uc.ExportMyData(e.ctx(), e.userID)
