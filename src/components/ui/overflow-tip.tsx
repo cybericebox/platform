@@ -13,6 +13,8 @@ import "./tooltip.css"
 
 const ATTRIBUTE = "data-overflow-tip"
 const SELECTOR = `[${ATTRIBUTE}]`
+// a focused control may hold the cut text; a focused container (a menu, a dialog) speaks for none of its texts
+const CONTROL = "a[href],button,summary,[role=button],[role=menuitem],[role=option],[role=tab],[role=row]"
 const EDGE = 8
 // the ds-v2 .ib-tip contract: hover opens after 300 ms, the bubble is hoverable, Esc dismisses
 const OPEN_DELAY = 300
@@ -82,7 +84,7 @@ export function OverflowTipLayer() {
       const target = event.target
       // only keyboard focus: a click already hovers
       if (!(target instanceof Element) || !target.matches(":focus-visible")) return
-      const element = target.closest(SELECTOR) ?? Array.from(target.querySelectorAll(SELECTOR)).find(isCut)
+      const element = target.closest(SELECTOR) ?? (target.matches(CONTROL) ? Array.from(target.querySelectorAll(SELECTOR)).find(isCut) : undefined)
       hide()
       if (element) open(element)
     }
