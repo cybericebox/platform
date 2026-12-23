@@ -6,6 +6,7 @@
 .event-theory__image{height:auto;border-radius:var(--ib-r)}
 .event-theory__video,.event-theory__frame,.event-theory__facade{width:100%;aspect-ratio:16/9;border:0;border-radius:var(--ib-r)}
 .event-theory__video{background:#000}
+.event-theory__title{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-14);overflow-wrap:anywhere}
 .event-theory__facade{min-width:0;max-width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-2);box-sizing:border-box;padding:var(--ib-4);border:1px solid var(--ib-line);background:var(--ib-soft);text-align:center}
 .event-theory__facade small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-theory__mark{display:block;width:1px;height:1px;margin-top:calc(var(--ib-2) * -1)}
