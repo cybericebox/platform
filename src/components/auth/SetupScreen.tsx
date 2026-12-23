@@ -33,7 +33,7 @@ import { shownDocuments } from "@/lib/settings"
 import { AuthHeading, AuthPane, AuthSwitch, GoogleIcon, inlineLinkClass } from "./parts"
 
 import { apiPost, apiUrl } from "@/api/client"
-import { afterSignInUrl, secondStepUrl, type FirstStepResult } from "@/api/secondFactor"
+import { afterSignInUrl, secondStepPath, type FirstStepResult } from "@/api/secondFactor"
 import { setupDraftKey } from "@/lib/storageKeys"
 import { buildSetupSchema, type SetupValues } from "./setupSchema"
 import { useT, useTextState } from "@/i18n/useT"
@@ -325,7 +325,7 @@ export function SetupScreen() {
       forgetUrlToken()
       // The button stays busy while the browser navigates, so a second click cannot submit the used token again.
       if (SecondStep) {
-        router.push(secondStepUrl(returnTo || undefined))
+        router.push(secondStepPath(returnTo || undefined))
       } else if (RedirectURL) {
         // A super administrator (the setup link of the first account) must enrol a second factor before anything else.
         window.location.assign(await afterSignInUrl(RedirectURL))

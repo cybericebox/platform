@@ -32,7 +32,7 @@ import { safeReturnTo } from "@/lib/auth"
 import { apiDelete, apiGet, apiPost } from "@/api/client"
 import { googleHint, googleStartUrl } from "@/lib/googleStart"
 import { signInWithPasskey } from "@/api/passkeySignIn"
-import { afterSignInUrl, secondStepUrl, type FirstStepResult } from "@/api/secondFactor"
+import { afterSignInUrl, secondStepPath, type FirstStepResult } from "@/api/secondFactor"
 import { conditionalPasskeysAvailable, isPasskeyDismissed, passkeysSupported } from "@/lib/passkey"
 import { localizedError } from "@/i18n/apiError"
 import { KeyRound } from "lucide-react"
@@ -202,7 +202,7 @@ export function SignInScreen() {
 
       // The button stays busy while the browser navigates: a second click would open a second session.
       if (SecondStep) {
-        router.push(secondStepUrl(returnTo || undefined))
+        router.push(secondStepPath(returnTo || undefined))
         return
       }
       window.location.assign(await afterSignInUrl(RedirectURL || safeReturnTo(returnTo || undefined)))

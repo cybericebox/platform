@@ -21,7 +21,7 @@ import { localizedError } from "@/i18n/apiError"
 import { LoadingArea } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
 import { ApiError } from "@/api/client"
-import { afterSignInUrl, secondStepUrl } from "@/api/secondFactor"
+import { afterSignInUrl, secondStepPath } from "@/api/secondFactor"
 import { confirmGoogle, declineGoogleLink, getPendingGoogleLink, GOOGLE_PENDING_GONE, sendGoogleConfirmCode, type PendingGoogleLink } from "@/api/googleConfirm"
 import { setSignedHint } from "@/lib/signedHint"
 import { RESEND_COOLDOWN_SECONDS } from "./ResendMail"
@@ -118,7 +118,7 @@ export function GoogleConfirmScreen() {
     try {
       const { RedirectURL, SecondStep } = await confirmGoogle(effectiveMode === "password" ? { Password: password } : { Code: code.trim() })
       if (SecondStep) {
-        router.push(secondStepUrl(returnTo || undefined))
+        router.push(secondStepPath(returnTo || undefined))
         return
       }
       setSignedHint()
