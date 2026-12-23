@@ -10900,6 +10900,12 @@ definitions:
           (only Operates and their links) or none.
         type: string
     type: object
+  exercise.duplicateExerciseRequest:
+    properties:
+      Name:
+        maxLength: 200
+        type: string
+    type: object
   exercise.elevationCapacityResponse:
     properties:
       AskedCPUMillicores:
@@ -33122,6 +33128,47 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: The working copy as the exercise document (YAML)
+      tags:
+      - exercises
+  /exercises/{id}/duplicate:
+    post:
+      consumes:
+      - application/json
+      description: A new closed module with a draft of this one's content; for whoever
+        reads it in full and may create modules.
+      parameters:
+      - description: exercise ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: name of the copy
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/exercise.duplicateExerciseRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/exercise.exerciseResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Copy a module
       tags:
       - exercises
   /exercises/{id}/elevation:

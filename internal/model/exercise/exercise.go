@@ -12,8 +12,10 @@ import (
 )
 
 const (
+	// NameMaxLen is the longest name of a module, in characters.
+	NameMaxLen        = 50
 	nameMinLen        = 3
-	nameMaxLen        = 50
+	nameMaxLen        = NameMaxLen
 	descriptionMaxLen = 2000
 	tagMaxLen         = 30
 	tagsMaxCount      = 20

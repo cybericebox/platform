@@ -1137,6 +1137,11 @@ func (n narrativeDTO) toDomain() exerciseModel.Narrative {
 	return out
 }
 
+// duplicateExerciseRequest: the name of the copy; empty keeps the name of the original, numbered.
+type duplicateExerciseRequest struct {
+	Name string `json:"Name" binding:"max=200"`
+}
+
 // checkpointRequest: the whole body is optional. Note (≤ 500 characters,
 // counted in runes) becomes the snapshot's Label — never its AdminNote.
 type checkpointRequest struct {

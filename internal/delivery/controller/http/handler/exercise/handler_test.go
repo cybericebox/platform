@@ -1986,6 +1986,10 @@ func (f *fakeUC) RedactFlags(_ context.Context, _ exerciseUseCase.Actor, v exerc
 func (f *fakeUC) GetAccessSummary(_ context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error) {
 	return exerciseUseCase.AccessSummary{IsAdmin: actor.Role.HasPermission(rbac.PermExercisesRead)}, f.err
 }
+func (f *fakeUC) DuplicateExercise(context.Context, exerciseUseCase.Actor, uuid.UUID, string) (exerciseUseCase.ExerciseView, error) {
+	return exerciseUseCase.ExerciseView{}, nil
+}
+
 func (f *fakeUC) CreateExerciseFor(ctx context.Context, _ exerciseUseCase.Actor, in exerciseUseCase.CreateExerciseInput) (exerciseUseCase.ExerciseView, error) {
 	return f.CreateExercise(ctx, in)
 }
