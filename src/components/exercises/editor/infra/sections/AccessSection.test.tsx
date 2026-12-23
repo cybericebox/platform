@@ -43,13 +43,12 @@ describe("device access", () => {
     expect(readValues()).toMatchObject([{ Kind: "http", Port: "8080", Protocol: "http" }, { Kind: "terminal", User: "" }])
   })
 
-  it("offers VNC and RDP as unavailable rows: visible, off, focusable, with the reason", () => {
+  it("offers the virtual machine screen as an unavailable row, and no RDP at all", () => {
     renderAccess()
-    for (const kind of ["vnc", "rdp"]) {
-      const row = screen.getByRole("group", { name: new RegExp(`ed.c.access.${kind}.*ed.c.access.unavailable`) })
-      expect(row).toHaveAttribute("tabindex", "0")
-      expect(row).toHaveTextContent("ed.c.access.unavailable")
-    }
+    const row = screen.getByRole("group", { name: /ed.c.access.vnc.*ed.c.access.unavailable/ })
+    expect(row).toHaveAttribute("tabindex", "0")
+    expect(row).toHaveTextContent("ed.c.access.unavailable")
+    expect(screen.queryByRole("switch", { name: "ed.c.access.rdp" })).toBeNull()
     expect(screen.getByRole("switch", { name: "ed.c.access.vnc" })).toBeDisabled()
     expect(readValues()).toEqual([])
   })

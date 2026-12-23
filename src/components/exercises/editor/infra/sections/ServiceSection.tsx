@@ -72,7 +72,8 @@ export function ServiceSection({ variantIndex, deviceIndex, disabled, onOpenVari
   const persistence = useWatch({ control, name: `${base}.Persistence.Enabled` }) ?? false
   const waitReady = useWatch({ control, name: `${base}.WaitReadyFile` }) ?? false
   const persistenceAvailable = useDevicePersistenceAvailable()
-  const keepsState = profileKeepsState(useWatch({ control, name: `${base}.Profile` }) ?? "container")
+  const profile = useWatch({ control, name: `${base}.Profile` }) ?? "container"
+  const keepsState = profileKeepsState(profile)
   const service = useImageService(image)
   const [own, setOwn] = useState(command.length > 0)
   const ownOn = own || command.length > 0
@@ -94,6 +95,7 @@ export function ServiceSection({ variantIndex, deviceIndex, disabled, onOpenVari
   }
 
   return <div className="space-y-5">
+    {profile === "vm" && <p role="note" className="text-sm text-muted-foreground">{t("ed.c.dev.vmNotYet")}</p>}
     <Block title={t("ed.c.service.commandBlock")} description={t("ed.c.desc.command")}>
       {!ownOn && <p data-detected-command className="flex min-h-9 items-center gap-1.5 overflow-hidden rounded-md border border-dashed border-border px-2.5 font-mono text-[13px] text-muted-foreground">
         <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />

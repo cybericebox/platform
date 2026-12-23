@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string, vars?: Record<string, string | number>) => vars ? `${key} ${Object.values(vars).join(" ")}` : key }))
 vi.mock("@/api/exercises/files", () => ({ uploadExerciseAttachment: vi.fn(async (_id: string | null, file: File) => ({ FileID: "f-1", Name: file.name, Size: file.size })) }))
@@ -82,6 +82,14 @@ function renderInit(overrides: Partial<DeviceFormValues> = {}, disabled = false)
 }
 
 describe("Initialization", () => {
+  it("says why a virtual machine's settings do not apply, and nothing for a container", () => {
+    renderInit({ Profile: "vm" })
+    expect(screen.getByRole("note")).toHaveTextContent("ed.c.dev.vmNotYet")
+    cleanup()
+    renderInit({ Profile: "container" })
+    expect(screen.queryByRole("note")).toBeNull()
+  })
+
   it("shows no «no files» text and adds a text file with the path, owner, group and mode", () => {
     renderInit()
     expect(screen.queryByText(/ed.c.init.empty/)).not.toBeInTheDocument()

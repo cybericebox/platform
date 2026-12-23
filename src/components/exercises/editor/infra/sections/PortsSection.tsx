@@ -131,6 +131,7 @@ export function PortsSection({ variantIndex, deviceIndex, disabled }: SectionPro
 
   return <div className="space-y-5" data-ports-section>
     <ConsoleLinesNotice />
+    {allowed && <p className="text-sm text-muted-foreground">{t("ed.c.port.cableNote")}</p>}
     {!allowed && <p role="note" className="text-sm text-muted-foreground">{t("ed.c.port.windowsNote")}</p>}
     <Block id="console-ports" title={t("ed.c.port.consoleTitle")} count={consolePorts.length} description={t("ed.c.desc.consolePorts", { command: DEFAULT_CONSOLE_COMMAND, user: DEFAULT_CONSOLE_USER })}
       actions={addButton("ConsolePorts", consoleFull, limits.consolePorts)}>

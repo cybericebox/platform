@@ -199,15 +199,15 @@ describe('PlaceholderDialog', () => {
     })
   })
 
-  it('offers the access kinds a device has switched on; vnc and rdp stay disabled with the reason', () => {
+  it('offers the access kinds a device has switched on; the screen stays disabled, RDP is not offered', () => {
     const save = vi.fn()
     render(<PlaceholderDialog open onOpenChange={vi.fn()} value={null}
-      topology={{ ...unavailable, externalDevices: [{ name: 'web', access: ['http', 'terminal', 'vnc'] }, { name: 'db', access: ['terminal'] }] }} onSave={save} />)
+      topology={{ ...unavailable, externalDevices: [{ name: 'web', access: ['http', 'terminal', 'vnc', 'rdp'] }, { name: 'db', access: ['terminal'] }] }} onSave={save} />)
     fireEvent.click(screen.getByRole('button', { name: /^Зовнішнє посилання/ }))
     fireEvent.keyDown(screen.getByRole('button', { name: 'Вид доступу' }), { key: 'ArrowDown' })
     const items = screen.getAllByRole('menuitemradio')
-    expect(items.map((item) => item.textContent)).toEqual([expect.stringContaining('Веб-сторінка'), expect.stringContaining('Консоль'), expect.stringContaining('VNC')])
-    expect(screen.getByRole('menuitemradio', { name: /VNC/ })).toHaveAttribute('aria-disabled', 'true')
+    expect(items.map((item) => item.textContent)).toEqual([expect.stringContaining('Веб-сторінка'), expect.stringContaining('Консоль'), expect.stringContaining('Екран віртуальної машини')])
+    expect(screen.getByRole('menuitemradio', { name: /Екран віртуальної машини/ })).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(screen.getByRole('menuitemradio', { name: /Консоль/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Вставити' }))
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ Kind: 'external.link', DeviceName: 'web', Access: 'terminal' }))

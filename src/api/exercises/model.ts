@@ -148,6 +148,9 @@ export const MAX_INPUT_HINT = 100
 
 export type AccessKind = "http" | "terminal" | "vnc" | "rdp"
 export const ACCESS_KINDS: readonly AccessKind[] = ["http", "terminal", "vnc", "rdp"]
+/** What the editor offers. RDP is not a way in from outside (only through the VPN, straight to the host): it stays in the
+ * stored model for documents that hold it. */
+export const ACCESS_KINDS_OFFERED: readonly AccessKind[] = ["http", "terminal", "vnc"]
 /** vnc and rdp are accepted and stored, but nothing serves them yet. */
 export const ACCESS_KINDS_SERVED: readonly AccessKind[] = ["http", "terminal"]
 export type AccessProtocol = "http" | "https"

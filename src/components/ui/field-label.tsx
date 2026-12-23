@@ -42,7 +42,9 @@ export function FieldLabel({ text, required = false, help, helpText, helpLines, 
   const [lead, last] = splitLast(text)
   const hasHelp = Boolean(help || helpText || helpLines)
   const textProps = Tag === "label" && htmlFor ? { htmlFor } : {}
-  return <div className={cn("min-h-6 text-sm leading-5", className)}>
+  // A label bound to a control stands over it: the gap is its own, so two fields side by side always line up. A label
+  // in a row (beside a switch) passes mb-0.
+  return <div className={cn("min-h-6 text-sm leading-5", htmlFor && Tag === "label" && "mb-1", className)}>
     <Tag id={id} {...textProps} className={cn("inline font-medium text-foreground", labelClassName)}>
       {lead}
       <span className="whitespace-nowrap">

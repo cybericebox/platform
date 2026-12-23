@@ -13,7 +13,7 @@ import { FieldHelp } from "@/components/ui/field-help"
 import { FieldLabel } from "@/components/ui/field-label"
 import { LINK_SCHEMES, MAX_LINK_PATH, ipExample, isValidLinkPath, isValidLinkPort } from "@/lib/placeholderLink"
 import type { GatewayKind, PlaceholderAccess, PlaceholderKind } from "@/api/exercises/versions"
-import { ACCESS_KINDS, ACCESS_KINDS_SERVED, type AccessKind } from "@/api/exercises/model"
+import { ACCESS_KINDS_OFFERED, ACCESS_KINDS_SERVED, type AccessKind } from "@/api/exercises/model"
 
 /** A device that can be linked to: its name and the access kinds it has switched on. */
 export type ExternalDevice = { name: string; access: AccessKind[] }
@@ -192,7 +192,7 @@ function PlaceholderDialogContent({ value, topology, onSave, onOpenChange }: Omi
           <FieldLabel as="span" id="placeholder-access-label" className="mb-1" text={t("ed.b.ph.access")} required helpText={t("ed.b.ph.accessHelp")} />
           <SelectMenu ariaLabel={t("ed.b.ph.access")} value={accessKind} className="w-full"
             onChange={(Access) => setDraft({ ...draft, Access: Access as PlaceholderAccess })}
-            options={ACCESS_KINDS.filter((kind) => externalDevice?.access.includes(kind) || (value !== null && kind === value.Access)).map((kind) => ({
+            options={ACCESS_KINDS_OFFERED.filter((kind) => externalDevice?.access.includes(kind) || (value !== null && kind === value.Access)).map((kind) => ({
               value: kind, label: t(`ed.b.ph.access.${kind}`),
               disabled: !ACCESS_KINDS_SERVED.includes(kind),
               description: !ACCESS_KINDS_SERVED.includes(kind) ? t("ed.b.ph.accessSoon") : !externalDevice?.access.includes(kind) ? t("ed.b.ph.accessOff") : undefined,

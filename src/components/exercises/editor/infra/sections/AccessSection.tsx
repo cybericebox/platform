@@ -17,7 +17,7 @@ import type { SectionProps } from "./MainSection"
 const PROTOCOLS: SelectMenuOption[] = [{ value: "http", label: "http" }, { value: "https", label: "https" }]
 
 /**
- * A switch that cannot be turned on at all (VNC, RDP). The row stays visible and focusable: the label “Unavailable” is
+ * A switch that cannot be turned on at all (the screen of a virtual machine). The row stays visible and focusable: the label “Unavailable” is
  * on the row, the full reason is in the tooltip and in the «?».
  */
 function UnavailableRow({ label, reason, help }: { label: string; reason: string; help: HelpContent }) {
@@ -77,7 +77,5 @@ export function AccessSection({ variantIndex, deviceIndex, disabled }: SectionPr
         </div>
       </>}
     </SwitchBlock>
-    <UnavailableRow label={t("ed.c.access.vnc")} reason={t("ed.c.access.vncReason")} help={{ intro: [t("ed.c.access.vncHelp"), t("ed.c.access.vncReason")], default: t("ed.c.access.off") }} />
-    <UnavailableRow label={t("ed.c.access.rdp")} reason={t("ed.c.access.rdpReason")} help={{ intro: [t("ed.c.access.rdpHelp"), t("ed.c.access.rdpReason")], default: t("ed.c.access.off") }} />
-  </SwitchList>
+    <UnavailableRow label={t("ed.c.access.vnc")} reason={t("ed.c.access.vncReason")} help={{ intro: [t("ed.c.access.vncHelp"), t("ed.c.access.vncReason")], default: t("ed.c.access.off") }} />  </SwitchList>
 }

@@ -20,6 +20,7 @@ import { useExerciseId } from "../../../ExerciseIdContext"
 import { ConfirmRemoveAction } from "../../../ConfirmRemoveAction"
 import { RefField } from "../../kit"
 import { FieldError, fieldProps, useFieldError } from "../../fieldErrors"
+import { useLabSupport } from "../../labCapabilities"
 import { Block, FieldGrid, InputField, SelectField, devicePath } from "../fields"
 import type { SectionProps } from "./MainSection"
 
@@ -45,6 +46,9 @@ export function InitSection({ variantIndex, deviceIndex, disabled, requestVariab
   const [dragging, setDragging] = useState(false)
   const [dropError, setDropError] = useState("")
   const pendingDrops = useRef<File[]>([])
+  const profile = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Profile` })
+  const lab = useLabSupport()("bootstrap")
+  const note = profile === "vm" ? t("ed.c.dev.vmNotYet") : lab.state === "ok" ? "" : lab.reason
   const full = files.length >= MAX_BOOTSTRAP_FILES
   const lineCount = script.replace(/\n$/, "") === "" ? 0 : script.replace(/\n$/, "").split("\n").length
   const total = textBytes(script) + files.reduce((sum, file) => sum + (file.From === "file" ? sizes[file.Source?.FileID ?? ""] ?? 0 : textBytes(file.Content)), 0)
@@ -66,6 +70,7 @@ export function InitSection({ variantIndex, deviceIndex, disabled, requestVariab
   const hasFiles = (event: React.DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files")
 
   return <div className="space-y-5">
+    {note && <p role="note" className="text-sm text-muted-foreground">{note}</p>}
     <div onDragOver={(event) => { if (disabled || !hasFiles(event)) return; event.preventDefault(); setDragging(true) }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
       onDrop={(event) => { if (disabled || !hasFiles(event)) return; event.preventDefault(); setDragging(false); void addDropped(event.dataTransfer.files) }}

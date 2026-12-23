@@ -87,14 +87,13 @@ export function AnswerValues({ variantIndex, taskIndex, type, disabled, linked }
   const validPaste = pasteResults.filter((line) => !line.reason)
   const invalidPaste = pasteResults.filter((line) => line.reason)
 
-  return <div className="min-w-0 space-y-1.5" data-testid="answer-values">
-    <div className="flex min-h-6 flex-wrap items-center gap-x-2">
-      <FieldLabel as="span" id={`${path}-label`} text={t("ed.b.answer.values")} help={{
+  return <div className="min-w-0" data-testid="answer-values">
+      <FieldLabel as="span" className="mb-1" id={`${path}-label`} text={t("ed.b.answer.values")} help={{
         intro: t(type === "flag" ? "ed.b.answer.values.helpFlag" : "ed.b.answer.values.helpText"),
         items: [{ term: t("ed.b.answer.fixed"), text: lowerFirst(t("ed.b.answer.fixedHint")) }, { term: t("ed.b.answer.byPattern"), text: lowerFirst(t("ed.b.answer.byPatternHint")) }],
         default: type === "flag" ? t("ed.b.answer.values.defaultFlag") : t("ed.b.answer.values.defaultText"),
       }} />
-    </div>
+    <div className="space-y-1.5">
     <div role="group" aria-labelledby={`${path}-label`} {...fieldProps(path, listError)} tabIndex={-1} className="space-y-1 rounded-md focus-visible:outline-none aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-destructive/60">
       {values.map((raw, index) => <ValueRow key={index} path={`${path}.${index}`} index={index} raw={raw} type={type} values={values}
           disabled={disabled} linked={linked} policy={policy}
@@ -110,6 +109,7 @@ export function AnswerValues({ variantIndex, taskIndex, type, disabled, linked }
     {!disabled && <div className="flex flex-wrap items-center gap-2 subtask-add-left">
       <SectionAddButton label={t("ed.b.answer.add")} onClick={add} blockedReason={values.length >= MAX_ANSWER_VALUES ? t("ed.b.answer.limit", { max: MAX_ANSWER_VALUES }) : null} />
     </div>}
+    </div>
     <Dialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null) }}>
       <DialogContent className="max-h-[min(90dvh,38rem)] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto">
         <DialogHeader>

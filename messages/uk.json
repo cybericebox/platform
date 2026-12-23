@@ -644,7 +644,7 @@
   "admin.exTopo.deviceType": "Тип",
   "admin.exTopo.deviceTypeHelp": "Комутатор і концентратор не мають образу, налаштовуваних інтерфейсів і змінних оточення.",
   "admin.exTopo.removeDevice": "Видалити пристрій",
-  "admin.exTopo.type.container": "Контейнер",
+  "admin.exTopo.type.container": "Хост",
   "admin.exTopo.type.containerHelp": "Ізольований застосунок із власним образом, мережевими інтерфейсами та змінними оточення.",
   "admin.exTopo.type.switch": "Некерований комутатор",
   "admin.exTopo.type.switchHelp": "Кожне зʼєднання створює віртуальний порт без ручного налаштування інтерфейсу.",
