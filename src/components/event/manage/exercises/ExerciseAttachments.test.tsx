@@ -26,7 +26,7 @@ const refreshAll = vi.fn(async () => undefined);
 vi.mock("./useBoardSets", () => ({
     useBoardSets: () => ({
         attachments: {data: [attachment]}, groups: {data: []}, sets: {data: [{attachment, challenges: []}]}, pending: false, failed: false, error: null,
-        retry: vi.fn(), refreshSets: vi.fn(), refreshGroups: vi.fn(), refreshAll,
+        retry: vi.fn(), refreshSets: vi.fn(), refreshAll,
     }),
 }));
 vi.mock("./useBoardMutations", () => ({useBoardMutations: () => ({saveShowing: vi.fn(), setHintsEnabled: vi.fn(), setMaxFlagAttempts: vi.fn()})}));

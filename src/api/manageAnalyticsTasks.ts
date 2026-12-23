@@ -12,9 +12,6 @@ const optionalTime = z.string().nullish().transform(value => value ?? null);
 const optionalSeconds = z.number().int().nullish().transform(value => value ?? null);
 const periodSchema = z.object({From: z.string(), To: z.string()});
 
-// The all-zero UUID the API sends for a task outside every group.
-export const noGroupID = "00000000-0000-0000-0000-000000000000";
-
 export const CalibrationVerdictSchema = z.enum(["ok", "too_easy", "too_hard", "insufficient", "unknown"]);
 export type CalibrationVerdict = z.infer<typeof CalibrationVerdictSchema>;
 
@@ -23,8 +20,8 @@ export const TaskRowSchema = z.object({
     Name: z.string(),
     Difficulty: z.string().nullish().transform(value => value ?? ""),
     Points: count,
-    GroupID: z.string(),
-    GroupName: z.string().nullish().transform(value => value ?? ""),
+    ModuleID: z.string(),
+    ModuleName: z.string().nullish().transform(value => value ?? ""),
     Attempts: count,
     Correct: count,
     TeamsTried: count,
@@ -41,12 +38,12 @@ export const TaskRowSchema = z.object({
 });
 export type AnalyticsTaskRow = z.infer<typeof TaskRowSchema>;
 
-const GroupRowSchema = z.object({
-    GroupID: z.string(), GroupName: z.string().nullish().transform(value => value ?? ""), Tasks: count, Attempts: count, TeamsTried: count, Solves: count, SolveRate: rate,
+const ModuleRowSchema = z.object({
+    ModuleID: z.string(), ModuleName: z.string().nullish().transform(value => value ?? ""), Tasks: count, Attempts: count, TeamsTried: count, Solves: count, SolveRate: rate,
 });
-export type AnalyticsGroupRow = z.infer<typeof GroupRowSchema>;
+export type AnalyticsModuleRow = z.infer<typeof ModuleRowSchema>;
 
-export const AnalyticsTasksSchema = z.object({Tasks: list(TaskRowSchema), Groups: list(GroupRowSchema), Period: periodSchema});
+export const AnalyticsTasksSchema = z.object({Tasks: list(TaskRowSchema), Modules: list(ModuleRowSchema), Period: periodSchema});
 export type AnalyticsTasks = z.infer<typeof AnalyticsTasksSchema>;
 
 const seriesPointSchema = z.object({At: z.string(), Attempts: count, Correct: count, Solves: count, Opens: count});
@@ -93,7 +90,7 @@ const matrixTeamSchema = z.object({TeamID: z.string(), Name: z.string(), Points:
 export type AnalyticsMatrixTeam = z.infer<typeof matrixTeamSchema>;
 
 export const AnalyticsMatrixSchema = z.object({
-    Tasks: list(z.object({ChallengeID: z.string(), Name: z.string(), GroupName: z.string().nullish().transform(value => value ?? "")})),
+    Tasks: list(z.object({ChallengeID: z.string(), Name: z.string(), ModuleName: z.string().nullish().transform(value => value ?? "")})),
     Teams: list(matrixTeamSchema),
     Cells: list(z.object({TeamID: z.string(), ChallengeID: z.string(), Attempts: count, SolvedAt: optionalTime})),
     Period: periodSchema,

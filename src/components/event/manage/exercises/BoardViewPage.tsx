@@ -10,14 +10,12 @@ import {isVersionConflict} from "@/api/versionConflict";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {t} from "@/i18n/t";
 import {BigTaskOrder} from "./BigTaskOrder";
-import {ChallengeGroupsManager} from "./ChallengeGroupsManager";
 import "./challengesManage.css";
 
 type BoardViewName = "list" | "tiles";
 const views: BoardViewName[] = ["list", "tiles"];
 
-// «Вигляд і порядок»: how the participant board is drawn, and the order of what it shows. The groups belong to the tiles
-// only; they are kept while the list is chosen.
+// «Вигляд і порядок»: how the participant board is drawn, and the order of its modules, the same in both views.
 export function BoardViewPage() {
     const {event, canManage} = useManager();
     const eventID = event.EventID;
@@ -56,7 +54,7 @@ export function BoardViewPage() {
                             {views.map(view => <label key={view}><input type="radio" name="board-view" checked={shown === view} disabled={!canManage} onChange={() => choose(view)} /><span><strong>{t(`manage.boardView.${view}`)}</strong><small>{t(`manage.boardView.${view}Note`)}</small></span></label>)}
                         </div>
                     </section>
-                    {shown === "tiles" ? <ChallengeGroupsManager /> : <BigTaskOrder />}
+                    <BigTaskOrder />
                 </div>}
     </div>;
 }

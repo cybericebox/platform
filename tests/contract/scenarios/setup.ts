@@ -23,7 +23,7 @@ export function setup() {
             await manage.getManageScoring(E); await manage.getManageContent(E); await manage.getManagePages(E);
             await stages.getManageStages(E); await manageTeams.getManageTeams(E, null); await people.getManageParticipants(E, {kind: "participants"}, null);
             await results.getResultsSettings(E); await results.getModeratorResults(E); await live.getManageLive(E); await live.getLiveScreens(E);
-            await challenges.getEventExerciseAttachments(E); await challenges.getEventChallengeGroups(E); await challenges.getHintUnlocks(E);
+            await challenges.getEventExerciseAttachments(E); await challenges.getHintUnlocks(E);
             await forms.getManageGenericForms(E); await pform.getManageParticipantForm(E);
         });
 

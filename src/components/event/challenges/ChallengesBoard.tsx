@@ -39,7 +39,7 @@ import {ChallengeModal, type BoardMode} from "./ChallengeModal";
 import type {HintChargeMode} from "./hintModel";
 import {t, tPlural} from "@/i18n/t";
 import {
-    applyBoardFilters, boardStatus, boardFilterSearch, buildGroups, DEFAULT_BOARD_FILTERS, formatClock, missingMembers,
+    applyBoardFilters, boardStatus, boardFilterSearch, DEFAULT_BOARD_FILTERS, formatClock, missingMembers,
     parseBoardFilters, type BoardFilters, isTheory,
 } from "./challengeBoardModel";
 
@@ -125,15 +125,12 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
         const timer = window.setTimeout(() => setAcceptedID(null), 1700);
         return () => window.clearTimeout(timer);
     }, [acceptedID]);
-    const [addressFilters, setFilters] = useBoardFilters();
+    const [filters, setFilters] = useBoardFilters();
     const tasks = useMemo(() => buildBigTasks(challenges, bigTasks), [challenges, bigTasks]);
-    const groups = useMemo(() => buildGroups(challenges), [challenges]);
-    // A link may name a group that is gone (the organizer changed the view or the groups): it filters nothing.
-    const filters = useMemo(() => ({...addressFilters, group: addressFilters.group.filter(key => groups.some(group => group.key === key))}), [addressFilters, groups]);
     const visible = useMemo(() => applyBoardFilters(challenges, filters, stages), [challenges, filters, stages]);
     const staged = useMemo(() => applyBoardFilters(challenges, {...filters, status: ""}, stages), [challenges, filters, stages]);
     const selected = challenges.find(item => item.EventChallengeID === selectedID) ?? null;
-    const toolbar = <BoardFilterBar filters={filters} stages={stages} groups={groups} hasClosed={challenges.some(item => boardStatus(item, stages) === "closed")} hasUnstaged={challenges.some(item => !item.StageID)} onChange={setFilters} />;
+    const toolbar = <BoardFilterBar filters={filters} stages={stages} hasClosed={challenges.some(item => boardStatus(item, stages) === "closed")} hasUnstaged={challenges.some(item => !item.StageID)} onChange={setFilters} />;
     const emptyMessage = nextOpensAt && (filters.status === "" || filters.status === "open") && !filters.stage
         ? t("challenges.stage.emptyBreak", {time: formatClock(nextOpensAt)})
         : t("challenges.filter.empty");
@@ -150,7 +147,7 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
     };
     // The tiles stand under their modules, in the order of the list view; a module with nothing to show under the
     // filters leaves the board, one whose tasks are all solved keeps its name under «open», a closed one says what opens it.
-    const unfiltered = !filters.status && !filters.stage && !filters.group.length;
+    const unfiltered = !filters.status && !filters.stage;
     const sections = tasks.flatMap(task => {
         const mine = task.challenges.filter(item => staged.includes(item));
         const shown = task.challenges.filter(item => visible.includes(item)).map(item => item.EventChallengeID === preparingID && item.EventChallengeID === selectedID

@@ -24,7 +24,7 @@ vi.mock("@/components/event/PrivateEventBootstrap", () => ({usePrivateEvent: () 
 const {ChallengesBoard} = await import("./ChallengesBoard");
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const board = {
-    Challenges: [challengeSchema.parse({ID: uuid(901), EventChallengeID: uuid(1), Snapshot: {name: "Завдання 1", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: 1, GroupID: uuid(501), GroupName: "Група", GroupOrder: 1})],
+    Challenges: [challengeSchema.parse({ID: uuid(901), EventChallengeID: uuid(1), Snapshot: {name: "Завдання 1", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: 1, ModuleName: "Група"})],
     Stages: [], ServerNow: "2026-10-01T10:00:00Z", CurrentStage: null, NextOpensAt: null, NextChangeAt: null,
 };
 

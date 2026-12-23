@@ -4,7 +4,7 @@ import type {ManageResultsSnapshot} from "@/api/manageResults";
 
 export function previewProgress(tasks: OwnChallenge[], identity: {userID: string; name: string; teamID?: string; teamName?: string}): ParticipationStats {
     const Solves = tasks.filter(task => !!task.SolvedAt).map(task => ({
-        EventChallengeID: task.EventChallengeID, ChallengeName: task.Snapshot.name, Category: task.GroupName,
+        EventChallengeID: task.EventChallengeID, ChallengeName: task.Snapshot.name, Category: task.ModuleName,
         Points: task.AwardedPoints ?? task.Points, SolvedAt: task.SolvedAt!, SolvedByUserID: identity.userID, SolvedByName: identity.name, FirstBlood: false,
     })).sort((a, b) => Date.parse(a.SolvedAt) - Date.parse(b.SolvedAt));
     const Points = Solves.reduce((sum, solve) => sum + solve.Points, 0);

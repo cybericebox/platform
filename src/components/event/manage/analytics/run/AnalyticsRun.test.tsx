@@ -30,7 +30,7 @@ const overview = (extra: Record<string, unknown> = {}) => ({
 const team = (id: string, name: string, points: number) => ({TeamID: id, Name: name, Points: points, Solved: 1, Rank: 1, Hidden: false, Admitted: true, Selected: true});
 const scores = {Teams: [team(blue, "Blue", 100), {...team(red, "Red", 50), Selected: false}], Series: [{TeamID: blue, Name: "Blue", Points: [{At: past, Score: 0}, {At: past, Score: 100}]}], Period: period};
 const matrix = {
-    Tasks: [{ChallengeID: "c1", Name: "Web 1", GroupName: "Web"}, {ChallengeID: "c2", Name: "Pwn 1", GroupName: ""}],
+    Tasks: [{ChallengeID: "c1", Name: "Web 1", ModuleName: "Web"}, {ChallengeID: "c2", Name: "Pwn 1", ModuleName: ""}],
     Teams: [{TeamID: blue, Name: "Blue", Points: 100, Solved: 1}, {TeamID: red, Name: "Red", Points: 50, Solved: 0}],
     Cells: [{TeamID: blue, ChallengeID: "c1", Attempts: 2, SolvedAt: past}, {TeamID: red, ChallengeID: "c1", Attempts: 3, SolvedAt: null}], Period: period,
 };

@@ -24,7 +24,7 @@ const attachment = (n: number, extra: Record<string, unknown> = {}) => ({
     Revision: 2, Status: 0, ReplacesID: null, SupersededAt: null, CreatedAt: "2026-09-26T00:00:00Z", ...extra,
 });
 const challenge = {
-    ID: uid(11), TaskID: uid(12), GroupID: null, PrerequisiteIDs: null, Order: 0, Points: 100, PointsManual: false, ScoringOverride: null, HintsEnabled: true, Published: true,
+    ID: uid(11), TaskID: uid(12), PrerequisiteIDs: null, Order: 0, Points: 100, PointsManual: false, ScoringOverride: null, HintsEnabled: true, Published: true,
     Snapshot: {name: "Перший крок"},
     Hints: [{ID: uid(111), Text: "Заголовки", Level: "steps", Cost: 15, Overridden: true}, {ID: uid(112), Text: "Cookie", Cost: 0, Overridden: false}],
 };

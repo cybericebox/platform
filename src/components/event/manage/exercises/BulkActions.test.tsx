@@ -28,7 +28,7 @@ const attachment = (n: number, extra: Partial<EventExerciseAttachment> = {}) => 
 const sets = [attachment(1), attachment(2, {HasAttempts: true}), attachment(3)].map(item => ({attachment: item, challenges: []}));
 vi.mock("./useBoardSets", () => ({
     useBoardSets: () => ({attachments: {data: sets.map(set => set.attachment)}, groups: {data: []}, sets: {data: sets}, pending: false, failed: false, error: null,
-        retry: vi.fn(), refreshSets: vi.fn(), refreshGroups: vi.fn(), refreshAll: vi.fn()}),
+        retry: vi.fn(), refreshSets: vi.fn(), refreshAll: vi.fn()}),
 }));
 vi.mock("./useBoardMutations", () => ({useBoardMutations: () => ({saveShowing: api.showing, setHintsEnabled: vi.fn(), setMaxFlagAttempts: vi.fn()})}));
 vi.mock("./ResourcePlanSummary", () => ({ResourcePlanSummary: () => null}));

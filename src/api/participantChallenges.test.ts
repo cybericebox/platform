@@ -12,7 +12,7 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
 const question = {
     ID: "11111111-1111-4111-8111-111111111111", EventChallengeID: "22222222-2222-4222-8222-222222222222",
     Snapshot: {name: "T", difficulty: "easy"}, Readiness: 2, SolvedAt: null,
-    Points: 10, Order: 1, GroupID: null, GroupName: "", GroupOrder: 0,
+    Points: 10, Order: 1, ModuleName: "",
 };
 const linkResponse = {URL: "https://web.labs.test/_auth", Grant: "one-use.grant", ExpiresAt: "2026-10-08T13:00:00Z", LabID: runningLab.ID, Revision: runningLab.Revision};
 
@@ -130,7 +130,7 @@ describe("getOwnBoard", () => {
 
     it("reads the board with its stage context and fills the stage fields of a task", async () => {
         const {getOwnBoard} = await import("./participantChallenges");
-        const task = {ID: "11111111-1111-4111-8111-111111111111", EventChallengeID: "22222222-2222-4222-8222-222222222222", Snapshot: {name: "T", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 10, Order: 1, GroupID: null, GroupName: "", GroupOrder: 0};
+        const task = {ID: "11111111-1111-4111-8111-111111111111", EventChallengeID: "22222222-2222-4222-8222-222222222222", Snapshot: {name: "T", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 10, Order: 1, ModuleName: ""};
         fetchMock.mockResolvedValue(reply({Data: {
             Challenges: [task, {...task, EventChallengeID: "33333333-3333-4333-8333-333333333333", StageID: "44444444-4444-4444-8444-444444444444", Closed: true}],
             Stages: [{ID: "44444444-4444-4444-8444-444444444444", Name: "Один", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", State: "closed"}, {ID: "55555555-5555-4555-8555-555555555555", Name: "Кнопка", State: "open"}],

@@ -31,8 +31,8 @@ describe("buildBigTasks", () => {
         const [task] = buildBigTasks([question(A, solved), question(A)], [info({ID: A, Solved: 1})]);
         expect([task.total, task.percent]).toEqual([2, 50]);
     });
-    it("groups a board without big tasks by the exercise of the questions", () => {
-        const tasks = buildBigTasks([question(A, {GroupName: "Web"}), question(A, {GroupName: "Web"}), question(B, {GroupName: "Dump"})]);
+    it("groups a board without big tasks by the module of the questions", () => {
+        const tasks = buildBigTasks([question(A, {ModuleName: "Web"}), question(A, {ModuleName: "Web"}), question(B, {ModuleName: "Dump"})]);
         expect(tasks.map(task => [task.title, task.challenges.length]).sort()).toEqual([["Dump", 1], ["Web", 2]]);
     });
     it("names a closed task by what opens it", () => {

@@ -10,8 +10,6 @@ vi.mock("next/navigation", () => ({useSearchParams: () => new URLSearchParams(wi
 vi.mock("echarts-for-react", () => ({default: ({option}: {option: {series: unknown[]}}) => <div data-testid="chart" data-series={option.series.length} />}));
 vi.mock("@/utils/origins", async original => ({...(await original() as object), apiOrigin: "https://api.test", requireApiOrigin: () => "https://api.test"}));
 
-const board = vi.hoisted(() => ({view: "tiles"}));
-vi.mock("@/api/manage", async original => ({...(await original() as object), getManageConfig: async () => ({BoardView: board.view})}));
 
 import {AnalyticsTasks} from "./AnalyticsTasks";
 
@@ -19,11 +17,10 @@ afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); });
 
 const past = new Date(Date.now() - 3_600_000).toISOString();
 const future = new Date(Date.now() + 3_600_000).toISOString();
-const noGroup = "00000000-0000-0000-0000-000000000000";
 
 function task(extra: Record<string, unknown> = {}) {
     return {
-        ChallengeID: "c1", Name: "Web 1", Difficulty: "easy", Points: 100, GroupID: "g1", GroupName: "Web", Attempts: 10, Correct: 4, TeamsTried: 5, TeamsOpened: 6, Solves: 4,
+        ChallengeID: "c1", Name: "Web 1", Difficulty: "easy", Points: 100, ModuleID: "g1", ModuleName: "Web", Attempts: 10, Correct: 4, TeamsTried: 5, TeamsOpened: 6, Solves: 4,
         SolveRate: 0.8, MedianSinceStartSeconds: 600, MedianSinceOpenSeconds: 3900, FirstBloodTeam: "Blue", FirstBloodAt: past, HintsOpened: 2, HintPoints: 20,
         Calibration: {Verdict: "ok", ExpectedMin: 0.55, ExpectedMax: 0.9}, ...extra,
     };
@@ -32,13 +29,13 @@ function task(extra: Record<string, unknown> = {}) {
 const list = {
     Tasks: [
         task(),
-        task({ChallengeID: "c2", Name: "Pwn 1", GroupID: noGroup, GroupName: "", Difficulty: "hard", SolveRate: 0.9, Solves: 9, TeamsTried: 10, MedianSinceOpenSeconds: null, FirstBloodTeam: "", FirstBloodAt: null, HintsOpened: 0, HintPoints: 0,
+        task({ChallengeID: "c2", Name: "Pwn 1", ModuleID: "g2", ModuleName: "Pwn", Difficulty: "hard", SolveRate: 0.9, Solves: 9, TeamsTried: 10, MedianSinceOpenSeconds: null, FirstBloodTeam: "", FirstBloodAt: null, HintsOpened: 0, HintPoints: 0,
             Calibration: {Verdict: "too_easy", ExpectedMin: 0.1, ExpectedMax: 0.45}}),
         task({ChallengeID: "c3", Name: "Rare", Difficulty: "medium", TeamsTried: 1, Solves: 0, SolveRate: 0, Calibration: {Verdict: "insufficient", ExpectedMin: 0.3, ExpectedMax: 0.7}}),
     ],
-    Groups: [
-        {GroupID: "g1", GroupName: "Web", Tasks: 2, Attempts: 20, TeamsTried: 6, Solves: 4, SolveRate: 0.67},
-        {GroupID: noGroup, GroupName: "", Tasks: 1, Attempts: 5, TeamsTried: 10, Solves: 9, SolveRate: 0.9},
+    Modules: [
+        {ModuleID: "g1", ModuleName: "Web", Tasks: 2, Attempts: 20, TeamsTried: 6, Solves: 4, SolveRate: 0.67},
+        {ModuleID: "g2", ModuleName: "Pwn", Tasks: 1, Attempts: 5, TeamsTried: 10, Solves: 9, SolveRate: 0.9},
     ],
     Period: {From: past, To: future},
 };
@@ -73,7 +70,7 @@ function renderTasks() {
 }
 
 describe("Tasks", () => {
-    it("lists the tasks and the group summary, without the declared difficulty check or a chart", async () => {
+    it("lists the tasks and the module summary, without the declared difficulty check or a chart", async () => {
         mockApi({sensitive: false});
         renderTasks();
         expect(screen.getAllByRole("status", {name: "Завантажуємо завдання"}).length).toBeGreaterThan(0);
@@ -82,8 +79,8 @@ describe("Tasks", () => {
         const rows = within(table).getAllByRole("row");
         expect(within(rows[1]).getByText("80%")).toBeTruthy();
         expect(within(rows[1]).getByText("1 год 05 хв")).toBeTruthy();
-        expect(await screen.findByRole("region", {name: "Групи завдань"})).toBeTruthy();
-        expect(within(screen.getByRole("region", {name: "Групи завдань"})).getByText("Без групи")).toBeTruthy();
+        const modules = await screen.findByRole("region", {name: "Модулі"});
+        expect(within(modules).getByText("Pwn")).toBeTruthy();
         expect(screen.queryByTestId("chart")).toBeNull();
         expect(screen.getByRole("button", {name: "Експорт CSV"})).toBeTruthy();
     });
@@ -99,21 +96,6 @@ describe("Tasks", () => {
         await within(drawer).findByText("ICE{wrong}");
         expect(document.body.innerHTML.toLocaleLowerCase("uk")).not.toMatch(/команд/);
         event.Participation = 1;
-    });
-
-    it("has no groups while the board is a list", async () => {
-        board.view = "list";
-        mockApi({sensitive: false});
-        renderTasks();
-        await screen.findByText("Pwn 1");
-        expect(screen.queryByRole("region", {name: "Групи завдань"})).toBeNull();
-        expect(screen.queryByRole("button", {name: "Фільтри"})).toBeNull();
-        expect(screen.queryByText(/Без групи/)).toBeNull();
-        fireEvent.click(within(screen.getByRole("table")).getByText("Web 1"));
-        const drawer = await screen.findByRole("dialog");
-        expect(await within(drawer).findByText("Пробували, але не розвʼязали")).toBeTruthy();
-        expect(within(drawer).queryByText("Web")).toBeNull();
-        board.view = "tiles";
     });
 
     it("narrows the list by the search and says so when nothing is left", async () => {

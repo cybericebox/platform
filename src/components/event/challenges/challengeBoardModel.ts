@@ -3,10 +3,9 @@ import {t, tPlural} from "@/i18n/t";
 
 // "" is “All” and the default, so a task that was just solved stays on the board; “Open” narrows it. Tasks of closed stages are reached through “Closed”.
 export type BoardStatus = "" | "open" | "solved" | "closed";
-export type BoardFilters = {stage: string; status: BoardStatus; group: string[]};
+export type BoardFilters = {stage: string; status: BoardStatus};
 export const UNSTAGED = "none";
-export const DEFAULT_BOARD_FILTERS: BoardFilters = {stage: "", status: "", group: []};
-export type BoardGroup = {key: string; name: string; order: number; challenges: OwnChallenge[]};
+export const DEFAULT_BOARD_FILTERS: BoardFilters = {stage: "", status: ""};
 
 // «1 250» — a narrow no-break space groups thousands like the DS boards.
 export function formatPoints(value: number): string {
@@ -41,22 +40,6 @@ export function solvesLabel(n: number): string {
     return tPlural("challenges.solves", n);
 }
 
-// The tiles are grouped by the groups the organizer made, in the organizer's order; the questions without one come last
-// under the name the server gives them. (The list view has no groups: it shows the big tasks.)
-export const groupKeyOf = (challenge: OwnChallenge) => challenge.GroupID ?? (challenge.GroupName ? `name:${challenge.GroupName}` : "ungrouped");
-
-export function buildGroups(challenges: OwnChallenge[]): BoardGroup[] {
-    const groups = new Map<string, BoardGroup>();
-    for (const challenge of challenges) {
-        const key = groupKeyOf(challenge);
-        if (!groups.has(key)) groups.set(key, {key, name: challenge.GroupName || t("challenges.otherGroup"), order: challenge.GroupOrder, challenges: []});
-        groups.get(key)!.challenges.push(challenge);
-    }
-    return Array.from(groups.values())
-        .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "uk"))
-        .map(group => ({...group, challenges: [...group.challenges].sort((a, b) => a.Order - b.Order || a.Snapshot.name.localeCompare(b.Snapshot.name, "uk"))}));
-}
-
 // A theory task is only read: it has no points and counts nowhere; a practice task is done when solved.
 export const isTheory = (challenge: Pick<OwnChallenge, "Snapshot">) => challenge.Snapshot.kind === "theory";
 export const isDone = (challenge: Pick<OwnChallenge, "Snapshot" | "Read" | "SolvedAt">) => isTheory(challenge) ? !!challenge.Read : !!challenge.SolvedAt;
@@ -76,10 +59,9 @@ export function isSolvableNow(challenge: OwnChallenge, stages: BoardStage[]): bo
     return !challenge.StageID || stageOf(challenge, stages)?.State === "open";
 }
 
-// Apply URL-owned group, stage and status filters.
+// Apply URL-owned stage and status filters.
 export function applyBoardFilters(challenges: OwnChallenge[], filters: BoardFilters, stages: BoardStage[] = []): OwnChallenge[] {
     return challenges.filter(challenge => {
-        if (filters.group.length && !filters.group.includes(groupKeyOf(challenge))) return false;
         if (filters.stage && (filters.stage === UNSTAGED ? challenge.StageID !== null : challenge.StageID !== filters.stage)) return false;
         if (filters.status === "open") return isSolvableNow(challenge, stages);
         return !filters.status || boardStatus(challenge, stages) === filters.status;
@@ -88,14 +70,13 @@ export function applyBoardFilters(challenges: OwnChallenge[], filters: BoardFilt
 
 const STATUSES: BoardStatus[] = ["open", "solved", "closed"];
 
-// The filters live in the URL: ?stage=…&status=…&group=… (the default “All” is left out).
+// The filters live in the URL: ?stage=…&status=… (the default “All” is left out).
 export function parseBoardFilters(search: string): BoardFilters {
     const params = new URLSearchParams(search);
     const status = params.get("status");
     return {
         stage: params.get("stage") ?? "",
         status: STATUSES.includes(status as BoardStatus) ? status as BoardStatus : "",
-        group: [...new Set(params.getAll("group").filter(Boolean))],
     };
 }
 
@@ -105,7 +86,6 @@ export function boardFilterSearch(search: string, filters: BoardFilters): string
     for (const key of ["scope", "stage", "status", "category", "group"]) params.delete(key);
     if (filters.stage) params.set("stage", filters.stage);
     if (filters.status !== DEFAULT_BOARD_FILTERS.status) params.set("status", filters.status);
-    for (const group of new Set(filters.group.filter(Boolean))) params.append("group", group);
     const query = params.toString();
     return query ? `?${query}` : "";
 }

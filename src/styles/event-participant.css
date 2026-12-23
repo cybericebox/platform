@@ -201,28 +201,8 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 .event-board-stats dt{font-size:12px;color:var(--ib-dim)}
 .event-board-stats dd{margin:0;font:600 20px/1.1 var(--ib-mono);font-variant-numeric:tabular-nums;color:var(--ib-ink);white-space:nowrap}
 .event-board-stats dd small{font-size:13px;font-weight:400;color:var(--ib-faint)}
-.event-board__group-label{font-size:inherit;color:var(--ib-faint)}
 .event-board-filters{flex-wrap:nowrap;width:100%;gap:8px}
-.event-board__select,.event-board-filters__select{height:36px;min-height:36px;max-width:320px;font-size:var(--ib-fs-13)}
-.event-board__select{display:flex;align-items:center;gap:8px;min-width:180px;padding:0 10px;border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-raised);color:var(--ib-ink)}
-.event-board__select>span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0;flex:1}
-.event-board__select .ib-num{font-size:12px;color:var(--ib-dim);white-space:nowrap}
-.event-board__groups{z-index:80;box-shadow:none;width:min(340px,calc(100vw - 32px));max-height:min(360px,var(--radix-popover-content-available-height));overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:6px}
-.event-board__groups>.ib-input{height:36px;min-height:36px;flex:none;width:100%;margin:0}
-.event-board__group-options{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:4px}
-.event-board__group{display:flex;flex:none;width:100%;gap:8px;text-align:left;appearance:none;border:0;background:transparent;color:var(--ib-ink);font:inherit;font-size:13px}
-.event-board__group:focus-visible{outline:2px solid var(--ib-action);outline-offset:-2px}
-.event-board__group-check{display:flex;align-items:center;justify-content:center;width:16px;height:16px;flex:none;border:1px solid var(--ib-control);border-radius:3px}
-.event-board__group-check svg{width:12px;height:12px;visibility:visible}
 /* "All groups" is one choice against the checkboxes below it: a filled dot in the same column */
-.event-board__group-dot{border-color:transparent;border-radius:50%}
-.event-board__group-dot>span{width:8px;height:8px;border-radius:50%;background:currentColor}
-.event-board__group-dot+span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.event-board__group[aria-checked="true"] .event-board__group-check{background:var(--ib-action);border-color:var(--ib-action);color:var(--ib-on-action)}
-.event-board__group[role="checkbox"]>span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.event-board__group>span:first-child:not(.event-board__group-check){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.event-board__group .ib-num{color:var(--ib-faint);font-size:12px;white-space:nowrap}
-.event-board__group[aria-checked="true"]{background:var(--ib-soft)}
 .event-board .ib-board__sec.is-done .ib-board__cat{color:var(--ib-faint);padding:14px 0}
 .event-board .ib-board__sec.is-done h3{font-weight:var(--ib-w-medium)}
 .event-cmodal__lab-tag svg{height:13px;width:13px}
@@ -246,7 +226,6 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
  .event-board-filters{flex-wrap:wrap}
  .event-board-filters>.ib-seg{width:100%}
  .event-board-filters>.ib-seg>button{flex:1;justify-content:center;padding-inline:7px}
- .event-board__select,.event-board-filters__select{width:100%;max-width:none}
 }
 @media(max-width:359px){.event-cmodal__lab-tag>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 
@@ -278,13 +257,13 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 @media(hover:hover){.event-cmodal__hint-toggle:hover .event-cmodal__hint-title{color:var(--ib-action)}}
 
 /* Stable narrow native scrollbars: hover changes contrast only, never width or track fill. */
-:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu){scrollbar-width:thin;scrollbar-color:var(--ib-control) transparent}
-:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu):hover{scrollbar-color:var(--ib-dim) transparent}
-:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu)::-webkit-scrollbar{width:6px;height:6px;background:transparent}
-:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu)::-webkit-scrollbar-track{background:transparent}
-:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu)::-webkit-scrollbar-thumb{background:var(--ib-control);border:0;border-radius:999px}
-:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu)::-webkit-scrollbar-thumb:hover{background:var(--ib-dim)}
-@media(forced-colors:active){:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-board__groups,.event-board__group-options,.event-select__menu){scrollbar-color:auto}}
+:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-select__menu){scrollbar-width:thin;scrollbar-color:var(--ib-control) transparent}
+:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-select__menu):hover{scrollbar-color:var(--ib-dim) transparent}
+:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-select__menu)::-webkit-scrollbar{width:6px;height:6px;background:transparent}
+:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-select__menu)::-webkit-scrollbar-track{background:transparent}
+:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-select__menu)::-webkit-scrollbar-thumb{background:var(--ib-control);border:0;border-radius:999px}
+:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-select__menu)::-webkit-scrollbar-thumb:hover{background:var(--ib-dim)}
+@media(forced-colors:active){:where(.ib-cmodal__body,.event-cmodal__hint-body,.ib-solvers__scroll,.event-select__menu){scrollbar-color:auto}}
 .event-cmodal__report{margin-left:auto;padding:0;border:0;background:none;color:var(--ib-dim);font:inherit;font-size:var(--ib-fs-13);text-decoration:underline;cursor:pointer}
 .event-fairplay-reports{margin-top:var(--ib-8);display:flex;flex-direction:column;gap:var(--ib-4)}
 .event-fairplay-reports__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ib-3)}
