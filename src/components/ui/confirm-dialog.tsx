@@ -27,8 +27,11 @@ export function ConfirmDialog({ open, onCancel, title, description, confirmLabel
   children?: React.ReactNode
 }) {
   const cancelRef = React.useRef<HTMLButtonElement>(null)
+  // The dialog is opened from state, so Radix has no trigger to give the focus back to: remember it here.
+  const openerRef = React.useRef<Element | null>(null)
   return <Dialog open={open} onOpenChange={(next) => { if (!next && !busy) onCancel() }}>
-    <DialogContent className="max-w-md" onOpenAutoFocus={(event) => { event.preventDefault(); cancelRef.current?.focus() }}
+    <DialogContent className="max-w-md" onOpenAutoFocus={(event) => { event.preventDefault(); openerRef.current = document.activeElement; cancelRef.current?.focus() }}
+      onCloseAutoFocus={(event) => { const opener = openerRef.current; if (opener instanceof HTMLElement && opener.isConnected) { event.preventDefault(); opener.focus() } }}
       {...(description ? {} : { "aria-describedby": undefined })}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>

@@ -14,12 +14,14 @@ import { LoadError } from "@/components/ui/load-error"
 import { fieldErrorMessage } from "@/components/ui/form-error"
 import { toast } from "@/components/ui/toast"
 import { apiGet, apiPost, apiDelete, ApiError } from "@/api/client"
+import { enrolmentUrl, type FactorResult } from "@/api/secondFactor"
 import { redirectToSignIn } from "@/lib/auth"
 import { localizedError } from "@/i18n/apiError"
 import { t, locale } from "@/i18n/t"
 import { createPasskey, isPasskeyDismissed, passkeysSupported, type PasskeyCeremony } from "@/lib/passkey"
 import type { Account } from "./types"
 import { ReauthPasswordField } from "./ReauthPasswordField"
+import { RecoveryCodesDialog } from "./RecoveryCodesDialog"
 
 // Shape of one entry of GET /api/auth/passkeys (daemon passkeyResponse, PascalCase JSON).
 interface Passkey {
@@ -64,6 +66,8 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
   const [addError, setAddError] = useState("")
   const [addPasswordError, setAddPasswordError] = useState<string | null>(null)
   const [addNameError, setAddNameError] = useState<string | null>(null)
+  // The recovery codes of the first second factor, shown this once.
+  const [codes, setCodes] = useState<string[] | null>(null)
 
   const add = async () => {
     const name = addName.trim()
@@ -78,15 +82,21 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
         account.HasPassword ? { CurrentPassword: addPassword } : {},
       )
       const credential = await createPasskey(ceremony.Options)
-      const created = await apiPost<Passkey>("/api/auth/passkeys/registration/finish", {
+      const { RecoveryCodes, Pending, ...created } = await apiPost<Passkey & Partial<FactorResult>>("/api/auth/passkeys/registration/finish", {
         CeremonyID: ceremony.CeremonyID,
         Name: name,
         Credential: credential,
       })
+      // A super administrator's first factor is held until the mailed link is opened: that step has its own screen.
+      if (Pending) {
+        window.location.assign(enrolmentUrl(window.location.href))
+        return
+      }
       setItems((list) => [...(list ?? []), created])
       setAddOpen(false)
       onChanged?.()
       toast.success(t("profile.passkeys.added"))
+      if (RecoveryCodes?.length) setCodes(RecoveryCodes)
     } catch (err) {
       if (isPasskeyDismissed(err)) setAddError(t("profile.passkeys.cancelled"))
       else {
@@ -263,6 +273,8 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
             />
           )}
         </ConfirmDialog>
+
+        <RecoveryCodesDialog codes={codes} email={account.Email} onDone={() => setCodes(null)} />
       </CardContent>
     </Card>
   )

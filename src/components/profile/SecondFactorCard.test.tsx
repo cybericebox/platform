@@ -116,6 +116,22 @@ describe("SecondFactorCard", () => {
     expect(host.querySelector(".loading-area")).toBeNull()
   })
 
+  it("goes to the mailbox step when the first factor is held for the mail link", async () => {
+    const assign = vi.fn()
+    await render(off)
+    await click(button("Налаштувати"))
+    await type(input("totp-start-password"), "secret-pass")
+    post.mockResolvedValueOnce({ Secret: "JBSWY3DPEHPK3PXP", URI })
+    await submit(button("Продовжити"))
+    vi.stubGlobal("location", { ...window.location, assign, href: "https://id.cybericebox.local/profile/?tab=security", origin: "https://id.cybericebox.local" })
+    post.mockResolvedValueOnce({ Pending: { Kind: "totp", Email: "o***@example.com", ExpiresAt: "2026-12-24T00:00:00Z", ResendAvailableAt: null } })
+    await type(input("totp-code"), "123456")
+    await submit(button("Підтвердити"))
+    expect(assign).toHaveBeenCalledWith(`/second-factor/?return_to=${encodeURIComponent("https://id.cybericebox.local/profile/?tab=security")}`)
+    expect(host.textContent).not.toContain("Двоетапну перевірку ввімкнено")
+    vi.unstubAllGlobals()
+  })
+
   it("a wrong first code stays beside the code field", async () => {
     await render(off)
     await click(button("Налаштувати"))

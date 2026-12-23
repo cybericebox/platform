@@ -10,7 +10,8 @@ import {
   TOTP_CODE_USED,
   TOTP_INVALID_CODE,
   beginTotp,
-  finishTotp,
+  enrolmentUrl,
+  finishTotpFactor,
   getSecondFactorStatus,
   regenerateRecoveryCodes,
   removeTotp,
@@ -158,7 +159,13 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
     setScanError("")
     setScanCodeError(null)
     try {
-      const codes = await finishTotp(scanCode)
+      const { RecoveryCodes: codes, Pending } = await finishTotpFactor(scanCode)
+      // A super administrator's first factor is held until the mailed link is opened: that step has its own screen.
+      if (Pending) {
+        closeScan()
+        window.location.assign(enrolmentUrl(window.location.href))
+        return
+      }
       // A factor change forgets every step-up of the account (backend afterFactorChange).
       change((s) => ({
         ...s,
