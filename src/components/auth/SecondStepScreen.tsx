@@ -5,7 +5,17 @@ import Link from "next/link"
 import { KeyRound } from "lucide-react"
 
 import { ApiError } from "@/api/client"
-import { afterSignInUrl, getSecondStep, secondStepWithCode, secondStepWithPasskey, type SecondStepMethods } from "@/api/secondFactor"
+import {
+  RECOVERY_SIGN_IN_FAILED,
+  STEP_UP_FAILED,
+  TOTP_CODE_USED,
+  TOTP_INVALID_CODE,
+  afterSignInUrl,
+  getSecondStep,
+  secondStepWithCode,
+  secondStepWithPasskey,
+  type SecondStepMethods,
+} from "@/api/secondFactor"
 import { Button } from "@/components/ui/button"
 import { FormError } from "@/components/ui/form-error"
 import { Input } from "@/components/ui/input"
@@ -25,7 +35,7 @@ import { AuthHeading, AuthPane, AuthSwitch, inlineLinkClass } from "./parts"
 /** The sign-in waiting for its second step is gone: expired, finished or out of answers. */
 const SECOND_STEP_EXPIRED = 50449
 /** Answers about the typed code itself: they stay beside its field. */
-const CODE_ERRORS = new Set([23808, 23803, 53807])
+const CODE_ERRORS = new Set([STEP_UP_FAILED, TOTP_CODE_USED, TOTP_INVALID_CODE, RECOVERY_SIGN_IN_FAILED])
 
 type State = { methods: SecondStepMethods } | { expired: true } | { failed: unknown } | null
 
@@ -63,7 +73,8 @@ export function SecondStepScreen() {
   const failed = (err: unknown, onField: boolean) => {
     setBusy(null)
     if (err instanceof ApiError && err.code === SECOND_STEP_EXPIRED) setState({ expired: true })
-    else if (onField && err instanceof ApiError && err.code != null && CODE_ERRORS.has(err.code)) setFieldError(localizedError(err))
+    else if (onField && err instanceof ApiError && err.code != null && CODE_ERRORS.has(err.code)) // "Confirmation failed" speaks of a step-up; here the person only typed a code.
+      setFieldError(err.code === STEP_UP_FAILED ? t("secondStep.codeRejected") : localizedError(err))
     else setFormError(localizedError(err))
   }
 

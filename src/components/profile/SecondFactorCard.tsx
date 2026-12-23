@@ -78,6 +78,15 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   }, [])
   useEffect(() => { void load() }, [load, refreshKey])
 
+  // Just signed in with a recovery code: the lost factor is replaced here, far down the tab, so bring it into view.
+  const sectionRef = useRef<HTMLDivElement>(null)
+  const recovering = status?.StepUpMethod === "recovery-code" && factorStepUpFresh(status)
+  useEffect(() => {
+    if (!recovering) return
+    sectionRef.current?.focus({ preventScroll: true })
+    sectionRef.current?.scrollIntoView?.({ block: "start" })
+  }, [recovering])
+
   const fresh = factorStepUpFresh(status)
   const methods = status ? confirmMethods(status, passkeysSupported()) : []
   const markStepUp = (method: ConfirmMethod) => change((s) => ({ ...s, StepUpMethod: method, StepUpExpiresAt: new Date(Date.now() + STEP_UP_WINDOW_MS).toISOString() }))
@@ -272,7 +281,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   const lastFactor = status ? status.Passkeys === 0 : false
 
   return (
-    <Card>
+    <Card ref={sectionRef} tabIndex={-1} className="scroll-mt-20">
       <CardHeader>
         <CardTitle>{t("secondFactor.title")}</CardTitle>
         <CardDescription>{t("secondFactor.description")}</CardDescription>

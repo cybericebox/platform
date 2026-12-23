@@ -132,6 +132,23 @@ describe("SecondFactorCard", () => {
     vi.unstubAllGlobals()
   })
 
+  it("after a sign-in with a recovery code brings the section into view and focuses it", async () => {
+    const scroll = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scroll
+    await render({ ...on, StepUpMethod: "recovery-code", StepUpExpiresAt: new Date(Date.now() + 60_000).toISOString() })
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(scroll.mock.contexts[0])
+    expect(document.activeElement!.textContent).toContain("Двоетапна перевірка")
+  })
+
+  it("leaves the page where it is otherwise", async () => {
+    const scroll = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scroll
+    await render(on)
+    expect(scroll).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(document.body)
+  })
+
   it("a wrong first code stays beside the code field", async () => {
     await render(off)
     await click(button("Налаштувати"))
