@@ -19,7 +19,7 @@ import (
 func TestDeployVariantWalkthroughNeedsNoLaboratory(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	variantID, versionID, owner, task := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	variants, err := json.Marshal([]exerciseModel.Variant{{ID: variantID, Tasks: []exerciseModel.Task{{ID: task, Name: "Login"}},
+	variants, err := json.Marshal([]exerciseModel.Variant{{ID: variantID, Tasks: []exerciseModel.Task{{ID: task, Name: "Login", Check: exerciseModel.Check{Answer: &exerciseModel.AnswerCheck{Type: exerciseModel.AnswerTypeFlag, Values: []string{"ICE{x}"}}}}},
 		Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{Name: "web", Type: exerciseModel.DeviceTypeNode}}}}})
 	require.NoError(t, err)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, Variants: variants}, nil)
