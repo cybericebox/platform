@@ -30,14 +30,6 @@ type eventCopyQueries interface {
 		ctx context.Context,
 		eventID uuid.UUID,
 	) ([]postgres.EventChallengePrerequisite, error)
-	ListEventChallengeGroupsOf(
-		ctx context.Context,
-		eventID uuid.UUID,
-	) ([]postgres.ListEventChallengeGroupsOfRow, error)
-	CreateCopiedEventChallengeGroup(
-		ctx context.Context,
-		arg postgres.CreateCopiedEventChallengeGroupParams,
-	) error
 	ListEventChallenges(
 		ctx context.Context,
 		eventExerciseID uuid.UUID,
@@ -58,7 +50,7 @@ func brandRefTypes() []string {
 
 // copyEventContent fills the new event with the content of another one, inside the creation transaction: settings,
 // theme and landing, pages, the schedule (shifted by the difference of the availability starts), the managers and the
-// task sets with their groups, order, points, hint prices and prerequisites. The copied tasks are not published; no
+// task sets with their order, points, hint prices and prerequisites. The copied tasks are not published; no
 // participant, team, invitation, result, stand, reservation or analytics comes along. The caller copies the media
 // references after the commit.
 func (u *EventUseCase) copyEventContent(
@@ -202,10 +194,6 @@ func (u *EventUseCase) copyTaskSets(
 	now time.Time,
 	shift time.Duration,
 ) ([]exerciseModel.ExerciseVersion, error) {
-	groups, err := copyChallengeGroups(ctx, repo, sourceID, newID, now)
-	if err != nil {
-		return nil, err
-	}
 	var ownVersions []exerciseModel.ExerciseVersion
 	sets, err := eventExerciseRepo.New(repo).List(ctx, sourceID)
 	if err != nil {
@@ -219,7 +207,7 @@ func (u *EventUseCase) copyTaskSets(
 		if set.Status != eventExerciseModel.StatusActive {
 			continue
 		}
-		own, copyErr := u.copySet(ctx, repo, set, newID, by, groups, copied, copiedSets, now, shift)
+		own, copyErr := u.copySet(ctx, repo, set, newID, by, copied, copiedSets, now, shift)
 		if copyErr != nil {
 			return nil, copyErr
 		}
@@ -264,7 +252,7 @@ func (u *EventUseCase) copySet(
 	repo IRepository,
 	set eventExerciseModel.EventExercise,
 	newID, by uuid.UUID,
-	groups, copied, copiedSets map[uuid.UUID]uuid.UUID,
+	copied, copiedSets map[uuid.UUID]uuid.UUID,
 	now time.Time,
 	shift time.Duration,
 ) (*exerciseModel.ExerciseVersion, error) {
@@ -290,7 +278,7 @@ func (u *EventUseCase) copySet(
 			WithMessage("Failed to copy event exercise").
 			Err()
 	}
-	if err = copyChallenges(ctx, repo, set.ID, stored.ID, groups, copied, now); err != nil {
+	if err = copyChallenges(ctx, repo, set.ID, stored.ID, copied, now); err != nil {
 		return nil, err
 	}
 	copiedSets[set.ID] = stored.ID
@@ -342,13 +330,13 @@ func copySetOrder(ctx context.Context, repo IRepository, sourceID, newID uuid.UU
 	return nil
 }
 
-// copyChallenges copies the board challenges of one set into the copied set, unpublished and in the copied groups;
+// copyChallenges copies the board challenges of one set into the copied set, unpublished;
 // copied maps every source challenge to its copy (for the prerequisites).
 func copyChallenges(
 	ctx context.Context,
 	repo IRepository,
 	sourceSet, newSet uuid.UUID,
-	groups, copied map[uuid.UUID]uuid.UUID,
+	copied map[uuid.UUID]uuid.UUID,
 	now time.Time,
 ) error {
 	challenges, err := repo.ListEventChallenges(ctx, sourceSet)
@@ -357,16 +345,10 @@ func copyChallenges(
 	}
 	for _, challenge := range challenges {
 		newChallenge := uuid.Must(uuid.NewV7())
-		group := uuid.NullUUID{}
-		if challenge.GroupID.Valid {
-			mapped, ok := groups[challenge.GroupID.UUID]
-			group = uuid.NullUUID{UUID: mapped, Valid: ok}
-		}
 		if err = repo.CopyEventChallenge(ctx, postgres.CopyEventChallengeParams{
 			NewID:              newChallenge,
 			NewEventExerciseID: newSet,
 			Now:                now,
-			NewGroupID:         group,
 			SourceID:           challenge.ID,
 		}); err != nil {
 			return model.ErrPlatform.WithError(err).
@@ -376,36 +358,6 @@ func copyChallenges(
 		copied[challenge.ID] = newChallenge
 	}
 	return nil
-}
-
-func copyChallengeGroups(
-	ctx context.Context,
-	repo IRepository,
-	sourceID, newID uuid.UUID,
-	now time.Time,
-) (map[uuid.UUID]uuid.UUID, error) {
-	rows, err := repo.ListEventChallengeGroupsOf(ctx, sourceID)
-	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).
-			WithMessage("Failed to list challenge groups").
-			Err()
-	}
-	mapped := make(map[uuid.UUID]uuid.UUID, len(rows))
-	for _, row := range rows {
-		id := uuid.Must(uuid.NewV7())
-		if err = repo.CreateCopiedEventChallengeGroup(
-			ctx,
-			postgres.CreateCopiedEventChallengeGroupParams{
-				ID: id, EventID: newID, Name: row.Name, OrderIndex: row.OrderIndex, Now: now,
-			},
-		); err != nil {
-			return nil, model.ErrPlatform.WithError(err).
-				WithMessage("Failed to copy challenge group").
-				Err()
-		}
-		mapped[row.ID] = id
-	}
-	return mapped, nil
 }
 
 // copiedExercise returns the exercise and version the copied set pins: the same ones for a catalog exercise, a new

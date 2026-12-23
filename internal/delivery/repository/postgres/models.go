@@ -281,34 +281,24 @@ type EventArchiveSnapshot struct {
 }
 
 type EventChallenge struct {
-	ID                    uuid.UUID     `json:"id"`
-	EventExerciseID       uuid.UUID     `json:"event_exercise_id"`
-	TaskID                uuid.UUID     `json:"task_id"`
-	OrderIndex            int32         `json:"order_index"`
-	Points                int32         `json:"points"`
-	HintsEnabled          bool          `json:"hints_enabled"`
-	Published             bool          `json:"published"`
-	Snapshot              []byte        `json:"snapshot"`
-	CreatedAt             time.Time     `json:"created_at"`
-	GroupID               uuid.NullUUID `json:"group_id"`
-	ScoringMode           pgtype.Int2   `json:"scoring_mode"`
-	DynamicAlgorithm      pgtype.Int2   `json:"dynamic_algorithm"`
-	DynamicMinPercent     pgtype.Int4   `json:"dynamic_min_percent"`
-	DynamicFloorAtPercent pgtype.Int4   `json:"dynamic_floor_at_percent"`
-	Hints                 []byte        `json:"hints"`
-	HintCosts             []byte        `json:"hint_costs"`
-	BoardOrder            pgtype.Int4   `json:"board_order"`
-	MaxFlagAttempts       pgtype.Int4   `json:"max_flag_attempts"`
-	TaskType              int16         `json:"task_type"`
-	PointsManual          bool          `json:"points_manual"`
-}
-
-type EventChallengeGroup struct {
-	ID         uuid.UUID `json:"id"`
-	EventID    uuid.UUID `json:"event_id"`
-	Name       string    `json:"name"`
-	OrderIndex int32     `json:"order_index"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID                    uuid.UUID   `json:"id"`
+	EventExerciseID       uuid.UUID   `json:"event_exercise_id"`
+	TaskID                uuid.UUID   `json:"task_id"`
+	OrderIndex            int32       `json:"order_index"`
+	Points                int32       `json:"points"`
+	HintsEnabled          bool        `json:"hints_enabled"`
+	Published             bool        `json:"published"`
+	Snapshot              []byte      `json:"snapshot"`
+	CreatedAt             time.Time   `json:"created_at"`
+	ScoringMode           pgtype.Int2 `json:"scoring_mode"`
+	DynamicAlgorithm      pgtype.Int2 `json:"dynamic_algorithm"`
+	DynamicMinPercent     pgtype.Int4 `json:"dynamic_min_percent"`
+	DynamicFloorAtPercent pgtype.Int4 `json:"dynamic_floor_at_percent"`
+	Hints                 []byte      `json:"hints"`
+	HintCosts             []byte      `json:"hint_costs"`
+	MaxFlagAttempts       pgtype.Int4 `json:"max_flag_attempts"`
+	TaskType              int16       `json:"task_type"`
+	PointsManual          bool        `json:"points_manual"`
 }
 
 type EventChallengePrerequisite struct {

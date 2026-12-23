@@ -14,7 +14,7 @@ import (
 )
 
 // An event created as a copy gets the settings, pages, managers, schedule and task sets of the source (unpublished,
-// with groups, order, points and prerequisites), and nothing about people, teams, stands or results.
+// with order, points and prerequisites), and nothing about people, teams, stands or results.
 func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 	f := newStandFixture(t)
 	ctx := context.Background()
@@ -39,19 +39,10 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 		f.eventID,
 	)
 	require.NoError(t, err)
-	group := uuid.Must(uuid.NewV7())
 	_, err = f.db.Pool.Exec(
 		ctx,
-		`INSERT INTO event_challenge_groups (id, event_id, name, order_index, created_at) VALUES ($1, $2, 'Web', 0, now())`,
-		group,
-		f.eventID,
-	)
-	require.NoError(t, err)
-	_, err = f.db.Pool.Exec(
-		ctx,
-		`UPDATE event_challenges SET group_id = $2, points = 250 WHERE id = $1`,
+		`UPDATE event_challenges SET points = 250 WHERE id = $1`,
 		set.challenges[0],
-		group,
 	)
 	require.NoError(t, err)
 	_, err = f.db.Pool.Exec(
@@ -200,20 +191,10 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 		1,
 		f.count(
 			t,
-			`SELECT count(*) FROM event_challenge_groups WHERE event_id = $1 AND name = 'Web'`,
+			`SELECT count(*) FROM event_challenges ec JOIN event_exercises ee ON ee.id = ec.event_exercise_id WHERE ee.event_id = $1 AND ec.points = 250`,
 			copyID,
 		),
-	)
-	require.Equal(
-		t,
-		1,
-		f.count(
-			t,
-			`SELECT count(*) FROM event_challenges ec JOIN event_exercises ee ON ee.id = ec.event_exercise_id
-		JOIN event_challenge_groups g ON g.id = ec.group_id WHERE ee.event_id = $1 AND ec.points = 250 AND g.event_id = $1`,
-			copyID,
-		),
-		"the task is in the copied group, not the source's",
+		"the task keeps its points",
 	)
 	require.Equal(
 		t,

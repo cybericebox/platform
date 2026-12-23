@@ -630,7 +630,7 @@ func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[u
 		}
 		view := OwnChallengeView{
 			EventExerciseID: row.EventExerciseID, ID: challenge.ID, EventChallengeID: challenge.EventChallengeID, Snapshot: challenge.Snapshot, Readiness: challenge.Readiness,
-			SolvedAt: challenge.SolvedAt, Points: row.Points, Order: row.Order, GroupID: row.GroupID, GroupName: row.GroupName, GroupOrder: row.GroupOrder,
+			SolvedAt: challenge.SolvedAt, Points: row.Points, Order: row.Order, ModuleName: row.ModuleName,
 			ContentUpdatedAt: row.ContentUpdatedAt, Infrastructure: row.Infrastructure, HintsEnabled: row.HintsEnabled, BoardPublished: row.Published,
 			StageID: row.StageID, Closed: row.StagePhase == eventModel.StagePhaseClosed,
 			Prerequisites: make([]ChallengePrerequisiteView, 0), Files: make([]ChallengeFileView, 0),

@@ -2159,20 +2159,6 @@ func (mr *MockQuerierMockRecorder) CreateChallengeAttemptDecision(ctx, arg any) 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateChallengeAttemptDecision", reflect.TypeOf((*MockQuerier)(nil).CreateChallengeAttemptDecision), ctx, arg)
 }
 
-// CreateCopiedEventChallengeGroup mocks base method.
-func (m *MockQuerier) CreateCopiedEventChallengeGroup(ctx context.Context, arg postgres.CreateCopiedEventChallengeGroupParams) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateCopiedEventChallengeGroup", ctx, arg)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// CreateCopiedEventChallengeGroup indicates an expected call of CreateCopiedEventChallengeGroup.
-func (mr *MockQuerierMockRecorder) CreateCopiedEventChallengeGroup(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateCopiedEventChallengeGroup", reflect.TypeOf((*MockQuerier)(nil).CreateCopiedEventChallengeGroup), ctx, arg)
-}
-
 // CreateCorrectionFrozenPoints mocks base method.
 func (m *MockQuerier) CreateCorrectionFrozenPoints(ctx context.Context, arg postgres.CreateCorrectionFrozenPointsParams) error {
 	m.ctrl.T.Helper()
@@ -2347,21 +2333,6 @@ func (m *MockQuerier) CreateEventChallenge(ctx context.Context, arg postgres.Cre
 func (mr *MockQuerierMockRecorder) CreateEventChallenge(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateEventChallenge", reflect.TypeOf((*MockQuerier)(nil).CreateEventChallenge), ctx, arg)
-}
-
-// CreateEventChallengeGroup mocks base method.
-func (m *MockQuerier) CreateEventChallengeGroup(ctx context.Context, arg postgres.CreateEventChallengeGroupParams) (postgres.EventChallengeGroup, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateEventChallengeGroup", ctx, arg)
-	ret0, _ := ret[0].(postgres.EventChallengeGroup)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// CreateEventChallengeGroup indicates an expected call of CreateEventChallengeGroup.
-func (mr *MockQuerierMockRecorder) CreateEventChallengeGroup(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateEventChallengeGroup", reflect.TypeOf((*MockQuerier)(nil).CreateEventChallengeGroup), ctx, arg)
 }
 
 // CreateEventChallengePrerequisite mocks base method.
@@ -3521,21 +3492,6 @@ func (m *MockQuerier) DeleteEventArchiveSnapshot(ctx context.Context, eventID uu
 func (mr *MockQuerierMockRecorder) DeleteEventArchiveSnapshot(ctx, eventID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventArchiveSnapshot", reflect.TypeOf((*MockQuerier)(nil).DeleteEventArchiveSnapshot), ctx, eventID)
-}
-
-// DeleteEventChallengeGroup mocks base method.
-func (m *MockQuerier) DeleteEventChallengeGroup(ctx context.Context, arg postgres.DeleteEventChallengeGroupParams) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteEventChallengeGroup", ctx, arg)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// DeleteEventChallengeGroup indicates an expected call of DeleteEventChallengeGroup.
-func (mr *MockQuerierMockRecorder) DeleteEventChallengeGroup(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventChallengeGroup", reflect.TypeOf((*MockQuerier)(nil).DeleteEventChallengeGroup), ctx, arg)
 }
 
 // DeleteEventChallengePrerequisites mocks base method.
@@ -10679,36 +10635,6 @@ func (mr *MockQuerierMockRecorder) ListEventChallengeAvailability(ctx, eventExer
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventChallengeAvailability", reflect.TypeOf((*MockQuerier)(nil).ListEventChallengeAvailability), ctx, eventExerciseID)
 }
 
-// ListEventChallengeGroups mocks base method.
-func (m *MockQuerier) ListEventChallengeGroups(ctx context.Context, eventID uuid.UUID) ([]postgres.EventChallengeGroup, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEventChallengeGroups", ctx, eventID)
-	ret0, _ := ret[0].([]postgres.EventChallengeGroup)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListEventChallengeGroups indicates an expected call of ListEventChallengeGroups.
-func (mr *MockQuerierMockRecorder) ListEventChallengeGroups(ctx, eventID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventChallengeGroups", reflect.TypeOf((*MockQuerier)(nil).ListEventChallengeGroups), ctx, eventID)
-}
-
-// ListEventChallengeGroupsOf mocks base method.
-func (m *MockQuerier) ListEventChallengeGroupsOf(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventChallengeGroupsOfRow, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEventChallengeGroupsOf", ctx, eventID)
-	ret0, _ := ret[0].([]postgres.ListEventChallengeGroupsOfRow)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListEventChallengeGroupsOf indicates an expected call of ListEventChallengeGroupsOf.
-func (mr *MockQuerierMockRecorder) ListEventChallengeGroupsOf(ctx, eventID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventChallengeGroupsOf", reflect.TypeOf((*MockQuerier)(nil).ListEventChallengeGroupsOf), ctx, eventID)
-}
-
 // ListEventChallengePrerequisitePairs mocks base method.
 func (m *MockQuerier) ListEventChallengePrerequisitePairs(ctx context.Context, eventID uuid.UUID) ([]postgres.EventChallengePrerequisite, error) {
 	m.ctrl.T.Helper()
@@ -11067,21 +10993,6 @@ func (m *MockQuerier) ListEventGroupAllocations(ctx context.Context, eventID uui
 func (mr *MockQuerierMockRecorder) ListEventGroupAllocations(ctx, eventID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventGroupAllocations", reflect.TypeOf((*MockQuerier)(nil).ListEventGroupAllocations), ctx, eventID)
-}
-
-// ListEventGroupChallengeIDs mocks base method.
-func (m *MockQuerier) ListEventGroupChallengeIDs(ctx context.Context, arg postgres.ListEventGroupChallengeIDsParams) ([]uuid.UUID, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEventGroupChallengeIDs", ctx, arg)
-	ret0, _ := ret[0].([]uuid.UUID)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListEventGroupChallengeIDs indicates an expected call of ListEventGroupChallengeIDs.
-func (mr *MockQuerierMockRecorder) ListEventGroupChallengeIDs(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventGroupChallengeIDs", reflect.TypeOf((*MockQuerier)(nil).ListEventGroupChallengeIDs), ctx, arg)
 }
 
 // ListEventHintUnlocks mocks base method.
@@ -19226,51 +19137,6 @@ func (mr *MockQuerierMockRecorder) SetEventCapacityEstimate(ctx, arg any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventCapacityEstimate", reflect.TypeOf((*MockQuerier)(nil).SetEventCapacityEstimate), ctx, arg)
 }
 
-// SetEventChallengeBoardOrder mocks base method.
-func (m *MockQuerier) SetEventChallengeBoardOrder(ctx context.Context, arg postgres.SetEventChallengeBoardOrderParams) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetEventChallengeBoardOrder", ctx, arg)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// SetEventChallengeBoardOrder indicates an expected call of SetEventChallengeBoardOrder.
-func (mr *MockQuerierMockRecorder) SetEventChallengeBoardOrder(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventChallengeBoardOrder", reflect.TypeOf((*MockQuerier)(nil).SetEventChallengeBoardOrder), ctx, arg)
-}
-
-// SetEventChallengeGroup mocks base method.
-func (m *MockQuerier) SetEventChallengeGroup(ctx context.Context, arg postgres.SetEventChallengeGroupParams) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetEventChallengeGroup", ctx, arg)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// SetEventChallengeGroup indicates an expected call of SetEventChallengeGroup.
-func (mr *MockQuerierMockRecorder) SetEventChallengeGroup(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventChallengeGroup", reflect.TypeOf((*MockQuerier)(nil).SetEventChallengeGroup), ctx, arg)
-}
-
-// SetEventChallengeGroupOrder mocks base method.
-func (m *MockQuerier) SetEventChallengeGroupOrder(ctx context.Context, arg postgres.SetEventChallengeGroupOrderParams) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetEventChallengeGroupOrder", ctx, arg)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// SetEventChallengeGroupOrder indicates an expected call of SetEventChallengeGroupOrder.
-func (mr *MockQuerierMockRecorder) SetEventChallengeGroupOrder(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventChallengeGroupOrder", reflect.TypeOf((*MockQuerier)(nil).SetEventChallengeGroupOrder), ctx, arg)
-}
-
 // SetEventChallengeHintCosts mocks base method.
 func (m *MockQuerier) SetEventChallengeHintCosts(ctx context.Context, arg postgres.SetEventChallengeHintCostsParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -19284,21 +19150,6 @@ func (m *MockQuerier) SetEventChallengeHintCosts(ctx context.Context, arg postgr
 func (mr *MockQuerierMockRecorder) SetEventChallengeHintCosts(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventChallengeHintCosts", reflect.TypeOf((*MockQuerier)(nil).SetEventChallengeHintCosts), ctx, arg)
-}
-
-// SetEventChallengeOrder mocks base method.
-func (m *MockQuerier) SetEventChallengeOrder(ctx context.Context, arg postgres.SetEventChallengeOrderParams) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetEventChallengeOrder", ctx, arg)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// SetEventChallengeOrder indicates an expected call of SetEventChallengeOrder.
-func (mr *MockQuerierMockRecorder) SetEventChallengeOrder(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventChallengeOrder", reflect.TypeOf((*MockQuerier)(nil).SetEventChallengeOrder), ctx, arg)
 }
 
 // SetEventExerciseChallengesPublished mocks base method.
@@ -20272,21 +20123,6 @@ func (m *MockQuerier) UpdateEventChallengeContent(ctx context.Context, arg postg
 func (mr *MockQuerierMockRecorder) UpdateEventChallengeContent(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateEventChallengeContent", reflect.TypeOf((*MockQuerier)(nil).UpdateEventChallengeContent), ctx, arg)
-}
-
-// UpdateEventChallengeGroup mocks base method.
-func (m *MockQuerier) UpdateEventChallengeGroup(ctx context.Context, arg postgres.UpdateEventChallengeGroupParams) (postgres.EventChallengeGroup, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateEventChallengeGroup", ctx, arg)
-	ret0, _ := ret[0].(postgres.EventChallengeGroup)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// UpdateEventChallengeGroup indicates an expected call of UpdateEventChallengeGroup.
-func (mr *MockQuerierMockRecorder) UpdateEventChallengeGroup(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateEventChallengeGroup", reflect.TypeOf((*MockQuerier)(nil).UpdateEventChallengeGroup), ctx, arg)
 }
 
 // UpdateEventChallengeScoring mocks base method.
@@ -21502,34 +21338,6 @@ func (m *MockQuerier) UserTOTPExists(ctx context.Context) (bool, error) {
 func (mr *MockQuerierMockRecorder) UserTOTPExists(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UserTOTPExists", reflect.TypeOf((*MockQuerier)(nil).UserTOTPExists), ctx)
-}
-
-// VacateEventChallengeGroupOrders mocks base method.
-func (m *MockQuerier) VacateEventChallengeGroupOrders(ctx context.Context, eventID uuid.UUID) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "VacateEventChallengeGroupOrders", ctx, eventID)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// VacateEventChallengeGroupOrders indicates an expected call of VacateEventChallengeGroupOrders.
-func (mr *MockQuerierMockRecorder) VacateEventChallengeGroupOrders(ctx, eventID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "VacateEventChallengeGroupOrders", reflect.TypeOf((*MockQuerier)(nil).VacateEventChallengeGroupOrders), ctx, eventID)
-}
-
-// VacateEventChallengeOrders mocks base method.
-func (m *MockQuerier) VacateEventChallengeOrders(ctx context.Context, eventExerciseID uuid.UUID) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "VacateEventChallengeOrders", ctx, eventExerciseID)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// VacateEventChallengeOrders indicates an expected call of VacateEventChallengeOrders.
-func (mr *MockQuerierMockRecorder) VacateEventChallengeOrders(ctx, eventExerciseID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "VacateEventChallengeOrders", reflect.TypeOf((*MockQuerier)(nil).VacateEventChallengeOrders), ctx, eventExerciseID)
 }
 
 // WaiveEventFormDelivery mocks base method.

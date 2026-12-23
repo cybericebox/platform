@@ -10,23 +10,22 @@ import (
 
 type (
 	// TasksView is the per-task table with the difficulty calibration and the
-	// group summary.
+	// module summary.
 	TasksView struct {
-		Tasks  []TaskRowView
-		Groups []GroupRowView
-		Period PeriodView
+		Tasks   []TaskRowView
+		Modules []ModuleRowView
+		Period  PeriodView
 	}
 
 	// TaskRowView is one task over the period. Times are seconds, nil while
 	// nobody solved the task. SolveRate is solvers ÷ teams that tried.
 	TaskRowView struct {
-		ChallengeID uuid.UUID
-		Name        string
-		Difficulty  string
-		Points      int32
-		// GroupID is uuid.Nil for a task outside every group.
-		GroupID          uuid.UUID
-		GroupName        string
+		ChallengeID      uuid.UUID
+		Name             string
+		Difficulty       string
+		Points           int32
+		ModuleID         uuid.UUID
+		ModuleName       string
 		Attempts         int64
 		Correct          int64
 		TeamsTried       int64
@@ -50,11 +49,11 @@ type (
 		ExpectedMax float64
 	}
 
-	// GroupRowView sums the tasks of a group (uuid.Nil: no group). TeamsTried
-	// counts team × task pairs, so SolveRate is the group's average.
-	GroupRowView struct {
-		GroupID    uuid.UUID
-		GroupName  string
+	// ModuleRowView sums the tasks of a module. TeamsTried
+	// counts team × task pairs, so SolveRate is the module's average.
+	ModuleRowView struct {
+		ModuleID   uuid.UUID
+		ModuleName string
 		Tasks      int64
 		Attempts   int64
 		TeamsTried int64
@@ -155,7 +154,7 @@ type (
 	MatrixTaskView struct {
 		ChallengeID uuid.UUID
 		Name        string
-		GroupName   string
+		ModuleName  string
 	}
 
 	MatrixTeamView struct {

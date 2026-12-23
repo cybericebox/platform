@@ -22,7 +22,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/emailTemplateRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventActivityRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventAnswerFileRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeGroupRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventContentRepo"
@@ -118,7 +117,6 @@ type IRepository interface {
 	eventNotificationRepo.Queries
 	eventContentRepo.Queries
 	eventPageGateRepo.Queries
-	eventChallengeGroupRepo.Queries
 	challengeAttemptRepo.Queries
 	requestIdempotencyRepo.Queries
 	eventResultRepo.Queries
@@ -276,7 +274,6 @@ type EventUseCase struct {
 	infrastructureCapability InfrastructureCapability
 	topologies               TopologyResolver
 	vpn                      VPNStore
-	challengeGroups          *eventChallengeGroupRepo.Repository
 	notificationDefaults     *eventNotificationRepo.Repository
 	emailTemplates           *emailTemplateRepo.Repository
 	emailImages              *emailUseCase.TemplateImages
@@ -516,7 +513,6 @@ func NewEventUseCase(deps Dependencies) *EventUseCase {
 		infrastructureCapability: deps.InfrastructureCapability,
 		topologies:               deps.Topologies,
 		vpn:                      deps.VPN,
-		challengeGroups:          eventChallengeGroupRepo.New(deps.Repo),
 		notificationDefaults:     eventNotificationRepo.New(deps.Repo),
 		emailTemplates:           emailTemplateRepo.New(deps.Repo),
 		emailImages:              emailUseCase.NewTemplateImages(deps.Media, emailTemplateRepo.New(deps.Repo)),

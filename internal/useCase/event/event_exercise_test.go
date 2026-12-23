@@ -348,12 +348,11 @@ func TestListEventChallenges_IncludesStoredRelations(t *testing.T) {
 	eventID := uuid.Must(uuid.NewV7())
 	attachmentID := uuid.Must(uuid.NewV7())
 	challengeID := uuid.Must(uuid.NewV7())
-	groupID := uuid.Must(uuid.NewV7())
 	prerequisiteID := uuid.Must(uuid.NewV7())
 	now := time.Now()
 
 	q.EXPECT().GetEventExerciseByID(gomock.Any(), postgres.GetEventExerciseByIDParams{ID: attachmentID, EventID: eventID}).Return(postgres.EventExercise{ID: attachmentID, EventID: eventID, CreatedAt: now}, nil)
-	q.EXPECT().ListEventChallenges(gomock.Any(), attachmentID).Return([]postgres.EventChallenge{{ID: challengeID, EventExerciseID: attachmentID, GroupID: uuid.NullUUID{UUID: groupID, Valid: true}, CreatedAt: now}}, nil)
+	q.EXPECT().ListEventChallenges(gomock.Any(), attachmentID).Return([]postgres.EventChallenge{{ID: challengeID, EventExerciseID: attachmentID, CreatedAt: now}}, nil)
 	q.EXPECT().ListEventChallengeAvailability(gomock.Any(), attachmentID).Return([]postgres.ListEventChallengeAvailabilityRow{{EventChallengeID: challengeID}}, nil)
 	// W4 (E7): one query for every prerequisite edge of the board revision.
 	q.EXPECT().ListEventExercisePrerequisites(gomock.Any(), attachmentID).Return([]postgres.EventChallengePrerequisite{{ChallengeID: challengeID, PrerequisiteChallengeID: prerequisiteID}}, nil)
@@ -362,7 +361,7 @@ func TestListEventChallenges_IncludesStoredRelations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListEventChallenges: %v", err)
 	}
-	if len(views) != 1 || views[0].GroupID == nil || *views[0].GroupID != groupID || len(views[0].PrerequisiteIDs) != 1 || views[0].PrerequisiteIDs[0] != prerequisiteID {
+	if len(views) != 1 || len(views[0].PrerequisiteIDs) != 1 || views[0].PrerequisiteIDs[0] != prerequisiteID {
 		t.Fatalf("unexpected challenge relations: %+v", views)
 	}
 }
@@ -600,31 +599,6 @@ func TestGetOwnLabVPNConfig_UsesCallerAndEventScope(t *testing.T) {
 	config, err := uc.GetOwnLabVPNConfig(context.Background(), eventID, userID)
 	if err != nil || config != "wg-personal" || store.userID != userID || store.scope != vpnModel.ScopeEvent || !store.ref.Valid || store.ref.UUID != eventID {
 		t.Fatalf("config=%q err=%v store=%+v", config, err, store)
-	}
-}
-
-func TestReorderEventChallenges_VacatesBeforeSwapping(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := newFormGateMock(ctrl)
-	unit := &testUoW{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
-	eventID := uuid.Must(uuid.NewV7())
-	attachmentID := uuid.Must(uuid.NewV7())
-	firstID := uuid.Must(uuid.NewV7())
-	secondID := uuid.Must(uuid.NewV7())
-	now := time.Now()
-
-	q.EXPECT().GetEventExerciseByID(gomock.Any(), postgres.GetEventExerciseByIDParams{ID: attachmentID, EventID: eventID}).Return(postgres.EventExercise{ID: attachmentID, EventID: eventID, Status: int16(eventExerciseModel.StatusActive), CreatedAt: now}, nil)
-	q.EXPECT().ListEventChallenges(gomock.Any(), attachmentID).Return([]postgres.EventChallenge{{ID: firstID, EventExerciseID: attachmentID, OrderIndex: 0, CreatedAt: now}, {ID: secondID, EventExerciseID: attachmentID, OrderIndex: 1, CreatedAt: now}}, nil)
-	q.EXPECT().VacateEventChallengeOrders(gomock.Any(), attachmentID).Return(nil)
-	q.EXPECT().SetEventChallengeOrder(gomock.Any(), postgres.SetEventChallengeOrderParams{ID: secondID, EventExerciseID: attachmentID, OrderIndex: 0}).Return(int64(1), nil)
-	q.EXPECT().SetEventChallengeOrder(gomock.Any(), postgres.SetEventChallengeOrderParams{ID: firstID, EventExerciseID: attachmentID, OrderIndex: 1}).Return(int64(1), nil)
-
-	if err := uc.ReorderEventChallenges(context.Background(), eventID, attachmentID, event.ReorderEventChallengesInput{ChallengeIDs: []uuid.UUID{secondID, firstID}}); err != nil {
-		t.Fatalf("ReorderEventChallenges: %v", err)
-	}
-	if !unit.saved {
-		t.Fatal("reorder transaction was not saved")
 	}
 }
 

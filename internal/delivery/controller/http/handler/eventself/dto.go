@@ -27,9 +27,7 @@ type ownChallengeResponse struct {
 	SolvedAt       *time.Time `json:"SolvedAt"`
 	Points         int32      `json:"Points"`
 	Order          int32      `json:"Order"`
-	GroupID        *uuid.UUID `json:"GroupID"`
-	GroupName      string     `json:"GroupName"`
-	GroupOrder     int32      `json:"GroupOrder"`
+	ModuleName     string     `json:"ModuleName"`
 	Infrastructure bool       `json:"Infrastructure"`
 	HintsEnabled   bool       `json:"HintsEnabled"`
 	// MaxAttempts / AttemptsLeft: the team's wrong flag submissions allowed on this task and what remains; both
@@ -558,7 +556,7 @@ type labAccessResponse struct {
 }
 
 func toOwnChallengeResponse(v eventUseCase.OwnChallengeView) ownChallengeResponse {
-	out := ownChallengeResponse{EventExerciseID: v.EventExerciseID, Lab: labview.ParticipantLab(v.Lab), ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, AnswerMaxBytes: eventChallengeModel.AnswerMaxBytes(v.Snapshot), Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt, Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
+	out := ownChallengeResponse{EventExerciseID: v.EventExerciseID, Lab: labview.ParticipantLab(v.Lab), ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, AnswerMaxBytes: eventChallengeModel.AnswerMaxBytes(v.Snapshot), Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt, Points: v.Points, Order: v.Order, ModuleName: v.ModuleName,
 		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, Read: v.Read, Withdrawn: v.Withdrawn,
 		Prerequisites: make([]challengePrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]challengeFileResponse, 0, len(v.Files)),
 		Hints: ToOwnHintResponses(v.Hints), HintCostTotal: v.HintCostTotal, AwardedPoints: v.AwardedPoints, PartialPoints: v.PartialPoints, HintPenalty: v.HintPenalty, FirstSolveBonus: v.FirstSolveBonus}

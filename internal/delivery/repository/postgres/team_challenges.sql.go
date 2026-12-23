@@ -822,12 +822,9 @@ SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_i
        ee.stage_id, ee.id AS event_exercise_id, board_binding.lab_id,
        event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS stage_phase,
        ec.points,
-       ec.order_index, ec.group_id, ec.hints_enabled, ec.published,
+       ec.order_index, ec.hints_enabled, ec.published,
        ec.hints AS board_hints, ec.hint_costs,
-       COALESCE(ecg.name, $2::text)::text AS group_name,
-       COALESCE(ecg.order_index, 2147483647)::integer AS group_order,
-       (row_number() OVER (PARTITION BY ec.group_id
-                           ORDER BY ec.board_order ASC NULLS LAST, ee.created_at ASC, ec.order_index ASC, tc.id ASC) - 1)::integer AS board_position,
+       pinned.name::text AS module_name,
        EXISTS (SELECT 1
                FROM lab_bindings lb
                WHERE lb.event_team_id = tc.event_team_id
@@ -835,23 +832,22 @@ SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_i
 FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.status <> 2
-LEFT JOIN event_challenge_groups ecg ON ecg.id = ec.group_id
+JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
 LEFT JOIN event_stages stage ON stage.id = ee.stage_id
 LEFT JOIN lab_bindings board_binding ON board_binding.event_team_id=tc.event_team_id AND board_binding.event_challenge_id=tc.event_challenge_id
-WHERE tc.event_team_id = $3
-  AND (ec.published OR NOT $4::boolean)
+WHERE tc.event_team_id = $2
+  AND (ec.published OR NOT $3::boolean)
   -- A task of an upcoming stage is hidden from participants entirely; the moderators board keeps everything.
-  AND (NOT $4::boolean
+  AND (NOT $3::boolean
     OR event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) <> 0)
-ORDER BY group_order ASC, board_position ASC
+ORDER BY ee.sort_order, ee.created_at, ee.id, ec.order_index, tc.id
 `
 
 type ListTeamBoardChallengesParams struct {
-	At             time.Time `json:"at"`
-	OtherGroupName string    `json:"other_group_name"`
-	EventTeamID    uuid.UUID `json:"event_team_id"`
-	PublishedOnly  bool      `json:"published_only"`
+	At            time.Time `json:"at"`
+	EventTeamID   uuid.UUID `json:"event_team_id"`
+	PublishedOnly bool      `json:"published_only"`
 }
 
 type ListTeamBoardChallengesRow struct {
@@ -873,14 +869,11 @@ type ListTeamBoardChallengesRow struct {
 	StagePhase       int16              `json:"stage_phase"`
 	Points           int32              `json:"points"`
 	OrderIndex       int32              `json:"order_index"`
-	GroupID          uuid.NullUUID      `json:"group_id"`
 	HintsEnabled     bool               `json:"hints_enabled"`
 	Published        bool               `json:"published"`
 	BoardHints       []byte             `json:"board_hints"`
 	HintCosts        []byte             `json:"hint_costs"`
-	GroupName        string             `json:"group_name"`
-	GroupOrder       int32              `json:"group_order"`
-	BoardPosition    int32              `json:"board_position"`
+	ModuleName       string             `json:"module_name"`
 	Infrastructure   bool               `json:"infrastructure"`
 }
 
@@ -888,15 +881,10 @@ type ListTeamBoardChallengesRow struct {
 // published_only keeps the participant board to board-published challenges;
 // the moderators board passes false to also see unpublished ones.
 // infrastructure: the assignment has a Lab binding (a stand challenge).
-// points: the task's own value; board_position: the place inside the group, the order the
-// manage page sets (board_order), then by set attach time and set order.
+// points: the task's own value. The rows come module by module in the organiser's order of modules, the tasks of a
+// module in the order of its author.
 func (q *Queries) ListTeamBoardChallenges(ctx context.Context, arg ListTeamBoardChallengesParams) ([]ListTeamBoardChallengesRow, error) {
-	rows, err := q.db.Query(ctx, listTeamBoardChallenges,
-		arg.At,
-		arg.OtherGroupName,
-		arg.EventTeamID,
-		arg.PublishedOnly,
-	)
+	rows, err := q.db.Query(ctx, listTeamBoardChallenges, arg.At, arg.EventTeamID, arg.PublishedOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -923,14 +911,11 @@ func (q *Queries) ListTeamBoardChallenges(ctx context.Context, arg ListTeamBoard
 			&i.StagePhase,
 			&i.Points,
 			&i.OrderIndex,
-			&i.GroupID,
 			&i.HintsEnabled,
 			&i.Published,
 			&i.BoardHints,
 			&i.HintCosts,
-			&i.GroupName,
-			&i.GroupOrder,
-			&i.BoardPosition,
+			&i.ModuleName,
 			&i.Infrastructure,
 		); err != nil {
 			return nil, err

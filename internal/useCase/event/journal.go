@@ -13,7 +13,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/emailTemplateRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventActivityRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventAnswerFileRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeGroupRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventContentRepo"
@@ -139,7 +138,7 @@ func (u *EventUseCase) withTx(q IRepository) *EventUseCase {
 	tx.results, tx.scoreboard, tx.labBindings = eventResultRepo.New(q), scoreboardRepo.New(q), labBindingRepo.New(q)
 	tx.labs, tx.observations, tx.labAccessSyncs = eventLabRepo.New(q), eventLabObservationRepo.New(q), labAccessSyncRepo.New(q)
 	tx.labObservations, tx.stands, tx.stages = eventLabObservationRepo.New(q), eventStandRepo.New(q), eventStageRepo.New(q)
-	tx.challengeGroups, tx.notificationDefaults, tx.emailTemplates = eventChallengeGroupRepo.New(q), eventNotificationRepo.New(q), emailTemplateRepo.New(q)
+	tx.notificationDefaults, tx.emailTemplates = eventNotificationRepo.New(q), emailTemplateRepo.New(q)
 	tx.inAppTemplates, tx.exercises, tx.mail = inAppTemplateRepo.New(q), exerciseRepo.New(q), mailRepo.New(q)
 	tx.activity, tx.journal = eventActivityRepo.New(q), eventJournalRepo.New(q)
 	tx.pageGates = eventPageGateRepo.New(q)

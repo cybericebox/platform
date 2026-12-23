@@ -929,10 +929,8 @@ type publishedExercisePreviewResponse struct {
 type eventChallengeResponse struct {
 	ID              uuid.UUID               `json:"ID"`
 	TaskID          uuid.UUID               `json:"TaskID"`
-	GroupID         *uuid.UUID              `json:"GroupID"`
 	PrerequisiteIDs []uuid.UUID             `json:"PrerequisiteIDs"`
 	Order           int32                   `json:"Order"`
-	BoardOrder      *int32                  `json:"BoardOrder"`
 	Points          int32                   `json:"Points"`
 	ScoringOverride *scoringProfileResponse `json:"ScoringOverride"`
 	// PointsManual: Points was set by hand and the event's points table leaves it.
@@ -964,42 +962,11 @@ type updateEventChallengeRequest struct {
 	MaxFlagAttempts eventUseCase.OptionalLimit `json:"MaxFlagAttempts" swaggertype:"integer"`
 }
 
-type reorderEventChallengesRequest struct {
-	ChallengeIDs []uuid.UUID `json:"ChallengeIDs"`
-}
-
-type reorderChallengeGroupsRequest struct {
-	GroupIDs []uuid.UUID `json:"GroupIDs"`
-}
-
 type setEventExerciseVisibilityRequest struct {
 	Published bool `json:"Published"`
 }
 
-type reorderGroupChallengesRequest struct {
-	GroupID      *uuid.UUID  `json:"GroupID"`
-	ChallengeIDs []uuid.UUID `json:"ChallengeIDs"`
-}
-
-type challengeGroupResponse struct {
-	ID        uuid.UUID `json:"ID"`
-	Name      string    `json:"Name"`
-	Order     int32     `json:"Order"`
-	CreatedAt time.Time `json:"CreatedAt"`
-}
-
-type createChallengeGroupRequest struct {
-	Name  string `json:"Name"`
-	Order int32  `json:"Order"`
-}
-
-type updateChallengeGroupRequest struct {
-	Name  string `json:"Name"`
-	Order int32  `json:"Order"`
-}
-
 type updateEventChallengeRelationsRequest struct {
-	GroupID         *uuid.UUID  `json:"GroupID"`
 	PrerequisiteIDs []uuid.UUID `json:"PrerequisiteIDs"`
 }
 
@@ -1194,28 +1161,8 @@ func (r updateEventChallengeRequest) toInput() eventUseCase.UpdateEventChallenge
 	return eventUseCase.UpdateEventChallengeInput{Points: r.Points, PointsFromTable: r.PointsFromTable, HintsEnabled: r.HintsEnabled, MaxFlagAttempts: r.MaxFlagAttempts}
 }
 
-func (r reorderEventChallengesRequest) toInput() eventUseCase.ReorderEventChallengesInput {
-	return eventUseCase.ReorderEventChallengesInput{ChallengeIDs: r.ChallengeIDs}
-}
-
-func (r reorderChallengeGroupsRequest) toInput() eventUseCase.ReorderChallengeGroupsInput {
-	return eventUseCase.ReorderChallengeGroupsInput{GroupIDs: r.GroupIDs}
-}
-
-func (r reorderGroupChallengesRequest) toInput() eventUseCase.ReorderGroupChallengesInput {
-	return eventUseCase.ReorderGroupChallengesInput{GroupID: r.GroupID, ChallengeIDs: r.ChallengeIDs}
-}
-
-func (r createChallengeGroupRequest) toInput() eventUseCase.CreateChallengeGroupInput {
-	return eventUseCase.CreateChallengeGroupInput{Name: r.Name, Order: r.Order}
-}
-
-func (r updateChallengeGroupRequest) toInput() eventUseCase.UpdateChallengeGroupInput {
-	return eventUseCase.UpdateChallengeGroupInput{Name: r.Name, Order: r.Order}
-}
-
 func (r updateEventChallengeRelationsRequest) toInput() eventUseCase.UpdateEventChallengeRelationsInput {
-	return eventUseCase.UpdateEventChallengeRelationsInput{GroupID: r.GroupID, PrerequisiteIDs: r.PrerequisiteIDs}
+	return eventUseCase.UpdateEventChallengeRelationsInput{PrerequisiteIDs: r.PrerequisiteIDs}
 }
 
 func toEventExerciseResponse(v eventUseCase.EventExerciseView) eventExerciseResponse {
@@ -1246,7 +1193,7 @@ func toEventChallengeResponse(v eventUseCase.EventChallengeView) eventChallengeR
 		override = &scoringProfileResponse{Mode: int16(p.Mode), MinPercent: p.MinPercent, FloorAtPercent: p.FloorAtPercent}
 	}
 	availability := v.Availability
-	return eventChallengeResponse{ID: v.ID, TaskID: v.TaskID, GroupID: v.GroupID, PrerequisiteIDs: v.PrerequisiteIDs, Order: v.Order, BoardOrder: v.BoardOrder, Points: v.Points, ScoringOverride: override, PointsManual: v.PointsManual, HintsEnabled: v.HintsEnabled, MaxFlagAttempts: v.MaxFlagAttempts, Published: v.Published, Availability: challengeAvailabilityResponse{Preparing: availability.Preparing, Ready: availability.Ready, Available: availability.Available, Failed: availability.Failed, Total: availability.Total}, Snapshot: v.Snapshot, Hints: toChallengeHintResponses(v.Hints)}
+	return eventChallengeResponse{ID: v.ID, TaskID: v.TaskID, PrerequisiteIDs: v.PrerequisiteIDs, Order: v.Order, Points: v.Points, ScoringOverride: override, PointsManual: v.PointsManual, HintsEnabled: v.HintsEnabled, MaxFlagAttempts: v.MaxFlagAttempts, Published: v.Published, Availability: challengeAvailabilityResponse{Preparing: availability.Preparing, Ready: availability.Ready, Available: availability.Available, Failed: availability.Failed, Total: availability.Total}, Snapshot: v.Snapshot, Hints: toChallengeHintResponses(v.Hints)}
 }
 
 func toChallengeHintResponses(hints []eventUseCase.ChallengeHintView) []challengeHintResponse {
@@ -1255,10 +1202,6 @@ func toChallengeHintResponses(hints []eventUseCase.ChallengeHintView) []challeng
 		out = append(out, challengeHintResponse(hint))
 	}
 	return out
-}
-
-func toChallengeGroupResponse(v eventUseCase.ChallengeGroupView) challengeGroupResponse {
-	return challengeGroupResponse{ID: v.ID, Name: v.Name, Order: v.Order, CreatedAt: v.CreatedAt}
 }
 
 // resourcePlanTaskResponse is one attached task in the event's resource plan.

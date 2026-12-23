@@ -239,12 +239,6 @@ type (
 		ListEventChallenges(ctx context.Context, eventID, eventExerciseID uuid.UUID) ([]eventUseCase.EventChallengeView, error)
 		UpdateEventChallenge(ctx context.Context, eventID, eventExerciseID, challengeID uuid.UUID, in eventUseCase.UpdateEventChallengeInput) (eventUseCase.EventChallengeView, error)
 		BulkUpdateChallengeScoring(ctx context.Context, eventID, eventExerciseID uuid.UUID, in eventUseCase.BulkUpdateChallengeScoringInput) error
-		ReorderEventChallenges(ctx context.Context, eventID, eventExerciseID uuid.UUID, in eventUseCase.ReorderEventChallengesInput) error
-		CreateChallengeGroup(ctx context.Context, eventID uuid.UUID, in eventUseCase.CreateChallengeGroupInput) (eventUseCase.ChallengeGroupView, error)
-		ListChallengeGroups(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.ChallengeGroupView, error)
-		UpdateChallengeGroup(ctx context.Context, eventID, groupID uuid.UUID, in eventUseCase.UpdateChallengeGroupInput) (eventUseCase.ChallengeGroupView, error)
-		ReorderChallengeGroups(ctx context.Context, eventID uuid.UUID, in eventUseCase.ReorderChallengeGroupsInput) error
-		ReorderGroupChallenges(ctx context.Context, eventID uuid.UUID, in eventUseCase.ReorderGroupChallengesInput) error
 		OpenEventExercise(ctx context.Context, eventID, eventExerciseID, by uuid.UUID) (eventUseCase.EventExerciseView, error)
 		PreviewStageTeamsFromRating(ctx context.Context, eventID, stageID uuid.UUID, in eventUseCase.RatingPreviewInput) (eventUseCase.RatingPreviewView, error)
 		GetModuleShowing(ctx context.Context, eventID uuid.UUID) (eventUseCase.ModuleShowingView, error)
@@ -269,7 +263,6 @@ type (
 		ExtendRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunExtendInput, by uuid.UUID) (eventUseCase.RunStateView, error)
 		FinishRun(ctx context.Context, eventID uuid.UUID, by uuid.UUID) (eventUseCase.RunStateView, error)
 		DeleteEventStage(ctx context.Context, eventID, stageID uuid.UUID) error
-		DeleteChallengeGroup(ctx context.Context, eventID, groupID uuid.UUID) error
 		UpdateEventChallengeRelations(ctx context.Context, eventID, eventExerciseID, challengeID uuid.UUID, in eventUseCase.UpdateEventChallengeRelationsInput) error
 		ApproveParticipant(ctx context.Context, eventID, userID, by uuid.UUID) error
 		RejectParticipant(ctx context.Context, eventID, userID, by uuid.UUID) error
@@ -585,7 +578,6 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.PUT("exercises/:exerciseID/challenges/:challengeID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.updateEventChallenge)
 		manage.PUT("exercises/:exerciseID/challenges/scoring", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.bulkUpdateChallengeScoring)
 		manage.PUT("exercises/:exerciseID/challenges/:challengeID/relations", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.updateEventChallengeRelations)
-		manage.PUT("exercises/:exerciseID/challenges/order", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.reorderEventChallenges)
 		manage.PUT("exercises/:exerciseID/stage", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.setEventExerciseStage)
 		manage.PUT("exercises/:exerciseID/placement", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.setEventExercisePlacement)
 		manage.GET("stages", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.listEventStages)
@@ -604,12 +596,6 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("exercises/:exerciseID/open", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.openEventExercise)
 		manage.POST("run/extend", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.extendRun)
 		manage.POST("run/finish", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.finishRun)
-		manage.PUT("challenge-order", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.reorderGroupChallenges)
-		manage.GET("challenge-groups", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksList), nil), h.requireRead, h.listChallengeGroups)
-		manage.POST("challenge-groups", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.createChallengeGroup)
-		manage.PUT("challenge-groups/order", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.reorderChallengeGroups)
-		manage.PUT("challenge-groups/:groupID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.updateChallengeGroup)
-		manage.DELETE("challenge-groups/:groupID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksDelete), nil), h.requireManage, h.deleteChallengeGroup)
 		manage.POST("participants/:userID/approve", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireManage, h.approveParticipant)
 		manage.POST("participants/:userID/reject", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsDelete), nil), h.requireManage, h.rejectParticipant)
 		manage.GET("sign-in-code", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getSignInCodeSetting)
@@ -973,199 +959,6 @@ func (h *Handler) updateEventChallengeRelations(ctx *gin.Context) {
 		return
 	}
 	if err = h.useCase.UpdateEventChallengeRelations(ctx, eventID, exerciseID, challengeID, req.toInput()); err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	response.AbortWithData(ctx, nil)
-}
-
-// reorderEventChallenges godoc
-// @Summary Replace the display order of all challenges in an active bundle
-// @Tags events
-// @Accept json
-// @Produce json
-// @Param id path string true "event ID"
-// @Param exerciseID path string true "event exercise attachment ID"
-// @Param body body reorderEventChallengesRequest true "complete ordered challenge IDs"
-// @Success 200 {object} response.Response
-// @Router /events/{id}/manage/exercises/{exerciseID}/challenges/order [put]
-func (h *Handler) reorderEventChallenges(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	exerciseID, err := uuid.FromString(ctx.Param("exerciseID"))
-	if err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	var req reorderEventChallengesRequest
-	if err = ctx.ShouldBindJSON(&req); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	if err = h.useCase.ReorderEventChallenges(ctx, eventID, exerciseID, req.toInput()); err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	response.AbortWithData(ctx, nil)
-}
-
-// reorderGroupChallenges godoc
-// @Summary Replace the board order of every challenge in one group (across sets)
-// @Tags events
-// @Accept json
-// @Produce json
-// @Param id path string true "event ID"
-// @Param body body reorderGroupChallengesRequest true "group (null = no group) and its complete ordered challenge IDs"
-// @Success 200 {object} response.Response
-// @Router /events/{id}/manage/challenge-order [put]
-func (h *Handler) reorderGroupChallenges(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	var req reorderGroupChallengesRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	if err := h.useCase.ReorderGroupChallenges(ctx, eventID, req.toInput()); err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	response.AbortWithData(ctx, nil)
-}
-
-// listChallengeGroups godoc
-// @Summary List event-local challenge groups
-// @Tags events
-// @Produce json
-// @Param id path string true "event ID"
-// @Success 200 {object} response.Response{data=[]challengeGroupResponse}
-// @Router /events/{id}/manage/challenge-groups [get]
-func (h *Handler) listChallengeGroups(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	groups, err := h.useCase.ListChallengeGroups(ctx, eventID)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	out := make([]challengeGroupResponse, 0, len(groups))
-	for _, group := range groups {
-		out = append(out, toChallengeGroupResponse(group))
-	}
-	response.AbortWithData(ctx, out)
-}
-
-// createChallengeGroup godoc
-// @Summary Create an event-local challenge group
-// @Tags events
-// @Accept json
-// @Produce json
-// @Param id path string true "event ID"
-// @Param body body createChallengeGroupRequest true "challenge group"
-// @Success 200 {object} response.Response{data=challengeGroupResponse}
-// @Router /events/{id}/manage/challenge-groups [post]
-func (h *Handler) createChallengeGroup(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	var req createChallengeGroupRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	group, err := h.useCase.CreateChallengeGroup(ctx, eventID, req.toInput())
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	response.AbortWithData(ctx, toChallengeGroupResponse(group))
-}
-
-// reorderChallengeGroups godoc
-// @Summary Replace the display order of all event-local challenge groups
-// @Tags events
-// @Accept json
-// @Produce json
-// @Param id path string true "event ID"
-// @Param body body reorderChallengeGroupsRequest true "complete ordered group IDs"
-// @Success 200 {object} response.Response
-// @Router /events/{id}/manage/challenge-groups/order [put]
-func (h *Handler) reorderChallengeGroups(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	var req reorderChallengeGroupsRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	if err := h.useCase.ReorderChallengeGroups(ctx, eventID, req.toInput()); err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	response.AbortWithData(ctx, nil)
-}
-
-// updateChallengeGroup godoc
-// @Summary Rename or move an event-local challenge group
-// @Tags events
-// @Accept json
-// @Produce json
-// @Param id path string true "event ID"
-// @Param groupID path string true "challenge group ID"
-// @Param body body updateChallengeGroupRequest true "challenge group"
-// @Success 200 {object} response.Response{data=challengeGroupResponse}
-// @Router /events/{id}/manage/challenge-groups/{groupID} [put]
-func (h *Handler) updateChallengeGroup(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	groupID, err := uuid.FromString(ctx.Param("groupID"))
-	if err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	var req updateChallengeGroupRequest
-	if err = ctx.ShouldBindJSON(&req); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	group, err := h.useCase.UpdateChallengeGroup(ctx, eventID, groupID, req.toInput())
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	response.AbortWithData(ctx, toChallengeGroupResponse(group))
-}
-
-// deleteChallengeGroup godoc
-// @Summary Delete an event-local challenge group
-// @Tags events
-// @Produce json
-// @Param id path string true "event ID"
-// @Param groupID path string true "challenge group ID"
-// @Success 200 {object} response.Response
-// @Router /events/{id}/manage/challenge-groups/{groupID} [delete]
-func (h *Handler) deleteChallengeGroup(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	groupID, err := uuid.FromString(ctx.Param("groupID"))
-	if err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	if err = h.useCase.DeleteChallengeGroup(ctx, eventID, groupID); err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}

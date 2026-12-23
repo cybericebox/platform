@@ -17,7 +17,6 @@ import (
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
-	"github.com/cybericebox/backend/internal/model/usertext"
 )
 
 type Queries interface {
@@ -160,10 +159,8 @@ type PublishedChallenge struct {
 	LabID           uuid.NullUUID
 	Challenge       teamChallengeModel.TeamChallenge
 	Points          int32
-	Order           int32 // the place inside the group (the manage page's group order)
-	GroupID         *uuid.UUID
-	GroupName       string
-	GroupOrder      int32
+	Order           int32 // the place inside the module (the order of its author)
+	ModuleName      string
 	// ContentUpdatedAt marks a content replacement (W4); nil when never replaced.
 	ContentUpdatedAt *time.Time
 	HintsEnabled     bool
@@ -254,17 +251,12 @@ func (r *Repository) ListBoard(ctx context.Context, teamID uuid.UUID, at time.Ti
 }
 
 func (r *Repository) listBoard(ctx context.Context, teamID uuid.UUID, publishedOnly bool, at time.Time) ([]PublishedChallenge, error) {
-	rows, err := r.q.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: teamID, PublishedOnly: publishedOnly, At: at, OtherGroupName: usertext.UngroupedChallenges})
+	rows, err := r.q.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: teamID, PublishedOnly: publishedOnly, At: at})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]PublishedChallenge, 0, len(rows))
 	for _, row := range rows {
-		var groupID *uuid.UUID
-		if row.GroupID.Valid {
-			id := row.GroupID.UUID
-			groupID = &id
-		}
 		var contentUpdatedAt *time.Time
 		if row.ContentUpdatedAt.Valid {
 			at := row.ContentUpdatedAt.Time
@@ -281,7 +273,7 @@ func (r *Repository) listBoard(ctx context.Context, teamID uuid.UUID, publishedO
 		out = append(out, PublishedChallenge{
 			EventExerciseID: row.EventExerciseID, LabID: row.LabID, StageID: stageID, StagePhase: eventModel.StagePhase(row.StagePhase),
 			Challenge: challenge, BoardHints: boardHints, HintCosts: costs,
-			Points: row.Points, Order: row.OrderIndex, GroupID: groupID, GroupName: row.GroupName, GroupOrder: row.GroupOrder,
+			Points: row.Points, Order: row.OrderIndex, ModuleName: row.ModuleName,
 			ContentUpdatedAt: contentUpdatedAt, HintsEnabled: row.HintsEnabled, Published: row.Published, Infrastructure: row.Infrastructure,
 		})
 	}

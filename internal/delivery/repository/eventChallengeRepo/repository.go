@@ -28,11 +28,6 @@ type Queries interface {
 	GetEventChallengeAccess(ctx context.Context, arg postgres.GetEventChallengeAccessParams) (postgres.GetEventChallengeAccessRow, error)
 	UpdateEventChallenge(ctx context.Context, arg postgres.UpdateEventChallengeParams) (postgres.EventChallenge, error)
 	UpdateEventChallengeScoring(ctx context.Context, arg postgres.UpdateEventChallengeScoringParams) (postgres.EventChallenge, error)
-	VacateEventChallengeOrders(ctx context.Context, eventExerciseID uuid.UUID) error
-	SetEventChallengeOrder(ctx context.Context, arg postgres.SetEventChallengeOrderParams) (int64, error)
-	SetEventChallengeGroup(ctx context.Context, arg postgres.SetEventChallengeGroupParams) (int64, error)
-	ListEventGroupChallengeIDs(ctx context.Context, arg postgres.ListEventGroupChallengeIDsParams) ([]uuid.UUID, error)
-	SetEventChallengeBoardOrder(ctx context.Context, arg postgres.SetEventChallengeBoardOrderParams) (int64, error)
 	ListEventChallengePrerequisites(ctx context.Context, challengeID uuid.UUID) ([]uuid.UUID, error)
 	DeleteEventChallengePrerequisites(ctx context.Context, challengeID uuid.UUID) error
 	CreateEventChallengePrerequisite(ctx context.Context, arg postgres.CreateEventChallengePrerequisiteParams) error
@@ -214,36 +209,6 @@ func (r *Repository) Update(ctx context.Context, value eventChallengeModel.Event
 	return ToDomain(row), nil
 }
 
-func (r *Repository) VacateOrders(ctx context.Context, eventExerciseID uuid.UUID) error {
-	return r.q.VacateEventChallengeOrders(ctx, eventExerciseID)
-}
-
-func (r *Repository) SetOrder(ctx context.Context, eventExerciseID, id uuid.UUID, order int32) (int64, error) {
-	return r.q.SetEventChallengeOrder(ctx, postgres.SetEventChallengeOrderParams{ID: id, EventExerciseID: eventExerciseID, OrderIndex: order})
-}
-
-func (r *Repository) SetGroup(ctx context.Context, eventExerciseID, id uuid.UUID, groupID *uuid.UUID) (int64, error) {
-	var group uuid.NullUUID
-	if groupID != nil {
-		group = uuid.NullUUID{UUID: *groupID, Valid: true}
-	}
-	return r.q.SetEventChallengeGroup(ctx, postgres.SetEventChallengeGroupParams{GroupID: group, ID: id, EventExerciseID: eventExerciseID})
-}
-
-// GroupChallengeIDs lists the challenges of the event's active sets in one
-// group (nil = no group).
-func (r *Repository) GroupChallengeIDs(ctx context.Context, eventID uuid.UUID, groupID *uuid.UUID) ([]uuid.UUID, error) {
-	var group uuid.NullUUID
-	if groupID != nil {
-		group = uuid.NullUUID{UUID: *groupID, Valid: true}
-	}
-	return r.q.ListEventGroupChallengeIDs(ctx, postgres.ListEventGroupChallengeIDsParams{EventID: eventID, GroupID: group})
-}
-
-func (r *Repository) SetBoardOrder(ctx context.Context, eventID, id uuid.UUID, order int32) (int64, error) {
-	return r.q.SetEventChallengeBoardOrder(ctx, postgres.SetEventChallengeBoardOrderParams{BoardOrder: pgtype.Int4{Int32: order, Valid: true}, ID: id, EventID: eventID})
-}
-
 func (r *Repository) Prerequisites(ctx context.Context, challengeID uuid.UUID) ([]uuid.UUID, error) {
 	return r.q.ListEventChallengePrerequisites(ctx, challengeID)
 }
@@ -261,22 +226,12 @@ func (r *Repository) ReplacePrerequisites(ctx context.Context, challengeID uuid.
 }
 
 func ToDomain(row postgres.EventChallenge) eventChallengeModel.EventChallenge {
-	var groupID *uuid.UUID
-	if row.GroupID.Valid {
-		id := row.GroupID.UUID
-		groupID = &id
-	}
 	var override *eventModel.ScoringProfile
 	if row.ScoringMode.Valid {
 		override = &eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.ScoringMode.Int16), MinPercent: row.DynamicMinPercent.Int32, FloorAtPercent: row.DynamicFloorAtPercent.Int32}
 	}
-	var boardOrder *int32
-	if row.BoardOrder.Valid {
-		value := row.BoardOrder.Int32
-		boardOrder = &value
-	}
 	hints, costs := UnmarshalHints(row.Hints, row.HintCosts)
-	return eventChallengeModel.EventChallenge{ID: row.ID, EventExerciseID: row.EventExerciseID, TaskID: row.TaskID, GroupID: groupID, Order: row.OrderIndex, BoardOrder: boardOrder, Points: row.Points, PointsManual: row.PointsManual, ScoringOverride: override, HintsEnabled: row.HintsEnabled, MaxFlagAttempts: limitFromDB(row.MaxFlagAttempts), Published: row.Published, Snapshot: row.Snapshot, TaskType: eventChallengeModel.TaskType(row.TaskType), Hints: hints, HintCosts: costs, CreatedAt: row.CreatedAt}
+	return eventChallengeModel.EventChallenge{ID: row.ID, EventExerciseID: row.EventExerciseID, TaskID: row.TaskID, Order: row.OrderIndex, Points: row.Points, PointsManual: row.PointsManual, ScoringOverride: override, HintsEnabled: row.HintsEnabled, MaxFlagAttempts: limitFromDB(row.MaxFlagAttempts), Published: row.Published, Snapshot: row.Snapshot, TaskType: eventChallengeModel.TaskType(row.TaskType), Hints: hints, HintCosts: costs, CreatedAt: row.CreatedAt}
 }
 
 func marshalHints(value eventChallengeModel.EventChallenge) ([]byte, []byte, error) {

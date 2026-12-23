@@ -16,8 +16,6 @@ GET    /api/events/:id/manage/broadcasts/:broadcastID | event(:id) | :broadcastI
 POST   /api/events/:id/manage/broadcasts/:broadcastID/cancel | event(:id) | :broadcastID
 GET    /api/events/:id/manage/broadcasts/:broadcastID/deliveries | event(:id) | :broadcastID
 GET    /api/events/:id/manage/broadcasts/:broadcastID/deliveries/export | event(:id) | :broadcastID
-DELETE /api/events/:id/manage/challenge-groups/:groupID | event(:id) | :groupID
-PUT    /api/events/:id/manage/challenge-groups/:groupID | event(:id) | :groupID
 DELETE /api/events/:id/manage/content/live/screens/:screenID | event(:id) | :screenID
 GET    /api/events/:id/manage/content/live/screens/:screenID | event(:id) | :screenID
 PATCH  /api/events/:id/manage/content/live/screens/:screenID | event(:id) | :screenID
@@ -35,7 +33,6 @@ GET    /api/events/:id/manage/exercises/:exerciseID/challenges | event(:id) | :e
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID | event(:id) | :exerciseID,:challengeID
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/hints | event(:id) | :exerciseID,:challengeID
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/relations | event(:id) | :exerciseID,:challengeID
-PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/order | event(:id) | :exerciseID
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/scoring | event(:id) | :exerciseID
 POST   /api/events/:id/manage/exercises/:exerciseID/fork | event(:id) | :exerciseID
 POST   /api/events/:id/manage/exercises/:exerciseID/open | event(:id) | :exerciseID

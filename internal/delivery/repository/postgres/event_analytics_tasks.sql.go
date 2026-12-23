@@ -19,15 +19,15 @@ SELECT ec.id                                            AS challenge_id,
        COALESCE(ec.snapshot ->> 'name', '')::text       AS name,
        COALESCE(ec.snapshot ->> 'difficulty', '')::text AS difficulty,
        ec.points::integer                               AS points,
-       COALESCE(g.id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS group_id,
-       COALESCE(g.name, '')::text                       AS group_name
+       ee.id                                            AS module_id,
+       pinned.name::text                                AS module_name
 FROM event_challenges ec
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.event_id = $1 AND ee.status <> 2
-LEFT JOIN event_challenge_groups g ON g.id = ec.group_id
+JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
 WHERE ec.published AND ee.open_mode <> 4
   AND ec.task_type <> 6
   AND ($2::uuid IS NULL OR ec.id = $2::uuid)
-ORDER BY (g.id IS NULL), g.order_index, COALESCE(ec.board_order, ec.order_index), ec.order_index, ec.id
+ORDER BY ee.sort_order, ee.created_at, ee.id, ec.order_index, ec.id
 `
 
 type ListEventAnalyticsChallengesParams struct {
@@ -40,14 +40,14 @@ type ListEventAnalyticsChallengesRow struct {
 	Name        string    `json:"name"`
 	Difficulty  string    `json:"difficulty"`
 	Points      int32     `json:"points"`
-	GroupID     uuid.UUID `json:"group_id"`
-	GroupName   string    `json:"group_name"`
+	ModuleID    uuid.UUID `json:"module_id"`
+	ModuleName  string    `json:"module_name"`
 }
 
 // Event analytics "Tasks" and "Progress" (docs/EVENT-ANALYTICS.md §6.3, §6.4).
 // Only the competing teams count (event_team_visible: not hidden, not the moderators
 // team, admitted; see the head of event_analytics.sql). Period bounds are [from_at, to_at).
-// The published challenges of the event in board order, with the declared
+// The published challenges of the event in board order (module by module), with the declared
 // difficulty from the snapshot. A NULL challenge_id lists them all.
 func (q *Queries) ListEventAnalyticsChallenges(ctx context.Context, arg ListEventAnalyticsChallengesParams) ([]ListEventAnalyticsChallengesRow, error) {
 	rows, err := q.db.Query(ctx, listEventAnalyticsChallenges, arg.EventID, arg.ChallengeID)
@@ -63,8 +63,8 @@ func (q *Queries) ListEventAnalyticsChallenges(ctx context.Context, arg ListEven
 			&i.Name,
 			&i.Difficulty,
 			&i.Points,
-			&i.GroupID,
-			&i.GroupName,
+			&i.ModuleID,
+			&i.ModuleName,
 		); err != nil {
 			return nil, err
 		}

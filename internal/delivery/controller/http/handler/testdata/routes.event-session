@@ -180,12 +180,6 @@ POST /api/events/:id/manage/broadcasts/:broadcastID/cancel | refused
 GET /api/events/:id/manage/broadcasts/:broadcastID/deliveries | refused
 GET /api/events/:id/manage/broadcasts/:broadcastID/deliveries/export | refused
 POST /api/events/:id/manage/broadcasts/audience-count | refused
-GET /api/events/:id/manage/challenge-groups | refused
-POST /api/events/:id/manage/challenge-groups | refused
-DELETE /api/events/:id/manage/challenge-groups/:groupID | refused
-PUT /api/events/:id/manage/challenge-groups/:groupID | refused
-PUT /api/events/:id/manage/challenge-groups/order | refused
-PUT /api/events/:id/manage/challenge-order | refused
 GET /api/events/:id/manage/config | refused
 PUT /api/events/:id/manage/config | refused
 GET /api/events/:id/manage/content | refused
@@ -227,7 +221,6 @@ GET /api/events/:id/manage/exercises/:exerciseID/challenges | refused
 PUT /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID | refused
 PUT /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/hints | refused
 PUT /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/relations | refused
-PUT /api/events/:id/manage/exercises/:exerciseID/challenges/order | refused
 PUT /api/events/:id/manage/exercises/:exerciseID/challenges/scoring | refused
 POST /api/events/:id/manage/exercises/:exerciseID/fork | refused
 POST /api/events/:id/manage/exercises/:exerciseID/open | refused

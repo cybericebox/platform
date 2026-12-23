@@ -34,9 +34,7 @@ type moderatorsBoardItemResponse struct {
 	SolvedAt       *time.Time                    `json:"SolvedAt"`
 	Points         int32                         `json:"Points"`
 	Order          int32                         `json:"Order"`
-	GroupID        *uuid.UUID                    `json:"GroupID"`
-	GroupName      string                        `json:"GroupName"`
-	GroupOrder     int32                         `json:"GroupOrder"`
+	ModuleName     string                        `json:"ModuleName"`
 	Infrastructure bool                          `json:"Infrastructure"`
 	HintsEnabled   bool                          `json:"HintsEnabled"`
 	Locked         bool                          `json:"Locked"`
@@ -130,7 +128,7 @@ type moderatorsSolvesPageResponse struct {
 
 func toModeratorsBoardItemResponse(v eventUseCase.OwnChallengeView) moderatorsBoardItemResponse {
 	out := moderatorsBoardItemResponse{ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, AnswerMaxBytes: eventChallengeModel.AnswerMaxBytes(v.Snapshot), Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt,
-		Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
+		Points: v.Points, Order: v.Order, ModuleName: v.ModuleName,
 		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, Locked: v.Locked, SolveCount: v.SolveCount, BoardPublished: v.BoardPublished,
 		Prerequisites: make([]boardPrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]boardFileResponse, 0, len(v.Files)),
 		Hints: make([]boardHintResponse, 0, len(v.Hints)), AwardedPoints: v.AwardedPoints, PartialPoints: v.PartialPoints, HintPenalty: v.HintPenalty}
