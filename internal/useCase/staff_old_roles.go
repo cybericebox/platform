@@ -42,12 +42,12 @@ func (o oldStaffRoles) SetModerator(ctx context.Context, repo eventStaffUseCase.
 	return after, err
 }
 
-func (o oldStaffRoles) SetHead(ctx context.Context, repo eventStaffUseCase.Repository, eventID, userID uuid.UUID) (func(context.Context) error, error) {
+func (o oldStaffRoles) SetHead(ctx context.Context, repo eventStaffUseCase.Repository, eventID, userID uuid.UUID, keepPrevious bool) ([]uuid.UUID, func(context.Context) error, error) {
 	tx, ok := repo.(eventUseCase.IRepository)
 	if !ok {
-		return nil, errNoTransaction
+		return nil, nil, errNoTransaction
 	}
-	return o.events.SetEventHeadIn(ctx, tx, eventID, userID)
+	return o.events.SetEventHeadIn(ctx, tx, eventID, userID, keepPrevious)
 }
 
 func (o oldStaffRoles) RemoveManager(ctx context.Context, repo eventStaffUseCase.Repository, eventID, userID uuid.UUID) (func(context.Context) error, error) {

@@ -23,7 +23,7 @@ type IUseCase interface {
 	GrantStaff(ctx context.Context, eventID uuid.UUID, in eventStaffUseCase.GrantInput) (eventStaffUseCase.GrantResult, error)
 	ChangeUntil(ctx context.Context, eventID, id uuid.UUID, until *time.Time) error
 	RemoveStaff(ctx context.Context, eventID, id uuid.UUID) error
-	SetHead(ctx context.Context, eventID uuid.UUID, email string) (eventStaffUseCase.HeadResult, error)
+	SetHead(ctx context.Context, eventID uuid.UUID, in eventStaffUseCase.HeadInput) (eventStaffUseCase.HeadResult, error)
 	// RequireStaff answers whether the caller holds the keys of the level at the event.
 	RequireStaff(ctx context.Context, eventID uuid.UUID, level eventStaffUseCase.Level) error
 }
@@ -51,7 +51,7 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	remove := h.prot.Route(authz.AnyOf(scope, authz.EventStaffDelete, authz.EventsStaffDelete), nil)
 	stepUp := h.prot.RequireStepUp(secondFactorModel.StepUpWindow, false)
 
-	transfer := h.prot.Route(authz.AnyOf(scope, authz.EventsOwnerTransfer), nil)
+	transfer := h.prot.Route(authz.AnyOf(scope, authz.EventOwnerTransfer, authz.EventsOwnerTransfer), nil)
 	head := r.Group("events/:id/manage/head", h.prot.RequirePermission(rbac.PermSelf))
 	head.PUT("", transfer, h.requireHeadTransfer, h.writable, stepUp, h.setHead)
 
@@ -131,9 +131,11 @@ type listResponse struct {
 	// JuryDecides: the event has a live jury, so only its holders decide the cases of fair play.
 	JuryDecides bool `json:"JuryDecides"`
 	// CanChange: the caller may give roles at this event.
-	CanChange bool           `json:"CanChange"`
-	Roles     []roleResponse `json:"Roles"`
-	Items     []itemResponse `json:"Items"`
+	CanChange bool `json:"CanChange"`
+	// CanTransferHead: the caller may pass the role of the head on.
+	CanTransferHead bool           `json:"CanTransferHead"`
+	Roles           []roleResponse `json:"Roles"`
+	Items           []itemResponse `json:"Items"`
 }
 
 type grantRequest struct {
@@ -163,22 +165,26 @@ func param(c *gin.Context, name string) (uuid.UUID, bool) {
 
 type headRequest struct {
 	Email string `json:"Email" binding:"required"`
+	// KeepPrevious leaves the former head a moderator.
+	KeepPrevious bool `json:"KeepPrevious"`
+	// Reason is required when somebody else than the head changes it.
+	Reason string `json:"Reason"`
 }
 
 type headResponse struct {
 	Email string `json:"Email"`
-	// Pending: an invitation waits for the address to sign in.
+	// Pending: an invitation waits, the current head stays until the address signs in.
 	Pending bool `json:"Pending"`
 }
 
 // setHead godoc
-// @Summary  Name the owner of an event that has none: correct the address of an invitation nobody took up
-// @Description The owner of an event is never changed: an event that has one is refused. An account that can hold access becomes the owner at once; any other address gets an invitation (valid 14 days) that replaces the one that waited.
+// @Summary  Make the person with an e-mail address the one head of the event
+// @Description An account that can hold access becomes the head at once; any other address gets an invitation (valid 14 days) and the current head stays until it signs in.
 // @Tags     events
 // @Accept   json
 // @Produce  json
 // @Param    id    path  string       true  "event"
-// @Param    body  body  headRequest  true  "the owner"
+// @Param    body  body  headRequest  true  "the new head"
 // @Success  200  {object}  response.Response{data=headResponse}
 // @Failure  403  {object}  response.Response
 // @Failure  409  {object}  response.Response
@@ -193,7 +199,7 @@ func (h *Handler) setHead(c *gin.Context) {
 		response.AbortWithBadRequest(c, err)
 		return
 	}
-	res, err := h.useCase.SetHead(c.Request.Context(), eventID, req.Email)
+	res, err := h.useCase.SetHead(c.Request.Context(), eventID, eventStaffUseCase.HeadInput{Email: req.Email, KeepPrevious: req.KeepPrevious, Reason: req.Reason})
 	if err != nil {
 		response.AbortWithError(c, err)
 		return
@@ -220,7 +226,7 @@ func (h *Handler) list(c *gin.Context) {
 		response.AbortWithError(c, err)
 		return
 	}
-	out := listResponse{Mode: l.Mode, JuryDecides: l.JuryDecides, CanChange: l.CanChange,
+	out := listResponse{Mode: l.Mode, JuryDecides: l.JuryDecides, CanChange: l.CanChange, CanTransferHead: l.CanTransferHead,
 		Roles: make([]roleResponse, 0, len(l.Roles)), Items: make([]itemResponse, 0, len(l.Items))}
 	for _, r := range l.Roles {
 		out.Roles = append(out.Roles, roleResponse{Role: string(r.Role), Grantable: r.Grantable, Effect: r.Effect})

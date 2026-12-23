@@ -41,6 +41,42 @@ func (q *Queries) CloseHeadInvitations(ctx context.Context, eventID uuid.UUID) (
 	return items, nil
 }
 
+const deleteEventHeadRow = `-- name: DeleteEventHeadRow :exec
+DELETE
+FROM event_managers
+WHERE event_id = $1
+  AND user_id = $2
+  AND role = 0
+`
+
+type DeleteEventHeadRowParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) DeleteEventHeadRow(ctx context.Context, arg DeleteEventHeadRowParams) error {
+	_, err := q.db.Exec(ctx, deleteEventHeadRow, arg.EventID, arg.UserID)
+	return err
+}
+
+const demoteEventHeadRow = `-- name: DemoteEventHeadRow :exec
+UPDATE event_managers
+SET role = 1
+WHERE event_id = $1
+  AND user_id = $2
+  AND role = 0
+`
+
+type DemoteEventHeadRowParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) DemoteEventHeadRow(ctx context.Context, arg DemoteEventHeadRowParams) error {
+	_, err := q.db.Exec(ctx, demoteEventHeadRow, arg.EventID, arg.UserID)
+	return err
+}
+
 const getEventHeadID = `-- name: GetEventHeadID :one
 SELECT subject_id
 FROM event_access_grants
@@ -53,6 +89,24 @@ func (q *Queries) GetEventHeadID(ctx context.Context, eventID uuid.UUID) (uuid.U
 	var subject_id uuid.UUID
 	err := row.Scan(&subject_id)
 	return subject_id, err
+}
+
+const getStaffInvitationHead = `-- name: GetStaffInvitationHead :one
+SELECT keep_previous, reason
+FROM event_staff_invitations
+WHERE id = $1
+`
+
+type GetStaffInvitationHeadRow struct {
+	KeepPrevious bool   `json:"keep_previous"`
+	Reason       string `json:"reason"`
+}
+
+func (q *Queries) GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (GetStaffInvitationHeadRow, error) {
+	row := q.db.QueryRow(ctx, getStaffInvitationHead, id)
+	var i GetStaffInvitationHeadRow
+	err := row.Scan(&i.KeepPrevious, &i.Reason)
+	return i, err
 }
 
 const listActiveEventsHeadedBy = `-- name: ListActiveEventsHeadedBy :many
@@ -85,6 +139,39 @@ func (q *Queries) ListActiveEventsHeadedBy(ctx context.Context, userID uuid.UUID
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventHeadRows = `-- name: ListEventHeadRows :many
+SELECT m.user_id
+FROM event_managers m
+WHERE m.event_id = $1
+  AND m.role = 0
+ORDER BY EXISTS (SELECT 1
+                 FROM event_access_grants g
+                 WHERE g.event_id = m.event_id
+                   AND g.subject_id = m.user_id
+                   AND g.role_key = 'event_owner'), m.created_at, m.user_id
+`
+
+// Every role 0 row of the event, the holder of the grant last: demoting in this order promotes nobody in passing.
+func (q *Queries) ListEventHeadRows(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listEventHeadRows, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -159,8 +246,26 @@ type SetEventHeadRowParams struct {
 	UserID  uuid.UUID `json:"user_id"`
 }
 
-// The one owner of an event (the head): event_managers role 0, mirrored into the grant event_owner.
+// The head of an event: event_managers role 0, mirrored into the grant event_owner.
 func (q *Queries) SetEventHeadRow(ctx context.Context, arg SetEventHeadRowParams) error {
 	_, err := q.db.Exec(ctx, setEventHeadRow, arg.EventID, arg.UserID)
+	return err
+}
+
+const setStaffInvitationHead = `-- name: SetStaffInvitationHead :exec
+UPDATE event_staff_invitations
+SET keep_previous = $1,
+    reason        = $2
+WHERE id = $3
+`
+
+type SetStaffInvitationHeadParams struct {
+	KeepPrevious bool      `json:"keep_previous"`
+	Reason       string    `json:"reason"`
+	ID           uuid.UUID `json:"id"`
+}
+
+func (q *Queries) SetStaffInvitationHead(ctx context.Context, arg SetStaffInvitationHeadParams) error {
+	_, err := q.db.Exec(ctx, setStaffInvitationHead, arg.KeepPrevious, arg.Reason, arg.ID)
 	return err
 }

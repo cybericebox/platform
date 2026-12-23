@@ -453,6 +453,7 @@ type Querier interface {
 	DeleteEventExerciseAfterLinks(ctx context.Context, arg DeleteEventExerciseAfterLinksParams) error
 	// The rule is gone: nothing new comes from it and nothing it delivered holds anybody.
 	DeleteEventFormAssignment(ctx context.Context, arg DeleteEventFormAssignmentParams) (int64, error)
+	DeleteEventHeadRow(ctx context.Context, arg DeleteEventHeadRowParams) error
 	// Resets an Event override: every Event row (any status) of the type goes, so
 	// the Event falls back to the platform template.
 	DeleteEventInAppTemplatesOfType(ctx context.Context, arg DeleteEventInAppTemplatesOfTypeParams) (int64, error)
@@ -551,6 +552,7 @@ type Querier interface {
 	DeleteUserTOTP(ctx context.Context, arg DeleteUserTOTPParams) (int64, error)
 	DeleteUserTablePrefs(ctx context.Context, arg DeleteUserTablePrefsParams) (int64, error)
 	DeleteUserVPNConfig(ctx context.Context, arg DeleteUserVPNConfigParams) (int64, error)
+	DemoteEventHeadRow(ctx context.Context, arg DemoteEventHeadRowParams) error
 	DetachEventExercise(ctx context.Context, arg DetachEventExerciseParams) (int64, error)
 	DiscardEventLandingDraft(ctx context.Context, eventID uuid.UUID) (int64, error)
 	DiscardEventPageDraft(ctx context.Context, arg DiscardEventPageDraftParams) (int64, error)
@@ -1035,6 +1037,7 @@ type Querier interface {
 	GetSiteBanner(ctx context.Context, id uuid.UUID) (SiteBanner, error)
 	GetStaffEvent(ctx context.Context, id uuid.UUID) (GetStaffEventRow, error)
 	GetStaffInvitation(ctx context.Context, arg GetStaffInvitationParams) (GetStaffInvitationRow, error)
+	GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (GetStaffInvitationHeadRow, error)
 	// Any team of the event, including the moderators team.
 	GetStandTeam(ctx context.Context, arg GetStandTeamParams) (EventTeam, error)
 	GetStandingWithdrawal(ctx context.Context, eventChallengeID uuid.UUID) (GetStandingWithdrawalRow, error)
@@ -1412,6 +1415,8 @@ type Querier interface {
 	ListEventGroupAllocations(ctx context.Context, eventID uuid.UUID) ([]EventTeamGroupAllocation, error)
 	// Every challenge of the event's active sets in one group (NULL = no group).
 	ListEventGroupChallengeIDs(ctx context.Context, arg ListEventGroupChallengeIDsParams) ([]uuid.UUID, error)
+	// Every role 0 row of the event, the holder of the grant last: demoting in this order promotes nobody in passing.
+	ListEventHeadRows(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	// The head of each of the events that has one, and the invitation of a head that waits.
 	ListEventHeads(ctx context.Context, eventIds []uuid.UUID) ([]ListEventHeadsRow, error)
 	// Who unlocked which hint (moderators): team public name, member, cost.
@@ -2880,7 +2885,7 @@ type Querier interface {
 	SetEventExerciseStage(ctx context.Context, arg SetEventExerciseStageParams) (EventExercise, error)
 	SetEventFormAssignmentBlocks(ctx context.Context, arg SetEventFormAssignmentBlocksParams) (int64, error)
 	SetEventFormAssignmentRemind(ctx context.Context, arg SetEventFormAssignmentRemindParams) (int64, error)
-	// The one owner of an event (the head): event_managers role 0, mirrored into the grant event_owner.
+	// The head of an event: event_managers role 0, mirrored into the grant event_owner.
 	SetEventHeadRow(ctx context.Context, arg SetEventHeadRowParams) error
 	// The one switch: every task of the active sets that has hints follows it. Costs and opened hints stay.
 	SetEventHintsEnabled(ctx context.Context, arg SetEventHintsEnabledParams) (int64, error)
@@ -2942,6 +2947,7 @@ type Querier interface {
 	SetPlatformSMTPProviderEnabled(ctx context.Context, arg SetPlatformSMTPProviderEnabledParams) (MailSmtpConfig, error)
 	SetResourceCalendarSettings(ctx context.Context, arg SetResourceCalendarSettingsParams) error
 	SetSessionStepUp(ctx context.Context, arg SetSessionStepUpParams) (int64, error)
+	SetStaffInvitationHead(ctx context.Context, arg SetStaffInvitationHeadParams) error
 	// A person who has finished a newer version of a form is finished with the older ones: they could not answer them any more
 	// (an answer goes to the newest delivery) and nothing else would ever let them go.
 	SettleSupersededEventFormDeliveries(ctx context.Context, arg SettleSupersededEventFormDeliveriesParams) (int64, error)
