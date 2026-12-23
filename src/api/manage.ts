@@ -1,4 +1,5 @@
 import {attemptLimit} from "@/api/attemptLimit";
+import {confirmable} from "@/api/stepUp";
 import {z} from "zod";
 import {readApiError, readRetryAfter} from "@/api/apiErrors";
 import {EventThemeSchema} from "@/types/eventTheme";
@@ -175,7 +176,7 @@ async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, m
         body: payload === undefined ? undefined : JSON.stringify(payload),
     });
     const scope = versionScope(path, method);
-    const response = !scope ? await send() : method === "GET" ? await versionedRead(eventID, scope, send) : await versionedWrite(eventID, scope, send);
+    const response = await confirmable(() => !scope ? send() : method === "GET" ? versionedRead(eventID, scope, send) : versionedWrite(eventID, scope, send));
     if (!response.ok) throw await manageApiError(response);
     if (response.status === 204) return schema.parse(undefined);
     const envelope = z.object({Data: schema}).parse(await response.json());

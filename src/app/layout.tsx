@@ -96,6 +96,7 @@ import {EventReadSession} from "@/components/event/common/EventReadSession";
 import {apiOrigin} from "@/utils/origins";
 import {t} from "@/i18n/t";
 import {PageScrollbar} from "@/components/ui/PageScrollbar";
+import {IdentityConfirmDialog} from "@/components/event/IdentityConfirmDialog";
 import {nonceScript} from "@/utils/csp";
 
 const FALLBACK_TITLE = t("meta.brand");
@@ -214,6 +215,7 @@ export default async function RootLayout({
             </EventBrandProvider>
             <EventReadSession hasGrant={hasGrant} expiresAt={expiresAt} serverPath={serverPath} revision={revision} publicEvent={!!event} />
             <EventActionToaster />
+            <IdentityConfirmDialog />
             <OverflowTipLayer />
             <PageScrollbar />
         </Providers>

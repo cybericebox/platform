@@ -6774,5 +6774,18 @@
   "inbox.new": "New notification",
   "inbox.dismiss": "Dismiss notification",
   "inbox.unreadItemSr": "Unread: ",
-  "accountMenu.label": "Account menu"
+  "accountMenu.label": "Account menu",
+  "stepUp.title": "Confirm it is you",
+  "stepUp.methods": "How to confirm",
+  "stepUp.method.totp": "Code from the authenticator app",
+  "stepUp.method.passkey": "Passkey",
+  "stepUp.code": "Code from the app",
+  "stepUp.password": "Current password",
+  "stepUp.passkeyHint": "The confirmation opens in a new tab.",
+  "stepUp.recentSignInHint": "No password: a recent sign-in confirms it is you.",
+  "stepUp.submit": "Confirm",
+  "stepUp.submitPasskey": "Confirm with a passkey",
+  "stepUp.confirming": "Confirming…",
+  "stepUp.loadError": "Could not load the ways to confirm",
+  "stepUp.useRecoveryCode": "Sign in with a recovery code"
 }
