@@ -1,13 +1,14 @@
 "use client"
 
-import { useRef, useState, type ChangeEvent } from "react"
-import { ArrowDown, ArrowUp, Upload } from "lucide-react"
+import { useId, useRef, useState } from "react"
+import { ArrowDown, ArrowUp } from "lucide-react"
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
 import RichTextEditor from "@/components/editor/RichTextEditor"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { FieldLabel } from "@/components/ui/field-label"
+import { FileInput } from "@/components/ui/file-input"
 import { Spinner } from "@/components/ui/spinner"
 import { RemoveAction } from "@/components/exercises/RemoveAction"
 import { exerciseInlineURL, uploadExerciseAttachment } from "@/api/exercises/files"
@@ -130,12 +131,10 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
 
 function FileBlock({ name, picked: has = Boolean(name), media, disabled, onFile }: { name: string; picked?: boolean; media?: (typeof MEDIA)[keyof typeof MEDIA]; disabled: boolean; onFile: (file: { FileID: string; Name: string }) => void }) {
   const exerciseId = useExerciseId()
-  const input = useRef<HTMLInputElement>(null)
+  const id = useId()
   const [busy, setBusy] = useState<number | null>(null)
   const [error, setError] = useState("")
-  async function picked(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ""
+  async function picked(file: File | null) {
     if (!file) return
     setError("")
     // Refused before the bytes go up; the server checks the content again on save.
@@ -154,10 +153,11 @@ function FileBlock({ name, picked: has = Boolean(name), media, disabled, onFile 
     <div className="flex flex-wrap items-center gap-2">
       {name && <span className="min-w-0 break-all text-sm">{name}</span>}
       {!disabled && <>
-        <input ref={input} type="file" className="hidden" data-testid="block-file-input" accept={media?.accept.join(",")} onChange={picked} />
-        <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => input.current?.click()}>
-          {busy !== null ? <><Spinner size="sm" />{t("admin.exFiles.uploadingProgress", { percent: busy })}</> : <><Upload aria-hidden="true" className="mr-1 h-4 w-4" />{t(has ? "ed.b.block.replaceFile" : "ed.b.block.pickFile")}</>}
-        </Button>
+        {busy !== null && <Button type="button" variant="outline" size="sm" disabled><Spinner size="sm" />{t("admin.exFiles.uploadingProgress", { percent: busy })}</Button>}
+        {/* The file is dropped here or chosen; the input is emptied, so the same file can be chosen again. */}
+        <FileInput id={id} disabled={busy !== null} className={busy !== null ? "hidden" : "min-w-0 flex-1"} data-testid="block-file-input" accept={media?.accept.join(",")} file={null} onFile={(file) => void picked(file)}
+          onClick={(event) => { event.currentTarget.value = "" }} chooseLabel={t(has ? "ed.b.block.replaceFile" : "ed.b.block.pickFile")}
+          hint={media === MEDIA.image ? t("ed.b.block.imageLimits", { max: MEDIA.image.max / 1024 / 1024 }) : media === MEDIA.video ? t("ed.b.block.videoLimits", { max: MEDIA.video.max / 1024 / 1024 }) : t("ed.b.block.dropFile")} />
       </>}
     </div>
     {error && <p role="alert" className="text-xs text-destructive">{error}</p>}

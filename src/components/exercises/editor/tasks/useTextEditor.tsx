@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react"
 import type { TextFormatType } from "lexical"
-import { useFormContext, useWatch } from "react-hook-form"
+import { get, useFormContext, useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
 import { exampleLabLink } from "@/lib/labId"
 import { ipExample } from "@/lib/placeholderLink"
@@ -12,17 +12,32 @@ import type { DescriptionEditorConfig } from "../../HintsEditor"
 import { gatewayKindOf, isGatewayType, type GatewayDeviceType } from "@/lib/gatewayTypes"
 import { PlaceholderDialog, type ExternalDevice, type GatewayOption } from "../../PlaceholderDialog"
 
+/** The distinct messages of the errors below a path (an array of objects of fields), in order. */
+export function placeholderMessages(errors: object, path: string): string[] {
+  const found: string[] = []
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return
+    const message = (node as { message?: unknown }).message
+    if (typeof message === "string" && message && !found.includes(message)) found.push(message)
+    for (const value of Object.values(node)) if (value && typeof value === "object") walk(value)
+  }
+  walk(get(errors, path))
+  return found
+}
+
+/** Where the placeholders of a text live: those of a task, or those of the story of the module. */
+export type PlaceholdersPath = `Variants.${number}.Tasks.${number}.Placeholders` | "Narrative.Placeholders"
+
 /**
  * The one configuration of the description editor and every hint editor of a task: the same toolbar, the placeholders the
  * lab can fill (subnets, an address, a link to a device) with their example values, and the constructor dialog that creates
  * or edits a placeholder. “Insert placeholder” offers ONLY placeholders: the answer of a task and a variable of the schema
  * never belong in a text the participant reads (the daemon refuses them, error 23519).
  */
-export function useTextEditor(variantIndex: number, taskIndex: number): { config: DescriptionEditorConfig; dialog: ReactNode } {
+export function useTextEditor(variantIndex: number, path: PlaceholdersPath): { config: DescriptionEditorConfig; dialog: ReactNode } {
   const { control, setValue } = useFormContext<DraftFormValues>()
-  const base = `Variants.${variantIndex}.Tasks.${taskIndex}` as const
   const devices = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices` }) ?? []
-  const placeholders = useWatch({ control, name: `${base}.Placeholders` }) ?? []
+  const placeholders = useWatch({ control, name: path }) ?? []
   const pendingInsert = useRef<((key: string, formats?: TextFormatType[]) => void) | null>(null)
   const pendingFormats = useRef<TextFormatType[]>([])
   const [open, setOpen] = useState(false)
@@ -70,7 +85,7 @@ export function useTextEditor(variantIndex: number, taskIndex: number): { config
       const updated = [...placeholders]
       if (index >= 0) updated[index] = { ...next, Key: key }
       else updated.push({ ...next, Key: key })
-      setValue(`${base}.Placeholders`, updated, { shouldDirty: true, shouldValidate: true })
+      setValue(path, updated, { shouldDirty: true, shouldValidate: true })
       pendingInsert.current?.(key, pendingFormats.current)
       pendingInsert.current = null
       setOpen(false)

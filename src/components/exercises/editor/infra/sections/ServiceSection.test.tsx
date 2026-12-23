@@ -183,8 +183,11 @@ describe("environment variables: the draft key", () => {
     resetDraftKeyForTests()
     vi.mocked(fetchDraftKey).mockRejectedValueOnce(new ApiError(404, null))
     await getDraftKey()
+    // Said only without a connection: saving is what keeps them then.
+    const offline = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
     renderService(withEnv(env("API_TOKEN", "one-time", { Secret: true })))
     expect(screen.getByText("ed.c.env.notKept")).toBeInTheDocument()
+    offline.mockRestore()
     expect(screen.queryByText("ed.c.env.keptLater")).toBeNull()
     resetDraftKeyForTests()
   })

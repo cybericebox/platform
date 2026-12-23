@@ -15,7 +15,7 @@ export const STATIC_STATUS: DeployStatus = { Phase: "Ready", Ready: true, Gatewa
  * The values a participant sees in a task of this lab. On top of the shared resolver: a placeholder link to the console
  * (`external.link` with `Access: terminal`) becomes a clickable text that opens the console of its device.
  */
-export function participantValues(task: NormalizedTask, status: DeployStatus, labReady: boolean): TaskValues {
+export function participantValues(task: Pick<NormalizedTask, "Placeholders">, status: DeployStatus, labReady: boolean): TaskValues {
   const values = taskValues(task.Placeholders, status)
   for (const placeholder of task.Placeholders ?? []) {
     if (placeholder.Kind !== "external.link" || placeholder.Access !== "terminal" || !placeholder.Key || !placeholder.DeviceName) continue

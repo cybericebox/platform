@@ -2,9 +2,10 @@
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react"
 import Link from "next/link"
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown, Copy } from "lucide-react"
 import type { ExerciseListItem } from "@/api/exercises/catalog"
 import { t } from "@/i18n/t"
+import { RowActions } from "@/components/exercises/RowActions"
 import { InfrastructureIcon } from "@/components/exercises/OwnershipBadges"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Table, TableState } from "@/components/ui/table"
@@ -121,7 +122,7 @@ function cell(key: CatalogColumn, item: ExerciseListItem, eventName: (id: string
  * and order) scroll sideways. One line per row; long values are cut with an ellipsis and read in full in a tooltip.
  * Loading, empty and error fill the same block, centred.
  */
-export function CatalogTable({ rows, columns, nameWidth, onWidth, selected, selecting, selectable, atLimit, allOnPage, pageSelectable, onToggle, onToggleAll, sortProps, eventName, regionRef, busy, state, footer }: {
+export function CatalogTable({ rows, columns, nameWidth, onWidth, selected, selecting, selectable, atLimit, allOnPage, pageSelectable, onToggle, onToggleAll, duplicable, onDuplicate, sortProps, eventName, regionRef, busy, state, footer }: {
   rows: ExerciseListItem[]
   columns: ColumnSetting[]
   /** The user's width of “Name”; absent = default. */
@@ -136,6 +137,8 @@ export function CatalogTable({ rows, columns, nameWidth, onWidth, selected, sele
   pageSelectable: number
   onToggle: (item: ExerciseListItem) => void
   onToggleAll: () => void
+  duplicable?: (item: ExerciseListItem) => boolean
+  onDuplicate?: (item: ExerciseListItem) => void
   sortProps: SortProps
   eventName: (id: string) => string | undefined
   regionRef: RefObject<HTMLDivElement | null>
@@ -178,12 +181,13 @@ export function CatalogTable({ rows, columns, nameWidth, onWidth, selected, sele
       </tr></thead>
       {state ? <TableState colSpan={span}>{state}</TableState> : <tbody>{rows.map((item) => {
         const picked = selected.has(item.ID)
-        return <tr key={item.ID} className={cn("catalog-row", picked && "catalog-selected", item.ArchivedAt && "catalog-archived")}>
+        return <tr key={item.ID} className={cn("group catalog-row", picked && "catalog-selected", item.ArchivedAt && "catalog-archived")}>
           {selecting && <td className="catalog-select">{selectable(item) && <label className="catalog-check"><input type="checkbox" aria-label={t("admin.ex.select.rowNamed", { name: item.Name })} checked={picked} disabled={!picked && atLimit} onChange={() => onToggle(item)} /></label>}</td>}
           <td className="catalog-name"><div className="catalog-name-content">
             <HoverTooltip text={item.Name} truncated><Link className="catalog-task-link" href={`/detail?id=${item.ID}`}>{item.Name}</Link></HoverTooltip>
             <InfrastructureIcon show={item.Infrastructure} />
             <SuitabilityBadge suitability={item.Suitability} />
+            {duplicable?.(item) && <RowActions className="ml-auto" actions={[{ key: "duplicate", label: t("exercises.duplicate.actionNamed", { name: item.Name }), icon: <Copy aria-hidden="true" className="h-4 w-4" />, onSelect: () => onDuplicate?.(item) }]} />}
           </div></td>
           {shown.map((key) => <td key={key}>{cell(key, item, eventName)}</td>)}
           <td aria-hidden="true" className="catalog-filler" />

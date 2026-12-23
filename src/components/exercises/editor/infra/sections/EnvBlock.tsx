@@ -18,6 +18,7 @@ import { RefField } from "../../kit"
 import { FieldError, fieldProps, useFieldError } from "../../fieldErrors"
 import { Block } from "../fields"
 import { SecretInput } from "../../../SecretInput"
+import { useOnline } from "@/lib/useOnline"
 import { useDraftKeyState } from "@/lib/draftKey"
 import type { SectionProps } from "./MainSection"
 
@@ -143,7 +144,8 @@ function EnvRow({ base, variantIndex, index, disabled, onRemove, requestVariable
   const valueProps = fieldProps(`${base}.${index}.Value`, valueError)
   // Without the draft key the value is not kept in the browser: until it arrives, or at all on a backend without draft keys.
   const keyState = useDraftKeyState()
-  const keyNote = keyState === "waiting" ? t("ed.c.env.keptLater") : keyState === "unsupported" ? t("ed.c.env.notKept") : null
+  const online = useOnline()
+  const keyNote = keyState === "waiting" ? t("ed.c.env.keptLater") : keyState === "unsupported" && !online ? t("ed.c.env.notKept") : null
 
   return <div data-env-row role="group" aria-label={t("ed.c.env.rowN", { n })} className="group min-w-0">
     <div className="grid grid-cols-[minmax(0,1fr)_36px_36px] items-start gap-2 sm:grid-cols-[minmax(140px,240px)_minmax(0,1fr)_36px_36px]">

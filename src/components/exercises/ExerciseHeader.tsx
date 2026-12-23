@@ -2,9 +2,8 @@
 
 import Link from "next/link"
 import {
-  Archive, ArchiveRestore, ArrowLeft, BookOpen, Camera, Check, CircleAlert, Download, Ellipsis, FileCode, History, Pencil, Play,
-  RotateCcw, Send, ShieldCheck, Trash2, Upload,
-} from "lucide-react"
+  Archive, ArchiveRestore, ArrowLeft, BookOpen, Camera, Copy, Check, CircleAlert, Download, Ellipsis, Eye, FileCode, History, Pencil, Play,
+  RotateCcw, Send, ShieldCheck, Trash2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -67,6 +66,10 @@ export type ExerciseHeaderProps = {
   onAccess?: () => void
   /** Managers, published event exercises: propose to the catalog. */
   onPropose?: () => void
+  /** Whoever may create modules and reads this one in full: copy it. */
+  onDuplicate?: () => void
+  /** Whoever may test: walk through the module as a participant reads it, without its laboratory. */
+  onPreview?: () => void
   /** A proposal is already under review: the propose action is shown disabled. */
   proposalPending?: boolean
   /** Render only when a working, separately approved reimport destination exists. */
@@ -98,7 +101,7 @@ function StatusBadge({ badge }: { badge: HeaderBadge }) {
   )
 }
 
-function SaveIndicator({ status, onRetry }: { status: AutosaveStatus; onRetry: () => void }) {
+function SaveIndicator({ status, onRetry, stored }: { status: AutosaveStatus; onRetry: () => void; stored: boolean }) {
   if (status === "error") {
     return (
       <span role="status" className="inline-flex items-baseline gap-1.5 text-[13px] leading-[18px] text-destructive">
@@ -111,7 +114,8 @@ function SaveIndicator({ status, onRetry }: { status: AutosaveStatus; onRetry: (
       </span>
     )
   }
-  // Nothing waiting counts as saved: the indicator is always there beside the status.
+  // Nothing waiting counts as saved: the indicator is always there beside the status. A module that was never saved says nothing.
+  if (status === "idle" && !stored) return null
   const saved = status === "saved" || status === "idle"
   return (
     <span role="status" className="inline-flex items-baseline gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
@@ -130,7 +134,7 @@ function MoreMenu(props: ExerciseHeaderProps) {
   const snapshot = permissions.write && !archived
   const revert = permissions.write && revertable && !archived
   const access = Boolean(props.onAccess || props.onPropose)
-  const transfer = permissions.export || (permissions.write && !archived && props.onImportUpdate)
+  const transfer = Boolean(props.onDuplicate) || permissions.export || (permissions.write && !archived && props.onImportUpdate)
   const lifecycle = permissions.write || permissions.delete
   const inUse = usageEvents.length > 0
   return <DropdownMenu>
@@ -154,6 +158,7 @@ function MoreMenu(props: ExerciseHeaderProps) {
       </>}
       <DropdownMenuGroup aria-label={t("admin.exGeneral.versions")}>
         <DropdownMenuItem className="gap-2" onSelect={props.onHistory}><History aria-hidden="true" className={ICON} />{t("admin.exPage.action.history")}</DropdownMenuItem>
+        {props.onPreview && <DropdownMenuItem className="gap-2" disabled={busy} onSelect={props.onPreview}><Eye aria-hidden="true" className={ICON} />{t("exercises.preview.action")}</DropdownMenuItem>}
         {snapshot && <DropdownMenuItem className="gap-2" onSelect={props.onSnapshot}><Camera aria-hidden="true" className={ICON} />{t("admin.exPage.action.snapshot")}</DropdownMenuItem>}
       </DropdownMenuGroup>
       {access && <>
@@ -170,6 +175,7 @@ function MoreMenu(props: ExerciseHeaderProps) {
         <DropdownMenuSeparator />
         <DropdownMenuGroup aria-label={t("admin.exGeneral.transfer")}>
           {permissions.write && !archived && props.onImportUpdate && <DropdownMenuItem className="gap-2" onSelect={props.onImportUpdate}><Upload aria-hidden="true" className={ICON} />{t("admin.exGeneral.importUpdate")}</DropdownMenuItem>}
+          {props.onDuplicate && <DropdownMenuItem className="gap-2" onSelect={props.onDuplicate}><Copy aria-hidden="true" className={ICON} />{t("exercises.duplicate.action")}</DropdownMenuItem>}
           {permissions.export && <DropdownMenuItem className="gap-2" onSelect={props.onExport}><Download aria-hidden="true" className={ICON} />{t("admin.exPage.action.export")}</DropdownMenuItem>}
         </DropdownMenuGroup>
       </>}
@@ -203,7 +209,7 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
       <div className="general-context">
         {badge && <StatusBadge badge={badge} />}
         {props.meta}
-        {(mode === "edit" || mode === "new") && <SaveIndicator status={saveStatus} onRetry={props.onRetrySave} />}
+        {(mode === "edit" || mode === "new") && <SaveIndicator stored={props.mode !== "new"} status={saveStatus} onRetry={props.onRetrySave} />}
       </div>
     </div>
     <div className="general-utilities">

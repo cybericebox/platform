@@ -23,7 +23,7 @@ import { danglingOpponentRefs } from "@/lib/editor/opponentRefs"
 import { defenderToDTO, defenderToForm, refineDefender, type DefenderForm } from "@/lib/editor/defender"
 import { TEMPLATE_PREFIX } from "@/lib/flagPattern"
 import {
-  emptyTask, hasPinnedValues, refineVariantTasks, taskSchema, taskToDTO, taskToForm, type TaskFormValues,
+  emptyTask, hasPinnedValues, placeholderSchema, placeholderToDTO, placeholderToForm, refineVariantTasks, taskSchema, taskToDTO, taskToForm, type PlaceholderFormValues, type TaskFormValues,
 } from "@/lib/editor/schemas/task"
 import {
   emptyTopology, topologySchema, topologyToDTO, topologyToForm, type TopologyFormValues,
@@ -45,7 +45,7 @@ export type VariantFormValues = Omit<NormalizedVariant, "Topology" | "Tasks" | "
   Tasks: TaskFormValues[]
 }
 /** The module's own face: what a participant sees before its tasks. */
-export type NarrativeFormValues = { Cover: string; Story: Record<string, unknown> | null; Files: { FileID: string; Name: string; ContentHash?: string }[] }
+export type NarrativeFormValues = { Cover: string; Story: Record<string, unknown> | null; Placeholders?: PlaceholderFormValues[]; Files: { FileID: string; Name: string; ContentHash?: string }[] }
 export type DraftFormValues = {
   AdminNote: string
   /** Absent only in a buffer written before the field existed: then nothing is sent and the server keeps its own. */
@@ -86,6 +86,7 @@ const variantSchema = z.object({
 
 const narrativeSchema = z.object({
   Cover: z.string(),
+  Placeholders: z.array(placeholderSchema).optional(),
   Files: z.array(z.object({ FileID: z.string(), Name: z.string(), ContentHash: z.string().optional() })),
   Story: z.custom<Record<string, unknown> | null>().superRefine((story, ctx) => {
     if (story && new TextEncoder().encode(JSON.stringify(story)).length > MAX_STORY_BYTES) ctx.addIssue({ code: "custom", message: t("ed.a.general.story.tooLong", { max: MAX_STORY_BYTES / 1024 }) })
@@ -186,7 +187,7 @@ export function toDraftFormValues(version: Version | null): DraftFormValues {
   if (!version) return emptyDraft()
   return withBaseModes({
     AdminNote: version.AdminNote,
-    Narrative: { Cover: version.Narrative?.CoverFileID ?? "", Story: (version.Narrative?.Story ?? null) as Record<string, unknown> | null, Files: version.Narrative?.Files ?? [] },
+    Narrative: { Cover: version.Narrative?.CoverFileID ?? "", Placeholders: (version.Narrative?.Placeholders ?? []).map((p, pi) => placeholderToForm(p, `ph_legacy_story_${pi}`)), Story: (version.Narrative?.Story ?? null) as Record<string, unknown> | null, Files: version.Narrative?.Files ?? [] },
     Variants: version.Variants.map((v, vi) => ({
       ID: v.ID,
       Index: v.Index,
@@ -241,7 +242,7 @@ export function toSaveDraftInput(values: DraftFormValues): SaveDraftInput {
   }))
   return {
     AdminNote: values.AdminNote,
-    ...(values.Narrative ? { Narrative: { CoverFileID: values.Narrative.Cover || null, Story: values.Narrative.Story && richTextHasContent(values.Narrative.Story) ? values.Narrative.Story as LexicalDoc : null, Files: (values.Narrative.Files ?? []).map((file) => ({ FileID: file.FileID, Name: file.Name })) } } : {}),
+    ...(values.Narrative ? { Narrative: { CoverFileID: values.Narrative.Cover || null, ...(values.Narrative.Placeholders?.length ? { Placeholders: values.Narrative.Placeholders.map(placeholderToDTO) } : {}), Story: values.Narrative.Story && richTextHasContent(values.Narrative.Story) ? values.Narrative.Story as LexicalDoc : null, Files: (values.Narrative.Files ?? []).map((file) => ({ FileID: file.FileID, Name: file.Name })) } } : {}),
     Variants: variants,
   }
 }

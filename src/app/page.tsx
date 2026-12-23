@@ -6,13 +6,14 @@ import { useRole } from "@/lib/useRole"
 import { listExerciseAuthors, listExercisesPage, type Exercise, type ExerciseListItem } from "@/api/exercises/catalog"
 import { listEventOptions, type EventOption } from "@/api/events/list"
 import { useExerciseAccess } from "@/components/shell/AccessContext"
-import { accessFromRbac, canCreateExercise, ownerOptions, writableEvents } from "@/lib/exerciseRights"
+import { accessFromRbac, canCreateExercise, canDuplicate, ownerOptions, writableEvents } from "@/lib/exerciseRights"
 import {
   clearedFilters, countActiveFilters, defaultFilters, filtersFromSearch, filtersToSearch, hasActiveFilters, loadCatalogPage, MAX_AUTHORS, mergeCardIntoRow, type CatalogFilters,
 } from "@/lib/catalogList"
 import { FiltersSheet } from "@/components/exercises/catalog/FiltersSheet"
 import { PhoneFilters } from "@/components/exercises/catalog/PhoneFilters"
 import { CatalogTable } from "@/components/exercises/catalog/CatalogTable"
+import { DuplicateDialog } from "@/components/exercises/DuplicateDialog"
 import { CatalogCards } from "@/components/exercises/catalog/CatalogCards"
 import { CatalogFooter } from "@/components/exercises/catalog/CatalogFooter"
 import { CatalogToolbar } from "@/components/exercises/catalog/CatalogToolbar"
@@ -72,6 +73,8 @@ export default function Page() {
   const canWrite = canCreateExercise(access)
   // Import: admins into the catalog or any event they manage; moderators into their events.
   const canImport = access.CanImport
+  const [copying, setCopying] = useState<ExerciseListItem | null>(null)
+  const duplicable = (item: ExerciseListItem) => canDuplicate(item, access)
   const canExport = access.CanExport
   const atLimit = selected.size >= EXPORT_LIMIT
   // A row is exportable per the server (a moderator: their events' tasks); an older API falls back to the RBAC right.
@@ -221,16 +224,17 @@ export default function Page() {
       {canWrite && <BrowserDraftRow userId={me?.ID ?? null} />}
       {canImport && <ImportRows onDetails={(jobId) => { setImportJobId(jobId || undefined); setImportOpen(true) }} />}
       {mobile
-        ? <CatalogCards rows={rows} sortBy={filters.sortBy} sortDir={filters.sortDir} total={total} page={page} pageSize={pageSize} onPage={goToPage} busy={loading}
+        ? <CatalogCards rows={rows} sortBy={filters.sortBy} sortDir={filters.sortDir} total={total} page={page} pageSize={pageSize} onPage={goToPage} busy={loading} duplicable={duplicable} onDuplicate={setCopying}
           state={error ? <LoadError message={t("admin.ex.loadError")} error={error.cause} onRetry={retry} />
             : loading && rows.length === 0 ? <LoadingArea label={t("admin.loading")} />
             : rows.length === 0 ? <EmptyFiltered filtered={filtered} onReset={() => { setSearch(""); update({ ...clearedFilters(filters, isAdmin), search: "" }) }} /> : undefined} />
         : <CatalogTable rows={rows} columns={columns} nameWidth={catalogColumns.layout.nameWidth} onWidth={catalogColumns.setWidth} selected={selected} selecting={selecting} selectable={selectable} atLimit={atLimit} allOnPage={allOnPage} pageSelectable={pageRows.length}
-          onToggle={toggle} onToggleAll={toggleAll} sortProps={sortProps} eventName={eventName} regionRef={tableScrollRef} busy={loading}
+          onToggle={toggle} onToggleAll={toggleAll} duplicable={duplicable} onDuplicate={setCopying} sortProps={sortProps} eventName={eventName} regionRef={tableScrollRef} busy={loading}
           state={error ? <LoadError message={t("admin.ex.loadError")} error={error.cause} onRetry={retry} />
             : loading && rows.length === 0 ? <LoadingArea label={t("admin.loading")} />
             : rows.length === 0 ? <EmptyFiltered filtered={filtered} onReset={() => { setSearch(""); update({ ...clearedFilters(filters, isAdmin), search: "" }) }} /> : undefined}
           footer={!error && total > 0 && <CatalogFooter page={page} pageSize={pageSize} total={total} shown={rows.length} onPage={goToPage} onPageSize={(size) => { setPageSize(size); goToPage(1) }} />} />}
+      {copying && <DuplicateDialog module={copying} onClose={() => setCopying(null)} />}
       {exportOpen && <ExportDialog exerciseIds={[...selected.keys()]} onClose={() => setExportOpen(false)} onExported={() => setSelected(new Map())} />}
       {importOpen && <ImportDialog key={importJobId ?? "new"} jobId={importJobId}
         isOriginActive={() => originActive.current} targets={ownerOptions(access, t("exercises.owner.catalog"))} initialTarget={filteredEvent}

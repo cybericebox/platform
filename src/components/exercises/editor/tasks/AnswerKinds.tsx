@@ -71,6 +71,7 @@ export function ChoiceOptions(props: Props) {
   const mark = (index: number, on: boolean) => set("Options", options.map((option, i) => (i === index ? { ...option, Correct: on } : one && on ? { ...option, Correct: false } : option)))
   return <div className="min-w-0 space-y-2">
     <FieldLabel as="span" id={`${path}-options`} text={t("ed.b.options.title")} help={{ intro: t(one ? "ed.b.options.helpOne" : "ed.b.options.helpMany"), default: t("ed.b.options.default") }} />
+    <p aria-hidden="true" className="text-xs text-muted-foreground">{t("ed.b.options.markColumn")}</p>
     <div role="group" aria-labelledby={`${path}-options`} {...fieldProps(`${path}.Options`, listError)} tabIndex={-1} className="space-y-1.5 focus-visible:outline-none">
         {options.map((option, index) => <div key={option.ID} className="group flex items-start gap-2">
           {one
@@ -101,6 +102,9 @@ export function MatchPairs(props: Props) {
   return <div className="min-w-0 space-y-2">
     <FieldLabel as="span" id={`${path}-pairs`} text={t("ed.b.pairs.title")} help={{ intro: t("ed.b.pairs.help"), default: t("ed.b.pairs.default", { min: MIN_OPTIONS }) }} />
     <div role="group" aria-labelledby={`${path}-pairs`} {...fieldProps(`${path}.Pairs`, listError)} tabIndex={-1} className="space-y-1.5 focus-visible:outline-none">
+        {pairs.length > 0 && <div aria-hidden="true" className="grid gap-2 pr-10 text-xs text-muted-foreground max-sm:hidden sm:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)]">
+          <span>{t("ed.b.pairs.columnLeft")}</span><span /><span>{t("ed.b.pairs.columnRight")}</span>
+        </div>}
         {pairs.map((pair, index) => <div key={pair.LeftID} className="flex items-start gap-2">
           <div className="grid min-w-0 flex-1 items-start gap-2 rounded-md max-sm:border max-sm:border-border max-sm:p-2 sm:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)]">
             <div className="min-w-0 space-y-1"><TextControl path={`${path}.Pairs.${index}.Left`} ariaLabel={t("ed.b.pairs.left", { n: index + 1 })} disabled={disabled} maxLength={MAX_ITEM_TEXT} /><FieldError path={`${path}.Pairs.${index}.Left`} /></div>

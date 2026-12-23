@@ -2,7 +2,9 @@
 
 import type { ReactNode } from "react"
 import Link from "next/link"
+import { Copy } from "lucide-react"
 import type { ExerciseListItem } from "@/api/exercises/catalog"
+import { RowActions } from "@/components/exercises/RowActions"
 import { InfrastructureIcon } from "@/components/exercises/OwnershipBadges"
 import { t } from "@/i18n/t"
 import { accessInfo } from "@/lib/catalogList"
@@ -23,7 +25,7 @@ function accessLine(item: ExerciseListItem): string {
  * The catalog on a phone: one card per task (name, status, access, counts, author, date), the whole card opens the
  * task. The sort is chosen in the filter sheet; the line above the cards names it.
  */
-export function CatalogCards({ rows, sortBy, sortDir, total, page, pageSize, onPage, busy, state }: {
+export function CatalogCards({ rows, sortBy, sortDir, total, page, pageSize, onPage, busy, state, duplicable, onDuplicate }: {
   rows: ExerciseListItem[]
   sortBy: string
   sortDir: "asc" | "desc"
@@ -33,6 +35,8 @@ export function CatalogCards({ rows, sortBy, sortDir, total, page, pageSize, onP
   onPage: (page: number) => void
   busy: boolean
   state?: ReactNode
+  duplicable?: (item: ExerciseListItem) => boolean
+  onDuplicate?: (item: ExerciseListItem) => void
 }) {
   return <div className="catalog-cards" aria-busy={busy}>
     <p className="catalog-cards-meta">{t("exercises.catalog.cardsSort", { field: t(`admin.ex.col.${sortBy}`), dir: sortDir === "asc" ? "↑" : "↓" })}</p>
@@ -42,6 +46,8 @@ export function CatalogCards({ rows, sortBy, sortDir, total, page, pageSize, onP
           <Link href={`/detail?id=${item.ID}`} className="catalog-card-link min-w-0 flex-1">{item.Name}</Link>
           <InfrastructureIcon show={item.Infrastructure} />
           <StatusCell item={item} compact />
+          {/* Above the link that covers the card. */}
+          {duplicable?.(item) && <RowActions className="relative z-10 -my-1.5 shrink-0 opacity-100" actions={[{ key: "duplicate", label: t("exercises.duplicate.actionNamed", { name: item.Name }), icon: <Copy aria-hidden="true" className="h-4 w-4" />, onSelect: () => onDuplicate?.(item) }]} />}
         </div>
         <p className="catalog-card-line flex flex-wrap items-center gap-x-2">{accessLine(item)}<SuitabilityBadge suitability={item.Suitability} /></p>
         <p className="catalog-card-line">

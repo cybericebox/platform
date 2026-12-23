@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, type DragEvent } from "react"
-import { Controller, get, useFormContext, useWatch } from "react-hook-form"
+import { Controller, useFormContext, useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
 import { Separator } from "./Separator"
 import RichTextEditor from "@/components/editor/RichTextEditor"
@@ -18,20 +18,7 @@ import { RequiresSection } from "./RequiresSection"
 import { ChoiceControl, Field, TextControl } from "./fields"
 import { setSharedTaskValue } from "./taskShared"
 import { TheoryForm } from "./TheoryForm"
-import { useTextEditor } from "./useTextEditor"
-
-/** The distinct messages of the errors below a path (an array of objects of fields), in order. */
-function placeholderMessages(errors: object, path: string): string[] {
-  const found: string[] = []
-  const walk = (node: unknown) => {
-    if (!node || typeof node !== "object") return
-    const message = (node as { message?: unknown }).message
-    if (typeof message === "string" && message && !found.includes(message)) found.push(message)
-    for (const value of Object.values(node)) if (value && typeof value === "object") walk(value)
-  }
-  walk(get(errors, path))
-  return found
-}
+import { placeholderMessages, useTextEditor } from "./useTextEditor"
 
 const DIFFICULTIES =["elementary", "trivial", "easy", "medium", "hard", "insane"] as const
 
@@ -55,7 +42,7 @@ function PracticeForm({ variantIndex, taskIndex }: { variantIndex: number; taskI
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}` as const
   const files = useWatch({ control, name: `${base}.Attachments` }) ?? []
   const attachments = useRef<AttachmentListHandle>(null)
-  const { config, dialog } = useTextEditor(variantIndex, taskIndex)
+  const { config, dialog } = useTextEditor(variantIndex, `${base}.Placeholders`)
   const descriptionPath = `${base}.Description`
   const descriptionError = useFieldError(descriptionPath)
   // A placeholder is a chip in the texts, not a control: its errors (a gateway that is gone, none chosen) are listed under the description.

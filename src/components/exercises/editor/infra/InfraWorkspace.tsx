@@ -13,7 +13,7 @@ import { emptyGateway, gatewayNameError, isConsoleCable } from "@/lib/editor/sch
 import { canJoinConsoleCable, canStartConsoleCable } from "@/lib/editor/consolePorts"
 import { defenderNamesDevice } from "@/lib/editor/defender"
 import { opponentsNamingDevice, renameDeviceOpponentsInForm } from "@/lib/editor/opponentRefs"
-import { countGatewayRefs, renameGatewayInForm, rewriteGatewayRefs } from "@/lib/editor/gatewayRefs"
+import { countGatewayRefs, renameGatewayInForm, rewriteGatewayRefs, rewriteStoryGateway } from "@/lib/editor/gatewayRefs"
 import type { DeviceSection, InfraView } from "@/lib/editorPosition"
 import { availableDevicePorts, shortForwardingPort } from "@/lib/topologyPorts"
 import { deliveriesOfTask } from "@/lib/editor/refs"
@@ -90,7 +90,11 @@ export function InfraWorkspace() {
   const [fullscreen, setFullscreen] = useState(false)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const canvasView = view === "diagram"
-  const activeView: InfraView = VIEWS.includes(view) ? view : "diagram"
+  // «Defense» is offered only to a module that already holds such data (its own, or the base's for a linked variant).
+  const held = useWatch({ control, name: `Variants.${Math.max(baseIndex, 0)}` })
+  const defends = Boolean(opponents?.length || defender || held?.Opponents?.length || held?.Defender)
+  const views = defends ? VIEWS : VIEWS.filter((item) => item !== "defense")
+  const activeView: InfraView = views.includes(view) ? view : "diagram"
   const returnFocus = useRef<HTMLElement | null>(null)
 
   const connectionsOf = (key: string) => (topology?.Connections ?? []).filter((connection) => connection.Endpoints.some((endpoint) => endpoint.DeviceID === key))
@@ -244,6 +248,7 @@ export function InfraWorkspace() {
     setValue(`${base}.Connections`, getValues(`${base}.Connections`).filter((connection) => !connection.Endpoints.some((endpoint) => endpoint.DeviceID === target)), { shouldDirty: true, shouldValidate: true })
     let rest = getValues(`${base}.Devices`).filter((device) => device.ID !== target)
     if (removed && isGatewayType(removed.Type)) {
+      rewriteStoryGateway({ getValues, setValue }, variantIndex, removed.Name, null)
       // Addresses, gateways and routes that named it are cleared; the placeholders of the tasks lose their gateway.
       const tasks = getValues(`Variants.${variantIndex}.Tasks`)
       const rewritten = rewriteGatewayRefs(rest, tasks, removed.Name, null)
@@ -278,7 +283,9 @@ export function InfraWorkspace() {
     ...(() => {
       if (!topology || !pendingDevice) return []
       if (pendingGateway) {
+        const story = variantIndex === 0 ? getValues("Narrative.Placeholders") ?? [] : []
         const use = countGatewayRefs(devices, getValues(`Variants.${variantIndex}.Tasks`) ?? [], pendingDevice.Name)
+        use.placeholders += story.filter((placeholder) => placeholder.Gateway === pendingDevice.Name).length
         const refs = use.addresses + use.routes
         return refs + use.placeholders > 0 ? [t("ed.c.remove.gatewayCleared", { refs, placeholders: use.placeholders })] : []
       }
@@ -343,7 +350,7 @@ export function InfraWorkspace() {
     <section data-testid="topology-workspace" className={fullscreen ? "fixed inset-0 z-(--ib-z-canvas) flex h-dvh min-h-0 min-w-0 flex-col bg-background" : "topology-workspace"}>
       {!fullscreen && <ViewToolbar className="topology-subtabs [&>div:first-child]:flex-1" add={undefined}>
         <nav aria-label={t("ed.c.views.aria")} className="topology-views">
-          {VIEWS.map((item) => <button key={item} type="button" aria-current={activeView === item ? "page" : undefined}
+          {views.map((item) => <button key={item} type="button" aria-current={activeView === item ? "page" : undefined}
             onClick={() => { cancelConnect(); setExpandedConnection(null); if (fullscreen) toggleFullscreen(); setView(item) }}>{t(`ed.c.views.${item}`)}</button>)}
         </nav>
         {linked && <span className="text-sm text-muted-foreground">{t("ed.c.views.linkedNote", { n: baseIndex + 1 })}</span>}

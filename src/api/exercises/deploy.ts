@@ -226,10 +226,10 @@ export function getDeployDossier(group: string): Promise<DeployDossier> {
 }
 
 /** Start a test deploy of one variant for the chosen run length (minutes; absent: the lease in force); resolves with the deploy id to poll. */
-export function deployVariant(exerciseId: string, versionId: string, variantId: string, leaseMinutes?: number): Promise<DeployResponse> {
+export function deployVariant(exerciseId: string, versionId: string, variantId: string, leaseMinutes?: number, noLab?: boolean): Promise<DeployResponse> {
   return apiPost<DeployResponse>(
     `${BASE}/${exerciseId}/versions/${versionId}/variants/${variantId}/deploy`,
-    leaseMinutes ? { LeaseMinutes: leaseMinutes } : {}
+    { ...(leaseMinutes ? { LeaseMinutes: leaseMinutes } : {}), ...(noLab ? { NoLab: true } : {}) }
   )
 }
 
