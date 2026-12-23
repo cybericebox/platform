@@ -102,6 +102,10 @@
 .exercise-general-fields { display:flex; flex-direction:column; gap:16px; max-width:860px; }
 .exercise-general-fields .general-field { max-width:none; margin:0; gap:6px; }
 .exercise-general-fields .general-editor { height:auto; min-height:0; max-height:none; resize:vertical; }
+.general-section { display:flex; flex-direction:column; gap:16px; min-width:0; border:1px solid var(--ib-line); border-radius:8px; padding:16px; }
+.exercise-general-fields .general-section.general-field { gap:8px; }
+.general-section-title { font-size:15px; font-weight:600; color:var(--ib-ink); }
+@media(max-width:767px) { .general-section { padding:12px; } }
 .general-facts { border:1px solid var(--ib-line); border-radius:8px; padding:12px 16px; background:var(--ib-paper); }
 .general-facts dl { display:flex; flex-direction:column; }
 .general-facts dl>div { display:flex; flex-direction:column; gap:2px; padding:8px 0; border-top:1px solid var(--ib-line); }

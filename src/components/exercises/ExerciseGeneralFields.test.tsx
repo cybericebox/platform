@@ -58,8 +58,10 @@ describe("ExerciseGeneralFields", () => {
 
   it.each([true, false])("exposes read sections to heading navigation (private notes=%s)", (showNotes) => {
     render(<Harness disabled showNotes={showNotes} />)
-    const titles = screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)
-    expect(titles).toEqual(["ed.a.general.description.label", "ed.a.general.tags.label", "ed.a.general.cover.label", "ed.a.general.story.label", "ed.a.general.files.label", ...(showNotes ? ["ed.a.general.note.label"] : [])])
+    const titles = (level: number) => screen.getAllByRole("heading", { level }).map((heading) => heading.textContent)
+    expect(titles(2)).toEqual(["ed.a.general.section.authors", "ed.a.general.cover.label", "ed.a.general.section.participant"])
+    // The administrator's note opens the authors' part.
+    expect(titles(3)).toEqual([...(showNotes ? ["ed.a.general.note.label"] : []), "ed.a.general.description.label", "ed.a.general.tags.label", "ed.a.general.story.label", "ed.a.general.files.label"])
     expect(screen.queryByRole("heading", { name: "ed.a.general.name.label" })).not.toBeInTheDocument()
   })
 

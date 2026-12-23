@@ -69,6 +69,13 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
     : tagError?.message ?? (tagError as { 0?: { message?: string } } | undefined)?.[0]?.message
 
   return <div className="exercise-general-fields">
+    {/* Three parts, by who it is for: the authors' own, the cover, what the participant reads. */}
+    <section className="general-section" aria-labelledby="general-authors">
+    <h2 id="general-authors" className="general-section-title">{t("ed.a.general.section.authors")}</h2>
+    {showNotes && <div className="general-field">
+      {readOnly ? <GeneralSectionHeading field="note" /> : <FieldLabel text={t("ed.a.general.note.label")} htmlFor="draft-admin-note" help={helpOf("note")} />}
+      {readOnly ? <p className="general-read-value general-read-box" data-read-field>{adminNote || <span className="text-muted-foreground">{t("ed.a.general.note.empty")}</span>}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}
+    </div>}
     {!readOnly && <div className="general-field">
       <FieldLabel text={t("ed.a.general.name.label")} htmlFor="exercise-name" required help={helpOf("name")} />
       <Input disabled={disabled} id="exercise-name" autoFocus={autoFocusName} aria-invalid={Boolean(errors.Name)} aria-describedby={errors.Name ? "fe-Name-error" : undefined} {...identityForm.register("Name", { onChange: () => { if (errors.Name?.type === "server") identityForm.clearErrors("Name") } })} />
@@ -78,7 +85,6 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
       {readOnly ? <GeneralSectionHeading field="description" /> : <FieldLabel text={t("ed.a.general.description.label")} htmlFor="exercise-description" help={helpOf("description")} />}
       {readOnly ? <p className="general-read-value general-read-box" data-read-field>{description || <span className="text-muted-foreground">{t("ed.a.general.description.empty")}</span>}</p> : <>
         <Textarea disabled={disabled} id="exercise-description" rows={4} className="general-editor" aria-invalid={Boolean(errors.Description)} aria-describedby={errors.Description ? "fe-Description-error" : undefined} {...identityForm.register("Description", { onChange: () => { if (errors.Description?.type === "server") identityForm.clearErrors("Description") } })} />
-        <p className="text-xs text-muted-foreground">{t("ed.a.general.description.hint")}</p>
         <FieldError path="Description" message={errors.Description?.message} />
       </>}
     </div>
@@ -91,10 +97,7 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
         <FieldError path="Tags" message={tagErrorMessage} />
       </>}
     </div>
+    </section>
     <NarrativeFields draftForm={draftForm} disabled={disabled} readOnly={readOnly} name={name} />
-    {showNotes && <div className="general-field">
-      {readOnly ? <GeneralSectionHeading field="note" /> : <FieldLabel text={t("ed.a.general.note.label")} htmlFor="draft-admin-note" help={helpOf("note")} />}
-      {readOnly ? <p className="general-read-value general-read-box" data-read-field>{adminNote || <span className="text-muted-foreground">{t("ed.a.general.note.empty")}</span>}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}
-    </div>}
   </div>
 }
