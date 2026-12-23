@@ -39,6 +39,8 @@ describe('exerciseErrorMessage', () => {
     expect(exerciseErrorMessage(apiError(409, ERR_EXERCISE_MODIFIED, 'x'))).toBe('admin.ex.err.modified')
     expect(exerciseErrorMessage(apiError(409, ERR_EXERCISE_EXISTS, 'x'))).toBe('admin.ex.err.exists')
     expect(exerciseErrorMessage(apiError(409, ERR_NO_DRAFT, 'x'))).toBe('admin.ex.err.noDraft')
+    // the delete dialog says why the server refused: a test laboratory of the module is running
+    expect(exerciseErrorMessage(new ApiError(409, { Status: { Code: 74301 } }, 'x', undefined, 74301))).toBe('Для модуля запущено тестову лабораторію. Завершіть її та спробуйте ще раз.')
     expect(exerciseErrorMessage(apiError(409, ERR_DRAFT_ALREADY_EXISTS, 'x'))).toBe('admin.ex.err.draftExists')
     expect(exerciseErrorMessage(apiError(400, 20912, 'x'))).toBe('admin.ex.err.taskCountMismatch')
     expect(exerciseErrorMessage(apiError(400, 21002, 'x'))).toBe('admin.ex.err.fileTooLarge')

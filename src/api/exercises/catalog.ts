@@ -7,7 +7,7 @@
  * with total/sort/filter options for the platform admin catalog.
  */
 import { apiGet, apiPost, apiPatch, apiPut, apiDelete, apiKeepalive } from "@/api/client"
-import type { CursorPage, OffsetPage } from "@/api/pagination"
+import type { OffsetPage } from "@/api/pagination"
 
 const BASE = "/api/exercises"
 
@@ -141,13 +141,6 @@ export async function listExerciseAuthors(search: string, limit?: number, ids?: 
   return (await apiGet<ExerciseAuthorSuggestion[] | null>(`${BASE}/authors?${params}`)) ?? []
 }
 
-export type ExercisesFilter = {
-  search?: string
-  tags?: string[]
-  cursor?: string
-  pageSize?: number
-}
-
 export type ScopeFilter = "catalog" | "event" | ""
 export type InfrastructureFilter = "yes" | "no" | ""
 
@@ -231,26 +224,6 @@ export function normalizeExercise(raw: RawExercise): Exercise {
   return {
     ...raw, ...normalizeOwnership(raw), Tags: raw.Tags ?? [], ArchivedAt: raw.ArchivedAt ?? null, HasChanges: raw.HasChanges ?? false,
     DraftRevision: raw.DraftRevision ?? "", DraftUpdatedAt: raw.DraftUpdatedAt ?? null, DraftUpdatedBy: raw.DraftUpdatedBy ?? null, DraftUpdatedByName: raw.DraftUpdatedByName ?? "",
-  }
-}
-
-function buildListQuery(filter?: ExercisesFilter): string {
-  const p = new URLSearchParams()
-  if (filter?.search) p.set("search", filter.search)
-  for (const tag of filter?.tags ?? []) p.append("tags", tag)
-  if (filter?.cursor) p.set("cursor", filter.cursor)
-  if (filter?.pageSize) p.set("pageSize", String(filter.pageSize))
-  return p.toString()
-}
-
-/** GET /api/exercises?search=&tags=&cursor=&pageSize= */
-export async function listExercises(filter?: ExercisesFilter): Promise<CursorPage<ExerciseListItem>> {
-  const qs = buildListQuery(filter)
-  const raw = await apiGet<CursorPage<RawExerciseListItem>>(qs ? `${BASE}?${qs}` : BASE)
-  return {
-    Items: (raw.Items ?? []).map(normalizeListItem),
-    Total: raw.Total ?? 0,
-    NextCursor: raw.NextCursor,
   }
 }
 

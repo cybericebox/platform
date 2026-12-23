@@ -13,7 +13,6 @@ function Values() {
 }
 vi.mock('@/api/exercises/files', () => ({
   uploadExerciseAttachment: vi.fn(),
-  exerciseFileURL: (id: string) => `/api/exercises/files/${id}`,
 }))
 vi.mock('@/lib/exerciseErrors', () => ({
   exerciseErrorMessage: () => 'admin.ex.err.fileTooLarge',

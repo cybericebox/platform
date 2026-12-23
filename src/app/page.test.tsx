@@ -713,7 +713,7 @@ describe('exercises catalog — W4 scope, rights and badges', () => {
     fireEvent.click(trigger)
     expect(await screen.findByText('Spring CTF')).toBeInTheDocument()
     expect(mockCard).toHaveBeenCalledWith(item.ID)
-    expect(screen.getByRole('button', { name: 'exercises.accessCol.selectedCount' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /exercises\.access\.level\.selected\s*exercises\.accessCol\.count/ })).toBeInTheDocument()
   })
 
   it('filters by several events and keeps the filters in the URL', async () => {

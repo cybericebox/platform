@@ -629,5 +629,6 @@
   "73624": "The module has a device named like a control gateway the platform adds for opponents",
   "73625": "The lab cannot hold a control gateway for every opponent: a lab has a limit of gateways",
   "73710": "No connected laboratory agent offers console cables",
-  "73714": "No connected laboratory agent offers the kernel log on a console port"
+  "73714": "No connected laboratory agent offers the kernel log on a console port",
+  "74301": "A test laboratory is running for this module. End it and try again."
 }

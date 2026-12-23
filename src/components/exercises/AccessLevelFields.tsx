@@ -95,7 +95,7 @@ export function AccessLevelFields({ value, onChange, allowOwn, originEventName, 
   const row = (event: EventOption) => (
     <label key={event.ID} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-muted">
       <input type="checkbox" checked={value.eventIds.includes(event.ID)} onChange={() => toggle(event.ID)} disabled={disabled}
-        className="h-4 w-4 accent-primary" />
+        className="h-4 w-4 shrink-0 accent-primary" />
       <span className="min-w-0 flex-1 truncate">{event.Name || event.Tag || event.ID}</span>
       {event.Tag && event.Name && <span className="font-mono text-xs text-muted-foreground">{event.Tag}</span>}
     </label>
@@ -108,7 +108,7 @@ export function AccessLevelFields({ value, onChange, allowOwn, originEventName, 
         {levels.map((level) => (
           <label key={level} className="flex cursor-pointer items-start gap-2 text-sm">
             <input type="radio" name="access-level" value={level} checked={value.level === level}
-              onChange={() => onChange({ ...value, level })} className="mt-0.5 h-4 w-4 accent-primary" />
+              onChange={() => onChange({ ...value, level })} className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />
             <span>
               <span className="text-foreground">{t(`exercises.access.level.${level}`)}</span>
               <span className="block text-xs text-muted-foreground">

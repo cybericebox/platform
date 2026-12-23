@@ -10,7 +10,7 @@ import { forgetChunkedUpload, uploadChunks, uploadInChunks } from "@/api/exercis
 import { waitForExportJob } from "@/api/exercises/archiveJobs"
 import { downloadInChunks } from "@/api/exercises/chunkedDownload"
 import { SINGLE_REQUEST_MAX } from "@/api/exercises/files"
-import { ARCHIVE_UPLOAD_PURPOSE, MAX_PLAIN_ARCHIVE_BYTES, EXPORT_LIMIT, downloadImportExample, exportExercises, getImportExampleDocument, startImport } from "./archive"
+import { ARCHIVE_UPLOAD_PURPOSE, MAX_PLAIN_ARCHIVE_BYTES, EXPORT_LIMIT, createExport, downloadExport, downloadImportExample, getImportExampleDocument, startImport, type ArchiveStage, type ExportInput } from "./archive"
 
 const mockExportPost = vi.mocked(client.apiPost)
 const mockDownload = vi.mocked(downloadInChunks)
@@ -21,6 +21,11 @@ const mockChunks = vi.mocked(uploadInChunks)
 const mockUploadChunks = vi.mocked(uploadChunks)
 const mockForget = vi.mocked(forgetChunkedUpload)
 const mockExportJob = vi.mocked(waitForExportJob)
+
+// The two steps as the export dialog runs them: build the stored archive, then fetch it.
+async function exportExercises(input: ExportInput, onProgress?: (percent: number) => void, onStage?: (stage: ArchiveStage) => void) {
+  return downloadExport(await createExport(input, onStage), input.IDs.length, onProgress)
+}
 
 describe("exercise archive client", () => {
   beforeEach(() => { vi.clearAllMocks() })

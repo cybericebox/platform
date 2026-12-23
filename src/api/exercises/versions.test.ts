@@ -13,7 +13,6 @@ import {
   publishDraft,
   getDraft,
   saveDraftKeepalive,
-  discardDraft,
   EMPTY_VERSION_ID,
   isStoredVersionId,
   createCheckpoint,
@@ -26,7 +25,6 @@ const mockApiGet = vi.mocked(client.apiGet)
 const mockApiPost = vi.mocked(client.apiPost)
 const mockApiPut = vi.mocked(client.apiPut)
 const mockKeepalive = vi.mocked(client.apiKeepalive)
-const mockApiDelete = vi.mocked(client.apiDelete)
 // Six fractional digits with trailing zeros: a Date round trip would turn it into ".120Z".
 const REV = '2026-11-21T10:00:00.120000Z'
 
@@ -91,16 +89,6 @@ describe('versions API paths', () => {
     expect(await getDraft(EX_ID)).toMatchObject({ Revision: '', UpdatedAt: '', UpdatedBy: null, UpdatedByName: '' })
   })
 
-  it('discardDraft DELETEs /:id/draft with ?revision=', async () => {
-    mockApiDelete.mockResolvedValueOnce(undefined)
-    await discardDraft(EX_ID, REV)
-    const url = new URL(mockApiDelete.mock.calls[0][0] as string, 'https://x')
-    expect(url.pathname).toBe(`/api/exercises/${EX_ID}/draft`)
-    expect(url.searchParams.get('revision')).toBe(REV)
-    mockApiDelete.mockResolvedValueOnce(undefined)
-    await discardDraft(EX_ID, '')
-    expect(new URL(mockApiDelete.mock.calls[1][0] as string, 'https://x').searchParams.get('revision')).toBe('')
-  })
   it('publishDraft POSTs to /:id/publish', async () => {
     mockApiPost.mockResolvedValueOnce(rawVersion)
     const published = await publishDraft(EX_ID)

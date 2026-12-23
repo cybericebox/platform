@@ -4,7 +4,7 @@ import { bytesToHex } from "@noble/hashes/utils.js"
 import { ApiError } from "@/api/client"
 import { apiOrigin } from "@/lib/origins"
 import { chunkedUploadKey } from "@/lib/storageKeys"
-import { abandonChunkedUpload, forgetChunkedUpload, uploadChunks, uploadInChunks } from "./chunkedUpload"
+import { forgetChunkedUpload, uploadChunks, uploadInChunks } from "./chunkedUpload"
 import { uploadExerciseFile } from "./files"
 
 const UPLOAD_ID = "11111111-2222-3333-4444-555555555555"
@@ -195,15 +195,6 @@ describe("chunked upload", () => {
     const settled = promise.catch((e: unknown) => e)
     await answerChunks([ok(status(1)), ok(status(2)), ok(status(3))])
     expect(((await settled) as ApiError).code).toBe(21010)
-    expect(window.localStorage.getItem(chunkedUploadKey("big.bin:10:1"))).toBeNull()
-  })
-
-  it("abandoning drops the stored id and asks the server to drop the chunks", async () => {
-    window.localStorage.setItem(chunkedUploadKey("big.bin:10:1"), UPLOAD_ID)
-    fetchMock.mockResolvedValueOnce(jsonResponse({}))
-    await abandonChunkedUpload(bigFile())
-    expect(fetchMock.mock.calls[0][0]).toBe(`${apiOrigin}/api/exercises/uploads/${UPLOAD_ID}`)
-    expect(fetchMock.mock.calls[0][1].method).toBe("DELETE")
     expect(window.localStorage.getItem(chunkedUploadKey("big.bin:10:1"))).toBeNull()
   })
 

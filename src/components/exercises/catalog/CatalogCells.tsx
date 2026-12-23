@@ -86,7 +86,6 @@ export function AccessCell({ item, eventName }: { item: ExerciseOwnership & { ID
   }
 
   const count = ids?.length
-  const label = count ? t("exercises.accessCol.selectedCount", { count }) : t("exercises.access.level.selected")
 
   function fetchIds() {
     getExercise(item.ID).then((card) => { setIds(card.AccessEventIDs); resolve(card.AccessEventIDs) }).catch((cause) => setFailed({ cause }))
@@ -100,8 +99,11 @@ export function AccessCell({ item, eventName }: { item: ExerciseOwnership & { ID
   return (
     <Popover onOpenChange={(open) => { if (open) load() }}>
       <PopoverTrigger asChild>
-        <button type="button" className="inline-flex items-center gap-1 rounded text-left text-sm underline decoration-dotted underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-          {label}<ChevronDown aria-hidden="true" className="h-3.5 w-3.5 opacity-60" />
+        <button type="button" className="inline-flex min-w-0 max-w-full items-center gap-1 rounded text-left text-sm underline decoration-dotted underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          {/* The words give way to a narrow column, the number never does. */}
+          <span className="truncate">{t("exercises.access.level.selected")}</span>
+          {count ? <>{" "}<span className="shrink-0">{t("exercises.accessCol.count", { count })}</span></> : null}
+          <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-60" />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-64">
