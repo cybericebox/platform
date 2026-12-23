@@ -2,6 +2,7 @@
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { hosts } from "@/lib/hosts"
 import { LanguageSwitch } from "./LanguageSwitch"
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/sign-in/" }))
@@ -33,12 +34,15 @@ describe("LanguageSwitch", () => {
     expect(english.getAttribute("href")).toBe("/en/sign-in/")
   })
 
-  it("remembers the choice for this host only and opens the same page with its query", () => {
+  it("remembers the choice for every site of the platform and opens the same page with its query", () => {
     const assign = vi.fn()
     vi.stubGlobal("location", { pathname: "/sign-in/", search: "?return_to=x", hash: "", origin: "https://id.example.test", assign })
     const cookie = vi.spyOn(document, "cookie", "set")
     act(() => host.querySelector("a")!.click())
-    expect(cookie).toHaveBeenCalledWith("cib_lang=en; Path=/; SameSite=Lax; Secure; Max-Age=31536000")
+    expect(cookie.mock.calls.map(([value]) => value)).toEqual([
+      "cib_lang=; Path=/; Max-Age=0",
+      `cib_lang=en; Path=/; Domain=.${hosts().cookieDomain}; SameSite=Lax; Secure; Max-Age=31536000`,
+    ])
     expect(assign).toHaveBeenCalledWith("/en/sign-in/?return_to=x")
   })
 })

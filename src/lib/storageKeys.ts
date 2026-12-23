@@ -34,7 +34,7 @@ export function setupDraftKey(token: string): string {
 export const COOKIE_RETURN_TO = "cib_return_to"
 
 export const COOKIE_SIGNED_IN = "cib_signed_in"
-// The interface language the visitor picked (lib/language), this host only. Necessary: their own choice, like the theme.
+// The interface language the visitor picked (lib/language), shared by the sites of the platform. Necessary: their own choice, like the theme.
 export const COOKIE_LANGUAGE = "cib_lang"
 // Functional category (conveniences): written only with functional consent, removed when it is withdrawn.
 export const FUNCTIONAL_STORAGE = {

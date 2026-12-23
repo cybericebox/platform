@@ -1,7 +1,9 @@
 // The interface language of this site. The export is built twice (scripts/build-locales.mjs): Ukrainian at the root,
 // English under /en (NEXT_PUBLIC_LOCALE=en, basePath in next.config.ts). The visitor's choice lives in the cib_lang cookie
-// of this host only; the switcher is the one writer. The browser language is never guessed: no choice = Ukrainian.
+// on the parent domain, like the theme, so every site of the platform opens in the same language; the switchers are the
+// only writers. The browser language is never guessed: no choice = Ukrainian.
 
+import { hosts } from "@/lib/hosts"
 import { COOKIE_LANGUAGE } from "@/lib/storageKeys"
 
 export type Lang = "uk" | "en"
@@ -34,7 +36,9 @@ export function pageIn(lang: Lang, { pathname, search, hash }: { pathname: strin
 
 /** Remember the choice for a year and open the same page in it. */
 export function switchLanguage(lang: Lang): void {
-  document.cookie = `${COOKIE_LANGUAGE}=${lang}; Path=/; SameSite=Lax; Secure; Max-Age=${MAX_AGE}`
+  // a choice once kept for this host alone would win over the shared one
+  document.cookie = `${COOKIE_LANGUAGE}=; Path=/; Max-Age=0`
+  document.cookie = `${COOKIE_LANGUAGE}=${lang}; Path=/; Domain=.${hosts().cookieDomain}; SameSite=Lax; Secure; Max-Age=${MAX_AGE}`
   const target = pageIn(lang, window.location)
   // the address comes from the current one: only this site is ever opened
   const { origin } = window.location
