@@ -4,6 +4,7 @@
 // and the browser stores/sends the host-scoped __Host-session cookie. No
 // silent-auth bootstrap — a plain credentialed fetch is authoritative.
 
+import { confirmIdentity } from "@/lib/identityConfirm"
 import { ACCESS_REFUSED_EVENT } from "@/lib/pageCache"
 import { apiOrigin, idOrigin, SECOND_FACTOR_ENROLMENT_REQUIRED, secondFactorURL } from "@/lib/origins"
 import { isNetworkOutage, isUnreachableResponse, reportServiceUnavailable } from "@/lib/serviceStatus"
@@ -45,6 +46,22 @@ export class ApiError extends Error {
 //       with backoff (api/retry); the promise stays pending meanwhile. Mutations
 //       never repeat. retry: false returns the first answer (chunked downloads).
 export type ApiOptions = { required?: boolean; silentOutage?: boolean; retry?: boolean }
+
+// STEP_UP_REQUIRED (HTTP 401): the action needs a fresh confirmation, the session is alive. It never goes to sign-in:
+// request() asks for the confirmation (lib/identityConfirm) and repeats the request once; a caller sees this code only
+// when the person cancelled.
+export const STEP_UP_REQUIRED = 53801
+// The confirmation itself never asks for a confirmation.
+const STEP_UP_PATH = "/api/auth/step-up"
+
+const mayAskStepUp = (res: Response) => res.status === 401 && Boolean(res.headers.get("content-type")?.includes("application/json"))
+
+async function asksStepUp(res: Response): Promise<boolean> {
+  if (!mayAskStepUp(res)) return false
+  // an answer that cannot be read again is no step-up answer
+  const body = await Promise.resolve().then(() => res.clone().json()).catch(() => null) as { Status?: { Code?: number } } | null
+  return body?.Status?.Code === STEP_UP_REQUIRED
+}
 
 // portless strips the port from a URL and forces https:, matching the backend's
 // expectations for return_to (port-free, https-only). Returns the input unchanged
@@ -106,7 +123,7 @@ async function finishRequest<T>(res: Response, opts: ApiOptions): Promise<T> {
   // and redirect to sign-in. Returning a never-resolving promise stops the
   // caller's success/catch paths from running while the browser navigates away.
   // required:false → fall through to throw ApiError so callers treat it as anon.
-  if (res.status === 401 && (opts.required ?? true)) {
+  if (res.status === 401 && (opts.required ?? true) && !(mayAskStepUp(res) && await asksStepUp(res))) {
     redirectRequiredAuth(res.headers.get("X-Sign-In-URL"))
     return new Promise<never>(() => {})
   }
@@ -157,7 +174,8 @@ async function finishRequest<T>(res: Response, opts: ApiOptions): Promise<T> {
 async function request<T>(
   path: string,
   init: RequestInit = {},
-  opts: ApiOptions = {}
+  opts: ApiOptions = {},
+  confirmed = false
 ): Promise<T> {
   const url = `${BASE_URL}${path}`
 
@@ -180,6 +198,10 @@ async function request<T>(
     // A caller-initiated abort or timeout is not an outage; nor is a request the caller retries on its own.
     if (!opts.silentOutage && isNetworkOutage(error, init.signal)) reportServiceUnavailable()
     throw error
+  }
+
+  if (!confirmed && !path.startsWith(STEP_UP_PATH) && mayAskStepUp(res) && await asksStepUp(res) && await confirmIdentity()) {
+    return request<T>(path, init, opts, true)
   }
 
   return finishRequest<T>(res, opts)

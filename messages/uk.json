@@ -2017,5 +2017,18 @@
   "inbox.readError": "Не вдалося позначити повідомлення прочитаними.",
   "inbox.unreadItemSr": "Непрочитане: ",
   "accountMenu.label": "Меню облікового запису",
-  "common.loading": "Завантаження…"
+  "common.loading": "Завантаження…",
+  "stepUp.title": "Підтвердьте, що це ви",
+  "stepUp.methods": "Спосіб підтвердження",
+  "stepUp.method.totp": "Код із застосунку-автентифікатора",
+  "stepUp.method.passkey": "Ключ доступу",
+  "stepUp.code": "Код із застосунку",
+  "stepUp.password": "Поточний пароль",
+  "stepUp.passkeyHint": "Підтвердження відкриється в новій вкладці.",
+  "stepUp.recentSignInHint": "Пароля немає: підтвердженням є нещодавній вхід.",
+  "stepUp.submit": "Підтвердити",
+  "stepUp.submitPasskey": "Підтвердити ключем доступу",
+  "stepUp.confirming": "Підтверджуємо…",
+  "stepUp.loadError": "Не вдалося завантажити способи підтвердження",
+  "stepUp.useRecoveryCode": "Увійти за кодом відновлення"
 }
