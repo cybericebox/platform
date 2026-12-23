@@ -11,7 +11,6 @@ import {
   stepUp,
   type ConfirmMethod,
 } from "@/api/secondFactor"
-import Link from "next/link"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { localizedError } from "@/i18n/apiError"
@@ -88,12 +87,13 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, 
   disabled?: boolean
 }) {
   // The recovery code is taken on the second step of a new sign-in (password or Google); reauth=1 keeps the signed-in
-  // person on the sign-in form.
+  // person on the sign-in form. A plain <a>, not next/link: on a client-side transition the sign-in page still sees
+  // this page's query, misses reauth=1 and sends the person straight back.
   const recovery = (
     <p className="flex justify-center text-center">
-      <Link href={`/sign-in?reauth=1&return_to=${encodeURIComponent(returnTo ?? `https://${hosts().id}/profile/?tab=security`)}`} className={authLinkClass}>
+      <a href={`/sign-in/?reauth=1&return_to=${encodeURIComponent(returnTo ?? `https://${hosts().id}/profile/?tab=security`)}`} className={authLinkClass}>
         {t("stepUp.useRecoveryCode")}
-      </Link>
+      </a>
     </p>
   )
   if (methods.length === 0) return <div className="space-y-3"><p className="text-sm text-dim">{t("stepUp.noMethod")}</p>{recovery}</div>

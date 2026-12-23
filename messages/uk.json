@@ -573,6 +573,7 @@
   "secondStep.recoverySubtitle": "Введіть один із кодів відновлення, які ви зберегли, коли вмикали двоетапну перевірку.",
   "secondStep.recoveryCode": "Код відновлення",
   "secondStep.recoveryPlaceholder": "XXXX-XXXX-XXXX",
+  "secondStep.codeRejected": "Код не підійшов",
   "secondStep.codeFormat": "Введіть 6 цифр",
   "secondStep.useRecovery": "Немає доступу? Введіть код відновлення",
   "secondStep.useFactor": "Увійти другим фактором",

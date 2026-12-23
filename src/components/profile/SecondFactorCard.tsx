@@ -10,7 +10,8 @@ import {
   TOTP_CODE_USED,
   TOTP_INVALID_CODE,
   beginTotp,
-  finishTotp,
+  enrolmentUrl,
+  finishTotpFactor,
   getSecondFactorStatus,
   regenerateRecoveryCodes,
   removeTotp,
@@ -76,6 +77,15 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
     }
   }, [])
   useEffect(() => { void load() }, [load, refreshKey])
+
+  // Just signed in with a recovery code: the lost factor is replaced here, far down the tab, so bring it into view.
+  const sectionRef = useRef<HTMLDivElement>(null)
+  const recovering = status?.StepUpMethod === "recovery-code" && factorStepUpFresh(status)
+  useEffect(() => {
+    if (!recovering) return
+    sectionRef.current?.focus({ preventScroll: true })
+    sectionRef.current?.scrollIntoView?.({ block: "start" })
+  }, [recovering])
 
   const fresh = factorStepUpFresh(status)
   const methods = status ? confirmMethods(status, passkeysSupported()) : []
@@ -158,7 +168,13 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
     setScanError("")
     setScanCodeError(null)
     try {
-      const codes = await finishTotp(scanCode)
+      const { RecoveryCodes: codes, Pending } = await finishTotpFactor(scanCode)
+      // A super administrator's first factor is held until the mailed link is opened: that step has its own screen.
+      if (Pending) {
+        closeScan()
+        window.location.assign(enrolmentUrl(window.location.href))
+        return
+      }
       // A factor change forgets every step-up of the account (backend afterFactorChange).
       change((s) => ({
         ...s,
@@ -265,7 +281,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   const lastFactor = status ? status.Passkeys === 0 : false
 
   return (
-    <Card>
+    <Card ref={sectionRef} tabIndex={-1} className="scroll-mt-20">
       <CardHeader>
         <CardTitle>{t("secondFactor.title")}</CardTitle>
         <CardDescription>{t("secondFactor.description")}</CardDescription>

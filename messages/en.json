@@ -573,6 +573,7 @@
   "secondStep.recoverySubtitle": "Enter one of the recovery codes you saved when you turned two-step verification on.",
   "secondStep.recoveryCode": "Recovery code",
   "secondStep.recoveryPlaceholder": "XXXX-XXXX-XXXX",
+  "secondStep.codeRejected": "The code did not match",
   "secondStep.codeFormat": "Enter 6 digits",
   "secondStep.useRecovery": "No access? Enter a recovery code",
   "secondStep.useFactor": "Use the second factor",
