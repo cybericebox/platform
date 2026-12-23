@@ -257,6 +257,3 @@
 	}
 }
 
-@keyframes notification-countdown {
-  to { transform: scaleX(0); }
-}

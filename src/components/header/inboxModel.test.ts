@@ -17,8 +17,8 @@ test("older backend: no Counts means no categories", () => {
   expect(inbox.parseCounts(undefined)).toBe(null)
   expect(inbox.parseCounts(null)).toBe(null)
   expect(inbox.parseCounts(3)).toBe(null)
-  expect(inbox.resolveDefaultTab("personal", null)).toBe("all")
-  expect(inbox.resolveDefaultTab("requestsIfOpen", null)).toBe("all")
+  expect(inbox.resolveDefaultTab(null)).toBe("all")
+  expect(inbox.resolveDefaultTab(null)).toBe("all")
 })
 
 test("counts are parsed tolerantly", () => {
@@ -29,14 +29,10 @@ test("counts are parsed tolerantly", () => {
   expect(inbox.parseOtherEvents("5")).toBe(0)
 })
 
-test("default tab per app", () => {
+test("every open starts on Requests while requests are open, else on All", () => {
   const none = { all: 0, requests: 0, personal: 0, activity: 0 }
-  const open = { ...none, requests: 2 }
-  expect(inbox.resolveDefaultTab("all", open)).toBe("all") // landing, event participant
-  expect(inbox.resolveDefaultTab("personal", open)).toBe("personal") // id
-  expect(inbox.resolveDefaultTab("requests", none)).toBe("requests") // event /manage
-  expect(inbox.resolveDefaultTab("requestsIfOpen", open)).toBe("requests") // admin, exercises
-  expect(inbox.resolveDefaultTab("requestsIfOpen", none)).toBe("all")
+  expect(inbox.resolveDefaultTab({ ...none, requests: 2 })).toBe("requests")
+  expect(inbox.resolveDefaultTab(none)).toBe("all")
 })
 
 const request = (id: string, fields: Partial<Message> = {}) => item(id, { Category: "requests", ActionRequired: true, ...fields })
@@ -136,11 +132,11 @@ test("optimistic counts", () => {
 })
 
 test("queries carry the category and the event scope", () => {
-  expect(inbox.inboxQuery("all")).toBe("?site=id")
-  expect(inbox.inboxQuery("requests")).toBe("?site=id&category=requests")
-  expect(inbox.inboxQuery("personal", "ev1")).toBe("?site=id&event=ev1&category=personal")
-  expect(inbox.inboxQuery("all", undefined, { since: "" })).toBe("?site=id&since=")
-  expect(inbox.inboxQuery("activity", undefined, { before: "c" })).toBe("?site=id&category=activity&before=c")
+  expect(inbox.inboxQuery("id", "all")).toBe("?site=id")
+  expect(inbox.inboxQuery("id", "requests")).toBe("?site=id&category=requests")
+  expect(inbox.inboxQuery("id", "personal", "ev1")).toBe("?site=id&event=ev1&category=personal")
+  expect(inbox.inboxQuery("id", "all", undefined, { since: "" })).toBe("?site=id&since=")
+  expect(inbox.inboxQuery("id", "activity", undefined, { before: "c" })).toBe("?site=id&category=activity&before=c")
 })
 
 test("resolved line keys exist in both catalogs", () => {
