@@ -99,7 +99,7 @@ describe("top-bar inbox", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Вхідні/ }))
     const row = await screen.findByRole("listitem")
     const resolve = within(row).getByRole("button", { name: "Вирішено" })
-    // The link covers the row; the button sits above it (header.css).
+    // The link covers the row; the button sits above it (user-menus.css).
     expect(resolve.parentElement).toHaveClass("ib-head-card__actions")
     fireEvent.click(resolve)
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/notifications/inbox/1/resolve", {}))

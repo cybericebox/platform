@@ -6,7 +6,7 @@ import { TopBar } from "./TopBar"
 vi.mock("next/navigation", () => ({ usePathname: () => "/proposals", useRouter: () => ({ push: vi.fn() }) }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { FirstName: "Ada", LastName: "L", Email: "a@example.org" }, can: () => true }) }))
 vi.mock("./AccessContext", () => ({ useExerciseAccess: () => ({ access: { IsAdmin: true } }) }))
-vi.mock("@/components/header/InboxButton", () => ({ InboxButton: () => null }))
+vi.mock("@/components/user-menus/InboxButton", () => ({ InboxButton: () => null }))
 vi.mock("./RunningTestsMenu", () => ({ RunningTestsMenu: () => null }))
 vi.mock("./BookingsMenu", () => ({ BookingsMenu: () => null }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))

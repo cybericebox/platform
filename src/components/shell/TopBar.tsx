@@ -1,8 +1,8 @@
 "use client"
 import { usePathname } from "next/navigation"
-import { AccountMenu } from "@/components/header/AccountMenu"
-import { accountLinks } from "@/components/header/accountLinks"
-import { InboxButton } from "@/components/header/InboxButton"
+import { AccountMenu } from "@/components/user-menus/AccountMenu"
+import { accountLinks } from "@/components/user-menus/accountLinks"
+import { InboxButton } from "@/components/user-menus/InboxButton"
 import { useRole } from "@/lib/useRole"
 import { apiPost, mediaUrl } from "@/api/client"
 import { t } from "@/i18n/t"
@@ -14,7 +14,6 @@ import { COOKIE_POLICY_HREF } from "@/components/consent/cookiePolicyHref"
 import { adminOrigin, idOrigin } from "@/lib/origins"
 import { initials } from "@/lib/initials"
 import { Menu } from "lucide-react"
-import { useExerciseAccess } from "./AccessContext"
 
 // Sign out from this origin so the API clears the session, then go straight to
 // the id sign-in page (same flow as the admin app).
@@ -30,8 +29,7 @@ async function signOutAndRedirect(): Promise<void> {
 export function TopBar({ onMenuClick, menuButtonRef }: { onMenuClick?: () => void; menuButtonRef?: Ref<HTMLButtonElement> }) {
   const pathname = usePathname()
   const section = pathname.startsWith("/proposals") ? "exercises.nav.proposals" : pathname.startsWith("/guide") ? "exercises.guide.section" : "exercises.nav.catalog"
-  const { me, can } = useRole()
-  const { access } = useExerciseAccess()
+  const { me, role, can, identity } = useRole()
   const returnTo = typeof window !== "undefined" ? window.location.href : ""
   return (
     <header className="ib-topbar sticky top-0 z-(--ib-z-header) justify-between max-md:px-4!">
@@ -39,15 +37,17 @@ export function TopBar({ onMenuClick, menuButtonRef }: { onMenuClick?: () => voi
         <button ref={menuButtonRef} type="button" aria-label={t("exercises.shell.openMenu")} onClick={onMenuClick} className="ib-hit shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent md:hidden"><Menu className="h-5 w-5" /></button>
         <span className="truncate text-sm font-semibold text-foreground">{t(section)}</span>
       </div>
-      <div className="ib-head-tools shrink-0">
+      <div className="flex shrink-0 items-center gap-3">
         <RunningTestsMenu />
-        <InboxButton enabled={can("notifications.self")} />
+        {/* another account starts its bell and menu from nothing */}
+        <InboxButton key={`bell:${identity}`} enabled={can("notifications.self")} />
         <AccountMenu
+          key={`menu:${identity}`}
           name={me ? `${me.FirstName} ${me.LastName}`.trim() || me.Email : ""}
           detail={me?.Email}
           picture={me?.Picture ? mediaUrl(me.Picture) : undefined}
           initials={initials(me?.FirstName, me?.LastName, me?.Email)}
-          links={accountLinks("exercises", { adminTier: Boolean(access?.IsAdmin), catalog: true, returnTo }, { id: idOrigin, admin: adminOrigin, exercises: "" })}
+          links={accountLinks("exercises", { adminTier: Boolean(role) && role !== "user", catalog: true, returnTo }, { id: idOrigin, admin: adminOrigin, exercises: "" })}
           feedback={<FeedbackLink />}
           cookiesHref={COOKIE_POLICY_HREF}
           onCookies={openConsentSettings}

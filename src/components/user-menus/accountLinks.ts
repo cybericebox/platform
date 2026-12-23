@@ -1,5 +1,5 @@
 /**
- * accountLinks.ts — the platform links of the account menu (AccountMenu.tsx draws it). Part of the shared header core: the same bytes in every frontend (core.sha256.json).
+ * accountLinks.ts — the platform links of the account menu (AccountMenu.tsx draws it). Part of the shared user menus: the same bytes in every frontend (core.sha256.json).
  *
  * Every frontend shows the same entries in the same order, with the same labels and icons:
  * "Profile", "Platform panel" (admin-tier), "Exercise catalog" (admins and event staff), a

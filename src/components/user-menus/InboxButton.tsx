@@ -2,7 +2,7 @@
 
 /* eslint-disable @eslint-react/dom-no-dangerously-set-innerhtml -- Notification HTML is sanitized with DOMPurify at each insertion point. */
 
-// Part of the shared header core: the same bytes in every frontend (core.sha256.json). Change it in all five.
+// Part of the shared user menus: the same bytes in every frontend (core.sha256.json). Change it in all five.
 
 // Categorized inbox (docs/INBOX-DESIGN.md §3, §8): the bell, the window behind it and the pop-ins.
 
@@ -23,7 +23,7 @@ import { NotificationPopIn } from "./NotificationPopIn"
 import {
   Empty, INBOX_READ_KEY, LoadFailed, Loader, SITE, Tooltip, api, canStore, pulseNow, subscribeInbox, useHeaderText, useLeaveGuard,
 } from "./site"
-import "./header.css"
+import "./user-menus.css"
 
 // A link here with ?inbox opens the window on arrival (the event site's "N more in other events").
 const OPEN_PARAM = "inbox"
@@ -81,6 +81,8 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
   const unreadCountRef = useRef(0)
   const countsRef = useRef<InboxCounts | null>(null)
   const tabRef = useRef<InboxTab>("all")
+  // The tab the rows on screen were read for.
+  const rowsTabRef = useRef<InboxTab>("all")
   const olderCursorRef = useRef<string | null>(null)
   const loadingOlderRef = useRef(false)
   const listRevisionRef = useRef(0)
@@ -149,10 +151,17 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
         })), current))
         const readById = new Map(list.map((item) => [item.ID, !isUnread(item)]))
         setPopIns((previous) => previous.filter((item) => !readById.get(item.ID)))
+        rowsTabRef.current = current
         setLoadFailure(null)
         return list
       })
-      .catch((cause) => { setLoadFailure({ cause }); return null })
+      .catch((cause) => {
+        if (revision !== listRevisionRef.current) return null
+        // Rows of another tab never stand under this one: without its own rows the block shows the failure.
+        if (rowsTabRef.current !== current) setItems([])
+        setLoadFailure({ cause })
+        return null
+      })
       .finally(() => { if (revision === listRevisionRef.current) setLoading(false) })
   }, [eventId])
 
@@ -195,7 +204,8 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
       if (result.Unread !== unreadCountRef.current + fresh.length && openRef.current) {
         const latest = await refresh()
         poppable = latest ? poppable.filter((item) => latest.some((entry) => entry.ID === item.ID && isUnread(entry))) : []
-      } else {
+      } else if (rowsTabRef.current === tabRef.current) {
+        // A failed tab stays failed until its own list arrives.
         setLoadFailure(null)
       }
       if (!active) return false

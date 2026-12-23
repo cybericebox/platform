@@ -1,4 +1,4 @@
-// The shared header core is the same bytes in every frontend: main, id, admin, exercises and event keep identical copies
+// The shared user menus is the same bytes in every frontend: main, id, admin, exercises and event keep identical copies
 // of these files and of this list (the repositories have no shared package). A change goes to all five, with the list.
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
