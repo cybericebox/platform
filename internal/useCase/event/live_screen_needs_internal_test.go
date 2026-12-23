@@ -171,13 +171,12 @@ func TestWithOwnRow(t *testing.T) {
 	}
 }
 
-// Partial credit and the penalty of a hint are lines of the timeline, never solves: not in the facts nor in the lists.
+// The penalty of a hint is a line of the timeline, never a solve: not in the facts nor in the lists.
 func TestFactsAndSolveListsCountSolvesOnly(t *testing.T) {
 	source := fullSnapshot()
 	team := source.Scoreboard[0].TeamID
 	early := source.Timeline[5].SolvedAt.Add(-time.Hour)
 	source.Timeline = append(source.Timeline,
-		EventScoreTimelineEntryView{EventTeamID: team, EventChallengeID: uuid.Must(uuid.NewV7()), Points: 50, SolvedAt: early, Partial: true},
 		EventScoreTimelineEntryView{EventTeamID: team, EventChallengeID: uuid.Must(uuid.NewV7()), Points: -10, SolvedAt: early})
 	got := cutResultsForScreen(source, eventContentModel.LiveDataNeeds{FactSolves: true, FactSolvedTasks: true, FactFirstSolve: true})
 	if got.Facts.Solves != 6 || got.Facts.SolvedTasks != 6 || got.Facts.FirstSolve.EventTeamID != source.Scoreboard[5].TeamID {

@@ -117,7 +117,7 @@ func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, s
 		if statErr != nil {
 			log.Warn().Err(statErr).Stringer("event_id", eventID).Msg("live results: task count failed")
 		} else {
-			view.Tasks = &statistics.PublishedChallengeCount
+			view.Tasks = &statistics.PublishedFlagCount
 			view.MaxPoints = &statistics.PublishedMaxPoints
 		}
 	}
@@ -288,7 +288,7 @@ func (u *EventUseCase) scoreTimeline(ctx context.Context, scores scoreReader, ev
 		if cutoff != nil && own != nil && item.EventTeamID == *own {
 			continue
 		}
-		out = append(out, EventScoreTimelineEntryView{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt, Partial: item.Partial})
+		out = append(out, EventScoreTimelineEntryView{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt})
 	}
 	if cutoff == nil || own == nil {
 		return out, nil
@@ -299,7 +299,7 @@ func (u *EventUseCase) scoreTimeline(ctx context.Context, scores scoreReader, ev
 	}
 	for _, item := range withOwn {
 		if item.EventTeamID == *own {
-			out = append(out, EventScoreTimelineEntryView{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt, Partial: item.Partial})
+			out = append(out, EventScoreTimelineEntryView{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].SolvedAt.Before(out[j].SolvedAt) })
@@ -322,7 +322,7 @@ func (u *EventUseCase) ListOwnScoreTimeline(ctx context.Context, eventID, userID
 	}
 	out := make([]OwnScoreTimelineEntryView, 0, len(entries))
 	for _, entry := range entries {
-		out = append(out, OwnScoreTimelineEntryView{EventChallengeID: entry.EventChallengeID, Points: entry.Points, SolvedAt: entry.SolvedAt, Partial: entry.Partial})
+		out = append(out, OwnScoreTimelineEntryView{EventChallengeID: entry.EventChallengeID, Points: entry.Points, SolvedAt: entry.SolvedAt})
 	}
 	return out, nil
 }

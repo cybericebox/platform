@@ -77,12 +77,12 @@ func TestBigTaskProgressCountsSolvedQuestionsPerTask(t *testing.T) {
 	}
 }
 
-// Partial credit and a hint penalty are not a solved question of a big task.
+// A hint penalty is not a solved question of a big task.
 func TestBigTaskProgressCountsSolvesOnly(t *testing.T) {
 	f := newBigTaskFixture()
-	partial, penalty := f.solve(f.team1, f.a2, 5), f.solve(f.team2, f.b1, 6)
-	partial.Partial, partial.Points, penalty.Points = true, 50, -10
-	timeline := []EventScoreTimelineEntryView{f.solve(f.team1, f.a1, 1), partial, penalty}
+	first, penalty := f.solve(f.team1, f.a2, 5), f.solve(f.team2, f.b1, 6)
+	first.Points, penalty.Points = -5, -10
+	timeline := []EventScoreTimelineEntryView{f.solve(f.team1, f.a1, 1), first, penalty}
 	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil, eventModel.LifecycleStarted)
 	if got := f.view.Scoreboard[0].TaskDone; len(got) != 2 || got[0] != 1 || got[1] != 0 {
 		t.Fatalf("team 1 = %v", got)

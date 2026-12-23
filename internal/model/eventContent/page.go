@@ -142,7 +142,9 @@ type Statistics struct {
 	TeamCount, ApprovedTeamCount               int64
 	ParticipantCount, ApprovedParticipantCount int64
 	ChallengeCount, PublishedChallengeCount    int64
-	SolvedChallengeCount, SolveCount           int64
+	// PublishedFlagCount: the published tasks the results count, the ones answered by a flag.
+	PublishedFlagCount               int64
+	SolvedChallengeCount, SolveCount int64
 	// PublishedMaxPoints sums the top value of every published task: its
 	// effective static points, or its resolved dynamic profile's max points.
 	PublishedMaxPoints int64

@@ -1,9 +1,8 @@
 -- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                ip, credit)
+                                ip)
 VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(event_team_id), sqlc.arg(team_challenge_id), sqlc.arg(user_id),
-        sqlc.arg(answer), sqlc.arg(correct), sqlc.arg(received_at), sqlc.arg(created_at), sqlc.narg(ip),
-        sqlc.arg(credit))
+        sqlc.arg(answer), sqlc.arg(correct), sqlc.arg(received_at), sqlc.arg(created_at), sqlc.narg(ip))
 RETURNING *;
 
 -- name: GetEventSolutionAttemptCursor :one
@@ -64,7 +63,7 @@ SELECT ca.id,
        ca.received_at,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
-       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS attempts_allowed,
+       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type = 0 THEN cfg.max_flag_attempts END) AS attempts_allowed,
        used.wrong::bigint AS attempts_used
 FROM effective_challenge_attempts ca
 JOIN challenge_attempts raw ON raw.id = ca.id
@@ -312,7 +311,7 @@ FROM (SELECT ca.received_at
 -- The flag attempt limit of one team challenge (the task's own value, else the event's; NULL = unlimited) and the
 -- wrong submissions counted against it. Only wrong attempts received before the first effective correct one count:
 -- once a task is solved nothing more is counted, and after an annulment those later attempts stay uncounted.
-SELECT COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS max_attempts,
+SELECT COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type = 0 THEN cfg.max_flag_attempts END) AS max_attempts,
        s.wrong::bigint AS wrong,
        s.solved::bool AS solved
 FROM team_challenges tc
@@ -331,7 +330,7 @@ WHERE tc.id = sqlc.arg(team_challenge_id);
 -- name: ListTeamChallengeAttemptLimits :many
 -- GetTeamChallengeAttemptLimit for every limited team challenge of one team (the participant board).
 SELECT tc.id AS team_challenge_id,
-       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS max_attempts,
+       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type = 0 THEN cfg.max_flag_attempts END) AS max_attempts,
        s.wrong::bigint AS wrong,
        s.solved::bool AS solved
 FROM team_challenges tc
@@ -346,7 +345,7 @@ CROSS JOIN LATERAL (
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.event_team_id = sqlc.arg(event_team_id)
-  AND COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) IS NOT NULL;
+  AND COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type = 0 THEN cfg.max_flag_attempts END) IS NOT NULL;
 
 -- name: GetEventSolutionAttemptIdentity :one
 SELECT ca.event_team_id,tc.event_challenge_id

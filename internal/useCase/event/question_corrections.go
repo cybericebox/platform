@@ -569,7 +569,7 @@ func (u *EventUseCase) planAcceptChoice(ctx context.Context, corrections *eventC
 		return plan, invalid
 	}
 	// What the key accepts already needs no correction.
-	already, _, err := plan.answer.Judge(variant.AnswerKey, "", canonical, canonical)
+	already, err := plan.answer.Judge(variant.AnswerKey, "", canonical, canonical)
 	if err != nil {
 		return plan, model.ErrPlatform.WithError(err).WithMessage("Failed to judge the answer").Err()
 	}

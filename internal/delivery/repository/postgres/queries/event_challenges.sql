@@ -69,6 +69,8 @@ RETURNING *;
 WITH challenges AS (
     SELECT count(*)::bigint AS challenge_count,
            count(*) FILTER (WHERE ec.published AND ee.open_mode <> 4)::bigint AS published_challenge_count,
+           -- the tasks the results count: the ones answered by a flag
+           count(*) FILTER (WHERE ec.published AND ee.open_mode <> 4 AND ec.task_type = 0)::bigint AS published_flag_count,
            COALESCE(sum(
                ec.points
                -- plus the bonus of the first place, where the task can give it
@@ -94,6 +96,7 @@ WITH challenges AS (
 )
 SELECT challenges.challenge_count,
        challenges.published_challenge_count,
+       challenges.published_flag_count,
        challenges.published_max_points,
        solves.solved_challenge_count,
        solves.solve_count
@@ -106,7 +109,10 @@ CROSS JOIN solves;
 UPDATE event_challenges
 SET snapshot = sqlc.arg(snapshot),
     hints     = sqlc.arg(hints),
-    task_type = sqlc.arg(task_type)
+    task_type = sqlc.arg(task_type),
+    points            = sqlc.arg(points),
+    points_manual     = sqlc.arg(points_manual),
+    max_flag_attempts = sqlc.narg(max_flag_attempts)
 WHERE id = sqlc.arg(id)
   AND event_exercise_id = sqlc.arg(event_exercise_id);
 
@@ -213,6 +219,7 @@ FROM event_exercises ee
 WHERE ec.event_exercise_id = ee.id
   AND ee.event_id = sqlc.arg(event_id)
   AND ee.status <> 2
+  AND ec.task_type = 0
   AND NOT ec.points_manual
   AND (sqlc.narg(ids)::uuid[] IS NULL OR ec.id = ANY (sqlc.narg(ids)::uuid[]))
   AND (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty')) IS NOT NULL

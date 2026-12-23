@@ -1669,7 +1669,7 @@ func testAnswerMatches(f exerciseModel.DeployFlag, typed string, choice eventCha
 	} else if !choice.Empty() {
 		return false, challengeAttempt.ErrAnswerInvalid.Err()
 	}
-	correct, _, err := answer.Judge(f.Key, "", trimmed, raw)
+	correct, err := answer.Judge(f.Key, "", trimmed, raw)
 	if err != nil {
 		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to judge the answer").Err()
 	}
