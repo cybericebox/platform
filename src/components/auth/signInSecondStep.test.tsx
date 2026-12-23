@@ -11,6 +11,8 @@ vi.mock("@/lib/useUrlParams", () => ({ useUrlParams: () => new URLSearchParams(s
 vi.mock("@/lib/useGuestOnly", () => ({ useGuestOnly: guest }))
 vi.mock("@/lib/captcha", () => ({ executeCaptcha: async () => "none" }))
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push: () => {} }), usePathname: () => "/sign-in/" }))
+
 import { SignInScreen } from "./SignInScreen"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
