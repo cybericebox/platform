@@ -1,4 +1,6 @@
 "use client"
+import { hasCached, useCachedState } from "@/lib/pageCache"
+import { onServiceRestored } from "@/lib/serviceStatus"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { t } from "@/i18n/t"
@@ -46,11 +48,6 @@ export default function Page() {
   const catalogColumns = useCatalogColumns()
   const columns = catalogColumns.layout.columns
   const mobile = useMediaQuery("(max-width: 639px)", false)
-  const [rows, setRows] = useState<ExerciseListItem[]>([])
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(50)
-  const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   // The selected rows by ID (the selection spans pages; the bulk actions read the rights of each).
@@ -67,7 +64,15 @@ export default function Page() {
   const isAdmin = access.IsAdmin
   const [filters, setFilters] = useState<CatalogFilters>(() => initialFilters(isAdmin))
   const [search, setSearch] = useState(filters.search)
-  const [adminEvents, setAdminEvents] = useState<EventOption[]>([])
+  // The page and its size are not in the address: kept here so "back" from a task returns to them.
+  const [page, setPage] = useCachedState(`catalog:page:${filtersToSearch(filters, isAdmin)}`, 1)
+  const [pageSize, setPageSize] = useCachedState("catalog:pageSize", 50)
+  // A list opened before shows its rows at once and reads them again quietly; another filter or page keeps the
+  // previous rows under the loading state until its answer.
+  const listKey = `catalog:rows:${JSON.stringify([filters, page, pageSize])}`
+  const [{ rows, total }, setList] = useCachedState<{ rows: ExerciseListItem[]; total: number }>(listKey, { rows: [], total: 0 }, true)
+  const [loading, setLoading] = useState(() => !hasCached(listKey))
+  const [adminEvents, setAdminEvents] = useCachedState<EventOption[]>("catalog:events", [])
   // Names of the authors a shared link chose (the chips name them before the author list is opened).
   const [authorNames, setAuthorNames] = useState<Map<string, string>>(() => new Map())
   const canWrite = canCreateExercise(access)
@@ -112,10 +117,10 @@ export default function Page() {
   // A bulk action changed these tasks: their rows update in place, nothing reloads.
   function applyCards(cards: Exercise[]) {
     const byId = new Map(cards.map((card) => [card.ID, card]))
-    setRows((current) => current.map((row) => {
+    setList((current) => ({ ...current, rows: current.rows.map((row) => {
       const card = byId.get(row.ID)
       return card ? mergeCardIntoRow(row, card) : row
-    }))
+    }) }))
   }
 
   // A background import ended (any tab of this page load): the list reloads with its rows kept, so nothing flashes.
@@ -126,7 +131,7 @@ export default function Page() {
     let active = true
     listEventOptions().then((events) => { if (active) setAdminEvents(events) }).catch(() => undefined)
     return () => { active = false }
-  }, [isAdmin, loadedAccess])
+  }, [isAdmin, loadedAccess, setAdminEvents])
 
   // The authors a link chose are named once; the filter's own list names the ones picked later.
   const [initialAuthors] = useState(() => filters.authors)
@@ -179,13 +184,16 @@ export default function Page() {
 
   useEffect(() => {
     let active = true
-    queueMicrotask(() => { if (active) { setLoading(true); setError(null) } })
+    queueMicrotask(() => { if (active) { setLoading(!hasCached(listKey)); setError(null) } })
     loadCatalogPage(listExercisesPage, filters, page, pageSize)
-      .then((data) => { if (active) { setRows(data.Items); setTotal(data.Total) } })
+      .then((data) => { if (active) setList({ rows: data.Items, total: data.Total }) })
       .catch((cause) => { if (active) setError({ cause }) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [filters, page, pageSize, reloadKey])
+  }, [filters, page, pageSize, reloadKey, listKey, setList])
+
+  // After an outage the list is read again; the page itself stays.
+  useEffect(() => onServiceRestored(() => setReloadKey((key) => key + 1)), [])
 
   function goToPage(next: number) {
     if (tableScrollRef.current) tableScrollRef.current.scrollTop = 0

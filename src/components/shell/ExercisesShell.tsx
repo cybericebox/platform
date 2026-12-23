@@ -5,6 +5,7 @@ import { TopBar } from "./TopBar"
 import { Sidebar } from "./Sidebar"
 import { MobileDrawer } from "./MobileDrawer"
 import { useMediaQuery } from "./useMediaQuery"
+import { useScrollMemory } from "./useScrollMemory"
 import { SiteBanners } from "./SiteBanners"
 import { ReturnContextProvider } from "./ReturnContext"
 import { useRole } from "@/lib/useRole"
@@ -44,7 +45,10 @@ function SkipLink() {
 }
 
 function AccessGate({ children }: { children: React.ReactNode }) {
-  const { access, loading, error, retry } = useExerciseAccess()
+  const { access, loading, error, retry, version } = useExerciseAccess()
+  const { identity } = useRole()
+  // The page starts over for another account or when rights are lost.
+  const owner = `${identity}:${version}`
   const pathname = usePathname()
   // The rights did not load (5xx, network): an error with a retry, not the no-access screen.
   if (error) return <ErrorPage mode="page" status={500} error={error} onRetry={retry} />
@@ -58,15 +62,16 @@ function AccessGate({ children }: { children: React.ReactNode }) {
     return (
       <>
         <SkipLink />
-        <main id="main" tabIndex={-1} className="h-dvh overflow-hidden bg-background">{children}</main>
+        <main key={owner} id="main" tabIndex={-1} className="h-dvh overflow-hidden bg-background">{children}</main>
       </>
     )
   }
 
-  return <ReturnContextProvider><CatalogLayout>{children}</CatalogLayout></ReturnContextProvider>
+  return <ReturnContextProvider><CatalogLayout owner={owner}>{children}</CatalogLayout></ReturnContextProvider>
 }
 
-function CatalogLayout({ children }: { children: React.ReactNode }) {
+function CatalogLayout({ owner, children }: { owner: string; children: React.ReactNode }) {
+  useScrollMemory()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const desktop = useMediaQuery("(min-width: 768px)")
@@ -83,7 +88,7 @@ function CatalogLayout({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col bg-[var(--ib-surface)]">
         <SiteBanners />
         <TopBar onMenuClick={() => setMenuOpen(true)} menuButtonRef={menuButton} />
-        <main id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-auto bg-[var(--ib-surface)] p-4 md:p-6 [&>*]:shrink-0">{children}</main>
+        <main key={owner} id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-auto bg-[var(--ib-surface)] p-4 md:p-6 [&>*]:shrink-0">{children}</main>
       </div>
     </div>
   </>

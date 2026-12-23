@@ -1,5 +1,6 @@
 "use client"
 
+import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { approveProposal, listProposals, rejectProposal, type Proposal, type ProposalStatus } from "@/api/exercises/proposals"
@@ -114,7 +115,7 @@ function RejectDialog({ proposal, onClose, onDone }: { proposal: Proposal; onClo
 export default function ProposalsPage() {
   const { access } = useExerciseAccess()
   const [status, setStatus] = useState<ProposalStatus>("pending")
-  const [items, setItems] = useState<Proposal[] | null>(null)
+  const [items, setItems] = useCachedState<Proposal[] | null>(`proposals:${status}`, null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reload, setReload] = useState(0)
   const [approving, setApproving] = useState<Proposal | null>(null)
@@ -128,12 +129,12 @@ export default function ProposalsPage() {
   useEffect(() => {
     if (!isAdmin) return
     let active = true
-    queueMicrotask(() => { if (active) { setItems(null); setError(null) } })
+    queueMicrotask(() => { if (active) { if (!hasCached(`proposals:${status}`)) setItems(null); setError(null) } })
     listProposals(status)
       .then((next) => { if (active) setItems(next) })
       .catch((cause) => { if (active) { setItems([]); setError({ cause }) } })
     return () => { active = false }
-  }, [isAdmin, status, reload])
+  }, [isAdmin, status, reload, setItems])
 
   if (!isAdmin) {
     return <NoAccessScreen mode="block" title={t("exercises.proposals.forbidden")} />

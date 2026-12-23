@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { confirmServiceUnavailable, getServiceStatus, reportServiceAvailable, reportServiceUnavailable } from "@/lib/serviceStatus"
+import { confirmServiceUnavailable, getServiceStatus, reportServiceAvailable, onServiceRestored, reportServiceUnavailable } from "@/lib/serviceStatus"
 import { ServiceStatusGate } from "./ServiceStatusGate"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string, vars?: Record<string, string | number>) => vars ? `${key} ${Object.values(vars).join(" ")}` : key }))
@@ -63,7 +63,9 @@ describe("ServiceStatusGate", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
   })
 
-  it("tries again on the 3/5 s backoff, hides and reloads once the API answers", async () => {
+  it("tries again on the 3/5 s backoff, hides once the API answers and tells the blocks to read again without reloading", async () => {
+    const restored = vi.fn()
+    const unsubscribe = onServiceRestored(restored)
     vi.useFakeTimers()
     const fetch = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))
     vi.stubGlobal("fetch", fetch)
@@ -80,7 +82,9 @@ describe("ServiceStatusGate", () => {
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
     expect(getServiceStatus()).toBe("up")
-    expect(reload).toHaveBeenCalledOnce()
+    expect(restored).toHaveBeenCalledOnce()
+    expect(reload).not.toHaveBeenCalled()
+    unsubscribe()
   })
 
   it("does not overlap a manual retry with the automatic try", async () => {
