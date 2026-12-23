@@ -11,10 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/useCase/exercise"
 	"github.com/cybericebox/backend/pkg/secret"
 )
@@ -40,17 +40,18 @@ func TestTestDeployDossier(t *testing.T) {
 	variants, err := json.Marshal([]exerciseModel.Variant{{ID: variantID, Defender: &exerciseModel.Defender{Seat: "other"}}})
 	require.NoError(t, err)
 
-	setup := func(t *testing.T, row postgres.ExerciseTestDeployment) (*exercise.ExerciseUseCase, *postgresMocks.MockQuerier) {
+	setup := func(t *testing.T, row postgres.ExerciseTestDeployment, checker *rights.Checker) (*exercise.ExerciseUseCase, *postgresMocks.MockQuerier) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 		q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).AnyTimes()
 		q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, ExerciseID: exerciseID, Variants: variants}, nil).AnyTimes()
+		q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID}, nil).AnyTimes()
 		infra := &fakeInfra{status: exerciseModel.LabDeployStatus{Phase: "Ready", Ready: true}}
-		return exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}, Cipher: cipher}), q
+		return exercise.NewExerciseUseCase(exercise.Dependencies{Rights: checker, Repo: q, Infra: infra, VPNStore: &fakeVPNStore{}, Cipher: cipher}), q
 	}
 	row := postgres.ExerciseTestDeployment{ID: deployID, GroupName: "t-group", LabName: "t-lab", CreatedBy: owner, VersionID: versionID, VariantID: variantID, Dossier: stored}
-	admin := exercise.Actor{UserID: owner, Role: rbac.RoleAdmin}
+	admin := exercise.Actor{UserID: owner}
 
-	uc, _ := setup(t, row)
+	uc, _ := setup(t, row, everyRight())
 	view, err := uc.TestDeployDossier(context.Background(), admin, deployID)
 	require.NoError(t, err)
 	require.True(t, view.Declared)
@@ -60,18 +61,17 @@ func TestTestDeployDossier(t *testing.T) {
 
 	preview := row
 	preview.EventID = uuid.NullUUID{UUID: uuid.Must(uuid.NewV7()), Valid: true}
-	uc, _ = setup(t, preview)
+	uc, _ = setup(t, preview, everyRight())
 	_, err = uc.TestDeployDossier(context.Background(), admin, deployID)
 	require.True(t, errors.Is(err, exerciseModel.ErrTestDeployNotFound.Err()), "never for an event preview: %v", err)
 
-	uc, q := setup(t, row)
-	q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID}, nil).AnyTimes()
-	_, err = uc.TestDeployDossier(context.Background(), exercise.Actor{UserID: owner, Role: rbac.RoleUser}, deployID)
+	uc, _ = setup(t, row, noRights())
+	_, err = uc.TestDeployDossier(context.Background(), exercise.Actor{UserID: owner}, deployID)
 	require.True(t, errors.Is(err, exerciseModel.ErrExerciseForbidden.Err()), "a caller without author access: %v", err)
 
 	none := row
 	none.Dossier = nil
-	uc, _ = setup(t, none)
+	uc, _ = setup(t, none, everyRight())
 	view, err = uc.TestDeployDossier(context.Background(), admin, deployID)
 	require.NoError(t, err)
 	require.False(t, view.Declared)

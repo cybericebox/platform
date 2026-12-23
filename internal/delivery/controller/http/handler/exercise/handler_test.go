@@ -1921,35 +1921,35 @@ func fakeActionPermission(action exerciseUseCase.Action) rbac.Permission {
 	}
 }
 
-func (f *fakeUC) AuthorizeExercise(_ context.Context, actor exerciseUseCase.Actor, _ uuid.UUID, action exerciseUseCase.Action) (exerciseUseCase.Access, error) {
+func (f *fakeUC) AuthorizeExercise(ctx context.Context, actor exerciseUseCase.Actor, _ uuid.UUID, action exerciseUseCase.Action) (exerciseUseCase.Access, error) {
 	if f.authErr != nil {
 		return exerciseUseCase.Access{}, f.authErr
 	}
 	if f.access != nil {
 		return *f.access, nil
 	}
-	if !actor.Role.HasPermission(fakeActionPermission(action)) {
+	if !roleOf(ctx).HasPermission(fakeActionPermission(action)) {
 		return exerciseUseCase.Access{}, exerciseModel.ErrExerciseForbidden.Err()
 	}
 	return exerciseUseCase.Access{Full: true, Flags: true}, nil
 }
-func (f *fakeUC) AuthorizeFileUpload(_ context.Context, actor exerciseUseCase.Actor) error {
-	if !actor.Role.HasPermission(rbac.PermExercisesWrite) {
+func (f *fakeUC) AuthorizeFileUpload(ctx context.Context, actor exerciseUseCase.Actor) error {
+	if !roleOf(ctx).HasPermission(rbac.PermExercisesWrite) {
 		return exerciseModel.ErrExerciseForbidden.Err()
 	}
 	return nil
 }
 
 // RequireAuthor, AuthorizeImport and AuthorizeExport mirror the use case policy: RBAC, else the managed event.
-func (f *fakeUC) RequireAuthor(_ context.Context, actor exerciseUseCase.Actor) error {
-	if actor.Role.HasPermission(rbac.PermExercisesWrite) || f.managedEvent != uuid.Nil {
+func (f *fakeUC) RequireAuthor(ctx context.Context, actor exerciseUseCase.Actor) error {
+	if roleOf(ctx).HasPermission(rbac.PermExercisesWrite) || f.managedEvent != uuid.Nil {
 		return nil
 	}
 	return exerciseModel.ErrExerciseForbidden.Err()
 }
-func (f *fakeUC) AuthorizeImport(_ context.Context, actor exerciseUseCase.Actor, owner *uuid.UUID) error {
+func (f *fakeUC) AuthorizeImport(ctx context.Context, actor exerciseUseCase.Actor, owner *uuid.UUID) error {
 	f.importTargets = append(f.importTargets, owner)
-	if actor.Role.HasPermission(rbac.PermExercisesWrite) || (owner != nil && *owner == f.managedEvent && f.managedEvent != uuid.Nil) {
+	if roleOf(ctx).HasPermission(rbac.PermExercisesWrite) || (owner != nil && *owner == f.managedEvent && f.managedEvent != uuid.Nil) {
 		return nil
 	}
 	return exerciseModel.ErrExerciseForbidden.Err()
@@ -1958,8 +1958,8 @@ func (f *fakeUC) AuthorizeExportSecrets(context.Context, exerciseUseCase.Actor, 
 	return nil
 }
 
-func (f *fakeUC) AuthorizeExport(_ context.Context, actor exerciseUseCase.Actor, ids []uuid.UUID) error {
-	if actor.Role.HasPermission(rbac.PermExercisesExport) {
+func (f *fakeUC) AuthorizeExport(ctx context.Context, actor exerciseUseCase.Actor, ids []uuid.UUID) error {
+	if roleOf(ctx).HasPermission(rbac.PermExercisesExport) {
 		return nil
 	}
 	for _, id := range ids {
@@ -1973,8 +1973,8 @@ func (f *fakeUC) ListExerciseAuthors(_ context.Context, _ exerciseUseCase.Actor,
 	f.authorSearch, f.authorIDs, f.authorLimit = search, ids, limit
 	return f.authors, f.err
 }
-func (f *fakeUC) AuthorizeFileDownload(_ context.Context, actor exerciseUseCase.Actor, _ mediaModel.File) error {
-	if !actor.Role.HasPermission(rbac.PermExercisesRead) {
+func (f *fakeUC) AuthorizeFileDownload(ctx context.Context, actor exerciseUseCase.Actor, _ mediaModel.File) error {
+	if !roleOf(ctx).HasPermission(rbac.PermExercisesRead) {
 		return mediaModel.ErrFileNotFound.Err()
 	}
 	return nil
@@ -1986,8 +1986,8 @@ func (f *fakeUC) AuthorizeTestDeploy(ctx context.Context, actor exerciseUseCase.
 func (f *fakeUC) RedactFlags(_ context.Context, _ exerciseUseCase.Actor, v exerciseUseCase.VersionView) (exerciseUseCase.VersionView, error) {
 	return v, nil
 }
-func (f *fakeUC) GetAccessSummary(_ context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error) {
-	return exerciseUseCase.AccessSummary{IsAdmin: actor.Role.HasPermission(rbac.PermExercisesRead)}, f.err
+func (f *fakeUC) GetAccessSummary(ctx context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error) {
+	return exerciseUseCase.AccessSummary{IsAdmin: roleOf(ctx).HasPermission(rbac.PermExercisesRead)}, f.err
 }
 func (f *fakeUC) DuplicateExercise(context.Context, exerciseUseCase.Actor, uuid.UUID, string) (exerciseUseCase.ExerciseView, error) {
 	return exerciseUseCase.ExerciseView{}, nil
@@ -2595,4 +2595,13 @@ func (p roleProt) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
 			legacy(c)
 		}
 	}
+}
+
+// roleOf is the account role of the caller of the request: the fake decides by it, as the use case decides by rights.
+func roleOf(ctx context.Context) rbac.Role {
+	if g, ok := ctx.(*gin.Context); ok {
+		ctx = g.Request.Context()
+	}
+	claims, _ := rbac.CurrentUserSessionFromContext(ctx)
+	return claims.Role
 }

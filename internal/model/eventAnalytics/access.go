@@ -22,4 +22,3 @@ type Access struct {
 	// statistics, never the event's own staff; for everyone else the fields are absent from the answers.
 	Traffic bool
 }
-

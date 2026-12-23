@@ -205,7 +205,7 @@ func TestImportExerciseArchive_UploadsEachContentOnce(t *testing.T) {
 	archive := linkedArchive(t, "draft", `[{"tasks":[{"name":"First","attachments":[{"file":"files/a.txt"},{"file":"other/b.txt"}]}]}]`,
 		map[string]string{"files/a.txt": "same bytes", "other/b.txt": "same bytes"})
 
-	created, err := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: media}).
+	created, err := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: media}).
 		ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: archive})
 	require.NoError(t, err)
 	require.Len(t, media.uploads, 1)

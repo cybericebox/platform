@@ -19,7 +19,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/pkg/secret"
 )
 
@@ -51,7 +50,7 @@ func editUseCase(t *testing.T, version exerciseModel.ExerciseVersion, cipher *se
 		ID: version.ID, ExerciseID: version.ExerciseID, Status: string(version.Status), Variants: variants,
 	}}, nil).AnyTimes()
 	q.EXPECT().GetDraftRevision(gomock.Any(), version.ExerciseID).Return(postgres.GetDraftRevisionRow{}, pgx.ErrNoRows).AnyTimes()
-	return &ExerciseUseCase{exercises: exerciseRepo.New(q), cipher: cipher}
+	return &ExerciseUseCase{rights: everyRight(), exercises: exerciseRepo.New(q), cipher: cipher}
 }
 
 func openedEnv(t *testing.T, cipher *secret.Cipher, variant exerciseModel.Variant) map[string]string {
@@ -76,7 +75,7 @@ func TestEditExportDeliversEverySecretByNameWithAnEmptyValue(t *testing.T) {
 	require.NoError(t, err)
 	stored, _ := editedFixture(t, cipher)
 	u := editUseCase(t, stored, cipher)
-	archive, err := u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID(), Role: rbac.RoleAdmin}, stored.ExerciseID, stored.ID)
+	archive, err := u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID()}, stored.ExerciseID, stored.ID)
 	require.NoError(t, err)
 	assert.NotContains(t, string(archive), "scenario password")
 	parsed, err := ParseExerciseArchive(archive, "", DefaultLimits())
@@ -99,7 +98,7 @@ func TestEditExportThenUpdateImportKeepsSecretsAndAppliesTheEdit(t *testing.T) {
 	require.NoError(t, err)
 	stored, _ := editedFixture(t, cipher)
 	u := editUseCase(t, stored, cipher)
-	archive, err := u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID(), Role: rbac.RoleAdmin}, stored.ExerciseID, stored.ID)
+	archive, err := u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID()}, stored.ExerciseID, stored.ID)
 	require.NoError(t, err)
 
 	edited, err := ParseExerciseArchive(archive, "", DefaultLimits())
@@ -137,7 +136,7 @@ func TestKeptSecretsAreFoundOnlyByDeviceAndNameAndNeedTheKey(t *testing.T) {
 	require.NoError(t, err)
 	stored, _ := editedFixture(t, cipher)
 	u := editUseCase(t, stored, cipher)
-	archive, err := u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID(), Role: rbac.RoleAdmin}, stored.ExerciseID, stored.ID)
+	archive, err := u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID()}, stored.ExerciseID, stored.ID)
 	require.NoError(t, err)
 	parse := func() exerciseModel.ExerciseVersion {
 		parsed, parseErr := ParseExerciseArchive(archive, "", DefaultLimits())
@@ -171,7 +170,7 @@ func TestArchiveCarriesSecretValue(t *testing.T) {
 	require.NoError(t, err)
 	stored, _ := editedFixture(t, cipher)
 	u := editUseCase(t, stored, cipher)
-	archive, err := u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID(), Role: rbac.RoleAdmin}, stored.ExerciseID, stored.ID)
+	archive, err := u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID()}, stored.ExerciseID, stored.ID)
 	require.NoError(t, err)
 	carries, err := u.ArchiveCarriesSecretValue(archive, DefaultLimits())
 	require.NoError(t, err)
@@ -193,7 +192,7 @@ func TestEditedArchiveTarget(t *testing.T) {
 	require.NoError(t, err)
 	stored, _ := editedFixture(t, cipher)
 	u := editUseCase(t, stored, cipher)
-	admin := Actor{UserID: freshID(), Role: rbac.RoleAdmin}
+	admin := Actor{UserID: freshID()}
 	archive, err := u.ExportTaskVersionForEdit(context.Background(), admin, stored.ExerciseID, stored.ID)
 	require.NoError(t, err)
 
@@ -201,8 +200,8 @@ func TestEditedArchiveTarget(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, stored.ExerciseID, target.ExerciseID, "an editor of the task: it is an edit of it")
 
-	nobody := Actor{UserID: freshID(), Role: rbac.RoleUser}
-	_, err = u.EditedArchiveTarget(context.Background(), nobody, archive, DefaultLimits())
+	nobody := Actor{UserID: freshID()}
+	_, err = (&ExerciseUseCase{exercises: u.exercises, cipher: cipher}).EditedArchiveTarget(context.Background(), nobody, archive, DefaultLimits())
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseForbidden.Err(), "the edit of a task the user may not edit is refused, never imported as a new task")
 
 	files, err := ReadArchiveV1(bytes.NewReader(archive), DefaultLimits())
@@ -224,19 +223,19 @@ func TestEditedArchiveTargetRefusesATaskThatIsArchivedOrGone(t *testing.T) {
 	cipher, err := secret.New(strings.Repeat("57", 32))
 	require.NoError(t, err)
 	stored, _ := editedFixture(t, cipher)
-	admin := Actor{UserID: freshID(), Role: rbac.RoleAdmin}
+	admin := Actor{UserID: freshID()}
 	archive, err := editUseCase(t, stored, cipher).ExportTaskVersionForEdit(context.Background(), admin, stored.ExerciseID, stored.ID)
 	require.NoError(t, err)
 
 	archived := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	archived.EXPECT().GetExerciseByID(gomock.Any(), stored.ExerciseID).Return(postgres.Exercise{ID: stored.ExerciseID, Name: stored.Name,
 		ArchivedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true}}, nil).AnyTimes()
-	_, err = (&ExerciseUseCase{exercises: exerciseRepo.New(archived), cipher: cipher}).EditedArchiveTarget(context.Background(), admin, archive, DefaultLimits())
+	_, err = (&ExerciseUseCase{rights: everyRight(), exercises: exerciseRepo.New(archived), cipher: cipher}).EditedArchiveTarget(context.Background(), admin, archive, DefaultLimits())
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseArchived.Err())
 
 	gone := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	gone.EXPECT().GetExerciseByID(gomock.Any(), stored.ExerciseID).Return(postgres.Exercise{}, pgx.ErrNoRows).AnyTimes()
-	_, err = (&ExerciseUseCase{exercises: exerciseRepo.New(gone), cipher: cipher}).EditedArchiveTarget(context.Background(), admin, archive, DefaultLimits())
+	_, err = (&ExerciseUseCase{rights: everyRight(), exercises: exerciseRepo.New(gone), cipher: cipher}).EditedArchiveTarget(context.Background(), admin, archive, DefaultLimits())
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseNotFound.Err())
 }
 
@@ -254,8 +253,8 @@ func TestEditExportRefusesAnArchivedTask(t *testing.T) {
 		ID: stored.ID, ExerciseID: stored.ExerciseID, Status: "published", Variants: variants,
 	}}, nil).AnyTimes()
 	q.EXPECT().GetDraftRevision(gomock.Any(), stored.ExerciseID).Return(postgres.GetDraftRevisionRow{}, pgx.ErrNoRows).AnyTimes()
-	u := &ExerciseUseCase{exercises: exerciseRepo.New(q), cipher: cipher}
-	_, err = u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID(), Role: rbac.RoleAdmin}, stored.ExerciseID, stored.ID)
+	u := &ExerciseUseCase{rights: everyRight(), exercises: exerciseRepo.New(q), cipher: cipher}
+	_, err = u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID()}, stored.ExerciseID, stored.ID)
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseArchived.Err())
 }
 
@@ -275,8 +274,8 @@ func TestEditExportRecordsThePublishedVersion(t *testing.T) {
 		ID: published, ExerciseID: stored.ExerciseID, Status: "published", Variants: variants,
 	}}, nil).AnyTimes()
 	q.EXPECT().GetDraftRevision(gomock.Any(), stored.ExerciseID).Return(postgres.GetDraftRevisionRow{}, pgx.ErrNoRows).AnyTimes()
-	u := &ExerciseUseCase{exercises: exerciseRepo.New(q), cipher: cipher}
-	archive, err := u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID(), Role: rbac.RoleAdmin}, stored.ExerciseID, published)
+	u := &ExerciseUseCase{rights: everyRight(), exercises: exerciseRepo.New(q), cipher: cipher}
+	archive, err := u.ExportTaskVersionForEdit(context.Background(), Actor{UserID: freshID()}, stored.ExerciseID, published)
 	require.NoError(t, err)
 	parsed, err := ParseExerciseArchive(archive, "", DefaultLimits())
 	require.NoError(t, err)
@@ -302,8 +301,8 @@ func TestEditExportOfATaskWithAWorkingCopyIsTheWorkingCopy(t *testing.T) {
 	q.EXPECT().GetDraftRevision(gomock.Any(), stored.ExerciseID).Return(postgres.GetDraftRevisionRow{ID: draft, UpdatedAt: at}, nil).AnyTimes()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), published).Return(postgres.ExerciseVersion{ID: published, ExerciseID: stored.ExerciseID}, nil).AnyTimes()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), foreign).Return(postgres.ExerciseVersion{ID: foreign, ExerciseID: freshID()}, nil).AnyTimes()
-	u := &ExerciseUseCase{exercises: exerciseRepo.New(q), cipher: cipher}
-	admin := Actor{UserID: freshID(), Role: rbac.RoleAdmin}
+	u := &ExerciseUseCase{rights: everyRight(), exercises: exerciseRepo.New(q), cipher: cipher}
+	admin := Actor{UserID: freshID()}
 
 	archive, err := u.ExportTaskVersionForEdit(context.Background(), admin, stored.ExerciseID, published)
 	require.NoError(t, err)

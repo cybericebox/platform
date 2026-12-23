@@ -9,6 +9,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -38,6 +39,8 @@ type IMedia interface {
 }
 
 type ExerciseUseCase struct {
+	// rights answers for work outside a request (jobs); a request carries its own checker.
+	rights      *rights.Checker
 	repo        IRepository
 	exercises   *exerciseRepo.Repository
 	testDeploys *testDeployRepo.Repository
@@ -153,6 +156,8 @@ type Dependencies struct {
 	FileGCGrace time.Duration
 	// Settings give the archive limits and test run leases in force (the platform settings); nil: the defaults.
 	Settings ISettings
+	// Rights answers what a person may do where no request carries a checker (jobs); nil holds nothing.
+	Rights *rights.Checker
 }
 
 // ISettings is the platform settings source (satisfied by *platformSettingsUseCase.PlatformSettingsUseCase).
@@ -182,6 +187,7 @@ func (u *ExerciseUseCase) FlagPolicy() FlagPolicy {
 
 func NewExerciseUseCase(deps Dependencies) *ExerciseUseCase {
 	return &ExerciseUseCase{
+		rights:      deps.Rights,
 		repo:        deps.Repo,
 		exercises:   exerciseRepo.New(deps.Repo),
 		testDeploys: testDeployRepo.New(deps.Repo),

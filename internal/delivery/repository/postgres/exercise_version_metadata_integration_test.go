@@ -111,6 +111,7 @@ func TestExerciseMetadataCatalogProjectionUsesOneVisibleSnapshot(t *testing.T) {
 	viewer := mustSeedUser(t, db, "metadata-manager@test.test")
 	_, err := db.Queries.CreateEventManager(ctx, postgres.CreateEventManagerParams{EventID: event.ID, UserID: viewer, Role: 1, CreatedAt: itNow})
 	require.NoError(t, err)
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, viewer)
 	ex := mustCreateExerciseFull(t, repo, "Public old name", "public description", []string{"web"}, itNow)
 	mustShareWithEvents(t, db, ex.ID, event.ID)
 	ex, err = repo.GetByID(ctx, ex.ID)

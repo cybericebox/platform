@@ -64,7 +64,7 @@ func importDocument(t *testing.T, document []byte) (exercise.ParsedExerciseArchi
 	if err != nil {
 		return parsed, err
 	}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), })
 	return parsed, exercise.ValidateImportContentForTest(context.Background(), uc, &parsed, false)
 }
 

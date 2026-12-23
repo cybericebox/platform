@@ -82,7 +82,7 @@ func TestProvideTaskDeliversTheArchiveOfAnEditorAsAnUploadAndAnswers(t *testing.
 
 	// it is authorized as the user the subject belongs to, for that task and version
 	require.Len(t, tasks.asked, 1)
-	assert.Equal(t, exerciseUseCase.Actor{UserID: runActor.UserID, Role: rbac.RoleAdmin}, tasks.asked[0].Actor)
+	assert.Equal(t, exerciseUseCase.Actor{UserID: runActor.UserID}, tasks.asked[0].Actor)
 	assert.Equal(t, runExercise, tasks.asked[0].Exercise)
 	assert.Equal(t, runVersion, tasks.asked[0].Version)
 }

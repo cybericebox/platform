@@ -9,9 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
@@ -106,9 +108,9 @@ func TestSourceReimportAtomicallyUpdatesDraftAndCreatesNewFamily(t *testing.T) {
 			if failLast {
 				worker = commitFailureWorker{worker}
 			}
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: postgresArchiveMedia{newFakeMedia(), db.Queries}, CatalogUoW: worker})
+			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: postgresArchiveMedia{newFakeMedia(), db.Queries}, CatalogUoW: worker})
 			uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-			actor := exercise.Actor{UserID: user.ID, Role: rbac.RoleSuperAdmin}
+			actor := exercise.Actor{UserID: user.ID}
 			in := exercise.PreviewArchiveInput{UploadID: archiveUpID, Targets: []exercise.ImportTarget{{ItemKey: "a", Mode: "update", ExerciseID: entity.ID}, {ItemKey: "b", Mode: "new"}}}
 			preview, err := uc.PreviewArchiveImport(ctx, actor, in)
 			require.NoError(t, err)
@@ -216,7 +218,7 @@ func testAtomicImportOutcome(t *testing.T) {
 			sources := newPostgresSources(t, db)
 			sources.stage(archiveUpID, user.ID, mustExerciseArchive(t, `{"name":"Atomic durable import"}`, `[{"status":"draft","variants":[]}]`), mediaModel.UploadPurposeExerciseArchive)
 			worker := outcomeWorker{IUnitOfWorker: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool)), failDone: mode == "outcome-write-rolls-back", lostAck: mode == "lost-commit-ack"}
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: worker})
+			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: worker})
 			var args jobsModel.ExerciseImportArgs
 			uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources, Images: &fakeImages{}, Queue: func(_ context.Context, in jobsModel.ExerciseImportArgs) error { args = in; return nil }})
 			id, err := uc.QueueArchiveImport(ctx, exercise.QueueImportInput{Source: exerciseModel.ImportSourceUpload, SourceID: archiveUpID, CreatedBy: user.ID})
@@ -307,9 +309,9 @@ func TestReimportRechecksPreviewAgainstConcurrentFamilyAndActorChanges(t *testin
 				require.NoError(t, err)
 				before = state()
 			}}
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: worker})
+			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: rights.NewChecker(rightsRepo.New(db.Queries), rights.FactorsOff, nil), Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: worker})
 			uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-			actor := exercise.Actor{UserID: user.ID, Role: rbac.RoleSuperAdmin}
+			actor := exercise.Actor{UserID: user.ID}
 			in := exercise.PreviewArchiveInput{UploadID: archiveUpID, Targets: []exercise.ImportTarget{{ItemKey: ".", Mode: "update", ExerciseID: e.ID}}}
 			preview, err := uc.PreviewArchiveImport(ctx, actor, in)
 			require.NoError(t, err)
@@ -347,11 +349,11 @@ func TestQueuedReimportRestoresPlanAndRechecksRightsBeforeMutation(t *testing.T)
 			require.NoError(t, err)
 			sources := newPostgresSources(t, db)
 			sources.stage(archiveUpID, user.ID, mustExerciseArchive(t, `{"name":"Queued updated name"}`, `[{"status":"draft","admin_note":"queued import content","variants":[]}]`), mediaModel.UploadPurposeExerciseArchive)
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
+			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
 			var args jobsModel.ExerciseImportArgs
 			uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources, Images: &fakeImages{}, Queue: func(_ context.Context, in jobsModel.ExerciseImportArgs) error { args = in; return nil }})
 			in := exercise.PreviewArchiveInput{UploadID: archiveUpID, Targets: []exercise.ImportTarget{{ItemKey: ".", Mode: "update", ExerciseID: e.ID}}}
-			preview, err := uc.PreviewArchiveImport(ctx, exercise.Actor{UserID: user.ID, Role: user.Role}, in)
+			preview, err := uc.PreviewArchiveImport(ctx, exercise.Actor{UserID: user.ID}, in)
 			require.NoError(t, err)
 			id, err := uc.QueueArchiveImport(ctx, exercise.QueueImportInput{Source: exerciseModel.ImportSourceUpload, SourceID: archiveUpID, CreatedBy: user.ID, Options: exercise.ImportOptions{Targets: in.Targets, ConfirmedUpdates: []exercise.ConfirmedImportUpdate{{ItemKey: ".", Revision: preview.Items[0].ConfirmationRevision, ReplaceDraft: true}}}})
 			require.NoError(t, err)
@@ -419,9 +421,9 @@ func TestConcurrentReimportsWithReversedChoicesSerializeWithoutDeadlock(t *testi
 	firstSource, secondSource := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	sources.stage(firstSource, user.ID, archive, mediaModel.UploadPurposeExerciseArchive)
 	sources.stage(secondSource, user.ID, archive, mediaModel.UploadPurposeExerciseArchive)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: newFakeMedia(), CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	actor := exercise.Actor{UserID: user.ID, Role: user.Role}
+	actor := exercise.Actor{UserID: user.ID}
 	requests := make([]exercise.CommitArchiveInput, 2)
 	for i, id := range []uuid.UUID{firstSource, secondSource} {
 		in := exercise.PreviewArchiveInput{UploadID: id, Targets: []exercise.ImportTarget{{ItemKey: "a", Mode: "update", ExerciseID: ids[0]}, {ItemKey: "b", Mode: "update", ExerciseID: ids[1]}}}

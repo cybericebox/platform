@@ -9,12 +9,12 @@ import (
 	"io"
 	"strings"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
 	appErr "github.com/cybericebox/backend/pkg/err"
 	"github.com/cybericebox/backend/pkg/ociregistry"
@@ -32,7 +32,6 @@ type archiveImageInspector interface {
 // ListImportTargets applies write policy in SQL before keyset pagination. The
 // same policy is checked again for an actual preview target, then at commit.
 func (u *ExerciseUseCase) ListImportTargets(ctx context.Context, actor Actor, search string, cursor uuid.UUID, limit int) (pagination.CursorPage[ImportTargetExercise], error) {
-	actor = u.withReach(ctx, actor)
 	if err := u.RequireAuthor(ctx, actor); err != nil {
 		return pagination.CursorPage[ImportTargetExercise]{}, err
 	}
@@ -42,7 +41,11 @@ func (u *ExerciseUseCase) ListImportTargets(ctx context.Context, actor Actor, se
 	if limit < 1 || limit > pagination.MaxPageSize {
 		return pagination.CursorPage[ImportTargetExercise]{}, pagination.ErrInvalidPageSize
 	}
-	params := exerciseRepo.ImportTargetParams{WriterAll: actor.has(rbac.PermExercisesWrite), ViewerID: actor.UserID, Search: strings.TrimSpace(search), CursorID: cursor, Limit: int32(limit + 1)}
+	writes, _, err := u.holdsSomewhere(ctx, actor, rights.ModuleEdit)
+	if err != nil {
+		return pagination.CursorPage[ImportTargetExercise]{}, err
+	}
+	params := exerciseRepo.ImportTargetParams{WriterAll: writes.All, EventIDs: writes.Events, ModuleIDs: writes.Modules, Search: strings.TrimSpace(search), CursorID: cursor, Limit: int32(limit + 1)}
 	rows, err := u.exercises.ImportTargets(ctx, params)
 	if err != nil {
 		return pagination.CursorPage[ImportTargetExercise]{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list import targets").Err()

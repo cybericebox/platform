@@ -9,19 +9,20 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
 )
 
-// The catalog rights per role (docs/reviews/catalog-rights.md): who may create, import and export where.
-// Event roles: 0 owner, 1 manager, 2 viewer; "outsider" is a user with no membership of the event.
+// The catalog rights per ready role: who may create, import and export where. "other event" is a role held at an event
+// that owns neither the module nor the request.
 type rightsCase struct {
-	name        string
-	role        rbac.Role
-	memberships []postgres.ListUserEventMembershipsRow
+	name string
+	// role is a ready role, "" for a person with none; at is where it is held: everything, rightsEvent or otherEvent.
+	role string
+	at   uuid.UUID
 }
 
 var (
@@ -29,29 +30,49 @@ var (
 	otherEvent  = uuid.FromStringOrNil("01900000-0000-7000-8000-00000000e002")
 )
 
-func memberOf(event uuid.UUID, role int16) []postgres.ListUserEventMembershipsRow {
-	return []postgres.ListUserEventMembershipsRow{{EventID: event, Role: role}}
-}
-
 func rightsCases() []rightsCase {
 	return []rightsCase{
-		{name: "super_admin", role: rbac.RoleSuperAdmin},
-		{name: "admin", role: rbac.RoleAdmin},
-		{name: "admin_viewer", role: rbac.RoleAdminViewer},
-		{name: "event owner", role: rbac.RoleUser, memberships: memberOf(rightsEvent, 0)},
-		{name: "event manager", role: rbac.RoleUser, memberships: memberOf(rightsEvent, 1)},
-		{name: "event viewer", role: rbac.RoleUser, memberships: memberOf(rightsEvent, 2)},
-		{name: "manager of another event", role: rbac.RoleUser, memberships: memberOf(otherEvent, 1)},
-		{name: "user without memberships", role: rbac.RoleUser},
+		{name: "full access", role: rights.RoleFullAccess},
+		{name: "administrator", role: rights.RoleAdministrator},
+		{name: "observer", role: rights.RoleObserver},
+		{name: "event owner", role: rights.RoleEventOwner, at: rightsEvent},
+		{name: "event manager", role: rights.RoleEventManager, at: rightsEvent},
+		{name: "event moderator", role: rights.RoleEventModerator, at: rightsEvent},
+		{name: "event observer", role: rights.RoleEventObserver, at: rightsEvent},
+		{name: "manager of another event", role: rights.RoleEventManager, at: otherEvent},
+		{name: "no role"},
 	}
 }
 
-func rightsUseCase(t *testing.T, tc rightsCase, userID uuid.UUID) (*exercise.ExerciseUseCase, *postgresMocks.MockQuerier) {
+type caseRights rightsCase
+
+func (c caseRights) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	for _, ready := range rights.ReadyRoles() {
+		if ready.Key != c.role {
+			continue
+		}
+		grant := rights.Grant{Role: ready.Key, Full: ready.Builtin, Rights: ready.Rights}
+		if c.at == uuid.Nil {
+			return rights.Grants{All: []rights.Grant{grant}}, nil
+		}
+		return rights.Grants{Events: map[uuid.UUID][]rights.Grant{c.at: {grant}}}, nil
+	}
+	return rights.Grants{}, nil
+}
+
+func rightsUseCase(t *testing.T, tc rightsCase) (*exercise.ExerciseUseCase, *postgresMocks.MockQuerier) {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
-	q.EXPECT().ListUserEventMemberships(gomock.Any(), userID).Return(tc.memberships, nil).AnyTimes()
+	q.EXPECT().ListExerciseEventsByIDs(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ids []uuid.UUID) ([]postgres.ListExerciseEventsByIDsRow, error) {
+		out := make([]postgres.ListExerciseEventsByIDsRow, len(ids))
+		for i, id := range ids {
+			out[i] = postgres.ListExerciseEventsByIDsRow{ID: id}
+		}
+		return out, nil
+	}).AnyTimes()
 	q.EXPECT().GetEventInfrastructureAllowed(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
-	return exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()}), q
+	checker := rights.NewChecker(caseRights(tc), rights.FactorsOff, nil)
+	return exercise.NewExerciseUseCase(exercise.Dependencies{Rights: checker, Repo: q, Media: newFakeMedia()}), q
 }
 
 func allowed(err error) string {
@@ -69,20 +90,15 @@ func allowed(err error) string {
 // event from exercises.write or its owner/manager. Viewers, managers of other events and plain users import nowhere.
 func TestAuthorizeImport_PerRole(t *testing.T) {
 	want := map[string][2]string{ // [catalog, rightsEvent]
-		"super_admin":              {"allow", "allow"},
-		"admin":                    {"allow", "allow"},
-		"admin_viewer":             {"deny", "deny"},
-		"event owner":              {"deny", "allow"},
-		"event manager":            {"deny", "allow"},
-		"event viewer":             {"deny", "deny"},
-		"manager of another event": {"deny", "deny"},
-		"user without memberships": {"deny", "deny"},
+		"full access": {"allow", "allow"}, "administrator": {"allow", "allow"}, "observer": {"deny", "deny"},
+		"event owner": {"deny", "allow"}, "event manager": {"deny", "allow"}, "event moderator": {"deny", "allow"},
+		"event observer": {"deny", "deny"}, "manager of another event": {"deny", "deny"}, "no role": {"deny", "deny"},
 	}
 	for _, tc := range rightsCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			userID := uuid.Must(uuid.NewV7())
-			uc, _ := rightsUseCase(t, tc, userID)
-			actor := exercise.Actor{UserID: userID, Role: tc.role}
+			uc, _ := rightsUseCase(t, tc)
+			actor := exercise.Actor{UserID: userID}
 			event := rightsEvent
 			got := [2]string{allowed(uc.AuthorizeImport(context.Background(), actor, nil)), allowed(uc.AuthorizeImport(context.Background(), actor, &event))}
 			if got != want[tc.name] {
@@ -96,14 +112,14 @@ func TestAuthorizeImport_PerRole(t *testing.T) {
 // whoever may import somewhere.
 func TestRequireAuthor_PerRole(t *testing.T) {
 	want := map[string]string{
-		"super_admin": "allow", "admin": "allow", "admin_viewer": "deny", "event owner": "allow", "event manager": "allow",
-		"event viewer": "deny", "manager of another event": "allow", "user without memberships": "deny",
+		"full access": "allow", "administrator": "allow", "observer": "deny", "event owner": "allow", "event manager": "allow",
+		"event moderator": "allow", "event observer": "deny", "manager of another event": "allow", "no role": "deny",
 	}
 	for _, tc := range rightsCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			userID := uuid.Must(uuid.NewV7())
-			uc, _ := rightsUseCase(t, tc, userID)
-			if got := allowed(uc.RequireAuthor(context.Background(), exercise.Actor{UserID: userID, Role: tc.role})); got != want[tc.name] {
+			uc, _ := rightsUseCase(t, tc)
+			if got := allowed(uc.RequireAuthor(context.Background(), exercise.Actor{UserID: userID})); got != want[tc.name] {
 				t.Fatalf("got %s, want %s", got, want[tc.name])
 			}
 		})
@@ -117,24 +133,21 @@ func TestAuthorizeExport_PerRole(t *testing.T) {
 	own := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), Scope: 1, OwnerEventID: uuid.NullUUID{UUID: rightsEvent, Valid: true}}
 	foreign := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), Scope: 1, OwnerEventID: uuid.NullUUID{UUID: otherEvent, Valid: true}}
 	catalog := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), Scope: 0}
-	want := map[string][4]string{ // [own event task, another event's task, catalog task, own + catalog]
-		"super_admin":              {"allow", "allow", "allow", "allow"},
-		"admin":                    {"allow", "allow", "allow", "allow"},
-		"admin_viewer":             {"deny", "deny", "deny", "deny"},
-		"event owner":              {"allow", "deny", "deny", "deny"},
-		"event manager":            {"allow", "deny", "deny", "deny"},
-		"event viewer":             {"deny", "deny", "deny", "deny"},
-		"manager of another event": {"deny", "allow", "deny", "deny"},
-		"user without memberships": {"deny", "deny", "deny", "deny"},
+	want := map[string][4]string{ // [own event module, another event's module, catalog module, own + catalog]
+		"full access": {"allow", "allow", "allow", "allow"}, "administrator": {"allow", "allow", "allow", "allow"},
+		"observer": {"deny", "deny", "deny", "deny"}, "event owner": {"allow", "deny", "deny", "deny"},
+		"event manager": {"allow", "deny", "deny", "deny"}, "event moderator": {"allow", "deny", "deny", "deny"},
+		"event observer": {"deny", "deny", "deny", "deny"}, "manager of another event": {"deny", "allow", "deny", "deny"},
+		"no role": {"deny", "deny", "deny", "deny"},
 	}
 	for _, tc := range rightsCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			userID := uuid.Must(uuid.NewV7())
-			uc, q := rightsUseCase(t, tc, userID)
+			uc, q := rightsUseCase(t, tc)
 			for _, row := range []postgres.Exercise{own, foreign, catalog} {
 				q.EXPECT().GetExerciseByID(gomock.Any(), row.ID).Return(row, nil).AnyTimes()
 			}
-			actor := exercise.Actor{UserID: userID, Role: tc.role}
+			actor := exercise.Actor{UserID: userID}
 			export := func(ids ...uuid.UUID) string {
 				return allowed(uc.AuthorizeExport(context.Background(), actor, ids))
 			}
@@ -149,9 +162,9 @@ func TestAuthorizeExport_PerRole(t *testing.T) {
 // TestAuthorizeExport_MissingTask: an unknown id is not found (nothing exported).
 func TestAuthorizeExport_MissingTask(t *testing.T) {
 	userID, missing := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	uc, q := rightsUseCase(t, rightsCase{role: rbac.RoleUser, memberships: memberOf(rightsEvent, 1)}, userID)
+	uc, q := rightsUseCase(t, rightsCase{role: rights.RoleEventManager, at: rightsEvent})
 	q.EXPECT().GetExerciseByID(gomock.Any(), missing).Return(postgres.Exercise{}, pgx.ErrNoRows)
-	err := uc.AuthorizeExport(context.Background(), exercise.Actor{UserID: userID, Role: rbac.RoleUser}, []uuid.UUID{missing})
+	err := uc.AuthorizeExport(context.Background(), exercise.Actor{UserID: userID}, []uuid.UUID{missing})
 	if !errors.Is(err, exerciseModel.ErrExerciseNotFound.Err()) {
 		t.Fatalf("got %v", err)
 	}
@@ -160,20 +173,15 @@ func TestAuthorizeExport_MissingTask(t *testing.T) {
 // TestGetAccessSummary_ImportExportPerRole: the app shows import and export to who may use them somewhere.
 func TestGetAccessSummary_ImportExportPerRole(t *testing.T) {
 	want := map[string][3]bool{ // [CanCreateCatalog, CanImport, CanExport]
-		"super_admin":              {true, true, true},
-		"admin":                    {true, true, true},
-		"admin_viewer":             {false, false, false},
-		"event owner":              {false, true, true},
-		"event manager":            {false, true, true},
-		"event viewer":             {false, false, false},
-		"manager of another event": {false, true, true},
-		"user without memberships": {false, false, false},
+		"full access": {true, true, true}, "administrator": {true, true, true}, "observer": {false, false, false},
+		"event owner": {false, true, true}, "event manager": {false, true, true}, "event moderator": {false, true, true},
+		"event observer": {false, false, false}, "manager of another event": {false, true, true}, "no role": {false, false, false},
 	}
 	for _, tc := range rightsCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			userID := uuid.Must(uuid.NewV7())
-			uc, _ := rightsUseCase(t, tc, userID)
-			summary, err := uc.GetAccessSummary(context.Background(), exercise.Actor{UserID: userID, Role: tc.role})
+			uc, _ := rightsUseCase(t, tc)
+			summary, err := uc.GetAccessSummary(context.Background(), exercise.Actor{UserID: userID})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -187,14 +195,15 @@ func TestGetAccessSummary_ImportExportPerRole(t *testing.T) {
 // TestListPermissions_ExportPerRow: in the table a moderator may select for export only the tasks of their event.
 func TestListPermissions_ExportPerRow(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())
-	uc, q := rightsUseCase(t, rightsCase{role: rbac.RoleUser, memberships: memberOf(rightsEvent, 1)}, userID)
+	uc, q := rightsUseCase(t, rightsCase{role: rights.RoleEventManager, at: rightsEvent})
 	own := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), Scope: 1, OwnerEventID: uuid.NullUUID{UUID: rightsEvent, Valid: true}}
 	catalog := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), PublishedVersionID: uuid.NullUUID{UUID: uuid.Must(uuid.NewV7()), Valid: true}}
+	q.EXPECT().GetExerciseByID(gomock.Any(), gomock.Any()).Return(own, nil).AnyTimes()
 	q.EXPECT().ListExercisesPage(gomock.Any(), gomock.Any()).Return([]postgres.ListExercisesPageRow{{Exercise: own, Status: "none"}, {Exercise: catalog, Status: "published"}}, nil)
 	q.EXPECT().CountExercisesPage(gomock.Any(), gomock.Any()).Return(int64(2), nil)
 	q.EXPECT().ListExerciseCardExtras(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().ListVisibleVariantDevices(gomock.Any(), gomock.Any()).Return(nil, nil)
-	res, err := uc.ListExercisesFor(context.Background(), exercise.Actor{UserID: userID, Role: rbac.RoleUser}, exercise.ExercisesFilter{Page: 1})
+	res, err := uc.ListExercisesFor(context.Background(), exercise.Actor{UserID: userID}, exercise.ExercisesFilter{Page: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

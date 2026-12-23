@@ -241,7 +241,7 @@ func exportFixtureVersions() []exerciseModel.ExerciseVersion {
 // expectExport mocks the two reads an export does.
 func expectExport(t *testing.T, q *postgresMocks.MockQuerier, id uuid.UUID, name string, versions []exerciseModel.ExerciseVersion) {
 	t.Helper()
-	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id, Name: name, Description: "description", Tags: []string{"web"}}, nil)
+	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id, Name: name, Description: "description", Tags: []string{"web"}}, nil).AnyTimes()
 	rows := make([]postgres.ExerciseVersion, 0, len(versions))
 	for _, version := range versions {
 		rows = append(rows, postgres.ExerciseVersion{
@@ -257,7 +257,7 @@ func exportFixture(t *testing.T) []byte {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	expectExport(t, q, exportExerciseID, "Export", exportFixtureVersions())
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: exportFixtureMedia()})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: exportFixtureMedia()})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
 	return data
@@ -465,7 +465,7 @@ func TestExportExerciseArchive_ProtectedV2(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	expectExport(t, q, exportExerciseID, "Export", versions)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: exportFixtureMedia()})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: exportFixtureMedia()})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{IncludeSecrets: true, Password: "strong password"}, exercise.DefaultLimits())
 	require.NoError(t, err)
 	require.NotContains(t, string(data), "plain-secret-value")
@@ -487,7 +487,7 @@ func TestExportSeveralTasks_FoldersInOneZip(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(ctrl)
 	expectExport(t, q, exportExerciseID, "Web", exportFixtureVersions())
 	expectExport(t, q, second, "Web", []exerciseModel.ExerciseVersion{{ID: exportID(902), Status: exerciseModel.VersionStatusDraft}})
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: exportFixtureMedia()})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: exportFixtureMedia()})
 	var items []exercise.NamedArchive
 	for _, id := range []uuid.UUID{exportExerciseID, second} {
 		data, err := uc.ExportExerciseArchive(context.Background(), id, exercise.ExportOptions{}, exercise.DefaultLimits())
@@ -527,7 +527,7 @@ func TestExportSeveralTasks_ProtectedBundle(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	expectExport(t, q, exportExerciseID, "Web", versions)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Cipher: cipher, Media: exportFixtureMedia()})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: exportFixtureMedia()})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{IncludeSecrets: true, Password: "pw"}, exercise.DefaultLimits())
 	require.NoError(t, err)
 	bundle, err := exercise.BundleExerciseArchives([]exercise.NamedArchive{{Name: "Web", Archive: data}, {Name: "manifest.json", Archive: data}}, "pw", exercise.DefaultLimits())
@@ -621,7 +621,7 @@ func TestExportThenImport_RoundTripRich(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(ctrl)
 	expectExport(t, q, exportExerciseID, "Full", richVersions())
 	media := richMedia()
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: media})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: media})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
 
@@ -653,7 +653,7 @@ func exportVersions(t *testing.T, versions []exerciseModel.ExerciseVersion, medi
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	expectExport(t, q, exportExerciseID, "Full", versions)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: media})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: media})
 	data, err := uc.ExportExerciseArchive(context.Background(), exportExerciseID, exercise.ExportOptions{}, exercise.DefaultLimits())
 	require.NoError(t, err)
 	return data

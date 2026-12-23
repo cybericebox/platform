@@ -10,13 +10,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
 )
 
@@ -117,8 +117,8 @@ func TestBrainCreateSampleIsAnImportableNewTask(t *testing.T) {
 	assert.Equal(t, []exerciseModel.MissingSecret{{Variant: 1, Device: "web", Key: "DB_PASSWORD"}, {Variant: 2, Device: "web", Key: "DB_PASSWORD"}}, version.MissingSecrets())
 
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
-	uc := newTestExerciseUseCase(exercise.Dependencies{Repo: q, Media: exportFixtureMedia()})
-	target, err := uc.EditedArchiveTarget(context.Background(), exercise.Actor{Role: rbac.RoleAdmin}, archive, exercise.DefaultLimits())
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: exportFixtureMedia()})
+	target, err := uc.EditedArchiveTarget(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7())}, archive, exercise.DefaultLimits())
 	require.NoError(t, err)
 	assert.True(t, target.ExerciseID.IsNil(), "it is saved as a new task")
 }

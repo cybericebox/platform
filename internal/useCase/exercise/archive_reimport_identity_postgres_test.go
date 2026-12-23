@@ -108,7 +108,7 @@ func TestReimportKeepsIdentityReportsUsageAndDryRunWritesNothing(t *testing.T) {
 	sources := newPostgresSources(t, db)
 	sources.stage(archiveUpID, user.ID, archive, mediaModel.UploadPurposeExerciseArchive)
 	uc := exercise.NewExerciseUseCase(
-		exercise.Dependencies{
+		exercise.Dependencies{Rights: everyRight(),
 			Repo:  db.Queries,
 			Media: postgresArchiveMedia{newFakeMedia(), db.Queries},
 			CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](
@@ -117,7 +117,7 @@ func TestReimportKeepsIdentityReportsUsageAndDryRunWritesNothing(t *testing.T) {
 		},
 	)
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	actor := exercise.Actor{UserID: user.ID, Role: rbac.RoleSuperAdmin}
+	actor := exercise.Actor{UserID: user.ID}
 	in := exercise.PreviewArchiveInput{
 		UploadID: archiveUpID,
 		Targets:  []exercise.ImportTarget{{ItemKey: ".", Mode: "update", ExerciseID: entity.ID}},
@@ -287,7 +287,7 @@ func TestReimportDocumentWithoutExerciseIDIsNewWithWarning(t *testing.T) {
 	sources := newPostgresSources(t, db)
 	sources.stage(archiveUpID, user.ID, archive, mediaModel.UploadPurposeExerciseArchive)
 	uc := exercise.NewExerciseUseCase(
-		exercise.Dependencies{
+		exercise.Dependencies{Rights: everyRight(),
 			Repo:  db.Queries,
 			Media: postgresArchiveMedia{newFakeMedia(), db.Queries},
 			CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](
@@ -296,7 +296,7 @@ func TestReimportDocumentWithoutExerciseIDIsNewWithWarning(t *testing.T) {
 		},
 	)
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	actor := exercise.Actor{UserID: user.ID, Role: rbac.RoleSuperAdmin}
+	actor := exercise.Actor{UserID: user.ID}
 	in := exercise.PreviewArchiveInput{UploadID: archiveUpID}
 
 	preview, err := uc.PreviewArchiveImport(ctx, actor, in)
@@ -344,13 +344,13 @@ func TestImportWarnsAboutFilesInSomeIndependentVariants(t *testing.T) {
 	sources := newPostgresSources(t, db)
 	archiveUpID := uuid.Must(uuid.NewV7())
 	sources.stage(archiveUpID, user.ID, archive, mediaModel.UploadPurposeExerciseArchive)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(),
 		Repo:       db.Queries,
 		Media:      postgresArchiveMedia{newFakeMedia(), db.Queries},
 		CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool)),
 	})
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	actor := exercise.Actor{UserID: user.ID, Role: rbac.RoleSuperAdmin}
+	actor := exercise.Actor{UserID: user.ID}
 	in := exercise.PreviewArchiveInput{UploadID: archiveUpID}
 	want := exerciseModel.ImportWarning{
 		Code: exerciseModel.WarnAttachmentsInSomeVariants, Task: "file", WithFiles: []int{1}, WithoutFiles: []int{2},

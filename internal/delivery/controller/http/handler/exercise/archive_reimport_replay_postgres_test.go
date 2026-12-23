@@ -107,9 +107,9 @@ func TestSourceHTTPRecoversOwnedActiveAndCompletedReimport(t *testing.T) {
 				}
 				var args jobsModel.ExerciseImportArgs
 				queued := 0
-				uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: media, CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
+				uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: media, CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
 				uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources, Images: registry, Queue: func(_ context.Context, a jobsModel.ExerciseImportArgs) error { args = a; queued++; return nil }})
-				actor := exercise.Actor{UserID: user.ID, Role: user.Role}
+				actor := exercise.Actor{UserID: user.ID}
 				preview, err := uc.PreviewArchiveImport(ctx, actor, in)
 				require.NoError(t, err)
 				request := exercise.CommitArchiveInput{PreviewArchiveInput: in, ConfirmedUpdates: []exercise.ConfirmedImportUpdate{{ItemKey: ".", Revision: preview.Items[0].ConfirmationRevision, ReplaceDraft: true}}}

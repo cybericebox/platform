@@ -14,7 +14,6 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/model"
 	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
@@ -125,9 +124,9 @@ func (u *UseCase) start(ctx context.Context, actor exerciseUseCase.Actor, sessio
 		return false, editTargetError(err)
 	}
 	edited := target.ExerciseID
-	// Data keys that gate (A.3 #89): under AUTHZ_MODE keys a new task needs the authoring key of its target before
-	// anything is claimed (a refusal leaves no claim behind); an edit is checked by the write access to the task.
-	if edited == uuid.Nil && (images || authz.ModeOf(ctx) == authz.ModeKeys) {
+	// A new task needs the right to create modules in the catalog, asked before anything is claimed (a refusal leaves no
+	// claim behind); an edit is checked by the write access to the task.
+	if edited == uuid.Nil {
 		// Checked before the claim: a refusal must not leave a claim behind.
 		if err = u.importer.AuthorizeImport(ctx, actor, nil); err != nil {
 			return false, err

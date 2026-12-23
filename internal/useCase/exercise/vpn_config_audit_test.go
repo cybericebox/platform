@@ -38,7 +38,7 @@ func auditedDeploy(t *testing.T, eventID uuid.NullUUID, spy *auditSpy) (*exercis
 	infra := &fakeInfra{status: exerciseModel.LabDeployStatus{Phase: "Ready", Ready: true}}
 	// A preview deploy runs in the author's own group: the config is the author's one, not keyed by the event.
 	store := &fakeVPNStore{userID: userID, scope: vpnModel.ScopeTest, plaintext: "wg-author-config"}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra, VPNStore: store})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra, VPNStore: store})
 	uc.SetTestLabGate(&eventPreviewGate{until: time.Now().Add(time.Hour)})
 	uc.SetVPNConfigAudit(spy)
 	return uc, userID, deployID

@@ -15,7 +15,6 @@ import (
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -218,7 +217,7 @@ func (s *Seeder) shareWithEvent(ctx context.Context, exerciseID, eventID, by uui
 	for _, ref := range access[exerciseID] {
 		ids = append(ids, ref.ID)
 	}
-	_, err = s.exercises.SetExerciseAccess(ctx, exerciseUseCase.Actor{UserID: by, Role: rbac.RoleAdmin}, exerciseID,
+	_, err = s.exercises.SetExerciseAccess(ctx, exerciseUseCase.Actor{UserID: by}, exerciseID,
 		exerciseUseCase.SetAccessInput{AccessLevel: exerciseModel.AccessSelectedEvents, EventIDs: ids, UpdatedBy: by})
 	return err
 }

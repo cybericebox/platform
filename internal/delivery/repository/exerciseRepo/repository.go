@@ -103,8 +103,7 @@ type Queries interface {
 	ListFileHashes(ctx context.Context, ids []uuid.UUID) ([]postgres.ListFileHashesRow, error)
 	ListExerciseHeldFiles(ctx context.Context, arg postgres.ListExerciseHeldFilesParams) ([]uuid.UUID, error)
 	ListUserNames(ctx context.Context, ids []uuid.UUID) ([]postgres.ListUserNamesRow, error)
-	ListUserEventMemberships(ctx context.Context, userID uuid.UUID) ([]postgres.ListUserEventMembershipsRow, error)
-	ListManagedExerciseAttachments(ctx context.Context, arg postgres.ListManagedExerciseAttachmentsParams) ([]postgres.ListManagedExerciseAttachmentsRow, error)
+	ListExerciseEventsByIDs(ctx context.Context, ids []uuid.UUID) ([]postgres.ListExerciseEventsByIDsRow, error)
 	ArchiveEventExercises(ctx context.Context, arg postgres.ArchiveEventExercisesParams) error
 	CreateExerciseProposal(ctx context.Context, arg postgres.CreateExerciseProposalParams) (postgres.ExerciseProposal, error)
 	GetExerciseProposal(ctx context.Context, id uuid.UUID) (postgres.ExerciseProposal, error)
@@ -962,45 +961,26 @@ func (r *Repository) UserNames(ctx context.Context, ids []uuid.UUID) (map[uuid.U
 	return out, nil
 }
 
-// Membership is one event the user is a member of (role: 0 owner, 1 manager,
-// 2 viewer).
-type Membership struct {
-	EventID               uuid.UUID
-	Role                  int16
+// Event is one event of the exercises app rights summary.
+type Event struct {
+	ID                    uuid.UUID
 	Name                  string
 	Tag                   string
 	InfrastructureAllowed bool
 }
 
-func (r *Repository) Memberships(ctx context.Context, userID uuid.UUID) ([]Membership, error) {
-	rows, err := r.q.ListUserEventMemberships(ctx, userID)
+// EventsByIDs returns the events with these ids, by name.
+func (r *Repository) EventsByIDs(ctx context.Context, ids []uuid.UUID) ([]Event, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := r.q.ListExerciseEventsByIDs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Membership, 0, len(rows))
+	out := make([]Event, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, Membership{EventID: row.EventID, Role: row.Role, Name: row.Name, Tag: row.Tag, InfrastructureAllowed: row.InfrastructureAllowed})
-	}
-	return out, nil
-}
-
-// Attachment is one active attachment of an exercise in an event the user belongs to.
-type Attachment struct {
-	VersionID         uuid.UUID
-	Fixed             bool
-	FixedVariantIndex int32
-	Role              int16
-}
-
-// Attachments lists the active attachments of the exercise in the user's events.
-func (r *Repository) Attachments(ctx context.Context, exerciseID, userID uuid.UUID) ([]Attachment, error) {
-	rows, err := r.q.ListManagedExerciseAttachments(ctx, postgres.ListManagedExerciseAttachmentsParams{ExerciseID: exerciseID, UserID: userID})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Attachment, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, Attachment{VersionID: row.ExerciseVersionID, Fixed: row.VariantMode == 1, FixedVariantIndex: row.FixedVariantIndex.Int32, Role: row.Role})
+		out = append(out, Event{ID: row.ID, Name: row.Name, Tag: row.Tag, InfrastructureAllowed: row.InfrastructureAllowed})
 	}
 	return out, nil
 }

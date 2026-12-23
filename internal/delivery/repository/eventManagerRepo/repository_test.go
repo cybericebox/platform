@@ -99,4 +99,3 @@ func TestCreatePersistsTheOwnerMembership(t *testing.T) {
 		t.Fatalf("created membership: got %+v, want %+v", got, membership)
 	}
 }
-

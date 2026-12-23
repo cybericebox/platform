@@ -148,7 +148,6 @@ type (
 		AuthorizeFileDownload(ctx context.Context, actor exerciseUseCase.Actor, file mediaModel.File) error
 		OpenExerciseFileSeek(ctx context.Context, id uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error)
 		AuthorizeTestDeploy(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID) error
-		RedactFlags(ctx context.Context, actor exerciseUseCase.Actor, v exerciseUseCase.VersionView) (exerciseUseCase.VersionView, error)
 		GetAccessSummary(ctx context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error)
 		CreateExerciseFor(ctx context.Context, actor exerciseUseCase.Actor, in exerciseUseCase.CreateExerciseInput) (exerciseUseCase.ExerciseView, error)
 		DuplicateExercise(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID, name string) (exerciseUseCase.ExerciseView, error)
@@ -558,7 +557,7 @@ func (h *Handler) create(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	v, err := h.useCase.CreateExerciseFor(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, exerciseUseCase.CreateExerciseInput{
+	v, err := h.useCase.CreateExerciseFor(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, exerciseUseCase.CreateExerciseInput{
 		Name: req.Name, Description: req.Description, Tags: req.Tags, CreatedBy: claims.UserID, OwnerEventID: req.OwnerEventID,
 	})
 	if err != nil {
@@ -596,7 +595,7 @@ func (h *Handler) duplicate(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	v, err := h.useCase.DuplicateExercise(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, id, req.Name)
+	v, err := h.useCase.DuplicateExercise(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, id, req.Name)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -847,24 +846,9 @@ func (h *Handler) getVersion(ctx *gin.Context) {
 		response.AbortWithError(ctx, exerciseModel.ErrExerciseVersionNotFound.Err())
 		return
 	}
-	// An event viewer reads their event's tasks without the flags.
-	if access := accessFrom(ctx); access.Full && !access.Flags {
-		v = exerciseUseCase.WithoutFlags(v)
-	}
-	// The internal notes reach only full access: not an event viewer, not a published-only reader.
+	// Without the right to see flags there are no answers, no conditions and no internal notes.
 	if !accessFrom(ctx).Flags {
-		v = exerciseUseCase.WithoutNotes(v)
-	}
-	// The fixed flags of a catalog exercise reach only the managers of an event it is attached to.
-	if !accessFrom(ctx).Full {
-		actor, ok := actorFrom(ctx)
-		if !ok {
-			return
-		}
-		if v, err = h.useCase.RedactFlags(ctx, actor, v); err != nil {
-			response.AbortWithError(ctx, err)
-			return
-		}
+		v = exerciseUseCase.WithoutNotes(exerciseUseCase.WithoutFlags(v))
 	}
 	response.AbortWithData(ctx, versionToResponse(v))
 }

@@ -57,7 +57,7 @@ func TestDeployVariantTest_CalendarRefusalStopsBeforeAnyLabIsCreated(t *testing.
 	noRoom := calModel.ErrNoTestLabRoom.WithContext("nearest_from", "2026-10-05T13:00:00Z").Err()
 	gate := &fakeGate{err: noRoom}
 	infra := &fakeInfra{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: infra})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
 	uc.SetTestLabGate(gate)
 
 	_, err := uc.DeployVariantTest(context.Background(), ownerID, versionID, variantID, 0)
@@ -80,7 +80,7 @@ func TestDeployVariantTest_ReleasesTheHoldWhenTheLabFailsToStart(t *testing.T) {
 	})
 	q.EXPECT().DeleteOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	gate := &fakeGate{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{deployErr: errors.New("lab creation failed")}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{deployErr: errors.New("lab creation failed")}})
 	uc.SetTestLabGate(gate)
 
 	if _, err := uc.DeployVariantTest(context.Background(), ownerID, versionID, variantID, 0); err == nil {
@@ -95,7 +95,7 @@ func TestDeployVariantTest_ReleasesTheHoldWhenTheLabFailsToStart(t *testing.T) {
 func TestDeployTestTakesChosenLength(t *testing.T) {
 	q, variantID, versionID, ownerID := gateFixture(t)
 	gate := &fakeGate{err: calModel.ErrNoTestLabRoom.Err()}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	uc.SetTestLabGate(gate)
 	_, _ = uc.DeployVariantTest(context.Background(), ownerID, versionID, variantID, 45*time.Minute)
 	if len(gate.admitted) != 1 || gate.admitted[0].Lease != 45*time.Minute {
@@ -106,7 +106,7 @@ func TestDeployTestTakesChosenLength(t *testing.T) {
 func TestDeployTestRejectsOtherLength(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	gate := &fakeGate{}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	uc.SetTestLabGate(gate)
 	_, err := uc.DeployVariantTest(context.Background(), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), 20*time.Minute)
 	if !errors.Is(err, calModel.ErrTestLengthNotAllowed.Err()) {
@@ -120,7 +120,7 @@ func TestDeployTestRejectsOtherLength(t *testing.T) {
 func TestDeployTestDefaultLengthFromSettings(t *testing.T) {
 	q, variantID, versionID, ownerID := gateFixture(t)
 	gate := &fakeGate{err: calModel.ErrNoTestLabRoom.Err()}
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Infra: &fakeInfra{}})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	uc.SetTestLabGate(gate)
 	_, _ = uc.DeployVariantTest(context.Background(), ownerID, versionID, variantID, 0)
 	if len(gate.admitted) != 1 || gate.admitted[0].Lease != uc.TestLabLease(context.Background()) {

@@ -34,8 +34,8 @@ func TestDuplicateExerciseMakesAClosedDraft(t *testing.T) {
 	_, err = repo.ForceUpsertDraft(ctx, source.ID, uuid.Must(uuid.NewV7()), exerciseModel.ExerciseVersion{AdminNote: "note", Variants: []exerciseModel.Variant{secret}}, importJobT0, uuid.NullUUID{})
 	require.NoError(t, err)
 
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: newFakeMedia()})
-	actor := exercise.Actor{UserID: user.ID, Role: user.Role}
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: newFakeMedia()})
+	actor := exercise.Actor{UserID: user.ID}
 	for i, want := range []string{"Incident day (copy)", "Incident day (copy) 2"} {
 		view, err := uc.DuplicateExercise(ctx, actor, source.ID, "Incident day (copy)")
 		require.NoError(t, err)
@@ -50,6 +50,7 @@ func TestDuplicateExerciseMakesAClosedDraft(t *testing.T) {
 		require.Equal(t, "kept", draft.Variants[0].Topology.Devices[0].Bootstrap.Env[0].Value, "the one who may write the original keeps its secrets")
 	}
 
-	_, err = uc.DuplicateExercise(ctx, exercise.Actor{UserID: user.ID, Role: rbac.RoleAdminViewer}, source.ID, "x copy")
+	reader := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: onlyViews(), Repo: db.Queries, Media: newFakeMedia()})
+	_, err = reader.DuplicateExercise(ctx, actor, source.ID, "x copy")
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseForbidden.Err(), "reading is not enough to create")
 }

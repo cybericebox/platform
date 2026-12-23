@@ -2,11 +2,12 @@ package exercise
 
 import (
 	"errors"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	"mime"
 	"net/http"
 	"regexp"
 	"strconv"
+
+	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
@@ -103,7 +104,7 @@ func (h *Handler) uploadFile(ctx *gin.Context) {
 	// before the use case's own LimitReader ever runs. http.MaxBytesReader
 	// makes the underlying Read calls fail past the cap, and ALSO closes the
 	// connection so the client can't keep streaming.
-	if err := h.useCase.AuthorizeFileUpload(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}); err != nil {
+	if err := h.useCase.AuthorizeFileUpload(ctx, exerciseUseCase.Actor{UserID: claims.UserID}); err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}

@@ -17,21 +17,25 @@ const countEditableImportTargets = `-- name: CountEditableImportTargets :one
 SELECT count(*) FROM exercises e
 LEFT JOIN exercise_versions v ON v.id = COALESCE(e.draft_version_id, e.published_version_id)
 WHERE e.archived_at IS NULL
-  AND ($1::boolean OR (e.scope = 1 AND EXISTS (
-      SELECT 1 FROM event_managers member
-      WHERE member.event_id = e.owner_event_id AND member.user_id = $2
-        AND member.role IN (0, 1))))
-  AND ($3::text = '' OR COALESCE(v.name, e.name) ILIKE '%' || $3::text || '%')
+  AND ($1::boolean OR (e.scope = 1 AND e.owner_event_id = ANY ($2::uuid[]))
+       OR e.id = ANY ($3::uuid[]))
+  AND ($4::text = '' OR COALESCE(v.name, e.name) ILIKE '%' || $4::text || '%')
 `
 
 type CountEditableImportTargetsParams struct {
-	WriterAll bool      `json:"writer_all"`
-	ViewerID  uuid.UUID `json:"viewer_id"`
-	Search    string    `json:"search"`
+	WriterAll bool        `json:"writer_all"`
+	EventIds  []uuid.UUID `json:"event_ids"`
+	ModuleIds []uuid.UUID `json:"module_ids"`
+	Search    string      `json:"search"`
 }
 
 func (q *Queries) CountEditableImportTargets(ctx context.Context, arg CountEditableImportTargetsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countEditableImportTargets, arg.WriterAll, arg.ViewerID, arg.Search)
+	row := q.db.QueryRow(ctx, countEditableImportTargets,
+		arg.WriterAll,
+		arg.EventIds,
+		arg.ModuleIds,
+		arg.Search,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -87,19 +91,18 @@ FROM exercises e
 LEFT JOIN exercise_versions v ON v.id = COALESCE(e.draft_version_id, e.published_version_id)
 LEFT JOIN events ev ON ev.id = e.owner_event_id
 WHERE e.archived_at IS NULL
-  AND ($1::boolean OR (e.scope = 1 AND EXISTS (
-      SELECT 1 FROM event_managers member
-      WHERE member.event_id = e.owner_event_id AND member.user_id = $2
-        AND member.role IN (0, 1))))
-  AND ($3::text = '' OR COALESCE(v.name, e.name) ILIKE '%' || $3::text || '%')
-  AND ($4::uuid IS NULL OR e.id < $4::uuid)
+  AND ($1::boolean OR (e.scope = 1 AND e.owner_event_id = ANY ($2::uuid[]))
+       OR e.id = ANY ($3::uuid[]))
+  AND ($4::text = '' OR COALESCE(v.name, e.name) ILIKE '%' || $4::text || '%')
+  AND ($5::uuid IS NULL OR e.id < $5::uuid)
 ORDER BY e.id DESC
-LIMIT $5
+LIMIT $6
 `
 
 type ListEditableImportTargetsParams struct {
 	WriterAll bool          `json:"writer_all"`
-	ViewerID  uuid.UUID     `json:"viewer_id"`
+	EventIds  []uuid.UUID   `json:"event_ids"`
+	ModuleIds []uuid.UUID   `json:"module_ids"`
 	Search    string        `json:"search"`
 	CursorID  uuid.NullUUID `json:"cursor_id"`
 	LimitVal  int32         `json:"limit_val"`
@@ -119,7 +122,8 @@ type ListEditableImportTargetsRow struct {
 func (q *Queries) ListEditableImportTargets(ctx context.Context, arg ListEditableImportTargetsParams) ([]ListEditableImportTargetsRow, error) {
 	rows, err := q.db.Query(ctx, listEditableImportTargets,
 		arg.WriterAll,
-		arg.ViewerID,
+		arg.EventIds,
+		arg.ModuleIds,
 		arg.Search,
 		arg.CursorID,
 		arg.LimitVal,

@@ -103,7 +103,7 @@ func (h *Handler) author(c *gin.Context) {
 		response.AbortWithUnauthenticated(c)
 		return
 	}
-	actor := exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}
+	actor := exerciseUseCase.Actor{UserID: claims.UserID}
 	if err := h.useCase.RequireAuthor(c.Request.Context(), actor); err != nil {
 		response.AbortWithError(c, err)
 		return

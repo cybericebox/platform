@@ -108,7 +108,7 @@ func materialsFixture(t *testing.T, files *memFiles, deployLab string) (*exercis
 		Phase: "Ready", Ready: true, Gateways: []exerciseModel.LabDeployedGateway{{Name: "vpn", Kind: "vpn", CIDR: "10.8.3.0/24", Ready: true}},
 		Access: []exerciseModel.LabAccess{{Device: "web", Port: 80, Protocol: "http", URL: "https://lab.example/s/abc"}},
 	}}
-	deps := exercise.Dependencies{Repo: q, Infra: infra}
+	deps := exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra}
 	uc := exercise.NewExerciseUseCase(deps)
 	if files != nil {
 		uc.SetFileReader(files)

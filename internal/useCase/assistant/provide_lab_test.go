@@ -15,7 +15,6 @@ import (
 
 	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/useCase/assistant"
 )
@@ -121,13 +120,13 @@ func TestProvideLabClaimsThenTheDriverAnswersTheDeviceAndAnAccess(t *testing.T) 
 }
 
 func TestProvideLabAuthorizesTheTaskAgainstTheSubjectsUser(t *testing.T) {
-	t.Run("the policy of the test deploy is asked with the user's role", func(t *testing.T) {
+	t.Run("the policy of the test deploy is asked for the user", func(t *testing.T) {
 		p := newProvideRig(t, nil)
-		p.users.users[runActor.UserID] = userModel.User{ID: runActor.UserID, Role: rbac.RoleAdmin, Status: userModel.UserStatusActive}
+		p.users.users[runActor.UserID] = userModel.User{ID: runActor.UserID, Status: userModel.UserStatusActive}
 		p.brain.frames = []outboxFrame{p.frame(1, "r1", p.task(p.subject, labImage()))}
 		p.serve(t)
 		eventually(t, "the lab row", func() bool { return p.runs.LabCount() == 1 })
-		if len(p.labs.authorized) != 1 || p.labs.authorized[0].UserID != runActor.UserID || p.labs.authorized[0].Role != rbac.RoleAdmin {
+		if len(p.labs.authorized) != 1 || p.labs.authorized[0].UserID != runActor.UserID {
 			t.Fatalf("%+v", p.labs.authorized)
 		}
 	})

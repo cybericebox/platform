@@ -1704,6 +1704,8 @@ type Querier interface {
 	// Recorded answers per board challenge of the active attachments of an exercise: every attempt, and the teams that
 	// solved it (a correct attempt).
 	ListExerciseChallengeAnswerCounts(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseChallengeAnswerCountsRow, error)
+	// The events of the exercises app rights summary.
+	ListExerciseEventsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListExerciseEventsByIDsRow, error)
 	// Which of the files the task stores as its copy of a content (a co-author's upload found by the hash lookup).
 	ListExerciseHeldFiles(ctx context.Context, arg ListExerciseHeldFilesParams) ([]uuid.UUID, error)
 	ListExerciseProposals(ctx context.Context, status pgtype.Int2) ([]ListExerciseProposalsRow, error)
@@ -1876,9 +1878,6 @@ type Querier interface {
 	// moderator needs: hidden, admitted, and for individual events the real name
 	// and pseudonym of the participant behind the solo team.
 	ListManageScoreboard(ctx context.Context, eventID uuid.UUID) ([]ListManageScoreboardRow, error)
-	// The active attachments of the exercise in the events the user belongs to, with the user's role there: what a
-	// non-admin reader may see the fixed flags of.
-	ListManagedExerciseAttachments(ctx context.Context, arg ListManagedExerciseAttachmentsParams) ([]ListManagedExerciseAttachmentsRow, error)
 	// (team, active exercise) pairs the engine still has to prepare: an admitted
 	// team (or the moderators team) lacks a team challenge, or has a preparing
 	// one without its Lab binding while infrastructure is allowed. A team that is
@@ -2277,8 +2276,6 @@ type Querier interface {
 	ListUnsyncedClusterReservationAgents(ctx context.Context) ([]uuid.UUID, error)
 	// Every event grant of a user, their own and those of their groups, for the events a key is held in (ScopesWith).
 	ListUserEventAccessGrants(ctx context.Context, subjectID uuid.UUID) ([]ListUserEventAccessGrantsRow, error)
-	// The events a user is a member of, for the exercises app rights summary.
-	ListUserEventMemberships(ctx context.Context, userID uuid.UUID) ([]ListUserEventMembershipsRow, error)
 	// Every user, deleted ones too, after the cursor: the pass that moves legacy avatars probes avatars/<id> for each.
 	ListUserIDsAfter(ctx context.Context, arg ListUserIDsAfterParams) ([]ListUserIDsAfterRow, error)
 	// First and last name of the authors an exercise response shows (never the email).

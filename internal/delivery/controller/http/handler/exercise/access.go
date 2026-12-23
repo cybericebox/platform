@@ -23,7 +23,7 @@ func actorFrom(ctx *gin.Context) (exerciseUseCase.Actor, bool) {
 		response.AbortWithUnauthenticated(ctx)
 		return exerciseUseCase.Actor{}, false
 	}
-	return exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, true
+	return exerciseUseCase.Actor{UserID: claims.UserID}, true
 }
 
 // requireAuthor lets through who may create tasks somewhere (RequireAuthor): exercises.write or an owner/manager of

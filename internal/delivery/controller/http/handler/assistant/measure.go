@@ -132,7 +132,7 @@ func (h *MeasureHandler) ids(c *gin.Context) (actor exerciseUseCase.Actor, exerc
 		response.AbortWithBadRequest(c)
 		return
 	}
-	return exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, exerciseID, versionID, variantID, true
+	return exerciseUseCase.Actor{UserID: claims.UserID}, exerciseID, versionID, variantID, true
 }
 
 func runID(c *gin.Context) (uuid.UUID, bool) {

@@ -2,10 +2,11 @@ package exercise
 
 import (
 	"encoding/json"
+	"time"
+
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
-	"time"
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
@@ -315,7 +316,7 @@ func (h *Handler) deploy(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	if err = h.useCase.AuthorizeTestDeploy(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, exerciseID, versionID, variantID); err != nil {
+	if err = h.useCase.AuthorizeTestDeploy(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, exerciseID, versionID, variantID); err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}

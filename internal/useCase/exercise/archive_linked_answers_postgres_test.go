@@ -95,7 +95,7 @@ func roundTrip(t *testing.T, linked func(uuid.UUID) exerciseModel.Variant, check
 	require.NoError(t, err)
 	entity, err = repo.Create(ctx, entity)
 	require.NoError(t, err)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, Media: postgresArchiveMedia{newFakeMedia(), db.Queries},
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: postgresArchiveMedia{newFakeMedia(), db.Queries},
 		CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
 
 	base := exerciseModel.Variant{ID: uuid.Must(uuid.NewV7()), Tasks: listedTasks()}

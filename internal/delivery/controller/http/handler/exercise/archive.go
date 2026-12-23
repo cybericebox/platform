@@ -74,12 +74,12 @@ func (h *Handler) export(ctx *gin.Context) {
 		return
 	}
 	// Every task of the selection, before anything is read or recorded.
-	if err := h.useCase.AuthorizeExport(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, req.IDs); err != nil {
+	if err := h.useCase.AuthorizeExport(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, req.IDs); err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
 	if req.IncludeSecrets {
-		if err := h.useCase.AuthorizeExportSecrets(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, req.IDs); err != nil {
+		if err := h.useCase.AuthorizeExportSecrets(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, req.IDs); err != nil {
 			response.AbortWithError(ctx, err)
 			return
 		}
@@ -235,7 +235,7 @@ func (h *Handler) importArchive(ctx *gin.Context) {
 		response.AbortWithUnauthenticated(ctx)
 		return
 	}
-	actor := exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}
+	actor := exerciseUseCase.Actor{UserID: claims.UserID}
 	// Nobody who may not import anywhere makes the server read an archive; the target is checked once the form is read.
 	if err := h.useCase.RequireAuthor(ctx, actor); err != nil {
 		response.AbortWithError(ctx, err)
@@ -419,7 +419,7 @@ func (h *Handler) importUploadedArchive(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	start, err := h.useCase.CommitArchiveImport(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, exerciseUseCase.CommitArchiveInput{PreviewArchiveInput: exerciseUseCase.PreviewArchiveInput{FileID: req.FileID, Password: req.Password, OwnerEventID: req.OwnerEventID, Targets: req.Targets, FixedExerciseID: req.FixedExerciseID}, ConfirmedUpdates: req.ConfirmedUpdates})
+	start, err := h.useCase.CommitArchiveImport(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, exerciseUseCase.CommitArchiveInput{PreviewArchiveInput: exerciseUseCase.PreviewArchiveInput{FileID: req.FileID, Password: req.Password, OwnerEventID: req.OwnerEventID, Targets: req.Targets, FixedExerciseID: req.FixedExerciseID}, ConfirmedUpdates: req.ConfirmedUpdates})
 	if err != nil {
 		abortArchiveError(ctx, err)
 		return
@@ -485,7 +485,7 @@ func (h *Handler) importArchiveUpload(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	start, err := h.useCase.CommitArchiveImport(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, exerciseUseCase.CommitArchiveInput{PreviewArchiveInput: exerciseUseCase.PreviewArchiveInput{UploadID: req.UploadID, Password: req.Password, OwnerEventID: req.OwnerEventID, Targets: req.Targets, FixedExerciseID: req.FixedExerciseID}, ConfirmedUpdates: req.ConfirmedUpdates})
+	start, err := h.useCase.CommitArchiveImport(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, exerciseUseCase.CommitArchiveInput{PreviewArchiveInput: exerciseUseCase.PreviewArchiveInput{UploadID: req.UploadID, Password: req.Password, OwnerEventID: req.OwnerEventID, Targets: req.Targets, FixedExerciseID: req.FixedExerciseID}, ConfirmedUpdates: req.ConfirmedUpdates})
 	if err != nil {
 		abortArchiveError(ctx, err)
 		return
@@ -646,7 +646,7 @@ func (h *Handler) importJob(ctx *gin.Context) {
 		out.Error = &importJobError{Code: job.Error.Code, Message: job.Error.Message, Context: job.Error.Context}
 	}
 	for _, exerciseID := range job.ExerciseIDs {
-		actor := exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}
+		actor := exerciseUseCase.Actor{UserID: claims.UserID}
 		if _, accessErr := h.useCase.AuthorizeExercise(ctx, actor, exerciseID, exerciseUseCase.ActionRead); accessErr != nil {
 			if errors.Is(accessErr, exerciseModel.ErrExerciseNotFound.Err()) || errors.Is(accessErr, exerciseModel.ErrExerciseForbidden.Err()) {
 				continue

@@ -88,7 +88,7 @@ func TestSaveDraftRefusesATextThatIsNotADocumentAndStillReadsAStoredOne(t *testi
 	require.NoError(t, err, "a stored text is read as it is")
 	require.JSONEq(t, badDocument, string(stored.Variants[0].Tasks[0].Description))
 
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: db.Queries, CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool))})
 	save := func() error {
 		_, saveErr := uc.SaveDraft(ctx, entity.ID, exercise.SaveDraftInput{Variants: variants, Revision: stored.Revision(), SavedBy: user.ID})
 		return saveErr

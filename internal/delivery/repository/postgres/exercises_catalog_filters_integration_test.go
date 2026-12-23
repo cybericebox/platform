@@ -272,6 +272,7 @@ func TestListAuthors_ViewerSeesOnlyReadable(t *testing.T) {
 	if _, err := db.Queries.CreateEventManager(ctx, postgres.CreateEventManagerParams{EventID: event.ID, UserID: moderator, Role: 1, CreatedAt: itNow}); err != nil {
 		t.Fatal(err)
 	}
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, moderator)
 	own, err := exerciseModel.NewEventExercise("Own task", "", nil, event.ID, insider, itNow)
 	if err != nil {
 		t.Fatal(err)
@@ -331,6 +332,7 @@ func TestCatalogSubtaskNames(t *testing.T) {
 	if _, err := db.Queries.CreateEventManager(ctx, postgres.CreateEventManagerParams{EventID: event.ID, UserID: reader, Role: 1, CreatedAt: itNow}); err != nil {
 		t.Fatal(err)
 	}
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, reader)
 	publicRows, err := repo.ListPage(ctx, exerciseRepo.PageParams{Search: "Picker", Tags: []string{"web"}, Visibility: exerciseRepo.Visibility{ViewerID: uuid.NullUUID{UUID: reader, Valid: true}}, SortBy: "name", SortDir: "asc", Limit: 5})
 	if err != nil || len(publicRows) != 1 || publicRows[0].Name != "Picker task" || strings.Join(publicRows[0].TaskNames, "|") != "Task A|Task B" || *publicRows[0].TaskCount != 2 || *publicRows[0].AvgDifficulty != 4 {
 		t.Fatalf("published-only reader retains metadata and stats from the published snapshot: %+v err=%v", publicRows, err)

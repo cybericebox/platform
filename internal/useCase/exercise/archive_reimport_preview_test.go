@@ -5,20 +5,21 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"testing"
+
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
 	"github.com/cybericebox/backend/pkg/ociregistry"
 	"github.com/jackc/pgx/v5"
-	"io"
-	"testing"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	exercise "github.com/cybericebox/backend/internal/useCase/exercise"
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -40,7 +41,7 @@ func TestReimportPreviewReturnsDuplicateSuggestionsAndBindsExactSourceAndTarget(
 	q.EXPECT().GetDraftVersion(gomock.Any(), id).DoAndReturn(func(context.Context, uuid.UUID) (postgres.ExerciseVersion, error) { return draft, nil }).AnyTimes()
 	uc := newUC(q, media)
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	actor := exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}
+	actor := exercise.Actor{UserID: importer}
 	in := exercise.PreviewArchiveInput{UploadID: archiveUpID}
 	preview, err := uc.PreviewArchiveImport(context.Background(), actor, in)
 	require.NoError(t, err)
@@ -106,7 +107,7 @@ func TestReimportPreviewRejectsUnownedAndIncompleteSourcesBeforeAnyRepositoryAcc
 			}
 			uc := newUC(q, newFakeMedia())
 			uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-			_, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}, exercise.PreviewArchiveInput{UploadID: archiveUpID})
+			_, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer}, exercise.PreviewArchiveInput{UploadID: archiveUpID})
 			if kind == "foreign" {
 				require.ErrorIs(t, err, mediaModel.ErrUploadNotFound.Err())
 			} else {
@@ -127,7 +128,7 @@ func TestReimportPreviewSummaryDoesNotExposeFlagsOrSecrets(t *testing.T) {
 	sources.stage(archiveUpID, importer, archive, mediaModel.UploadPurposeExerciseArchive)
 	uc := newUC(q, newFakeMedia())
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	view, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}, exercise.PreviewArchiveInput{UploadID: archiveUpID, Targets: []exercise.ImportTarget{{ItemKey: ".", Mode: "new"}}})
+	view, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer}, exercise.PreviewArchiveInput{UploadID: archiveUpID, Targets: []exercise.ImportTarget{{ItemKey: ".", Mode: "new"}}})
 	require.NoError(t, err)
 	encoded, err := json.Marshal(view)
 	require.NoError(t, err)
@@ -146,7 +147,7 @@ func TestReimportPreviewFixedTargetAndInvalidExplicitPlans(t *testing.T) {
 	sources.stage(archiveUpID, importer, archive, mediaModel.UploadPurposeExerciseArchive)
 	uc := newUC(q, newFakeMedia())
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	actor := exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}
+	actor := exercise.Actor{UserID: importer}
 	in := exercise.PreviewArchiveInput{UploadID: archiveUpID, FixedExerciseID: id}
 	view, err := uc.PreviewArchiveImport(context.Background(), actor, in)
 	require.NoError(t, err)
@@ -172,7 +173,8 @@ func TestReimportPreviewExplicitTargetDoesNotFallBackAndSuggestionsDoNotLeakName
 			id := uuid.Must(uuid.NewV7())
 			event := uuid.Must(uuid.NewV7())
 			entity := postgres.Exercise{ID: id, Name: "Denied private name"}
-			actor := exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}
+			actor := exercise.Actor{UserID: importer}
+			who := rightsCase{role: rights.RoleFullAccess}
 			var expected error
 			switch kind {
 			case "missing":
@@ -183,14 +185,13 @@ func TestReimportPreviewExplicitTargetDoesNotFallBackAndSuggestionsDoNotLeakName
 				q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(entity, nil).AnyTimes()
 				expected = exerciseModel.ErrExerciseArchived.Err()
 			case "forbidden":
-				actor.Role = rbac.RoleUser
-				q.EXPECT().ListUserEventMemberships(gomock.Any(), importer).Return([]postgres.ListUserEventMembershipsRow{{EventID: event, Role: 1}}, nil).AnyTimes()
+				who = rightsCase{role: rights.RoleEventManager, at: event}
 				q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(entity, nil).AnyTimes()
 				expected = exerciseModel.ErrExerciseForbidden.Err()
 			}
 			archive := mustExerciseArchive(t, `{"id":"`+id.String()+`","name":"Portable task"}`, `[{"status":"draft","variants":[]}]`)
 			sources.stage(archiveUpID, importer, archive, mediaModel.UploadPurposeExerciseArchive)
-			uc := newUC(q, newFakeMedia())
+			uc := newTestExerciseUseCase(exercise.Dependencies{Rights: rights.NewChecker(caseRights(who), rights.FactorsOff, nil), Repo: q, Media: newFakeMedia()})
 			uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
 			view, err := uc.PreviewArchiveImport(context.Background(), actor, exercise.PreviewArchiveInput{UploadID: archiveUpID})
 			require.NoError(t, err)
@@ -233,7 +234,7 @@ func TestReimportPreviewStoredFileChecksOwnerBeforeOpening(t *testing.T) {
 			sources := &previewFiles{fakeSources: newFakeSources(), file: mediaModel.File{ID: id, CreatedBy: uuid.NullUUID{UUID: owner, Valid: true}, SizeBytes: int64(len(archive))}, body: archive}
 			uc := newUC(q, newFakeMedia())
 			uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-			_, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}, exercise.PreviewArchiveInput{FileID: id})
+			_, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer}, exercise.PreviewArchiveInput{FileID: id})
 			if owned {
 				require.NoError(t, err)
 				require.Equal(t, 1, sources.opened)
@@ -247,7 +248,7 @@ func TestReimportPreviewStoredFileChecksOwnerBeforeOpening(t *testing.T) {
 
 func TestReimportPreviewUpdateUsesSaveDraftInfrastructureGateAndDefersPublishResources(t *testing.T) {
 	ctx := context.Background()
-	actor := exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}
+	actor := exercise.Actor{UserID: importer}
 	targetID, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	archive, err := exercise.BuildArchiveNoManifest(examplePreset(t, "xlarge", false))
 	require.NoError(t, err)
@@ -289,11 +290,11 @@ func TestReimportPreviewWorksInRealReadOnlyPostgresTransaction(t *testing.T) {
 	media := newFakeMedia()
 	uc := newUC(postgres.New(tx), media)
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	view, err := uc.PreviewArchiveImport(ctx, exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}, exercise.PreviewArchiveInput{UploadID: archiveUpID})
+	view, err := uc.PreviewArchiveImport(ctx, exercise.Actor{UserID: importer}, exercise.PreviewArchiveInput{UploadID: archiveUpID})
 	require.NoError(t, err)
 	require.True(t, view.Items[0].ReplacesDraft)
 	require.True(t, view.Items[0].Summary.MetadataChanged)
-	page, err := uc.ListImportTargets(ctx, exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}, "", uuid.Nil, 1)
+	page, err := uc.ListImportTargets(ctx, exercise.Actor{UserID: importer}, "", uuid.Nil, 1)
 	require.NoError(t, err)
 	require.Len(t, page.Items, 1)
 	require.Equal(t, entity.ID, page.Items[0].ID)
@@ -338,7 +339,7 @@ func TestReimportPreviewIndexesEveryImageBeforeReadOnlyInspectionAndCountsManife
 			sources.stage(archiveUpID, importer, archive, mediaModel.UploadPurposeExerciseArchive)
 			uc := newUC(q, newFakeMedia())
 			uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources, Images: images})
-			view, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}, exercise.PreviewArchiveInput{UploadID: archiveUpID})
+			view, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer}, exercise.PreviewArchiveInput{UploadID: archiveUpID})
 			if corrupt {
 				require.Error(t, err)
 				require.Zero(t, images.inspected, "all embedded bytes must validate before registry inspection")
@@ -358,7 +359,7 @@ func TestReimportPreviewRejectsWholeInvalidArchiveAndWrongPassword(t *testing.T)
 	sources := newFakeSources()
 	uc := newUC(q, newFakeMedia())
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	actor := exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}
+	actor := exercise.Actor{UserID: importer}
 	doc := []byte(`{"schema":"cib-exercise/1.0","exercise":{"name":"Portable task"},"versions":[{"status":"draft","variants":[]}]}`)
 	badDoc := []byte(`{"schema":"cib-exercise/1.0","exercise":{"name":"Invalid item"},"versions":[{"status":"checkpoint","exercise":{"name":"x"},"variants":[]}]}`)
 	bundle, err := exercise.BuildArchiveV1(map[string][]byte{"a/exercise.json": doc, "b/exercise.json": badDoc})
@@ -383,13 +384,13 @@ func TestReimportPreviewRejectsAChangedDraftPointer(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	sources := newFakeSources()
 	id, oldID, newID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id, Name: "Existing target", DraftVersionID: uuid.NullUUID{UUID: oldID, Valid: true}}, nil)
+	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id, Name: "Existing target", DraftVersionID: uuid.NullUUID{UUID: oldID, Valid: true}}, nil).AnyTimes()
 	q.EXPECT().GetDraftVersion(gomock.Any(), id).Return(postgres.ExerciseVersion{ID: newID, ExerciseID: id, Name: "Concurrent draft", Status: "draft", Variants: []byte(`[]`)}, nil)
 	archive := mustExerciseArchive(t, `{"name":"Portable task"}`, `[{"status":"draft","variants":[]}]`)
 	sources.stage(archiveUpID, importer, archive, mediaModel.UploadPurposeExerciseArchive)
 	uc := newUC(q, newFakeMedia())
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	_, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}, exercise.PreviewArchiveInput{UploadID: archiveUpID, FixedExerciseID: id})
+	_, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer}, exercise.PreviewArchiveInput{UploadID: archiveUpID, FixedExerciseID: id})
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseModified.Err(), "the old parent pointer must never authorize a different current draft")
 }
 
@@ -399,14 +400,13 @@ func TestReimportPreviewEventUpdateDoesNotNeedCatalogCreationRights(t *testing.T
 	sources := newFakeSources()
 	id, event := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	target := postgres.Exercise{ID: id, Name: "Event target", Scope: 1, OwnerEventID: uuid.NullUUID{UUID: event, Valid: true}}
-	q.EXPECT().ListUserEventMemberships(gomock.Any(), importer).Return([]postgres.ListUserEventMembershipsRow{{EventID: event, Role: 1}}, nil).AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(target, nil).AnyTimes()
 	q.EXPECT().GetImportTargetContext(gomock.Any(), id).Return(postgres.GetImportTargetContextRow{OwnerEventName: "Owner event", OwnerEventTag: "owner"}, nil)
 	archive := mustExerciseArchive(t, `{"name":"Portable task"}`, `[{"status":"draft","variants":[]}]`)
 	sources.stage(archiveUpID, importer, archive, mediaModel.UploadPurposeExerciseArchive)
-	uc := newUC(q, newFakeMedia())
+	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: rights.NewChecker(caseRights(rightsCase{role: rights.RoleEventManager, at: event}), rights.FactorsOff, nil), Repo: q, Media: newFakeMedia()})
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	actor := exercise.Actor{UserID: importer, Role: rbac.RoleUser}
+	actor := exercise.Actor{UserID: importer}
 	view, err := uc.PreviewArchiveImport(context.Background(), actor, exercise.PreviewArchiveInput{UploadID: archiveUpID, Targets: []exercise.ImportTarget{{ItemKey: ".", Mode: "update", ExerciseID: id}}})
 	require.NoError(t, err)
 	require.Equal(t, "Owner event", view.Items[0].TargetExercise.OwnerEventName)
@@ -418,13 +418,13 @@ func TestReimportPreviewRejectsAnUnpublishedFormerCurrentVersion(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	sources := newFakeSources()
 	id, version := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id, Name: "Existing target", PublishedVersionID: uuid.NullUUID{UUID: version, Valid: true}}, nil)
+	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id, Name: "Existing target", PublishedVersionID: uuid.NullUUID{UUID: version, Valid: true}}, nil).AnyTimes()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), version).Return(postgres.ExerciseVersion{ID: version, ExerciseID: id, Name: "Former public snapshot", Status: "unpublished", Variants: []byte(`[]`)}, nil)
 	archive := mustExerciseArchive(t, `{"name":"Portable task"}`, `[{"status":"draft","variants":[]}]`)
 	sources.stage(archiveUpID, importer, archive, mediaModel.UploadPurposeExerciseArchive)
 	uc := newUC(q, newFakeMedia())
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	_, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}, exercise.PreviewArchiveInput{UploadID: archiveUpID, FixedExerciseID: id})
+	_, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer}, exercise.PreviewArchiveInput{UploadID: archiveUpID, FixedExerciseID: id})
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseModified.Err(), "a concurrent Publish cannot leave a former version presented as the current working baseline")
 }
 
@@ -441,7 +441,7 @@ func TestReimportPreviewNamesThePublishedVersionOfTheTarget(t *testing.T) {
 	sources.stage(archiveUpID, importer, archive, mediaModel.UploadPurposeExerciseArchive)
 	uc := newUC(q, newFakeMedia())
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
-	view, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer, Role: rbac.RoleSuperAdmin}, exercise.PreviewArchiveInput{UploadID: archiveUpID, FixedExerciseID: id})
+	view, err := uc.PreviewArchiveImport(context.Background(), exercise.Actor{UserID: importer}, exercise.PreviewArchiveInput{UploadID: archiveUpID, FixedExerciseID: id})
 	require.NoError(t, err)
 	require.Len(t, view.Items, 1)
 	require.NotNil(t, view.Items[0].PublishedVersionID)

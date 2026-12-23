@@ -53,7 +53,7 @@ func statsVersionRow(t *testing.T, id uuid.UUID, status string, createdAt time.T
 func TestGetVariantStats_ShapesPerVersion(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	oldPublished := statsCreated.Add(time.Hour)
 	newPublished := statsCreated.Add(48 * time.Hour)
 
@@ -99,7 +99,7 @@ func TestGetVariantStats_ShapesPerVersion(t *testing.T) {
 func TestGetVariantStats_DropsUnknownVariant(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	unknown := uuid.FromStringOrNil("0199f100-0000-7000-8000-0000000000ff")
 
 	q.EXPECT().ListExerciseVersions(gomock.Any(), statsExercise).Return([]postgres.ExerciseVersion{
@@ -133,7 +133,7 @@ func TestGetVariantStats_DropsUnknownVariant(t *testing.T) {
 func TestGetVariantStats_EmptyWhenNeverIssued(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 
 	q.EXPECT().ListExerciseVersions(gomock.Any(), statsExercise).Return([]postgres.ExerciseVersion{
 		statsVersionRow(t, statsNew, "published", statsCreated, &statsCreated),
@@ -154,7 +154,7 @@ func TestGetVariantStats_EmptyWhenNeverIssued(t *testing.T) {
 func TestGetVariantStats_RepositoryFailureIsPlatformError(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Repo: q, Media: newFakeMedia()})
+	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 
 	q.EXPECT().ListExerciseVersions(gomock.Any(), statsExercise).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListExerciseVariantIssues(gomock.Any(), statsExercise).Return(nil, errors.New("boom"))
