@@ -30,6 +30,8 @@ import (
 
 type fakeUC struct {
 	completeErr       error
+	confirmErr        error
+	confirmAsked      int
 	completeCalls     int
 	acceptedDocuments []string
 	cookie, redirect  string
@@ -263,6 +265,11 @@ func (f *fakeUC) SaveTablePrefs(_ context.Context, _ uuid.UUID, key string, p ta
 func (f *fakeUC) ResetTablePrefs(_ context.Context, _ uuid.UUID, key string) error {
 	f.tableKey = key
 	return f.passkeyErr
+}
+
+func (f *fakeUC) RequireConfirmation(_ context.Context, _ uuid.UUID) error {
+	f.confirmAsked++
+	return f.confirmErr
 }
 
 func (f *fakeUC) ExportMyData(_ context.Context, _ uuid.UUID) (*userModel.DataExport, error) {

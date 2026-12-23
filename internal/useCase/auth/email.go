@@ -27,8 +27,8 @@ import (
 // RequestEmailChange issues a one-time code bound to the user + new address and
 // emails a confirmation link to the NEW address (via the notifier override).
 //
-// The account password is required: an email change is the step before a
-// password reset, so a stolen session alone must not be able to take it.
+// An email change is the step before a password reset, so a stolen session alone
+// must not be able to take it: confirmIdentity, and an account that has a password.
 func (u *AuthUseCase) RequestEmailChange(ctx context.Context, userID uuid.UUID, rawEmail, currentPassword string) error {
 	newEmail, err := parseEmail(rawEmail)
 	if err != nil {
@@ -41,7 +41,7 @@ func (u *AuthUseCase) RequestEmailChange(ctx context.Context, userID uuid.UUID, 
 	if !current.HasPassword() {
 		return authModel.ErrAuthPasswordRequired.Err()
 	}
-	if err = u.checkCurrentPassword(userID, currentPassword, current.HashedPassword); err != nil {
+	if err = u.confirmIdentity(ctx, userID, currentPassword, confirmAccount); err != nil {
 		return err
 	}
 	// Mail-bombing guard: one account can only trigger so many confirmation

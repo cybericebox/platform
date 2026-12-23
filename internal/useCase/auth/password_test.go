@@ -20,6 +20,7 @@ import (
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	payloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/useCase/auth"
@@ -37,6 +38,7 @@ func newPwUCWith(t *testing.T, pw *password.Client) (*auth.AuthUseCase, *postgre
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
 	allowSetupLinkIssue(repo)
+	noSecondFactor(repo)
 	notifier := &fakeNotifier{}
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
 		Repo:     repo,
@@ -198,24 +200,30 @@ func TestSetAccountPassword_FirstPassword(t *testing.T) {
 	repo.EXPECT().ClearUserStepUps(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	allowCodeRevocation(repo)
 
-	if err := uc.SetAccountPassword(recentSession(repo, uid, time.Minute), uid, "", "New!1pass"); err != nil {
+	if err := uc.SetAccountPassword(steppedUpSession(repo, uid, time.Minute), uid, "", "New!1pass"); err != nil {
 		t.Fatalf("set first password: %v", err)
 	}
 }
 
-// M4: the first password of a Google-only account needs a recent sign-in; an old session sets nothing.
-func TestSetAccountPassword_FirstPasswordNeedsARecentSignIn(t *testing.T) {
+// M4: the first password of a Google-only account needs a step-up; a sign-in alone sets nothing.
+func TestSetAccountPassword_FirstPasswordNeedsAStepUp(t *testing.T) {
 	uc, repo, _, _ := newPwUC(t)
 	uid := uuid.Must(uuid.NewV7())
-	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Status: "active", HashedPassword: pgtype.Text{}}, nil).AnyTimes()
-	// no UpdateUser, no session or code removal
+	// no user read, UpdateUser, session or code removal
 
-	if err := uc.SetAccountPassword(recentSession(repo, uid, 3*time.Hour), uid, "", "New!1pass"); !errors.Is(err, authModel.ErrAuthReauthRequired.Err()) {
-		t.Fatalf("want ErrAuthReauthRequired, got %v", err)
+	for _, ctx := range []context.Context{steppedUpSession(repo, uid, secondFactorModel.StepUpWindow+time.Second), context.Background()} {
+		if err := uc.SetAccountPassword(ctx, uid, "", "New!1pass"); !errors.Is(err, secondFactorModel.ErrStepUpRequired.Err()) {
+			t.Fatalf("want ErrStepUpRequired, got %v", err)
+		}
 	}
-	if err := uc.SetAccountPassword(context.Background(), uid, "", "New!1pass"); !errors.Is(err, authModel.ErrAuthReauthRequired.Err()) {
-		t.Fatalf("no session: want ErrAuthReauthRequired, got %v", err)
-	}
+}
+
+// steppedUpSession is a signed-in context whose session was confirmed age ago.
+func steppedUpSession(repo *postgresMocks.MockQuerier, uid uuid.UUID, age time.Duration) context.Context {
+	ctx := recentSession(repo, uid, time.Minute)
+	claims, _ := rbac.CurrentUserSessionFromContext(ctx)
+	repo.EXPECT().GetSessionStepUp(gomock.Any(), claims.SessionID).Return(stepUpRow("recent-sign-in", age), nil).AnyTimes()
+	return ctx
 }
 
 // M6: a password change kills the pending email-change and reset codes of the account.
@@ -250,6 +258,7 @@ func TestSetAccountPassword_RevokesOtherSessions(t *testing.T) {
 	allowCodeRevocation(repo)
 
 	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: uid, SessionID: current, Role: rbac.RoleUser})
+	repo.EXPECT().GetSessionStepUp(gomock.Any(), current).Return(postgres.GetSessionStepUpRow{}, nil)
 	if err := uc.SetAccountPassword(ctx, uid, "Correct!1", "New!1pass"); err != nil {
 		t.Fatalf("change: %v", err)
 	}
@@ -285,11 +294,11 @@ func TestApplyNewPassword_NoRows(t *testing.T) {
 	uid := uuid.Must(uuid.NewV7())
 	// GetUserByID succeeds (first-password check, reauthentication, aggregate load),
 	// then the post-conflict re-read misses: the user vanished (404).
-	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, HashedPassword: pgtype.Text{}}, nil).Times(3)
+	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, HashedPassword: pgtype.Text{}}, nil)
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{}, pgx.ErrNoRows)
 
-	err := uc.SetAccountPassword(recentSession(repo, uid, time.Minute), uid, "", "New!1pass")
+	err := uc.SetAccountPassword(steppedUpSession(repo, uid, time.Minute), uid, "", "New!1pass")
 	if !errors.Is(err, userModel.ErrUserNotFound.Err()) {
 		t.Fatalf("want ErrUserNotFound, got %v", err)
 	}

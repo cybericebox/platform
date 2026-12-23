@@ -70,7 +70,7 @@ DELETE /api/auth/account | gate: self | layers: - | keys: self @ self
 GET    /api/auth/account | gate: self | layers: - | keys: self @ self
 DELETE /api/auth/account/avatar | gate: self | layers: - | keys: self @ self
 POST   /api/auth/account/avatar | gate: self | layers: - | keys: self @ self
-POST   /api/auth/account/email | gate: self | layers: recaptcha,middleware.RateLimitPerUser.func | keys: self @ self
+POST   /api/auth/account/email | gate: self | layers: recaptcha,middleware.RateLimitPerUser.func,auth.confirmedBeforeCaptcha | keys: self @ self
 POST   /api/auth/account/email/confirm | gate: - | layers: - | keys: - @ public
 GET    /api/auth/account/export | gate: self | layers: - | keys: self @ self
 PATCH  /api/auth/account/profile | gate: self | layers: - | keys: self @ self

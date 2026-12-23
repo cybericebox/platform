@@ -149,6 +149,7 @@ func (h *Handler) updateProfile(ctx *gin.Context) {
 
 // requestEmailChange godoc
 // @Summary  Request an email address change (sends confirmation to the new address)
+// @Description  Needs a confirmation of the session (POST /auth/step-up, 5 minutes), made with a passkey or the authenticator app when the account has one; else 401 STEP_UP_REQUIRED (53801). An account without a second factor may send its password instead.
 // @Tags     auth
 // @Accept   json
 // @Produce  json
@@ -195,8 +196,8 @@ func (h *Handler) confirmEmailChange(ctx *gin.Context) {
 	response.AbortWithSuccess(ctx)
 }
 
-// reauthRequest re-confirms the owner before an action that cannot be undone: the account password
-// (an account without one, Google only, needs a sign-in from the last minutes instead and sends none).
+// reauthRequest is the optional password of an action of the account. A client confirms with a step-up instead;
+// the password still confirms for an account without a second factor.
 type reauthRequest struct {
 	CurrentPassword string `json:"CurrentPassword"`
 }
@@ -213,9 +214,10 @@ func bindReauth(ctx *gin.Context) (reauthRequest, bool) {
 
 // deleteAccount godoc
 // @Summary  Delete (soft-delete) the authenticated user's account
+// @Description  Needs a confirmation of the session (POST /auth/step-up, 5 minutes), made with a passkey or the authenticator app when the account has one; else 401 STEP_UP_REQUIRED (53801). An account without a second factor may send its password instead.
 // @Tags     auth
 // @Accept   json
-// @Param    body  body  reauthRequest  false  "current password (accounts without a password need a recent sign-in instead)"
+// @Param    body  body  reauthRequest  false  "optional: the password of an account without a second factor"
 // @Produce  json
 // @Success  200
 // @Failure  401  {object}  response.Response
