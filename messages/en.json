@@ -3074,6 +3074,7 @@
   "admin.audit.preset.errors": "Errors",
   "admin.audit.preset.today": "Today",
   "admin.dashboard.attention.mail_errors": "Mail delivery errors: {count}",
+  "admin.dashboard.attention.mail_not_set_up": "Mail is not set up: no email is sent",
   "admin.labs.testLabs.statusFilter.active": "Running",
   "admin.labs.testLabs.statusFilter.expired": "Lease over",
   "admin.audit.col.changes": "Changes",

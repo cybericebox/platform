@@ -3074,6 +3074,7 @@
   "admin.audit.preset.errors": "Помилки",
   "admin.audit.preset.today": "Сьогодні",
   "admin.dashboard.attention.mail_errors": "Помилки доставки пошти: {count}",
+  "admin.dashboard.attention.mail_not_set_up": "Пошту не налаштовано: листи не надсилаються",
   "admin.labs.testLabs.statusFilter.active": "Працюють",
   "admin.labs.testLabs.statusFilter.expired": "Строк минув",
   "admin.audit.col.changes": "Зміни",
