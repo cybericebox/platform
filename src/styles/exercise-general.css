@@ -76,7 +76,7 @@
 .exercise-general-fields { width:100%; }
 .general-primary-fields { display:contents; }
 .general-field { max-width:800px; min-width:0; display:flex; flex-direction:column; gap:8px; margin-bottom:24px; }
-.general-field>div:first-child { min-height:28px; }
+.general-field>div:first-child { min-height:28px; margin-bottom:0; }
 .general-read-value { max-width:70ch; font-size:14px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
 /* A read-mode field: the same outline, radius, padding and height as the edit field, so it never reads as loose text. */
 .general-read-box { max-width:none; min-height:var(--ctl); padding:7px 12px; border:1px solid var(--ib-line); border-radius:6px; background:var(--card); color:var(--ib-ink); }

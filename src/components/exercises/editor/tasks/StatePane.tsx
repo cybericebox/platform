@@ -76,7 +76,7 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
         <div className="flex h-9 items-center gap-2 whitespace-nowrap pointer-coarse:h-11">
           <Switch id={`state-manual-${variantIndex}-${taskIndex}`} checked={Boolean(manual)} disabled={disabled} aria-label={t("ed.b.state.manual")}
             onCheckedChange={(checked) => setValue(`${base}.Manual` as never, checked as never, { shouldDirty: true })} />
-          <FieldLabel text={t("ed.b.state.manual")} htmlFor={`state-manual-${variantIndex}-${taskIndex}`} labelClassName="font-normal"
+          <FieldLabel text={t("ed.b.state.manual")} htmlFor={`state-manual-${variantIndex}-${taskIndex}`} className="mb-0" labelClassName="font-normal"
             help={{ intro: t("ed.b.state.manual.help"), default: t("ed.b.state.manual.default") }} />
         </div>
       </div>

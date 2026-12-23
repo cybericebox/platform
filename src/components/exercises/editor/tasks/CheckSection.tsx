@@ -92,6 +92,6 @@ function AnswerPane({ variantIndex, taskIndex, choice, answer, taskKey }: { vari
 function ToggleRow({ id, label, help, checked, disabled, onChange }: { id: string; label: string; help: Parameters<typeof FieldLabel>[0]["help"]; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
   return <div className="flex min-h-6 items-center gap-2">
     <Switch id={id} checked={checked} disabled={disabled} aria-label={label} onCheckedChange={onChange} />
-    <FieldLabel text={label} htmlFor={id} help={help} labelClassName="font-normal" />
+    <FieldLabel text={label} htmlFor={id} help={help} className="mb-0" labelClassName="font-normal" />
   </div>
 }

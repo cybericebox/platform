@@ -644,7 +644,7 @@
   "admin.exTopo.deviceType": "Type",
   "admin.exTopo.deviceTypeHelp": "Switches and hubs have no image, configured interfaces, or environment variables.",
   "admin.exTopo.removeDevice": "Remove device",
-  "admin.exTopo.type.container": "Container",
+  "admin.exTopo.type.container": "Host",
   "admin.exTopo.type.containerHelp": "Isolated application with its own image, network interfaces, and environment variables.",
   "admin.exTopo.type.switch": "Switch (unmanaged)",
   "admin.exTopo.type.switchHelp": "Each connection creates a virtual port without manual interface setup.",

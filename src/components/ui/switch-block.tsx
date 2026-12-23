@@ -38,7 +38,7 @@ export function SwitchBlock({ label, checked, onCheckedChange, help, helpText, d
     <div className="flex min-h-9 items-center gap-2.5">
       <Switch id={switchId} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled || Boolean(unavailable)} aria-label={label}
         aria-invalid={invalid ? true : undefined} aria-describedby={described} />
-      <FieldLabel text={label} htmlFor={switchId} help={help} helpText={helpText} labelClassName="font-normal" />
+      <FieldLabel text={label} htmlFor={switchId} help={help} helpText={helpText} className="mb-0" labelClassName="font-normal" />
       {unavailable && <span id={reasonId} className="text-xs text-muted-foreground">{unavailable}</span>}
     </div>
     {/* The fields start under the label text: switch 36 px + gap 10 px = 46 px. */}

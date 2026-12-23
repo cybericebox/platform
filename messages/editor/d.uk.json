@@ -102,7 +102,7 @@
   "ed.d.dev.initializing": "Ініціалізація: спроба {n} з {max}",
   "ed.d.dev.kind.hub": "концентратор",
   "ed.d.dev.kind.internetGateway": "Інтернет-шлюз",
-  "ed.d.dev.kind.node": "вузол",
+  "ed.d.dev.kind.node": "хост",
   "ed.d.dev.kind.switch": "комутатор",
   "ed.d.dev.kind.vpnGateway": "VPN-шлюз",
   "ed.d.dev.limit": "Ліміт часу",

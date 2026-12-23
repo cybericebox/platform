@@ -102,7 +102,7 @@
   "ed.d.dev.initializing": "Initialization: attempt {n} of {max}",
   "ed.d.dev.kind.hub": "hub",
   "ed.d.dev.kind.internetGateway": "Internet gateway",
-  "ed.d.dev.kind.node": "node",
+  "ed.d.dev.kind.node": "host",
   "ed.d.dev.kind.switch": "switch",
   "ed.d.dev.kind.vpnGateway": "VPN gateway",
   "ed.d.dev.limit": "Time limit",
