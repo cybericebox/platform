@@ -341,6 +341,7 @@ func mutateUserIn(
 		return userModel.User{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get user").Err()
 	}
 	expectedUpdatedAt := user.UpdatedAt // optimistic-lock snapshot, before the mutation touches it
+	roleBefore := user.Role
 	if err = mutate(&user); err != nil {
 		return userModel.User{}, err
 	}
@@ -356,6 +357,12 @@ func mutateUserIn(
 			return userModel.User{}, notFound
 		}
 		return userModel.User{}, userModel.ErrUserModified.Err()
+	}
+	// The role of an account is a grant: the whole-row update does not carry it.
+	if user.Role != roleBefore {
+		if err = users.SetPlatformRole(ctx, userID, user.Role); err != nil {
+			return userModel.User{}, model.ErrPlatform.WithError(err).WithMessage("Failed to set the role of the user").Err()
+		}
 	}
 	return user, nil
 }

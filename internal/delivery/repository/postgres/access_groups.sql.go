@@ -36,18 +36,6 @@ func (q *Queries) AccessUserRole(ctx context.Context, id uuid.UUID) (string, err
 	return role, err
 }
 
-const accessUserStoredRole = `-- name: AccessUserStoredRole :one
-SELECT role::text AS role FROM users WHERE id = $1
-`
-
-// The stored role of a person whatever their status (a blocked person still holds their role).
-func (q *Queries) AccessUserStoredRole(ctx context.Context, id uuid.UUID) (string, error) {
-	row := q.db.QueryRow(ctx, accessUserStoredRole, id)
-	var role string
-	err := row.Scan(&role)
-	return role, err
-}
-
 const addAccessGroupMember = `-- name: AddAccessGroupMember :execrows
 INSERT INTO access_group_members (group_id, user_id, added_by)
 VALUES ($1, $2, $3)

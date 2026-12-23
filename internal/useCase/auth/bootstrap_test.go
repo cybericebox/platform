@@ -2,7 +2,6 @@ package auth_test
 
 import (
 	"context"
-	"fmt"
 	"testing"
 	"time"
 
@@ -42,11 +41,9 @@ func TestPromoteSuperAdmin_PromotesExistingNonSuperAdmin(t *testing.T) {
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Email: "root@b.test", Role: string(rbac.RoleAdmin), Status: string(userModel.UserStatusActive), EmailConfirmed: true}, nil)
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, arg postgres.UpdateUserParams) (int64, error) {
-			if arg.Role != string(rbac.RoleSuperAdmin) {
-				return 0, fmt.Errorf("promotion must write super_admin, got %s", arg.Role)
-			}
 			return 1, nil
 		})
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), postgres.SetUserPlatformRoleParams{UserID: uid, Role: string(rbac.RoleSuperAdmin)}).Return(nil)
 	if err := uc.PromoteSuperAdminIfDesignated(context.Background()); err != nil {
 		t.Fatalf("promote: %v", err)
 	}

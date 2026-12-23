@@ -42,11 +42,17 @@ func (q *Queries) CloseHeadInvitations(ctx context.Context, eventID uuid.UUID) (
 }
 
 const deleteEventHeadRow = `-- name: DeleteEventHeadRow :exec
-DELETE
-FROM event_managers
-WHERE event_id = $1
-  AND user_id = $2
-  AND role = 0
+WITH gone AS (
+    DELETE FROM event_access_grants
+        WHERE event_access_grants.event_id = $1
+            AND event_access_grants.subject_type = 'user'
+            AND event_access_grants.subject_id = $2
+            AND event_access_grants.role_key = 'event_owner'
+        RETURNING event_id, subject_id, role_key)
+INSERT
+INTO access_grant_log (action, scope_type, event_id, subject_id, role_key, reason)
+SELECT 'revoke', 'event', gone.event_id, gone.subject_id, gone.role_key, 'staff'
+FROM gone
 `
 
 type DeleteEventHeadRowParams struct {
@@ -143,18 +149,12 @@ func (q *Queries) ListActiveEventsHeadedBy(ctx context.Context, userID uuid.UUID
 }
 
 const listEventHeadRows = `-- name: ListEventHeadRows :many
-SELECT m.user_id
-FROM event_managers m
-WHERE m.event_id = $1
-  AND m.role = 0
-ORDER BY EXISTS (SELECT 1
-                 FROM event_access_grants g
-                 WHERE g.event_id = m.event_id
-                   AND g.subject_id = m.user_id
-                   AND g.role_key = 'event_owner'), m.created_at, m.user_id
+SELECT subject_id AS user_id
+FROM event_access_grants
+WHERE event_id = $1
+  AND role_key = 'event_owner'
 `
 
-// Every role 0 row of the event, the holder of the grant last: removing in this order promotes nobody in passing.
 func (q *Queries) ListEventHeadRows(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listEventHeadRows, eventID)
 	if err != nil {
@@ -256,9 +256,25 @@ func (q *Queries) ReassignStaffInvitations(ctx context.Context, arg ReassignStaf
 
 const setEventHeadRow = `-- name: SetEventHeadRow :exec
 
-INSERT INTO event_managers (event_id, user_id, role, created_at)
-VALUES ($1, $2, 0, now())
-ON CONFLICT (event_id, user_id) DO UPDATE SET role = 0
+WITH gone AS (
+    DELETE FROM event_access_grants
+        WHERE event_access_grants.event_id = $1
+            AND event_access_grants.subject_type = 'user'
+            AND event_access_grants.subject_id = $2
+            AND event_access_grants.role_key IN ('event_moderator', 'event_observer')
+        RETURNING event_id, subject_id, role_key),
+     stored AS (INSERT INTO event_access_grants (event_id, subject_id, role_key, reason)
+         VALUES ($1, $2, 'event_owner', 'staff')
+         ON CONFLICT (event_id, subject_type, subject_id, role_key) DO UPDATE SET expires_at = NULL
+         RETURNING event_id, subject_id, role_key, (xmax = 0) AS inserted)
+INSERT
+INTO access_grant_log (action, scope_type, event_id, subject_id, role_key, reason)
+SELECT 'revoke', 'event', gone.event_id, gone.subject_id, gone.role_key, 'staff'
+FROM gone
+UNION ALL
+SELECT 'grant', 'event', stored.event_id, stored.subject_id, stored.role_key, 'staff'
+FROM stored
+WHERE inserted
 `
 
 type SetEventHeadRowParams struct {
@@ -266,7 +282,8 @@ type SetEventHeadRowParams struct {
 	UserID  uuid.UUID `json:"user_id"`
 }
 
-// The head of an event: event_managers role 0, mirrored into the grant event_owner.
+// The head of an event: the grant event_owner, one per event.
+// The caller removes the former owner first: a second owner is refused by the index.
 func (q *Queries) SetEventHeadRow(ctx context.Context, arg SetEventHeadRowParams) error {
 	_, err := q.db.Exec(ctx, setEventHeadRow, arg.EventID, arg.UserID)
 	return err

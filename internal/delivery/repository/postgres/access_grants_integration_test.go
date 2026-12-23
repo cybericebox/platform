@@ -8,7 +8,10 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
+	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	"github.com/cybericebox/backend/internal/testhelpers"
 )
 
@@ -107,160 +110,117 @@ func TestAccessGrants_GrantTablesBumpAccessVersion(t *testing.T) {
 	}
 }
 
-// One owner per event: a second role 0 manager, or a manager raised to role 0 while an owner exists, is stored as a
-// moderator with a journal row (never dropped), and the earliest role 0 manager takes the owner grant back when the
-// owner leaves.
-func TestAccessGrants_SingleOwnerPerEvent(t *testing.T) {
+// The role column is a copy of the grants: it shows the highest of the three it can hold, and a change of the column by the
+// copy changes no grant.
+func TestAccessGrants_UserRoleColumnCopiesTheGrants(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
-	event := mustSeedEventForParticipants(t, db, "access-owner")
-	first := mustSeedUser(t, db, "access-owner1@test.test")
-	second := mustSeedUser(t, db, "access-owner2@test.test")
-	third := mustSeedUser(t, db, "access-owner3@test.test")
-	keys := func(user uuid.UUID) string {
-		rows, err := db.Pool.Query(context.Background(),
-			`SELECT role_key FROM event_access_grants WHERE event_id = $1 AND subject_id = $2 ORDER BY role_key`, event.ID, user)
-		if err != nil {
+	userID := mustSeedUser(t, db, "access-copy@test.test")
+	column := func() string {
+		var role string
+		if err := db.Pool.QueryRow(context.Background(), `SELECT role FROM users WHERE id = $1`, userID).Scan(&role); err != nil {
 			t.Fatal(err)
 		}
-		defer rows.Close()
-		out := ""
-		for rows.Next() {
-			var k string
-			if err := rows.Scan(&k); err != nil {
-				t.Fatal(err)
-			}
-			out += k + ","
-		}
-		return out
+		return role
 	}
-	now := time.Now().UTC()
-	agExec(t, db, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, $3)`, event.ID, first, now)
-	agExec(t, db, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, $3)`, event.ID, second, now.Add(time.Second))
-	if keys(first) != "event_owner," || keys(second) != "event_moderator," {
-		t.Fatalf("second owner: first %q second %q", keys(first), keys(second))
+	agExec(t, db, `INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'admin_viewer')`, userID)
+	if column() != "admin_viewer" {
+		t.Fatalf("column %q after the observer grant", column())
 	}
-	if n := agScalar(t, db, `SELECT count(*) FROM access_grant_log WHERE event_id = $1 AND subject_id = $2 AND reason LIKE '%second owner%'`, event.ID, second); n != 1 {
-		t.Fatalf("the demotion needs one journal row, got %d", n)
+	agExec(t, db, `INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'admin')`, userID)
+	if column() != "admin" {
+		t.Fatalf("column %q after the administrator grant", column())
 	}
-
-	// A manager raised from 1 to 0 while an owner exists keeps a grant.
-	agExec(t, db, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, $3)`, event.ID, third, now.Add(2*time.Second))
-	agExec(t, db, `UPDATE event_managers SET role = 0 WHERE event_id = $1 AND user_id = $2`, event.ID, third)
-	if keys(third) != "event_moderator," {
-		t.Fatalf("raised to owner while one exists: %q", keys(third))
+	if n := agScalar(t, db, `SELECT count(*) FROM access_grants WHERE subject_id = $1`, userID); n != 2 {
+		t.Fatalf("both grants stay, got %d", n)
 	}
-
-	// The second owner lowered to a viewer holds only the viewer grant.
-	agExec(t, db, `UPDATE event_managers SET role = 2 WHERE event_id = $1 AND user_id = $2`, event.ID, second)
-	if keys(second) != "event_observer," {
-		t.Fatalf("second owner lowered: %q", keys(second))
+	if err := db.Queries.SetUserPlatformRole(context.Background(), postgres.SetUserPlatformRoleParams{UserID: userID, Role: "support"}); err != nil {
+		t.Fatal(err)
 	}
-
-	// The owner leaves: the earliest remaining role 0 manager (third) becomes the owner.
-	agExec(t, db, `DELETE FROM event_managers WHERE event_id = $1 AND user_id = $2`, event.ID, first)
-	if keys(first) != "" || keys(third) != "event_owner," {
-		t.Fatalf("owner left: first %q third %q", keys(first), keys(third))
+	if column() != "user" || agScalar(t, db, `SELECT count(*) FROM access_grants WHERE subject_id = $1 AND role_key = 'support'`, userID) != 1 {
+		t.Fatalf("one role replaces the others, column %q", column())
 	}
-	if n := agScalar(t, db, `SELECT count(*) FROM event_access_grants WHERE event_id = $1 AND role_key = 'event_owner'`, event.ID); n != 1 {
-		t.Fatalf("owner grants = %d, want 1", n)
+	if n := agScalar(t, db, `SELECT count(*) FROM users WHERE id = $1 AND access_user_role(id) = 'support'`, userID); n != 1 {
+		t.Fatal("the list shows the role held")
+	}
+	if err := db.Queries.SetUserPlatformRole(context.Background(), postgres.SetUserPlatformRoleParams{UserID: userID, Role: "user"}); err != nil {
+		t.Fatal(err)
+	}
+	if n := agScalar(t, db, `SELECT count(*) FROM users WHERE id = $1 AND access_user_roles(id) = '{user}'`, userID); n != 1 {
+		t.Fatal("no role is the plain user")
 	}
 }
 
-// event_managers (0 owner, 1 manager, 2 viewer) is mirrored into event grants; a removal and an event deletion
-// remove them; one owner per event.
-func TestAccessGrants_EventManagersAreMirrored(t *testing.T) {
+// The staff of an event is its grants: one of moderator and observer at a time, the owner is not touched, a grant that
+// ran out is none, every change is in the journal, and the old table is no longer read or copied.
+func TestAccessGrants_EventStaffIsTheGrants(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
-	event := mustSeedEventForParticipants(t, db, "access-mgr")
-	userID := mustSeedUser(t, db, "access-mgr@test.test")
-	other := mustSeedUser(t, db, "access-mgr2@test.test")
-	role := func(user uuid.UUID) string {
-		var key string
-		err := db.Pool.QueryRow(context.Background(),
-			`SELECT role_key FROM event_access_grants WHERE event_id = $1 AND subject_id = $2`, event.ID, user).Scan(&key)
+	ctx := context.Background()
+	event := mustSeedEventForParticipants(t, db, "access-staff")
+	owner := mustSeedUser(t, db, "access-staff-owner@test.test")
+	person := mustSeedUser(t, db, "access-staff@test.test")
+	staff := eventManagerRepo.New(db.Queries)
+	put := func(user uuid.UUID, role eventManagerModel.Role) (eventManagerModel.EventManager, error) {
+		m, err := eventManagerModel.New(event.ID, user, role, time.Now().UTC())
 		if err != nil {
-			return ""
+			t.Fatal(err)
 		}
-		return key
+		return staff.Upsert(ctx, m)
 	}
-	now := time.Now().UTC()
-	agExec(t, db, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, $3)`, event.ID, userID, now)
-	if got := role(userID); got != "event_owner" {
-		t.Fatalf("owner row mirrored as %q", got)
+	grants := func(user uuid.UUID) int64 {
+		return agScalar(t, db, `SELECT count(*) FROM event_access_grants WHERE event_id = $1 AND subject_id = $2`, event.ID, user)
 	}
-	agExec(t, db, `UPDATE event_managers SET role = 1 WHERE event_id = $1 AND user_id = $2`, event.ID, userID)
-	if got := role(userID); got != "event_moderator" {
-		t.Fatalf("manager row mirrored as %q", got)
+
+	if err := db.Queries.SetEventHeadRow(ctx, postgres.SetEventHeadRowParams{EventID: event.ID, UserID: owner}); err != nil {
+		t.Fatal(err)
 	}
-	agExec(t, db, `UPDATE event_managers SET role = 2 WHERE event_id = $1 AND user_id = $2`, event.ID, userID)
-	if got := role(userID); got != "event_observer" {
-		t.Fatalf("viewer row mirrored as %q", got)
+	if _, err := put(owner, eventManagerModel.RoleViewer); err == nil {
+		t.Fatal("the owner is not made an observer")
 	}
-	agExec(t, db, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, $3)`, event.ID, other, now)
-	if got := role(other); got != "event_owner" {
-		t.Fatalf("second user mirrored as %q", got)
+	if n, err := staff.DeleteNonOwner(ctx, event.ID, owner); err != nil || n != 0 || grants(owner) != 1 {
+		t.Fatalf("the owner is not removed: %d %v", n, err)
+	}
+	if _, err := put(person, eventManagerModel.RoleManager); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := put(person, eventManagerModel.RoleViewer); err != nil || got.Role != eventManagerModel.RoleViewer || grants(person) != 1 {
+		t.Fatalf("a new role replaces the old one: %v %v", got.Role, err)
+	}
+	list, err := staff.List(ctx, event.ID)
+	if err != nil || len(list) != 2 || list[0].UserID != owner || list[1].Role != eventManagerModel.RoleViewer {
+		t.Fatalf("list %+v %v", list, err)
+	}
+	agExec(t, db, `UPDATE event_access_grants SET expires_at = now() - interval '1 minute' WHERE subject_id = $1`, person)
+	if _, err = staff.Get(ctx, event.ID, person); err == nil {
+		t.Fatal("a grant that ran out is none")
+	}
+	if _, err = put(person, eventManagerModel.RoleViewer); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = staff.Get(ctx, event.ID, person); err != nil {
+		t.Fatalf("given again it acts: %v", err)
+	}
+	if n, err := staff.DeleteNonOwner(ctx, event.ID, person); err != nil || n != 1 || grants(person) != 0 {
+		t.Fatalf("removal: %d %v", n, err)
+	}
+	// manager, observer in its place (revoke and grant), removal.
+	if n := agScalar(t, db, `SELECT count(*) FROM access_grant_log WHERE event_id = $1 AND subject_id = $2`, event.ID, person); n != 4 {
+		t.Fatalf("journal rows = %d, want 4", n)
+	}
+	agExec(t, db, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, now())`, event.ID, person)
+	if grants(person) != 0 {
+		t.Fatal("the old table is not copied")
 	}
 
 	// Through the store and the checker: the observer reads, does not change.
 	agExec(t, db, `UPDATE users SET status = 'active'`)
+	if _, err = put(person, eventManagerModel.RoleViewer); err != nil {
+		t.Fatal(err)
+	}
 	checker := rights.NewChecker(rightsRepo.New(db.Queries), rights.FactorsOff, nil)
-	if ok, err := checker.Check(context.Background(), userID, rights.EventOpen, rights.Event(event.ID)); err != nil || !ok {
+	if ok, err := checker.Check(ctx, person, rights.EventOpen, rights.Event(event.ID)); err != nil || !ok {
 		t.Fatalf("observer must read the event: %v %v", ok, err)
 	}
-	if ok, _ := checker.Check(context.Background(), userID, rights.EventSettingsEdit, rights.Event(event.ID)); ok {
+	if ok, _ := checker.Check(ctx, person, rights.EventSettingsEdit, rights.Event(event.ID)); ok {
 		t.Fatal("observer must not change the event")
-	}
-
-	agExec(t, db, `DELETE FROM event_managers WHERE event_id = $1 AND user_id = $2`, event.ID, userID)
-	if got := role(userID); got != "" {
-		t.Fatalf("a removed manager keeps the grant %q", got)
-	}
-	agExec(t, db, `DELETE FROM events WHERE id = $1`, event.ID)
-	if n := agScalar(t, db, `SELECT count(*) FROM event_access_grants WHERE event_id = $1`, event.ID); n != 0 {
-		t.Fatalf("grants of a deleted event left: %d", n)
-	}
-	if n := agScalar(t, db, `SELECT count(*) FROM access_grant_log WHERE event_id = $1`, event.ID); n == 0 {
-		t.Fatal("the journal outlives the event")
-	}
-}
-
-// Two role 0 managers added by overlapping transactions: the mirror is serialised per event, so the second insert waits
-// for the first, sees the owner grant and is stored as event_moderator (never a unique violation, never two owners).
-func TestAccessGrants_ConcurrentOwnerInsertsAreSerialised(t *testing.T) {
-	db := testhelpers.SetupTestDB(t)
-	ctx := context.Background()
-	event := mustSeedEventForParticipants(t, db, "access-race").ID
-	first := mustSeedUser(t, db, "access-race-1@test.test")
-	second := mustSeedUser(t, db, "access-race-2@test.test")
-	const insert = `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, now())`
-
-	txA, err := db.Pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = txA.Rollback(ctx) }()
-	if _, err = txA.Exec(ctx, insert, event, first); err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan error, 1)
-	go func() {
-		_, execErr := db.Pool.Exec(ctx, insert, event, second) // its own transaction, overlapping txA
-		done <- execErr
-	}()
-	select {
-	case execErr := <-done:
-		t.Fatalf("the second insert must wait for the first transaction, it returned %v", execErr)
-	case <-time.After(300 * time.Millisecond):
-	}
-	if err = txA.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err = <-done; err != nil {
-		t.Fatalf("the second owner insert failed: %v", err)
-	}
-	if n := agScalar(t, db, `SELECT count(*) FROM event_access_grants WHERE event_id = $1 AND role_key = 'event_owner' AND subject_id = $2`, event, first); n != 1 {
-		t.Fatalf("the first manager must hold the owner grant, got %d", n)
-	}
-	if n := agScalar(t, db, `SELECT count(*) FROM event_access_grants WHERE event_id = $1 AND role_key = 'event_moderator' AND subject_id = $2`, event, second); n != 1 {
-		t.Fatalf("the second manager must hold the moderator grant, got %d", n)
 	}
 }

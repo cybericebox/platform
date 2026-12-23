@@ -57,7 +57,7 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 	require.NoError(t, err)
 	_, err = f.db.Pool.Exec(
 		ctx,
-		`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, now())`,
+		`INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_moderator', now())`,
 		f.eventID,
 		helper.ID,
 	)
@@ -131,7 +131,7 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 		1,
 		f.count(
 			t,
-			`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 1`,
+			`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1 AND user_id = $2 AND role = 1`,
 			copyID,
 			helper.ID,
 		),
@@ -139,7 +139,7 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 	)
 	require.Zero(
 		t,
-		f.count(t, `SELECT count(*) FROM event_managers WHERE event_id = $1 AND role = 0`, copyID),
+		f.count(t, `SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1 AND role = 0`, copyID),
 		"neither the creator nor the head of the source heads the copy: the head is named",
 	)
 

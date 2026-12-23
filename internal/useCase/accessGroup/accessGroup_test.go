@@ -145,9 +145,6 @@ func (f *fakeRepo) AccessUserRole(_ context.Context, u uuid.UUID) (string, error
 	}
 	return role, nil
 }
-func (f *fakeRepo) AccessUserStoredRole(_ context.Context, u uuid.UUID) (string, error) {
-	return f.AccessUserRole(context.Background(), u)
-}
 func (f *fakeRepo) LockEventUserAccess(_ context.Context, a postgres.LockEventUserAccessParams) error {
 	f.calls = append(f.calls, "lock")
 	f.locks = append(f.locks, [2]uuid.UUID{a.EventID, a.UserID})

@@ -1,6 +1,7 @@
 package eventStaff_test
 
 import (
+	"github.com/jackc/pgx/v5"
 	"context"
 	"errors"
 	"slices"
@@ -53,7 +54,7 @@ func (m *fakeMail) Deliver(_ context.Context, _ *uuid.UUID, msg email.Message) e
 	return nil
 }
 
-// fakeOld writes event_managers as the old model does; the mirror trigger of the database makes the grant.
+// fakeOld writes the staff of the old routes as the event use case does, without its laboratory follow-up.
 type fakeOld struct {
 	db *testhelpers.TestDB
 	// unprotected: the fake overwrites any role, the owner's too, so a test proves that the use case never asks.
@@ -63,15 +64,12 @@ type fakeOld struct {
 	refuse, failAfter error
 }
 
-// The fake writes in the transaction of the page, as the real old model does.
-func (o *fakeOld) exec(ctx context.Context, sql string, args ...any) error {
-	tx, ok := postgres.TransactionFromContext(ctx)
-	if !ok {
-		_, err := o.db.Pool.Exec(ctx, sql, args...)
-		return err
+// queries writes in the transaction of the page, as the real old model does.
+func (o *fakeOld) queries(ctx context.Context) *postgres.Queries {
+	if tx, ok := postgres.TransactionFromContext(ctx); ok {
+		return postgres.New(tx)
 	}
-	_, err := tx.Exec(ctx, sql, args...)
-	return err
+	return postgres.New(o.db.Pool)
 }
 
 func (o *fakeOld) SetModerator(ctx context.Context, _ eventStaff.Repository, eventID, userID uuid.UUID, observer bool) (func(context.Context) error, error) {
@@ -79,12 +77,19 @@ func (o *fakeOld) SetModerator(ctx context.Context, _ eventStaff.Repository, eve
 	if o.refuse != nil {
 		return nil, o.refuse
 	}
-	role := 1
+	role := int16(1)
 	if observer {
 		role = 2
 	}
-	err := o.exec(ctx, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, $3, now())
-ON CONFLICT (event_id, user_id) DO UPDATE SET role = EXCLUDED.role WHERE $4 OR event_managers.role <> 0`, eventID, userID, role, o.unprotected)
+	if o.unprotected {
+		if err := o.queries(ctx).DeleteUserEventGrants(ctx, postgres.DeleteUserEventGrantsParams{EventID: eventID, UserID: userID}); err != nil {
+			return nil, err
+		}
+	}
+	_, err := o.queries(ctx).UpsertEventManager(ctx, postgres.UpsertEventManagerParams{EventID: eventID, UserID: userID, Role: role, CreatedAt: time.Now()})
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = nil
+	}
 	if err == nil && o.failAfter != nil {
 		err = o.failAfter
 	}
@@ -106,7 +111,7 @@ func (o *fakeOld) SetHead(ctx context.Context, repo eventStaff.Repository, event
 }
 
 func (o *fakeOld) RemoveManager(ctx context.Context, _ eventStaff.Repository, eventID, userID uuid.UUID) (func(context.Context) error, error) {
-	err := o.exec(ctx, `DELETE FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role <> 0`, eventID, userID)
+	_, err := o.queries(ctx).DeleteNonOwnerEventManager(ctx, postgres.DeleteNonOwnerEventManagerParams{EventID: eventID, UserID: userID})
 	return nil, err
 }
 
@@ -159,7 +164,7 @@ func newFixture(t *testing.T) *fixture {
 	created, err := eventRepo.New(db.Queries).Create(context.Background(), mustEvent(t, "cup", f.owner))
 	require.NoError(t, err)
 	f.event = created
-	f.exec(`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, now())`, f.event.ID, f.owner)
+	f.exec(`INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_owner', now())`, f.event.ID, f.owner)
 	return f
 }
 
@@ -208,7 +213,7 @@ func (f *fixture) as(user uuid.UUID) context.Context {
 }
 
 func (f *fixture) makeManager(role int, user uuid.UUID) {
-	f.exec(`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, $3, now())`, f.event.ID, user, role)
+	f.exec(`INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, CASE $3::int WHEN 0 THEN 'event_owner' WHEN 1 THEN 'event_moderator' ELSE 'event_observer' END, now())`, f.event.ID, user, role)
 }
 
 func (f *fixture) grantRow(eventID, user uuid.UUID, role string, expires *time.Time) {

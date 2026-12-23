@@ -20,7 +20,7 @@ import (
 // write of the old model in the same transaction.
 
 func (f *fixture) managerRows(user uuid.UUID) int {
-	return f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2`, f.event.ID, user)
+	return f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1 AND user_id = $2`, f.event.ID, user)
 }
 
 // The old route made a deleted or a blocked account a moderator; the page invites the address and waits for a person who can hold access.
@@ -53,7 +53,7 @@ func TestOldRoute_TheRulesOfThePage(t *testing.T) {
 	mod := f.user("mod@x.test", "active", "user")
 	require.NoError(t, f.uc.SetManager(ctx, f.event.ID, mod, false))
 	requireErr(t, f.withoutDeleteKey().SetManager(ctx, f.event.ID, mod, true), accessGroupModel.ErrNotHeld)
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE user_id = $1 AND role = 1`, mod), "the moderator was made an observer by a caller without the delete key")
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE user_id = $1 AND role = 1`, mod), "the moderator was made an observer by a caller without the delete key")
 	require.NoError(t, f.uc.SetManager(ctx, f.event.ID, mod, true))
 
 	// A caller who is no staff, or who does not hold the keys of the role, gives nothing.
@@ -83,7 +83,7 @@ func TestOldRoute_TheWriteOfTheOldModelIsInTheTransactionOfTheChecks(t *testing.
 	f.old.failAfter = errors.New("the old model fails after its write")
 	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "page@x.test", Role: rights.RoleEventModerator})
 	require.Error(t, err)
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1`, f.event.ID), "only the owner")
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1`, f.event.ID), "only the owner")
 }
 
 // The lock of the event staff is taken before the checks: a change that waits for it does not run its checks on stale rows, and the

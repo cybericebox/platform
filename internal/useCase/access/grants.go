@@ -111,36 +111,11 @@ func roleFits(role Role, o Object) error {
 	return nil
 }
 
-// setElsewhere: until the switch to the new model, these roles of a person are still written on the account or on the
-// staff page of the event, and the grant tables mirror them.
-func (u *Roles) mirrored(ctx context.Context, repo Repository, userID uuid.UUID, o Object, roleKey string) (bool, error) {
-	if !setElsewhere(subjectUser, o, roleKey) {
-		return false, nil
-	}
-	if o.EventID == uuid.Nil {
-		stored, err := repo.AccessUserStoredRole(ctx, userID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return false, platformErr(err, "Failed to read the person")
-		}
-		return stored == roleKey, nil
-	}
-	membership, err := repo.GetEventManager(ctx, postgres.GetEventManagerParams{EventID: o.EventID, UserID: userID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, platformErr(err, "Failed to read the staff of the event")
-	}
-	return membership.Role == 1 && roleKey == rights.RoleEventModerator || membership.Role == 2 && roleKey == rights.RoleEventObserver, nil
-}
+// setElsewhere: the moderator and the observer of an event are given and taken on the staff page of the event, which also
+// keeps their laboratory access and the rule that staff never take part.
 func setElsewhere(subjectType string, o Object, roleKey string) bool {
-	if subjectType != subjectUser || o.ModuleID != uuid.Nil {
-		return false
-	}
-	if o.EventID != uuid.Nil {
-		return roleKey == rights.RoleEventModerator || roleKey == rights.RoleEventObserver
-	}
-	return roleKey == rights.RoleFullAccess || roleKey == rights.RoleAdministrator || roleKey == rights.RoleObserver
+	return subjectType == subjectUser && o.EventID != uuid.Nil && o.ModuleID == uuid.Nil &&
+		(roleKey == rights.RoleEventModerator || roleKey == rights.RoleEventObserver)
 }
 
 // ownRights refuses a change of the caller's own rights: a grant to them or to a group they are in.
@@ -517,12 +492,8 @@ func (u *Roles) RevokeAccessGrant(ctx context.Context, o Object, id uuid.UUID) e
 	if err = u.requireHolds(txCtx, repo, actor, role.held(), on); err != nil {
 		return err
 	}
-	if grant.SubjectType == subjectUser {
-		if mirrored, mErr := u.mirrored(txCtx, repo, grant.SubjectID, o, role.Key); mErr != nil {
-			return mErr
-		} else if mirrored {
-			return accessRoleModel.ErrRoleSetElsewhere.Err()
-		}
+	if setElsewhere(grant.SubjectType, o, role.Key) {
+		return accessRoleModel.ErrRoleSetElsewhere.Err()
 	}
 	if err = u.remove(txCtx, repo, o, id); err != nil {
 		return err
@@ -560,9 +531,7 @@ func (u *Roles) LeaveAccessGrant(ctx context.Context, id uuid.UUID) error {
 	if own[i].RoleKey == rights.RoleEventOwner {
 		return accessRoleModel.ErrRoleNotForObject.Err()
 	}
-	if mirrored, mErr := u.mirrored(txCtx, repo, actor, o, own[i].RoleKey); mErr != nil {
-		return mErr
-	} else if mirrored {
+	if setElsewhere(subjectUser, o, own[i].RoleKey) {
 		return accessRoleModel.ErrRoleSetElsewhere.Err()
 	}
 	if err = u.remove(txCtx, repo, o, id); err != nil {

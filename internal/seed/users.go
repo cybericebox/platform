@@ -68,7 +68,8 @@ func (s *Seeder) ensureUser(ctx context.Context, spec userSpec, plain, hash stri
 		}
 		changed = true
 	}
-	if existing.Role != spec.Role {
+	roleChanged := existing.Role != spec.Role
+	if roleChanged {
 		if err = existing.ChangeRole(spec.Role, now); err != nil {
 			return userModel.User{}, false, err
 		}
@@ -85,6 +86,11 @@ func (s *Seeder) ensureUser(ctx context.Context, spec userSpec, plain, hash stri
 	if changed {
 		if affected, updateErr := s.users.Update(ctx, existing, expected); updateErr != nil || affected == 0 {
 			return userModel.User{}, false, fmt.Errorf("update user %s: affected=%d err=%v", spec.Email, affected, updateErr)
+		}
+	}
+	if roleChanged {
+		if err = s.users.SetPlatformRole(ctx, existing.ID, spec.Role); err != nil {
+			return userModel.User{}, false, fmt.Errorf("set the role of %s: %w", spec.Email, err)
 		}
 	}
 	return existing, false, nil

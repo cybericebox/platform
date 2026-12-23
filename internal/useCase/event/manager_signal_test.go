@@ -31,10 +31,10 @@ func TestSetEventManagerPublishesSignalForAssigneeInSameTransaction(t *testing.T
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(2)
 	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil)
 	now := time.Now()
-	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: assigneeID}).Return(postgres.EventManager{}, pgx.ErrNoRows)
+	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: assigneeID}).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "spring", Name: "Spring CTF", AvailableFrom: now, ArchiveAt: pgtype.Timestamptz{Time: now.Add(time.Hour), Valid: true}}, nil)
-	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.UpsertEventManagerParams) (postgres.EventManager, error) {
-		return postgres.EventManager{EventID: arg.EventID, UserID: arg.UserID, Role: arg.Role, CreatedAt: arg.CreatedAt}, nil
+	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.UpsertEventManagerParams) (postgres.UpsertEventManagerRow, error) {
+		return postgres.UpsertEventManagerRow{EventID: arg.EventID, UserID: arg.UserID, Role: arg.Role, CreatedAt: arg.CreatedAt}, nil
 	})
 	view, err := uc.SetEventManager(context.Background(), eventID, event.SetEventManagerInput{UserID: assigneeID, Role: int16(eventManagerModel.RoleViewer)})
 	require.NoError(t, err)
@@ -62,7 +62,7 @@ func TestSetEventManagerSameRoleDoesNotNotifyAgain(t *testing.T) {
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(2)
 	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil)
 	now := time.Now()
-	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: assigneeID}).Return(postgres.EventManager{EventID: eventID, UserID: assigneeID, Role: int16(eventManagerModel.RoleManager), CreatedAt: now}, nil)
+	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: assigneeID}).Return(postgres.GetEventManagerRow{EventID: eventID, UserID: assigneeID, Role: int16(eventManagerModel.RoleManager), CreatedAt: now}, nil)
 	view, err := uc.SetEventManager(context.Background(), eventID, event.SetEventManagerInput{UserID: assigneeID, Role: int16(eventManagerModel.RoleManager)})
 	require.NoError(t, err)
 	require.Equal(t, now, view.CreatedAt)
@@ -82,10 +82,10 @@ func TestSetEventManagerAllowsWriteRoleForPlatformAdmin(t *testing.T) {
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(2)
 	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil)
 	now := time.Now()
-	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: adminID}).Return(postgres.EventManager{}, pgx.ErrNoRows)
+	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: adminID}).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "spring", Name: "Spring CTF", AvailableFrom: now, ArchiveAt: pgtype.Timestamptz{Time: now.Add(time.Hour), Valid: true}}, nil)
-	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.UpsertEventManagerParams) (postgres.EventManager, error) {
-		return postgres.EventManager{EventID: arg.EventID, UserID: arg.UserID, Role: arg.Role, CreatedAt: arg.CreatedAt}, nil
+	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.UpsertEventManagerParams) (postgres.UpsertEventManagerRow, error) {
+		return postgres.UpsertEventManagerRow{EventID: arg.EventID, UserID: arg.UserID, Role: arg.Role, CreatedAt: arg.CreatedAt}, nil
 	})
 	view, err := uc.SetEventManager(context.Background(), eventID, event.SetEventManagerInput{UserID: adminID, Role: int16(eventManagerModel.RoleManager)})
 	require.NoError(t, err)

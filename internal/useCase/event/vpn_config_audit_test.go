@@ -105,9 +105,9 @@ func TestSetEventManagerAllowsAPendingParticipant(t *testing.T) {
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).
 		Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(participantModel.StatusPending)}, nil)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows)
-	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, a postgres.UpsertEventManagerParams) (postgres.EventManager, error) {
-		return postgres.EventManager{EventID: a.EventID, UserID: a.UserID, Role: a.Role, CreatedAt: time.Now()}, nil
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows)
+	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, a postgres.UpsertEventManagerParams) (postgres.UpsertEventManagerRow, error) {
+		return postgres.UpsertEventManagerRow{EventID: a.EventID, UserID: a.UserID, Role: a.Role, CreatedAt: time.Now()}, nil
 	})
 	view, err := uc.SetEventManager(context.Background(), eventID, event.SetEventManagerInput{UserID: userID, Role: int16(eventManagerModel.RoleManager)})
 	require.NoError(t, err)
@@ -139,13 +139,13 @@ func TestDemotingAModeratorToViewerDropsTheLabClient(t *testing.T) {
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(3)
 	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil)
 	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: userID}).
-		Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleManager), CreatedAt: now}, nil)
+		Return(postgres.GetEventManagerRow{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleManager), CreatedAt: now}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "t", Name: "n", AvailableFrom: now}, nil)
-	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, a postgres.UpsertEventManagerParams) (postgres.EventManager, error) {
-		return postgres.EventManager(a), nil
+	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, a postgres.UpsertEventManagerParams) (postgres.UpsertEventManagerRow, error) {
+		return postgres.UpsertEventManagerRow{EventID: a.EventID, UserID: a.UserID, Role: a.Role, CreatedAt: a.CreatedAt}, nil
 	})
 	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: userID}).
-		Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleViewer), CreatedAt: now}, nil)
+		Return(postgres.GetEventManagerRow{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleViewer), CreatedAt: now}, nil)
 	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true}, nil)
 	// The demotion wrote the drop in its transaction; the step after the commit does it at once.
 	pendingLabClientDrops = []postgres.EventLabClientDrop{{ID: 1, EventID: eventID, UserID: userID}}
@@ -167,10 +167,10 @@ func TestPromotingOrKeepingARoleKeepsTheLabClient(t *testing.T) {
 	// Looked at before the transaction and again inside it, under the lock of the person.
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(2)
 	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleViewer), CreatedAt: now}, nil)
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleViewer), CreatedAt: now}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "t", Name: "n", AvailableFrom: now}, nil)
-	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, a postgres.UpsertEventManagerParams) (postgres.EventManager, error) {
-		return postgres.EventManager(a), nil
+	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, a postgres.UpsertEventManagerParams) (postgres.UpsertEventManagerRow, error) {
+		return postgres.UpsertEventManagerRow{EventID: a.EventID, UserID: a.UserID, Role: a.Role, CreatedAt: a.CreatedAt}, nil
 	})
 	_, err := uc.SetEventManager(context.Background(), eventID, event.SetEventManagerInput{UserID: userID, Role: int16(eventManagerModel.RoleManager)})
 	require.NoError(t, err)

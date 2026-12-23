@@ -178,7 +178,7 @@ func TestClaim_ARoleOfTheOldModel(t *testing.T) {
 	require.NoError(t, err)
 	mod := f.user("mod@x.test", "active", "user")
 	require.NoError(t, f.uc.ClaimInvitations(context.Background(), mod))
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 1`, f.event.ID, mod))
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1 AND user_id = $2 AND role = 1`, f.event.ID, mod))
 	require.True(t, f.roles(mod)["event_moderator"])
 	require.Equal(t, 1, f.closedAs("claimed"))
 }
@@ -247,7 +247,7 @@ func TestClaim_AnInvitationDoesNotOutliveItsAuthor(t *testing.T) {
 	mod := f.user("mod@x.test", "active", "user")
 	require.NoError(t, f.uc.ClaimInvitations(context.Background(), mod))
 	require.Empty(t, f.roles(mod))
-	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM event_managers WHERE user_id = $1`, mod))
+	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE user_id = $1`, mod))
 	require.Equal(t, 2, f.closedAs("refused"))
 	require.Equal(t, 2, f.scalar(`SELECT count(*) FROM event_journal WHERE event_id = $1 AND action = 'staff.invitation_refused'`, f.event.ID))
 
@@ -329,7 +329,7 @@ func TestInvite_TheRulesAboutThePersonHoldForAnyAccountAndAtTheClaim(t *testing.
 	_, err := limited.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: rights.RoleEventObserver})
 	requireErr(t, err, accessGroupModel.ErrNotHeld)
 	require.Equal(t, 0, f.invitations())
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE user_id = $1 AND role = 1`, mod))
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE user_id = $1 AND role = 1`, mod))
 
 	// An invitation made before the address became the owner is refused at the claim; so is a live moderator invited as an
 	// observer by an author without the delete key.
@@ -395,7 +395,7 @@ func TestInvite_ThePauseCountsTheAttemptNotTheDelivery(t *testing.T) {
 func TestInvite_AnAddressGetsFiveLettersADayFromAllEvents(t *testing.T) {
 	f := newFixture(t)
 	other := f.event2("other")
-	f.exec(`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, now())`, other.ID, f.owner)
+	f.exec(`INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_owner', now())`, other.ID, f.owner)
 	ctx := f.as(f.owner)
 	invite := func(event uuid.UUID, addr string) error {
 		_, err := f.uc.GrantStaff(ctx, event, eventStaff.GrantInput{Email: addr, Role: rights.RoleEventJury})

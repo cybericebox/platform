@@ -56,8 +56,6 @@ type Repository interface {
 	AccessEventExists(context.Context, uuid.UUID) (bool, error)
 	AccessUserRole(context.Context, uuid.UUID) (string, error)
 	AccessUserByEmail(context.Context, string) (postgres.AccessUserByEmailRow, error)
-	AccessUserStoredRole(context.Context, uuid.UUID) (string, error)
-	GetEventManager(context.Context, postgres.GetEventManagerParams) (postgres.EventManager, error)
 	LockAccessGroup(context.Context, uuid.UUID) (postgres.LockAccessGroupRow, error)
 	ListAccessGroupMembers(context.Context, uuid.UUID) ([]postgres.ListAccessGroupMembersRow, error)
 	FindPlatformGrantEnd(context.Context, postgres.FindPlatformGrantEndParams) (pgtype.Timestamptz, error)

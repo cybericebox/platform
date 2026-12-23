@@ -94,11 +94,9 @@ func TestInviteUser_IncompleteAccount_Reinvites(t *testing.T) {
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Status: string(userModel.UserStatusIncomplete)}, nil)
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, arg postgres.UpdateUserParams) (int64, error) {
-			if arg.Role != string(rbac.RoleAdminViewer) {
-				return 0, fmt.Errorf("re-invite must write the invited role, got %s", arg.Role)
-			}
 			return 1, nil
 		})
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), postgres.SetUserPlatformRoleParams{UserID: uid, Role: string(rbac.RoleAdminViewer)}).Return(nil)
 	if err := uc.InviteUser(inviteCtx(rbac.RoleSuperAdmin), "inc@b.test", rbac.RoleAdminViewer, "A", "B"); err != nil {
 		t.Fatalf("re-invite: %v", err)
 	}
@@ -283,6 +281,7 @@ func TestInviteUser_IncompleteAccount_ResetsProviderBinding(t *testing.T) {
 		return 1, nil
 	})
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Status: string(userModel.UserStatusIncomplete)}, nil)
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _ postgres.UpdateUserParams) (int64, error) {
 		if !deleted {
 			return 0, fmt.Errorf("role was changed before the old provider binding was dropped")

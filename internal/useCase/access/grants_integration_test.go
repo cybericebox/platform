@@ -79,10 +79,13 @@ func TestAnEarlierEndNeedsTheRightToTake(t *testing.T) {
 			accessRoleModel.ErrRoleSetElsewhere.Err())
 	}
 	root := f.holder("root@test.test", rights.RoleFullAccess)
-	for _, role := range []string{rights.RoleFullAccess, rights.RoleAdministrator, rights.RoleObserver} {
-		is(t, errOf(f.uc.GrantAccessRole(as(root), access.Object{}, access.GrantInput{SubjectType: "user", SubjectID: person, Role: role, ExpiresAt: at(0)})),
-			accessRoleModel.ErrRoleSetElsewhere.Err())
+	// The roles on everything are given here like any other, and the account shows them.
+	for _, role := range []string{rights.RoleObserver, rights.RoleAdministrator} {
+		require.NoError(t, errOf(f.uc.GrantAccessRole(as(root), access.Object{}, access.GrantInput{SubjectType: "user", SubjectID: person, Role: role, ExpiresAt: at(96)})), role)
 	}
+	var shown string
+	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT role FROM users WHERE id = $1`, person).Scan(&shown))
+	require.Equal(t, rights.RoleAdministrator, shown)
 }
 
 func errOf(_ uuid.UUID, err error) error { return err }

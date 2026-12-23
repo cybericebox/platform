@@ -60,7 +60,6 @@ type Repository interface {
 	ListLiveAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]postgres.ListLiveAccessGroupGrantsRow, error)
 	IsApprovedParticipant(ctx context.Context, arg postgres.IsApprovedParticipantParams) (bool, error)
 	AccessUserRole(ctx context.Context, id uuid.UUID) (string, error)
-	AccessUserStoredRole(ctx context.Context, id uuid.UUID) (string, error)
 	LockEventUserAccess(ctx context.Context, arg postgres.LockEventUserAccessParams) error
 	LockFullAccess(ctx context.Context) error
 	PermanentFullAccessExists(ctx context.Context) (bool, error)

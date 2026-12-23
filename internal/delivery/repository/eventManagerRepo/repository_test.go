@@ -14,29 +14,29 @@ import (
 )
 
 type fakeQueries struct {
-	row     postgres.EventManager
+	row     postgres.GetEventManagerRow
 	err     error
-	created postgres.EventManager
+	created postgres.GetEventManagerRow
 }
 
-func (f fakeQueries) ListEventManagers(_ context.Context, _ uuid.UUID) ([]postgres.EventManager, error) {
+func (f fakeQueries) ListEventManagers(_ context.Context, _ uuid.UUID) ([]postgres.ListEventManagersRow, error) {
 	return nil, f.err
 }
 
-func (f fakeQueries) UpsertEventManager(_ context.Context, _ postgres.UpsertEventManagerParams) (postgres.EventManager, error) {
-	return f.created, f.err
+func (f fakeQueries) UpsertEventManager(_ context.Context, _ postgres.UpsertEventManagerParams) (postgres.UpsertEventManagerRow, error) {
+	return postgres.UpsertEventManagerRow(f.created), f.err
 }
 
 func (f fakeQueries) DeleteNonOwnerEventManager(_ context.Context, _ postgres.DeleteNonOwnerEventManagerParams) (int64, error) {
 	return 1, f.err
 }
 
-func (f fakeQueries) GetEventManager(_ context.Context, _ postgres.GetEventManagerParams) (postgres.EventManager, error) {
+func (f fakeQueries) GetEventManager(_ context.Context, _ postgres.GetEventManagerParams) (postgres.GetEventManagerRow, error) {
 	return f.row, f.err
 }
 
-func (f fakeQueries) CreateEventManager(_ context.Context, _ postgres.CreateEventManagerParams) (postgres.EventManager, error) {
-	return f.created, f.err
+func (f fakeQueries) CreateEventManager(_ context.Context, _ postgres.CreateEventManagerParams) (postgres.CreateEventManagerRow, error) {
+	return postgres.CreateEventManagerRow(f.created), f.err
 }
 
 func (f fakeQueries) LockEventUserAccess(_ context.Context, _ postgres.LockEventUserAccessParams) error {
@@ -49,7 +49,7 @@ func (f fakeQueries) HasLiveEventAccessGrant(_ context.Context, a postgres.HasLi
 
 func TestHasLiveGrantAsksTheEventAndTheUser(t *testing.T) {
 	e, u := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	held, err := eventManagerRepo.New(fakeQueries{row: postgres.EventManager{Role: 1}}).HasLiveGrant(context.Background(), e, u)
+	held, err := eventManagerRepo.New(fakeQueries{row: postgres.GetEventManagerRow{Role: 1}}).HasLiveGrant(context.Background(), e, u)
 	if err != nil || !held {
 		t.Fatalf("held %v err %v", held, err)
 	}
@@ -62,7 +62,7 @@ func TestGetMapsMembershipAndKeepsItScopedToEventAndUser(t *testing.T) {
 	eventID := uuid.Must(uuid.NewV7())
 	userID := uuid.Must(uuid.NewV7())
 	createdAt := time.Date(2026, 9, 21, 12, 0, 0, 0, time.UTC)
-	repo := eventManagerRepo.New(fakeQueries{row: postgres.EventManager{
+	repo := eventManagerRepo.New(fakeQueries{row: postgres.GetEventManagerRow{
 		EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleManager), CreatedAt: createdAt,
 	}})
 
@@ -87,7 +87,7 @@ func TestCreatePersistsTheOwnerMembership(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())
 	createdAt := time.Date(2026, 9, 21, 12, 0, 0, 0, time.UTC)
 	membership, _ := eventManagerModel.New(eventID, userID, eventManagerModel.RoleOwner, createdAt)
-	repo := eventManagerRepo.New(fakeQueries{created: postgres.EventManager{
+	repo := eventManagerRepo.New(fakeQueries{created: postgres.GetEventManagerRow{
 		EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleOwner), CreatedAt: createdAt,
 	}})
 

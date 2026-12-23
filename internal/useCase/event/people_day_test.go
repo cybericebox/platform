@@ -96,7 +96,7 @@ func newReplaceFixture(t *testing.T, formed bool, captainIsOld bool) *replaceFix
 	}).Return(int64(1), nil)
 	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows).AnyTimes()
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).AnyTimes()
 	return f
 }
 
@@ -251,7 +251,7 @@ func TestReplaceTeamMember_RefusesWhatItCannotDo(t *testing.T) {
 		q.EXPECT().GetUserByEmail(gomock.Any(), "helper@example.test").Return(postgres.User{ID: helper, Email: "helper@example.test", Status: "active"}, nil)
 		q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil)
 		q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
-		q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: helper}).Return(postgres.EventManager{EventID: eventID, UserID: helper, Role: int16(eventManagerModel.RoleManager)}, nil)
+		q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: helper}).Return(postgres.GetEventManagerRow{EventID: eventID, UserID: helper, Role: int16(eventManagerModel.RoleManager)}, nil)
 		_, err := uc.ReplaceTeamMember(context.Background(), eventID, teamID, oldID, by, event.ReplaceMemberInput{Email: "helper@example.test", NoEmail: true})
 		require.ErrorIs(t, err, participantModel.ErrStaffCannotParticipate.Err())
 		require.False(t, unit.saved)

@@ -134,12 +134,14 @@ FROM event_participants participant
 WHERE participant.team_id = sqlc.arg(event_team_id)::uuid
   AND participant.status = 2
 UNION
-SELECT manager.user_id
-FROM event_managers manager
+SELECT manager.subject_id
+FROM event_access_grants manager
 JOIN event_teams team ON team.event_id = manager.event_id
 WHERE team.id = sqlc.arg(event_team_id)::uuid
   AND team.moderators
-  AND manager.role IN (0, 1)
+  AND manager.subject_type = 'user'
+  AND manager.role_key IN ('event_owner', 'event_moderator')
+  AND (manager.expires_at IS NULL OR manager.expires_at > now())
 ORDER BY user_id;
 
 -- name: ListEventLabAccessLabs :many

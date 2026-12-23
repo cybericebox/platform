@@ -81,9 +81,6 @@ func TestCompleteRegistration_SingleUpdateActivates(t *testing.T) {
 			if !arg.UpdatedAt.Valid {
 				t.Fatal("updated_at must come from the domain touch")
 			}
-			if arg.Role != string(rbac.RoleUser) {
-				t.Fatalf("no promotion expected, got role %s", arg.Role)
-			}
 			return 1, nil
 		})
 	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).
@@ -138,7 +135,7 @@ func TestCompleteRegistration_OptimisticLock_UsesLoadedUpdatedAt(t *testing.T) {
 	}
 }
 
-// The designated super-admin email is promoted inside the SAME single write.
+// The designated super-admin email is given full access as its set-up is finished.
 func TestCompleteRegistration_PromotesSuperAdminInSameWrite(t *testing.T) {
 	uc, repo, tk := newCompleteUC(t, "root@test.test")
 	uid := uuid.Must(uuid.NewV7())
@@ -147,11 +144,9 @@ func TestCompleteRegistration_PromotesSuperAdminInSameWrite(t *testing.T) {
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(incompleteRow(uid, "root@test.test"), nil)
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, arg postgres.UpdateUserParams) (int64, error) {
-			if arg.Role != string(rbac.RoleSuperAdmin) {
-				t.Fatalf("super-admin promotion must ride the same UPDATE, got %s", arg.Role)
-			}
 			return 1, nil
 		})
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), postgres.SetUserPlatformRoleParams{UserID: uid, Role: string(rbac.RoleSuperAdmin)}).Return(nil)
 	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, arg postgres.CreateSessionParams) (postgres.Session, error) {
 			return postgres.Session{ID: arg.ID, UserID: arg.UserID, ExpiresAt: arg.ExpiresAt}, nil
@@ -173,11 +168,9 @@ func TestCompleteRegistration_SuperAdminEmailCaseInsensitive(t *testing.T) {
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(incompleteRow(uid, "root@test.test"), nil)
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, arg postgres.UpdateUserParams) (int64, error) {
-			if arg.Role != string(rbac.RoleSuperAdmin) {
-				t.Fatalf("want super_admin, got %s", arg.Role)
-			}
 			return 1, nil
 		})
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), postgres.SetUserPlatformRoleParams{UserID: uid, Role: string(rbac.RoleSuperAdmin)}).Return(nil)
 	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, arg postgres.CreateSessionParams) (postgres.Session, error) {
 			return postgres.Session{ID: arg.ID, UserID: arg.UserID, ExpiresAt: arg.ExpiresAt}, nil
@@ -258,12 +251,15 @@ func completeAs(t *testing.T, row func(uuid.UUID) postgres.User, proven bool) st
 	if proven {
 		setupToken = liveProvenSetupLink(t, repo, tk, uid)
 	}
-	var role string
+	role := string(rbac.RoleUser)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(row(uid), nil)
-	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.UpdateUserParams) (int64, error) {
-		role = arg.Role
+	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, postgres.UpdateUserParams) (int64, error) {
 		return 1, nil
 	})
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.SetUserPlatformRoleParams) error {
+		role = arg.Role
+		return nil
+	}).MaxTimes(1)
 	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.CreateSessionParams) (postgres.Session, error) {
 		return postgres.Session{ID: arg.ID, UserID: arg.UserID, ExpiresAt: arg.ExpiresAt}, nil
 	})

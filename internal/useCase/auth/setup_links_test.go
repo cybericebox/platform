@@ -117,6 +117,7 @@ func TestReinviteReplacesThePreviousSetupLink(t *testing.T) {
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "inc@b.test").Return(postgres.User{ID: uid, Status: "incomplete"}, nil)
 	repo.EXPECT().DeleteUserProviders(gomock.Any(), uid).Return(int64(0), nil)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Status: "incomplete"}, nil)
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	repo.EXPECT().DeleteTemporalCodesForUser(gomock.Any(), postgres.DeleteTemporalCodesForUserParams{Type: temporalCodeModel.SetupLinkCodeType, UserID: uid.String()}).
 		DoAndReturn(func(context.Context, postgres.DeleteTemporalCodesForUserParams) (int64, error) {

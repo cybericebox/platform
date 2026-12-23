@@ -78,7 +78,7 @@ func TestLinkGoogleToSetupFromOAuth_AdoptsAvatar(t *testing.T) {
 			var savedPicture string
 			repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.UpdateUserParams) (int64, error) {
 				savedPicture = arg.Picture
-				if arg.Status != "incomplete" || arg.Role != user.Role || arg.FirstName != user.FirstName || arg.LastName != user.LastName || arg.EmailConfirmed != user.EmailConfirmed {
+				if arg.Status != "incomplete" || arg.FirstName != user.FirstName || arg.LastName != user.LastName || arg.EmailConfirmed != user.EmailConfirmed {
 					t.Errorf("avatar import changed onboarding state: %+v", arg)
 				}
 				return 1, nil

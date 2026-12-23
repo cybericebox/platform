@@ -114,7 +114,7 @@ func TestGrant_AnApprovedParticipantCannotBecomeStaff(t *testing.T) {
 	requireErr(t, f.give(f.as(f.owner), "player@x.test", rights.RoleEventJury, nil), accessGroupModel.ErrParticipantConflict)
 	requireErr(t, f.give(f.as(f.owner), "player@x.test", rights.RoleEventModerator, nil), accessGroupModel.ErrParticipantConflict)
 	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM event_access_grants WHERE subject_id = $1`, p))
-	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM event_managers WHERE user_id = $1`, p))
+	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE user_id = $1`, p))
 }
 
 func TestGrant_BadInput(t *testing.T) {
@@ -142,8 +142,8 @@ func TestGrant_TheRolesOfTheOldModelGoThroughEventManagers(t *testing.T) {
 	ctx := f.as(f.owner)
 	require.NoError(t, f.give(ctx, "mod@x.test", rights.RoleEventModerator, nil))
 	require.NoError(t, f.give(ctx, "obs@x.test", rights.RoleEventObserver, nil))
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 1`, f.event.ID, mod))
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 2`, f.event.ID, obs))
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1 AND user_id = $2 AND role = 1`, f.event.ID, mod))
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1 AND user_id = $2 AND role = 2`, f.event.ID, obs))
 	require.True(t, f.roles(mod)["event_moderator"], "the mirror trigger made the grant")
 
 	l, err := f.uc.ListStaff(ctx, f.event.ID)
@@ -156,7 +156,7 @@ func TestGrant_TheRolesOfTheOldModelGoThroughEventManagers(t *testing.T) {
 	}
 	requireErr(t, f.uc.ChangeUntil(ctx, f.event.ID, f.itemFor(ctx, rights.RoleEventModerator, "mod@x.test").ID, future(time.Hour)), eventStaffModel.ErrUntilUnsupported)
 	require.NoError(t, f.uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, rights.RoleEventModerator, "mod@x.test").ID))
-	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2`, f.event.ID, mod))
+	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1 AND user_id = $2`, f.event.ID, mod))
 }
 
 // Every role acts, and the page says whether the event has a jury.
@@ -221,7 +221,7 @@ func TestUntil_ChangeAndRemove(t *testing.T) {
 	require.NoError(t, f.uc.RemoveStaff(ctx, f.event.ID, row.ID))
 	require.Nil(t, f.itemFor(ctx, rights.RoleEventJury, "j@x.test"))
 	require.Equal(t, []string{"staff.set", "staff.until_changed", "staff.until_changed", "staff.removed"}, f.journalActions())
-	require.Equal(t, 4, f.scalar(`SELECT count(*) FROM access_grant_log WHERE event_id = $1 AND action IN ('grant','update','revoke') AND reason <> 'event_managers'`, f.event.ID), "grant, two changes of the end, revoke")
+	require.Equal(t, 4, f.scalar(`SELECT count(*) FROM access_grant_log WHERE event_id = $1 AND action IN ('grant','update','revoke') AND reason <> 'staff'`, f.event.ID), "grant, two changes of the end, revoke")
 }
 
 // A removed person loses what they held at once: the next check reads the grants again.
@@ -349,7 +349,7 @@ func TestOtherEvents(t *testing.T) {
 	f := newFixture(t)
 	other := f.event2("other")
 	otherOwner := f.user("other-owner@x.test", "active", "user")
-	f.exec(`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, now())`, other.ID, otherOwner)
+	f.exec(`INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_owner', now())`, other.ID, otherOwner)
 	f.user("j@x.test", "active", "user")
 	require.NoError(t, f.give(f.as(f.owner), "j@x.test", rights.RoleEventJury, nil))
 	row := f.itemFor(f.as(f.owner), rights.RoleEventJury, "j@x.test")
@@ -382,7 +382,7 @@ func TestGrant_TheOwnerIsNeverDemoted(t *testing.T) {
 	}
 	// A manager gives nothing to the owner, and no jury to anybody.
 	requireErr(t, f.give(f.as(manager), "owner@x.test", rights.RoleEventJury, nil), accessGroupModel.ErrNotHeld)
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 0`, f.event.ID, f.owner))
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1 AND user_id = $2 AND role = 0`, f.event.ID, f.owner))
 	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_access_grants WHERE event_id = $1 AND subject_id = $2 AND role_key = 'event_owner'`, f.event.ID, f.owner))
 	require.Equal(t, 0, f.old.calls)
 	// The owner does not change their own roles.
@@ -396,14 +396,14 @@ func TestGrant_ModeratorToObserverNeedsTheDeleteKey(t *testing.T) {
 	require.NoError(t, f.give(f.as(f.owner), "mod@x.test", rights.RoleEventModerator, nil))
 	f.uc = f.withoutDeleteKey()
 	requireErr(t, f.give(f.as(f.owner), "mod@x.test", rights.RoleEventObserver, nil), accessGroupModel.ErrNotHeld)
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 1`, f.event.ID, mod))
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1 AND user_id = $2 AND role = 1`, f.event.ID, mod))
 	// Without a moderator role to lose, an observer is given with the update key alone.
 	f.user("obs@x.test", "active", "user")
 	require.NoError(t, f.give(f.as(f.owner), "obs@x.test", rights.RoleEventObserver, nil))
 	// With the delete key it goes through.
 	f.uc = f.fullUC()
 	require.NoError(t, f.give(f.as(f.owner), "mod@x.test", rights.RoleEventObserver, nil))
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 2`, f.event.ID, mod))
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM (SELECT event_id, subject_id AS user_id, CASE role_key WHEN 'event_owner' THEN 0 WHEN 'event_moderator' THEN 1 WHEN 'event_observer' THEN 2 END AS role FROM event_access_grants WHERE subject_type = 'user' AND role_key IN ('event_owner', 'event_moderator', 'event_observer')) held WHERE event_id = $1 AND user_id = $2 AND role = 2`, f.event.ID, mod))
 }
 
 // Only a jury that can decide counts: an active account, a group that is not archived and has an active member. An empty

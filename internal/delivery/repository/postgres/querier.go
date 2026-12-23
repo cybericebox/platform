@@ -25,8 +25,6 @@ type Querier interface {
 	AccessUserByID(ctx context.Context, id uuid.UUID) (AccessUserByIDRow, error)
 	// The stored role of an active person (no row: not found or cannot hold access).
 	AccessUserRole(ctx context.Context, id uuid.UUID) (string, error)
-	// The stored role of a person whatever their status (a blocked person still holds their role).
-	AccessUserStoredRole(ctx context.Context, id uuid.UUID) (string, error)
 	// The current access_version of a person: the caller of a request carries the version of the request's start.
 	AccessUserVersion(ctx context.Context, id uuid.UUID) (int64, error)
 	AddAccessGroupMember(ctx context.Context, arg AddAccessGroupMemberParams) (int64, error)
@@ -267,6 +265,7 @@ type Querier interface {
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
 	CountUsersActiveSince(ctx context.Context, lastSeen time.Time) (int64, error)
 	CountUsersByRole(ctx context.Context, role string) (int64, error)
+	// A person with several roles counts once for each.
 	CountUsersByRoleAll(ctx context.Context) ([]CountUsersByRoleAllRow, error)
 	CountUsersByStatus(ctx context.Context, status string) (int64, error)
 	CountUsersCreatedSince(ctx context.Context, createdAt time.Time) (int64, error)
@@ -323,7 +322,9 @@ type Querier interface {
 	CreateEventLabObservation(ctx context.Context, arg CreateEventLabObservationParams) (EventLabObservation, error)
 	// A new screen goes last.
 	CreateEventLiveScreen(ctx context.Context, arg CreateEventLiveScreenParams) (EventLiveScreen, error)
-	CreateEventManager(ctx context.Context, arg CreateEventManagerParams) (EventManager, error)
+	// The staff of an event as the staff page knows it: the person's own grant of the owner (0), moderator (1) or observer (2)
+	// role in event_access_grants. A grant that ran out is none.
+	CreateEventManager(ctx context.Context, arg CreateEventManagerParams) (CreateEventManagerRow, error)
 	// A new page is unpublished: its columns mirror the draft (reserving the slug).
 	CreateEventPage(ctx context.Context, arg CreateEventPageParams) (EventPage, error)
 	CreateEventResultChange(ctx context.Context, arg CreateEventResultChangeParams) (EventResultChange, error)
@@ -794,7 +795,7 @@ type Querier interface {
 	GetEventLiveScreen(ctx context.Context, arg GetEventLiveScreenParams) (EventLiveScreen, error)
 	GetEventLiveScreenLinkByTokenHash(ctx context.Context, tokenHash []byte) (EventLiveScreenLink, error)
 	GetEventMailIdentity(ctx context.Context, scopeEventID uuid.NullUUID) (MailIdentity, error)
-	GetEventManager(ctx context.Context, arg GetEventManagerParams) (EventManager, error)
+	GetEventManager(ctx context.Context, arg GetEventManagerParams) (GetEventManagerRow, error)
 	GetEventMinTeamSize(ctx context.Context, eventID uuid.UUID) (int32, error)
 	GetEventPageBySlug(ctx context.Context, arg GetEventPageBySlugParams) (EventPage, error)
 	GetEventPageGate(ctx context.Context, arg GetEventPageGateParams) (EventPageGate, error)
@@ -1422,7 +1423,6 @@ type Querier interface {
 	ListEventFormWaitingChecks(ctx context.Context, eventID uuid.UUID) ([]ListEventFormWaitingChecksRow, error)
 	ListEventForms(ctx context.Context, eventID uuid.UUID) ([]ListEventFormsRow, error)
 	ListEventGroupAllocations(ctx context.Context, eventID uuid.UUID) ([]EventTeamGroupAllocation, error)
-	// Every role 0 row of the event, the holder of the grant last: removing in this order promotes nobody in passing.
 	ListEventHeadRows(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	// The head of each of the events that has one, and the invitation of a head that waits.
 	ListEventHeads(ctx context.Context, eventIds []uuid.UUID) ([]ListEventHeadsRow, error)
@@ -1501,7 +1501,7 @@ type Querier interface {
 	// The event's screens in the editor order; the first one is "Screen 1" of the
 	// old single-screen routes.
 	ListEventLiveScreens(ctx context.Context, eventID uuid.UUID) ([]EventLiveScreen, error)
-	ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]EventManager, error)
+	ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]ListEventManagersRow, error)
 	// Every active module of the event with what says whether participants see it: the setting, the moment it shows (NULL:
 	// not known yet) and how many of its tasks are not hidden one by one.
 	ListEventModuleShowing(ctx context.Context, eventID uuid.UUID) ([]ListEventModuleShowingRow, error)
@@ -2284,6 +2284,7 @@ type Querier interface {
 	// drops them by the clock. An account that is not in use (blocked, deleted, not set up yet) holds nothing, as in
 	// access_holdings.
 	ListUserRoleGrants(ctx context.Context, userID uuid.UUID) ([]ListUserRoleGrantsRow, error)
+	ListUserRolesOf(ctx context.Context, ids []uuid.UUID) ([]ListUserRolesOfRow, error)
 	ListUserSettings(ctx context.Context, userID uuid.UUID) ([]NotificationUserSetting, error)
 	ListUserSignInAttempts(ctx context.Context, userID uuid.UUID) ([]ListUserSignInAttemptsRow, error)
 	ListUserVPNConfigs(ctx context.Context, userID uuid.UUID) ([]UserVpnConfig, error)
@@ -2898,7 +2899,8 @@ type Querier interface {
 	SetEventExerciseStage(ctx context.Context, arg SetEventExerciseStageParams) (EventExercise, error)
 	SetEventFormAssignmentBlocks(ctx context.Context, arg SetEventFormAssignmentBlocksParams) (int64, error)
 	SetEventFormAssignmentRemind(ctx context.Context, arg SetEventFormAssignmentRemindParams) (int64, error)
-	// The head of an event: event_managers role 0, mirrored into the grant event_owner.
+	// The head of an event: the grant event_owner, one per event.
+	// The caller removes the former owner first: a second owner is refused by the index.
 	SetEventHeadRow(ctx context.Context, arg SetEventHeadRowParams) error
 	// The one switch: every task of the active sets that has hints follows it. Costs and opened hints stay.
 	SetEventHintsEnabled(ctx context.Context, arg SetEventHintsEnabledParams) (int64, error)
@@ -2961,6 +2963,9 @@ type Querier interface {
 	SetResourceCalendarSettings(ctx context.Context, arg SetResourceCalendarSettingsParams) error
 	SetSessionStepUp(ctx context.Context, arg SetSessionStepUpParams) (int64, error)
 	SetStaffInvitationHead(ctx context.Context, arg SetStaffInvitationHeadParams) error
+	// The role of an account: the one role the person is given directly on everything; 'user' leaves none. Roles through a
+	// group are changed in the group.
+	SetUserPlatformRole(ctx context.Context, arg SetUserPlatformRoleParams) error
 	// A person who has finished a newer version of a form is finished with the older ones: they could not answer them any more
 	// (an answer goes to the newest delivery) and nothing else would ever let them go.
 	SettleSupersededEventFormDeliveries(ctx context.Context, arg SettleSupersededEventFormDeliveriesParams) (int64, error)
@@ -3110,7 +3115,7 @@ type Querier interface {
 	// Whole-aggregate write for the User entity: the repository maps the full
 	// domain model here. Deliberately excludes last_seen (owned by the async
 	// touch hot path — including it would race and lose updates) and created_at
-	// (immutable). updated_at comes from the domain (touch), not now().
+	// (immutable), role (written only with the grant, SetUserPlatformRole). updated_at comes from the domain (touch), not now().
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (int64, error)
 	UpdateUserLastSeen(ctx context.Context, arg UpdateUserLastSeenParams) (int64, error)
 	// Sets the platform default mode of a source.
@@ -3127,7 +3132,9 @@ type Querier interface {
 	UpsertEventGrant(ctx context.Context, arg UpsertEventGrantParams) (uuid.UUID, error)
 	UpsertEventListColumns(ctx context.Context, arg UpsertEventListColumnsParams) (EventListColumn, error)
 	UpsertEventMailIdentity(ctx context.Context, arg UpsertEventMailIdentityParams) (MailIdentity, error)
-	UpsertEventManager(ctx context.Context, arg UpsertEventManagerParams) (EventManager, error)
+	// Makes the person a moderator or an observer, one of the two. Nothing is stored (no row) for the owner of the event; role
+	// 0 takes the owner grant when nobody else has it and is a moderator otherwise.
+	UpsertEventManager(ctx context.Context, arg UpsertEventManagerParams) (UpsertEventManagerRow, error)
 	// The version moves only when the organiser asks everybody to confirm again.
 	UpsertEventPageGate(ctx context.Context, arg UpsertEventPageGateParams) (EventPageGate, error)
 	// Join creates the row; a conflicting (event,user) row is left untouched and

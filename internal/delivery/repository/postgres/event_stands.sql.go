@@ -47,12 +47,11 @@ func (q *Queries) CreateEventTeamStand(ctx context.Context, arg CreateEventTeamS
 const createModeratorsTeam = `-- name: CreateModeratorsTeam :exec
 INSERT INTO event_teams (id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at,
                          individual, admitted_manually, admission_locked, moderators, formed_at)
-SELECT $1, manager.event_id, $2, $3, manager.user_id, true, 1,
+SELECT $1, manager.event_id, $2, $3, manager.subject_id, true, 1,
        $4, $4, false, true, true, true, $4
-FROM event_managers manager
+FROM event_access_grants manager
 WHERE manager.event_id = $5
-  AND manager.role = 0
-ORDER BY manager.created_at, manager.user_id
+  AND manager.role_key = 'event_owner'
 LIMIT 1
 ON CONFLICT DO NOTHING
 `

@@ -255,20 +255,23 @@ func (u *AuthUseCase) UpdateUserRole(ctx context.Context, userID uuid.UUID, role
 
 	u.superAdminMu.Lock()
 	defer u.superAdminMu.Unlock()
-	return u.mutateUser(ctx, userID, func(target *userModel.User) error {
-		if err := u.requireManageable(ctx, caller.UserID, userID); err != nil {
-			return err
-		}
-		if err := u.requireMayGive(ctx, caller.UserID, rbac.Role(target.Role), role); err != nil {
-			return err
-		}
-		// Guard: demoting the last super_admin is forbidden.
-		if target.Role == rbac.RoleSuperAdmin && role != rbac.RoleSuperAdmin {
-			if err := u.guardLastSuperAdmin(ctx, target); err != nil {
+	return u.keepingFullAccess(ctx, func(ctx context.Context, users *userRepo.Repository, _ IRepository) error {
+		_, err := mutateUserIn(ctx, users, userID, userModel.ErrUserNotFound.Err(), func(target *userModel.User) error {
+			if err := u.requireManageable(ctx, caller.UserID, userID); err != nil {
 				return err
 			}
-		}
-		return target.ChangeRole(role, time.Now())
+			if err := u.requireMayGive(ctx, caller.UserID, rbac.Role(target.Role), role); err != nil {
+				return err
+			}
+			// Guard: demoting the last super_admin is forbidden.
+			if target.Role == rbac.RoleSuperAdmin && role != rbac.RoleSuperAdmin {
+				if err := u.guardLastSuperAdmin(ctx, target); err != nil {
+					return err
+				}
+			}
+			return target.ChangeRole(role, time.Now())
+		})
+		return err
 	})
 }
 

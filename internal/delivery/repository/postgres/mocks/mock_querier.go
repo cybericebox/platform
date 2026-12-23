@@ -164,21 +164,6 @@ func (mr *MockQuerierMockRecorder) AccessUserRole(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccessUserRole", reflect.TypeOf((*MockQuerier)(nil).AccessUserRole), ctx, id)
 }
 
-// AccessUserStoredRole mocks base method.
-func (m *MockQuerier) AccessUserStoredRole(ctx context.Context, id uuid.UUID) (string, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "AccessUserStoredRole", ctx, id)
-	ret0, _ := ret[0].(string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// AccessUserStoredRole indicates an expected call of AccessUserStoredRole.
-func (mr *MockQuerierMockRecorder) AccessUserStoredRole(ctx, id any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccessUserStoredRole", reflect.TypeOf((*MockQuerier)(nil).AccessUserStoredRole), ctx, id)
-}
-
 // AccessUserVersion mocks base method.
 func (m *MockQuerier) AccessUserVersion(ctx context.Context, id uuid.UUID) (int64, error) {
 	m.ctrl.T.Helper()
@@ -2586,10 +2571,10 @@ func (mr *MockQuerierMockRecorder) CreateEventLiveScreen(ctx, arg any) *gomock.C
 }
 
 // CreateEventManager mocks base method.
-func (m *MockQuerier) CreateEventManager(ctx context.Context, arg postgres.CreateEventManagerParams) (postgres.EventManager, error) {
+func (m *MockQuerier) CreateEventManager(ctx context.Context, arg postgres.CreateEventManagerParams) (postgres.CreateEventManagerRow, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CreateEventManager", ctx, arg)
-	ret0, _ := ret[0].(postgres.EventManager)
+	ret0, _ := ret[0].(postgres.CreateEventManagerRow)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -6742,10 +6727,10 @@ func (mr *MockQuerierMockRecorder) GetEventMailIdentity(ctx, scopeEventID any) *
 }
 
 // GetEventManager mocks base method.
-func (m *MockQuerier) GetEventManager(ctx context.Context, arg postgres.GetEventManagerParams) (postgres.EventManager, error) {
+func (m *MockQuerier) GetEventManager(ctx context.Context, arg postgres.GetEventManagerParams) (postgres.GetEventManagerRow, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetEventManager", ctx, arg)
-	ret0, _ := ret[0].(postgres.EventManager)
+	ret0, _ := ret[0].(postgres.GetEventManagerRow)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -11617,10 +11602,10 @@ func (mr *MockQuerierMockRecorder) ListEventLiveScreens(ctx, eventID any) *gomoc
 }
 
 // ListEventManagers mocks base method.
-func (m *MockQuerier) ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]postgres.EventManager, error) {
+func (m *MockQuerier) ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventManagersRow, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListEventManagers", ctx, eventID)
-	ret0, _ := ret[0].([]postgres.EventManager)
+	ret0, _ := ret[0].([]postgres.ListEventManagersRow)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -15634,6 +15619,21 @@ func (m *MockQuerier) ListUserRoleGrants(ctx context.Context, userID uuid.UUID) 
 func (mr *MockQuerierMockRecorder) ListUserRoleGrants(ctx, userID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserRoleGrants", reflect.TypeOf((*MockQuerier)(nil).ListUserRoleGrants), ctx, userID)
+}
+
+// ListUserRolesOf mocks base method.
+func (m *MockQuerier) ListUserRolesOf(ctx context.Context, ids []uuid.UUID) ([]postgres.ListUserRolesOfRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUserRolesOf", ctx, ids)
+	ret0, _ := ret[0].([]postgres.ListUserRolesOfRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUserRolesOf indicates an expected call of ListUserRolesOf.
+func (mr *MockQuerierMockRecorder) ListUserRolesOf(ctx, ids any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserRolesOf", reflect.TypeOf((*MockQuerier)(nil).ListUserRolesOf), ctx, ids)
 }
 
 // ListUserSettings mocks base method.
@@ -20042,6 +20042,20 @@ func (mr *MockQuerierMockRecorder) SetStaffInvitationHead(ctx, arg any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetStaffInvitationHead", reflect.TypeOf((*MockQuerier)(nil).SetStaffInvitationHead), ctx, arg)
 }
 
+// SetUserPlatformRole mocks base method.
+func (m *MockQuerier) SetUserPlatformRole(ctx context.Context, arg postgres.SetUserPlatformRoleParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetUserPlatformRole", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetUserPlatformRole indicates an expected call of SetUserPlatformRole.
+func (mr *MockQuerierMockRecorder) SetUserPlatformRole(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetUserPlatformRole", reflect.TypeOf((*MockQuerier)(nil).SetUserPlatformRole), ctx, arg)
+}
+
 // SettleSupersededEventFormDeliveries mocks base method.
 func (m *MockQuerier) SettleSupersededEventFormDeliveries(ctx context.Context, arg postgres.SettleSupersededEventFormDeliveriesParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -21248,10 +21262,10 @@ func (mr *MockQuerierMockRecorder) UpsertEventMailIdentity(ctx, arg any) *gomock
 }
 
 // UpsertEventManager mocks base method.
-func (m *MockQuerier) UpsertEventManager(ctx context.Context, arg postgres.UpsertEventManagerParams) (postgres.EventManager, error) {
+func (m *MockQuerier) UpsertEventManager(ctx context.Context, arg postgres.UpsertEventManagerParams) (postgres.UpsertEventManagerRow, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "UpsertEventManager", ctx, arg)
-	ret0, _ := ret[0].(postgres.EventManager)
+	ret0, _ := ret[0].(postgres.UpsertEventManagerRow)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

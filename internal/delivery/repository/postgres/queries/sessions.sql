@@ -16,8 +16,7 @@ SELECT e.tag,
        COALESCE(p.status, 0)::smallint AS participant_status,
        COALESCE(p.invited, false)::boolean AS invited,
        COALESCE(c.sign_in_code_enabled, false)::boolean AS sign_in_code_enabled,
-       (EXISTS (SELECT 1 FROM event_managers m WHERE m.user_id = sqlc.arg(user_id))
-           OR EXISTS (SELECT 1 FROM access_grants g
+       (EXISTS (SELECT 1 FROM access_grants g
                       WHERE (g.expires_at IS NULL OR g.expires_at > now())
                         AND ((g.subject_type = 'user' AND g.subject_id = sqlc.arg(user_id))
                           OR (g.subject_type = 'group' AND g.subject_id IN (

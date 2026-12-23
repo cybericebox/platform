@@ -114,7 +114,7 @@ func newPreviewFixtureWith(t *testing.T, dynamic bool, check exerciseModel.Check
 	q.EXPECT().GetPlatformSettingByKey(gomock.Any(), preview.SettingKey).DoAndReturn(func(context.Context, string) (postgres.AppSetting, error) {
 		return postgres.AppSetting{Value: f.defaults}, nil
 	}).AnyTimes()
-	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: f.event, UserID: f.user}).Return(postgres.EventManager{EventID: f.event, UserID: f.user, Role: 0}, nil).AnyTimes()
+	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: f.event, UserID: f.user}).Return(postgres.GetEventManagerRow{EventID: f.event, UserID: f.user, Role: 0}, nil).AnyTimes()
 	q.EXPECT().GetEventPreviewSettings(gomock.Any(), f.event).DoAndReturn(func(context.Context, uuid.UUID) ([]byte, error) {
 		return f.selections, nil
 	}).AnyTimes()
@@ -275,7 +275,7 @@ func TestPreviewInheritanceAndExplicitEmptyDiffer(t *testing.T) {
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	eventID, user := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	ctx := withAnyStaff(context.Background(), eventID)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{Role: 0}, nil).AnyTimes()
+	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{Role: 0}, nil).AnyTimes()
 	q.EXPECT().GetEventPreviewSettings(gomock.Any(), eventID).Return(nil, pgx.ErrNoRows)
 	q.EXPECT().GetPlatformSettingByKey(gomock.Any(), preview.SettingKey).Return(postgres.AppSetting{}, pgx.ErrNoRows).AnyTimes()
 	inherited, err := uc.GetPreviewSettings(ctx, eventID, user)

@@ -70,7 +70,7 @@ func TestResultsFreezeReadUsesCommonGatesWithoutScoreQueries(t *testing.T) {
 			}
 			if tc.audience == "participant" || tc.audience == "applicant" {
 				access.UserID, access.Role = &userID, rbac.RoleUser
-				q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows).AnyTimes()
+				q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).AnyTimes()
 				status := participantModel.StatusApproved
 				if tc.audience == "applicant" {
 					status = participantModel.StatusPending

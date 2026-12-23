@@ -122,10 +122,6 @@ SELECT EXISTS (SELECT 1 FROM events WHERE id = $1)::boolean;
 -- The stored role of an active person (no row: not found or cannot hold access).
 SELECT role::text AS role FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL;
 
--- name: AccessUserStoredRole :one
--- The stored role of a person whatever their status (a blocked person still holds their role).
-SELECT role::text AS role FROM users WHERE id = $1;
-
 -- name: LockEventUserAccess :exec
 -- Serialises, for one person at one event, the grant of staff access (to the person or through a group) and the
 -- approval of the person as a participant: staff never take part (spec §5.1), and without the lock two transactions

@@ -24,9 +24,9 @@ func TestNavigationPagesOfAHiddenEventAreForStaffOnly(t *testing.T) {
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, CreatedAt: time.Now()}, nil).AnyTimes()
 	q.EXPECT().ListEventPages(gomock.Any(), eventID).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: staff}).
-		Return(postgres.EventManager{EventID: eventID, UserID: staff, Role: int16(eventManagerModel.RoleViewer)}, nil).AnyTimes()
+		Return(postgres.GetEventManagerRow{EventID: eventID, UserID: staff, Role: int16(eventManagerModel.RoleViewer)}, nil).AnyTimes()
 	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: other}).
-		Return(postgres.EventManager{}, pgx.ErrNoRows).AnyTimes()
+		Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	uc := NewEventUseCase(Dependencies{Repo: q})
 

@@ -238,7 +238,7 @@ VALUES ($1, $2, 1, $3, $4, 1, $5)`, event, userID, rtNow, team.ID, pseudonyms[us
 		rtExec(t, db, `INSERT INTO in_app_notifications (id, user_id, title) VALUES ($1, $2, 'Hello')`, uuid.Must(uuid.NewV7()), userID)
 		rtExec(t, db, `INSERT INTO user_vpn_configs (id, user_id, scope, config, created_at, updated_at) VALUES ($1, $2, 'platform', 'wg', $3, $3)`, uuid.Must(uuid.NewV7()), userID, rtNow)
 		rtExec(t, db, `INSERT INTO notification_user_settings (user_id, notification_type, channel, enabled) VALUES ($1, 'flag_accepted', 'email', false)`, userID)
-		rtExec(t, db, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, $3)`, event, userID, rtNow)
+		rtExec(t, db, `INSERT INTO event_access_grants (event_id, subject_id, role_key, granted_at) VALUES ($1, $2, 'event_moderator', $3)`, event, userID, rtNow)
 		rtExec(t, db, `INSERT INTO event_participant_presence (event_id, user_id, last_seen_at) VALUES ($1, $2, $3)`, event, userID, rtNow)
 		rtExec(t, db, `INSERT INTO lab_client_addresses (user_id, surface, address, first_seen_at, last_seen_at) VALUES ($1, 'web', '203.0.113.7', $2, $2)`, userID, rtNow)
 		rtExec(t, db, `INSERT INTO temporal_codes (id, code, type, data, expires_at) VALUES ($1, $2, 1, $3, $4)`,
@@ -271,12 +271,17 @@ VALUES ($1, $2, 1, $3, $4, 1, $5)`, event, userID, rtNow, team.ID, pseudonyms[us
 	if n, err := repo.PurgeDeletedAccounts(ctx, rtNow, 10); err != nil || n != 1 {
 		t.Fatalf("PurgeDeletedAccounts: n=%d err=%v, want the one deleted account", n, err)
 	}
-	for _, table := range []string{"event_form_answers", "in_app_notifications", "user_vpn_configs", "notification_user_settings", "event_managers", "event_participant_presence", "lab_client_addresses"} {
+	for _, table := range []string{"event_form_answers", "in_app_notifications", "user_vpn_configs", "notification_user_settings", "event_participant_presence", "lab_client_addresses"} {
 		if left := rtCount(t, db, `SELECT count(*) FROM `+table+` WHERE user_id = $1`, gone); left != 0 {
 			t.Errorf("%s: %d rows of the deleted account left", table, left)
 		}
 		if left := rtCount(t, db, `SELECT count(*) FROM `+table+` WHERE user_id = $1`, kept); left != 1 {
 			t.Errorf("%s: the active account's row must stay, got %d", table, left)
+		}
+	}
+	for user, want := range map[uuid.UUID]int{gone: 0, kept: 1} {
+		if n := rtCount(t, db, `SELECT count(*) FROM event_access_grants WHERE subject_id = $1`, user); n != want {
+			t.Errorf("event roles of %s: %d, want %d", user, n, want)
 		}
 	}
 	// A one-time code of the deleted account (an email change code holds the new address) goes with it.

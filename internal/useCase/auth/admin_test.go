@@ -225,14 +225,12 @@ func TestAdminUpdateUserRole_Success(t *testing.T) {
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleUser), Status: "active"}, nil)
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, arg postgres.UpdateUserParams) (int64, error) {
-			if arg.Role != string(rbac.RoleAdmin) {
-				return 0, fmt.Errorf("want role admin written, got %s", arg.Role)
-			}
 			if !arg.UpdatedBy.Valid || arg.UpdatedBy.UUID != actor.UserID {
 				return 0, fmt.Errorf("want actor %s recorded, got %+v", actor.UserID, arg.UpdatedBy)
 			}
 			return 1, nil
 		})
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), postgres.SetUserPlatformRoleParams{UserID: uid, Role: string(rbac.RoleAdmin)}).Return(nil)
 
 	if err := uc.UpdateUserRole(ctx, uid, rbac.RoleAdmin); err != nil {
 		t.Fatalf("UpdateUserRole: %v", err)
@@ -521,6 +519,7 @@ func TestAdminDemoteBlockedSuperAdminIsAllowed(t *testing.T) {
 	uid := uuid.Must(uuid.NewV7())
 	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "blocked"}, nil)
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	if err := uc.UpdateUserRole(ctx, uid, rbac.RoleAdmin); err != nil {
 		t.Fatalf("demote blocked super_admin: %v", err)
@@ -544,6 +543,7 @@ func TestAdminConcurrentDemotionsLeaveOneSuperAdmin(t *testing.T) {
 		defer mu.Unlock()
 		return active, nil
 	}).AnyTimes()
+	repo.EXPECT().SetUserPlatformRole(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, postgres.UpdateUserParams) (int64, error) {
 		time.Sleep(30 * time.Millisecond) // the window between the check and the write
 		mu.Lock()
@@ -595,6 +595,7 @@ func TestAdminAccountManagementByRole(t *testing.T) {
 				if allowed {
 					// The last-super-admin guard counts first; two active super_admins leave one.
 					repo.EXPECT().CountUsers(gomock.Any(), gomock.Any()).Return(int64(2), nil).AnyTimes()
+					repo.EXPECT().SetUserPlatformRole(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 					repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 					repo.EXPECT().RevokeUserSessions(gomock.Any(), gomock.Any()).Return(revokedRows(0), nil)
 					repo.EXPECT().DeleteAllUserDraftKeys(gomock.Any(), gomock.Any()).Return(int64(0), nil)
@@ -611,6 +612,7 @@ func TestAdminAccountManagementByRole(t *testing.T) {
 				repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(target), Status: "active"}, nil)
 				if allowed {
 					repo.EXPECT().CountUsers(gomock.Any(), gomock.Any()).Return(int64(2), nil).AnyTimes()
+					repo.EXPECT().SetUserPlatformRole(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 					repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 				}
 				err := uc.UpdateUserRole(adminCtx(caller), uid, rbac.RoleUser)

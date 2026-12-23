@@ -56,6 +56,8 @@ type Queries interface {
 	ListUsersCursor(ctx context.Context, arg postgres.ListUsersCursorParams) ([]postgres.User, error)
 	ListUsersPage(ctx context.Context, arg postgres.ListUsersPageParams) ([]postgres.User, error)
 	CountUsers(ctx context.Context, arg postgres.CountUsersParams) (int64, error)
+	SetUserPlatformRole(ctx context.Context, arg postgres.SetUserPlatformRoleParams) error
+	ListUserRolesOf(ctx context.Context, ids []uuid.UUID) ([]postgres.ListUserRolesOfRow, error)
 	CountUsersByRole(ctx context.Context, role string) (int64, error)
 	CountUsersByRoleAll(ctx context.Context) ([]postgres.CountUsersByRoleAllRow, error)
 	CountUsersByStatus(ctx context.Context, status string) (int64, error)
@@ -157,6 +159,25 @@ func (r *Repository) CountFiltered(ctx context.Context, p PageParams) (int64, er
 		Search: p.Search, Roles: p.Roles, Status: p.Status,
 		EmailConfirmed: p.EmailConfirmed, SignIn: p.SignIn, InactiveDays: p.InactiveDays,
 	})
+}
+
+// SetPlatformRole gives the account one role on everything in place of the one it was given; the plain user role gives
+// none. It is the only write of the role of an existing account.
+func (r *Repository) SetPlatformRole(ctx context.Context, userID uuid.UUID, role rbac.Role) error {
+	return r.q.SetUserPlatformRole(ctx, postgres.SetUserPlatformRoleParams{UserID: userID, Role: string(role)})
+}
+
+// RolesOf returns, for each of the accounts, the roles held on everything (their own and through groups).
+func (r *Repository) RolesOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]string, error) {
+	rows, err := r.q.ListUserRolesOf(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID][]string, len(rows))
+	for _, row := range rows {
+		out[row.ID] = row.Roles
+	}
+	return out, nil
 }
 
 // CountByRole returns the number of users with a role.
@@ -363,7 +384,6 @@ func (r *Repository) Update(ctx context.Context, u userModel.User, expectedUpdat
 		LastName:          u.LastName,
 		HashedPassword:    textFromString(u.HashedPassword),
 		Picture:           u.Picture,
-		Role:              string(u.Role),
 		Status:            string(u.Status),
 		EmailConfirmed:    u.EmailConfirmed,
 		TosAcceptedAt:     timestamptzFromPtr(u.TosAcceptedAt),
