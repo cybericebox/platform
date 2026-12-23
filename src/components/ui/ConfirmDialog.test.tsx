@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import {afterEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {ConfirmDialog} from "./ConfirmDialog";
+import {EventSelect} from "./EventSelect";
 
 // jsdom has no top-layer dialog.
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -40,6 +41,20 @@ describe("ConfirmDialog", () => {
         expect(onCancel).toHaveBeenCalledOnce();
         expect(parent).not.toHaveBeenCalled();
         document.removeEventListener("keydown", parent, true);
+    });
+
+    it("leaves Esc to a list opened from inside it, and takes the next one", async () => {
+        const onCancel = vi.fn();
+        render(<ConfirmDialog open title="Move?" confirmLabel="Move" busyLabel="Moving…" onCancel={onCancel} onConfirm={vi.fn()}>
+            <EventSelect ariaLabel="Target" value="a" options={[{value: "a", label: "A"}, {value: "b", label: "B"}]} onValueChange={vi.fn()} />
+        </ConfirmDialog>);
+        fireEvent.keyDown(screen.getByRole("button", {name: "Target"}), {key: "Enter"});
+        const list = await screen.findByRole("menu");
+        fireEvent.keyDown(within(list).getByRole("menuitemradio", {name: "A"}), {key: "Escape"});
+        await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+        expect(onCancel).not.toHaveBeenCalled();
+        fireEvent.keyDown(screen.getByRole("button", {name: "Target"}), {key: "Escape"});
+        expect(onCancel).toHaveBeenCalledOnce();
     });
 
     it("stays open while busy, shows the busy mark with the running operation and an inline error", () => {
