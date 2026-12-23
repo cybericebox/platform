@@ -13,6 +13,7 @@ import { SkipLink } from "@/components/SkipLink"
 import { DocumentLanguage } from "@/components/DocumentLanguage"
 import { ToastProvider } from "@/components/ui/toast"
 import { OverflowTipLayer } from "@/components/ui/overflow-tip"
+import { IdentityConfirmDialog } from "@/components/auth/IdentityConfirmDialog"
 import { SiteBanners } from "@/components/SiteBanners"
 import { t } from "@/i18n/t"
 import { settingsAttrs } from "@/lib/settings"
@@ -49,6 +50,8 @@ export default function RootLayout({
         {/* site banners sit at the very top, above the split auth layout */}
         <SiteBanners />
         <QueryProvider><ToastProvider>{children}</ToastProvider></QueryProvider>
+        {/* "Confirm it is you": opens over any page when the backend asks for it (lib/identityConfirm) */}
+        <IdentityConfirmDialog />
         <ServiceStatusGate />
         <OverflowTipLayer />
         {/* the consent panel is always mounted ("Cookie settings"); GA loads only when configured */}

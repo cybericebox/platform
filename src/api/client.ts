@@ -4,6 +4,7 @@
 // and the browser stores/sends the host-scoped session cookie. No silent-auth
 // bootstrap — a plain credentialed fetch is authoritative.
 
+import { confirmIdentity } from "@/lib/identityConfirm"
 import { appPath, barePath } from "@/lib/language"
 import { apiOrigin } from "@/lib/origins"
 import { isNetworkOutage, isUnreachableResponse, reportServiceUnavailable } from "@/lib/serviceStatus"
@@ -48,13 +49,16 @@ export class ApiError extends Error {
 export type ApiOptions = { required?: boolean; retry?: boolean }
 
 // STEP_UP_REQUIRED (HTTP 401): the action needs a fresh confirmation (POST /api/auth/step-up), the session is alive. It is
-// never sent to the sign-in page: the caller asks for the confirmation and repeats the request.
+// never sent to the sign-in page: request() asks for the confirmation (lib/identityConfirm) and repeats the request once;
+// a caller sees this code only when the person cancelled.
 export const STEP_UP_REQUIRED = 53801
 
 // SECOND_FACTOR_ENROLMENT_REQUIRED (HTTP 403): a platform super administrator has no second factor yet, so every route but
 // the enrolment refuses. Any such answer sends the browser to the enrolment screen and back (redirectToEnrolment).
 export const SECOND_FACTOR_ENROLMENT_REQUIRED = 63812
 const ENROLMENT_PATH = "/second-factor"
+// The confirmation itself never asks for a confirmation.
+const STEP_UP_PATH = "/api/auth/step-up"
 
 // portless strips the port from a URL and forces https:, matching the backend's
 // expectations for return_to (port-free, https-only). Returns the input unchanged
@@ -104,7 +108,8 @@ function redirectToEnrolment(): boolean {
 async function request<T>(
   path: string,
   init: RequestInit = {},
-  opts: ApiOptions = {}
+  opts: ApiOptions = {},
+  confirmed = false
 ): Promise<T> {
   const url = `${BASE_URL}${path}`
 
@@ -149,9 +154,12 @@ async function request<T>(
   // and redirect to sign-in. Returning a never-resolving promise stops the
   // caller's success/catch paths from running while the browser navigates away.
   // required:false → fall through to throw ApiError so callers treat it as anon.
-  // A step-up request is no dead session: it is thrown to the caller whatever `required` says.
+  // A step-up request is no dead session: the person confirms it is them and the same request goes again, once.
   const code401 = res.status === 401 && parsed && typeof parsed === "object"
     ? (parsed as { Status?: { Code?: number } }).Status?.Code : undefined
+  if (code401 === STEP_UP_REQUIRED && !confirmed && !path.startsWith(STEP_UP_PATH) && await confirmIdentity()) {
+    return request<T>(path, init, opts, true)
+  }
   if (res.status === 401 && (opts.required ?? true) && code401 !== STEP_UP_REQUIRED) {
     writeReturnToCookie()
     redirectToSignInPage(res.headers.get("X-Sign-In-URL"))
