@@ -7,8 +7,6 @@ DELETE /access/groups/:id | groups.manage | all: admin,super_admin | 2fa
 GET /access/groups/:id | roles.view or groups.manage or event.staff.grant | all: admin,admin_viewer,super_admin
 PATCH /access/groups/:id | groups.manage | all: admin,super_admin | 2fa
 GET /access/groups/:id/grants | roles.view | all: admin,admin_viewer,super_admin
-POST /access/groups/:id/grants | roles.grant | all: admin,super_admin | 2fa
-DELETE /access/groups/:id/grants/:grantID | roles.grant | all: admin,super_admin | 2fa
 DELETE /access/groups/:id/members/:userID | groups.manage | all: admin,super_admin | 2fa
 PUT /access/groups/:id/members/:userID | groups.manage | all: admin,super_admin | 2fa
 GET /access/roles | roles.view | all: admin,admin_viewer,super_admin

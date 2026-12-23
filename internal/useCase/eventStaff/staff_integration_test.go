@@ -3,6 +3,7 @@ package eventStaff_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -11,9 +12,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/accessGrantRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/testhelpers"
@@ -26,15 +29,16 @@ var epoch = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 
 // fixture is one database with one event and the people the tests need.
 type fixture struct {
-	t     *testing.T
-	db    *testhelpers.TestDB
-	uc    *eventStaff.Staff
-	cache *authz.CachedStore
-	ev    authz.Authorizer
-	mail  *fakeMail
-	old   *fakeOld
-	event eventModel.Event
-	owner uuid.UUID
+	rights *rights.Checker
+	t      *testing.T
+	db     *testhelpers.TestDB
+	uc     *eventStaff.Staff
+	cache  *authz.CachedStore
+	ev     authz.Authorizer
+	mail   *fakeMail
+	old    *fakeOld
+	event  eventModel.Event
+	owner  uuid.UUID
 }
 
 type fakeMail struct {
@@ -110,33 +114,41 @@ func (o *fakeOld) RemoveManager(ctx context.Context, _ eventStaff.Repository, ev
 	return nil, err
 }
 
-// denyKeys is an evaluator that refuses some keys, for a caller who lacks a key the built-in roles always come with.
-type denyKeys struct {
-	authz.Authorizer
-	deny []authz.Key
+// denied takes some rights away from whatever the store gives, for a caller who lacks a right the ready roles always
+// come with.
+type denied struct {
+	rights.Store
+	deny []rights.Right
 }
 
-func (d denyKeys) Check(ctx context.Context, s authz.Subject, k authz.Key, sc authz.Scope) (bool, error) {
-	for _, x := range d.deny {
-		if x == k {
-			return false, nil
+func (d denied) Grants(ctx context.Context, userID uuid.UUID) (rights.Grants, error) {
+	g, err := d.Store.Grants(ctx, userID)
+	strip := func(list []rights.Grant) {
+		for i := range list {
+			list[i].Rights = slices.DeleteFunc(slices.Clone(list[i].Rights), func(r rights.Right) bool { return slices.Contains(d.deny, r) })
 		}
 	}
-	return d.Authorizer.Check(ctx, s, k, sc)
+	strip(g.All)
+	for _, list := range g.Events {
+		strip(list)
+	}
+	return g, err
 }
 
-func (f *fixture) build(a authz.Authorizer) *eventStaff.Staff {
+func (f *fixture) build(checker *rights.Checker) *eventStaff.Staff {
 	return eventStaff.New(eventStaff.Dependencies{
 		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)),
-		Authz: a, Old: f.old, Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test", InvitationPause: -1,
+		Rights: checker, Old: f.old, Mail: f.mail, EventDomain: "events.test", InvitationPause: -1,
 	})
 }
 
-func (f *fixture) fullUC() *eventStaff.Staff { return f.build(f.ev) }
+func (f *fixture) fullUC() *eventStaff.Staff { return f.build(f.rights) }
 
-func (f *fixture) withoutDeleteKey() *eventStaff.Staff {
-	return f.build(denyKeys{Authorizer: f.ev, deny: []authz.Key{authz.EventStaffDelete, authz.EventsStaffDelete}})
+func (f *fixture) without(deny ...rights.Right) *eventStaff.Staff {
+	return f.build(rights.NewChecker(denied{Store: rightsRepo.New(f.db.Queries), deny: deny}, rights.FactorsOff, nil))
 }
+
+func (f *fixture) withoutDeleteKey() *eventStaff.Staff { return f.without(rights.EventStaffRevoke) }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
@@ -144,9 +156,10 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{t: t, db: db, mail: &fakeMail{}, old: &fakeOld{db: db}}
 	f.cache = authz.NewCachedStore(accessGrantRepo.New(db.Queries), 0)
 	f.ev = authz.NewEvaluator(f.cache, nil)
+	f.rights = rights.NewChecker(rightsRepo.New(db.Queries), rights.FactorsOff, nil)
 	f.uc = eventStaff.New(eventStaff.Dependencies{
 		Repo: db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(db.Pool)),
-		Authz: f.ev, Old: f.old, Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test", InvitationPause: -1,
+		Rights: f.rights, Old: f.old, Mail: f.mail, EventDomain: "events.test", InvitationPause: -1,
 	})
 	f.owner = f.user("owner@x.test", "active", "user")
 	created, err := eventRepo.New(db.Queries).Create(context.Background(), mustEvent(t, "cup", f.owner))

@@ -29,33 +29,25 @@ func requireErr(t *testing.T, err error, want errpkg.ErrorCreator) {
 	require.ErrorIs(t, err, want.Err())
 }
 
-// The owner gives the jury role though the owner does not hold event.verdicts.decide: the one exception of the delegation rule.
-// The manager does not: only the owner and a platform holder of events.staff.update appoint a jury (a juror of the manager's own
-// would take the decisions from the organisers), and only they remove one. The moderator holds no staff key at all.
+// The jury is a role like any other: whoever holds every right of it and may give staff roles appoints it.
 func TestGrant_OnlyTheOwnerAndAPlatformHolderAppointTheJury(t *testing.T) {
 	f := newFixture(t)
 	manager := f.user("manager@x.test", "active", "user")
 	f.grantRow(f.event.ID, manager, "event_manager", nil)
-	moderator := f.user("mod@x.test", "active", "user")
-	f.makeManager(1, moderator)
 	juror1 := f.user("j1@x.test", "active", "user")
-	juror2 := f.user("j2@x.test", "active", "user")
+	f.user("j2@x.test", "active", "user")
 	admin := f.user("admin@x.test", "active", "admin")
 
-	require.False(t, f.holds(f.owner, authz.EventVerdictsDecide), "the owner does not hold the verdict key by default")
+	require.True(t, f.holds(f.owner, authz.EventStaffUpdate))
 	require.NoError(t, f.give(f.as(f.owner), "j1@x.test", authz.EventJury, nil))
-	require.True(t, f.holds(juror1, authz.EventVerdictsDecide))
-	require.False(t, f.holds(f.owner, authz.EventVerdictsDecide), "giving the role does not give it to the giver")
 
-	// A manager holds the staff key and still gives no jury, to a person or by an invitation; nor does anybody else who is not the owner.
+	// A manager gives verdicts to nobody, so gives no jury, to a person or by an invitation.
 	requireErr(t, f.give(f.as(manager), "j2@x.test", authz.EventJury, nil), accessGroupModel.ErrNotHeld)
 	requireErr(t, f.give(f.as(manager), "new@x.test", authz.EventJury, nil), accessGroupModel.ErrNotHeld)
-	requireErr(t, f.give(f.as(moderator), "j2@x.test", authz.EventJury, nil), accessGroupModel.ErrNotHeld)
 	requireErr(t, f.give(f.as(juror1), "j2@x.test", authz.EventJury, nil), accessGroupModel.ErrNotHeld)
-	require.False(t, f.holds(juror2, authz.EventVerdictsDecide))
 	require.Zero(t, f.invitations())
 
-	// The page does not offer it to the manager, and a manager removes no juror, changes no end and cannot take the role by group.
+	// The page does not offer it to the manager, and a manager removes no juror and changes no end.
 	l, err := f.uc.ListStaff(f.as(manager), f.event.ID)
 	require.NoError(t, err)
 	for _, r := range l.Roles {
@@ -67,53 +59,38 @@ func TestGrant_OnlyTheOwnerAndAPlatformHolderAppointTheJury(t *testing.T) {
 	require.NotNil(t, item)
 	requireErr(t, f.uc.RemoveStaff(f.as(manager), f.event.ID, item.ID), accessGroupModel.ErrNotHeld)
 	requireErr(t, f.uc.ChangeUntil(f.as(manager), f.event.ID, item.ID, future(time.Hour)), accessGroupModel.ErrNotHeld)
-	require.True(t, f.holds(juror1, authz.EventVerdictsDecide))
 
-	// A platform holder of events.staff.update appoints and removes it.
+	// An administrator of the platform appoints and removes it.
 	require.NoError(t, f.give(f.as(admin), "j2@x.test", authz.EventJury, nil))
-	require.True(t, f.holds(juror2, authz.EventVerdictsDecide))
+	require.NotNil(t, f.itemFor(f.as(f.owner), authz.EventJury, "j2@x.test"))
 	require.NoError(t, f.uc.RemoveStaff(f.as(admin), f.event.ID, f.itemFor(f.as(f.owner), authz.EventJury, "j2@x.test").ID))
 	require.NoError(t, f.uc.RemoveStaff(f.as(f.owner), f.event.ID, item.ID))
 }
 
-// The exception covers the jury role only: a role the giver does not fully hold is refused, and so is the owner role.
+// A role the giver does not fully hold is refused, and so is the owner role.
 func TestGrant_TheDelegationRuleRefusesARoleTheGiverDoesNotHold(t *testing.T) {
 	f := newFixture(t)
-	admin := f.user("admin@x.test", "active", "admin")
+	moderator := f.user("moderator@x.test", "active", "user")
+	f.makeManager(1, moderator)
 	f.user("target@x.test", "active", "user")
-	// The platform admin holds the keys that events.write reaches, not the keys that change an event's settings: the
-	// admin gives the jury (the exception) and not the manager role.
-	require.NoError(t, f.give(f.as(admin), "target@x.test", authz.EventJury, nil))
-	requireErr(t, f.give(f.as(admin), "target@x.test", authz.EventManager, nil), accessGroupModel.ErrNotHeld)
+	// A moderator does not handle the staff at all.
+	requireErr(t, f.give(f.as(moderator), "target@x.test", authz.EventAnalyst, nil), accessGroupModel.ErrNotHeld)
 	requireErr(t, f.give(f.as(f.owner), "target@x.test", authz.EventOwner, nil), eventStaffModel.ErrRoleNotOffered)
 	requireErr(t, f.give(f.as(f.owner), "target@x.test", authz.SuperAdmin, nil), eventStaffModel.ErrRoleNotOffered)
 	requireErr(t, f.give(f.as(f.owner), "target@x.test", authz.RoleName("event_nothing"), nil), eventStaffModel.ErrRoleNotOffered)
 	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM event_access_grants WHERE role_key IN ('event_owner','event_manager') AND subject_id = (SELECT id FROM users WHERE email='target@x.test')`))
 }
 
-// Nobody changes their own roles; the owner may give the jury role to themself and the journal says so.
+// Nobody changes their own roles.
 func TestGrant_OwnRoles(t *testing.T) {
 	f := newFixture(t)
 	manager := f.user("manager@x.test", "active", "user")
 	f.grantRow(f.event.ID, manager, "event_manager", nil)
-	ownerCtx, managerCtx := f.as(f.owner), f.as(manager)
 
-	requireErr(t, f.give(managerCtx, "manager@x.test", authz.EventJury, nil), accessGroupModel.ErrNotHeld)
-	requireErr(t, f.give(managerCtx, "manager@x.test", authz.EventManager, nil), eventStaffModel.ErrOwnAccess)
-	requireErr(t, f.give(ownerCtx, "owner@x.test", authz.EventManager, nil), eventStaffModel.ErrOwnerProtected)
-
-	require.NoError(t, f.give(ownerCtx, "owner@x.test", authz.EventJury, nil))
-	require.True(t, f.holds(f.owner, authz.EventVerdictsDecide))
-	var self bool
-	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT (after->>'self')::boolean FROM event_journal WHERE event_id = $1 AND action = 'staff.set' AND object_id = $2`, f.event.ID, f.owner).Scan(&self))
-	require.True(t, self, "the journal records that the owner gave the role to themself")
-
-	// Taking the role from oneself is the owner's too, never the manager's.
-	item := f.itemFor(f.as(f.owner), authz.EventJury, "owner@x.test")
-	require.NotNil(t, item)
-	require.True(t, item.Self)
-	require.NoError(t, f.uc.RemoveStaff(f.as(f.owner), f.event.ID, item.ID))
-	require.False(t, f.holds(f.owner, authz.EventVerdictsDecide))
+	requireErr(t, f.give(f.as(manager), "manager@x.test", authz.EventJury, nil), accessGroupModel.ErrNotHeld)
+	requireErr(t, f.give(f.as(manager), "manager@x.test", authz.EventAnalyst, nil), eventStaffModel.ErrOwnAccess)
+	requireErr(t, f.give(f.as(f.owner), "owner@x.test", authz.EventManager, nil), eventStaffModel.ErrOwnerProtected)
+	requireErr(t, f.give(f.as(f.owner), "owner@x.test", authz.EventJury, nil), eventStaffModel.ErrOwnerProtected)
 }
 
 // The owner changes only by the transfer of ownership.
@@ -171,7 +148,7 @@ func TestGrant_TheRolesOfTheOldModelGoThroughEventManagers(t *testing.T) {
 
 	l, err := f.uc.ListStaff(ctx, f.event.ID)
 	require.NoError(t, err)
-	require.Equal(t, "gate", l.Mode)
+	require.Equal(t, "keys", l.Mode)
 	for _, it := range l.Items {
 		if it.Role == authz.EventModerator || it.Role == authz.EventObserver || it.Role == authz.EventOwner {
 			require.Equal(t, eventStaff.EffectNow, it.Effect, it.Role)
@@ -182,8 +159,8 @@ func TestGrant_TheRolesOfTheOldModelGoThroughEventManagers(t *testing.T) {
 	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2`, f.event.ID, mod))
 }
 
-// The other roles are stored and the page says they act later; the jury also changes who decides now.
-func TestList_TheEffectOfARoleInTheGateMode(t *testing.T) {
+// Every role acts, and the page says whether the event has a jury.
+func TestList_EveryRoleActs(t *testing.T) {
 	f := newFixture(t)
 	f.user("j@x.test", "active", "user")
 	ctx := f.as(f.owner)
@@ -197,7 +174,7 @@ func TestList_TheEffectOfARoleInTheGateMode(t *testing.T) {
 	require.True(t, l.JuryDecides)
 	jury := f.itemFor(ctx, authz.EventJury, "j@x.test")
 	require.NotNil(t, jury)
-	require.Equal(t, eventStaff.EffectNow, jury.Effect, "the jury acts in the gate mode: the page of the jury and the decision")
+	require.Equal(t, eventStaff.EffectNow, jury.Effect, "the jury acts")
 	require.NotNil(t, jury.Until)
 	require.Equal(t, eventStaff.KindPerson, jury.Kind)
 	byRole := map[authz.RoleName]eventStaff.OfferedRole{}
@@ -208,30 +185,7 @@ func TestList_TheEffectOfARoleInTheGateMode(t *testing.T) {
 	require.True(t, byRole[authz.EventJury].Grantable)
 	require.Equal(t, eventStaff.EffectNow, byRole[authz.EventModerator].Effect)
 	require.Equal(t, eventStaff.EffectNow, byRole[authz.EventJury].Effect)
-	require.Equal(t, eventStaff.EffectLater, byRole[authz.EventTaskAuthor].Effect)
-}
-
-func TestEffectOf(t *testing.T) {
-	for _, c := range []struct {
-		mode  authz.Mode
-		role  authz.RoleName
-		group bool
-		want  string
-	}{
-		{authz.ModeGate, authz.EventModerator, false, eventStaff.EffectNow},
-		{authz.ModeGate, authz.EventObserver, false, eventStaff.EffectNow},
-		{authz.ModeGate, authz.EventOwner, false, eventStaff.EffectNow},
-		{authz.ModeGate, authz.EventJury, false, eventStaff.EffectNow},
-		{authz.ModeGate, authz.EventJury, true, eventStaff.EffectNow},
-		{authz.ModeGate, authz.EventManager, false, eventStaff.EffectLater},
-		{authz.ModeGate, authz.EventModerator, true, eventStaff.EffectLater},
-		{authz.ModeCompare, authz.EventJury, false, eventStaff.EffectNow},
-		{authz.ModeCompare, authz.EventTaskAuthor, false, eventStaff.EffectLater},
-		{authz.ModeKeys, authz.EventJury, false, eventStaff.EffectNow},
-		{authz.ModeKeys, authz.EventModerator, true, eventStaff.EffectNow},
-	} {
-		require.Equal(t, c.want, eventStaff.EffectOf(c.mode, c.role, c.group), "%s %s group=%v", c.mode, c.role, c.group)
-	}
+	require.Equal(t, eventStaff.EffectNow, byRole[authz.EventTaskAuthor].Effect)
 }
 
 // The end of a grant: an expired grant holds nothing; the end can be moved, and ending earlier needs the delete key.
@@ -393,7 +347,7 @@ func TestGroups_NoEscalation(t *testing.T) {
 		if it.Kind == eventStaff.KindGroup {
 			groupRows = append(groupRows, it)
 			require.False(t, it.Removable)
-			require.Equal(t, eventStaff.EffectLater, it.Effect)
+			require.Equal(t, eventStaff.EffectNow, it.Effect)
 		}
 	}
 	require.Len(t, groupRows, 2)
@@ -430,31 +384,8 @@ func TestOtherEvents(t *testing.T) {
 	require.Len(t, l.Items, 1, "the other event lists its own owner only")
 }
 
-// The rule of who decides: the question the route asks.
-func TestVerdictHolder(t *testing.T) {
-	f := newFixture(t)
-	j := f.user("j@x.test", "active", "user")
-	jury, holds, err := f.uc.VerdictHolder(f.as(f.owner), f.event.ID)
-	require.NoError(t, err)
-	require.False(t, jury)
-	require.False(t, holds)
-	require.NoError(t, f.give(f.as(f.owner), "j@x.test", authz.EventJury, nil))
-	jury, holds, err = f.uc.VerdictHolder(f.as(f.owner), f.event.ID)
-	require.NoError(t, err)
-	require.True(t, jury)
-	require.False(t, holds, "the owner is not a juror")
-	jury, holds, err = f.uc.VerdictHolder(f.as(j), f.event.ID)
-	require.NoError(t, err)
-	require.True(t, jury && holds)
-	// An expired jury is no jury.
-	f.exec(`UPDATE event_access_grants SET expires_at = now() - interval '1 minute' WHERE role_key = 'event_jury'`)
-	jury, _, err = f.uc.VerdictHolder(f.as(f.owner), f.event.ID)
-	require.NoError(t, err)
-	require.False(t, jury)
-}
-
 // The owner is never demoted: whatever the role and whoever asks, the address of the owner is refused, and the old model
-// (which this fake writes without any protection of its own) is never asked. Only the owner gives the jury role to themself.
+// (which this fake writes without any protection of its own) is never asked. Nobody changes their own roles.
 func TestGrant_TheOwnerIsNeverDemoted(t *testing.T) {
 	f := newFixture(t)
 	f.old.unprotected = true
@@ -470,8 +401,8 @@ func TestGrant_TheOwnerIsNeverDemoted(t *testing.T) {
 	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 0`, f.event.ID, f.owner))
 	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_access_grants WHERE event_id = $1 AND subject_id = $2 AND role_key = 'event_owner'`, f.event.ID, f.owner))
 	require.Equal(t, 0, f.old.calls)
-	// The owner may give themself the jury role.
-	require.NoError(t, f.give(f.as(f.owner), "owner@x.test", authz.EventJury, nil))
+	// The owner does not change their own roles.
+	requireErr(t, f.give(f.as(f.owner), "owner@x.test", authz.EventJury, nil), eventStaffModel.ErrOwnerProtected)
 }
 
 // A moderator made an observer loses rights: it is a removal in part and needs the delete key, like a shorter end.
@@ -496,9 +427,9 @@ func TestGrant_ModeratorToObserverNeedsTheDeleteKey(t *testing.T) {
 func TestJury_OnlyAJuryThatCanDecideCounts(t *testing.T) {
 	f := newFixture(t)
 	jury := func() bool {
-		j, _, err := f.uc.VerdictHolder(f.as(f.owner), f.event.ID)
+		l, err := f.uc.ListStaff(f.as(f.owner), f.event.ID)
 		require.NoError(t, err)
-		return j
+		return l.JuryDecides
 	}
 	require.False(t, jury())
 	blocked := f.user("blocked@x.test", "blocked", "user")

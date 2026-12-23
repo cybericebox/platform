@@ -40,9 +40,6 @@ func (u *fairPlayHTTPUC) FairPlayTasks(context.Context, uuid.UUID) ([]eventUseCa
 }
 
 // No jury in this event: today's gate decides who decides.
-func (u *fairPlayHTTPUC) VerdictHolder(context.Context, uuid.UUID) (bool, bool, error) {
-	return false, false, nil
-}
 
 func (u *fairPlayHTTPUC) ListFairPlayCases(_ context.Context, _ uuid.UUID, f eventUseCase.FairPlayCaseFilter, limit int) ([]eventUseCase.FairPlayCaseView, error) {
 	u.filter, u.limit = f, limit

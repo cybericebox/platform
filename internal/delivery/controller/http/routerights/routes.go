@@ -28,8 +28,6 @@ var routes = map[string]Need{
 	"GET /access/groups/:id":                                                oneOf(rights.RolesView, rights.GroupsManage, rights.EventStaffGrant),
 	"PATCH /access/groups/:id":                                              oneOf(rights.GroupsManage),
 	"GET /access/groups/:id/grants":                                         oneOf(rights.RolesView),
-	"POST /access/groups/:id/grants":                                        oneOf(rights.RolesGrant),
-	"DELETE /access/groups/:id/grants/:grantID":                             oneOf(rights.RolesGrant),
 	"DELETE /access/groups/:id/members/:userID":                             oneOf(rights.GroupsManage),
 	"PUT /access/groups/:id/members/:userID":                                oneOf(rights.GroupsManage),
 	"GET /admin/assistant/statistics":                                       oneOf(rights.BrainStats),

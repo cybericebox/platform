@@ -35,7 +35,7 @@ func (m *slowMail) Deliver(_ context.Context, _ *uuid.UUID, _ email.Message) err
 func (f *fixture) withLetters(mail eventStaff.Mailer, pause time.Duration, maxOpen int) *eventStaff.Staff {
 	return eventStaff.New(eventStaff.Dependencies{
 		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)),
-		Authz: f.ev, Old: f.old, Mail: mail, Mode: authz.ModeGate, EventDomain: "events.test", InvitationPause: pause, MaxOpenInvitations: maxOpen,
+		Rights: f.rights, Old: f.old, Mail: mail, EventDomain: "events.test", InvitationPause: pause, MaxOpenInvitations: maxOpen,
 	})
 }
 

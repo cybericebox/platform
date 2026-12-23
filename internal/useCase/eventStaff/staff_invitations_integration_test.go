@@ -60,7 +60,7 @@ func TestInvite_TheAnswerDoesNotTellWhetherTheAddressHasAnAccount(t *testing.T) 
 	require.Equal(t, eventStaff.KindInvitation, inv.Kind)
 	require.True(t, inv.Pending)
 	require.True(t, inv.Mailed)
-	require.Equal(t, eventStaff.EffectLater, inv.Effect)
+	require.Equal(t, eventStaff.EffectNow, inv.Effect)
 	require.WithinDuration(t, time.Now().Add(eventStaff.InvitationValidity), *inv.ValidUntil, time.Minute)
 	require.NotNil(t, inv.Until)
 	_ = l
@@ -271,8 +271,8 @@ func TestClaim_AnInvitationDoesNotOutliveItsAuthor(t *testing.T) {
 func TestInvite_TheLimits(t *testing.T) {
 	f := newFixture(t)
 	uc := eventStaff.New(eventStaff.Dependencies{
-		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)), Authz: f.ev, Old: f.old,
-		Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test", MaxOpenInvitations: 3, InvitationPause: time.Hour,
+		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)), Rights: f.rights, Old: f.old,
+		Mail: f.mail, EventDomain: "events.test", MaxOpenInvitations: 3, InvitationPause: time.Hour,
 	})
 	ctx := f.as(f.owner)
 	invite := func(addr string, role authz.RoleName) error {
@@ -354,8 +354,8 @@ func TestInvite_TheRulesAboutThePersonHoldForAnyAccountAndAtTheClaim(t *testing.
 func TestInvite_ThePauseCountsTheAttemptNotTheDelivery(t *testing.T) {
 	f := newFixture(t)
 	uc := eventStaff.New(eventStaff.Dependencies{
-		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)), Authz: f.ev, Old: f.old,
-		Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test", InvitationPause: time.Hour,
+		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)), Rights: f.rights, Old: f.old,
+		Mail: f.mail, EventDomain: "events.test", InvitationPause: time.Hour,
 	})
 	ctx := f.as(f.owner)
 	invite := func(addr string) error {
@@ -423,8 +423,8 @@ func TestInvite_AnAddressGetsFiveLettersADayFromAllEvents(t *testing.T) {
 func TestInvite_AnEventWritesALimitedNumberOfLettersAnHour(t *testing.T) {
 	f := newFixture(t)
 	uc := eventStaff.New(eventStaff.Dependencies{
-		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)), Authz: f.ev, Old: f.old,
-		Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test", InvitationPause: -1, EventLetters: 3,
+		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)), Rights: f.rights, Old: f.old,
+		Mail: f.mail, EventDomain: "events.test", InvitationPause: -1, EventLetters: 3,
 	})
 	ctx := f.as(f.owner)
 	for i := 0; i < 3; i++ {

@@ -122,53 +122,6 @@ func (q *Queries) CreateAccessGroup(ctx context.Context, arg CreateAccessGroupPa
 	return i, err
 }
 
-const deleteGroupEventGrant = `-- name: DeleteGroupEventGrant :one
-DELETE
-FROM event_access_grants
-WHERE id = $1
-  AND subject_type = 'group'
-  AND subject_id = $2
-RETURNING event_id, role_key
-`
-
-type DeleteGroupEventGrantParams struct {
-	ID      uuid.UUID `json:"id"`
-	GroupID uuid.UUID `json:"group_id"`
-}
-
-type DeleteGroupEventGrantRow struct {
-	EventID uuid.UUID `json:"event_id"`
-	RoleKey string    `json:"role_key"`
-}
-
-func (q *Queries) DeleteGroupEventGrant(ctx context.Context, arg DeleteGroupEventGrantParams) (DeleteGroupEventGrantRow, error) {
-	row := q.db.QueryRow(ctx, deleteGroupEventGrant, arg.ID, arg.GroupID)
-	var i DeleteGroupEventGrantRow
-	err := row.Scan(&i.EventID, &i.RoleKey)
-	return i, err
-}
-
-const deleteGroupPlatformGrant = `-- name: DeleteGroupPlatformGrant :one
-DELETE
-FROM access_grants
-WHERE id = $1
-  AND subject_type = 'group'
-  AND subject_id = $2
-RETURNING role_key
-`
-
-type DeleteGroupPlatformGrantParams struct {
-	ID      uuid.UUID `json:"id"`
-	GroupID uuid.UUID `json:"group_id"`
-}
-
-func (q *Queries) DeleteGroupPlatformGrant(ctx context.Context, arg DeleteGroupPlatformGrantParams) (string, error) {
-	row := q.db.QueryRow(ctx, deleteGroupPlatformGrant, arg.ID, arg.GroupID)
-	var role_key string
-	err := row.Scan(&role_key)
-	return role_key, err
-}
-
 const getAccessGroup = `-- name: GetAccessGroup :one
 SELECT g.id, g.name, g.description, g.created_by, g.created_at, g.updated_at, g.archived_at,
        (SELECT count(*) FROM access_group_members m WHERE m.group_id = g.id)::bigint AS member_count
@@ -264,71 +217,6 @@ func (q *Queries) InsertAccessGroupLog(ctx context.Context, arg InsertAccessGrou
 		arg.Reason,
 	)
 	return err
-}
-
-const insertGroupEventGrant = `-- name: InsertGroupEventGrant :one
-INSERT INTO event_access_grants (event_id, subject_type, subject_id, role_key, granted_by, expires_at, reason)
-VALUES ($1, 'group', $2, $3, $4, $5,
-        $6)
-ON CONFLICT (event_id, subject_type, subject_id, role_key) DO UPDATE SET expires_at = EXCLUDED.expires_at,
-                                                                         reason     = EXCLUDED.reason,
-                                                                         granted_by = EXCLUDED.granted_by,
-                                                                         granted_at = now()
-RETURNING id
-`
-
-type InsertGroupEventGrantParams struct {
-	EventID   uuid.UUID          `json:"event_id"`
-	GroupID   uuid.UUID          `json:"group_id"`
-	RoleKey   string             `json:"role_key"`
-	GrantedBy uuid.NullUUID      `json:"granted_by"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
-	Reason    string             `json:"reason"`
-}
-
-func (q *Queries) InsertGroupEventGrant(ctx context.Context, arg InsertGroupEventGrantParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, insertGroupEventGrant,
-		arg.EventID,
-		arg.GroupID,
-		arg.RoleKey,
-		arg.GrantedBy,
-		arg.ExpiresAt,
-		arg.Reason,
-	)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
-}
-
-const insertGroupPlatformGrant = `-- name: InsertGroupPlatformGrant :one
-INSERT INTO access_grants (subject_type, subject_id, role_key, granted_by, expires_at, reason)
-VALUES ('group', $1, $2, $3, $4, $5)
-ON CONFLICT (subject_type, subject_id, role_key) DO UPDATE SET expires_at = EXCLUDED.expires_at,
-                                                               reason     = EXCLUDED.reason,
-                                                               granted_by = EXCLUDED.granted_by,
-                                                               granted_at = now()
-RETURNING id
-`
-
-type InsertGroupPlatformGrantParams struct {
-	GroupID   uuid.UUID          `json:"group_id"`
-	RoleKey   string             `json:"role_key"`
-	GrantedBy uuid.NullUUID      `json:"granted_by"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
-	Reason    string             `json:"reason"`
-}
-
-func (q *Queries) InsertGroupPlatformGrant(ctx context.Context, arg InsertGroupPlatformGrantParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, insertGroupPlatformGrant,
-		arg.GroupID,
-		arg.RoleKey,
-		arg.GrantedBy,
-		arg.ExpiresAt,
-		arg.Reason,
-	)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
 }
 
 const isAccessGroupMember = `-- name: IsAccessGroupMember :one
@@ -581,25 +469,34 @@ func (q *Queries) ListGroupsOfUser(ctx context.Context, userID uuid.UUID) ([]Lis
 }
 
 const listLiveAccessGroupGrants = `-- name: ListLiveAccessGroupGrants :many
-SELECT NULL::uuid AS event_id, p.role_key
+SELECT NULL::uuid AS event_id, NULL::uuid AS exercise_id, p.role_key
 FROM access_grants p
 WHERE p.subject_type = 'group'
   AND p.subject_id = $1
   AND (p.expires_at IS NULL OR p.expires_at > now())
 UNION ALL
-SELECT e.event_id, e.role_key
+SELECT e.event_id, NULL::uuid, e.role_key
 FROM event_access_grants e
 WHERE e.subject_type = 'group'
   AND e.subject_id = $1
   AND (e.expires_at IS NULL OR e.expires_at > now())
+UNION ALL
+SELECT x.owner_event_id, m.exercise_id, m.role_key
+FROM module_access_grants m
+         JOIN exercises x ON x.id = m.exercise_id
+WHERE m.subject_type = 'group'
+  AND m.subject_id = $1
+  AND (m.expires_at IS NULL OR m.expires_at > now())
 `
 
 type ListLiveAccessGroupGrantsRow struct {
-	EventID uuid.NullUUID `json:"event_id"`
-	RoleKey string        `json:"role_key"`
+	EventID    uuid.NullUUID `json:"event_id"`
+	ExerciseID uuid.NullUUID `json:"exercise_id"`
+	RoleKey    string        `json:"role_key"`
 }
 
-// The grants of a group that reach its members now: platform (event_id NULL) and event.
+// The grants of a group that reach its members now: platform (both ids NULL), event and module (with the event that
+// owns the module, if one does).
 func (q *Queries) ListLiveAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListLiveAccessGroupGrantsRow, error) {
 	rows, err := q.db.Query(ctx, listLiveAccessGroupGrants, subjectID)
 	if err != nil {
@@ -609,7 +506,7 @@ func (q *Queries) ListLiveAccessGroupGrants(ctx context.Context, subjectID uuid.
 	items := []ListLiveAccessGroupGrantsRow{}
 	for rows.Next() {
 		var i ListLiveAccessGroupGrantsRow
-		if err := rows.Scan(&i.EventID, &i.RoleKey); err != nil {
+		if err := rows.Scan(&i.EventID, &i.ExerciseID, &i.RoleKey); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

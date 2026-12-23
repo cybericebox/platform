@@ -8,8 +8,6 @@ DELETE /api/access/groups/:id | refused
 GET /api/access/groups/:id | refused
 PATCH /api/access/groups/:id | refused
 GET /api/access/groups/:id/grants | refused
-POST /api/access/groups/:id/grants | refused
-DELETE /api/access/groups/:id/grants/:grantID | refused
 DELETE /api/access/groups/:id/members/:userID | refused
 PUT /api/access/groups/:id/members/:userID | refused
 GET /api/access/me | refused

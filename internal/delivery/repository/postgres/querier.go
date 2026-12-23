@@ -490,8 +490,6 @@ type Querier interface {
 	DeleteFileReferences(ctx context.Context, arg DeleteFileReferencesParams) (int64, error)
 	DeleteFileReferencesBatch(ctx context.Context, arg DeleteFileReferencesBatchParams) (int64, error)
 	DeleteGoogleLinkTicket(ctx context.Context, id uuid.UUID) (int64, error)
-	DeleteGroupEventGrant(ctx context.Context, arg DeleteGroupEventGrantParams) (DeleteGroupEventGrantRow, error)
-	DeleteGroupPlatformGrant(ctx context.Context, arg DeleteGroupPlatformGrantParams) (string, error)
 	DeleteImageBlobPush(ctx context.Context, digest string) error
 	DeleteImageRegistrySettings(ctx context.Context) error
 	DeleteInAppTemplate(ctx context.Context, id uuid.UUID) (int64, error)
@@ -1120,8 +1118,6 @@ type Querier interface {
 	InsertEventStaffFieldChange(ctx context.Context, arg InsertEventStaffFieldChangeParams) error
 	InsertExerciseEventAccess(ctx context.Context, arg InsertExerciseEventAccessParams) error
 	InsertFactorJournal(ctx context.Context, arg InsertFactorJournalParams) error
-	InsertGroupEventGrant(ctx context.Context, arg InsertGroupEventGrantParams) (uuid.UUID, error)
-	InsertGroupPlatformGrant(ctx context.Context, arg InsertGroupPlatformGrantParams) (uuid.UUID, error)
 	InsertImportedExerciseVersion(ctx context.Context, arg InsertImportedExerciseVersionParams) (ExerciseVersion, error)
 	// A person left the moderators: their VPN client is to be removed (done by the pass of the lab access).
 	InsertLabClientDrop(ctx context.Context, arg InsertLabClientDropParams) error
@@ -1865,7 +1861,8 @@ type Querier interface {
 	// Bindings still on a per-challenge Lab name (c-<challenge>), with what the
 	// shared name is derived from.
 	ListLegacyLabBindings(ctx context.Context, eventID uuid.UUID) ([]ListLegacyLabBindingsRow, error)
-	// The grants of a group that reach its members now: platform (event_id NULL) and event.
+	// The grants of a group that reach its members now: platform (both ids NULL), event and module (with the event that
+	// owns the module, if one does).
 	ListLiveAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListLiveAccessGroupGrantsRow, error)
 	// Hints opened per team and the points they cost. Without the balance mode a
 	// hint is charged only from the reward of a later solve of its challenge.

@@ -12,10 +12,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	signalOutboxRepo "github.com/cybericebox/backend/internal/delivery/repository/signalOutboxRepo"
 	"github.com/cybericebox/backend/internal/model"
-	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
 	signalModel "github.com/cybericebox/backend/internal/model/signal"
@@ -40,20 +40,13 @@ type HeadResult struct {
 	Pending bool
 }
 
-// mayAppoint reports whether the subject holds a key that moves the head of the event.
-func (u *Staff) mayAppoint(ctx context.Context, s authz.Subject, eventID uuid.UUID) (bool, error) {
-	return u.holdsAny(ctx, s, eventID, authz.EventOwnerTransfer, authz.EventsOwnerTransfer)
+// mayAppoint reports whether the person may replace the head of the event now.
+func (u *Staff) mayAppoint(ctx context.Context, s subject, eventID uuid.UUID) (bool, error) {
+	return u.holds(ctx, s.UserID, eventID, rights.EventOwnerReplace)
 }
 
-func (u *Staff) requireAppoint(ctx context.Context, s authz.Subject, eventID uuid.UUID) error {
-	ok, err := u.mayAppoint(ctx, s, eventID)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return accessGroupModel.ErrNotHeld.Err()
-	}
-	return nil
+func (u *Staff) requireAppoint(ctx context.Context, s subject, eventID uuid.UUID) error {
+	return u.require(ctx, s.UserID, eventID, rights.EventOwnerReplace)
 }
 
 // headOf is the head of the event; uuid.Nil when it has none.
@@ -94,11 +87,7 @@ func (u *Staff) SetHead(ctx context.Context, eventID uuid.UUID, in HeadInput) (H
 	if err = repo.LockEventStaff(txCtx, eventID); err != nil {
 		return HeadResult{}, platformErr(err, "Failed to lock the staff of the event")
 	}
-	fresh, err := u.freshSubject(txCtx, repo, s)
-	if err != nil {
-		return HeadResult{}, err
-	}
-	if err = u.requireAppoint(txCtx, fresh, eventID); err != nil {
+	if err = u.requireAppoint(txCtx, s, eventID); err != nil {
 		return HeadResult{}, err
 	}
 	e, err := u.requireEvent(txCtx, repo, eventID)
@@ -299,15 +288,12 @@ func (u *Staff) claimHead(ctx context.Context, repo Repository, e postgres.GetSt
 	if !inv.InvitedBy.Valid {
 		return nil, u.refuse(ctx, repo, inv, "author")
 	}
-	author := authz.Subject{UserID: inv.InvitedBy.UUID, SignedIn: true}
+	author := subject{UserID: inv.InvitedBy.UUID}
 	active, err := repo.IsActiveAccount(ctx, author.UserID)
 	if err != nil {
 		return nil, platformErr(err, "Failed to read the author of the invitation")
 	}
 	if active {
-		if author.Version, err = repo.AccessUserVersion(ctx, author.UserID); err != nil {
-			return nil, platformErr(err, "Failed to read the author of the invitation")
-		}
 		if active, err = u.mayAppoint(ctx, author, e.ID); err != nil {
 			return nil, err
 		}

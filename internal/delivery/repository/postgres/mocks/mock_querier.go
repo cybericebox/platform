@@ -4107,36 +4107,6 @@ func (mr *MockQuerierMockRecorder) DeleteGoogleLinkTicket(ctx, id any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteGoogleLinkTicket", reflect.TypeOf((*MockQuerier)(nil).DeleteGoogleLinkTicket), ctx, id)
 }
 
-// DeleteGroupEventGrant mocks base method.
-func (m *MockQuerier) DeleteGroupEventGrant(ctx context.Context, arg postgres.DeleteGroupEventGrantParams) (postgres.DeleteGroupEventGrantRow, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteGroupEventGrant", ctx, arg)
-	ret0, _ := ret[0].(postgres.DeleteGroupEventGrantRow)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// DeleteGroupEventGrant indicates an expected call of DeleteGroupEventGrant.
-func (mr *MockQuerierMockRecorder) DeleteGroupEventGrant(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteGroupEventGrant", reflect.TypeOf((*MockQuerier)(nil).DeleteGroupEventGrant), ctx, arg)
-}
-
-// DeleteGroupPlatformGrant mocks base method.
-func (m *MockQuerier) DeleteGroupPlatformGrant(ctx context.Context, arg postgres.DeleteGroupPlatformGrantParams) (string, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteGroupPlatformGrant", ctx, arg)
-	ret0, _ := ret[0].(string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// DeleteGroupPlatformGrant indicates an expected call of DeleteGroupPlatformGrant.
-func (mr *MockQuerierMockRecorder) DeleteGroupPlatformGrant(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteGroupPlatformGrant", reflect.TypeOf((*MockQuerier)(nil).DeleteGroupPlatformGrant), ctx, arg)
-}
-
 // DeleteImageBlobPush mocks base method.
 func (m *MockQuerier) DeleteImageBlobPush(ctx context.Context, digest string) error {
 	m.ctrl.T.Helper()
@@ -9385,36 +9355,6 @@ func (m *MockQuerier) InsertFactorJournal(ctx context.Context, arg postgres.Inse
 func (mr *MockQuerierMockRecorder) InsertFactorJournal(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertFactorJournal", reflect.TypeOf((*MockQuerier)(nil).InsertFactorJournal), ctx, arg)
-}
-
-// InsertGroupEventGrant mocks base method.
-func (m *MockQuerier) InsertGroupEventGrant(ctx context.Context, arg postgres.InsertGroupEventGrantParams) (uuid.UUID, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "InsertGroupEventGrant", ctx, arg)
-	ret0, _ := ret[0].(uuid.UUID)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// InsertGroupEventGrant indicates an expected call of InsertGroupEventGrant.
-func (mr *MockQuerierMockRecorder) InsertGroupEventGrant(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertGroupEventGrant", reflect.TypeOf((*MockQuerier)(nil).InsertGroupEventGrant), ctx, arg)
-}
-
-// InsertGroupPlatformGrant mocks base method.
-func (m *MockQuerier) InsertGroupPlatformGrant(ctx context.Context, arg postgres.InsertGroupPlatformGrantParams) (uuid.UUID, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "InsertGroupPlatformGrant", ctx, arg)
-	ret0, _ := ret[0].(uuid.UUID)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// InsertGroupPlatformGrant indicates an expected call of InsertGroupPlatformGrant.
-func (mr *MockQuerierMockRecorder) InsertGroupPlatformGrant(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertGroupPlatformGrant", reflect.TypeOf((*MockQuerier)(nil).InsertGroupPlatformGrant), ctx, arg)
 }
 
 // InsertImportedExerciseVersion mocks base method.

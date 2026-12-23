@@ -643,10 +643,10 @@ func NewUseCase(deps Dependencies) *UseCase {
 		OpponentBudget: assistantModel.RunBudget{Actions: deps.Brain.OpponentActions, Tokens: deps.Brain.OpponentTokens, Time: deps.Brain.OpponentSeconds},
 	})
 	// The staff page of an event; the claim of its invitations runs when a person signs in.
-	authzMode, _ := authz.ParseMode(deps.AuthConfig.Authz.Mode)
+
 	eventStaffUC := eventStaffUseCase.New(eventStaffUseCase.Dependencies{
-		Repo: deps.Repo.Queries, UoW: postgres.NewUnitOfWorker[eventStaffUseCase.Repository](deps.Repo.UoWFactory()), Authz: authorizer,
-		Old: oldStaffRoles{events: eventUC}, Mail: mailUC, Mode: authzMode, EventDomain: deps.AuthConfig.Hosts.EventDomain,
+		Repo: deps.Repo.Queries, UoW: postgres.NewUnitOfWorker[eventStaffUseCase.Repository](deps.Repo.UoWFactory()), Rights: jobRights,
+		Old: oldStaffRoles{events: eventUC}, Mail: mailUC, EventDomain: deps.AuthConfig.Hosts.EventDomain,
 	})
 	authUC.SetStaffInvitations(eventStaffUC)
 	// The head of a new event is appointed by the staff of the event, in the transaction of the creation.
@@ -719,7 +719,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 		assistantUC,
 		labActivityUC,
 		clientAddressUseCase.New(deps.Repo),
-		accessGroupUseCase.New(deps.Repo, postgres.NewUnitOfWorker[accessGroupUseCase.Repository](deps.Repo.UoWFactory()), authorizer, nil),
+		accessGroupUseCase.New(deps.Repo, postgres.NewUnitOfWorker[accessGroupUseCase.Repository](deps.Repo.UoWFactory()), jobRights, nil),
 		fairplayUseCase.NewScanner(deps.Repo, nil),
 		fairplayUseCase.NewFindings(deps.Repo),
 		eventStaffUC,

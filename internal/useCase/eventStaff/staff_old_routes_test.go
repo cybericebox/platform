@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
@@ -60,7 +61,7 @@ func TestOldRoute_TheRulesOfThePage(t *testing.T) {
 	stranger := f.user("stranger@x.test", "active", "user")
 	other := f.user("other@x.test", "active", "user")
 	requireErr(t, f.uc.SetManager(f.as(stranger), f.event.ID, other, false), accessGroupModel.ErrNotHeld)
-	requireErr(t, f.build(denyKeys{Authorizer: f.ev, deny: []authz.Key{authz.EventsRead}}).SetManager(f.as(stranger), f.event.ID, other, false), accessGroupModel.ErrNotHeld)
+	requireErr(t, f.without(rights.EventStaffView).SetManager(f.as(stranger), f.event.ID, other, false), accessGroupModel.ErrNotHeld)
 	require.Zero(t, f.managerRows(other))
 
 	requireErr(t, f.uc.RemoveManagerOf(ctx, f.event.ID, f.owner), eventStaffModel.ErrOwnerProtected)

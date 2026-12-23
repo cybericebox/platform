@@ -19,25 +19,6 @@ definitions:
       Scope:
         type: string
     type: object
-  accessGroup.grantRequest:
-    properties:
-      EventID:
-        type: string
-      ExpiresAt:
-        type: string
-      Reason:
-        type: string
-      Role:
-        type: string
-      Scope:
-        enum:
-        - platform
-        - event
-        type: string
-    required:
-    - Role
-    - Scope
-    type: object
   accessGroup.groupDetail:
     properties:
       ArchivedAt:
@@ -18304,65 +18285,6 @@ paths:
                   type: array
               type: object
       summary: The grants of a group, platform and event
-      tags:
-      - access
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: group
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: the grant
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/accessGroup.grantRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/response.Response'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Give a built-in role to a group at the platform or at one event (delegation
-        rule; never event_owner)
-      tags:
-      - access
-  /access/groups/{id}/grants/{grantID}:
-    delete:
-      parameters:
-      - description: group
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: grant
-        in: path
-        name: grantID
-        required: true
-        type: string
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Take a grant away from a group
       tags:
       - access
   /access/groups/{id}/members/{userID}:
