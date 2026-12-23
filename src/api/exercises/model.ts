@@ -49,7 +49,16 @@ export type ContentDTO = {
   Title?: string
   Provider?: EmbedProvider
   VideoID?: string
+  /** image, video, embed: the line shown under the block. */
+  Caption?: string
+  /** video, embed: the picture shown until the film is played. */
+  Poster?: ContentFileDTO
+  /** video: a WebVTT file. */
+  Subtitles?: ContentFileDTO
+  /** file, responses only. */
+  Size?: number
 }
+export type ContentFileDTO = { FileID: string; Name: string }
 
 export type StateMode = "once" | "continuous"
 
@@ -135,7 +144,8 @@ export const MAX_ITEM_TEXT = 200
 export const MAX_OPTION_TEXT = 500
 export const MAX_ACCEPT = 20
 export const MAX_PATTERN = 256
-export const MAX_CONTENT_BLOCKS = 30
+export const MAX_CONTENT_BLOCKS = 100
+export const MAX_BLOCK_CAPTION = 300
 
 export const TASK_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/
 export const MAX_REQUIRES = 32

@@ -559,5 +559,15 @@
   "ed.b.insert.alt.help": "The participant does not see it: a screen reader reads it, and the browser shows it when the picture does not load. It is not a caption.",
   "ed.b.insert.alt.placeholder": "What the picture shows",
   "ed.b.insert.keyUp": "Alt+↑",
-  "ed.b.insert.keyDown": "Alt+↓"
+  "ed.b.insert.keyDown": "Alt+↓",
+  "ed.b.block.subtitlesType": "Choose WebVTT subtitles (.vtt)",
+  "ed.b.insert.caption": "Caption",
+  "ed.b.insert.captionPrefix": "Caption:",
+  "ed.b.insert.caption.placeholder": "Text under the block",
+  "ed.b.insert.poster": "Cover",
+  "ed.b.insert.poster.add": "Add a cover",
+  "ed.b.insert.poster.remove": "Remove the cover",
+  "ed.b.insert.subtitles": "Subtitles",
+  "ed.b.insert.subtitles.add": "Add subtitles",
+  "ed.b.insert.subtitles.remove": "Remove the subtitles"
 }

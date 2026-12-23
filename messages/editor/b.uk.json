@@ -559,5 +559,15 @@
   "ed.b.insert.alt.help": "Учасник його не бачить: опис читає програма екранного доступу і показує браузер, коли зображення не завантажилось. Це не підпис.",
   "ed.b.insert.alt.placeholder": "Що на зображенні",
   "ed.b.insert.keyUp": "Alt+↑",
-  "ed.b.insert.keyDown": "Alt+↓"
+  "ed.b.insert.keyDown": "Alt+↓",
+  "ed.b.block.subtitlesType": "Потрібні субтитри WebVTT (.vtt)",
+  "ed.b.insert.caption": "Підпис",
+  "ed.b.insert.captionPrefix": "Підпис:",
+  "ed.b.insert.caption.placeholder": "Текст під блоком",
+  "ed.b.insert.poster": "Обкладинка",
+  "ed.b.insert.poster.add": "Додати обкладинку",
+  "ed.b.insert.poster.remove": "Прибрати обкладинку",
+  "ed.b.insert.subtitles": "Субтитри",
+  "ed.b.insert.subtitles.add": "Додати субтитри",
+  "ed.b.insert.subtitles.remove": "Прибрати субтитри"
 }

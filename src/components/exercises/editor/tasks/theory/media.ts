@@ -2,7 +2,11 @@
 export const MEDIA = {
   image: { accept: ["image/png", "image/jpeg", "image/webp"], max: 5 * 1024 * 1024 },
   video: { accept: ["video/mp4", "video/webm"], max: 50 * 1024 * 1024 },
+  subtitles: { accept: [".vtt", "text/vtt"], max: 1024 * 1024 },
 } as const
+
+/** The files a film or a video link carries beside its own. */
+export type Slot = "Poster" | "Subtitles"
 
 export type UploadKind = "image" | "video" | "file"
 

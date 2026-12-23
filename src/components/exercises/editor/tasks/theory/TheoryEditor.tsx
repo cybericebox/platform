@@ -13,7 +13,7 @@ import { useExerciseId } from "../../../ExerciseIdContext"
 import { InsertContext, type InsertApi, type Upload } from "./insertContext"
 import { $isInsertNode, TheoryInsertNode } from "./InsertNode"
 import { $putInsert, InsertPlugins, newInsert, type InsertActions, type Spot } from "./InsertPlugins"
-import { kindOfFile, MEDIA, type UploadKind } from "./media"
+import { kindOfFile, MEDIA, type Slot, type UploadKind } from "./media"
 import { contentSignature, joinBlocks, splitDocument } from "./theoryDocument"
 
 const NODES = [TheoryInsertNode]
@@ -22,7 +22,16 @@ const NODES = [TheoryInsertNode]
 function refusal(file: File, kind: UploadKind): string | null {
   if (kind === "file") return null
   if (!(MEDIA[kind].accept as readonly string[]).includes(file.type)) return t(kind === "image" ? "ed.b.block.imageType" : "ed.b.block.videoType")
-  return file.size > MEDIA[kind].max ? t("ed.b.block.tooBig", { max: MEDIA[kind].max / 1024 / 1024 }) : null
+  return tooBig(file, MEDIA[kind].max)
+}
+
+const tooBig = (file: File, max: number) => (file.size > max ? t("ed.b.block.tooBig", { max: max / 1024 / 1024 }) : null)
+
+function slotRefusal(file: File, slot: Slot): string | null {
+  if (slot === "Poster") return refusal(file, "image")
+  // Some systems give a .vtt no type at all; the server reads the content anyway.
+  if (file.type !== "text/vtt" && !/\.vtt$/i.test(file.name)) return t("ed.b.block.subtitlesType")
+  return tooBig(file, MEDIA.subtitles.max)
 }
 
 export type TheoryEditorProps = {
@@ -35,7 +44,7 @@ export type TheoryEditorProps = {
   ariaLabel: string
   onChange: (blocks: ContentFormValues[]) => void
   /** A finished upload, for an insert whose editor is already gone (another task is open). */
-  onStored: (key: string, file: { FileID: string; Name: string }) => void
+  onStored: (key: string, change: Partial<ContentFormValues>) => void
   children?: ReactNode
 }
 
@@ -53,10 +62,9 @@ export function TheoryEditor({ base, blocks, disabled, invalid, describedBy, ari
   }
 
   const [uploads, setUploads] = useState<Record<string, Upload>>({})
-  const [sizes, setSizes] = useState<Record<string, number>>({})
   const [refused, setRefused] = useState("")
   const picker = useRef<HTMLInputElement>(null)
-  const picking = useRef<{ kind: UploadKind; spot?: Spot; replace?: string }>({ kind: "file" })
+  const picking = useRef<{ kind: UploadKind; spot?: Spot; replace?: string; slot?: Slot }>({ kind: "file" })
   const focus = useRef<string | null>(null)
   const full = blocks.length >= MAX_CONTENT_BLOCKS
   const mounted = useRef(true)
@@ -74,19 +82,20 @@ export function TheoryEditor({ base, blocks, disabled, invalid, describedBy, ari
     onChange(next)
   }
 
-  const upload = useCallback(async (key: string, file: File) => {
+  const upload = useCallback(async (key: string, file: File, slot?: Slot) => {
+    const id = slot ? `${key}:${slot}` : key
     const set = (value: Upload | null) => setUploads((all) => {
       const next = { ...all }
-      if (value) next[key] = value
-      else delete next[key]
+      if (value) next[id] = value
+      else delete next[id]
       return next
     })
     set({ progress: 0 })
     try {
       const stored = await uploadExerciseAttachment(exerciseId, file, (progress) => set({ progress }))
-      setSizes((all) => ({ ...all, [stored.FileID]: stored.Size }))
       set(null)
-      const value = { FileID: stored.FileID, Name: stored.Name }
+      const ref = { FileID: stored.FileID, Name: stored.Name }
+      const value: Partial<ContentFormValues> = slot ? { [slot]: ref } : { ...ref, Size: stored.Size }
       if (!mounted.current || !editor.current) return onStored(key, value)
       // Not a step of its own in the undo history (undo never goes back to a file that is still going up), yet saved.
       editor.current.update(() => {
@@ -106,11 +115,11 @@ export function TheoryEditor({ base, blocks, disabled, invalid, describedBy, ari
     void upload(block.Key, file)
   }, [upload, full])
 
-  const open = useCallback((kind: UploadKind, spot?: Spot, replace?: string) => {
+  const open = useCallback((kind: UploadKind, spot?: Spot, replace?: string, slot?: Slot) => {
     const input = picker.current
     if (!input) return
-    picking.current = { kind, spot, replace }
-    input.accept = kind === "file" ? "" : MEDIA[kind].accept.join(",")
+    picking.current = { kind, spot, replace, slot }
+    input.accept = slot === "Subtitles" ? MEDIA.subtitles.accept.join(",") : kind === "file" ? "" : MEDIA[kind].accept.join(",")
     input.value = ""
     input.click()
   }, [])
@@ -126,24 +135,25 @@ export function TheoryEditor({ base, blocks, disabled, invalid, describedBy, ari
   }), [add, open])
 
   const picked = (file: File | undefined) => {
-    const { kind, spot, replace } = picking.current
+    const { kind, spot, replace, slot } = picking.current
     if (!file) return
     if (!replace) return add(file, kind, spot)
-    const problem = refusal(file, kind)
+    const problem = slot ? slotRefusal(file, slot) : refusal(file, kind)
     if (problem) return setRefused(`${file.name}: ${problem}`)
     setRefused("")
-    void upload(replace, file)
+    void upload(replace, file, slot)
   }
 
   const api = useMemo<InsertApi>(() => ({
-    base, blocks, disabled, uploads, sizes,
+    base, blocks, disabled, uploads,
     replace: (key, kind) => open(kind, undefined, key),
+    attach: (key, slot) => open("image", undefined, key, slot),
     takeFocus: (key) => {
       if (focus.current !== key) return false
       focus.current = null
       return true
     },
-  }), [base, blocks, disabled, uploads, sizes, open])
+  }), [base, blocks, disabled, uploads, open])
 
   return <InsertContext.Provider value={api}>
     <RichTextEditor value={opened.doc} onChange={change} extraNodes={NODES} disabled={disabled} invalid={invalid} ariaLabel={ariaLabel} ariaDescribedBy={describedBy}

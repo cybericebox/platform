@@ -41,9 +41,9 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
     write(taskIndex, next)
   }
   // An upload ends later: the task and the block are found again by their keys (either may have moved or be gone).
-  const stored = (key: string, file: { FileID: string; Name: string }) => {
+  const stored = (key: string, change: Partial<ContentFormValues>) => {
     const index = form.getValues(`Variants.${variantIndex}.Tasks`).findIndex((task) => task.Key === taskKey)
-    if (index >= 0) write(index, form.getValues(`Variants.${variantIndex}.Tasks.${index}.Content`).map((item) => (item.Key === key ? { ...item, ...file } : item)))
+    if (index >= 0) write(index, form.getValues(`Variants.${variantIndex}.Tasks.${index}.Content`).map((item) => (item.Key === key ? { ...item, ...change } : item)))
   }
 
   return <div className="subtask-form">

@@ -2,7 +2,7 @@
 
 import { createContext } from "react"
 import type { ContentFormValues } from "@/lib/editor/content"
-import type { UploadKind } from "./media"
+import type { Slot, UploadKind } from "./media"
 
 export type Upload = { progress?: number; error?: string }
 
@@ -12,9 +12,10 @@ export type InsertApi = {
   blocks: ContentFormValues[]
   disabled: boolean
   uploads: Record<string, Upload>
-  sizes: Record<string, number>
   /** Opens the file picker for an insert that is already in the text. */
   replace: (key: string, kind: UploadKind) => void
+  /** Opens the file picker for the cover or the subtitles of an insert. */
+  attach: (key: string, slot: Slot) => void
   /** The key of an insert that was just added by hand and takes the focus. */
   takeFocus: (key: string) => boolean
 }

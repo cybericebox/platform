@@ -13,10 +13,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Spinner } from "@/components/ui/spinner"
 import { t } from "@/i18n/t"
+import { MAX_BLOCK_CAPTION } from "@/api/exercises/model"
 import { parseVideoLink, videoLink, type ContentFormValues } from "@/lib/editor/content"
 import { formatBytes } from "@/lib/formatBytes"
 import { FieldError, fieldProps, useFieldError } from "../../fieldErrors"
 import { InsertContext, type InsertApi } from "./insertContext"
+import type { Slot } from "./media"
 import { INSERT_TYPE, insertPlaces } from "./theoryDocument"
 
 /** The data type of an insert dragged inside the text. */
@@ -145,27 +147,35 @@ function Insert({ api, nodeKey, block, at, n }: { api: InsertApi; nodeKey: NodeK
     </DropdownMenu>
   </div>
 
+  const caption = () => line("Caption", t("ed.b.insert.caption"), { prefix: t("ed.b.insert.captionPrefix"), placeholder: t("ed.b.insert.caption.placeholder"), maxLength: MAX_BLOCK_CAPTION, keep: Boolean(block.Caption) })
+  const extras = (slots: Slot[]) => <Extras api={api} block={block} at={at} slots={slots} onRemove={(slot) => update((node) => node.patch({ [slot]: null }), focusSelf)} />
+  const cover = block.Poster && <CoverImage fileId={block.Poster.FileID} />
+
   // A quiet line under the insert. Without `keep` it shows only while the insert is selected.
-  const line = (key: "Alt" | "Title" | "Url", label: string, options: { prefix?: string; help?: string; placeholder?: string; maxLength?: number; keep?: boolean } = {}) =>
+  const line = (key: "Alt" | "Title" | "Url" | "Caption", label: string, options: { prefix?: string; help?: string; placeholder?: string; maxLength?: number; keep?: boolean } = {}) =>
     <InsertLine path={`${at}.${key}`} label={label} {...options} value={block[key]} disabled={api.disabled} onValue={(value) => update((node) => node.patch({ [key]: value }))} />
 
   const body = (): ReactNode => {
     if (opaque) return <p className="text-sm text-muted-foreground">{t("ed.b.insert.opaqueText")}</p>
-    if (block.Type === "file") return <FileRow block={block} size={api.sizes[block.FileID]} busy={upload?.progress !== undefined} />
+    if (block.Type === "file") return <FileRow block={block} busy={upload?.progress !== undefined} />
     if (block.Type === "embed") {
       const video = parseVideoLink(block.Url)
       const provider = video ? (video.Provider === "vimeo" ? "Vimeo" : "YouTube") : ""
       return <>
-        <VideoCard title={block.Title || t("ed.d.theory.video")} note={provider}
+        <VideoCard title={block.Title || t("ed.d.theory.video")} note={provider} cover={cover}
           play={video && <a className="theory-video__play" href={videoLink(video.Provider, video.VideoID)} target="_blank" rel="noopener noreferrer" aria-label={t("ed.d.theory.open", { provider })}><Play aria-hidden="true" /></a>} />
         {line("Url", t("ed.b.block.link"), { keep: !video })}
         {block.Url && !video && <p role="alert" className="text-xs font-medium text-destructive">{t("ed.b.val.videoLink")}</p>}
         {line("Title", t("ed.b.block.title"), { maxLength: 120 })}
+        {caption()}
+        {extras(["Poster"])}
       </>
     }
     if (block.Type === "video") return <>
-      {block.FileID ? <FileVideo key={block.FileID} fileId={block.FileID} title={block.Title || block.Name} /> : <p className="text-sm [overflow-wrap:anywhere]">{block.Name}</p>}
+      {block.FileID ? <FileVideo key={`${block.FileID}:${block.Subtitles?.FileID}`} fileId={block.FileID} title={block.Title || block.Name} posterId={block.Poster?.FileID} subtitlesId={block.Subtitles?.FileID} /> : <p className="text-sm [overflow-wrap:anywhere]">{block.Name}</p>}
       {line("Title", t("ed.b.block.title"), { maxLength: 120 })}
+      {caption()}
+      {extras(["Poster", "Subtitles"])}
     </>
     return <>
       {block.FileID
@@ -173,6 +183,7 @@ function Insert({ api, nodeKey, block, at, n }: { api: InsertApi; nodeKey: NodeK
         ? <img src={exerciseInlineURL(block.FileID)} alt={block.Alt} className="max-w-full self-start rounded-md border border-border" />
         : <p className="text-sm [overflow-wrap:anywhere]">{block.Name}</p>}
       {line("Alt", t("ed.b.block.alt"), { prefix: t("ed.b.insert.alt"), help: t("ed.b.insert.alt.help"), placeholder: t("ed.b.insert.alt.placeholder"), maxLength: 200, keep: Boolean(block.Alt) })}
+      {caption()}
     </>
   }
 
@@ -197,21 +208,64 @@ function InsertLine({ path, label, prefix, help, placeholder = label, keep, valu
   </div>
 }
 
-/** A film as a card. Nothing is loaded from anywhere until it is played. */
-function VideoCard({ title, note, play }: { title: string; note?: string; play: ReactNode }) {
+const SLOTS = {
+  Poster: { name: "ed.b.insert.poster", add: "ed.b.insert.poster.add", remove: "ed.b.insert.poster.remove" },
+  Subtitles: { name: "ed.b.insert.subtitles", add: "ed.b.insert.subtitles.add", remove: "ed.b.insert.subtitles.remove" },
+} as const
+
+/** The cover and the subtitles: a chosen file stays in sight, the offer to add one only while the insert is selected. */
+function Extras({ api, block, at, slots, onRemove }: { api: InsertApi; block: ContentFormValues; at: string; slots: Slot[]; onRemove: (slot: Slot) => void }) {
+  const poster = useFieldError(`${at}.Poster`)
+  const subtitles = useFieldError(`${at}.Subtitles`)
+  const errors = { Poster: poster, Subtitles: subtitles }
+  const keep = slots.some((slot) => block[slot] || errors[slot] || api.uploads[`${block.Key}:${slot}`])
+  return <div className="theory-insert__edit" data-keep={keep || undefined}>
+    {slots.map((slot) => {
+      const file = block[slot]
+      const upload = api.uploads[`${block.Key}:${slot}`]
+      const names = SLOTS[slot]
+      return <div key={slot} {...fieldProps(`${at}.${slot}`, errors[slot])} role="group" aria-label={t(names.name)} className="theory-insert__file" data-empty={!file || undefined}>
+        {upload?.progress !== undefined
+          ? <p role="status" className="flex items-center gap-2"><Spinner size="sm" />{t("admin.exFiles.uploadingProgress", { percent: upload.progress })}</p>
+          : file
+            ? <>
+              <span>{t(names.name)}:</span>
+              <button type="button" disabled={api.disabled} onClick={() => api.attach(block.Key, slot)}>{file.Name}</button>
+              {!api.disabled && <RemoveAction ariaLabel={t(names.remove)} onClick={() => onRemove(slot)} />}
+            </>
+            : !api.disabled && <button type="button" onClick={() => api.attach(block.Key, slot)}>{t(names.add)}</button>}
+        {upload?.error && <p role="alert" className="text-xs font-medium text-destructive">{upload.error}</p>}
+        <FieldError path={`${at}.${slot}`} />
+      </div>
+    })}
+  </div>
+}
+
+function CoverImage({ fileId }: { fileId: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- a stored file of the API, not a static asset.
+  return <img className="theory-video__cover" src={exerciseInlineURL(fileId)} alt="" />
+}
+
+/** A film as a card. Nothing is loaded from the provider or of the film until it is played. */
+function VideoCard({ title, note, play, cover }: { title: string; note?: string; play: ReactNode; cover?: ReactNode }) {
   return <div className="theory-video">
+    {cover}
     {play}
     <p className="theory-video__title">{title}{note && <span>{note}</span>}</p>
   </div>
 }
 
-function FileVideo({ fileId, title }: { fileId: string; title: string }) {
+function FileVideo({ fileId, title, posterId, subtitlesId }: { fileId: string; title: string; posterId?: string; subtitlesId?: string }) {
   const [playing, setPlaying] = useState(false)
-  if (playing) return <video src={exerciseInlineURL(fileId)} controls autoPlay aria-label={title} className="aspect-video w-full rounded-md bg-black" />
-  return <VideoCard title={title} play={<button type="button" className="theory-video__play" aria-label={t("ed.b.insert.play", { name: title })} onClick={() => setPlaying(true)}><Play aria-hidden="true" /></button>} />
+  // A track of another origin is read only by a film asked for with the session.
+  if (playing) return <video src={exerciseInlineURL(fileId)} controls autoPlay aria-label={title} crossOrigin={subtitlesId ? "use-credentials" : undefined} className="aspect-video w-full rounded-md bg-black">
+    {subtitlesId && <track kind="captions" srcLang="uk" label={t("ed.b.insert.subtitles")} src={exerciseInlineURL(subtitlesId)} />}
+  </video>
+  return <VideoCard title={title} cover={posterId && <CoverImage fileId={posterId} />} play={<button type="button" className="theory-video__play" aria-label={t("ed.b.insert.play", { name: title })} onClick={() => setPlaying(true)}><Play aria-hidden="true" /></button>} />
 }
 
-function FileRow({ block, size, busy: uploading }: { block: ContentFormValues; size?: number; busy: boolean }) {
+function FileRow({ block, busy: uploading }: { block: ContentFormValues; busy: boolean }) {
+  const size = block.Size
   const { download, busy, error } = useAttachmentDownload({ FileID: block.FileID, Name: block.Name })
   return <>
     <div className="flex min-h-11 min-w-0 items-center gap-3 rounded-md border border-border py-1 pl-3 pr-1 dark:border-[var(--ib-control)]">

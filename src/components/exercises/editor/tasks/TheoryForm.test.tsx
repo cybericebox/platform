@@ -13,6 +13,7 @@ import { TasksView } from "."
 import { flagTask, renderInEditor } from "./harness"
 import type { ContentDTO } from "@/api/exercises/model"
 import { contentToDTO, contentToForm } from "@/lib/editor/content"
+import { formatBytes } from "@/lib/formatBytes"
 
 const addTheory = () => {
   fireEvent.click(screen.getByRole("button", { name: /ed\.b\.rail\.addKind.*theory/ }))
@@ -123,6 +124,43 @@ describe("an upload that finishes late", () => {
     fireEvent.click(screen.getByRole("button", { name: /Second/ }))
     await act(async () => { done[0]({ FileID: "f-a", Name: "a.txt", Size: 1 }) })
     expect(values().Variants[0].Tasks[0].Content[0]).toMatchObject({ FileID: "f-a", Name: "a.txt" })
+  })
+})
+
+describe("what a film carries beside it", () => {
+  const film: ContentDTO = { Type: "video", FileID: "v1", Name: "a.mp4" }
+
+  it("takes a caption, a cover and subtitles, and gives each up", async () => {
+    api.upload.mockReset()
+    api.upload.mockImplementation(async (_id: string | null, file: File) => ({ FileID: `f-${file.name}`, Name: file.name, Size: 3 }))
+    const { values } = renderInEditor(<TasksView />, { variants: [{ tasks: [theory([film])] }] })
+    await waitFor(() => expect(inserts()).toHaveLength(1))
+    const video = within(insert("video"))
+    const block = () => values().Variants[0].Tasks[0].Content[0]
+    fireEvent.change(video.getByRole("textbox", { name: "ed.b.insert.caption" }), { target: { value: "The handshake" } })
+    fireEvent.click(video.getByRole("button", { name: "ed.b.insert.poster.add" }))
+    pick(new File(["png"], "cover.png", { type: "image/png" }))
+    await waitFor(() => expect(block().Poster).toEqual({ FileID: "f-cover.png", Name: "cover.png" }))
+    fireEvent.click(video.getByRole("button", { name: "ed.b.insert.subtitles.add" }))
+    pick(new File(["x"], "words.srt"))
+    expect(screen.getByRole("alert")).toHaveTextContent("ed.b.block.subtitlesType")
+    pick(new File(["WEBVTT"], "words.vtt"))
+    await waitFor(() => expect(contentToDTO(block())).toEqual({ ...film, Caption: "The handshake", Poster: { FileID: "f-cover.png", Name: "cover.png" }, Subtitles: { FileID: "f-words.vtt", Name: "words.vtt" } }))
+    fireEvent.click(video.getByRole("button", { name: "ed.b.insert.poster.remove" }))
+    await waitFor(() => expect(block().Poster).toBeNull())
+    expect(block().Subtitles).not.toBeNull()
+  })
+
+  it("keeps the stored ones as they are and shows the size of a file", async () => {
+    const content: ContentDTO[] = [
+      { ...film, Caption: "C", Poster: { FileID: "p", Name: "p.png" }, Subtitles: { FileID: "s", Name: "s.vtt" } },
+      { Type: "file", FileID: "f2", Name: "notes.zip", Size: 2048 },
+    ]
+    const { handles, values } = renderInEditor(<TasksView />, { variants: [{ tasks: [theory(content)] }] })
+    await waitFor(() => expect(inserts()).toHaveLength(2))
+    expect(values().Variants[0].Tasks[0].Content.map(contentToDTO)).toEqual([content[0], { Type: "file", FileID: "f2", Name: "notes.zip" }])
+    expect(handles.form.formState.isDirty).toBe(false)
+    expect(insert("file")).toHaveTextContent(formatBytes(2048))
   })
 })
 
