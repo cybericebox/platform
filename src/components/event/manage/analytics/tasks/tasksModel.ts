@@ -1,4 +1,4 @@
-import {noGroupID, type AnalyticsGroupRow, type AnalyticsTaskRow} from "@/api/manageAnalyticsTasks";
+import {type AnalyticsModuleRow, type AnalyticsTaskRow} from "@/api/manageAnalyticsTasks";
 import {t} from "@/i18n/t";
 
 // Pure helpers of “Task” (§6.3): formatting, filters, totals and the sort values.
@@ -22,16 +22,16 @@ export function formatDuration(seconds: number | null): string {
     return t("manage.analytics.duration.days", {days: Math.floor(hours / 24), hours: hours % 24});
 }
 
-export type TaskFilters = {search: string; group: string};
-export const allGroups = "all";
-export const emptyTaskFilters: TaskFilters = {search: "", group: allGroups};
-export const taskFiltersActive = (filters: TaskFilters) => filters.search.trim() !== "" || filters.group !== allGroups;
+export type TaskFilters = {search: string; module: string};
+export const allModules = "all";
+export const emptyTaskFilters: TaskFilters = {search: "", module: allModules};
+export const taskFiltersActive = (filters: TaskFilters) => filters.search.trim() !== "" || filters.module !== allModules;
 
 export function filterTasks(rows: AnalyticsTaskRow[], filters: TaskFilters): AnalyticsTaskRow[] {
     const needle = filters.search.trim().toLocaleLowerCase("uk");
     return rows.filter(row => {
         if (needle && !row.Name.toLocaleLowerCase("uk").includes(needle)) return false;
-        if (filters.group !== allGroups && row.GroupID !== filters.group) return false;
+        if (filters.module !== allModules && row.ModuleID !== filters.module) return false;
         return true;
     });
 }
@@ -53,10 +53,8 @@ export function taskSortValue(row: AnalyticsTaskRow, key: string): string | numb
     }
 }
 
-export const groupName = (group: {GroupID: string; GroupName: string}) => group.GroupID === noGroupID || !group.GroupName ? t("manage.analytics.tasks.noGroup") : group.GroupName;
-
-export function groupOptions(groups: AnalyticsGroupRow[]): {value: string; label: string}[] {
-    return [{value: allGroups, label: t("manage.analytics.tasks.filter.allGroups")}, ...groups.map(group => ({value: group.GroupID, label: groupName(group)}))];
+export function moduleOptions(modules: AnalyticsModuleRow[]): {value: string; label: string}[] {
+    return [{value: allModules, label: t("manage.analytics.tasks.filter.allModules")}, ...modules.map(row => ({value: row.ModuleID, label: row.ModuleName}))];
 }
 
 export type TaskTotals = {tasks: number; solved: number; hints: number};

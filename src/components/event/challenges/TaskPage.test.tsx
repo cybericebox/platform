@@ -17,7 +17,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const description = {root: {type: "root", children: [{type: "paragraph", children: [{type: "text", text: "Which file is it?"}]}]}};
 const question = (n: number, extra: Partial<OwnChallenge> = {}): OwnChallenge => challengeSchema.parse({
     ID: uuid(900 + n), EventChallengeID: uuid(n), EventExerciseID: uuid(701),
-    Snapshot: {name: `Question ${n}`, difficulty: "easy", description}, Readiness: 2, SolvedAt: null, Points: n * 50, Order: n, GroupID: null, GroupName: "", GroupOrder: 0, ...extra,
+    Snapshot: {name: `Question ${n}`, difficulty: "easy", description}, Readiness: 2, SolvedAt: null, Points: n * 50, Order: n, ModuleName: "", ...extra,
 });
 function open(challenges: OwnChallenge[]) {
     window.history.replaceState(null, "", `/challenges?task=${uuid(701)}`);

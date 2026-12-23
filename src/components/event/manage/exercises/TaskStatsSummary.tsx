@@ -1,7 +1,6 @@
 "use client";
 
 import {Network} from "lucide-react";
-import type {EventChallengeGroup} from "@/api/manageChallenges";
 import type {ManageStage} from "@/api/manageStages";
 import {t, tPlural} from "@/i18n/t";
 import {AnalyticsStat, AnalyticsStatGrid} from "../analytics/AnalyticsStat";
@@ -22,15 +21,11 @@ function ChipRow<K>({label, buckets, name}: {label: string; buckets: StatBucket<
 
 // “Main challenges”: the event-wide figures of its tasks, above the resource plan. It renders from the same board
 // data as the sets (no loader of its own; a refetch keeps the previous figures) and stays hidden without sets.
-// `categories`: the tiles view has groups and categories; the list view shows neither.
-export function TaskStatsSummary({sets, stages, groups, categories = true}: {sets: BoardSet[]; stages: ManageStage[]; groups: EventChallengeGroup[]; categories?: boolean}) {
+// `categories`: the tiles view shows categories; the list view does not.
+export function TaskStatsSummary({sets, stages, categories = true}: {sets: BoardSet[]; stages: ManageStage[]; categories?: boolean}) {
     if (sets.length === 0) return null;
     const stageNames = new Map(stages.map(stage => [stage.ID, stage.Name]));
-    const groupNames = new Map(groups.map(group => [group.ID, group.Name]));
-    const stats = taskStats(sets, {
-        stageOrder: stages.map(stage => stage.ID),
-        groupOrder: [...groups].sort((a, b) => a.Order - b.Order).map(group => group.ID),
-    });
+    const stats = taskStats(sets, {stageOrder: stages.map(stage => stage.ID)});
     return <div className="event-task-stats">
         <AnalyticsStatGrid label={t("manage.exercises.stats.label")}>
             <AnalyticsStat label={t("manage.exercises.stats.tasks")} value={formatCount(stats.tasks)} hint={t("manage.exercises.stats.tasksHint")}
@@ -47,7 +42,5 @@ export function TaskStatsSummary({sets, stages, groups, categories = true}: {set
         {categories && <ChipRow label={t("manage.exercises.stats.byCategory")} buckets={stats.byCategory} name={key => key ?? t("manage.exercises.stats.categoryNone")} />}
         {stages.length > 0 && <ChipRow label={t("manage.exercises.stats.byStage")} buckets={stats.byStage}
             name={key => (key !== null && stageNames.get(key)) || t("manage.exercises.stats.stageNone")} />}
-        {categories && groups.length > 0 && <ChipRow label={t("manage.exercises.stats.byGroup")} buckets={stats.byGroup}
-            name={key => (key !== null && groupNames.get(key)) || t("manage.exercises.stats.groupNone")} />}
     </div>;
 }

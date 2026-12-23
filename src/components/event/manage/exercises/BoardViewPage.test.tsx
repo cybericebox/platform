@@ -11,7 +11,6 @@ vi.mock("@/api/manage", async original => ({...await original<typeof import("@/a
 vi.mock("@/api/manageChallenges", async original => ({...await original<typeof import("@/api/manageChallenges")>(), getEventExerciseOrder: api.getOrder, putEventExerciseOrder: api.putOrder}));
 vi.mock("@/components/ui/toastApiError", () => ({toastFailure: api.toast}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1"}, canManage: true})}));
-vi.mock("./ChallengeGroupsManager", () => ({ChallengeGroupsManager: () => <div data-testid="groups" />}));
 
 const {BoardViewPage} = await import("./BoardViewPage");
 
@@ -46,7 +45,7 @@ describe("the board view choice", () => {
         expect(radio("list").checked).toBe(true);
         fireEvent.click(radio("tiles"));
         await waitFor(() => expect(radio("tiles").checked).toBe(true));
-        expect(screen.getByTestId("groups")).toBeTruthy();
+        expect(rows()).toEqual(["Веб", "Мережі"]);
         expect(radio("list").disabled).toBe(false);
         await waitFor(() => expect(api.putManageConfig).toHaveBeenCalledWith("e1", {...manageConfigInput(config), BoardView: "tiles"}));
     });
@@ -64,11 +63,10 @@ describe("the board view choice", () => {
     });
 });
 
-describe("the order of the big tasks in the list view", () => {
-    it("lists the attached tasks in their order, without groups", () => {
+describe("the order of the big tasks of the board", () => {
+    it("lists the attached tasks in their order in either view", () => {
         renderPage();
         expect(rows()).toEqual(["Веб", "Мережі"]);
-        expect(screen.queryByTestId("groups")).toBeNull();
     });
 
     const down = (name: string) => screen.getByRole("button", {name: new RegExp(`Опустити.*${name}`)}) as HTMLButtonElement;

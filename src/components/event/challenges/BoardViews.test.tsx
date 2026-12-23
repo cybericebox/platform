@@ -16,7 +16,7 @@ afterEach(cleanup);
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const question = (n: number, exercise: number, extra: Partial<OwnChallenge> = {}): OwnChallenge => challengeSchema.parse({
     ID: uuid(900 + n), EventChallengeID: uuid(n), EventExerciseID: uuid(700 + exercise),
-    Snapshot: {name: `Question ${n}`, difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: n, GroupID: uuid(500), GroupName: "Old group", GroupOrder: 1, ...extra,
+    Snapshot: {name: `Question ${n}`, difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: n, ModuleName: "Old module", ...extra,
 });
 const bigTasks = [1, 2].map(n => bigTaskSchema.parse({ID: uuid(700 + n), Name: `Big ${n}`, Order: n, State: "open", Reason: "", Solved: 0, Total: null}));
 const board = (view?: "list" | "tiles", challenges = [question(1, 1), question(2, 1), question(3, 2)]) => render(<QueryClientProvider client={new QueryClient()}>
@@ -60,14 +60,15 @@ describe("the two views of the board", () => {
         expect(document.querySelector(".ib-board")).not.toBeNull();
         expect(document.querySelector(".event-bigtasks")).toBeNull();
     });
-    it("groups the tiles by the organizer's groups, not by the big task", () => {
-        board("tiles", [question(1, 1, {GroupID: uuid(501), GroupName: "Web", GroupOrder: 2}), question(2, 1, {GroupID: uuid(502), GroupName: "Crypto", GroupOrder: 1}), question(3, 2, {GroupID: uuid(501), GroupName: "Web", GroupOrder: 2})]);
-        expect([...document.querySelectorAll(".ib-board h3")].map(node => node.textContent)).toEqual(["Crypto", "Web"]);
+    it("puts the tiles under their modules, in the order of the list, the tasks in the author's order", () => {
+        board("tiles", [question(3, 2), question(2, 1), question(1, 1, {ModuleName: "Web"})]);
+        expect([...document.querySelectorAll(".ib-board h3")].map(node => node.textContent)).toEqual(["Big 1", "Big 2"]);
+        expect([...document.querySelectorAll(".ib-board section")].map(section => [...section.querySelectorAll(".ib-tile__name")].map(node => node.textContent))).toEqual([["Question 1", "Question 2"], ["Question 3"]]);
     });
     it("ignores a group from an old link that the board no longer has", () => {
         window.history.replaceState(null, "", "/challenges?group=gone");
         board("tiles");
-        expect(document.querySelectorAll(".ib-board h3").length).toBe(1);
+        expect(document.querySelectorAll(".ib-board h3").length).toBe(2);
     });
     it("shows no group names in the list view", () => {
         board();

@@ -47,6 +47,8 @@ const attachmentSchema = z.object({
     OpenMode: z.number().int().nullish().transform(value => value ?? 0),
     OpenAt: z.string().nullish().transform(value => value ?? null),
     OpenedAt: z.string().nullish().transform(value => value ?? null),
+    // When the module shows as it counts now; null: not known.
+    ShownAt: z.string().nullish().transform(value => value ?? null),
     // The rest of the place of the big task: its order on the participant list, its closing time and what it comes after.
     SortOrder: z.number().int().optional(),
     CloseAt: z.string().nullable().optional(),
@@ -82,21 +84,18 @@ const attachmentSchema = z.object({
 // Cost is the event's price (0 until set); Overridden says a price is set.
 const challengeHintSchema = z.object({ID: id, Text: z.string(), Level: hintLevelSchema.default("nudge"), Cost: z.number().int(), Overridden: z.boolean()});
 const challengeSchema = z.object({
-    ID: id, TaskID: id, GroupID: id.nullable(), PrerequisiteIDs: z.array(id).nullable().transform(value => value ?? []),
+    ID: id, TaskID: id, PrerequisiteIDs: z.array(id).nullable().transform(value => value ?? []),
     Order: z.number().int(),
     // What the task is worth (the most of it in dynamic scoring); PointsManual: set by hand, the points table leaves it.
     Points: z.number().int(), PointsManual: z.boolean(), ScoringOverride: scoringOverrideSchema.nullable(), HintsEnabled: z.boolean(), Published: z.boolean(),
     // The task's own limit of wrong flag submissions per team; null = the event's value.
     MaxFlagAttempts: attemptLimit,
-    // Place inside the group across the event's sets; null sorts after the ordered ones.
-    BoardOrder: z.number().int().nullish().transform(value => value ?? null),
     Snapshot: z.object({name: z.string(), description: z.unknown().optional(), difficulty: z.string().optional(),
         // How the task is answered: theory is only read, a task without an answer block is a flag.
         kind: z.string().optional(), answer: z.object({type: z.string()}).nullish(),
         placeholders: z.array(placeholderSchema).nullish().transform(value => value ?? [])}),
     Hints: z.array(challengeHintSchema).nullish().transform(value => value ?? []),
 });
-const groupSchema = z.object({ID: id, Name: z.string(), Order: z.number().int(), CreatedAt: z.string()});
 const catalogChoiceSchema = z.object({
     ID: id, Name: z.string(), Description: z.string(), PublishedVersionID: id,
     Tags: z.array(z.string()).nullish().transform(value => value ?? []),
@@ -134,7 +133,6 @@ const hintUnlockSchema = z.object({
 export type EventExerciseAttachment = z.infer<typeof attachmentSchema>;
 export type EventBoardChallenge = z.infer<typeof challengeSchema>;
 export type EventChallengeHint = z.infer<typeof challengeHintSchema>;
-export type EventChallengeGroup = z.infer<typeof groupSchema>;
 export type PublishedExerciseChoice = z.infer<typeof catalogChoiceSchema>;
 export type CatalogTag = z.infer<typeof catalogTagSchema>;
 export type PublishedExercisePreview = z.infer<typeof catalogPreviewSchema>;
@@ -184,12 +182,6 @@ const catalogQuery = ({search = "", infrastructure = "all", tags = [], difficult
 
 // Group overhead of the event plan: the VPN and the gateway pods of one team's lab group.
 export const getEventResourcePlan = (eventID: string) => request(eventID, "resource-plan", resourcePlanSchema);
-export const getEventChallengeGroups = (eventID: string) => request(eventID, "challenge-groups", list(groupSchema));
-export const createEventChallengeGroup = (eventID: string, Name: string, Order: number) => request(eventID, "challenge-groups", groupSchema, "POST", {Name, Order});
-export const updateEventChallengeGroup = (eventID: string, groupID: string, Name: string, Order: number) => request(eventID, `challenge-groups/${groupID}`, groupSchema, "PUT", {Name, Order});
-// Full ordered list of every group ID; the server reorders in one transaction.
-export const reorderEventChallengeGroups = (eventID: string, groupIDs: string[]) => request(eventID, "challenge-groups/order", z.null(), "PUT", {GroupIDs: groupIDs});
-export const deleteEventChallengeGroup = (eventID: string, groupID: string) => request(eventID, `challenge-groups/${groupID}`, z.null(), "DELETE");
 // The big tasks with the version of their order (the ETag of the list), which the order write sends back in If-Match.
 export type EventExerciseOrder = {Items: EventExerciseAttachment[]; Version: string};
 
@@ -215,10 +207,6 @@ export const getEventExerciseAttachments = (eventID: string) => request(eventID,
 // The button of a big task: opens it for its teams once; nothing takes it back. A second press returns the same moment.
 export const openEventExercise = (eventID: string, attachmentID: string) => request(eventID, `exercises/${attachmentID}/open`, z.object({OpenedAt: z.string().nullish().transform(value => value ?? null)}), "POST");
 export const getEventBoardChallenges = (eventID: string, attachmentID: string) => request(eventID, `exercises/${attachmentID}/challenges`, list(challengeSchema));
-export const setEventChallengeGroup = (eventID: string, attachmentID: string, challenge: EventBoardChallenge, groupID: string | null) => request(eventID, `exercises/${attachmentID}/challenges/${challenge.ID}/relations`, z.null(), "PUT", {GroupID: groupID, PrerequisiteIDs: challenge.PrerequisiteIDs});
-// Complete order of one group's challenges across the event's sets (null = “No group”).
-export const reorderGroupChallenges = (eventID: string, groupID: string | null, challengeIDs: string[]) => request(eventID, "challenge-order", z.null(), "PUT", {GroupID: groupID, ChallengeIDs: challengeIDs});
-export const reorderEventBoardChallenges = (eventID: string, attachmentID: string, challengeIDs: string[]) => request(eventID, `exercises/${attachmentID}/challenges/order`, z.null(), "PUT", {ChallengeIDs: challengeIDs});
 // Own event exercises first, then the catalog ones available to the event; tags match any.
 export const getPublishedExerciseChoices = (eventID: string, filter: CatalogFilter = {}) => request(eventID, `exercise-catalog?${catalogQuery(filter)}`, list(catalogChoiceSchema));
 // Tags of the exercises this event may attach, most used first; an empty prefix returns the most used.

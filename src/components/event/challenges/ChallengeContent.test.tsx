@@ -140,7 +140,6 @@ describe("rich text view css", () => {
 
 it("keeps task card sizing consistent and layers dropdown portals above sticky cards", () => {
     expect(css("challenge-tile.css")).toContain("repeat(auto-fill,208px)");
-    expect(css("event-participant.css")).toMatch(/\.event-board__groups\{z-index:80/);
     expect(css("select.css")).toMatch(/\.event-select__menu\{z-index:80/);
 });
 

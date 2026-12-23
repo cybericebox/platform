@@ -44,9 +44,8 @@ export function PreviewSettingsPage() {
     if (query.isPending) return <EventLoading event={event} />;
     if (query.isError || !query.data || !model) return <EventLoadError message={t("manage.previewSettings.loadFailed")} error={query.error} onRetry={() => void query.refetch()} />;
     const selected = model.Inherit ? query.data.DefaultSelections : model.Selections;
-    const groupName = model.GroupNameOverride ?? (query.data.DefaultGroupName || t("manage.previewSettings.defaultGroup"));
     const customDraft = (changes: Partial<PreviewSettingsDraft>): PreviewSettingsDraft => ({
-        Inherit: false, GroupNameOverride: groupName, Selections: [...selected], ...changes,
+        Inherit: false, Selections: [...selected], ...changes,
     });
     function select(item: PreviewCatalogItem, position: number) {
         const chosen = item.Variants.find(variant => variant.Position === position);
@@ -57,15 +56,14 @@ export function PreviewSettingsPage() {
             const existing = currentSelections.findIndex(x => x.ExerciseVersionID === item.ExerciseVersionID);
             const entry = {ExerciseVersionID: item.ExerciseVersionID, VariantID: chosen.ID, VariantIndex: chosen.Index, VariantPosition: position, Name: item.Name};
             const next = existing >= 0 ? currentSelections.map((x, index) => index === existing ? entry : x) : [...currentSelections, entry];
-            return {eventID, value: {...currentModel, Inherit: false, GroupNameOverride: currentModel.GroupNameOverride ?? (query.data!.DefaultGroupName || t("manage.previewSettings.defaultGroup")), Selections: next}};
+            return {eventID, value: {...currentModel, Inherit: false, Selections: next}};
         });
     }
     return <><form className="event-manage-settings" onSubmit={save}>
         <header className="event-manage-heading"><div><h1>{t("manage.nav.exercises")}</h1><p>{t("manage.previewSettings.description")}</p></div>
-            {canManage && (!model.Inherit || model.GroupNameOverride !== null) && <div className="event-manage-heading__actions"><button type="button" className="ib-btn event-preview-restore" onClick={() => update({Inherit: true, Selections: [], GroupNameOverride: null})}><RotateCcw aria-hidden="true" />{t("manage.previewSettings.restore")}</button></div>}
+            {canManage && !model.Inherit && <div className="event-manage-heading__actions"><button type="button" className="ib-btn event-preview-restore" onClick={() => update({Inherit: true, Selections: []})}><RotateCcw aria-hidden="true" />{t("manage.previewSettings.restore")}</button></div>}
         </header>
         <section className="event-manage-section">
-            <label className="event-manage-field"><span>{t("manage.previewSettings.groupName")}</span><input className="event-manage-input" value={groupName} readOnly={!canManage} required maxLength={100} onChange={change => update(customDraft({GroupNameOverride: change.target.value}))} /></label>
             {canManage && <PreviewTaskPicker eventID={eventID} selected={selected}
                 onRemove={versionID => update(customDraft({Selections: selected.filter(x => x.ExerciseVersionID !== versionID)}))}
                 onAdd={(item, position) => select(item, position)} onVariant={(item, position) => select(item, position)} />}

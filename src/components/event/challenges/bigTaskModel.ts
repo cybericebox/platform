@@ -53,17 +53,17 @@ export function buildBigTasks(challenges: OwnChallenge[], bigTasks: BigTaskInfo[
     }
     const keys = new Map<string, OwnChallenge[]>();
     for (const challenge of challenges) {
-        const key = challenge.EventExerciseID ?? challenge.GroupID ?? challenge.EventChallengeID;
+        const key = challenge.EventExerciseID ?? challenge.EventChallengeID;
         keys.set(key, [...(keys.get(key) ?? []), challenge]);
     }
     return Array.from(keys, ([key, list]): BigTask => {
         const questions = [...list].sort((a, b) => a.Order - b.Order || a.Snapshot.name.localeCompare(b.Snapshot.name, "uk"));
         const first = questions[0];
         return {
-            key, title: first.GroupName || (questions.length === 1 ? first.Snapshot.name : t("challenges.otherGroup")), story: null, coverURL: null, files: [], challenges: questions,
+            key, title: first.ModuleName || first.Snapshot.name, story: null, coverURL: null, files: [], challenges: questions,
             ...progress(questions), closesAt: null, lock: null, over: false,
         };
-    }).sort((a, b) => (a.challenges[0].GroupOrder - b.challenges[0].GroupOrder) || a.title.localeCompare(b.title, "uk"));
+    });
 }
 
 // «до 17:00» only when the task closes at another time than the event does.

@@ -19,7 +19,7 @@ vi.mock("@/api/manage", async original => ({...await original() as object,
 }));
 vi.mock("@/api/manageChallenges", async original => ({...await original() as object,
     getEventExerciseAttachments: (...args: unknown[]) => api.attachments(...args),
-    getEventChallengeGroups: async () => [], getEventBoardChallenges: async () => [],
+    getEventBoardChallenges: async () => [],
 }));
 
 const {RegistrationSettings} = await import("./RegistrationSettings");

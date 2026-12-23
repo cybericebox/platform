@@ -20,7 +20,7 @@ vi.mock("@/api/clientAuth", () => ({
 vi.mock("@/api/clientEventInfo", () => ({getClientEventInfo: async () => { server.info += 1; if (server.offline) throw new Error("down"); return eventInfo(); }}));
 vi.mock("@/api/participantEventInfo", () => ({getParticipantEventInfo: async () => ({EventID: "e", BoardView: "tiles"})}));
 vi.mock("@/api/participantChallenges", async importOriginal => ({...await importOriginal<typeof import("@/api/participantChallenges")>(), getOwnBoard: async () => ({
-    Challenges: started() ? [challengeSchema.parse({ID: "00000000-0000-4000-8000-000000000901", EventChallengeID: "00000000-0000-4000-8000-000000000001", Snapshot: {name: "Завдання 1", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: 1, GroupID: "00000000-0000-4000-8000-000000000501", GroupName: "Група", GroupOrder: 1})] : [],
+    Challenges: started() ? [challengeSchema.parse({ID: "00000000-0000-4000-8000-000000000901", EventChallengeID: "00000000-0000-4000-8000-000000000001", Snapshot: {name: "Завдання 1", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: 1, ModuleName: "Група"})] : [],
     Stages: [], ServerNow: new Date().toISOString(), CurrentStage: null, NextOpensAt: null, NextChangeAt: null,
 })}));
 vi.mock("./GuestShell", async () => {

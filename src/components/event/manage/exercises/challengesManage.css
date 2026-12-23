@@ -11,16 +11,6 @@ button.event-sortable__main{cursor:pointer}
 .event-sortable__actions{display:flex;align-items:center;flex:none;gap:2px}
 
 /* “Groups and order”: groups | tasks of the selected group. */
-.event-group-order{display:grid;grid-template-columns:minmax(340px,440px) minmax(0,1fr);gap:var(--ib-5);align-items:start}
-.event-group-order__groups,.event-group-order__tasks{display:grid;gap:var(--ib-3);min-width:0}
-.event-group-order__head{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3)}
-.event-group-order__label{display:flex;align-items:baseline;justify-content:space-between;gap:var(--ib-3);width:100%;min-width:0}
-.event-group-order__label strong,.event-group-order__task strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
-.event-group-order__label small,.event-group-order__task small{flex:none;color:var(--ib-dim);font-size:var(--ib-fs-12);white-space:nowrap}
-.event-group-order__none{display:flex;align-items:center;min-height:44px;padding:0 var(--ib-3) 0 34px;border:1px dashed var(--ib-line);border-radius:var(--ib-r);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.event-group-order__none.is-selected{border-style:solid;border-color:var(--ib-action);background:var(--ib-soft)}
-.event-group-order__task{display:flex;align-items:center;gap:var(--ib-3);min-width:0}
-.event-group-order__task small{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
 .event-group-order__position{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:var(--ib-r);background:var(--ib-soft);color:var(--ib-dim);font-size:var(--ib-fs-12)}
 
 /* “Task”: collapsible sets with thin task rows. */
@@ -89,7 +79,6 @@ button.event-sortable__main{cursor:pointer}
 .event-challenge-settings__switch{display:grid;gap:var(--ib-1)}
 .event-challenge-settings__force p,.event-challenge-settings__switch p{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-12)}
 
-@media(max-width:900px){.event-group-order{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){
   .event-task .event-task__row{flex-wrap:wrap}
   .event-task__text{flex-basis:calc(100% - 80px);flex-direction:column;align-items:stretch;gap:2px}
@@ -139,17 +128,6 @@ button.event-sortable__main{cursor:pointer}
 .event-exercise-set .event-task{display:block;min-width:0;padding-top:0}
 .event-exercise-set__stage .event-select{max-width:100%}
 .event-exercise-set .ib-switch{flex-wrap:wrap}
-/* Difficulty and points of a task: compact on the right of its row, under the name on a phone. */
-.event-group-order__meta{display:inline-flex;align-items:center;gap:var(--ib-2);flex:none;margin-left:auto;color:var(--ib-dim);font-size:var(--ib-fs-12);white-space:nowrap}
-.event-group-order__meta>span+span::before{content:"·";margin-right:var(--ib-2)}
-@media(max-width:640px){
-  .event-group-order__task{flex-wrap:wrap;row-gap:var(--ib-1)}
-  .event-group-order__meta{flex-basis:100%;margin-left:calc(24px + var(--ib-3))}
-}
-/* The task name keeps its room; the set name next to it gives way first. */
-.event-group-order__task{flex:1 1 auto;width:100%}
-.event-group-order__task strong{flex:0 1 auto;min-width:3em}
-.event-group-order__task small{flex-shrink:6;max-width:9em}
 /* Flag repeat: a warning (DS warn tone), never the error red; collapsed sets show only the mark. */
 .event-exercise-set__warning--warn{justify-content:flex-start;background:var(--ib-warn-bg);color:var(--ib-warn)}
 .event-exercise-set__warning--warn>svg{flex:none}

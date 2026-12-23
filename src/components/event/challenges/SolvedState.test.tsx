@@ -204,7 +204,7 @@ describe("solved task dialog", () => {
 
 describe("a correct answer turns the card solved at once", () => {
     function group(n: number, extra: Partial<OwnChallenge> = {}) {
-        return challengeSchema.parse({...base, ID: uuid(900 + n), EventChallengeID: uuid(n), Snapshot: {name: `Завдання ${n}`, difficulty: "easy"}, Order: n, GroupID: uuid(500), GroupName: "Група", GroupOrder: 1, Hints: [], Files: null, ...extra});
+        return challengeSchema.parse({...base, ID: uuid(900 + n), EventChallengeID: uuid(n), Snapshot: {name: `Завдання ${n}`, difficulty: "easy"}, Order: n, ModuleName: "Група", Hints: [], Files: null, ...extra});
     }
     function Harness({mode}: {mode: "participant" | "moderators"}) {
         const [items, setItems] = useState([group(1), group(2)]);

@@ -5,7 +5,7 @@ import {difficultyOrder} from "../analytics/tasks/tasksModel";
 import type {BoardSet} from "./challengeOrder";
 
 export type Difficulty = (typeof difficultyOrder)[number];
-// A bucket of a chip row: its key (null = “Not set” / “No category” / the whole event / “No group”) and how many tasks.
+// A bucket of a chip row: its key (null = “Not set” / “No category” / the whole event) and how many tasks.
 export type StatBucket<K> = {key: K; count: number};
 
 export type TaskStats = {
@@ -21,7 +21,6 @@ export type TaskStats = {
     byDifficulty: StatBucket<Difficulty | null>[];
     byCategory: StatBucket<string | null>[];
     byStage: StatBucket<string | null>[];
-    byGroup: StatBucket<string | null>[];
 };
 
 // The most a task can award: its points (dynamic scoring goes down from them); theory awards nothing.
@@ -44,31 +43,31 @@ function tally<K>(keys: (K | null)[], order?: readonly K[]): StatBucket<K | null
 /**
  * The event-wide figures of “Main challenges”, from the same board data the sets render. Tasks are the sets'
  * board challenges (subtasks). A task counts under every category of its set; categories are sorted by count, then
- * by name. Stages and groups follow the given order (unknown ids are left out), the «none» bucket last.
+ * by name. Stages follow the given order (unknown ids are left out), the «none» bucket last. Shown is what the teams see now: a task of a module
+ * that is scheduled, waits for the button or is not chosen counts as hidden.
  */
-export function taskStats(sets: BoardSet[], {stageOrder = [], groupOrder = []}: {stageOrder?: string[]; groupOrder?: string[]} = {}): TaskStats {
+export function taskStats(sets: BoardSet[], {stageOrder = [], now = Date.now()}: {stageOrder?: string[]; now?: number} = {}): TaskStats {
     const stats: TaskStats = {
         sets: sets.length, tasks: 0, published: 0, hidden: 0, maxPoints: 0, publishedMaxPoints: 0, withInfrastructure: 0, withHints: 0, hints: 0,
-        byDifficulty: [], byCategory: [], byStage: [], byGroup: [],
+        byDifficulty: [], byCategory: [], byStage: [],
     };
     const difficulties: (Difficulty | null)[] = [];
     const categories: (string | null)[] = [];
     const stages: (string | null)[] = [];
-    const groups: (string | null)[] = [];
     for (const {attachment, challenges} of sets) {
+        const shown = attachment.OpenMode !== SHOWING.notChosen && !!attachment.ShownAt && Date.parse(attachment.ShownAt) <= now;
         const tags = [...new Set((attachment.Tags ?? []).map(tag => tag.trim()).filter(Boolean))];
         for (const challenge of challenges) {
             stats.tasks += 1;
             const top = taskTopPoints(challenge);
             stats.maxPoints += top;
-            if (challenge.Published && attachment.OpenMode !== SHOWING.notChosen) {stats.published += 1; stats.publishedMaxPoints += top;} else stats.hidden += 1;
+            if (challenge.Published && shown) {stats.published += 1; stats.publishedMaxPoints += top;} else stats.hidden += 1;
             if (attachment.Infrastructure) stats.withInfrastructure += 1;
             if (challenge.Hints.length > 0) {stats.withHints += 1; stats.hints += challenge.Hints.length;}
             // Theory has no difficulty by design; "not set" is for a practice task that lacks one.
             if (taskKind(challenge) !== "theory") difficulties.push(isDifficulty(challenge.Snapshot.difficulty) ? challenge.Snapshot.difficulty : null);
             if (tags.length === 0) categories.push(null); else categories.push(...tags);
             stages.push(attachment.StageID !== null && stageOrder.includes(attachment.StageID) ? attachment.StageID : null);
-            groups.push(challenge.GroupID !== null && groupOrder.includes(challenge.GroupID) ? challenge.GroupID : null);
         }
     }
     stats.byDifficulty = tally(difficulties, difficultyOrder);
@@ -76,6 +75,5 @@ export function taskStats(sets: BoardSet[], {stageOrder = [], groupOrder = []}: 
     const named = byCategory.filter(bucket => bucket.key !== null).sort((a, b) => b.count - a.count || a.key!.localeCompare(b.key!, "uk"));
     stats.byCategory = [...named, ...byCategory.filter(bucket => bucket.key === null)];
     stats.byStage = tally(stages, stageOrder);
-    stats.byGroup = tally(groups, groupOrder);
     return stats;
 }

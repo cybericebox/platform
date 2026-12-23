@@ -46,7 +46,7 @@ it("starts explicitly and reads provisioning, ready and capacity refusal without
 
 it("separates the same catalog task in different selections and preserves its API identity", async () => {
     const api = await import("./participantPreview");
-    const common = {ID: taskID, EventChallengeID: taskID, Snapshot: {name: "Task", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: 0, GroupID: null, GroupName: "", GroupOrder: 0};
+    const common = {ID: taskID, EventChallengeID: taskID, Snapshot: {name: "Task", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: 0, ModuleName: ""};
     fetchMock.mockResolvedValueOnce(reply({ServerNow: "2026-10-16T12:00:00Z", Challenges: [{...common, PreviewSelectionID: selection}, {...common, PreviewSelectionID: taskID}]}));
     const board = await api.getPreviewBoard("event");
     expect(new Set(board.Challenges.map(task => task.EventChallengeID)).size).toBe(2);

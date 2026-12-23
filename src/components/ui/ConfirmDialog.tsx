@@ -6,6 +6,9 @@ import {t} from "@/i18n/t";
 import {EventButton} from "./EventButton";
 import "./confirmDialog.css";
 
+// What a nested layer that is open above the dialog looks like (Radix lists, menus, popovers).
+const NESTED_LAYER = "[data-radix-popper-content-wrapper],[role=listbox],[role=menu]";
+
 // ds-v2 confirm dialog (components/confirm-dialog): a question as the title,
 // one or two lines about the consequence, an optional emphasized object name,
 // “Cancel” + the action. tone="danger" makes the action the solid danger
@@ -57,11 +60,13 @@ export function ConfirmDialog({open, onCancel, title, description, subject, conf
     useNativeDialogLayer(ref, open);
 
     // Window capture runs before document listeners (Radix closes its dialog
-    // on Esc there), so only this dialog reacts.
+    // on Esc there), so only this dialog reacts. A list, menu or calendar
+    // opened from inside the dialog closes first: its Esc is left to it.
     useEffect(() => {
         if (!open) return;
         const onKey = (event: KeyboardEvent) => {
             if (event.key !== "Escape") return;
+            if (event.target instanceof Element && event.target.closest(NESTED_LAYER)) return;
             event.preventDefault();
             event.stopPropagation();
             if (!busy) onCancel();

@@ -18,7 +18,7 @@ const past = new Date(Date.now() - 3_600_000).toISOString();
 const period = {From: past, To: past};
 const blue = "0190c6a4-0000-7000-8000-000000000001", red = "0190c6a4-0000-7000-8000-000000000002";
 const matrix = {
-    Tasks: [{ChallengeID: "0190c6a4-0000-7000-8000-0000000000c1", Name: "Web 1", GroupName: ""}],
+    Tasks: [{ChallengeID: "0190c6a4-0000-7000-8000-0000000000c1", Name: "Web 1", ModuleName: ""}],
     Teams: [{TeamID: blue, Name: "Blue", Points: 100, Solved: 1}, {TeamID: red, Name: "Red", Points: 50, Solved: 0}],
     Cells: [{TeamID: blue, ChallengeID: "0190c6a4-0000-7000-8000-0000000000c1", Attempts: 1, SolvedAt: past}], Period: period,
 };
