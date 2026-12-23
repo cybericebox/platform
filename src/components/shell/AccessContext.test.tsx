@@ -5,7 +5,7 @@ import { recall, remember, cacheGeneration } from "@/lib/pageCache"
 import { RECHECK_AFTER_MS } from "@/lib/useRole"
 import { getExerciseAccess, type ExerciseAccess } from "@/api/exercises/access"
 
-vi.mock("@/api/exercises/access", () => ({ getExerciseAccess: vi.fn() }))
+vi.mock("@/api/exercises/access", async (original) => ({ ...(await original<typeof import("@/api/exercises/access")>()), getExerciseAccess: vi.fn() }))
 
 const access = (events: string[]) => ({ IsAdmin: false, Events: events.map((ID) => ({ ID })) }) as unknown as ExerciseAccess
 
@@ -43,6 +43,14 @@ describe("what was read belongs to the rights it was read with", () => {
     await comeBack()
     expect(screen.getByTestId("state")).toHaveTextContent("e1#1")
     expect(recall("catalog:rows")).toBeUndefined()
+  })
+
+  it("goes on with the page when an event is added", async () => {
+    await open()
+    vi.mocked(getExerciseAccess).mockResolvedValue(access(["e1", "e2", "e3"]))
+    await comeBack()
+    expect(screen.getByTestId("state")).toHaveTextContent("e1,e2,e3#0")
+    expect(recall("catalog:rows")).toBe("tasks of e1 and e2")
   })
 
   it("keeps the page when a re-check does not get through", async () => {

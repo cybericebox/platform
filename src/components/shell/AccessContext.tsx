@@ -1,12 +1,12 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
-import { getExerciseAccess, type ExerciseAccess } from "@/api/exercises/access"
+import { getExerciseAccess, losesAccess, type ExerciseAccess } from "@/api/exercises/access"
 import { onServiceRestored } from "@/lib/serviceStatus"
 import { ACCESS_REFUSED_EVENT, clearPageCache } from "@/lib/pageCache"
 import { RECHECK_AFTER_MS } from "@/lib/useRole"
 
-/** error: the rights could not be read (5xx, network); retry reads them again. version changes when they do. */
+/** error: the rights could not be read (5xx, network); retry reads them again. version changes when the person loses some. */
 export type AccessState = { access: ExerciseAccess | null; loading: boolean; error?: unknown; retry?: () => void; version?: number }
 
 // Default (no provider, e.g. isolated page tests): rights unknown → RBAC fallback.
@@ -21,7 +21,7 @@ const Context = createContext<AccessState>({ access: null, loading: false })
 export function AccessProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AccessState>({ access: null, loading: true, version: 0 })
   const [attempt, setAttempt] = useState(0)
-  const known = useRef<string | null>(null)
+  const known = useRef<ExerciseAccess | null>(null)
   const retry = useCallback(() => {
     setState((previous) => ({ access: null, loading: true, version: previous.version }))
     setAttempt((value) => value + 1)
@@ -35,12 +35,12 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
       getExerciseAccess()
         .then((access) => {
           if (cancelled) return
-          const next = JSON.stringify(access)
-          const changed = known.current !== null && known.current !== next
-          // Cleared before the new state renders: what was read with the old rights is not shown again.
-          if (changed) clearPageCache()
-          known.current = next
-          setState((previous) => ({ access, loading: false, version: (previous.version ?? 0) + (changed ? 1 : 0) }))
+          // Only a loss starts the page over: a new event or a new name must not cost what is typed in an open editor.
+          const lost = known.current !== null && losesAccess(known.current, access)
+          // Cleared before the new state renders: what was read with the lost rights is not shown again.
+          if (lost) clearPageCache()
+          known.current = access
+          setState((previous) => ({ access, loading: false, version: (previous.version ?? 0) + (lost ? 1 : 0) }))
         })
         .catch((error: unknown) => {
           if (cancelled || known.current !== null) return

@@ -47,7 +47,7 @@ function SkipLink() {
 function AccessGate({ children }: { children: React.ReactNode }) {
   const { access, loading, error, retry, version } = useExerciseAccess()
   const { identity } = useRole()
-  // The page starts over for another account or other rights.
+  // The page starts over for another account or when rights are lost.
   const owner = `${identity}:${version}`
   const pathname = usePathname()
   // The rights did not load (5xx, network): an error with a retry, not the no-access screen.

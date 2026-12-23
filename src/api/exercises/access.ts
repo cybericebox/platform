@@ -47,6 +47,18 @@ export function normalizeAccess(raw: RawAccess | null | undefined): ExerciseAcce
   }
 }
 
+const FLAGS = ["IsAdmin", "CanCreateCatalog", "CanPublish", "CanDelete", "CanExport", "CanImport"] as const
+
+/** Whether `next` lacks something `before` allowed. A new event, a new name or another order takes nothing away. */
+export function losesAccess(before: ExerciseAccess, next: ExerciseAccess): boolean {
+  if (FLAGS.some((flag) => before[flag] && !next[flag])) return true
+  const events = new Map(next.Events.map((event) => [event.ID, event]))
+  return before.Events.some((event) => {
+    const now = events.get(event.ID)
+    return !now || (event.CanWrite && !now.CanWrite) || (event.InfrastructureAllowed && !now.InfrastructureAllowed)
+  })
+}
+
 /** GET /api/exercises/access */
 export async function getExerciseAccess(): Promise<ExerciseAccess> {
   return normalizeAccess(await apiGet<RawAccess | null>("/api/exercises/access"))

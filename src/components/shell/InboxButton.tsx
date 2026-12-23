@@ -315,9 +315,7 @@ export function InboxButton({ defaultTab = "all", event }: InboxButtonProps = {}
   async function followLink(item: Message, href: string) {
     if (!(await markRead(item))) return
     openInbox(false)
-    // A page of this site opens in place; anything else is a normal navigation.
-    const url = new URL(href, window.location.href)
-    if (url.origin === window.location.origin && !url.username && !url.password && !url.pathname.startsWith("/api/")) router.push(`${url.pathname}${url.search}${url.hash}`)
+    if (href.startsWith("/") && !href.startsWith("//")) router.push(href)
     else window.location.assign(href)
   }
 
