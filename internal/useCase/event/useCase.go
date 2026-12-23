@@ -91,6 +91,12 @@ import (
 // types. The gomock Querier and the real Queries both satisfy it structurally.
 type IRepository interface {
 	eventCopyQueries
+	// The head of an event (head.go).
+	ListEventHeads(context.Context, []uuid.UUID) ([]postgres.ListEventHeadsRow, error)
+	ListEventHeadRows(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	SetEventHeadRow(context.Context, postgres.SetEventHeadRowParams) error
+	DeleteEventHeadRow(context.Context, postgres.DeleteEventHeadRowParams) error
+	DeleteUserEventGrants(context.Context, postgres.DeleteUserEventGrantsParams) error
 	// The recipients of a notice sent by hand are counted by the rules of its delivery.
 	ListEventManagerUserIDs(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	ListEffectiveEnabledSignalNotificationSubscriptions(context.Context, postgres.ListEffectiveEnabledSignalNotificationSubscriptionsParams) ([]postgres.ListEffectiveEnabledSignalNotificationSubscriptionsRow, error)
@@ -213,6 +219,7 @@ type EventUseCase struct {
 	previewLabs                                PreviewTestLabs
 	lifecycleControls                          bool
 	repo                                       IRepository
+	headAppointer                              HeadAppointer
 	allocationAccounting                       bool
 	labLifecycleWake                           func(context.Context) error
 	labLifecycleBatch                          int32

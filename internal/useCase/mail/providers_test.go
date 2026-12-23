@@ -309,3 +309,26 @@ func TestPlatformProvider_UnsavedConnectionDoesNotRecoverStoredProvider(t *testi
 		})
 	}
 }
+
+func TestPlatformMailConfigured(t *testing.T) {
+	off := providerRow("off", "smtp.off", 0)
+	off.Enabled = false
+	for name, tc := range map[string]struct {
+		env  config.SMTPConfig
+		rows []postgres.MailSmtpConfig
+		want bool
+	}{
+		"nothing":             {want: false},
+		"a switched-off one":  {rows: []postgres.MailSmtpConfig{off}, want: false},
+		"a saved provider":    {rows: []postgres.MailSmtpConfig{providerRow("a", "smtp.a", 0)}, want: true},
+		"the server settings": {env: config.SMTPConfig{Host: "env.smtp", SenderEmail: "n@cybericebox.com"}, want: true},
+	} {
+		uc, repo, _ := newTestUseCase(t, tc.env, nil)
+		repo.EXPECT().ListPlatformSMTPProviders(gomock.Any()).Return(tc.rows, nil).AnyTimes()
+
+		got, err := uc.PlatformMailConfigured(context.Background())
+
+		require.NoError(t, err, name)
+		require.Equal(t, tc.want, got, name)
+	}
+}

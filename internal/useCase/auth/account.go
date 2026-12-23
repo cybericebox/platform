@@ -10,6 +10,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/model"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
+	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 )
 
@@ -52,6 +53,12 @@ var errReturnedAfterWarning = errors.New("account active again after the inactiv
 // warnedAt through the same cascade as a deletion request. It reports false
 // and changes nothing when the owner has signed in since the warning.
 func (u *AuthUseCase) DeleteInactiveAccount(ctx context.Context, userID uuid.UUID, warnedAt time.Time) (bool, error) {
+	// The head of an event that is not archived is kept: the administrators see them marked in the list of events.
+	if err := u.requireNoHeadedEvents(ctx, userID, eventStaffModel.ErrHeadOfActiveEvents); errors.Is(err, eventStaffModel.ErrHeadOfActiveEvents.Err()) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
 	err := u.deleteUserCascade(ctx, userID, func(user *userModel.User) error {
 		if user.SeenAfter(warnedAt) {
 			return errReturnedAfterWarning
@@ -72,6 +79,9 @@ func (u *AuthUseCase) DeleteInactiveAccount(ctx context.Context, userID uuid.UUI
 // a sign-in from the last minutes.
 func (u *AuthUseCase) DeleteAccount(ctx context.Context, userID uuid.UUID, currentPassword string) error {
 	if err := u.reauthenticate(ctx, userID, currentPassword); err != nil {
+		return err
+	}
+	if err := u.requireNoHeadedEvents(ctx, userID, eventStaffModel.ErrHeadOfActiveEvents); err != nil {
 		return err
 	}
 	return u.deleteUserCascade(ctx, userID, nil)

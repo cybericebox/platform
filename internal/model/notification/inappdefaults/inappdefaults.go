@@ -31,6 +31,7 @@ var StartupSeeded = map[string]bool{
 	"event.modules.unscheduled":        true,
 	"event.modules.none_visible":       true,
 	"participant.requirement.reminder": true, "participant.requirement.deadline_near": true, "participant.requirement.overdue": true,
+	"event.head.assigned": true, "event.head.removed": true,
 }
 
 // All returns the copy of lang, one entry per type whose text is rewritten.
@@ -43,6 +44,8 @@ func All(lang Lang) []Template {
 
 var uk = []Template{
 	{"flag_accepted", "Прапор зараховано", "«{{.Challenge}}»: {{.Points}} балів.", ""},
+	{"event.head.assigned", "Вас призначено власником заходу", "Вас призначено власником заходу «{{.event_name}}». {{.note}}", "{{.event_url}}manage/"},
+	{"event.head.removed", "Ви більше не власник заходу", "Ви більше не власник заходу «{{.event_name}}». {{.note}}", "{{.event_url}}"},
 	{"event.manager.assigned", "Вам надано доступ до заходу", "Вас призначено {{.role_name}} заходу «{{.event_name}}».", "{{.event_url}}manage/"},
 	{"event.lab.failed", "Лабораторія не працює", "Команда «{{.team_name}}», захід «{{.event_name}}». Перевірте лабораторію на сторінці «Лабораторії».", ""},
 	{"participant.approval_registration.submitted", "Заявку подано", "Заявку на участь у заході «{{.event_name}}» отримано. Очікуйте рішення.", ""},
@@ -71,6 +74,8 @@ var uk = []Template{
 
 var en = []Template{
 	{"flag_accepted", "Flag accepted", "«{{.Challenge}}»: {{.Points}} points.", ""},
+	{"event.head.assigned", "You are the owner of an event", "You have been appointed owner of the event «{{.event_name}}». {{.note}}", "{{.event_url}}manage/"},
+	{"event.head.removed", "You are no longer the owner of an event", "You are no longer the owner of the event «{{.event_name}}». {{.note}}", "{{.event_url}}"},
 	{"event.manager.assigned", "You now have access to an event", "You have been assigned as {{.role_name}} of the event «{{.event_name}}».", "{{.event_url}}manage/"},
 	{"event.lab.failed", "A lab is down", "Team «{{.team_name}}», event «{{.event_name}}». Check the lab on the «Labs» page.", ""},
 	{"participant.approval_registration.submitted", "Application received", "Your application to «{{.event_name}}» is received. Wait for the decision.", ""},

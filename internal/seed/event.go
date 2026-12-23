@@ -55,6 +55,9 @@ func (s *Seeder) seedEvent(ctx context.Context, opts Options, report Report, org
 			return report, fmt.Errorf("create event: %w", createErr)
 		}
 		report.EventCreated = true
+		if err = s.appointHead(ctx, created.ID, owner.ID); err != nil {
+			return report, fmt.Errorf("appoint the head: %w", err)
+		}
 		if event, err = s.events.GetByID(ctx, created.ID); err != nil {
 			return report, fmt.Errorf("get event: %w", err)
 		}

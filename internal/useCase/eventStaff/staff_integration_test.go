@@ -17,6 +17,7 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/backend/internal/useCase/event"
 	"github.com/cybericebox/backend/internal/useCase/eventStaff"
 	"github.com/cybericebox/backend/pkg/email"
 )
@@ -88,6 +89,20 @@ ON CONFLICT (event_id, user_id) DO UPDATE SET role = EXCLUDED.role WHERE $4 OR e
 		err = o.failAfter
 	}
 	return nil, err
+}
+
+// SetHead is the real one of the event use case: the head of an event is not worth faking.
+func (o *fakeOld) SetHead(ctx context.Context, repo eventStaff.Repository, eventID, userID uuid.UUID) ([]uuid.UUID, func(context.Context) error, error) {
+	events := event.NewEventUseCase(event.Dependencies{
+		Repo: o.db.Queries, UoW: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(o.db.Pool)),
+		SignalPublishers: event.NewOutboxSignalPublisherFactory(time.Now),
+	})
+	previous, _, err := events.SetEventHeadIn(ctx, repo.(event.IRepository), eventID, userID)
+	if err == nil && o.failAfter != nil {
+		err = o.failAfter
+	}
+	// The follow-up reaches the laboratory, which these tests do not have.
+	return previous, nil, err
 }
 
 func (o *fakeOld) RemoveManager(ctx context.Context, _ eventStaff.Repository, eventID, userID uuid.UUID) (func(context.Context) error, error) {

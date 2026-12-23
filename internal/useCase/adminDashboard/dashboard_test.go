@@ -116,8 +116,16 @@ func as(role rbac.Role) context.Context {
 	)
 }
 
+type fakeMail struct{ configured bool }
+
+func (m fakeMail) PlatformMailConfigured(context.Context) (bool, error) { return m.configured, nil }
+
 func newDashboard(store *fakeStore) *adminDashboard.Dashboard {
-	d := adminDashboard.New(store, fakeInfra{})
+	return newDashboardWithMail(store, fakeMail{configured: true})
+}
+
+func newDashboardWithMail(store *fakeStore, mail fakeMail) *adminDashboard.Dashboard {
+	d := adminDashboard.New(store, fakeInfra{}, mail)
 	d.SetClock(func() time.Time { return time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC) })
 	return d
 }
@@ -183,4 +191,24 @@ func TestDashboardHidesWhatTheRoleMayNotSeeAndNeverQueriesIt(t *testing.T) {
 			require.Nil(t, view.Trends7d.Solves, role)
 		}
 	}
+}
+
+func TestDashboardSaysThatMailIsNotSetUp(t *testing.T) {
+	kinds := func(mail fakeMail, role rbac.Role) []string {
+		view, err := newDashboardWithMail(&fakeStore{}, mail).GetAdminDashboard(as(role))
+		require.NoError(t, err)
+		out := []string{}
+		for _, a := range view.Attention {
+			out = append(out, a.Kind)
+		}
+		return out
+	}
+
+	require.Contains(t, kinds(fakeMail{}, rbac.RoleSuperAdmin), adminDashboard.KindMailNotSetUp)
+	require.NotContains(
+		t,
+		kinds(fakeMail{configured: true}, rbac.RoleSuperAdmin),
+		adminDashboard.KindMailNotSetUp,
+	)
+	require.NotContains(t, kinds(fakeMail{}, rbac.RoleUser), adminDashboard.KindMailNotSetUp)
 }
