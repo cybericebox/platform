@@ -37,6 +37,12 @@ export function waitText(seconds: number): string {
     : t("error.wait.minutes", { n: Math.ceil(seconds / 60) })
 }
 
+// Fills the {name} places of a catalog message from the public context of the error (the events of an owner).
+function withContext(message: string, err: ApiError): string {
+  const context = (err.body as { Status?: { Context?: Record<string, unknown> } } | null | undefined)?.Status?.Context
+  return context ? message.replace(/\{([a-z_]+)\}/g, (place, name: string) => typeof context[name] === "string" ? context[name] : place) : message
+}
+
 export function localizedError(err: unknown): string {
   // The server's overload signal (a 503 with Retry-After, an overload code) without a catalog message (reads were already retried).
   // The overload codes always read as the one overloaded line (with its retry), not as their catalog texts.
@@ -53,7 +59,7 @@ export function localizedError(err: unknown): string {
   if (err instanceof ApiError && err.code != null) {
     const key = String(err.code)
     const msg = uk[key] ?? en[key]
-    if (msg) return msg
+    if (msg) return withContext(msg, err)
   }
   return t("error.generic")
 }
