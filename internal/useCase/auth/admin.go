@@ -279,18 +279,21 @@ func (u *AuthUseCase) UpdateUserRole(ctx context.Context, userID uuid.UUID, role
 			if err := u.requireManageable(ctx, caller.UserID, userID); err != nil {
 				return err
 			}
-			if err := u.requireMayGive(ctx, caller.UserID, rbac.Role(target.Role), role); err != nil {
-				return err
-			}
 			// Guard: demoting the last super_admin is forbidden.
 			if target.Role == rbac.RoleSuperAdmin && role != rbac.RoleSuperAdmin {
 				if err := u.guardLastSuperAdmin(ctx, target); err != nil {
 					return err
 				}
 			}
+			if err := u.mayGiveAccountRole(ctx, users, caller.UserID, userID, role); err != nil {
+				return err
+			}
 			return target.ChangeRole(role, time.Now())
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return setAccountRole(ctx, users, userID, role)
 	})
 }
 

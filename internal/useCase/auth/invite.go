@@ -112,16 +112,16 @@ func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rba
 				}
 				return err
 			}
-			if !keepRoles && user.Role != role {
-				return u.requireMayGive(ctx, caller.UserID, user.Role, role)
+			if keepRoles {
+				return nil
 			}
-			return nil
+			return u.mayGiveAccountRole(ctx, u.users, caller.UserID, user.ID, role)
 		}); err != nil {
 			return err
 		}
 		if !keepRoles {
-			if err := u.users.SetPlatformRole(ctx, userID, role); err != nil {
-				return model.ErrPlatform.WithError(err).WithMessage("Failed to set the role of the user").Err()
+			if err := setAccountRole(ctx, u.users, userID, role); err != nil {
+				return err
 			}
 		}
 	default:

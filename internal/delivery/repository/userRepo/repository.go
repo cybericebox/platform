@@ -58,6 +58,7 @@ type Queries interface {
 	CountUsers(ctx context.Context, arg postgres.CountUsersParams) (int64, error)
 	SetUserPlatformRole(ctx context.Context, arg postgres.SetUserPlatformRoleParams) error
 	AccountRoleExists(ctx context.Context, key string) (bool, error)
+	ListUserDirectRoles(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListUserRolesOf(ctx context.Context, ids []uuid.UUID) ([]postgres.ListUserRolesOfRow, error)
 	CountUsersByRole(ctx context.Context, role string) (int64, error)
 	CountUsersByRoleAll(ctx context.Context) ([]postgres.CountUsersByRoleAllRow, error)
@@ -160,6 +161,11 @@ func (r *Repository) CountFiltered(ctx context.Context, p PageParams) (int64, er
 		Search: p.Search, Roles: p.Roles, Status: p.Status,
 		EmailConfirmed: p.EmailConfirmed, SignIn: p.SignIn, InactiveDays: p.InactiveDays,
 	})
+}
+
+// DirectRoles are the roles given to the person themself on everything.
+func (r *Repository) DirectRoles(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	return r.q.ListUserDirectRoles(ctx, userID)
 }
 
 // SetPlatformRole gives the account one role on everything in place of the one it was given; the plain user role gives

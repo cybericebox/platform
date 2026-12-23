@@ -17,6 +17,16 @@ var testRoles sync.Map
 
 func holdsRole(userID uuid.UUID, role rbac.Role) { testRoles.Store(userID, role) }
 
+// directRoles answers the grants of a test account from what holdsRole recorded.
+func directRoles(repo *postgresMocks.MockQuerier) {
+	repo.EXPECT().ListUserDirectRoles(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, id uuid.UUID) ([]string, error) {
+		if role, ok := testRoles.Load(id); ok && role.(rbac.Role) != rbac.RoleUser {
+			return []string{string(role.(rbac.Role))}, nil
+		}
+		return nil, nil
+	}).AnyTimes()
+}
+
 type testGrants struct{}
 
 func (testGrants) Grants(_ context.Context, userID uuid.UUID) (rights.Grants, error) {

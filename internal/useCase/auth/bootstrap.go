@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"time"
 
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
@@ -42,12 +41,10 @@ func (u *AuthUseCase) PromoteSuperAdminIfDesignated(ctx context.Context) error {
 	if held, hErr := u.fullAccessHeld(ctx); hErr != nil || held {
 		return hErr
 	}
-	if user.Role == rbac.RoleSuperAdmin {
-		return nil
+	if err = u.users.SetPlatformRole(ctx, user.ID, rbac.RoleSuperAdmin); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to give full access to the designated account").Err()
 	}
-	return u.mutateUser(ctx, user.ID, func(target *userModel.User) error {
-		return target.ChangeRole(rbac.RoleSuperAdmin, time.Now())
-	})
+	return nil
 }
 
 // holderReader answers whether somebody holds full access.

@@ -159,6 +159,13 @@ SELECT id, access_user_roles(id)::text[] AS roles
 FROM users
 WHERE id = ANY (sqlc.arg(ids)::uuid[]);
 
+-- name: ListUserDirectRoles :many
+-- The roles given to the person themself on everything, expired ones too: what SetUserPlatformRole takes away.
+SELECT role_key
+FROM access_grants
+WHERE subject_type = 'user'
+  AND subject_id = sqlc.arg(user_id);
+
 -- name: SetUserPlatformRole :exec
 -- The role of an account: the one role the person is given directly on everything; 'user' leaves none. Roles through a
 -- group are changed in the group.

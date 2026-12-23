@@ -2276,6 +2276,8 @@ type Querier interface {
 	ListUnsettledAssistantSaves(ctx context.Context, arg ListUnsettledAssistantSavesParams) ([]ListUnsettledAssistantSavesRow, error)
 	// (a part holding back a shrink is sent again: the admin may force it, or the labs may be gone.)
 	ListUnsyncedClusterReservationAgents(ctx context.Context) ([]uuid.UUID, error)
+	// The roles given to the person themself on everything, expired ones too: what SetUserPlatformRole takes away.
+	ListUserDirectRoles(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// Every user, deleted ones too, after the cursor: the pass that moves legacy avatars probes avatars/<id> for each.
 	ListUserIDsAfter(ctx context.Context, arg ListUserIDsAfterParams) ([]ListUserIDsAfterRow, error)
 	// First and last name of the authors an exercise response shows (never the email).

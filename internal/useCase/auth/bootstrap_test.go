@@ -38,11 +38,6 @@ func TestPromoteSuperAdmin_PromotesExistingNonSuperAdmin(t *testing.T) {
 	uc, repo := newBootstrapUC(t, "root@b.test")
 	uid := uuid.Must(uuid.NewV7())
 	repo.EXPECT().GetUserByEmail(gomock.Any(), "root@b.test").Return(postgres.User{ID: uid, Email: "root@b.test", Role: string(rbac.RoleAdmin), Status: string(userModel.UserStatusActive), EmailConfirmed: true}, nil)
-	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Email: "root@b.test", Role: string(rbac.RoleAdmin), Status: string(userModel.UserStatusActive), EmailConfirmed: true}, nil)
-	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, arg postgres.UpdateUserParams) (int64, error) {
-			return 1, nil
-		})
 	repo.EXPECT().SetUserPlatformRole(gomock.Any(), postgres.SetUserPlatformRoleParams{UserID: uid, Role: string(rbac.RoleSuperAdmin)}).Return(nil)
 	if err := uc.PromoteSuperAdminIfDesignated(context.Background()); err != nil {
 		t.Fatalf("promote: %v", err)

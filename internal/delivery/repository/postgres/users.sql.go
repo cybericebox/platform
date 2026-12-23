@@ -418,6 +418,34 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 	return i, err
 }
 
+const listUserDirectRoles = `-- name: ListUserDirectRoles :many
+SELECT role_key
+FROM access_grants
+WHERE subject_type = 'user'
+  AND subject_id = $1
+`
+
+// The roles given to the person themself on everything, expired ones too: what SetUserPlatformRole takes away.
+func (q *Queries) ListUserDirectRoles(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listUserDirectRoles, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var role_key string
+		if err := rows.Scan(&role_key); err != nil {
+			return nil, err
+		}
+		items = append(items, role_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserParticipations = `-- name: ListUserParticipations :many
 SELECT e.id                                     AS event_id,
        e.name                                   AS event_name,

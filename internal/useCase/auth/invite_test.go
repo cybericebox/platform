@@ -27,6 +27,7 @@ func newInviteUC(t *testing.T) (*auth.AuthUseCase, *postgresMocks.MockQuerier, *
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
 	allowSetupLinkIssue(repo)
+	directRoles(repo)
 	// A key outside the roles of the account column is looked up; these tests know none.
 	repo.EXPECT().AccountRoleExists(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
 	notifier := &fakeNotifier{}

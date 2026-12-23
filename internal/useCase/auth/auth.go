@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -341,7 +342,6 @@ func mutateUserIn(
 		return userModel.User{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get user").Err()
 	}
 	expectedUpdatedAt := user.UpdatedAt // optimistic-lock snapshot, before the mutation touches it
-	roleBefore := user.Role
 	if err = mutate(&user); err != nil {
 		return userModel.User{}, err
 	}
@@ -357,12 +357,6 @@ func mutateUserIn(
 			return userModel.User{}, notFound
 		}
 		return userModel.User{}, userModel.ErrUserModified.Err()
-	}
-	// The role of an account is a grant: the whole-row update does not carry it.
-	if user.Role != roleBefore {
-		if err = users.SetPlatformRole(ctx, userID, user.Role); err != nil {
-			return userModel.User{}, model.ErrPlatform.WithError(err).WithMessage("Failed to set the role of the user").Err()
-		}
 	}
 	return user, nil
 }
@@ -383,6 +377,34 @@ func (u *AuthUseCase) keepingFullAccess(ctx context.Context, change func(ctx con
 	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to save the change of the account").Err()
+	}
+	return nil
+}
+
+// mayGiveAccountRole refuses an actor who may not make role the one role of the account: they give it and take away every
+// role this removes. The grant tables say what is removed, not the role column of the account.
+func (u *AuthUseCase) mayGiveAccountRole(ctx context.Context, users *userRepo.Repository, actorID, userID uuid.UUID, role rbac.Role) error {
+	held, err := users.DirectRoles(ctx, userID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the roles of the user").Err()
+	}
+	changed := []rbac.Role{}
+	for _, key := range held {
+		if key != string(role) {
+			changed = append(changed, rbac.Role(key))
+		}
+	}
+	if !slices.Contains(held, string(role)) {
+		changed = append(changed, role)
+	}
+	return u.requireMayGive(ctx, actorID, changed...)
+}
+
+// setAccountRole writes the role in the transaction of users. It is safe to repeat: only real changes are written and
+// journaled.
+func setAccountRole(ctx context.Context, users *userRepo.Repository, userID uuid.UUID, role rbac.Role) error {
+	if err := users.SetPlatformRole(ctx, userID, role); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to set the role of the user").Err()
 	}
 	return nil
 }

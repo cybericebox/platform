@@ -15576,6 +15576,21 @@ func (mr *MockQuerierMockRecorder) ListUnsyncedClusterReservationAgents(ctx any)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUnsyncedClusterReservationAgents", reflect.TypeOf((*MockQuerier)(nil).ListUnsyncedClusterReservationAgents), ctx)
 }
 
+// ListUserDirectRoles mocks base method.
+func (m *MockQuerier) ListUserDirectRoles(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUserDirectRoles", ctx, userID)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUserDirectRoles indicates an expected call of ListUserDirectRoles.
+func (mr *MockQuerierMockRecorder) ListUserDirectRoles(ctx, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserDirectRoles", reflect.TypeOf((*MockQuerier)(nil).ListUserDirectRoles), ctx, userID)
+}
+
 // ListUserIDsAfter mocks base method.
 func (m *MockQuerier) ListUserIDsAfter(ctx context.Context, arg postgres.ListUserIDsAfterParams) ([]postgres.ListUserIDsAfterRow, error) {
 	m.ctrl.T.Helper()
