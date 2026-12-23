@@ -26,10 +26,9 @@ import { SecurityPage, useRowInfo } from "./SecurityPage"
 import { useT, useTextState } from "@/i18n/useT"
 
 // NewPassword is checked against the live backend policy (read from the ref).
-function buildSchema(hasPassword: boolean, policyRef: React.RefObject<PasswordPolicy>) {
+function buildSchema(policyRef: React.RefObject<PasswordPolicy>) {
   return z
     .object({
-      OldPassword: z.string().optional(),
       NewPassword: z.string().superRefine((value, ctx) => {
         const policy = policyRef.current
         if (passwordError(value, policy)) ctx.addIssue({ code: "custom", message: deferText(() => passwordError(value, policy) ?? "") })
@@ -37,13 +36,6 @@ function buildSchema(hasPassword: boolean, policyRef: React.RefObject<PasswordPo
       ConfirmPassword: z.string(),
     })
     .superRefine((val, ctx) => {
-      if (hasPassword && !val.OldPassword) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["OldPassword"],
-          message: "validation.required",
-        })
-      }
       if (val.NewPassword !== val.ConfirmPassword) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -55,7 +47,6 @@ function buildSchema(hasPassword: boolean, policyRef: React.RefObject<PasswordPo
 }
 
 type SecurityValues = {
-  OldPassword?: string
   NewPassword: string
   ConfirmPassword: string
 }
@@ -72,17 +63,17 @@ export function PasswordCard({ account }: { account: Account }) {
     policyRef.current = policy
   }, [policy])
 
-  const schema = useMemo(() => buildSchema(account.HasPassword, policyRef), [account.HasPassword])
+  const schema = useMemo(() => buildSchema(policyRef), [])
 
   const form = useForm<SecurityValues>({
     resolver: zodResolver(schema),
     mode: "onTouched",
-    defaultValues: { OldPassword: "", NewPassword: "", ConfirmPassword: "" },
+    defaultValues: { NewPassword: "", ConfirmPassword: "" },
   })
   const values = useWatch({ control: form.control })
   const hasNewPassword = Boolean(values.NewPassword)
   const ready = hasNewPassword && !passwordError(values.NewPassword ?? "", policy) &&
-    values.NewPassword === values.ConfirmPassword && (!account.HasPassword || Boolean(values.OldPassword))
+    values.NewPassword === values.ConfirmPassword
 
   const onSubmit: SubmitHandler<SecurityValues> = async (data) => {
     if (submittingRef.current || !data.NewPassword) return
@@ -90,19 +81,15 @@ export function PasswordCard({ account }: { account: Account }) {
     setFormError(null)
     setIsSubmitting(true)
     try {
-      const body: Record<string, string> = { NewPassword: data.NewPassword }
-      if (account.HasPassword && data.OldPassword) {
-        body.OldPassword = data.OldPassword
-      }
-      await apiPost("/api/auth/password/change", body)
+      await apiPost("/api/auth/password/change", { NewPassword: data.NewPassword })
       toast.success(() => t("profile.security.saved"))
       const current = form.getValues()
-      if (current.OldPassword === data.OldPassword && current.NewPassword === data.NewPassword && current.ConfirmPassword === data.ConfirmPassword) {
-        form.reset({ OldPassword: "", NewPassword: "", ConfirmPassword: "" })
+      if (current.NewPassword === data.NewPassword && current.ConfirmPassword === data.ConfirmPassword) {
+        form.reset({ NewPassword: "", ConfirmPassword: "" })
       }
     } catch (err) {
       // A 401 is auto-redirected by the api client (passwords are never persisted).
-      reportFieldOrFormError(err, setFormError, form.setError, { 20410: "OldPassword", 20409: "NewPassword" })
+      reportFieldOrFormError(err, setFormError, form.setError, { 20409: "NewPassword" })
     } finally {
       submittingRef.current = false
       setIsSubmitting(false)
@@ -119,24 +106,6 @@ export function PasswordCard({ account }: { account: Account }) {
             className="space-y-4"
             noValidate
           >
-            {account.HasPassword && (
-              <FormField
-                control={form.control}
-                name="OldPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("profile.security.currentPassword")}</FormLabel>
-                    <FormControl>
-                      <PasswordInput
-                        autoComplete="current-password"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
             <FormField
               control={form.control}
               name="NewPassword"

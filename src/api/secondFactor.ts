@@ -101,16 +101,16 @@ export async function afterSignInUrl(url: string): Promise<string> {
 }
 
 /**
- * Registers a passkey (begin, the browser ceremony, finish). The current password confirms it when the account has one.
+ * Registers a passkey (begin, the browser ceremony, finish).
  * Returns the recovery codes: 10 when this is the first second factor of the account, [] otherwise.
  */
-export async function registerPasskey(name: string, currentPassword?: string): Promise<string[]> {
-  return (await registerPasskeyFactor(name, currentPassword)).RecoveryCodes
+export async function registerPasskey(name: string): Promise<string[]> {
+  return (await registerPasskeyFactor(name)).RecoveryCodes
 }
 
 /** Like registerPasskey, but also tells when the factor is held for the mail link (Pending) instead of activated. */
-export async function registerPasskeyFactor(name: string, currentPassword?: string): Promise<FactorResult> {
-  const ceremony = await apiPost<PasskeyCeremony>("/api/auth/passkeys/registration/begin", currentPassword ? { CurrentPassword: currentPassword } : {})
+export async function registerPasskeyFactor(name: string): Promise<FactorResult> {
+  const ceremony = await apiPost<PasskeyCeremony>("/api/auth/passkeys/registration/begin", {})
   const credential = await createPasskey(ceremony.Options)
   const data = await apiPost<{ RecoveryCodes?: string[] | null; Pending?: PendingFactor | null } | undefined>("/api/auth/passkeys/registration/finish", {
     CeremonyID: ceremony.CeremonyID,
@@ -120,9 +120,9 @@ export async function registerPasskeyFactor(name: string, currentPassword?: stri
   return { RecoveryCodes: data?.RecoveryCodes ?? [], Pending: data?.Pending ?? null }
 }
 
-/** N25: a new secret. The first factor confirms with the current password (or a fresh step-up). */
-export function beginTotp(currentPassword?: string): Promise<TotpEnrolment> {
-  return apiPost<TotpEnrolment>("/api/auth/totp/begin", currentPassword ? { CurrentPassword: currentPassword } : {})
+/** N25: a new secret. */
+export function beginTotp(): Promise<TotpEnrolment> {
+  return apiPost<TotpEnrolment>("/api/auth/totp/begin", {})
 }
 
 /** N26: the first code. Returns the 10 recovery codes for the first factor, [] for a further one. */

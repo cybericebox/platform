@@ -1,6 +1,6 @@
 // GET answers with the file itself (application/json, Content-Disposition: attachment), not the usual envelope.
-// A session that was neither opened nor confirmed lately is refused (403, code 60429).
-import { ApiError, apiUrl } from "@/api/client"
+// A session without a fresh confirmation is refused (401, STEP_UP_REQUIRED): the caller asks for it.
+import { ApiError, apiUrl, STEP_UP_REQUIRED } from "@/api/client"
 import { redirectToSignIn } from "@/lib/auth"
 
 const EXPORT_PATH = "/api/auth/account/export"
@@ -26,7 +26,7 @@ export async function downloadMyData(): Promise<ExportFile> {
     try { body = await res.json() } catch { body = undefined }
     const status = (body as { Status?: { Code?: number; Message?: string } } | undefined)?.Status
     const err = new ApiError(res.status, body, status?.Message, res.headers.get("X-Sign-In-URL") ?? undefined, status?.Code, parseRetryAfter(res.headers.get("Retry-After")))
-    if (res.status === 401) {
+    if (res.status === 401 && err.code !== STEP_UP_REQUIRED) {
       redirectToSignIn(err.signInUrl, window.location.href)
       return new Promise<never>(() => {})
     }

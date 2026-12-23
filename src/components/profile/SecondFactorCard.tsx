@@ -3,10 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import { Copy, Trash2 } from "lucide-react"
 
-import { ApiError } from "@/api/client"
 import {
-  REAUTH_REQUIRED,
-  STEP_UP_REQUIRED,
   TOTP_CODE_USED,
   TOTP_INVALID_CODE,
   beginTotp,
@@ -15,7 +12,6 @@ import {
   getSecondFactorStatus,
   regenerateRecoveryCodes,
   removeTotp,
-  type ConfirmMethod,
   type SecondFactorStatus,
   type TotpEnrolment,
 } from "@/api/secondFactor"
@@ -25,7 +21,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { fieldErrorMessage } from "@/components/ui/form-error"
+import { FormError, fieldErrorMessage } from "@/components/ui/form-error"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadError } from "@/components/ui/load-error"
@@ -33,17 +29,13 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
 
-import { redirectToSignInAgain } from "@/lib/auth"
 import { inlineLinkClass } from "@/components/auth/parts"
-import { passkeysSupported } from "@/lib/passkey"
-import { cleanTotpCode, confirmMethods, factorStepUpFresh, TOTP_DIGITS } from "@/lib/stepUp"
+import { cleanTotpCode, factorStepUpFresh, TOTP_DIGITS } from "@/lib/stepUp"
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog"
-import { ConfirmFields, confirmErrorPlace, useConfirmForm, type ConfirmForm } from "./StepUpFields"
 import type { Account } from "./types"
 import { SecurityPage, useRowInfo, useSecurity } from "./SecurityPage"
 import { useT, useTextState } from "@/i18n/useT"
 
-const STEP_UP_WINDOW_MS = 5 * 60_000
 const RECOVERY_CODE_COUNT = 10
 
 /**
@@ -86,65 +78,24 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   }, [recovering, recover])
 
   const fresh = factorStepUpFresh(status)
-  const methods = status ? confirmMethods(status, passkeysSupported()) : []
-  const markStepUp = (method: ConfirmMethod) => change((s) => ({ ...s, StepUpMethod: method, StepUpExpiresAt: new Date(Date.now() + STEP_UP_WINDOW_MS).toISOString() }))
-  const clearStepUp = () => change((s) => ({ ...s, StepUpMethod: null, StepUpExpiresAt: null }))
 
-  // A failed confirmation or action: a stale sign-in goes to sign-in and back, a missing step-up brings the fields
-  // back, an error of the code or password stays beside its field, the rest on the dialog.
-  const fail = (err: unknown, confirmed: ConfirmMethod | null, form: ConfirmForm, setFormError: (make: () => string) => void) => {
-    if (err instanceof ApiError && err.code === REAUTH_REQUIRED) {
-      redirectToSignInAgain(err.signInUrl, window.location.href)
-      return
-    }
-    if (err instanceof ApiError && err.code === STEP_UP_REQUIRED) {
-      clearStepUp()
-      setFormError(() => localizedError(err))
-      return
-    }
-    const place = confirmed ? confirmErrorPlace(err, confirmed) : { form: () => localizedError(err) }
-    if (place.field) form.setFieldError(place.field)
-    else setFormError(place.form ?? (() => localizedError(err)))
-  }
+  // Every change below is a plain request: when the server wants a confirmation, the common dialog asks for it
+  // (api/client) and the request goes on; only a cancelled one comes back here as an error.
 
-  // -- set up: confirm, then the QR code and the first code ---------------------------------------------------------
-  const [startOpen, setStartOpen] = useState(false)
+  // -- set up: the QR code and the first code ----------------------------------------------------------------------
   const [startBusy, setStartBusy] = useState(false)
   const [startError, setStartError] = useTextState()
-  const startMethods: ConfirmMethod[] = status?.HasSecondFactor ? (fresh ? [] : methods) : ["password"]
-  const startForm = useConfirmForm(startMethods, account.HasPassword)
-  const startReady = status?.HasSecondFactor ? fresh || (startMethods.length > 0 && startForm.ready) : startForm.ready
-
-  const openStart = () => { startForm.reset(); setStartError(null); setStartOpen(true) }
-  // Closing or finishing a dialog forgets what was typed (the password, a code).
-  const closeStart = () => { setStartOpen(false); startForm.reset(); setStartError(null) }
   const start = async () => {
     setStartBusy(true)
     setStartError(null)
-    startForm.setFieldError(null)
-    let confirmed: ConfirmMethod | null = null
     try {
-      let enrolment: TotpEnrolment
-      if (!status?.HasSecondFactor) {
-        // the first factor: the current password confirms it (an account without one, a recent sign-in)
-        confirmed = "password"
-        enrolment = await beginTotp(account.HasPassword ? startForm.password : undefined)
-      } else {
-        if (!fresh && startForm.method) {
-          confirmed = startForm.method
-          await startForm.confirm()
-          markStepUp(startForm.method)
-        }
-        confirmed = null
-        enrolment = await beginTotp()
-      }
-      closeStart()
+      const enrolment = await beginTotp()
       setScanCode("")
       setScanCodeError(null)
       setScanError(null)
       setEnrolment(enrolment)
     } catch (err) {
-      fail(err, confirmed, startForm, setStartError)
+      setStartError(() => localizedError(err))
     } finally {
       setStartBusy(false)
     }
@@ -166,8 +117,6 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
     setScanError(null)
     setScanCodeError(null)
     try {
-      // The confirmation made at the start holds five minutes and an app takes longer to install: past that the common
-      // dialog asks again (api/client) and the request goes on; only a cancelled confirmation comes back here.
       const { RecoveryCodes: codes, Pending } = await finishTotpFactor(scanCode)
       // A super administrator's first factor is held until the mailed link is opened: that step has its own screen.
       if (Pending) {
@@ -191,7 +140,6 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
     } catch (err) {
       const fieldError = fieldErrorMessage(err, [TOTP_INVALID_CODE, TOTP_CODE_USED])
       if (fieldError) setScanCodeError(fieldError)
-      else if (err instanceof ApiError && err.code === STEP_UP_REQUIRED) { clearStepUp(); setScanError(() => localizedError(err)) }
       else setScanError(() => localizedError(err))
     } finally {
       setScanBusy(false)
@@ -212,21 +160,12 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   const [removeOpen, setRemoveOpen] = useState(false)
   const [removeBusy, setRemoveBusy] = useState(false)
   const [removeError, setRemoveError] = useTextState()
-  const removeForm = useConfirmForm(methods, account.HasPassword)
-  const openRemove = () => { removeForm.reset(); setRemoveError(null); setRemoveOpen(true) }
-  const closeRemove = () => { setRemoveOpen(false); removeForm.reset(); setRemoveError(null) }
+  const openRemove = () => { setRemoveError(null); setRemoveOpen(true) }
+  const closeRemove = () => { setRemoveOpen(false); setRemoveError(null) }
   const remove = async () => {
     setRemoveBusy(true)
     setRemoveError(null)
-    removeForm.setFieldError(null)
-    let confirmed: ConfirmMethod | null = null
     try {
-      if (!fresh && removeForm.method) {
-        confirmed = removeForm.method
-        await removeForm.confirm()
-        markStepUp(removeForm.method)
-      }
-      confirmed = null
       await removeTotp()
       change((s) => ({
         ...s,
@@ -241,7 +180,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
       closeRemove()
       toast.success(() => t("totp.removed"))
     } catch (err) {
-      fail(err, confirmed, removeForm, setRemoveError)
+      setRemoveError(() => localizedError(err))
     } finally {
       setRemoveBusy(false)
     }
@@ -251,33 +190,23 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
   const [regenOpen, setRegenOpen] = useState(false)
   const [regenBusy, setRegenBusy] = useState(false)
   const [regenError, setRegenError] = useTextState()
-  const regenForm = useConfirmForm(methods, account.HasPassword)
-  const openRegen = () => { regenForm.reset(); setRegenError(null); setRegenOpen(true) }
-  const closeRegen = () => { setRegenOpen(false); regenForm.reset(); setRegenError(null) }
+  const openRegen = () => { setRegenError(null); setRegenOpen(true) }
+  const closeRegen = () => { setRegenOpen(false); setRegenError(null) }
   const regenerate = async () => {
     setRegenBusy(true)
     setRegenError(null)
-    regenForm.setFieldError(null)
-    let confirmed: ConfirmMethod | null = null
     try {
-      if (!fresh && regenForm.method) {
-        confirmed = regenForm.method
-        await regenForm.confirm()
-        markStepUp(regenForm.method)
-      }
-      confirmed = null
       const codes = await regenerateRecoveryCodes()
       change((s) => ({ ...s, RecoveryCodesLeft: codes.length }))
       closeRegen()
       setShownCodes(codes)
     } catch (err) {
-      fail(err, confirmed, regenForm, setRegenError)
+      setRegenError(() => localizedError(err))
     } finally {
       setRegenBusy(false)
     }
   }
 
-  const needsFields = !fresh
   const lastFactor = status ? status.Passkeys === 0 : false
 
   const unknown = status ? undefined : loadError ? t("profile.rows.loadError") : undefined
@@ -317,9 +246,10 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
                   <Trash2 aria-hidden="true" />
                 </Button>
               ) : (
-                <Button variant="outline" onClick={openStart}>{t("totp.setUp")}</Button>
+                <Button variant="outline" busy={startBusy} busyLabel={t("common.busy.preparingSetup")} onClick={() => void start()}>{t("totp.setUp")}</Button>
               )}
             </div>
+            <FormError message={startError} />
             <p className="text-sm text-dim">
               {status.Passkeys > 0 && !status.TOTPEnabled ? t("secondFactor.byPasskey") : t("secondFactor.passkeyCounts")}{" "}
               <a
@@ -343,23 +273,6 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
           </div>
         )}
     </SecurityPage>
-
-        <ConfirmDialog
-          open={startOpen}
-          onCancel={closeStart}
-          busy={startBusy}
-          busyLabel={t("common.busy.preparingSetup")}
-          error={startError}
-          title={t("totp.startTitle")}
-          description={t("totp.startBody")}
-          confirmLabel={t("totp.startConfirm")}
-          disabled={!startReady}
-          onConfirm={() => void start()}
-        >
-          {(!status?.HasSecondFactor || needsFields) && (
-            <ConfirmFields idPrefix="totp-start" methods={startMethods} form={startForm} hasPassword={account.HasPassword} disabled={startBusy} />
-          )}
-        </ConfirmDialog>
 
         <Dialog open={enrolment !== null} onOpenChange={(next) => { if (!next && !scanBusy) closeScan() }}>
           <DialogContent
@@ -436,11 +349,8 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
           title={t("totp.removeTitle")}
           description={lastFactor ? `${t("totp.removeBody")} ${t("totp.removeBodyLast")}` : t("totp.removeBody")}
           confirmLabel={t("totp.removeConfirm")}
-          disabled={needsFields && !removeForm.ready}
           onConfirm={() => void remove()}
-        >
-          {needsFields && <ConfirmFields idPrefix="totp-remove" methods={methods} form={removeForm} hasPassword={account.HasPassword} disabled={removeBusy} />}
-        </ConfirmDialog>
+        />
 
         <ConfirmDialog
           open={regenOpen}
@@ -452,11 +362,8 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
           title={t("recoveryCodes.regenerateTitle")}
           description={t("recoveryCodes.regenerateBody")}
           confirmLabel={t("recoveryCodes.regenerateConfirm")}
-          disabled={needsFields && !regenForm.ready}
           onConfirm={() => void regenerate()}
-        >
-          {needsFields && <ConfirmFields idPrefix="codes-regenerate" methods={methods} form={regenForm} hasPassword={account.HasPassword} disabled={regenBusy} />}
-        </ConfirmDialog>
+        />
 
         <RecoveryCodesDialog codes={shownCodes} email={account.Email} onDone={() => setShownCodes(null)} />
     </>

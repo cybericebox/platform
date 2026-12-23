@@ -86,13 +86,11 @@ describe("SecondFactorCard", () => {
     expect(host.textContent).toContain("Залишилось 10 з 10")
   })
 
-  it("enrols: password, QR and the key, the first code, then the 10 codes once; the status turns on without a loader", async () => {
+  it("enrols: QR and the key, the first code, then the 10 codes once; the status turns on without a loader", async () => {
     await render(off)
-    await click(button("Налаштувати"))
-    await type(input("totp-start-password"), "secret-pass")
     post.mockResolvedValueOnce({ Secret: "JBSWY3DPEHPK3PXP", URI })
-    await submit(button("Продовжити"))
-    expect(post).toHaveBeenCalledWith("/api/auth/totp/begin", { CurrentPassword: "secret-pass" })
+    await click(button("Налаштувати"))
+    expect(post).toHaveBeenCalledWith("/api/auth/totp/begin", {})
     expect(body().querySelector('svg[role="img"]')).not.toBeNull()
     expect(Array.from(body().querySelectorAll("#totp-key code span"), (g) => g.textContent)).toEqual(["JBSW", "Y3DP", "EHPK", "3PXP"])
 
@@ -120,10 +118,8 @@ describe("SecondFactorCard", () => {
   it("goes to the mailbox step when the first factor is held for the mail link", async () => {
     const assign = vi.fn()
     await render(off)
-    await click(button("Налаштувати"))
-    await type(input("totp-start-password"), "secret-pass")
     post.mockResolvedValueOnce({ Secret: "JBSWY3DPEHPK3PXP", URI })
-    await submit(button("Продовжити"))
+    await click(button("Налаштувати"))
     vi.stubGlobal("location", { ...window.location, assign, href: "https://id.cybericebox.local/profile/?tab=security", origin: "https://id.cybericebox.local" })
     post.mockResolvedValueOnce({ Pending: { Kind: "totp", Email: "o***@example.com", ExpiresAt: "2026-12-24T00:00:00Z", ResendAvailableAt: null } })
     await type(input("totp-code"), "123456")
@@ -146,10 +142,8 @@ describe("SecondFactorCard", () => {
 
   it("shows the key at once and cleans a pasted code", async () => {
     await render(off)
-    await click(button("Налаштувати"))
-    await type(input("totp-start-password"), "secret-pass")
     post.mockResolvedValueOnce({ Secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", URI })
-    await submit(button("Продовжити"))
+    await click(button("Налаштувати"))
     const key = body().querySelector<HTMLElement>("#totp-key")!
     expect(key.querySelector("code")!.className).toContain("grid-cols-4")
     expect(key.querySelectorAll("code span")).toHaveLength(8)
@@ -168,10 +162,8 @@ describe("SecondFactorCard", () => {
 
   it("a wrong first code stays beside the code field", async () => {
     await render(off)
-    await click(button("Налаштувати"))
-    await type(input("totp-start-password"), "secret-pass")
     post.mockResolvedValueOnce({ Secret: "JBSWY3DPEHPK3PXP", URI })
-    await submit(button("Продовжити"))
+    await click(button("Налаштувати"))
     post.mockRejectedValueOnce(new ApiError(400, null, undefined, undefined, 23802))
     await type(input("totp-code"), "000000")
     await submit(button("Підтвердити"))
@@ -181,27 +173,17 @@ describe("SecondFactorCard", () => {
     expect(body().querySelector(`#${describedBy}`)!.textContent).toBe("Неправильний код застосунку-автентифікатора")
   })
 
-  it("closing a dialog forgets the typed password", async () => {
-    await render(off)
-    await click(button("Налаштувати"))
-    await type(input("totp-start-password"), "secret-pass")
-    await click(button("Скасувати"))
-    await click(button("Налаштувати"))
-    expect(input("totp-start-password").value).toBe("")
-  })
-
   it("a code dialog closed and opened again starts empty", async () => {
     await render(off)
-    await click(button("Налаштувати"))
-    await type(input("totp-start-password"), "secret-pass")
     post.mockResolvedValueOnce({ Secret: "JBSWY3DPEHPK3PXP", URI })
-    await submit(button("Продовжити"))
+    await click(button("Налаштувати"))
     await type(input("totp-code"), "123456")
     await click(button("Скасувати"))
     expect(body().querySelector("#totp-code")).toBeNull()
     expect(body().textContent).not.toContain("JBSW")
+    post.mockResolvedValueOnce({ Secret: "JBSWY3DPEHPK3PXP", URI })
     await click(button("Налаштувати"))
-    expect(input("totp-start-password").value).toBe("")
+    expect(input("totp-code").value).toBe("")
   })
 
   it("a dead session in a dialog goes to sign-in, not an error in the dialog", async () => {
@@ -210,7 +192,7 @@ describe("SecondFactorCard", () => {
     vi.stubGlobal("location", { ...window.location, replace, href: "https://id.cybericebox.local/profile/?tab=security", origin: "https://id.cybericebox.local" })
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 401, headers: { "X-Sign-In-URL": "https://id.cybericebox.local/sign-in/" } })))
     try {
-      await render({ ...on, StepUpMethod: "totp", StepUpExpiresAt: new Date(Date.now() + 120_000).toISOString() })
+      await render(on)
       await click(body().querySelector('button[aria-label="Видалити застосунок-автентифікатор"]')!)
       del.mockImplementationOnce((path: string) => actual.apiDelete(path))
       await submit(button("Видалити"))
@@ -222,43 +204,23 @@ describe("SecondFactorCard", () => {
     }
   })
 
-  it("a wrong password stays beside the password field", async () => {
-    await render(off)
-    await click(button("Налаштувати"))
-    await type(input("totp-start-password"), "nope")
-    post.mockRejectedValueOnce(new ApiError(400, null, undefined, undefined, 20410))
-    await submit(button("Продовжити"))
-    expect(input("totp-start-password").getAttribute("aria-invalid")).toBe("true")
-    expect(body().querySelector("#totp-start-password-error")).not.toBeNull()
-  })
-
-  it("removal is a danger confirmation that steps up with a code first, then deletes", async () => {
-    await render(on)
+  const remove = async () => {
     await click(body().querySelector('button[aria-label="Видалити застосунок-автентифікатор"]')!)
-    const confirm = button("Видалити")!
+    return button("Видалити")!
+  }
+
+  it("removal is a danger confirmation with no fields of its own", async () => {
+    await render(on)
+    const confirm = await remove()
     expect(confirm.className).toContain("bg-danger")
     expect(document.activeElement && label(document.activeElement)).toBe("Скасувати")
-    await type(input("totp-remove-code"), "654321")
-    post.mockResolvedValueOnce({ Method: "totp", At: "", ExpiresAt: "" })
+    expect(body().querySelector('[role="dialog"] input')).toBeNull()
     del.mockResolvedValueOnce(undefined)
     get.mockReturnValue(new Promise(() => {}))
     await submit(confirm)
-    expect(post).toHaveBeenCalledWith("/api/auth/step-up", { Method: "totp", Code: "654321" })
-    expect(del).toHaveBeenCalledWith("/api/auth/totp")
-    expect(post.mock.invocationCallOrder[0]).toBeLessThan(del.mock.invocationCallOrder[0])
-    expect(host.textContent).toContain("· не налаштовано")
-  })
-
-  it("a fresh factor step-up removes without asking for a code", async () => {
-    await render({ ...on, StepUpMethod: "recovery-code", StepUpExpiresAt: new Date(Date.now() + 120_000).toISOString() })
-    expect(host.textContent).toContain("Ви увійшли за кодом відновлення")
-    await click(body().querySelector('button[aria-label="Видалити застосунок-автентифікатор"]')!)
-    expect(body().querySelector("#totp-remove-code")).toBeNull()
-    del.mockResolvedValueOnce(undefined)
-    get.mockReturnValue(new Promise(() => {}))
-    await submit(button("Видалити"))
     expect(post).not.toHaveBeenCalled()
-    expect(del).toHaveBeenCalledTimes(1)
+    expect(del).toHaveBeenCalledWith("/api/auth/totp")
+    expect(host.textContent).toContain("· не налаштовано")
   })
 
   it("the last factor of a key holder: the refusal stays in the dialog", async () => {
@@ -281,54 +243,28 @@ describe("SecondFactorCard", () => {
     expect(Array.from(body().querySelectorAll("ol li"))).toHaveLength(10)
   })
 
-  it("regenerating answers step-up required: the code field appears with the message", async () => {
+  it("a cancelled confirmation of new codes stays in the dialog", async () => {
     await render(on)
     await click(button("Створити нові"))
-    await type(input("codes-regenerate-code"), "111111")
-    post.mockResolvedValueOnce({ Method: "totp", At: "", ExpiresAt: "" })
     post.mockRejectedValueOnce(new ApiError(401, null, undefined, undefined, 53801))
     await submit(button("Замінити"))
     expect(body().querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain("Підтвердьте, що це ви")
   })
 
-  it("an old sign-in goes to a new one with reauth=1", async () => {
-    const here = "https://id.cybericebox.local/profile/?tab=security"
-    vi.stubGlobal("location", { ...window.location, href: here, origin: "https://id.cybericebox.local" })
-    await render(off, { ...account, HasPassword: false })
-    await click(button("Налаштувати"))
-    post.mockRejectedValueOnce(new ApiError(403, null, undefined, undefined, 60429))
-    await submit(button("Продовжити"))
-    const url = new URL(window.location.href)
-    expect(url.pathname).toBe("/sign-in/")
-    expect(url.searchParams.get("reauth")).toBe("1")
-    expect(url.searchParams.get("return_to")).toBe(here)
-    vi.unstubAllGlobals()
-  })
-
-  // The common dialog (api/client) asks again; the card only sees the refusal when the person cancelled it, and it must
-  // not ask on its own a second time.
+  // The common dialog (api/client) asks; the card sees the refusal only when the person cancelled it, and it must not
+  // ask on its own.
   it("a cancelled confirmation of the first code leaves the setup open and asks nothing else", async () => {
     passkey.supported = true
-    await render({ ...off, Passkeys: 1, HasSecondFactor: true, RecoveryCodesLeft: 10, StepUpMethod: "passkey", StepUpExpiresAt: new Date(Date.now() - 1000).toISOString() })
-    post.mockResolvedValue({ Secret: "JBSWY3DPEHPK3PXP", URI })
-    passkey.get.mockResolvedValue({ id: "key" })
-    post.mockImplementation(async (path: string) => {
-      if (path === "/api/auth/totp/begin") return { Secret: "JBSWY3DPEHPK3PXP", URI }
-      if (path === "/api/auth/step-up/passkey/begin") return { CeremonyID: "c1", Options: {} }
-      if (path === "/api/auth/totp/finish") throw new ApiError(401, null, undefined, undefined, 53801)
-      return undefined
-    })
+    await render({ ...off, Passkeys: 1, HasSecondFactor: true, RecoveryCodesLeft: 10 })
+    post.mockResolvedValueOnce({ Secret: "JBSWY3DPEHPK3PXP", URI })
     await click(button("Налаштувати"))
-    await submit(button("Продовжити"))
-    passkey.get.mockClear()
     post.mockClear()
+    post.mockRejectedValueOnce(new ApiError(401, null, undefined, undefined, 53801))
     await type(input("totp-code"), "123456")
     await submit(button("Підтвердити"))
     expect(passkey.get).not.toHaveBeenCalled()
     expect(post.mock.calls.map(([path]) => path)).toEqual(["/api/auth/totp/finish"])
     expect(input("totp-code").value).toBe("123456")
     expect(body().querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain("Підтвердьте, що це ви")
-    post.mockReset()
-    passkey.get.mockReset()
   })
 })

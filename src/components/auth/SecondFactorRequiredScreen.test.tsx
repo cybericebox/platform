@@ -69,10 +69,11 @@ describe("SecondFactorRequiredScreen", () => {
 
   it("sets up the authenticator app, shows the recovery codes once and continues only after they are saved", async () => {
     await render(pending)
-    await type(host.querySelector<HTMLInputElement>("#second-factor-password")!, "secret-pass")
+    // no password here: the server asks the common dialog to confirm (api/client)
+    expect(host.querySelector('input[type="password"]')).toBeNull()
     post.mockResolvedValueOnce({ Secret: "ABCDEFGH", URI: "otpauth://totp/x" })
     await click(button(t("secondFactorRequired.totpStart")))
-    expect(post).toHaveBeenCalledWith("/api/auth/totp/begin", { CurrentPassword: "secret-pass" })
+    expect(post).toHaveBeenCalledWith("/api/auth/totp/begin", {})
     expect(host.querySelector('[data-testid="qr"]')?.textContent).toBe("otpauth://totp/x")
 
     await type(host.querySelector<HTMLInputElement>("#second-factor-code")!, "123456")
@@ -87,24 +88,11 @@ describe("SecondFactorRequiredScreen", () => {
     expect(assign).toHaveBeenCalledWith(RETURN)
   })
 
-  it("an old sign-in goes to a new one with reauth=1", async () => {
-    await render({ ...pending, HasPassword: false })
-    post.mockRejectedValueOnce(new ApiError(403, {}, "sign in again", undefined, 60429))
-    await click(button(t("secondFactorRequired.totpStart")))
-    const url = new URL(window.location.href)
-    expect(url.pathname).toBe("/sign-in/")
-    expect(url.searchParams.get("reauth")).toBe("1")
-    expect(url.searchParams.get("return_to")).toBe("https://id.cybericebox.local/second-factor/")
-  })
-
-  it("a wrong password stays beside the password field", async () => {
+  it("a cancelled confirmation is said beside the action", async () => {
     await render(pending)
-    await type(host.querySelector<HTMLInputElement>("#second-factor-password")!, "nope")
-    post.mockRejectedValueOnce(new ApiError(403, {}, "Invalid old password", undefined, 20410))
+    post.mockRejectedValueOnce(new ApiError(401, {}, "confirm", undefined, 53801))
     await click(button(t("secondFactorRequired.totpStart")))
-    const field = host.querySelector("#second-factor-password")!
-    expect(field.getAttribute("aria-invalid")).toBe("true")
-    expect(host.querySelector("#second-factor-password-error")?.textContent).toBeTruthy()
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain("Підтвердьте, що це ви")
     expect(host.querySelector('[data-testid="qr"]')).toBeNull()
   })
 
@@ -144,8 +132,7 @@ describe("SecondFactorRequiredScreen", () => {
     vi.useFakeTimers()
     try {
       const held = { Kind: "totp", Email: "r***@example.test", ExpiresAt: new Date(Date.now() + 3_600_000).toISOString(), ResendAvailableAt: new Date(Date.now() - 1000).toISOString() }
-      await render({ ...pending, HasPassword: false })
-      expect(host.querySelector("#second-factor-password")).toBeNull()
+      await render(pending)
       post.mockResolvedValueOnce({ Secret: "ABCDEFGH", URI: "otpauth://totp/x" })
       await click(button(t("secondFactorRequired.totpStart")))
       expect(post).toHaveBeenCalledWith("/api/auth/totp/begin", {})

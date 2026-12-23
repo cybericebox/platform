@@ -14,7 +14,6 @@ vi.mock("@/lib/passkey", async (orig) => ({
 
 import type { Account } from "./types"
 import { PasskeysCard } from "./PasskeysCard"
-import { ApiError } from "@/api/client"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -52,7 +51,6 @@ describe("PasskeysCard: adding a passkey", () => {
     await act(async () => { root.render(<PasskeysCard account={account} />) })
     await act(async () => { button("Додати ключ доступу").click() })
     await type("passkey-add-name", "Laptop")
-    await type("passkey-add-password", "secret-pass")
     const confirm = document.body.querySelector<HTMLButtonElement>("[role=dialog] button[type=submit]")!
     await act(async () => { confirm.closest("form")!.requestSubmit(confirm) })
   }
@@ -80,16 +78,9 @@ describe("PasskeysCard: adding a passkey", () => {
     expect(host.textContent).not.toContain("Laptop")
   })
 
-  it("an old sign-in without a password goes to a new one with reauth=1", async () => {
-    post.mockRejectedValueOnce(new ApiError(403, null, undefined, undefined, 60429))
-    await act(async () => { root.render(<PasskeysCard account={{ ...account, HasPassword: false }} />) })
-    await act(async () => { button("Додати ключ доступу").click() })
-    await type("passkey-add-name", "Laptop")
-    const confirm = document.body.querySelector<HTMLButtonElement>("[role=dialog] button[type=submit]")!
-    await act(async () => { confirm.closest("form")!.requestSubmit(confirm) })
-    const url = new URL(window.location.href)
-    expect(url.pathname).toBe("/sign-in/")
-    expect(url.searchParams.get("reauth")).toBe("1")
-    expect(url.searchParams.get("return_to")).toBe("https://id.cybericebox.local/profile/?tab=security")
+  it("asks for the name only, and sends no password", async () => {
+    await add({})
+    expect(document.body.querySelector('input[type="password"]')).toBeNull()
+    expect(post.mock.calls[0]).toEqual(["/api/auth/passkeys/registration/begin", {}])
   })
 })

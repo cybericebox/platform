@@ -5,16 +5,12 @@ import React, { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
-import { fieldErrorMessage } from "@/components/ui/form-error"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { apiDelete, ApiError } from "@/api/client"
-import { REAUTH_REQUIRED } from "@/api/secondFactor"
-import { redirectToSignInAgain } from "@/lib/auth"
+import { apiDelete } from "@/api/client"
 import { startGoogleLink } from "@/api/googleLink"
 
 import type { Account } from "./types"
 import { extractError } from "./ProfileTab"
-import { ReauthPasswordField } from "./ReauthPasswordField"
 import { SecurityPage, useRowInfo } from "./SecurityPage"
 import { useT, useTextState } from "@/i18n/useT"
 
@@ -37,12 +33,6 @@ export function GoogleCard({
   const [isBusy, setIsBusy] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [confirmError, setConfirmError] = useTextState()
-  const [passwordError, setPasswordError] = useTextState()
-  const [connectPasswordError, setConnectPasswordError] = useTextState()
-  const [password, setPassword] = useState("")
-  const [connectOpen, setConnectOpen] = useState(false)
-  const [connectError, setConnectError] = useTextState()
-  const [connectPassword, setConnectPassword] = useState("")
   const [isConnecting, setIsConnecting] = useState(false)
 
   const hasGoogle = account.Providers.includes("google")
@@ -52,24 +42,15 @@ export function GoogleCard({
   const unlink = async () => {
     setErrorMsg(null)
     setConfirmError(null)
-    setPasswordError(null)
     setIsBusy(true)
     try {
-      await apiDelete(
-        "/api/auth/google/link",
-        undefined,
-        undefined,
-        account.HasPassword ? { CurrentPassword: password } : undefined
-      )
-      setPassword("")
+      await apiDelete("/api/auth/google/link")
       setConfirmOpen(false)
       onUpdated()
       toast.success(() => t("profile.connections.unlinked"))
     } catch (err) {
       // 4xx lockout-guard (last login method) surfaces here — show, don't crash.
-      const fieldError = account.HasPassword ? fieldErrorMessage(err, [20410]) : null
-      if (fieldError) setPasswordError(fieldError)
-      else setConfirmError(() => extractError(err))
+      setConfirmError(() => extractError(err))
     } finally {
       setIsBusy(false)
     }
@@ -80,20 +61,13 @@ export function GoogleCard({
   const connect = async () => {
     setErrorMsg(null)
     setEmailMismatch(false)
-    setConnectError(null)
-    setConnectPasswordError(null)
     setIsConnecting(true)
     try {
-      const url = await startGoogleLink(account.HasPassword ? connectPassword : undefined)
+      const url = await startGoogleLink()
+      // the button stays busy while the browser leaves
       window.location.href = url
     } catch (err) {
-      // An account without a password whose sign-in is old: sign in again and come back here (the button stays busy).
-      if (err instanceof ApiError && err.code === REAUTH_REQUIRED) { redirectToSignInAgain(err.signInUrl, window.location.href); return }
-      // A wrong password stays in the dialog.
-      const fieldError = account.HasPassword ? fieldErrorMessage(err, [20410]) : null
-      if (fieldError) setConnectPasswordError(fieldError)
-      else if (account.HasPassword) setConnectError(() => extractError(err))
-      else setErrorMsg(() => extractError(err))
+      setErrorMsg(() => extractError(err))
       setIsConnecting(false)
     }
   }
@@ -111,7 +85,7 @@ export function GoogleCard({
       {hasGoogle ? (
         <Button
           variant="outline"
-          onClick={() => { setConfirmError(null); setPasswordError(null); setPassword(""); setConfirmOpen(true) }}
+          onClick={() => { setConfirmError(null); setConfirmOpen(true) }}
           disabled={isBusy || onlyMethod}
           aria-describedby={onlyMethod ? "unlink-only-method" : undefined}
         >
@@ -121,19 +95,9 @@ export function GoogleCard({
         <Button
           variant="outline"
           aria-describedby={emailMismatch ? "connect-google-mismatch" : undefined}
-          busy={isConnecting && !account.HasPassword}
+          busy={isConnecting}
           busyLabel={t("common.busy.connecting")}
-          disabled={isConnecting}
-          onClick={() => {
-            if (account.HasPassword) {
-              setConnectError(null)
-              setConnectPasswordError(null)
-              setConnectPassword("")
-              setConnectOpen(true)
-            } else {
-              void connect()
-            }
-          }}
+          onClick={() => void connect()}
         >
           {t("profile.connections.connect")}
         </Button>
@@ -147,50 +111,17 @@ export function GoogleCard({
         <p id="unlink-only-method" className="text-sm text-dim">{t("profile.connections.unlinkOnlyMethod")}</p>
       )}
         <ConfirmDialog
-          open={connectOpen}
-          onCancel={() => setConnectOpen(false)}
-          busy={isConnecting}
-          busyLabel={t("common.busy.connecting")}
-          disabled={!connectPassword}
-          error={connectError}
-          title={t("profile.connections.connectTitle")}
-          description={t("profile.connections.connectBody")}
-          confirmLabel={t("profile.connections.connect")}
-          onConfirm={() => void connect()}
-        >
-          <ReauthPasswordField
-            id="connect-google-password"
-            hint={t("profile.connections.connectPasswordHint")}
-            value={connectPassword}
-            error={connectPasswordError}
-            onChange={(value) => { setConnectPassword(value); setConnectPasswordError(null) }}
-            disabled={isConnecting}
-          />
-        </ConfirmDialog>
-        <ConfirmDialog
           open={confirmOpen}
           onCancel={() => setConfirmOpen(false)}
           tone="danger"
           busy={isBusy}
           busyLabel={t("common.busy.unlinking")}
-          disabled={account.HasPassword && !password}
           error={confirmError}
           title={t("profile.connections.unlinkTitle")}
           description={t("profile.connections.unlinkBody")}
           confirmLabel={t("profile.connections.unlink")}
           onConfirm={() => void unlink()}
-        >
-          {account.HasPassword && (
-            <ReauthPasswordField
-              id="unlink-google-password"
-              hint={t("profile.connections.unlinkPasswordHint")}
-              value={password}
-              error={passwordError}
-              onChange={(value) => { setPassword(value); setPasswordError(null) }}
-              disabled={isBusy}
-            />
-          )}
-        </ConfirmDialog>
+        />
     </SecurityPage>
   )
 }
