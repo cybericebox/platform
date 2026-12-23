@@ -2810,7 +2810,7 @@ const docTemplate = `{
         },
         "/auth/account/export": {
             "get": {
-                "description": "Needs a sign-in from the last minutes (403 ErrAuthReauthRequired otherwise) and is limited to one download per 10 minutes (429 with RetryAfterSeconds). The answer is the file itself, not the usual envelope.",
+                "description": "Needs a sign-in from the last minutes or a confirmation of this session (POST /auth/step-up) in the last 5 minutes (403 ErrAuthReauthRequired otherwise) and is limited to 5 downloads per 10 minutes (429 with RetryAfterSeconds). The answer is the file itself, not the usual envelope.",
                 "produces": [
                     "application/json"
                 ],

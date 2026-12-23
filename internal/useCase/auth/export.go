@@ -9,35 +9,48 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 )
 
-// dataExportInterval is how often one person may download their data.
-const dataExportInterval = 10 * time.Minute
+// One person may download their data dataExportLimit times in dataExportInterval: a file the browser did not save can be
+// asked for again.
+const (
+	dataExportLimit    = 5
+	dataExportInterval = 10 * time.Minute
+)
 
 // requireRecentSignIn is the "fresh session" check of a sensitive action that has no password to send (a plain
-// download link): the sign-in must be from the last minutes, otherwise the client sends the person through
-// sign-in again.
-func requireRecentSignIn(ctx context.Context) error {
+// download link): the sign-in must be from the last minutes, or this session must have been confirmed
+// (POST /auth/step-up) in the last StepUpWindow. Otherwise the client asks the person to confirm or to sign in again.
+// The step-up itself keeps its rules: an account with a second factor cannot make one with the password.
+func (u *AuthUseCase) requireRecentSignIn(ctx context.Context) error {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx)
 	if !ok || claims.SessionID == uuid.Nil {
 		return authModel.ErrAuthReauthRequired.Err()
 	}
-	if claims.SignedInAt.IsZero() || time.Since(claims.SignedInAt) > recentSignInWindow {
-		return authModel.ErrAuthReauthRequired.Err()
+	if !claims.SignedInAt.IsZero() && time.Since(claims.SignedInAt) <= recentSignInWindow {
+		return nil
 	}
-	return nil
+	s, err := u.stepUpOf(ctx, claims.SessionID)
+	if err != nil {
+		return err
+	}
+	if s.Fresh(time.Now(), secondFactorModel.StepUpWindow) {
+		return nil
+	}
+	return authModel.ErrAuthReauthRequired.Err()
 }
 
 // ExportMyData collects what the platform stores about the signed-in person: profile, the ways to sign in (kind,
 // name, dates; never a hash or key), active sessions, event participations, teams (by title), their own flag
-// submissions and form answers, invitations and the inbox. Nothing about other people is read. At most once in
-// dataExportInterval per person, and only on a fresh sign-in.
+// submissions and form answers, invitations and the inbox. Nothing about other people is read. At most dataExportLimit
+// times in dataExportInterval per person, and only on a fresh sign-in or a fresh confirmation of the session.
 func (u *AuthUseCase) ExportMyData(
 	ctx context.Context,
 	userID uuid.UUID,
 ) (*userModel.DataExport, error) {
-	if err := requireRecentSignIn(ctx); err != nil {
+	if err := u.requireRecentSignIn(ctx); err != nil {
 		return nil, err
 	}
 	if ok, wait := u.limits.dataExport.Allow(userID.String()); !ok {
