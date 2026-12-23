@@ -2558,6 +2558,7 @@
   "admin.previewSettings.variantNumber": "Variant {number}",
   "admin.previewSettings.saveFailed": "Could not save the selection. Please try again.",
   "admin.previewSettings.inheritance": "Organizers can replace this selection in their event settings.",
+  "admin.previewSettings.visibility": "The team of every event sees these modules, even closed ones.",
   "admin.previewSettings.groupName": "Group name",
   "admin.previewSettings.defaultGroupName": "Test modules",
   "admin.notif.banners.scopeHint": "Choose the sites and visitors that will see this banner.",
