@@ -232,20 +232,12 @@ WHERE team.event_id = sqlc.arg(event_id)
 ORDER BY challenge.order_index, assignment.event_challenge_id;
 
 -- name: ListEventStandRecipients :many
--- Every event manager (read or write access) and every active platform
--- administrator receives stand failures, once each.
-SELECT DISTINCT recipient.user_id::uuid AS user_id
-FROM (
-    SELECT m.user_id
-    FROM event_managers m
-    WHERE m.event_id = sqlc.arg(event_id)
-    UNION
-    SELECT u.id
-    FROM users u
-    WHERE u.role IN ('super_admin', 'admin')
-      AND u.status = 'active'
-      AND u.deleted_at IS NULL
-) recipient
+-- Who hears of a failed stand, once each: those who hold the right of that notice through a role at this event, and those who
+-- operate the infrastructure.
+SELECT DISTINCT h.user_id::uuid AS user_id
+FROM access_holdings h
+WHERE (h.event_id = sqlc.arg(event_id)::uuid AND access_role_has(h.role_key, sqlc.arg(event_right)))
+   OR (h.event_id IS NULL AND access_role_has(h.role_key, 'infra.operate'))
 ORDER BY 1;
 
 -- name: GetEventTeamStand :one

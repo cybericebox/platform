@@ -258,25 +258,22 @@ func (q *Queries) ListEventStandLabs(ctx context.Context, eventID uuid.UUID) ([]
 }
 
 const listEventStandRecipients = `-- name: ListEventStandRecipients :many
-SELECT DISTINCT recipient.user_id::uuid AS user_id
-FROM (
-    SELECT m.user_id
-    FROM event_managers m
-    WHERE m.event_id = $1
-    UNION
-    SELECT u.id
-    FROM users u
-    WHERE u.role IN ('super_admin', 'admin')
-      AND u.status = 'active'
-      AND u.deleted_at IS NULL
-) recipient
+SELECT DISTINCT h.user_id::uuid AS user_id
+FROM access_holdings h
+WHERE (h.event_id = $1::uuid AND access_role_has(h.role_key, $2))
+   OR (h.event_id IS NULL AND access_role_has(h.role_key, 'infra.operate'))
 ORDER BY 1
 `
 
-// Every event manager (read or write access) and every active platform
-// administrator receives stand failures, once each.
-func (q *Queries) ListEventStandRecipients(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listEventStandRecipients, eventID)
+type ListEventStandRecipientsParams struct {
+	EventID    uuid.UUID `json:"event_id"`
+	EventRight string    `json:"event_right"`
+}
+
+// Who hears of a failed stand, once each: those who hold the right of that notice through a role at this event, and those who
+// operate the infrastructure.
+func (q *Queries) ListEventStandRecipients(ctx context.Context, arg ListEventStandRecipientsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listEventStandRecipients, arg.EventID, arg.EventRight)
 	if err != nil {
 		return nil, err
 	}

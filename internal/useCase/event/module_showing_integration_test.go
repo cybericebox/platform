@@ -124,8 +124,11 @@ func TestModuleNoticesGoToOwnerAndManagers(t *testing.T) {
 		_, err = eventManagerRepo.New(f.db.Queries).Create(ctx, member)
 		require.NoError(t, err)
 	}
+	// Only accounts in use are told anything.
+	_, err := f.db.Pool.Exec(ctx, `UPDATE users SET status = 'active'`)
+	require.NoError(t, err)
 	ids := f.modules(t)
-	_, err := f.uc.SetModulesShowing(ctx, f.eventID, ids, eventExerciseModel.Showing{OpenMode: eventExerciseModel.OpenNotChosen})
+	_, err = f.uc.SetModulesShowing(ctx, f.eventID, ids, eventExerciseModel.Showing{OpenMode: eventExerciseModel.OpenNotChosen})
 	require.NoError(t, err)
 
 	f.shiftLifecycle(t, 30*time.Hour, 40*time.Hour)

@@ -101,7 +101,7 @@ var roles = []Role{
 	{Key: RoleFullAccess, Name: "Full access", Description: "Every right on everything", Kind: KindPlatform, Builtin: true, System: true},
 	{Key: RoleAdministrator, Name: "Administrator", Description: "People, groups, all events and all modules; no platform settings or infrastructure", Kind: KindPlatform,
 		Rights: slices.Concat([]Right{UsersView, UsersPersonal, UsersInvite, UsersStatus, UsersDelete, RolesView, RolesGrant, GroupsManage, AuditView, AnalyticsView, BroadcastView, BroadcastSend},
-			ofClass(ClassEvent), ofClass(ClassModule, ModuleExportSecrets))},
+			ofClass(ClassEvent), ofClass(ClassModule, ModuleExportSecrets, ModuleElevationDecide))},
 	{Key: RoleObserver, Name: "Observer", Description: "Sees everything and changes nothing, without flags, answers and personal data", Kind: KindPlatform,
 		Rights: slices.Concat([]Right{UsersView, RolesView, AuditView, ErrorsView, SettingsView, TemplatesView, AnalyticsView, InfraView},
 			eventObserverRights, []Right{ModuleList, ModuleOpenParticipant, ModuleOpenFull, ModuleUsage})},
@@ -141,7 +141,7 @@ var roles = []Role{
 		Rights: []Right{ModuleList, ModuleOpenFull, ModuleFlagsView, ModuleExport}},
 	{Key: RoleModuleOwner, Name: "Module owner", Description: "Every right on one module; export with secrets is separate", Kind: KindModule, System: true,
 		Rights: ofClass(ClassModule, ModuleProposalsDecide, ModuleElevationDecide, ModuleExportSecrets)},
-	{Key: RoleCatalogManager, Name: "Catalog owner", Description: "Every right on every module", Kind: KindPlatform, Rights: ofClass(ClassModule)},
+	{Key: RoleCatalogManager, Name: "Catalog owner", Description: "Every right on every module", Kind: KindPlatform, Rights: ofClass(ClassModule, ModuleElevationDecide)},
 
 	{Key: RoleBrainUser, Name: "Cyber Brain", Description: "Cyber Brain chat and runs", Kind: KindPlatform, Rights: []Right{BrainUse}},
 }

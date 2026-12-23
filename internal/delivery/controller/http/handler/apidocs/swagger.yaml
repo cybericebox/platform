@@ -17628,8 +17628,7 @@ definitions:
       grantedAt:
         type: string
       role:
-        format: int32
-        type: integer
+        type: string
     type: object
   userModel.ExportFairPlayAddress:
     properties:

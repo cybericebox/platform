@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	errorJournalUseCase "github.com/cybericebox/backend/internal/useCase/errorJournal"
 	"github.com/jackc/pgx/v5"
@@ -22,7 +23,11 @@ func (r *Repository) RecipientUsers(ctx context.Context, emails []string) ([]err
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, recipientOf(u))
+		recipient := recipientOf(u)
+		if recipient.ManagesErrors, err = r.q.UserHoldsRight(ctx, postgres.UserHoldsRightParams{UserID: u.ID, RightKey: string(rights.ErrorsManage)}); err != nil {
+			return nil, err
+		}
+		out = append(out, recipient)
 	}
 	return out, nil
 }

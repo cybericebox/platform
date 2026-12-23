@@ -30,12 +30,12 @@ type notificationSubscriptionQueries interface {
 	ListEffectiveEnabledSignalNotificationSubscriptions(context.Context, postgres.ListEffectiveEnabledSignalNotificationSubscriptionsParams) ([]postgres.ListEffectiveEnabledSignalNotificationSubscriptionsRow, error)
 	ListEventFormRecipientCandidates(context.Context, uuid.UUID) ([]postgres.ListEventFormRecipientCandidatesRow, error)
 	GetUserByID(context.Context, uuid.UUID) (postgres.User, error)
-	ListEventManagerUserIDs(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	ListEventRightHolderUserIDs(context.Context, postgres.ListEventRightHolderUserIDsParams) ([]uuid.UUID, error)
 }
 
 // managerActivitySignals are Event-wide notices whose in-app copy also goes to
-// the Event's managers (Activity tab), in addition to the participant
-// audience. Managers who are also recipients get one copy.
+// the organisers who hold the right the notice is about (Activity tab), in
+// addition to the participant audience. One who is also a recipient gets one copy.
 var managerActivitySignals = map[signalModel.Type]bool{
 	signalModel.TypeParticipantEventStartReminder:    true,
 	signalModel.TypeParticipantEventFinished:         true,
@@ -147,7 +147,9 @@ func recipientsOf(ctx context.Context, q notificationSubscriptionQueries, routin
 		}
 	}
 	if managerActivitySignals[typ] && inAppEnabled {
-		managers, err := q.ListEventManagerUserIDs(ctx, routing.ScopeEventID)
+		managers, err := q.ListEventRightHolderUserIDs(ctx, postgres.ListEventRightHolderUserIDsParams{
+			EventID: routing.ScopeEventID, RightKey: string(inboxModel.EventStaffRight(string(typ))),
+		})
 		if err != nil {
 			return planned, fmt.Errorf("notification planner: list event managers: %w", err)
 		}

@@ -245,7 +245,7 @@ func (r *fakeRepo) SetChatFailing(_ context.Context, id string, failing bool, re
 	return nil
 }
 
-func (r *fakeRepo) SuperAdminEmails(context.Context) ([]string, error) { return r.admins, nil }
+func (r *fakeRepo) ErrorManagerEmails(context.Context) ([]string, error) { return r.admins, nil }
 
 func (r *fakeRepo) QueueStats(context.Context, time.Time) (QueueStats, error) { return r.queue, nil }
 

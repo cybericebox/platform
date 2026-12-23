@@ -8,6 +8,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
+
 	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
 )
 
@@ -35,7 +37,7 @@ func (r *RequestRouter) LabWithdrawalsRepeated(ctx context.Context, a LabWithdra
 	if sent {
 		return nil
 	}
-	admins, err := r.queries.ListPlatformAdminUserIDs(ctx)
+	admins, err := r.holders(ctx, rights.InfraOperate)
 	if err != nil {
 		return fmt.Errorf("inbox requests: list platform admins: %w", err)
 	}

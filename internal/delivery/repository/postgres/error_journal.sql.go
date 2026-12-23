@@ -361,16 +361,18 @@ func (q *Queries) ListErrorTelegramChats(ctx context.Context) ([]ErrorJournalTel
 	return items, nil
 }
 
-const listSuperAdminEmails = `-- name: ListSuperAdminEmails :many
-SELECT email
-FROM users
-WHERE role = 'super_admin'
-  AND status = 'active'
-ORDER BY email
+const listRightHolderEmails = `-- name: ListRightHolderEmails :many
+SELECT DISTINCT u.email
+FROM access_holdings h
+         JOIN users u ON u.id = h.user_id
+WHERE h.event_id IS NULL
+  AND access_role_has(h.role_key, $1)
+ORDER BY u.email
 `
 
-func (q *Queries) ListSuperAdminEmails(ctx context.Context) ([]string, error) {
-	rows, err := q.db.Query(ctx, listSuperAdminEmails)
+// The addresses of active accounts that hold the right on everything.
+func (q *Queries) ListRightHolderEmails(ctx context.Context, rightKey string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listRightHolderEmails, rightKey)
 	if err != nil {
 		return nil, err
 	}
@@ -665,4 +667,25 @@ type UpsertErrorTelegramChatParams struct {
 func (q *Queries) UpsertErrorTelegramChat(ctx context.Context, arg UpsertErrorTelegramChatParams) error {
 	_, err := q.db.Exec(ctx, upsertErrorTelegramChat, arg.ChatID, arg.Label, arg.CreatedAt)
 	return err
+}
+
+const userHoldsRight = `-- name: UserHoldsRight :one
+SELECT EXISTS (SELECT 1
+               FROM access_holdings h
+               WHERE h.user_id = $1::uuid
+                 AND h.event_id IS NULL
+                 AND access_role_has(h.role_key, $2))::boolean AS holds
+`
+
+type UserHoldsRightParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	RightKey string    `json:"right_key"`
+}
+
+// Whether the person holds the right on everything.
+func (q *Queries) UserHoldsRight(ctx context.Context, arg UserHoldsRightParams) (bool, error) {
+	row := q.db.QueryRow(ctx, userHoldsRight, arg.UserID, arg.RightKey)
+	var holds bool
+	err := row.Scan(&holds)
+	return holds, err
 }

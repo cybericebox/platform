@@ -41,7 +41,7 @@ func (r *RequestRouter) RevealTimedOut(ctx context.Context, a RevealTimeout) err
 	if sent {
 		return nil
 	}
-	managers, err := r.queries.ListEventWriteManagerUserIDs(ctx, a.EventID)
+	managers, err := r.eventHolders(ctx, a.EventID, inboxModel.EventStaffRight(inboxModel.TypeLabRevealTimedOut))
 	if err != nil {
 		return fmt.Errorf("inbox requests: list event managers: %w", err)
 	}

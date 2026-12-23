@@ -346,7 +346,7 @@ WHERE u.status = 'active'
   AND u.email <> ''
   AND (
     ($1::text = 'staff'
-        AND EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = $2 AND m.user_id = u.id))
+        AND EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = $2::uuid AND h.user_id = u.id))
     OR ($1::text <> 'staff' AND EXISTS (
         SELECT 1 FROM event_participants p
         WHERE p.event_id = $2
@@ -564,7 +564,12 @@ WHERE status = 'active'
   AND deleted_at IS NULL
   AND email <> ''
   AND ($1::text = 'all'
-    OR ($1::text = 'roles' AND role = ANY($2::text[]))
+    -- A role is one given on everything; "user" is an account with none.
+    OR ($1::text = 'roles' AND (
+        EXISTS (SELECT 1 FROM access_holdings h
+                WHERE h.user_id = users.id AND h.event_id IS NULL AND h.role_key = ANY($2::text[]))
+        OR ('user' = ANY($2::text[])
+            AND NOT EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = users.id AND h.event_id IS NULL))))
     OR ($1::text = 'users' AND id = ANY($3::uuid[])))
 ORDER BY id
 `

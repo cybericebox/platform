@@ -98,7 +98,7 @@ type IRepository interface {
 	DeleteEventHeadRow(context.Context, postgres.DeleteEventHeadRowParams) error
 	DeleteUserEventGrants(context.Context, postgres.DeleteUserEventGrantsParams) error
 	// The recipients of a notice sent by hand are counted by the rules of its delivery.
-	ListEventManagerUserIDs(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	ListEventRightHolderUserIDs(context.Context, postgres.ListEventRightHolderUserIDsParams) ([]uuid.UUID, error)
 	ListEffectiveEnabledSignalNotificationSubscriptions(context.Context, postgres.ListEffectiveEnabledSignalNotificationSubscriptionsParams) ([]postgres.ListEffectiveEnabledSignalNotificationSubscriptionsRow, error)
 	participantPreviewRepo.Queries
 	platformSettingsRepo.Queries

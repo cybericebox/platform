@@ -222,7 +222,7 @@ func TestSettingsAndChatsKeepTheFailingMark(t *testing.T) {
 	assert.Nil(t, s.TelegramChats[0].FailingSince)
 }
 
-func TestSuperAdminEmailsListsOnlyActiveSuperAdmins(t *testing.T) {
+func TestErrorManagerEmailsListsOnlyActiveHolders(t *testing.T) {
 	r, db := newRepo(t)
 	ctx := context.Background()
 	for _, u := range []struct{ email, role, status string }{
@@ -234,7 +234,7 @@ func TestSuperAdminEmailsListsOnlyActiveSuperAdmins(t *testing.T) {
 			uuid.Must(uuid.NewV7()), u.email, u.role, u.status)
 		require.NoError(t, err)
 	}
-	emails, err := r.SuperAdminEmails(ctx)
+	emails, err := r.ErrorManagerEmails(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"root@example.org"}, emails)
 }

@@ -6,6 +6,9 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -26,7 +29,7 @@ func TestRevealTimedOutGoesToTheEventOrganizersOnce(t *testing.T) {
 	}
 	ref := inboxModel.LabRevealTimeoutRef(setID, 3)
 	repo.EXPECT().InboxSubjectExists(gomock.Any(), ref).Return(false, nil)
-	repo.EXPECT().ListEventWriteManagerUserIDs(gomock.Any(), eventID).Return([]uuid.UUID{organizer}, nil)
+	repo.EXPECT().ListEventRightHolderUserIDs(gomock.Any(), postgres.ListEventRightHolderUserIDsParams{EventID: eventID, RightKey: string(rights.EventLabsView)}).Return([]uuid.UUID{organizer}, nil)
 
 	require.NoError(t, router.RevealTimedOut(context.Background(), alarm))
 	require.Len(t, notifier.sent, 1)

@@ -237,7 +237,7 @@ WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text ||
          ELSE 'started' END = sqlc.arg(status)::text)
   AND (sqlc.narg(start_from)::timestamptz IS NULL OR start_at >= sqlc.narg(start_from)::timestamptz)
   AND (sqlc.narg(start_to)::timestamptz IS NULL OR start_at < sqlc.narg(start_to)::timestamptz)
-  AND (sqlc.narg(organizer_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = events.id AND m.user_id = sqlc.narg(organizer_id)::uuid))
+  AND (sqlc.narg(organizer_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM access_granted h WHERE h.event_id = events.id AND h.user_id = sqlc.narg(organizer_id)::uuid))
   AND (sqlc.arg(infrastructure)::text = '' OR infrastructure_allowed = (sqlc.arg(infrastructure)::text = 'true'))
   AND (sqlc.arg(needs_reservation)::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > sqlc.arg(now)::timestamptz)
@@ -300,7 +300,7 @@ WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text ||
          ELSE 'started' END = sqlc.arg(status)::text)
   AND (sqlc.narg(start_from)::timestamptz IS NULL OR start_at >= sqlc.narg(start_from)::timestamptz)
   AND (sqlc.narg(start_to)::timestamptz IS NULL OR start_at < sqlc.narg(start_to)::timestamptz)
-  AND (sqlc.narg(organizer_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = events.id AND m.user_id = sqlc.narg(organizer_id)::uuid))
+  AND (sqlc.narg(organizer_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM access_granted h WHERE h.event_id = events.id AND h.user_id = sqlc.narg(organizer_id)::uuid))
   AND (sqlc.arg(infrastructure)::text = '' OR infrastructure_allowed = (sqlc.arg(infrastructure)::text = 'true'))
   AND (sqlc.arg(needs_reservation)::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > sqlc.arg(now)::timestamptz)
@@ -400,7 +400,7 @@ CROSS JOIN LATERAL (
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
          ELSE 'started' END]
         WHEN 'infrastructure' THEN ARRAY[events.infrastructure_allowed::text]
-        WHEN 'organizer' THEN COALESCE((SELECT array_agg(m.user_id::text) FROM event_managers m WHERE m.event_id = events.id), ARRAY[]::text[])
+        WHEN 'organizer' THEN COALESCE((SELECT array_agg(DISTINCT h.user_id::text) FROM access_granted h WHERE h.event_id = events.id), ARRAY[]::text[])
         ELSE ARRAY[]::text[] END) AS value) v
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
     OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
@@ -415,7 +415,7 @@ WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text ||
          ELSE 'started' END = sqlc.arg(status)::text)
   AND (sqlc.narg(start_from)::timestamptz IS NULL OR start_at >= sqlc.narg(start_from)::timestamptz)
   AND (sqlc.narg(start_to)::timestamptz IS NULL OR start_at < sqlc.narg(start_to)::timestamptz)
-  AND (sqlc.narg(organizer_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = events.id AND m.user_id = sqlc.narg(organizer_id)::uuid))
+  AND (sqlc.narg(organizer_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM access_granted h WHERE h.event_id = events.id AND h.user_id = sqlc.narg(organizer_id)::uuid))
   AND (sqlc.arg(infrastructure)::text = '' OR infrastructure_allowed = (sqlc.arg(infrastructure)::text = 'true'))
   AND (sqlc.arg(needs_reservation)::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > sqlc.arg(now)::timestamptz)
@@ -426,9 +426,9 @@ GROUP BY v.value
 ORDER BY v.value;
 
 -- name: ListEventOrganizers :many
--- Everyone who manages at least one event, for the organizer filter.
+-- Everyone with a role at an event, for the organizer filter.
 SELECT u.id, COALESCE(NULLIF(btrim(u.first_name || ' ' || u.last_name), ''), u.email)::text AS name, u.email
 FROM users u
 WHERE u.deleted_at IS NULL
-  AND EXISTS (SELECT 1 FROM event_managers m WHERE m.user_id = u.id)
+  AND EXISTS (SELECT 1 FROM access_granted h WHERE h.user_id = u.id AND h.event_id IS NOT NULL)
 ORDER BY lower(COALESCE(NULLIF(btrim(u.first_name || ' ' || u.last_name), ''), u.email)), u.id;

@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -23,7 +25,7 @@ func TestLabWithdrawalsRepeatedGoesToThePlatformAdminsOnce(t *testing.T) {
 	alert := inboxUseCase.LabWithdrawalAlert{AgentID: agent, AgentName: "main", Group: "deploy/t-1", Attempt: 3, Series: 1792400060000, At: registryAt}
 	ref := inboxModel.LabWithdrawalRef(agent, "deploy/t-1", 1792400060000)
 	repo.EXPECT().InboxSubjectExists(gomock.Any(), ref).Return(false, nil)
-	repo.EXPECT().ListPlatformAdminUserIDs(gomock.Any()).Return([]uuid.UUID{admin}, nil)
+	repo.EXPECT().ListRightHolderUserIDs(gomock.Any(), string(rights.InfraOperate)).Return([]uuid.UUID{admin}, nil)
 
 	require.NoError(t, router.LabWithdrawalsRepeated(context.Background(), alert))
 	require.Len(t, notifier.sent, 1)

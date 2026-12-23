@@ -239,8 +239,8 @@ WHERE b.is_active
     OR (b.audience = 'participants' AND $3::uuid IS NOT NULL AND (
         EXISTS (SELECT 1 FROM event_participants p
                 WHERE p.event_id = b.scope_event_id AND p.user_id = $3::uuid AND p.status = 2)
-        OR EXISTS (SELECT 1 FROM event_managers m
-                   WHERE m.event_id = b.scope_event_id AND m.user_id = $3::uuid))))
+        OR EXISTS (SELECT 1 FROM access_holdings h
+                   WHERE h.event_id = b.scope_event_id AND h.user_id = $3::uuid))))
 ORDER BY (b.level = 'critical') DESC, (b.level = 'warning') DESC, (b.scope_event_id IS NULL) DESC, b.created_at DESC, b.id DESC
 `
 
@@ -252,7 +252,7 @@ type ListVisibleSiteBannersParams struct {
 
 // Banners a viewer sees: active, inside the window, platform ones plus those
 // of event_filter (” = no Event site). user_id is NULL for an anonymous
-// viewer; a participant is an approved participant or a manager of the Event.
+// viewer; a participant is an approved participant or holds a role at the Event.
 func (q *Queries) ListVisibleSiteBanners(ctx context.Context, arg ListVisibleSiteBannersParams) ([]SiteBanner, error) {
 	rows, err := q.db.Query(ctx, listVisibleSiteBanners, arg.EventFilter, arg.SiteFilter, arg.UserID)
 	if err != nil {

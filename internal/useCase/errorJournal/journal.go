@@ -90,7 +90,7 @@ type Repository interface {
 	SaveEmails(ctx context.Context, emails []string, toSuperAdmins bool, now time.Time) error
 	ReplaceChats(ctx context.Context, chats []errorJournal.TelegramChat) error
 	SetChatFailing(ctx context.Context, chatID string, failing bool, reason string, now time.Time) error
-	SuperAdminEmails(ctx context.Context) ([]string, error)
+	ErrorManagerEmails(ctx context.Context) ([]string, error)
 	RecipientUsers(ctx context.Context, emails []string) ([]RecipientUser, error)
 	// LatestChange is the newest seq of the change log (0: empty); a new stream starts after it.
 	LatestChange(ctx context.Context) (int64, error)

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -59,7 +61,7 @@ func TestRequestRouter_ApplicationGoesToWriteManagersButTheApplicant(t *testing.
 
 	// Viewers are filtered by the query (integration-tested); an applicant who
 	// also manages the Event is skipped here.
-	repo.EXPECT().ListEventWriteManagerUserIDs(gomock.Any(), eventID).Return([]uuid.UUID{owner, applicant, moderator}, nil)
+	repo.EXPECT().ListEventRightHolderUserIDs(gomock.Any(), postgres.ListEventRightHolderUserIDsParams{EventID: eventID, RightKey: string(rights.EventParticipantsEdit)}).Return([]uuid.UUID{owner, applicant, moderator}, nil)
 	repo.EXPECT().GetUserByID(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, id uuid.UUID) (postgres.User, error) {
 		if id == applicant {
 			return postgres.User{ID: id, FirstName: "Alice", LastName: "K.", Email: "o@example.org"}, nil
@@ -119,7 +121,7 @@ func TestRequestRouter_ProposalSubmittedGoesToAdmins(t *testing.T) {
 	router := inboxUseCase.NewRequestRouter(repo, notifier)
 	proposer, admin, proposalID := tools.NewUUIDv7(), tools.NewUUIDv7(), tools.NewUUIDv7()
 
-	repo.EXPECT().ListPlatformAdminUserIDs(gomock.Any()).Return([]uuid.UUID{admin, proposer}, nil)
+	repo.EXPECT().ListRightHolderUserIDs(gomock.Any(), string(rights.ModuleProposalsDecide)).Return([]uuid.UUID{admin, proposer}, nil)
 	repo.EXPECT().GetUserByID(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, id uuid.UUID) (postgres.User, error) {
 		return postgres.User{ID: id, FirstName: "Name", Email: "x@example.org"}, nil
 	}).AnyTimes()
@@ -170,7 +172,7 @@ func TestRequestRouter_ElevationRequestGoesToAdminsAndTheDecisionToTheAuthor(t *
 	repo.EXPECT().GetUserByID(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, id uuid.UUID) (postgres.User, error) {
 		return postgres.User{ID: id, FirstName: "Name", Email: "x@example.org"}, nil
 	}).AnyTimes()
-	repo.EXPECT().ListSuperAdminUserIDs(gomock.Any()).Return([]uuid.UUID{admin, author}, nil)
+	repo.EXPECT().ListRightHolderUserIDs(gomock.Any(), string(rights.ModuleElevationDecide)).Return([]uuid.UUID{admin, author}, nil)
 
 	e := inboxUseCase.Elevation{ID: elevationID, ExerciseID: tools.NewUUIDv7(), ExerciseName: "Web", RequestedBy: author, Devices: "db: 500m / 2Gi", Reason: "big database"}
 	require.NoError(t, router.ElevationRequested(context.Background(), e))

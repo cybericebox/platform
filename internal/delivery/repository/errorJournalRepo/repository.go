@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
@@ -54,7 +55,8 @@ type Queries interface {
 	DeleteErrorTelegramChatsNotIn(ctx context.Context, keep []string) error
 	UpsertErrorTelegramChat(ctx context.Context, arg postgres.UpsertErrorTelegramChatParams) error
 	SetErrorTelegramChatFailing(ctx context.Context, arg postgres.SetErrorTelegramChatFailingParams) error
-	ListSuperAdminEmails(ctx context.Context) ([]string, error)
+	ListRightHolderEmails(ctx context.Context, rightKey string) ([]string, error)
+	UserHoldsRight(ctx context.Context, arg postgres.UserHoldsRightParams) (bool, error)
 }
 
 // Pool is the part of the connection pool the queue statistics use.
@@ -379,8 +381,8 @@ func (r *Repository) SetChatFailing(ctx context.Context, chatID string, failing 
 	return r.q.SetErrorTelegramChatFailing(ctx, postgres.SetErrorTelegramChatFailingParams{ChatID: chatID, Failing: failing, Reason: reason, Now: now})
 }
 
-func (r *Repository) SuperAdminEmails(ctx context.Context) ([]string, error) {
-	return r.q.ListSuperAdminEmails(ctx)
+func (r *Repository) ErrorManagerEmails(ctx context.Context) ([]string, error) {
+	return r.q.ListRightHolderEmails(ctx, string(rights.ErrorsManage))
 }
 
 // queueStatsSQL: jobs that are ready to run (or whose retry time has come) and have not started, and how long the

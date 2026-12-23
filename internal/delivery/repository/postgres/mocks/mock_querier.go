@@ -11458,21 +11458,6 @@ func (mr *MockQuerierMockRecorder) ListEventLiveScreens(ctx, eventID any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventLiveScreens", reflect.TypeOf((*MockQuerier)(nil).ListEventLiveScreens), ctx, eventID)
 }
 
-// ListEventManagerUserIDs mocks base method.
-func (m *MockQuerier) ListEventManagerUserIDs(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEventManagerUserIDs", ctx, eventID)
-	ret0, _ := ret[0].([]uuid.UUID)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListEventManagerUserIDs indicates an expected call of ListEventManagerUserIDs.
-func (mr *MockQuerierMockRecorder) ListEventManagerUserIDs(ctx, eventID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventManagerUserIDs", reflect.TypeOf((*MockQuerier)(nil).ListEventManagerUserIDs), ctx, eventID)
-}
-
 // ListEventManagers mocks base method.
 func (m *MockQuerier) ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]postgres.EventManager, error) {
 	m.ctrl.T.Helper()
@@ -11818,6 +11803,21 @@ func (mr *MockQuerierMockRecorder) ListEventResultChangesAfter(ctx, arg any) *go
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventResultChangesAfter", reflect.TypeOf((*MockQuerier)(nil).ListEventResultChangesAfter), ctx, arg)
 }
 
+// ListEventRightHolderUserIDs mocks base method.
+func (m *MockQuerier) ListEventRightHolderUserIDs(ctx context.Context, arg postgres.ListEventRightHolderUserIDsParams) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventRightHolderUserIDs", ctx, arg)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventRightHolderUserIDs indicates an expected call of ListEventRightHolderUserIDs.
+func (mr *MockQuerierMockRecorder) ListEventRightHolderUserIDs(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventRightHolderUserIDs", reflect.TypeOf((*MockQuerier)(nil).ListEventRightHolderUserIDs), ctx, arg)
+}
+
 // ListEventScheduleChanges mocks base method.
 func (m *MockQuerier) ListEventScheduleChanges(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventScheduleChangesRow, error) {
 	m.ctrl.T.Helper()
@@ -11984,18 +11984,18 @@ func (mr *MockQuerierMockRecorder) ListEventStandLabs(ctx, eventID any) *gomock.
 }
 
 // ListEventStandRecipients mocks base method.
-func (m *MockQuerier) ListEventStandRecipients(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
+func (m *MockQuerier) ListEventStandRecipients(ctx context.Context, arg postgres.ListEventStandRecipientsParams) ([]uuid.UUID, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEventStandRecipients", ctx, eventID)
+	ret := m.ctrl.Call(m, "ListEventStandRecipients", ctx, arg)
 	ret0, _ := ret[0].([]uuid.UUID)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListEventStandRecipients indicates an expected call of ListEventStandRecipients.
-func (mr *MockQuerierMockRecorder) ListEventStandRecipients(ctx, eventID any) *gomock.Call {
+func (mr *MockQuerierMockRecorder) ListEventStandRecipients(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventStandRecipients", reflect.TypeOf((*MockQuerier)(nil).ListEventStandRecipients), ctx, eventID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventStandRecipients", reflect.TypeOf((*MockQuerier)(nil).ListEventStandRecipients), ctx, arg)
 }
 
 // ListEventStandResources mocks base method.
@@ -12356,21 +12356,6 @@ func (m *MockQuerier) ListEventVPNUsage(ctx context.Context, arg postgres.ListEv
 func (mr *MockQuerierMockRecorder) ListEventVPNUsage(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventVPNUsage", reflect.TypeOf((*MockQuerier)(nil).ListEventVPNUsage), ctx, arg)
-}
-
-// ListEventWriteManagerUserIDs mocks base method.
-func (m *MockQuerier) ListEventWriteManagerUserIDs(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEventWriteManagerUserIDs", ctx, eventID)
-	ret0, _ := ret[0].([]uuid.UUID)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListEventWriteManagerUserIDs indicates an expected call of ListEventWriteManagerUserIDs.
-func (mr *MockQuerierMockRecorder) ListEventWriteManagerUserIDs(ctx, eventID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventWriteManagerUserIDs", reflect.TypeOf((*MockQuerier)(nil).ListEventWriteManagerUserIDs), ctx, eventID)
 }
 
 // ListEventsCursor mocks base method.
@@ -14008,21 +13993,6 @@ func (mr *MockQuerierMockRecorder) ListPlatformAccessGrants(ctx, subjectID any) 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPlatformAccessGrants", reflect.TypeOf((*MockQuerier)(nil).ListPlatformAccessGrants), ctx, subjectID)
 }
 
-// ListPlatformAdminUserIDs mocks base method.
-func (m *MockQuerier) ListPlatformAdminUserIDs(ctx context.Context) ([]uuid.UUID, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListPlatformAdminUserIDs", ctx)
-	ret0, _ := ret[0].([]uuid.UUID)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListPlatformAdminUserIDs indicates an expected call of ListPlatformAdminUserIDs.
-func (mr *MockQuerierMockRecorder) ListPlatformAdminUserIDs(ctx any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPlatformAdminUserIDs", reflect.TypeOf((*MockQuerier)(nil).ListPlatformAdminUserIDs), ctx)
-}
-
 // ListPlatformAnalyticsEventSeries mocks base method.
 func (m *MockQuerier) ListPlatformAnalyticsEventSeries(ctx context.Context, arg postgres.ListPlatformAnalyticsEventSeriesParams) ([]postgres.ListPlatformAnalyticsEventSeriesRow, error) {
 	m.ctrl.T.Helper()
@@ -14773,6 +14743,36 @@ func (mr *MockQuerierMockRecorder) ListRevealSetLabs(ctx, arg any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRevealSetLabs", reflect.TypeOf((*MockQuerier)(nil).ListRevealSetLabs), ctx, arg)
 }
 
+// ListRightHolderEmails mocks base method.
+func (m *MockQuerier) ListRightHolderEmails(ctx context.Context, rightKey string) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListRightHolderEmails", ctx, rightKey)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListRightHolderEmails indicates an expected call of ListRightHolderEmails.
+func (mr *MockQuerierMockRecorder) ListRightHolderEmails(ctx, rightKey any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRightHolderEmails", reflect.TypeOf((*MockQuerier)(nil).ListRightHolderEmails), ctx, rightKey)
+}
+
+// ListRightHolderUserIDs mocks base method.
+func (m *MockQuerier) ListRightHolderUserIDs(ctx context.Context, rightKey string) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListRightHolderUserIDs", ctx, rightKey)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListRightHolderUserIDs indicates an expected call of ListRightHolderUserIDs.
+func (mr *MockQuerierMockRecorder) ListRightHolderUserIDs(ctx, rightKey any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRightHolderUserIDs", reflect.TypeOf((*MockQuerier)(nil).ListRightHolderUserIDs), ctx, rightKey)
+}
+
 // ListRunPulseFailedStands mocks base method.
 func (m *MockQuerier) ListRunPulseFailedStands(ctx context.Context, arg postgres.ListRunPulseFailedStandsParams) ([]postgres.ListRunPulseFailedStandsRow, error) {
 	m.ctrl.T.Helper()
@@ -14966,36 +14966,6 @@ func (m *MockQuerier) ListStandingAnswerCorrections(ctx context.Context, eventCh
 func (mr *MockQuerierMockRecorder) ListStandingAnswerCorrections(ctx, eventChallengeID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListStandingAnswerCorrections", reflect.TypeOf((*MockQuerier)(nil).ListStandingAnswerCorrections), ctx, eventChallengeID)
-}
-
-// ListSuperAdminEmails mocks base method.
-func (m *MockQuerier) ListSuperAdminEmails(ctx context.Context) ([]string, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListSuperAdminEmails", ctx)
-	ret0, _ := ret[0].([]string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListSuperAdminEmails indicates an expected call of ListSuperAdminEmails.
-func (mr *MockQuerierMockRecorder) ListSuperAdminEmails(ctx any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSuperAdminEmails", reflect.TypeOf((*MockQuerier)(nil).ListSuperAdminEmails), ctx)
-}
-
-// ListSuperAdminUserIDs mocks base method.
-func (m *MockQuerier) ListSuperAdminUserIDs(ctx context.Context) ([]uuid.UUID, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListSuperAdminUserIDs", ctx)
-	ret0, _ := ret[0].([]uuid.UUID)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListSuperAdminUserIDs indicates an expected call of ListSuperAdminUserIDs.
-func (mr *MockQuerierMockRecorder) ListSuperAdminUserIDs(ctx any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSuperAdminUserIDs", reflect.TypeOf((*MockQuerier)(nil).ListSuperAdminUserIDs), ctx)
 }
 
 // ListTaskVariantIssuedFlags mocks base method.
@@ -21499,6 +21469,21 @@ func (m *MockQuerier) UseUserTOTPStep(ctx context.Context, arg postgres.UseUserT
 func (mr *MockQuerierMockRecorder) UseUserTOTPStep(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UseUserTOTPStep", reflect.TypeOf((*MockQuerier)(nil).UseUserTOTPStep), ctx, arg)
+}
+
+// UserHoldsRight mocks base method.
+func (m *MockQuerier) UserHoldsRight(ctx context.Context, arg postgres.UserHoldsRightParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UserHoldsRight", ctx, arg)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UserHoldsRight indicates an expected call of UserHoldsRight.
+func (mr *MockQuerierMockRecorder) UserHoldsRight(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UserHoldsRight", reflect.TypeOf((*MockQuerier)(nil).UserHoldsRight), ctx, arg)
 }
 
 // UserTOTPExists mocks base method.
