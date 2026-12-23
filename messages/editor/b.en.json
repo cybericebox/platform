@@ -563,6 +563,7 @@
   "ed.b.block.subtitlesType": "Choose WebVTT subtitles (.vtt)",
   "ed.b.insert.caption": "Caption",
   "ed.b.insert.captionPrefix": "Caption:",
+  "ed.b.insert.titlePrefix": "Title:",
   "ed.b.insert.caption.placeholder": "Text under the block",
   "ed.b.insert.poster": "Cover",
   "ed.b.insert.poster.add": "Add a cover",

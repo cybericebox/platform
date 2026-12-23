@@ -563,6 +563,7 @@
   "ed.b.block.subtitlesType": "Потрібні субтитри WebVTT (.vtt)",
   "ed.b.insert.caption": "Підпис",
   "ed.b.insert.captionPrefix": "Підпис:",
+  "ed.b.insert.titlePrefix": "Назва:",
   "ed.b.insert.caption.placeholder": "Текст під блоком",
   "ed.b.insert.poster": "Обкладинка",
   "ed.b.insert.poster.add": "Додати обкладинку",

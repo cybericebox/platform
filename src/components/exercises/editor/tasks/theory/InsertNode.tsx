@@ -166,14 +166,14 @@ function Insert({ api, nodeKey, block, at, n }: { api: InsertApi; nodeKey: NodeK
           play={video && <a className="theory-video__play" href={videoLink(video.Provider, video.VideoID)} target="_blank" rel="noopener noreferrer" aria-label={t("ed.d.theory.open", { provider })}><Play aria-hidden="true" /></a>} />
         {line("Url", t("ed.b.block.link"), { keep: !video })}
         {block.Url && !video && <p role="alert" className="text-xs font-medium text-destructive">{t("ed.b.val.videoLink")}</p>}
-        {line("Title", t("ed.b.block.title"), { maxLength: 120 })}
+        {line("Title", t("ed.b.block.title"), { prefix: t("ed.b.insert.titlePrefix"), maxLength: 120 })}
         {caption()}
         {extras(["Poster"])}
       </>
     }
     if (block.Type === "video") return <>
       {block.FileID ? <FileVideo key={`${block.FileID}:${block.Subtitles?.FileID}`} fileId={block.FileID} title={block.Title || block.Name} posterId={block.Poster?.FileID} subtitlesId={block.Subtitles?.FileID} /> : <p className="text-sm [overflow-wrap:anywhere]">{block.Name}</p>}
-      {line("Title", t("ed.b.block.title"), { maxLength: 120 })}
+      {line("Title", t("ed.b.block.title"), { prefix: t("ed.b.insert.titlePrefix"), maxLength: 120 })}
       {caption()}
       {extras(["Poster", "Subtitles"])}
     </>
@@ -213,12 +213,12 @@ const SLOTS = {
   Subtitles: { name: "ed.b.insert.subtitles", add: "ed.b.insert.subtitles.add", remove: "ed.b.insert.subtitles.remove" },
 } as const
 
-/** The cover and the subtitles: a chosen file stays in sight, the offer to add one only while the insert is selected. */
+/** The cover and the subtitles: only while the insert is selected, or while a file goes up or is refused. */
 function Extras({ api, block, at, slots, onRemove }: { api: InsertApi; block: ContentFormValues; at: string; slots: Slot[]; onRemove: (slot: Slot) => void }) {
   const poster = useFieldError(`${at}.Poster`)
   const subtitles = useFieldError(`${at}.Subtitles`)
   const errors = { Poster: poster, Subtitles: subtitles }
-  const keep = slots.some((slot) => block[slot] || errors[slot] || api.uploads[`${block.Key}:${slot}`])
+  const keep = slots.some((slot) => errors[slot] || api.uploads[`${block.Key}:${slot}`])
   return <div className="theory-insert__edit" data-keep={keep || undefined}>
     {slots.map((slot) => {
       const file = block[slot]
