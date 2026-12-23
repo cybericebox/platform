@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { onServiceRestored } from "./serviceStatus"
 
 export const POLL_INTERVAL_MS = 20_000
 
@@ -45,7 +46,8 @@ export function usePolling(load: () => Promise<void>, enabled: boolean, interval
     const timer = setInterval(() => { if (!document.hidden) void refresh() }, intervalMs)
     const onVisible = () => { if (!document.hidden && Date.now() - lastRun.current >= intervalMs) void refresh() }
     document.addEventListener("visibilitychange", onVisible)
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible) }
+    const unsubscribe = onServiceRestored(() => void refresh(true))
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); unsubscribe() }
   }, [enabled, intervalMs, refresh])
 
   return { updatedAt, refreshing, refresh }

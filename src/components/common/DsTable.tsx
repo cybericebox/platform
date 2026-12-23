@@ -19,7 +19,7 @@ const HEAD_H = 36
 export function TableWrap({ label, rows = 6, minHeight, fill, scrollRef, className, children }: { label: string; rows?: number; minHeight?: number; fill?: boolean; scrollRef?: Ref<HTMLDivElement>; className?: string; children: ReactNode }) {
   // With `minHeight` the whole block (header + state) keeps that height, the state cell takes the rest.
   const style = { "--ib-state-h": minHeight ? `${Math.max(120, minHeight - HEAD_H)}px` : `${rows * ROW_H}px`, minHeight } as React.CSSProperties
-  return <div ref={scrollRef} role="region" tabIndex={0} aria-label={label} style={style} className={cn("ib-table-wrap [container-type:inline-size] rounded-lg border border-border bg-card", fill && "ib-table-wrap--fill", className)}>{children}</div>
+  return <div ref={scrollRef} data-scroll-memory role="region" tabIndex={0} aria-label={label} style={style} className={cn("ib-table-wrap [container-type:inline-size] rounded-lg border border-border bg-card", fill && "ib-table-wrap--fill", className)}>{children}</div>
 }
 
 export type TableStateKind = "loading" | "empty" | "error"

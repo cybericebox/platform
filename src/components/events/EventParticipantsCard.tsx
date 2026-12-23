@@ -1,5 +1,6 @@
 "use client"
 
+import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { apiGet, apiPost } from "@/api/client"
@@ -44,10 +45,10 @@ function nameOf(user: UserSummary | undefined, fallback: string): string {
 export function EventParticipantsCard({ eventID, editable }: { eventID: string; editable: boolean }) {
   const [filter, setFilter] = useState("")
   const [reloadKey, setReloadKey] = useState(0)
-  const [items, setItems] = useState<Participant[]>([])
-  const [users, setUsers] = useState<Record<string, UserSummary>>({})
-  const [cursor, setCursor] = useState("")
-  const [loading, setLoading] = useState(true)
+  const [items, setItems] = useCachedState<Participant[]>(`event:${eventID}:participants:${filter}`, [], true)
+  const [users, setUsers] = useCachedState<Record<string, UserSummary>>(`event:${eventID}:participants:users`, {})
+  const [cursor, setCursor] = useCachedState(`event:${eventID}:participants:${filter}:cursor`, "", true)
+  const [loading, setLoading] = useState(() => !hasCached(`event:${eventID}:participants:`))
   const [loadingMore, setLoadingMore] = useState(false)
   const [busyIDs, setBusyIDs] = useState<string[]>([])
   const [rejecting, setRejecting] = useState<Participant | null>(null)
@@ -63,7 +64,7 @@ export function EventParticipantsCard({ eventID, editable }: { eventID: string; 
       .catch((cause) => { if (active) setError({ message: t("admin.events.participants.loadError"), cause }) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [eventID, filter, reloadKey])
+  }, [eventID, filter, reloadKey, setItems, setCursor])
 
   useEffect(() => {
     let active = true
@@ -77,7 +78,7 @@ export function EventParticipantsCard({ eventID, editable }: { eventID: string; 
         })
       })
     return () => { active = false }
-  }, [items])
+  }, [items, setUsers])
 
   async function loadMore() {
     if (!cursor || loadingMore) return

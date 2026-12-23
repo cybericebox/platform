@@ -1,4 +1,5 @@
 "use client"
+import { useCachedState } from "@/lib/pageCache"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Plus } from "lucide-react"
@@ -23,7 +24,7 @@ export function customTemplateHref(channel: TemplateChannel, id?: string): strin
 // The custom templates (saved broadcast messages, not bound to any platform action) that send on `channel`, for a
 // templates page. Loaded only for whoever may manage them (notifications.broadcast).
 export function useCustomTemplates(channel: TemplateChannel, enabled: boolean) {
-  const [rows, setRows] = useState<BroadcastTemplate[] | null>(null)
+  const [rows, setRows] = useCachedState<BroadcastTemplate[] | null>("templates:custom", null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -34,7 +35,7 @@ export function useCustomTemplates(channel: TemplateChannel, enabled: boolean) {
       (cause) => { if (!cancelled) setError({ cause }) },
     )
     return () => { cancelled = true }
-  }, [enabled, attempt])
+  }, [enabled, attempt, setRows])
   return {
     rows: enabled ? (rows ?? []).filter((row) => (row.Channels ?? []).includes(channel)) : [],
     loading: enabled && rows === null && !error,

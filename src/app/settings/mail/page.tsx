@@ -1,4 +1,5 @@
 "use client"
+import { useCachedState } from "@/lib/pageCache"
 import { ApiError } from "@/api/client"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -47,8 +48,9 @@ export default function Page() {
   const { can } = useRole()
   const allowed = can("platform.settings.read")
   const canWrite = can("platform.settings.write")
-  const [settings, setSettings] = useState<MailSettings | null>(null)
-  const [identity, setIdentity] = useState<IdentityForm | null>(null)
+  const [settings, setSettings] = useCachedState<MailSettings | null>("settings:mail", null)
+  const identityEdits = useRef(0)
+  const [identity, setIdentity] = useState<IdentityForm | null>(() => (settings ? identityFrom(settings) : null))
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
   const [validated, setValidated] = useState(false)
   const [domainError, setDomainError] = useState("")
@@ -57,13 +59,13 @@ export default function Page() {
   const [notice, setNotice] = useState("")
   // The save busies only its own button: nothing else on the page is disabled while it runs.
   const [identityBusy, setIdentityBusy] = useState(false)
-  const identityEdits = useRef(0)
   const identityDirty = !!identity && !!settings && !sameTemplateValue(identityInput(identity), identityInput(identityFrom(settings)))
 
   const apply = useCallback((next: MailSettings) => {
     setSettings(next)
-    setIdentity(identityFrom(next))
-  }, [])
+    // The kept settings may already be in the form: a quiet refresh never overwrites what was typed since.
+    if (identityEdits.current === 0) setIdentity(identityFrom(next))
+  }, [setSettings])
 
   const load = useCallback(async () => {
     setLoadError(null)
@@ -108,7 +110,7 @@ export default function Page() {
   const reloadProviders = useCallback(async () => {
     const next = await getMailSettings()
     setSettings((current) => current && { ...current, Providers: next.Providers })
-  }, [])
+  }, [setSettings])
 
   const disabled = !canWrite
   const effective = settings?.Effective

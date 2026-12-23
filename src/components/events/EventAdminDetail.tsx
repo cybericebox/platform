@@ -1,5 +1,6 @@
 "use client"
 
+import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { getEvent, getEventSchedule, listEventManagers, setEventInfrastructure, updateEvent, type Event, type EventManager, type EventRow, type EventSchedule } from "@/api/events/catalog"
 import { EventParticipantsCard } from "@/components/events/EventParticipantsCard"
@@ -83,14 +84,14 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
     else url.searchParams.set("tab", next)
     window.history.replaceState(window.history.state, "", url)
   }
-  const [event, setEvent] = useState<Event | null>(null)
-  const [managers, setManagers] = useState<EventManager[]>([])
+  const [event, setEvent] = useCachedState<Event | null>(`event:${id}`, null)
+  const [managers, setManagers] = useCachedState<EventManager[]>(`event:${id}:managers`, [])
   const { draft, setDraft, dirty: isDirty, accept } = useSavedDraft(event ? formOf(event) : null, payloadOf)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !hasCached(`event:${id}`))
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
-  const [schedule, setSchedule] = useState<EventSchedule | null>(null)
+  const [schedule, setSchedule] = useCachedState<EventSchedule | null>(`event:${id}:schedule`, null)
   const [tagConfirm, setTagConfirm] = useState(false)
-  const [managersLoading, setManagersLoading] = useState(true)
+  const [managersLoading, setManagersLoading] = useState(() => !hasCached(`event:${id}:managers`))
   const [managersError, setManagersError] = useState<{ cause: unknown } | null>(null)
   const [fields, setFields] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
@@ -109,7 +110,7 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
     } finally {
       setLoading(false)
     }
-  }, [id])
+  }, [id, setEvent])
 
   const loadManagers = useCallback(async () => {
     try {
@@ -120,7 +121,7 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
     } finally {
       setManagersLoading(false)
     }
-  }, [id])
+  }, [id, setManagers])
 
   useEffect(() => {
     if (!id) return
@@ -143,7 +144,7 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
       .catch((cause) => { if (active) setManagersError({ cause }) })
       .finally(() => { if (active) setManagersLoading(false) })
     return () => { active = false }
-  }, [id])
+  }, [id, setEvent, setManagers, setSchedule])
 
   function retryEvent() {
     setLoading(true)

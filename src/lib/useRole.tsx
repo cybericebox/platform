@@ -2,6 +2,8 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 import { fetchMe, type Me } from "@/lib/auth"
+import { ACCESS_REFUSED_EVENT, clearPageCache } from "@/lib/pageCache"
+import { clearUserNameCache } from "@/lib/userNames"
 import { isBackendUnreachable, onServiceRestored, reportServiceUnavailable } from "@/lib/serviceStatus"
 
 export type Role = "user" | "admin_viewer" | "admin" | "super_admin"
@@ -12,8 +14,16 @@ function covers(held: string, required: string): boolean {
   return held === "*" || held === required || required.startsWith(held + ".")
 }
 
+// Who is signed in and with which rights: what was read belongs to exactly this.
+const identityOf = (me: Me) => JSON.stringify([me.ID, me.Role, [...(me.Permissions ?? [])].sort()])
+
+// The session is checked again when the person comes back to the tab, at most this often.
+export const RECHECK_AFTER_MS = 5_000
+
 export interface RoleState {
   me: Me | null
+  /** Changes with the account or its rights: the shell starts the page over on it. */
+  identity?: string
   role: Role | null
   isLoading: boolean
   /** The session check failed (5xx / network error): neither signed in nor signed out. */
@@ -40,14 +50,37 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
+  const [identity, setIdentity] = useState("")
   const runRef = useRef(0)
+  const known = useRef<string | null>(null)
+  const checkedAt = useRef(0)
 
   const load = useCallback(() => {
     const run = ++runRef.current
+    checkedAt.current = Date.now()
     void fetchMe()
-      .then((m) => { if (run === runRef.current) { setMe(m); setError(null); setIsLoading(false) } })
+      .then((m) => {
+        if (run !== runRef.current) return
+        const next = m ? identityOf(m) : null
+        // Signed out, another account or other rights: nothing read for the previous one may be shown again.
+        // Cleared before the new state renders, so the pages that start over find nothing.
+        if (known.current !== null && known.current !== next) {
+          clearPageCache()
+          clearUserNameCache()
+        }
+        known.current = next
+        setIdentity(next ?? "")
+        setMe(m)
+        setError(null)
+        setIsLoading(false)
+      })
       .catch((err: unknown) => {
         if (run !== runRef.current) return
+        // A re-check of a known session that did not get through changes nothing on screen.
+        if (known.current !== null) {
+          if (isBackendUnreachable(err)) reportServiceUnavailable()
+          return
+        }
         setMe(null)
         // The backend cannot be reached: the service gate probes once after the grace period and shows its overlay, the loader stays, and the check re-runs when the gate sees the backend back.
         if (isBackendUnreachable(err)) { setError(null); reportServiceUnavailable(); return }
@@ -63,7 +96,20 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
     const runs = runRef
     load()
     const unsubscribe = onServiceRestored(load)
-    return () => { runs.current++; unsubscribe() }
+    const recheck = () => {
+      if (document.hidden || known.current === null || Date.now() - checkedAt.current < RECHECK_AFTER_MS) return
+      load()
+    }
+    window.addEventListener("focus", recheck)
+    window.addEventListener(ACCESS_REFUSED_EVENT, recheck)
+    document.addEventListener("visibilitychange", recheck)
+    return () => {
+      runs.current++
+      unsubscribe()
+      window.removeEventListener("focus", recheck)
+      window.removeEventListener(ACCESS_REFUSED_EVENT, recheck)
+      document.removeEventListener("visibilitychange", recheck)
+    }
   }, [load])
 
   const role = (me?.Role as Role | undefined) ?? null
@@ -74,7 +120,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   )
 
   return (
-    <RoleContext.Provider value={{ me, role, isLoading, error, retry, permissions, can }}>
+    <RoleContext.Provider value={{ me, identity, role, isLoading, error, retry, permissions, can }}>
       {children}
     </RoleContext.Provider>
   )

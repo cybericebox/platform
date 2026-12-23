@@ -14,6 +14,7 @@
  * always targets the most editable / interesting version.
  */
 
+import { useCachedState } from "@/lib/pageCache"
 import { Suspense, useEffect, useState } from "react"
 import Link from "next/link"
 import { t } from "@/i18n/t"
@@ -86,7 +87,7 @@ function EmailTemplateList() {
   const custom = useCustomTemplates("email", canCustom)
   const [kind, setKind] = useState<TemplateKindFilter>("all")
   const [sort, setSort] = useState<TemplateSort>({ key: "type", dir: "asc" })
-  const [entries, setEntries] = useState<LatestEntry[] | null>(null)
+  const [entries, setEntries] = useCachedState<LatestEntry[] | null>("templates:email", null)
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [search, setSearch] = useState("")
@@ -95,7 +96,7 @@ function EmailTemplateList() {
     latestEmailTemplates()
       .then(setEntries)
       .catch((cause) => setLoadError({ cause }))
-  }, [attempt])
+  }, [attempt, setEntries])
 
   // Collect all UpdatedByUserID values using fallback logic
   const userIds: (string | null | undefined)[] = (entries ?? []).map((entry) => {

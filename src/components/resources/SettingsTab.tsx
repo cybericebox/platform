@@ -22,8 +22,8 @@ const poolOf = (text: AmountText) => textToAmount(text) ?? { CPUMillicores: 0, M
 
 /** The always-on minimum of the test pool, and the capacity the calendar sees per agent. */
 export function SettingsTab({ canWrite, onSaved }: { canWrite: boolean; onSaved: () => void }) {
-  const settings = useCalendarResource(getSettings, true)
-  const capacity = useCalendarResource(getCapacity, true)
+  const settings = useCalendarResource("settings", getSettings, true)
+  const capacity = useCalendarResource("capacity", getCapacity, true)
   const { draft: text, setDraft: setText, dirty, accept } = useSavedDraft(amountToText(settings.data?.TestPool), poolOf)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")

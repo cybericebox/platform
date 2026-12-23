@@ -35,7 +35,7 @@ type Decision = { request: ChangeRequest; approve: boolean }
 export function ChangeRequestsTab({ canWrite, version, onDecided }: { canWrite: boolean; version: number; onDecided: () => void }) {
   const [status, setStatus] = useState<"all" | ChangeStatus>("pending")
   const [query, setQuery] = useState("")
-  const { data, error, refresh } = useCalendarResource(() => listChangeRequests(status === "all" ? {} : { status }), true, `${status}|${version}`)
+  const { data, error, refresh } = useCalendarResource("requests", () => listChangeRequests(status === "all" ? {} : { status }), true, `${status}|${version}`)
   const [decision, setDecision] = useState<Decision | null>(null)
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)

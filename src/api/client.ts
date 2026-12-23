@@ -4,6 +4,7 @@
 // and the browser stores/sends the host-scoped __Host-session cookie. No
 // silent-auth bootstrap — a plain credentialed fetch is authoritative.
 
+import { ACCESS_REFUSED_EVENT } from "@/lib/pageCache"
 import { apiOrigin, idOrigin } from "@/lib/origins"
 import { SECOND_FACTOR_ENROLMENT_REQUIRED, secondFactorRedirectTarget } from "@/lib/signInRedirect"
 import { isNetworkOutage, isUnreachableResponse, reportServiceUnavailable } from "@/lib/serviceStatus"
@@ -133,6 +134,8 @@ async function finishRequest<T>(res: Response, opts: ApiOptions): Promise<T> {
     redirectToSecondFactor()
     return new Promise<never>(() => {})
   }
+
+  if (res.status === 403 && typeof window !== "undefined") window.dispatchEvent(new Event(ACCESS_REFUSED_EVENT))
 
   if (!res.ok) {
     throw new ApiError(

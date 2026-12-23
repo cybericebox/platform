@@ -1,4 +1,5 @@
 "use client"
+import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { apiGet, apiPut } from "@/api/client"
 import { t } from "@/i18n/t"
@@ -28,13 +29,13 @@ const rowKey = (s: Setting) => `${s.NotificationType}::${s.Channel}`
 
 export function GlobalSettingsTab() {
   const canWrite = useRole().can("notifications.settings.write")
-  const [rows, setRows] = useState<Setting[]>([])
-  const [loading, setLoading] = useState(true)
+  const [rows, setRows] = useCachedState<Setting[]>("notifications:global", [])
+  const [loading, setLoading] = useState(() => !hasCached("notifications:global"))
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
   // Saves run one after another; the switches react at once and are never disabled by a pending save.
   // latest is set together with rows, so a click right after the load never sees an empty list.
-  const latest = useRef<Setting[]>([])
+  const latest = useRef<Setting[]>(rows)
   const queue = useRef<Promise<void>>(Promise.resolve())
   const [confirmOff, setConfirmOff] = useState<Setting | null>(null)
 
@@ -49,7 +50,7 @@ export function GlobalSettingsTab() {
       .catch((cause) => { if (!cancelled) setError({ cause }) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [attempt])
+  }, [attempt, setRows])
 
   function patchRow(key: string, field: "Enabled" | "UserCanChange" | "UserDefault", value: boolean) {
     const next = latest.current.map((r) => (rowKey(r) === key ? { ...r, [field]: value } : r))

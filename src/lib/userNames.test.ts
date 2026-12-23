@@ -9,12 +9,12 @@ import { apiGet } from "@/api/client"
 const mockApiGet = vi.mocked(apiGet)
 
 // Import after mock is registered; re-import is stable — cache isolation is
-// handled via the exported __clearUserNameCache() helper.
-import { fetchUserName, useUserNames, __clearUserNameCache } from "./userNames"
+// handled via the exported clearUserNameCache() helper.
+import { fetchUserName, useUserNames, clearUserNameCache } from "./userNames"
 
 beforeEach(() => {
   vi.clearAllMocks()
-  __clearUserNameCache()
+  clearUserNameCache()
 })
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 "use client"
+import { useCachedState } from "@/lib/pageCache"
 import { ApiError } from "@/api/client"
 import { Pencil, Power, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -239,7 +240,7 @@ function BannerDialog({ banner, onClose, onSaved }: { banner: Banner | "new"; on
 
 export function BannersAdmin() {
   const canWrite = useRole().can("notifications.banners.write")
-  const [banners, setBanners] = useState<Banner[] | null>(null)
+  const [banners, setBanners] = useCachedState<Banner[] | null>("banners", null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [editing, setEditing] = useState<Banner | "new" | null>(null)
   const [removing, setRemoving] = useState<Banner | null>(null)
@@ -248,11 +249,11 @@ export function BannersAdmin() {
   const [actionError, setActionError] = useState("")
   // Activate/deactivate saves run one after another; the row reacts at once and no button waits for the server.
   const toggleQueue = useRef<Promise<void>>(Promise.resolve())
-  const latest = useRef<Banner[] | null>(null)
+  const latest = useRef<Banner[] | null>(banners)
 
   const load = useCallback(() => {
     listBanners().then((rows) => { latest.current = rows; setBanners(rows); setError(null) }).catch((cause) => setError({ cause }))
-  }, [])
+  }, [setBanners])
   useEffect(() => { queueMicrotask(load) }, [load])
 
   function toggle(banner: Banner) {

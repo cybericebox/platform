@@ -115,7 +115,7 @@ describe("MailProvidersCard", () => {
       LastError: "535 authentication failed", LastErrorAt: "2026-10-01T09:00:00Z", LastUsedAt,
     })])} />)
     expect(screen.queryByTestId("mail-provider-error")).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Історія помилок" })).toHaveAttribute("href", "/errors/?kind=mail&status=all&q=smtp-provider%3Ap1")
+    expect(screen.getByRole("link", { name: "Історія помилок" })).toHaveAttribute("href", "/errors?kind=mail&status=all&q=smtp-provider%3Ap1")
     expect(latest?.Providers[0].LastError).toBe("535 authentication failed")
   })
 

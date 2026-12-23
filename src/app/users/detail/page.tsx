@@ -1,4 +1,5 @@
 "use client"
+import { useCachedState } from "@/lib/pageCache"
 import { Suspense, useEffect, useRef, useState } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
@@ -59,7 +60,7 @@ function Detail() {
   const router = useRouter()
   const { can, me, role: callerRole } = useRole()
 
-  const [user, setUser] = useState<UserDetail | null>(null)
+  const [user, setUser] = useCachedState<UserDetail | null>(`user:${id}`, null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
@@ -76,9 +77,9 @@ function Detail() {
       .catch((error) => { if (active) { setNotFound(isNotFound(error)); setLoadError(isNotFound(error) ? null : { cause: error }) } })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [id, reloadKey])
+  }, [id, reloadKey, setUser])
 
-  const [participations, setParticipations] = useState<Participation[] | null>(null)
+  const [participations, setParticipations] = useCachedState<Participation[] | null>(`user:${id}:participations`, null)
   const [participationsError, setParticipationsError] = useState<{ cause: unknown } | null>(null)
   const [participationsKey, setParticipationsKey] = useState(0)
   useEffect(() => {
@@ -89,7 +90,7 @@ function Detail() {
       .then((items) => { if (active) setParticipations(Array.isArray(items) ? items : []) })
       .catch((cause) => { if (active) setParticipationsError({ cause }) })
     return () => { active = false }
-  }, [id, participationsKey])
+  }, [id, participationsKey, setParticipations])
 
   const [endingSessions, setEndingSessions] = useState(false)
   const [sessionsBusy, setSessionsBusy] = useState(false)
@@ -174,7 +175,7 @@ function Detail() {
     } catch { setDeleteError(true); setDeleteBusy(false) }
   }
 
-  if (loading && id) {
+  if (loading && !user && id) {
     return <LoadingArea className="h-full" label={t("admin.loading")} />
   }
   if (loadError) {

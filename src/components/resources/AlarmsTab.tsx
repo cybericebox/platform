@@ -12,7 +12,7 @@ import { formatDateTime } from "@/lib/locale"
 import { Badge, Th, formatAmount, useCalendarResource } from "./resourceView"
 
 export function AlarmsTab({ canWrite, version, onChanged }: { canWrite: boolean; version: number; onChanged: () => void }) {
-  const { data, error, refresh, setData } = useCalendarResource(listOpenAlarms, true, String(version))
+  const { data, error, refresh, setData } = useCalendarResource("alarms", listOpenAlarms, true, String(version))
   const [busy, setBusy] = useState<string | null>(null)
   const [rechecking, setRechecking] = useState(false)
 
