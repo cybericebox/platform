@@ -573,6 +573,7 @@ POST /api/exercises/:id/images/check | refused
 POST /api/exercises/:id/images/service | refused
 POST /api/exercises/:id/proposals | refused
 POST /api/exercises/:id/publish | refused
+GET /api/exercises/:id/roles | refused
 POST /api/exercises/:id/unarchive | refused
 GET /api/exercises/:id/usage | refused
 GET /api/exercises/:id/variant-stats | refused

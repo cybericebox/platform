@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"html"
 	"net/mail"
-	"slices"
 	"strings"
 	"time"
 
@@ -314,6 +313,34 @@ func offered() []string {
 	return out
 }
 
+// givable reports whether a role can be given at the event: a ready role of an event or one composed for this event,
+// and not the owner, who changes by being replaced.
+func (u *Staff) givable(ctx context.Context, repo Repository, eventID uuid.UUID, key string) (bool, error) {
+	if key == rights.RoleEventOwner {
+		return false, nil
+	}
+	role, err := repo.GetAccessRole(ctx, key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, platformErr(err, "Failed to read the role")
+	}
+	return rights.Kind(role.Kind) == rights.KindEvent && (!role.EventID.Valid || role.EventID.UUID == eventID), nil
+}
+
+// roleTitle is how a letter names a role: the ready ones in their own words, a composed one by its name.
+func (u *Staff) roleTitle(ctx context.Context, repo Repository, key string) string {
+	if title := usertext.StaffRoleInstrumental(key); title != key {
+		return title
+	}
+	role, err := repo.GetAccessRole(ctx, key)
+	if err != nil {
+		return key
+	}
+	return role.Name
+}
+
 // mayGive is the delegation rule for giving or taking away a role: every right of the role is held at the event.
 func (u *Staff) mayGive(ctx context.Context, repo Repository, actor uuid.UUID, name string, eventID uuid.UUID) error {
 	role, err := repo.GetAccessRole(ctx, name)
@@ -519,7 +546,7 @@ func (u *Staff) notify(ctx context.Context, repo Repository, e postgres.GetStaff
 		return nil
 	}
 	payload := &signalModel.EventManagerPayload{ScopeEventID: e.ID, SubjectUserID: userID, EventTag: e.Tag, EventName: e.Name,
-		ManagerRole: strings.TrimPrefix(role, "event_"), RoleName: usertext.StaffRoleInstrumental(role)}
+		ManagerRole: strings.TrimPrefix(role, "event_"), RoleName: u.roleTitle(ctx, repo, role)}
 	if err := signalUseCase.NewPublisher(signalOutboxRepo.New(repo), u.now).Publish(ctx, signalModel.TypeEventManagerAssigned, payload); err != nil {
 		return platformErr(err, "Failed to publish the staff notice")
 	}
@@ -565,7 +592,9 @@ func (u *Staff) GrantStaff(ctx context.Context, eventID uuid.UUID, in GrantInput
 	if err != nil {
 		return GrantResult{}, err
 	}
-	if !slices.Contains(offered(), in.Role) {
+	if givable, gErr := u.givable(ctx, u.repo, eventID, in.Role); gErr != nil {
+		return GrantResult{}, gErr
+	} else if !givable {
 		return GrantResult{}, eventStaffModel.ErrRoleNotOffered.Err()
 	}
 	addr, err := cleanEmail(in.Email)
@@ -886,7 +915,7 @@ func (u *Staff) sendInvitation(ctx context.Context, e postgres.GetStaffEventRow,
 		until = usertext.StaffUntil(*in.Until)
 	}
 	url := fmt.Sprintf("https://%s.%s/", e.Tag, u.eventDomain)
-	role := usertext.StaffRoleInstrumental(in.Role)
+	role := u.roleTitle(ctx, u.repo, in.Role)
 	msg := email.Message{To: addr, Subject: usertext.StaffInvitationSubject(e.Name),
 		Text: usertext.StaffInvitationText(e.Name, role, until, url),
 		HTML: usertext.StaffInvitationHTML(html.EscapeString(e.Name), html.EscapeString(role), html.EscapeString(until), html.EscapeString(url))}
@@ -1235,8 +1264,8 @@ func (u *Staff) authorStillMayGive(ctx context.Context, repo Repository, inv pos
 		return false, nil
 	}
 	role := inv.RoleKey
-	if !slices.Contains(offered(), role) {
-		return false, nil
+	if givable, err := u.givable(ctx, repo, inv.EventID, role); err != nil || !givable {
+		return false, err
 	}
 	// A blocked or deleted author keeps their grants (the tombstone and the rows stay), but their word no longer counts.
 	if active, err := repo.IsActiveAccount(ctx, inv.InvitedBy.UUID); err != nil {

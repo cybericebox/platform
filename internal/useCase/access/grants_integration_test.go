@@ -94,6 +94,8 @@ func TestAGroupGrantWaitsForAMemberWhoIsBeingApproved(t *testing.T) {
 	event := f.event()
 	owner, member := f.user("owner@test.test"), f.user("member@test.test")
 	f.exec(`INSERT INTO event_access_grants (event_id, subject_id, role_key) VALUES ($1, $2, 'event_owner')`, event, owner)
+	// Giving a role to a group is for who handles groups.
+	f.exec(`INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'admin')`, owner)
 	group := uuid.Must(uuid.NewV7())
 	f.exec(`INSERT INTO access_groups (id, name) VALUES ($1, 'Jury')`, group)
 	f.exec(`INSERT INTO access_group_members (group_id, user_id) VALUES ($1, $2)`, group, member)

@@ -1,5 +1,5 @@
 GET    /api/access/grants | gate: self | layers: accessRole.requireRead | keys: access.grants.read @ platform
-POST   /api/access/grants | gate: self | layers: accessRole.requireManage,stepUpLayer | keys: access.grants.create @ platform
+POST   /api/access/grants | gate: self | layers: accessRole.requireManage,middleware.RateLimitPerUser.func,stepUpLayer | keys: access.grants.create @ platform
 DELETE /api/access/grants/:grantID | gate: self | layers: accessRole.requireManage,stepUpLayer | keys: access.grants.delete @ platform
 GET    /api/access/groups | gate: users.role.write | layers: - | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform
 POST   /api/access/groups | gate: * | layers: stepUpLayer | keys: access.groups.manage @ platform
@@ -562,7 +562,7 @@ GET    /api/exercises/:id/elevation | gate: self | layers: exercise.authorize.fu
 POST   /api/exercises/:id/elevation | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 POST   /api/exercises/:id/files/lookup | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 GET    /api/exercises/:id/grants | gate: self | layers: accessRole.requireRead | keys: exercises.audiences.update @ object(exercise)
-POST   /api/exercises/:id/grants | gate: self | layers: accessRole.requireManage,stepUpLayer | keys: exercises.audiences.update @ object(exercise)
+POST   /api/exercises/:id/grants | gate: self | layers: accessRole.requireManage,middleware.RateLimitPerUser.func,stepUpLayer | keys: exercises.audiences.update @ object(exercise)
 DELETE /api/exercises/:id/grants/:grantID | gate: self | layers: accessRole.requireManage,stepUpLayer | keys: exercises.audiences.update @ object(exercise)
 POST   /api/exercises/:id/images | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 POST   /api/exercises/:id/images/blobs | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
@@ -572,6 +572,7 @@ POST   /api/exercises/:id/images/check | gate: self | layers: exercise.authorize
 POST   /api/exercises/:id/images/service | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 POST   /api/exercises/:id/proposals | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.publish,event.exercises.publish) @ object(exercise)
 POST   /api/exercises/:id/publish | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.publish,event.exercises.publish) @ object(exercise)
+GET    /api/exercises/:id/roles | gate: self | layers: accessRole.requireRead | keys: exercises.audiences.update @ object(exercise)
 POST   /api/exercises/:id/unarchive | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 GET    /api/exercises/:id/usage | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
 GET    /api/exercises/:id/variant-stats | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)

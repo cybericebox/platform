@@ -27563,6 +27563,55 @@
                 }
             }
         },
+        "/exercises/{id}/roles": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "access"
+                ],
+                "summary": "The roles that can be given on a module",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "module",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/accessRole.roleResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/exercises/{id}/unarchive": {
             "post": {
                 "produces": [
@@ -35633,10 +35682,13 @@
             "type": "object",
             "required": [
                 "Role",
-                "SubjectID",
                 "SubjectType"
             ],
             "properties": {
+                "Email": {
+                    "description": "Email names a person by their exact address instead of SubjectID. At an event an address without an account gets\nan invitation (the answer is the same); elsewhere it is refused.",
+                    "type": "string"
+                },
                 "ExpiresAt": {
                     "type": "string"
                 },
@@ -36490,7 +36542,7 @@
             "type": "object",
             "properties": {
                 "EnrolmentRequired": {
-                    "description": "EnrolmentRequired: the account (a platform super administrator) must set up a passkey or an authenticator app and\nhas none; until then every other route answers 403 SECOND_FACTOR_ENROLMENT_REQUIRED.",
+                    "description": "EnrolmentRequired is always false: no account is held at the enrolment. It stays until the ID site stops\nreading it.",
                     "type": "boolean"
                 },
                 "HasPassword": {

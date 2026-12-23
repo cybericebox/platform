@@ -443,6 +443,7 @@
   "34213": "The person or group was not found",
   "34214": "The grant was not found",
   "34215": "The event or module was not found",
+  "34218": "There is no account with this email",
   "40211": "Event already has its own template for this notification type",
   "40903": "Module with this name already exists",
   "41102": "Event with this tag already exists",

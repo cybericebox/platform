@@ -19,11 +19,14 @@ import (
 	"github.com/cybericebox/backend/internal/model/rbac"
 	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	accessUseCase "github.com/cybericebox/backend/internal/useCase/access"
+	eventStaffUseCase "github.com/cybericebox/backend/internal/useCase/eventStaff"
 )
 
 type IUseCase interface {
 	MyRights(ctx context.Context) (accessUseCase.Mine, error)
 	LeaveAccessGrant(ctx context.Context, id uuid.UUID) error
+	ListModuleRoles(ctx context.Context, moduleID uuid.UUID) ([]accessUseCase.Role, error)
+	GrantStaff(ctx context.Context, eventID uuid.UUID, in eventStaffUseCase.GrantInput) (eventStaffUseCase.GrantResult, error)
 	ListAccessRoles(ctx context.Context, eventID uuid.UUID) ([]accessUseCase.Role, error)
 	CreateAccessRole(ctx context.Context, eventID uuid.UUID, in accessUseCase.RoleInput) (accessUseCase.Role, error)
 	UpdateAccessRole(ctx context.Context, eventID uuid.UUID, key string, in accessUseCase.RoleInput) (accessUseCase.Role, error)
@@ -40,6 +43,9 @@ type IProtection interface {
 	Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
 	RequireStepUp(maxAge time.Duration, requireFactor bool) gin.HandlerFunc
 }
+
+// grantsPerMinute is how many roles one person gives in a minute on the platform or on modules.
+const grantsPerMinute = 20
 
 type Handler struct {
 	useCase IUseCase
@@ -72,9 +78,10 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	roles.PATCH(":key", platform(authz.RolesManage), h.requireManage, stepUp, h.updateRole)
 	roles.DELETE(":key", platform(authz.RolesManage), h.requireManage, stepUp, h.deleteRole)
 
+	byAddress := middleware.RateLimitPerUser(grantsPerMinute, time.Minute)
 	grants := r.Group("access/grants", signedIn)
 	grants.GET("", platform(authz.AccessGrantsRead), h.requireRead, h.listGrants)
-	grants.POST("", platform(authz.AccessGrantsCreate), h.requireManage, stepUp, h.grant)
+	grants.POST("", platform(authz.AccessGrantsCreate), h.requireManage, byAddress, stepUp, h.grant)
 	grants.DELETE(":grantID", platform(authz.AccessGrantsDelete), h.requireManage, stepUp, h.revoke)
 
 	scope := authz.SourceEventParam("id")
@@ -91,9 +98,11 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	event.DELETE("grants/:grantID", remove, h.requireManage, h.writable, stepUp, h.revoke)
 
 	module := h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesAudiencesUpdate), nil)
+	moduleRoles := r.Group("exercises/:id/roles", signedIn)
+	moduleRoles.GET("", module, h.requireRead, h.moduleRoles)
 	modules := r.Group("exercises/:id/grants", signedIn)
 	modules.GET("", module, h.requireRead, h.listGrants)
-	modules.POST("", module, h.requireManage, stepUp, h.grant)
+	modules.POST("", module, h.requireManage, byAddress, stepUp, h.grant)
 	modules.DELETE(":grantID", module, h.requireManage, stepUp, h.revoke)
 }
 
@@ -325,6 +334,31 @@ func roleInput(c *gin.Context) (accessUseCase.RoleInput, bool) {
 	return in, true
 }
 
+// moduleRoles godoc
+// @Summary  The roles that can be given on a module
+// @Tags     access
+// @Produce  json
+// @Param    id  path  string  true  "module"
+// @Success  200  {object}  response.Response{data=[]roleResponse}
+// @Failure  403  {object}  response.Response
+// @Router   /exercises/{id}/roles [get]
+func (h *Handler) moduleRoles(c *gin.Context) {
+	id, ok := param(c, "id")
+	if !ok {
+		return
+	}
+	list, err := h.useCase.ListModuleRoles(c.Request.Context(), id)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	out := make([]roleResponse, len(list))
+	for i, r := range list {
+		out[i] = roleOf(r)
+	}
+	response.AbortWithData(c, out)
+}
+
 // createRole godoc
 // @Summary  Compose a role
 // @Tags     access
@@ -415,11 +449,14 @@ type grantResponse struct {
 }
 
 type grantRequest struct {
-	SubjectType string     `json:"SubjectType" binding:"required,oneof=user group"`
-	SubjectID   uuid.UUID  `json:"SubjectID" binding:"required"`
-	Role        string     `json:"Role" binding:"required"`
-	ExpiresAt   *time.Time `json:"ExpiresAt"`
-	Reason      string     `json:"Reason"`
+	SubjectType string    `json:"SubjectType" binding:"required,oneof=user group"`
+	SubjectID   uuid.UUID `json:"SubjectID" binding:"required_without=Email"`
+	// Email names a person by their exact address instead of SubjectID. At an event an address without an account gets
+	// an invitation (the answer is the same); elsewhere it is refused.
+	Email     string     `json:"Email"`
+	Role      string     `json:"Role" binding:"required"`
+	ExpiresAt *time.Time `json:"ExpiresAt"`
+	Reason    string     `json:"Reason"`
 }
 
 type createdResponse struct {
@@ -480,8 +517,16 @@ func (h *Handler) grant(c *gin.Context) {
 			return
 		}
 	}
+	if req.Email != "" && o.EventID != uuid.Nil && req.SubjectType == "user" {
+		if _, err := h.useCase.GrantStaff(c.Request.Context(), o.EventID, eventStaffUseCase.GrantInput{Email: req.Email, Role: req.Role, Until: req.ExpiresAt}); err != nil {
+			response.AbortWithError(c, err)
+			return
+		}
+		response.AbortWithSuccess(c)
+		return
+	}
 	id, err := h.useCase.GrantAccessRole(c.Request.Context(), o, accessUseCase.GrantInput{SubjectType: req.SubjectType,
-		SubjectID: req.SubjectID, Role: req.Role, ExpiresAt: req.ExpiresAt, Reason: req.Reason})
+		SubjectID: req.SubjectID, Email: req.Email, Role: req.Role, ExpiresAt: req.ExpiresAt, Reason: req.Reason})
 	if err != nil {
 		response.AbortWithError(c, err)
 		return

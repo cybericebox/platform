@@ -55,6 +55,7 @@ type Repository interface {
 	AccessModuleExists(context.Context, uuid.UUID) (bool, error)
 	AccessEventExists(context.Context, uuid.UUID) (bool, error)
 	AccessUserRole(context.Context, uuid.UUID) (string, error)
+	AccessUserByEmail(context.Context, string) (postgres.AccessUserByEmailRow, error)
 	AccessUserStoredRole(context.Context, uuid.UUID) (string, error)
 	GetEventManager(context.Context, postgres.GetEventManagerParams) (postgres.EventManager, error)
 	LockAccessGroup(context.Context, uuid.UUID) (postgres.LockAccessGroupRow, error)
@@ -270,6 +271,33 @@ func (u *Roles) ListAccessRoles(ctx context.Context, eventID uuid.UUID) ([]Role,
 	out := make([]Role, 0, len(rows))
 	for _, row := range rows {
 		if eventID != uuid.Nil && rights.Kind(row.Kind) != rights.KindEvent {
+			continue
+		}
+		out = append(out, roleOf(row.Key, row.Name, row.Description, row.Kind, row.EventID, row.Builtin, row.System, row.Rights))
+	}
+	return out, nil
+}
+
+// ListModuleRoles lists the roles that can be given on a module, for whoever gives access to it.
+func (u *Roles) ListModuleRoles(ctx context.Context, moduleID uuid.UUID) ([]Role, error) {
+	actor, err := actorID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	on, err := u.target(ctx, u.repo, Object{ModuleID: moduleID})
+	if err != nil {
+		return nil, err
+	}
+	if err = u.require(ctx, u.repo, actor, rights.ModuleAccessGrant, on); err != nil {
+		return nil, err
+	}
+	rows, err := u.repo.ListAccessRoles(ctx, uuid.NullUUID{})
+	if err != nil {
+		return nil, platformErr(err, "Failed to list the roles")
+	}
+	var out []Role
+	for _, row := range rows {
+		if rights.Kind(row.Kind) != rights.KindModule || row.Key == rights.RoleModuleOwner {
 			continue
 		}
 		out = append(out, roleOf(row.Key, row.Name, row.Description, row.Kind, row.EventID, row.Builtin, row.System, row.Rights))

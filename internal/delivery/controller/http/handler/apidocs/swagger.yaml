@@ -93,6 +93,11 @@ definitions:
     type: object
   accessRole.grantRequest:
     properties:
+      Email:
+        description: |-
+          Email names a person by their exact address instead of SubjectID. At an event an address without an account gets
+          an invitation (the answer is the same); elsewhere it is refused.
+        type: string
       ExpiresAt:
         type: string
       Reason:
@@ -108,7 +113,6 @@ definitions:
         type: string
     required:
     - Role
-    - SubjectID
     - SubjectType
     type: object
   accessRole.grantResponse:
@@ -688,8 +692,8 @@ definitions:
     properties:
       EnrolmentRequired:
         description: |-
-          EnrolmentRequired: the account (a platform super administrator) must set up a passkey or an authenticator app and
-          has none; until then every other route answers 403 SECOND_FACTOR_ENROLMENT_REQUIRED.
+          EnrolmentRequired is always false: no account is held at the enrolment. It stays until the ID site stops
+          reading it.
         type: boolean
       HasPassword:
         description: 'HasPassword: the account has a password, so the enrolment asks
@@ -33673,6 +33677,35 @@ paths:
       summary: Publish the draft version
       tags:
       - exercises
+  /exercises/{id}/roles:
+    get:
+      parameters:
+      - description: module
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/accessRole.roleResponse'
+                  type: array
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: The roles that can be given on a module
+      tags:
+      - access
   /exercises/{id}/unarchive:
     post:
       parameters:

@@ -1,12 +1,12 @@
 GET /access/grants | roles.view | all: admin,admin_viewer,super_admin
 POST /access/grants | roles.grant | all: admin,super_admin | 2fa
 DELETE /access/grants/:grantID | roles.grant | all: admin,super_admin | 2fa
-GET /access/groups | roles.view or groups.manage or event.staff.grant | all: admin,admin_viewer,super_admin
+GET /access/groups | groups.manage | all: admin,super_admin | 2fa
 POST /access/groups | groups.manage | all: admin,super_admin | 2fa
 DELETE /access/groups/:id | groups.manage | all: admin,super_admin | 2fa
-GET /access/groups/:id | roles.view or groups.manage or event.staff.grant | all: admin,admin_viewer,super_admin
+GET /access/groups/:id | groups.manage | all: admin,super_admin | 2fa
 PATCH /access/groups/:id | groups.manage | all: admin,super_admin | 2fa
-GET /access/groups/:id/grants | roles.view | all: admin,admin_viewer,super_admin
+GET /access/groups/:id/grants | groups.manage | all: admin,super_admin | 2fa
 DELETE /access/groups/:id/members/:userID | groups.manage | all: admin,super_admin | 2fa
 PUT /access/groups/:id/members/:userID | groups.manage | all: admin,super_admin | 2fa
 GET /access/roles | roles.view | all: admin,admin_viewer,super_admin
@@ -427,6 +427,7 @@ GET /exercises/:id/elevation | module.open.full | all: admin,admin_viewer,catalo
 POST /exercises/:id/elevation | module.elevation.request | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
 POST /exercises/:id/files/lookup | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
 GET /exercises/:id/grants | module.access.grant | all: admin,catalog_manager,super_admin | module: module_owner | 2fa
+GET /exercises/:id/roles | module.access.grant | all: admin,catalog_manager,super_admin | module: module_owner | 2fa
 POST /exercises/:id/grants | module.access.grant | all: admin,catalog_manager,super_admin | module: module_owner | 2fa
 DELETE /exercises/:id/grants/:grantID | module.access.grant | all: admin,catalog_manager,super_admin | module: module_owner | 2fa
 POST /exercises/:id/images | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author

@@ -577,6 +577,7 @@ GET    /api/exercises/:id/elevation | keys: anyOf(exercises.read,event.exercises
 POST   /api/exercises/:id/elevation | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #461
 POST   /api/exercises/:id/files/lookup | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #462
 GET    /api/exercises/:id/grants | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
+GET    /api/exercises/:id/roles  | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: the roles that can be given on a module, for whoever gives access to it (plan 7a)
 POST   /api/exercises/:id/grants | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
 DELETE /api/exercises/:id/grants/:grantID | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
 POST   /api/exercises/:id/images | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #463

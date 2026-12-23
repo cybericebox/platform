@@ -17,6 +17,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
 	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
+	userModel "github.com/cybericebox/backend/internal/model/user"
 )
 
 const (
@@ -44,9 +45,11 @@ type Grant struct {
 type GrantInput struct {
 	SubjectType string
 	SubjectID   uuid.UUID
-	Role        string
-	ExpiresAt   *time.Time
-	Reason      string
+	// Email names a person by their exact address instead of SubjectID.
+	Email     string
+	Role      string
+	ExpiresAt *time.Time
+	Reason    string
 }
 
 // The rights of the three kinds of object: to see who holds what, to give and to take back.
@@ -291,6 +294,40 @@ func LockMembersAtEvent(ctx context.Context, repo interface {
 }
 
 // lockGroup locks the group for the transaction, so its members and its archiving stay as they are read.
+// requireGroupsHandler answers as for a group that is not there to a caller without the right to handle groups.
+func (u *Roles) requireGroupsHandler(ctx context.Context, repo Repository, actor uuid.UUID) error {
+	held, err := u.checker(repo).Access(ctx, actor, rights.All())
+	if err != nil {
+		return err
+	}
+	switch {
+	case held.Active.Has(rights.GroupsManage):
+		return nil
+	case held.Inactive.Has(rights.GroupsManage):
+		return secondFactorNeeded()
+	}
+	return accessRoleModel.ErrSubjectNotFound.Err()
+}
+
+// accountByEmail is the account in use of the exact address; a role is given to nobody else by address.
+func accountByEmail(ctx context.Context, repo Repository, in GrantInput) (uuid.UUID, error) {
+	noAccount := accessRoleModel.ErrNoAccountForEmail.WithPublicContext("field", "Email").Err()
+	if in.SubjectType != subjectUser {
+		return uuid.Nil, noAccount
+	}
+	account, err := repo.AccessUserByEmail(ctx, userModel.NormalizeEmail(in.Email))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, noAccount
+	}
+	if err != nil {
+		return uuid.Nil, platformErr(err, "Failed to look the address up")
+	}
+	if account.Status != string(userModel.UserStatusActive) {
+		return uuid.Nil, noAccount
+	}
+	return account.ID, nil
+}
+
 func lockGroup(ctx context.Context, repo Repository, id uuid.UUID) error {
 	group, err := repo.LockAccessGroup(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && group.ArchivedAt.Valid {
@@ -341,10 +378,19 @@ func (u *Roles) GrantAccessRole(ctx context.Context, o Object, in GrantInput) (u
 	if err != nil {
 		return uuid.Nil, err
 	}
+	if in.Email != "" {
+		if in.SubjectID, err = accountByEmail(txCtx, repo, in); err != nil {
+			return uuid.Nil, err
+		}
+	}
 	if err = roleFits(role, o); err != nil {
 		return uuid.Nil, err
 	}
 	if in.SubjectType == subjectGroup {
+		// Names of groups can name customers: who does not handle groups learns nothing about them, not even that one exists.
+		if err = u.requireGroupsHandler(txCtx, repo, actor); err != nil {
+			return uuid.Nil, err
+		}
 		// Before the membership is read, so nobody joins the group between the checks and the grant.
 		if err = lockGroup(txCtx, repo, in.SubjectID); err != nil {
 			return uuid.Nil, err
