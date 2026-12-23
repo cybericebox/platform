@@ -113,6 +113,21 @@ describe("RunningTestsMenu", () => {
     await waitFor(() => expect(destroyDeploy).toHaveBeenCalledWith("b"))
   })
 
+  it("neither counts nor lists a run without a lab", async () => {
+    vi.mocked(listDeploys).mockResolvedValue([lab("a", "e1", 30), { ...lab("s", "e2", 30), Kind: "static" }])
+    render(<RunningTestsMenu />)
+    fireEvent.click(await screen.findByRole("button", { name: /admin\.exTest\.running 1/ }))
+    expect(within(await screen.findByRole("dialog")).getAllByRole("listitem")).toHaveLength(1)
+  })
+
+  it("shows nothing when the only run has no lab", async () => {
+    vi.mocked(listDeploys).mockResolvedValue([{ ...lab("s", "e2", 30), Kind: "static" }])
+    const { container } = render(<RunningTestsMenu />)
+    await waitFor(() => expect(listDeploys).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it("stays reachable when only expired labs are left", async () => {
     vi.mocked(listDeploys).mockResolvedValue([{ ...lab("b", "e2", -5), Expired: true }])
     render(<RunningTestsMenu />)

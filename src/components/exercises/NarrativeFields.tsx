@@ -109,10 +109,10 @@ export function NarrativeFields({ draftForm, disabled, readOnly, name }: { draft
       {!readOnly && <div {...fieldProps("Narrative.Cover", coverError)} tabIndex={-1} className="flex flex-wrap items-center gap-2">
         <input ref={input} type="file" className="hidden" data-testid="cover-input" accept={COVER.accept.join(",")} onChange={picked} />
         <Button type="button" variant="outline" size="sm" disabled={disabled} busy={busy !== null} busyLabel={t("admin.exFiles.uploadingProgress", { percent: busy ?? 0 })} onClick={() => input.current?.click()}>
-          <Upload aria-hidden="true" className="h-4 w-4" />{t(cover ? "ed.a.general.cover.replace" : "ed.a.general.cover.upload")}
+          <Upload aria-hidden="true" className="mr-2 h-4 w-4" />{t(cover ? "ed.a.general.cover.replace" : "ed.a.general.cover.upload")}
         </Button>
         {cover && <Button type="button" variant="ghost" size="sm" disabled={disabled || busy !== null} onClick={() => setRemoving(true)}>
-          <Trash2 aria-hidden="true" className="h-4 w-4" />{t("ed.a.general.cover.remove")}
+          <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />{t("ed.a.general.cover.remove")}
         </Button>}
       </div>}
       {!readOnly && <FieldError path="Narrative.Cover" message={coverError} />}

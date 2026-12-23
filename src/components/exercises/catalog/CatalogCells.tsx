@@ -100,7 +100,7 @@ export function AccessCell({ item, eventName }: { item: ExerciseOwnership & { ID
   return (
     <Popover onOpenChange={(open) => { if (open) load() }}>
       <PopoverTrigger asChild>
-        <button type="button" className="inline-flex items-center gap-1 whitespace-nowrap rounded text-sm underline decoration-dotted underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <button type="button" className="inline-flex items-center gap-1 rounded text-left text-sm underline decoration-dotted underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           {label}<ChevronDown aria-hidden="true" className="h-3.5 w-3.5 opacity-60" />
         </button>
       </PopoverTrigger>
