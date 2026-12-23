@@ -15,6 +15,7 @@ import {toastFailure} from "@/components/ui/toastApiError";
 import {t} from "@/i18n/t";
 import {AddStaffDialog} from "./AddStaffDialog";
 import {ChangeUntilDialog} from "./ChangeUntilDialog";
+import {PassHeadDialog} from "./PassHeadDialog";
 import {hasEnd, offeredRoles, roleLabel, untilText, whoOf} from "./staffModel";
 import "./staff.css";
 
@@ -27,6 +28,7 @@ export function StaffPage() {
     const queryClient = useQueryClient();
     const staff = useQuery({queryKey: staffKey(eventID), queryFn: () => getStaff(eventID), refetchOnWindowFocus: false, placeholderData: keepPreviousData});
     const [adding, setAdding] = useState(false);
+    const [passing, setPassing] = useState(false);
     const [changing, setChanging] = useState<StaffItem | null>(null);
     const [removing, setRemoving] = useState<StaffItem | null>(null);
     const [removeBusy, setRemoveBusy] = useState(false);
@@ -35,6 +37,14 @@ export function StaffPage() {
     const list = staff.data;
     const roles = list ? offeredRoles(list) : [];
     const refresh = async () => {await queryClient.invalidateQueries({queryKey: staffKey(eventID), exact: true});};
+
+    // The role is gone at once: a moderator reads the panel again with what is left, otherwise they leave it.
+    function passed(kept: boolean) {
+        setPassing(false);
+        if (!kept) {window.location.assign("/"); return;}
+        toast.success(t("manage.staff.head.passed"));
+        void queryClient.invalidateQueries();
+    }
 
     async function confirmRemove() {
         if (!removing || removeBusy) return;
@@ -72,7 +82,8 @@ export function StaffPage() {
             <tbody>{(list?.Items ?? []).map(item => {
                 const who = whoOf(item);
                 const canChange = !!list?.CanChange;
-                const menu = canChange && ((item.ChangeUntil && hasEnd(item.Role)) || item.Removable);
+                const passable = !!list?.CanTransferHead && item.Self && item.Kind === "person" && item.Role === "event_owner";
+                const menu = passable || (canChange && ((item.ChangeUntil && hasEnd(item.Role)) || item.Removable));
                 return <tr key={item.ID}>
                     <td data-label={t("manage.staff.col.who")}><div className="staff-who"><strong>{who}</strong>
                         {item.Kind === "person" && item.Email && item.Email !== who && <small>{item.Email}</small>}
@@ -87,6 +98,7 @@ export function StaffPage() {
                         {menu && <DropdownMenu.Root>
                             <DropdownMenu.Trigger className="ib-icon-btn ib-icon-btn--sm" type="button" aria-label={t("manage.staff.menu", {name: who})}><MoreHorizontal size={18} aria-hidden="true" /></DropdownMenu.Trigger>
                             <DropdownMenu.Portal><DropdownMenu.Content className="ib-listbox" sideOffset={6} align="end" collisionPadding={16}>
+                                {passable && <DropdownMenu.Item className="ib-listbox__opt" onSelect={() => setPassing(true)}>{t("manage.staff.head.pass")}</DropdownMenu.Item>}
                                 {item.ChangeUntil && hasEnd(item.Role) && <DropdownMenu.Item className="ib-listbox__opt" onSelect={() => setChanging(item)}>{t("manage.staff.changeUntil")}</DropdownMenu.Item>}
                                 {item.Removable && <DropdownMenu.Item className="ib-listbox__opt" onSelect={() => {setRemoveError(""); setRemoving(item);}}>{t(item.Kind === "invitation" ? "manage.staff.withdraw" : "manage.staff.remove")}</DropdownMenu.Item>}
                             </DropdownMenu.Content></DropdownMenu.Portal>
@@ -96,6 +108,7 @@ export function StaffPage() {
             })}</tbody>
         </ManageTable>
         {adding && <AddStaffDialog eventID={eventID} roles={roles} onClose={() => setAdding(false)} onAdded={refresh} />}
+        {passing && <PassHeadDialog eventID={eventID} onClose={() => setPassing(false)} onPassed={passed} onInvited={refresh} />}
         {changing && <ChangeUntilDialog eventID={eventID} item={changing} onClose={() => setChanging(null)} onChanged={refresh} />}
         <ConfirmDialog open={!!removing} onCancel={() => setRemoving(null)} tone="danger" title={t(removing?.Kind === "invitation" ? "manage.staff.withdrawTitle" : "manage.staff.removeTitle")}
             subject={removing ? <>{whoOf(removing)} · {roleLabel(removing.Role)}</> : undefined} description={removing?.Kind === "invitation" ? t("manage.staff.withdrawBody") : t("manage.staff.removeBody")}

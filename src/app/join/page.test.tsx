@@ -63,7 +63,7 @@ describe("join page", () => {
         state.staff = true;
         state.participation = block({Allowed: false, Reason: "staff_cannot_participate"}, {Staff: true});
         view();
-        expect(await screen.findByText(/Власники й модератори заходу не беруть участі як учасники/)).toBeTruthy();
+        expect(await screen.findByText(/Головний і модератори заходу не беруть участі як учасники/)).toBeTruthy();
         expect(screen.queryByText("join-preview")).toBeNull();
     });
 

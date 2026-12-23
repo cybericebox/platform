@@ -380,7 +380,7 @@
   "1602": "Event manager role is invalid",
   "1603": "Event manager membership not found",
   "1604": "User cannot manage this event",
-  "1605": "Event owner role cannot be changed or removed",
+  "1605": "The role of the head of the event cannot be changed or removed",
   "1606": "Platform administrators already have read access to all events",
   "1607": "An approved participant of the event cannot manage it",
   "1701": "Event team event and captain identifiers are required",
@@ -728,7 +728,7 @@
   "4010": "There is no decision about the team to appeal against",
   "4011": "An appeal is answered by someone other than the person who decided",
   "4101": "The staff member was not found",
-  "4102": "The owner of the event is not changed",
+  "4102": "The head of the event changes only by passing the role on",
   "4103": "You cannot change your own access to the event",
   "4104": "This role cannot have an end date yet",
   "4105": "The e-mail address is not valid",
@@ -737,5 +737,9 @@
   "4109": "The event was not found",
   "4110": "Too many invitations are waiting in this event, withdraw some first",
   "4111": "This address was written to a moment ago, try again later",
-  "4112": "The event has an owner already, and the owner is not changed"
+  "4114": "The reason is too long",
+  "4112": "This person is the head of the event already",
+  "4115": "Pass the role of the head of the event on first",
+  "4116": "Appoint another head of the events of this person first",
+  "4113": "A reason is required to change the head of the event"
 }
