@@ -31,6 +31,8 @@ type BigTaskView struct {
 	Order int32
 	// Story is the rich text of the narrative; nil while the task is closed.
 	Story json.RawMessage
+	// StoryPlaceholders are the values of the lab the story names; filled like the placeholders of a task.
+	StoryPlaceholders []exerciseModel.Placeholder
 	// CoverFileID is the cover picture; the board gives its URL.
 	CoverFileID *uuid.UUID
 	// CoverURL is the address of the cover; nil when the task has none.
@@ -81,6 +83,7 @@ func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, no
 		view.CoverFileID = task.Narrative.CoverFileID
 		if decision.State != taskAccessModel.BigTaskClosed {
 			view.Story = task.Narrative.Story
+			view.StoryPlaceholders = task.Narrative.Placeholders
 			view.Files = narrativeFiles(task.Narrative)
 			total, solved := task.Total, task.Solved
 			view.Total, view.Solved = &total, &solved

@@ -569,6 +569,9 @@ var requiredKeyErrors = map[string]string{
 	"versions[1].variants[1].topology.connections[6].endpoints[2].kind":      "connection must have exactly two valid endpoints",
 	"versions[1].variants[1].topology.connections[6].endpoints[2].device":    "connection must have exactly two valid endpoints",
 	"versions[1].variants[1].topology.connections[6].endpoints[2].interface": "connection endpoint references a missing device or interface",
+	"versions[1].narrative.placeholders[1].key":                              "versions[1].narrative.story",
+	"versions[1].narrative.placeholders[1].kind":                             "description placeholder is malformed",
+	"versions[1].narrative.placeholders[1].ip_reference":                     "description placeholder is malformed",
 	"versions[1].variants[2].linked_to":                                      "device_images is only for a linked variant (with linked_to)",
 	"versions[1].variants[2].tasks[1].attachments[1].file":                   "an archive path is not allowed",
 }

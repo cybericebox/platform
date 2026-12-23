@@ -1113,6 +1113,12 @@
         "cover": {
           "type": "string"
         },
+        "placeholders": {
+          "items": {
+            "$ref": "#/$defs/Placeholder"
+          },
+          "type": "array"
+        },
         "story": {
           "oneOf": [
             {

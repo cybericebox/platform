@@ -37,6 +37,7 @@ PUT /api/events/:id/teams/:teamID/fields | captain
 DELETE /api/exercises/:id | AuthorizeExercise.Manage,author(new)
 DELETE /api/exercises/:id/draft | AuthorizeExercise.Publish,author(new)
 GET /api/exercises/:id | AuthorizeExercise.Read,author(new)
+POST /api/exercises/:id/duplicate | AuthorizeExercise.Read,author(new)
 GET /api/exercises/:id/draft | AuthorizeExercise.Read,author(new)
 GET /api/exercises/:id/draft/document | AuthorizeExercise.Read,author(new)
 GET /api/exercises/:id/elevation | AuthorizeExercise.Read,author(new)

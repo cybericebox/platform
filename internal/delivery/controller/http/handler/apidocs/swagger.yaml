@@ -538,21 +538,6 @@ definitions:
           type: string
         type: array
     type: object
-  auth.recoverySignInRequest:
-    properties:
-      Code:
-        type: string
-      Email:
-        type: string
-      Password:
-        description: 'Password is always required: the code stands in for the second
-          factor only, never for the password.'
-        type: string
-      RecaptchaToken:
-        type: string
-      Redirect:
-        type: string
-    type: object
   auth.requestEmailChangeRequest:
     properties:
       CurrentPassword:
@@ -630,6 +615,33 @@ definitions:
       TOTPConfirmedAt:
         type: string
       TOTPEnabled:
+        type: boolean
+    type: object
+  auth.secondStepCodeRequest:
+    properties:
+      Code:
+        maxLength: 64
+        type: string
+    required:
+    - Code
+    type: object
+  auth.secondStepPasskeyRequest:
+    properties:
+      CeremonyID:
+        type: string
+      Credential:
+        items:
+          type: integer
+        type: array
+    required:
+    - CeremonyID
+    - Credential
+    type: object
+  auth.secondStepStateResponse:
+    properties:
+      Passkey:
+        type: boolean
+      TOTP:
         type: boolean
     type: object
   auth.sessionResponse:
@@ -8227,6 +8239,12 @@ definitions:
         type: string
       Story:
         type: object
+      StoryPlaceholders:
+        description: StoryPlaceholders are the values of the lab the story names;
+          empty while it is closed.
+        items:
+          $ref: '#/definitions/exerciseModel.Placeholder'
+        type: array
       Total:
         type: integer
     type: object
@@ -10474,6 +10492,10 @@ definitions:
           LeaseMinutes is the run length the author chose: one of the lengths offered (GET /exercises/test-runs/lengths);
           0 or absent takes the lease in force.
         type: integer
+      NoLab:
+        description: 'NoLab: walk through the module without its laboratory (answers
+          can be tried, nothing is deployed).'
+        type: boolean
     type: object
   exercise.deployResponse:
     properties:
@@ -10844,6 +10866,12 @@ definitions:
       Topology:
         description: Topology is full (the schema view of the whole lab), operates
           (only Operates and their links) or none.
+        type: string
+    type: object
+  exercise.duplicateExerciseRequest:
+    properties:
+      Name:
+        maxLength: 200
         type: string
     type: object
   exercise.elevationCapacityResponse:
@@ -11649,6 +11677,11 @@ definitions:
         description: Files are the files of the whole module.
         items:
           $ref: '#/definitions/exercise.attachmentDTO'
+        type: array
+      Placeholders:
+        description: Placeholders are the values of the lab the story names.
+        items:
+          $ref: '#/definitions/exercise.placeholderDTO'
         type: array
       Story:
         type: object
@@ -12468,6 +12501,18 @@ definitions:
       VersionID:
         type: string
     type: object
+  exerciseModel.AccessKind:
+    enum:
+    - http
+    - terminal
+    - vnc
+    - rdp
+    type: string
+    x-enum-varnames:
+    - AccessHTTP
+    - AccessTerminal
+    - AccessVNC
+    - AccessRDP
   exerciseModel.CheckDetail:
     properties:
       changedAt:
@@ -12995,6 +13040,64 @@ definitions:
       waitingSince:
         type: string
     type: object
+  exerciseModel.Placeholder:
+    properties:
+      access:
+        $ref: '#/definitions/exerciseModel.AccessKind'
+      as_link:
+        description: 'IP constructor link form: the resolved value is scheme://ip[:port][path].'
+        type: boolean
+      device_name:
+        description: |-
+          External link (Kind == PlaceholderExternalLink): a link to one access entry of the device. Access is the kind of the
+          entry (empty = http). The device must have an entry of that kind; vnc and rdp validate and resolve to nothing yet.
+        type: string
+      gateway:
+        description: Gateway (gateway.subnet, and ip with ip_reference "gateway")
+          is the name of the gateway device whose /24 it is.
+        type: string
+      ip_reference:
+        description: IP constructor (Kind == PlaceholderIP)
+        type: string
+      key:
+        type: string
+      kind:
+        $ref: '#/definitions/exerciseModel.PlaceholderKind'
+      last_octet:
+        description: 0..255
+        type: integer
+      octets_1to3:
+        description: static only
+        type: string
+      path:
+        description: starts with "/"; no spaces or quotes
+        type: string
+      port:
+        description: 1..65535; 0 = the scheme default
+        type: integer
+      scheme:
+        description: one of PlaceholderLinkSchemes; required with AsLink
+        type: string
+      show_mask:
+        type: boolean
+    type: object
+  exerciseModel.PlaceholderKind:
+    enum:
+    - gateway.subnet
+    - ip
+    - external.link
+    type: string
+    x-enum-comments:
+      PlaceholderExternalLink: proxy access URL
+      PlaceholderIP: IP constructor
+    x-enum-descriptions:
+    - ""
+    - IP constructor
+    - proxy access URL
+    x-enum-varnames:
+    - PlaceholderGatewaySubnet
+    - PlaceholderIP
+    - PlaceholderExternalLink
   exerciseModel.PodFailure:
     properties:
       at:
@@ -20388,21 +20491,39 @@ paths:
       summary: Sign in with email and password
       tags:
       - auth
-  /auth/sign-in/recovery:
+  /auth/sign-in/second-step:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/auth.secondStepStateResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: What the second step of the sign-in waiting in this browser may be
+        answered with
+      tags:
+      - auth
+  /auth/sign-in/second-step/passkey:
     post:
       consumes:
       - application/json
-      description: 'Only for an account with a password and a second factor: the password
-        is always checked, the code stands in for the lost factor. The session may
-        then replace the factor and get new codes; the use is journaled and mailed
-        to the owner.'
       parameters:
-      - description: credentials and code
+      - description: ceremony and assertion
         in: body
         name: body
         required: true
         schema:
-          $ref: '#/definitions/auth.recoverySignInRequest'
+          $ref: '#/definitions/auth.secondStepPasskeyRequest'
       produces:
       - application/json
       responses:
@@ -20423,7 +20544,99 @@ paths:
           description: Too Many Requests
           schema:
             $ref: '#/definitions/response.Response'
-      summary: Sign in with a one-time recovery code when the second factor is lost
+      summary: Finish the sign-in with a passkey
+      tags:
+      - auth
+  /auth/sign-in/second-step/passkey/begin:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Start a passkey answer to the second step
+      tags:
+      - auth
+  /auth/sign-in/second-step/recovery:
+    post:
+      consumes:
+      - application/json
+      description: The session may then replace the factor and get new codes; the
+        use is journaled and mailed to the owner.
+      parameters:
+      - description: recovery code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.secondStepCodeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Finish the sign-in with a one-time recovery code when the second factor
+        is lost
+      tags:
+      - auth
+  /auth/sign-in/second-step/totp:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.secondStepCodeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Finish the sign-in with a code of the authenticator app
       tags:
       - auth
   /auth/sign-up:
@@ -32883,6 +33096,47 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: The working copy as the exercise document (YAML)
+      tags:
+      - exercises
+  /exercises/{id}/duplicate:
+    post:
+      consumes:
+      - application/json
+      description: A new closed module with a draft of this one's content; for whoever
+        reads it in full and may create modules.
+      parameters:
+      - description: exercise ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: name of the copy
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/exercise.duplicateExerciseRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/exercise.exerciseResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Copy a module
       tags:
       - exercises
   /exercises/{id}/elevation:

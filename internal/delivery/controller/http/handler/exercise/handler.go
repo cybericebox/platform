@@ -83,6 +83,7 @@ type (
 		ListVersions(ctx context.Context, exerciseID uuid.UUID) ([]exerciseUseCase.VersionListItem, error)
 		// deploy (per-variant test)
 		DeployVariantTest(ctx context.Context, userID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error)
+		DeployVariantWalkthrough(ctx context.Context, userID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error)
 		TestRunLengths(ctx context.Context) (allowed []int, defaultMinutes int)
 		DeployTestStatus(ctx context.Context, userID, deployID uuid.UUID) (exerciseModel.LabDeployStatus, error)
 		TestDeployDossier(ctx context.Context, actor exerciseUseCase.Actor, deployID uuid.UUID) (exerciseUseCase.DossierView, error)
@@ -150,6 +151,7 @@ type (
 		RedactFlags(ctx context.Context, actor exerciseUseCase.Actor, v exerciseUseCase.VersionView) (exerciseUseCase.VersionView, error)
 		GetAccessSummary(ctx context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error)
 		CreateExerciseFor(ctx context.Context, actor exerciseUseCase.Actor, in exerciseUseCase.CreateExerciseInput) (exerciseUseCase.ExerciseView, error)
+		DuplicateExercise(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID, name string) (exerciseUseCase.ExerciseView, error)
 		GetExerciseFor(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID) (exerciseUseCase.ExerciseView, error)
 		ListExercisesFor(ctx context.Context, actor exerciseUseCase.Actor, f exerciseUseCase.ExercisesFilter) (exerciseUseCase.ExercisesListResult, error)
 		CatalogColumns(ctx context.Context, actor exerciseUseCase.Actor) ([]exerciseUseCase.CatalogColumn, error)
@@ -306,6 +308,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		ex.GET(":id", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead, authz.EventTasksRead).Or(authz.RelAuthor).WithData(authz.ExercisesFlagsRead, authz.EventFlagsRead), self), h.authorize(exerciseUseCase.ActionReadPublished), h.get)
 		ex.GET(":id/usage", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionRead), h.usage)
 		ex.GET(":id/variant-stats", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionRead), h.variantStats)
+		ex.POST(":id/duplicate", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionRead), h.duplicate)
 		ex.PATCH(":id", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.update)
 		ex.DELETE(":id", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesDelete, authz.EventExercisesDelete).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionDelete), h.delete)
 		ex.POST(":id/archive", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.archive)
@@ -558,6 +561,42 @@ func (h *Handler) create(ctx *gin.Context) {
 	v, err := h.useCase.CreateExerciseFor(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, exerciseUseCase.CreateExerciseInput{
 		Name: req.Name, Description: req.Description, Tags: req.Tags, CreatedBy: claims.UserID, OwnerEventID: req.OwnerEventID,
 	})
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	audit.SetTarget(ctx, "exercise:"+v.ID.String())
+	response.AbortWithData(ctx, exerciseToResponse(v))
+}
+
+// duplicate godoc
+// @Summary  Copy a module
+// @Description  A new closed module with a draft of this one's content; for whoever reads it in full and may create modules.
+// @Tags     exercises
+// @Accept   json
+// @Produce  json
+// @Param    id    path  string                    true  "exercise ID"
+// @Param    body  body  duplicateExerciseRequest  true  "name of the copy"
+// @Success  200  {object}  response.Response{data=exerciseResponse}
+// @Failure  400  {object}  response.Response
+// @Failure  403  {object}  response.Response
+// @Router   /exercises/{id}/duplicate [post]
+func (h *Handler) duplicate(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	id, ok := parseExerciseID(ctx)
+	if !ok {
+		return
+	}
+	var req duplicateExerciseRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	v, err := h.useCase.DuplicateExercise(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}, id, req.Name)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

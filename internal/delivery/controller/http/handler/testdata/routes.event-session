@@ -550,6 +550,7 @@ DELETE /api/exercises/:id/draft | refused
 GET /api/exercises/:id/draft | refused
 PUT /api/exercises/:id/draft | refused
 GET /api/exercises/:id/draft/document | refused
+POST /api/exercises/:id/duplicate | refused
 GET /api/exercises/:id/elevation | refused
 POST /api/exercises/:id/elevation | refused
 POST /api/exercises/:id/files/lookup | refused

@@ -69,10 +69,12 @@ type (
 	}
 
 	// archiveNarrativeV2: cover is a picture file relative to the task folder (png, jpeg, gif or webp); story is
-	// a rich-text document like the description of a task, without substitutions.
+	// a rich-text document like the description of a task: the same placeholders, no substitutions.
 	archiveNarrativeV2 struct {
 		Cover string          `json:"cover,omitempty"`
 		Story json.RawMessage `json:"story,omitempty"`
+		// Placeholders declare the {{key}} values of the story, like the placeholders of a task.
+		Placeholders []exerciseModel.Placeholder `json:"placeholders,omitempty"`
 		// Files (cib-exercise/2.0): the files of the whole module, written like the attachments of a task.
 		Files []archiveAttachmentV2 `json:"files,omitempty"`
 	}
