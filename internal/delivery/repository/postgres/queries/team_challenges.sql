@@ -389,6 +389,7 @@ ORDER BY ec.order_index, team.name, tc.id;
 SELECT tc.id,
        tc.event_id,
        tc.readiness,
+       tc.snapshot,
        ec.published,
        (ee.status = 2)::boolean AS detached,
        EXISTS (SELECT 1 FROM event_question_standing_corrections withdrawal
