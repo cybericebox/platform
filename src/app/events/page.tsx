@@ -19,6 +19,7 @@ import type { FacetSource } from "@/components/table/FilterBar"
 import type { FilterDef } from "@/components/table/filters"
 import { formatListDateTime } from "@/lib/locale"
 import { isUnsetEventDate } from "@/lib/eventDates"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -49,6 +50,13 @@ const eventName = (event: EventRow) => event.Name || event.Tag
 const standsText = (event: EventRow) => event.StandsTotal === undefined || event.StandsTotal === null ? "—" : `${event.StandsReady ?? 0} / ${event.StandsTotal}`
 const count = (value: number | undefined | null) => value === undefined || value === null ? "—" : String(value)
 
+/** Said only when something is wrong with the head of an event that still runs: there is none, or their account is inactive. */
+function HeadMark({ event }: { event: EventRow }) {
+  if (!event.Head || event.Status === "archived") return null
+  if (!event.Head.Assigned) return <Badge size="sm" tone="warn">{t("admin.events.head.missing")}</Badge>
+  return event.Head.Inactive ? <Badge size="sm" tone="warn">{t("admin.events.head.inactiveMark")}</Badge> : null
+}
+
 /** The "Event panel" (event /manage) of a row: visible, not hover-only. */
 function PanelLink({ tag }: { tag: string }) {
   const { address } = useEventSiteAddress(tag, "/manage")
@@ -71,7 +79,7 @@ function EventsList() {
   }, [])
 
   const columns = useMemo<ColumnDef<EventRow>[]>(() => [
-    { key: IDENTITY, label: t("admin.events.col.name"), sort: "name", width: 280, cell: (ev) => <Link className="ib-table__name block min-w-0 truncate hover:underline" title={eventName(ev)} href={`/events/detail?id=${encodeURIComponent(ev.ID)}`}>{eventName(ev)}</Link> },
+    { key: IDENTITY, label: t("admin.events.col.name"), sort: "name", width: 280, cell: (ev) => <span className="flex min-w-0 items-center gap-2"><Link className="ib-table__name block min-w-0 truncate hover:underline" title={eventName(ev)} href={`/events/detail?id=${encodeURIComponent(ev.ID)}`}>{eventName(ev)}</Link><HeadMark event={ev} /></span> },
     { key: "tag", label: t("admin.events.col.tag"), sort: "tag", width: 260, cell: (ev) => <EventSiteLink tag={ev.Tag} /> },
     { key: "status", label: t("admin.events.col.status"), sort: "status", width: 170, cell: (ev) => <EventStatusBadge event={ev} /> },
     { key: "start", label: t("admin.events.col.start"), sort: "start", firstDesc: true, dim: true, width: 170, cell: (ev) => ev.StartAt ? <TimeText iso={ev.StartAt}>{formatListDateTime(ev.StartAt)}</TimeText> : "—" },

@@ -85,9 +85,9 @@ describe('createEvent', () => {
   beforeEach(() => vi.clearAllMocks())
   it('POSTs the input body to the base path', async () => {
     mockApiPost.mockResolvedValueOnce(rawEvent)
-    await createEvent(input)
+    await createEvent({ ...input, HeadEmail: 'head@example.com' })
     expect(mockApiPost.mock.calls[0][0]).toBe('/api/events')
-    expect(mockApiPost.mock.calls[0][1]).toEqual(input)
+    expect(mockApiPost.mock.calls[0][1]).toEqual({ ...input, HeadEmail: 'head@example.com' })
   })
 })
 

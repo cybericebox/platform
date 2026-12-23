@@ -38,7 +38,12 @@ export type Event = {
   InfrastructureAllowed?: boolean
   CreatedAt: string
   UpdatedAt: string
+  /** Who heads the event (the admin list and card). */
+  Head?: EventHead
 }
+
+/** The one head of an event. Assigned is false while there is none; InvitedEmail names an invitation that waits. */
+export type EventHead = { Email: string; FirstName: string; LastName: string; Assigned: boolean; Inactive: boolean; InvitedEmail: string }
 
 /** A row of the admin list: the event with its counts (null/absent while the backend does not send them). */
 export type EventRow = Event & { ParticipantsCount?: number; TeamsCount?: number; StandsReady?: number; StandsTotal?: number; StartAt?: string | null; FinishAt?: string | null }
@@ -52,7 +57,9 @@ export type EventInput = {
 
 /** Creation-only fields: the infrastructure flag cannot change after creation. */
 export type EventCreateInput = EventInput & {
-  /** Copy the schedule, settings and organizers of this event (name, tag and start come from the body). */
+  /** The one head of the event: an account, or an invitation when there is none yet. */
+  HeadEmail: string
+  /** Copy the schedule, settings, moderators and observers of this event (name, tag and start come from the body). */
   CopyFromEventID?: string
   /** Omitted: the backend enables it when infrastructure is available. */
   InfrastructureAllowed?: boolean
@@ -117,6 +124,11 @@ export async function createEvent(input: EventCreateInput): Promise<Event> {
 export async function getInfrastructureAvailable(): Promise<boolean> {
   const status = await apiGet<{ Available: boolean; Healthy?: boolean }>("/api/infrastructure/status")
   return status.Available && status.Healthy !== false
+}
+
+/** PUT /api/events/:id/manage/head: pass the event to another owner; Pending means an invitation waits. */
+export async function setEventHead(id: string, input: { Email: string; Reason: string }): Promise<{ Email: string; Pending: boolean }> {
+  return apiPut<{ Email: string; Pending: boolean }>(`${BASE}/${id}/manage/head`, input)
 }
 
 /** PUT /api/events/:id */

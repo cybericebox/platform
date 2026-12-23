@@ -22,6 +22,12 @@ export function formatWait(seconds: number): string {
   return t("error.wait.hours", { count: Math.ceil(seconds / 3600) })
 }
 
+// Fills the {name} places of a catalog message from the public context of the error (the events of a head, …).
+function withContext(message: string, err: ApiError): string {
+  const context = (err.body as { Status?: { Context?: Record<string, unknown> } } | null | undefined)?.Status?.Context
+  return context ? message.replace(/\{([a-z_]+)\}/g, (place, name: string) => typeof context[name] === "string" || typeof context[name] === "number" ? String(context[name]) : place) : message
+}
+
 export function localizedError(err: unknown): string {
   if (err instanceof ApiError && err.status === 429) {
     // A bucket-limiter 429 has an empty body (no code); Retry-After is the only hint.
@@ -33,7 +39,7 @@ export function localizedError(err: unknown): string {
   if (err instanceof ApiError && err.code != null) {
     const key = String(err.code)
     const msg = uk[key] ?? en[key]
-    if (msg) return msg
+    if (msg) return withContext(msg, err)
   }
   // The server's overload signal (a 503 with Retry-After, an overload code) without a catalog message; reads were already retried.
   if (isOverloadError(err)) return t("error.overloaded")
