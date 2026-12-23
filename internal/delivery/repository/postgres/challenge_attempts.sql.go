@@ -55,11 +55,10 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 
 const createChallengeAttempt = `-- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                ip, credit)
+                                ip)
 VALUES ($1, $2, $3, $4, $5,
-        $6, $7, $8, $9, $10,
-        $11)
-RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, ip, credit
+        $6, $7, $8, $9, $10)
+RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, ip
 `
 
 type CreateChallengeAttemptParams struct {
@@ -73,7 +72,6 @@ type CreateChallengeAttemptParams struct {
 	ReceivedAt      time.Time   `json:"received_at"`
 	CreatedAt       time.Time   `json:"created_at"`
 	Ip              pgtype.Text `json:"ip"`
-	Credit          int16       `json:"credit"`
 }
 
 func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChallengeAttemptParams) (ChallengeAttempt, error) {
@@ -88,7 +86,6 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		arg.ReceivedAt,
 		arg.CreatedAt,
 		arg.Ip,
-		arg.Credit,
 	)
 	var i ChallengeAttempt
 	err := row.Scan(
@@ -102,7 +99,6 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		&i.ReceivedAt,
 		&i.CreatedAt,
 		&i.Ip,
-		&i.Credit,
 	)
 	return i, err
 }
@@ -361,7 +357,7 @@ func (q *Queries) GetTeamAttemptWindow(ctx context.Context, arg GetTeamAttemptWi
 }
 
 const getTeamChallengeAttemptLimit = `-- name: GetTeamChallengeAttemptLimit :one
-SELECT COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS max_attempts,
+SELECT COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type = 0 THEN cfg.max_flag_attempts END) AS max_attempts,
        s.wrong::bigint AS wrong,
        s.solved::bool AS solved
 FROM team_challenges tc
@@ -646,7 +642,7 @@ SELECT ca.id,
        ca.received_at,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
-       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS attempts_allowed,
+       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type = 0 THEN cfg.max_flag_attempts END) AS attempts_allowed,
        used.wrong::bigint AS attempts_used
 FROM effective_challenge_attempts ca
 JOIN challenge_attempts raw ON raw.id = ca.id
@@ -784,7 +780,7 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 
 const listTeamChallengeAttemptLimits = `-- name: ListTeamChallengeAttemptLimits :many
 SELECT tc.id AS team_challenge_id,
-       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS max_attempts,
+       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type = 0 THEN cfg.max_flag_attempts END) AS max_attempts,
        s.wrong::bigint AS wrong,
        s.solved::bool AS solved
 FROM team_challenges tc
@@ -799,7 +795,7 @@ CROSS JOIN LATERAL (
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.event_team_id = $1
-  AND COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) IS NOT NULL
+  AND COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type = 0 THEN cfg.max_flag_attempts END) IS NOT NULL
 `
 
 type ListTeamChallengeAttemptLimitsRow struct {

@@ -37925,10 +37925,6 @@ const docTemplate = `{
                 "LabPolicy": {
                     "$ref": "#/definitions/event.labPolicyResponse"
                 },
-                "MaxChoiceAttempts": {
-                    "description": "MaxChoiceAttempts: the same limit for choice and matching tasks; null = unlimited.",
-                    "type": "integer"
-                },
                 "MaxFlagAttempts": {
                     "description": "MaxFlagAttempts: wrong flag submissions allowed per team and task; null = unlimited. A task may override it.",
                     "type": "integer"
@@ -37941,10 +37937,6 @@ const docTemplate = `{
                 },
                 "MinTeamSize": {
                     "type": "integer"
-                },
-                "PartialPoints": {
-                    "description": "PartialPoints gives a share of the points for a choice or a matching question that is not wholly right: wrong marks\ntake points away, marking everything gives nothing. A partly credited question never counts as solved.",
-                    "type": "boolean"
                 },
                 "ParticipantsVisibility": {
                     "type": "integer"
@@ -40173,10 +40165,6 @@ const docTemplate = `{
                 "Order": {
                     "type": "integer"
                 },
-                "PartialPoints": {
-                    "description": "PartialPoints is what the counted partial answer of an unsolved question gives (see the participant board).",
-                    "type": "integer"
-                },
                 "Points": {
                     "type": "integer"
                 },
@@ -40857,10 +40845,6 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "Order": {
-                    "type": "integer"
-                },
-                "PartialPoints": {
-                    "description": "PartialPoints is what the counted partial answer of an unsolved question gives (see the participant board).",
                     "type": "integer"
                 },
                 "Points": {
@@ -43087,10 +43071,6 @@ const docTemplate = `{
                 "LabPolicy": {
                     "$ref": "#/definitions/event.labPolicyRequest"
                 },
-                "MaxChoiceAttempts": {
-                    "description": "MaxChoiceAttempts omitted keeps the current value; null clears it (unlimited); otherwise 1..1000.",
-                    "type": "integer"
-                },
                 "MaxFlagAttempts": {
                     "description": "MaxFlagAttempts omitted keeps the current value; null clears it (unlimited); otherwise 1..1000.",
                     "type": "integer"
@@ -43103,10 +43083,6 @@ const docTemplate = `{
                 },
                 "MinTeamSize": {
                     "type": "integer"
-                },
-                "PartialPoints": {
-                    "description": "PartialPoints omitted keeps the current value; wrong marks take points away, marking everything gives nothing. It\ncannot be changed after the event starts.",
-                    "type": "boolean"
                 },
                 "ParticipantsVisibility": {
                     "type": "integer"
@@ -46906,10 +46882,6 @@ const docTemplate = `{
                 "EventTeamID": {
                     "type": "string"
                 },
-                "Partial": {
-                    "description": "Partial: points of a question that is not solved.",
-                    "type": "boolean"
-                },
                 "Points": {
                     "type": "integer"
                 },
@@ -47315,10 +47287,6 @@ const docTemplate = `{
                 "Order": {
                     "type": "integer"
                 },
-                "PartialPoints": {
-                    "description": "PartialPoints is what the team holds for a question it has not solved (partial credit); null without any.",
-                    "type": "integer"
-                },
                 "Points": {
                     "type": "integer"
                 },
@@ -47430,10 +47398,6 @@ const docTemplate = `{
             "properties": {
                 "EventChallengeID": {
                     "type": "string"
-                },
-                "Partial": {
-                    "description": "Partial: points of a question that is not solved.",
-                    "type": "boolean"
                 },
                 "Points": {
                     "type": "integer"
