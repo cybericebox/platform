@@ -1,9 +1,6 @@
 "use client"
 
 import { CONTROL_SHAPE } from "@/components/ui/control"
-import { ApiError } from "@/api/client"
-import { localizedError } from "@/i18n/apiError"
-import { FieldValidation } from "@/components/ui/field-validation"
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
 import { X } from "lucide-react"
 import { getPreviewCatalog, getPreviewSettings, previewSelectionIdentity, savePreviewSettings, type PreviewDefaultsDraft, type PreviewSettings, type PreviewCatalogItem } from "@/api/participantPreviewSettings"
@@ -50,14 +47,11 @@ export function PreviewDefaultsEditor() {
   const latest = useRef(draft)
   useLayoutEffect(() => { latest.current = draft }, [draft])
   const [saving, setSaving] = useState(false)
-  const [nameError, setNameError] = useState("")
   const [saveError, setSaveError] = useState(false)
   const model = draft ?? query.data
   const selected = model?.Selections ?? []
-  const savedGroupName = query.data?.GroupName || t("admin.previewSettings.defaultGroupName")
-  const groupName = draft ? draft.GroupName : savedGroupName
-  const updateSelection = (Selections: PreviewDefaultsDraft["Selections"]) => setDraft({ GroupName: groupName, Selections })
-  const dirty = !!query.data && (groupName !== savedGroupName || previewSelectionIdentity(selected) !== previewSelectionIdentity(query.data.Selections))
+  const updateSelection = (Selections: PreviewDefaultsDraft["Selections"]) => setDraft({ Selections })
+  const dirty = !!query.data && previewSelectionIdentity(selected) !== previewSelectionIdentity(query.data.Selections)
   // Choosable tasks first, then the muted ones with their reason.
   const options = [...catalog.data.filter(item => item.Eligible !== false), ...catalog.data.filter(item => item.Eligible === false)]
   const selectable = options.flatMap((item, index) => item.Eligible === false || item.Variants.length === 0 ? [] : [index])
@@ -84,15 +78,15 @@ export function PreviewDefaultsEditor() {
   }
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!canWrite || !dirty || saving || !model || !groupName.trim()) return
+    if (!canWrite || !dirty || saving || !model) return
     const submitted = draft
     setSaving(true); setSaveError(false)
     try {
-      const saved = await savePreviewSettings({ GroupName: groupName.trim(), Selections: selected })
+      const saved = await savePreviewSettings({ Selections: selected })
       setQuery({ data: saved, isPending: false })
       if (latest.current === submitted) setDraft(null)
       toast.success(t("admin.previewSettings.saved"))
-    } catch (error) { if (error instanceof ApiError && error.code === 22705) setNameError(localizedError(error)); else setSaveError(true) } finally { setSaving(false) }
+    } catch { setSaveError(true) } finally { setSaving(false) }
   }
   if (query.isPending) return <LoadingArea className="min-h-72" label={t("admin.loading")} />
   if (query.error) return <LoadError className="min-h-72" message={t("admin.previewSettings.loadFailed")} error={query.error} onRetry={() => void load()} />
@@ -100,9 +94,6 @@ export function PreviewDefaultsEditor() {
     <Card><CardHeader><CardTitle className="text-base">{t("admin.previewSettings.title")}</CardTitle><CardDescription>{t("admin.previewSettings.description")}</CardDescription></CardHeader><CardContent className="space-y-5">
       <p className="text-sm text-muted-foreground">{t("admin.previewSettings.inheritance")}</p>
       <p className="text-sm text-muted-foreground">{t("admin.previewSettings.visibility")}</p>
-      <div className="space-y-2"><label className="block text-sm font-medium" htmlFor="preview-group-name">{t("admin.previewSettings.groupName")}</label>
-        <FieldValidation label={t("admin.previewSettings.groupName")} error={nameError}>{canWrite ? <Input id="preview-group-name" value={groupName} maxLength={100} required onChange={event => { setNameError(""); setDraft({ GroupName: event.target.value, Selections: selected }) }} /> : <p>{groupName}</p>}</FieldValidation>
-      </div>
       {canWrite && <div ref={boxRef} className="relative space-y-2" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false) }}>
         <label className="block text-sm font-medium" htmlFor="preview-catalog-search">{t("admin.previewSettings.catalog")}</label>
         <Input id="preview-catalog-search" role="combobox" aria-expanded={open} aria-controls="preview-catalog-list" aria-autocomplete="list" aria-activedescendant={open && active >= 0 ? `preview-option-${active}` : undefined} autoComplete="off" value={search} placeholder={t("admin.previewSettings.search")}
