@@ -13,6 +13,8 @@ export type BigTask = {
     key: string; title: string; story: unknown; coverURL: string | null; files: BigTaskInfo["Files"]; challenges: OwnChallenge[];
     solved: number; total: number; percent: number; finished: boolean;
     closesAt: string | null; lock: BigTaskLock | null;
+    // Its time is gone: it stays on the board to be read, no answers are taken.
+    over: boolean;
 };
 
 const isSolved = (challenge: OwnChallenge) => !!challenge.SolvedAt;
@@ -44,7 +46,7 @@ export function buildBigTasks(challenges: OwnChallenge[], bigTasks: BigTaskInfo[
             const questions = questionsOf(info.ID);
             return {
                 key: info.ID, title: info.Name, story: info.Story, coverURL: info.CoverURL, files: info.Files, challenges: questions,
-                ...progress(questions, info), closesAt: info.ClosesAt, lock: lockOf(info),
+                ...progress(questions, info), closesAt: info.ClosesAt, lock: lockOf(info), over: info.State === "over",
             };
         });
     }
@@ -58,7 +60,7 @@ export function buildBigTasks(challenges: OwnChallenge[], bigTasks: BigTaskInfo[
         const first = questions[0];
         return {
             key, title: first.GroupName || (questions.length === 1 ? first.Snapshot.name : t("challenges.otherGroup")), story: null, coverURL: null, files: [], challenges: questions,
-            ...progress(questions), closesAt: null, lock: null,
+            ...progress(questions), closesAt: null, lock: null, over: false,
         };
     }).sort((a, b) => (a.challenges[0].GroupOrder - b.challenges[0].GroupOrder) || a.title.localeCompare(b.title, "uk"));
 }

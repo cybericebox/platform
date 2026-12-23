@@ -6789,6 +6789,7 @@
   "manage.showing.change": "Змінити",
   "manage.showing.choose": "Вибрати показ",
   "manage.showing.never": "Модуль не покажеться: виберіть, коли показувати.",
+  "manage.showing.blocked": "Модуль не покажеться: він після «{name}», а той без показу.",
   "manage.showing.notChosen": "не вибрано",
   "manage.showing.atStart": "на старті заходу",
   "manage.showing.atPartStart": "на старті частини",

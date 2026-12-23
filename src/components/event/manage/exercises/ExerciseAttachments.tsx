@@ -31,7 +31,7 @@ import {getManageStages} from "@/api/manageStages";
 import {TaskRow} from "./TaskRow";
 import {setOpenByDefault, setStatus, setSummary, standReadiness} from "./taskRowModel";
 import {ShowingDialog} from "./ShowingDialog";
-import {SHOWING, showingOf, showingText} from "./showingModel";
+import {blockerOf, SHOWING, showingOf, showingText} from "./showingModel";
 import {SetStatusIcon} from "./SetStatusIcon";
 import {NoAgentFitsTag, ResourceHeavyTag, ResourcesLine} from "./ResourceMarks";
 import {ResourcePlanSummary} from "./ResourcePlanSummary";
@@ -162,6 +162,7 @@ export function ExerciseAttachments() {
             </div>}
             {sets.length === 0 && detached.length === 0 && <EmptyState message={t("manage.exercises.empty")} />}
             {sets.map(({attachment, challenges}) => {
+                const blocker = blockerOf(attachment, sets.map(set => set.attachment));
                 const kind = attachmentKind(attachment);
                 const editURL = kind === "catalog" ? null : exercisesAppURL(exercisesOrigin, "detail", {exerciseID: attachment.ExerciseID, eventID, returnURL});
                 const fallback = setOpenByDefault(sets.length);
@@ -212,6 +213,9 @@ export function ExerciseAttachments() {
                         {unscheduled && <div className="event-exercise-set__warning event-exercise-set__warning--warn" role="note">
                             <TriangleAlert size={16} aria-hidden="true" /><span>{t("manage.showing.never")}</span>
                             {canManage && <button type="button" className="ib-btn ib-btn--sm" onClick={() => setShowingOfSet(attachment)}>{t("manage.showing.choose")}</button>}
+                        </div>}
+                        {blocker && <div className="event-exercise-set__warning event-exercise-set__warning--warn" role="note">
+                            <TriangleAlert size={16} aria-hidden="true" /><span>{t("manage.showing.blocked", {name: blocker})}</span>
                         </div>}
                         {mismatch && <div className="event-exercise-set__warning" role="alert">
                             <span><strong>{t("manage.challenges.set.infraMissing")}</strong> {t(published ? "manage.challenges.set.infraMissingAfter" : "manage.challenges.set.infraMissingBefore")}</span>

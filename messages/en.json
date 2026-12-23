@@ -6789,6 +6789,7 @@
   "manage.showing.change": "Change",
   "manage.showing.choose": "Choose when",
   "manage.showing.never": "The module will not show: choose when to show it.",
+  "manage.showing.blocked": "The module will not open: it comes after “{name}”, which never shows.",
   "manage.showing.notChosen": "not chosen",
   "manage.showing.atStart": "at the event start",
   "manage.showing.atPartStart": "at the part start",
