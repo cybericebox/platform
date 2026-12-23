@@ -370,11 +370,13 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 }
 
 // enrolmentRoutes are the only routes a platform super administrator without a second factor can use: the status page
-// of the factors, enrolling a passkey or an authenticator app, the profile (so the client can show who is signed in),
-// and sign-out. Paths are the registered routes (gin FullPath) without the /api prefix.
+// of the factors, enrolling a passkey or an authenticator app, the step-up that confirms it (POST /auth/step-up, with
+// the account view its dialog reads), the profile (so the client can show who is signed in), and sign-out. Paths are the registered routes (gin FullPath) without the /api prefix.
 var enrolmentRoutes = map[string]bool{
 	"GET /auth/second-factor":                 true,
 	"GET /auth/me":                            true,
+	"GET /auth/account":                       true,
+	"POST /auth/step-up":                      true,
 	"GET /auth/passkeys":                      true,
 	"POST /auth/passkeys/registration/begin":  true,
 	"POST /auth/passkeys/registration/finish": true,

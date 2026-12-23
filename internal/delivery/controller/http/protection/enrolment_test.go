@@ -35,6 +35,8 @@ func enrolmentRun(t *testing.T, role rbac.Role, pending bool, method, path strin
 	api.GET("auth/second-factor", p.RequirePermission(perm), ok)
 	api.GET("auth/me", p.RequirePermission(perm), ok)
 	api.POST("auth/totp/begin", p.RequirePermission(perm), ok)
+	api.POST("auth/step-up", p.RequirePermission(perm), ok)
+	api.GET("auth/account", p.RequirePermission(perm), ok)
 	api.POST("auth/second-factor/confirm", p.RequirePermission(perm), ok)
 	api.POST("auth/second-factor/resend", p.RequirePermission(perm), ok)
 	api.POST("auth/passkeys/registration/finish", p.RequirePermission(perm), ok)
@@ -53,6 +55,9 @@ func TestEnrolmentGate_SuperAdminWithoutFactorCanOnlyEnrol(t *testing.T) {
 		{http.MethodGet, "/api/auth/second-factor"},
 		{http.MethodGet, "/api/auth/me"},
 		{http.MethodPost, "/api/auth/totp/begin"},
+		// The first factor is confirmed like every sensitive action: the dialog reads the account and steps up.
+		{http.MethodPost, "/api/auth/step-up"},
+		{http.MethodGet, "/api/auth/account"},
 		{http.MethodPost, "/api/auth/second-factor/confirm"},
 		{http.MethodPost, "/api/auth/second-factor/resend"},
 		{http.MethodPost, "/api/auth/passkeys/registration/finish"},
