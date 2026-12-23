@@ -117,3 +117,11 @@ FROM unnest(access_user_roles(p_user)) AS r(role_key)
 ORDER BY array_position(ARRAY ['super_admin', 'admin', 'admin_viewer'], r.role_key), r.role_key
 LIMIT 1
 $$;
+
+-- A moderator sees who holds rights on the event, as before; changing it stays with the manager and the owner.
+INSERT INTO access_role_rights (role_key, right_key)
+VALUES ('event_moderator', 'event.staff.view')
+ON CONFLICT DO NOTHING;
+UPDATE access_roles
+SET description = 'Works in every section, sees the staff and does not change it'
+WHERE key = 'event_moderator';

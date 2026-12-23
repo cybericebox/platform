@@ -205,7 +205,7 @@ POST /events/:id/manage/forms/:formID/deliveries/:userID/accept | event.forms.re
 POST /events/:id/manage/forms/:formID/deliveries/:userID/return | event.forms.review | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
 POST /events/:id/manage/forms/:formID/deliveries/:userID/waive | event.forms.review | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
 PUT /events/:id/manage/general | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
-GET /events/:id/manage/grants | event.staff.view | all: admin,admin_viewer,super_admin | event: event_manager,event_observer,event_owner
+GET /events/:id/manage/grants | event.staff.view | all: admin,admin_viewer,super_admin | event: event_manager,event_moderator,event_observer,event_owner
 POST /events/:id/manage/grants | event.staff.grant | all: admin,super_admin | event: event_manager,event_owner | 2fa
 DELETE /events/:id/manage/grants/:grantID | event.staff.revoke | all: admin,super_admin | event: event_manager,event_owner | 2fa
 PUT /events/:id/manage/head | event.owner.replace | all: admin,super_admin | event: event_owner | 2fa
@@ -343,7 +343,7 @@ PUT /events/:id/manage/results-settings | event.results.edit | all: admin,super_
 GET /events/:id/manage/results/export.csv | event.export and event.results.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
 POST /events/:id/manage/results/notice | event.results.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 PUT /events/:id/manage/results/opened | event.results.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner
-GET /events/:id/manage/roles | event.staff.view | all: admin,admin_viewer,super_admin | event: event_manager,event_observer,event_owner
+GET /events/:id/manage/roles | event.staff.view | all: admin,admin_viewer,super_admin | event: event_manager,event_moderator,event_observer,event_owner
 POST /events/:id/manage/roles | event.staff.grant | all: admin,super_admin | event: event_manager,event_owner | 2fa
 DELETE /events/:id/manage/roles/:key | event.staff.grant | all: admin,super_admin | event: event_manager,event_owner | 2fa
 PATCH /events/:id/manage/roles/:key | event.staff.grant | all: admin,super_admin | event: event_manager,event_owner | 2fa
@@ -364,7 +364,7 @@ PATCH /events/:id/manage/solution-attempts/:attemptID/decision | event.attempts.
 POST /events/:id/manage/solution-attempts/annul | event.verdicts.decide | all: admin,super_admin | event: event_jury,event_owner
 GET /events/:id/manage/solution-attempts/export.csv | event.export and event.answers.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
 GET /events/:id/manage/solution-attempts/live | event.answers.view | all: admin,super_admin | event: event_jury,event_manager,event_moderator,event_owner
-GET /events/:id/manage/staff | event.staff.view | all: admin,admin_viewer,super_admin | event: event_manager,event_observer,event_owner
+GET /events/:id/manage/staff | event.staff.view | all: admin,admin_viewer,super_admin | event: event_manager,event_moderator,event_observer,event_owner
 POST /events/:id/manage/staff | event.staff.grant | all: admin,super_admin | event: event_manager,event_owner | 2fa
 DELETE /events/:id/manage/staff/:staffID | event.staff.revoke | all: admin,super_admin | event: event_manager,event_owner | 2fa
 PATCH /events/:id/manage/staff/:staffID | event.staff.grant | all: admin,super_admin | event: event_manager,event_owner | 2fa

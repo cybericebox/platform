@@ -6,7 +6,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cybericebox/backend/internal/authz/rights"
-	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	"github.com/cybericebox/backend/internal/useCase/eventStaff"
 )
 
@@ -31,10 +30,7 @@ func TestList_AddressesAreForThoseWhoMayChangeTheStaff(t *testing.T) {
 		case "owner":
 			l, err = f.uc.ListStaff(ctx, f.event.ID)
 		case "mod":
-			// A moderator does not handle the staff and does not read the page.
-			_, err = f.uc.ListStaff(f.as(mod), f.event.ID)
-			requireErr(t, err, accessGroupModel.ErrNotHeld)
-			continue
+			l, err = f.uc.ListStaff(f.as(mod), f.event.ID)
 		default:
 			l, err = f.uc.ListStaff(f.as(obs), f.event.ID)
 		}

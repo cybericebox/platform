@@ -1,3 +1,6 @@
+DELETE FROM access_role_rights WHERE role_key = 'event_moderator' AND right_key = 'event.staff.view';
+UPDATE access_roles SET description = 'Works in every section, does not handle the staff' WHERE key = 'event_moderator';
+
 DROP FUNCTION access_user_role(uuid);
 DROP FUNCTION access_user_roles(uuid);
 

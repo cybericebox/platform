@@ -73,8 +73,14 @@ func (u *Roles) ListAccessGrants(ctx context.Context, o Object) ([]Grant, error)
 	if err != nil {
 		return nil, err
 	}
-	view, _, _ := grantRights(o)
+	view, give, _ := grantRights(o)
 	if err = u.require(ctx, u.repo, actor, view, on); err != nil {
+		return nil, err
+	}
+	// Addresses and the reasons, a free text, are personal data, as on the staff page: for who gives roles here or
+	// holds the right to personal data.
+	personal, err := u.mayReadAddresses(ctx, actor, give, on)
+	if err != nil {
 		return nil, err
 	}
 	rows, err := u.repo.ListAccessGrantsOn(ctx, postgres.ListAccessGrantsOnParams{EventID: nullable(o.EventID), ModuleID: nullable(o.ModuleID)})
@@ -88,8 +94,27 @@ func (u *Roles) ListAccessGrants(ctx context.Context, o Object) ([]Grant, error)
 		if r.ExpiresAt.Valid {
 			out[i].ExpiresAt = &r.ExpiresAt.Time
 		}
+		if !personal {
+			out[i].SubjectEmail, out[i].Reason = "", ""
+			// A person without a name is listed under the address.
+			if r.SubjectType == subjectUser && strings.Contains(out[i].SubjectName, "@") {
+				out[i].SubjectName = ""
+			}
+		}
 	}
 	return out, nil
+}
+
+func (u *Roles) mayReadAddresses(ctx context.Context, actor uuid.UUID, give rights.Right, on rights.Object) (bool, error) {
+	checker := u.checker(u.repo)
+	ok, err := checker.Check(ctx, actor, give, on)
+	if err == nil && !ok {
+		ok, err = checker.Check(ctx, actor, rights.UsersPersonal, rights.All())
+	}
+	if err != nil {
+		return false, platformErr(err, "Failed to read your rights")
+	}
+	return ok, nil
 }
 
 // roleFits says whether the role can be given on the object. The owner of an event changes by replacing them, and the

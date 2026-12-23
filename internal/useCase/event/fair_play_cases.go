@@ -352,11 +352,16 @@ func (u *EventUseCase) FairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]
 	return out, nil
 }
 
-func (u *EventUseCase) ListFairPlayCases(ctx context.Context, eventID uuid.UUID, f FairPlayCaseFilter, limit int) ([]FairPlayCaseView, error) {
+// fairPlayRowLimit is the size of one page of fair play rows: what is asked for, up to the largest page.
+func fairPlayRowLimit(limit int) int32 {
 	if limit <= 0 || limit > MaxFairPlayCasePage {
-		limit = MaxFairPlayCasePage
+		return MaxFairPlayCasePage
 	}
-	rows, err := u.repo.ListFairPlayCases(ctx, postgres.ListFairPlayCasesParams{EventID: eventID, Status: f.Status, Rule: f.Rule, TeamID: f.TeamID, RowLimit: int32(limit)})
+	return int32(limit)
+}
+
+func (u *EventUseCase) ListFairPlayCases(ctx context.Context, eventID uuid.UUID, f FairPlayCaseFilter, limit int) ([]FairPlayCaseView, error) {
+	rows, err := u.repo.ListFairPlayCases(ctx, postgres.ListFairPlayCasesParams{EventID: eventID, Status: f.Status, Rule: f.Rule, TeamID: f.TeamID, RowLimit: fairPlayRowLimit(limit)})
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list fair play cases").Err()
 	}
