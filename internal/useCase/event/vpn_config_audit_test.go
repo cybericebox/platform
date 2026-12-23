@@ -57,7 +57,7 @@ func TestModeratorVPNDownloadIsLogged(t *testing.T) {
 func TestPreviewVPNDownloadIsLoggedButStatusIsNot(t *testing.T) {
 	f := newPreviewFixture(t, true)
 	f.labs.vpnConfig = "preview-cfg"
-	ctx := context.Background()
+	ctx := f.ctx()
 	_, err := f.uc.StartPreviewRun(ctx, f.event, f.user, f.selection, 0)
 	require.NoError(t, err)
 
@@ -73,7 +73,7 @@ func TestPreviewVPNDownloadIsLoggedButStatusIsNot(t *testing.T) {
 
 func TestPreviewVPNWithoutConfigIsNotLogged(t *testing.T) {
 	f := newPreviewFixture(t, true)
-	ctx := context.Background()
+	ctx := f.ctx()
 	_, err := f.uc.StartPreviewRun(ctx, f.event, f.user, f.selection, 0)
 	require.NoError(t, err)
 	config, err := f.uc.PreviewVPNConfig(ctx, f.event, f.user, f.selection)
@@ -135,7 +135,6 @@ func TestDemotingAModeratorToViewerDropsTheLabClient(t *testing.T) {
 	})
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
-	q.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: "user"}, nil)
 	// Looked at before the transaction, inside it under the lock of the person, and by the drop after it.
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(3)
 	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil)

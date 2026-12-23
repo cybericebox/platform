@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -132,7 +132,7 @@ func toRunPulseResponse(v eventAnalyticsUseCase.RunPulseView, answers, stands, d
 // mayDecideOnForms: the right to decide on the answers to forms, by the check of the accept, return and waive routes (whatever the
 // authorization mode, the same one). A refusal is a plain "no"; any other failure is the caller's error.
 func (h *Handler) mayDecideOnForms(ctx *gin.Context, eventID, userID uuid.UUID) (bool, error) {
-	err := h.requireManageFor(ctx, eventID, userID, authz.EventRequirementsReview)
+	err := h.requireRight(ctx, eventID, userID, rights.EventFormsReview)
 	if err == nil {
 		return true, nil
 	}
@@ -160,12 +160,12 @@ func (h *Handler) getRunPulse(ctx *gin.Context) {
 		response.AbortWithUnauthenticated(ctx)
 		return
 	}
-	err := h.requireManageFor(ctx, eventID, claims.UserID, authz.EventAttemptsAnswersRead)
+	err := h.requireRight(ctx, eventID, claims.UserID, rights.EventAnswersView)
 	if err != nil && !errors.Is(err, eventManagerModel.ErrEventManagementForbidden.Err()) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	standsErr := h.requireManageFor(ctx, eventID, claims.UserID, authz.EventLabsRead)
+	standsErr := h.requireRight(ctx, eventID, claims.UserID, rights.EventLabsView)
 	if standsErr != nil && !errors.Is(standsErr, eventManagerModel.ErrEventManagementForbidden.Err()) {
 		response.AbortWithError(ctx, standsErr)
 		return

@@ -10,7 +10,6 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -84,22 +83,5 @@ func TestModeratorsBoardRoutes(t *testing.T) {
 	router.ServeHTTP(w, request)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"Hidden":true`) {
 		t.Fatalf("hidden: %d %s", w.Code, w.Body.String())
-	}
-
-	observer := &moderatorsBoardUC{accessContractUC: accessContractUC{manageErr: eventManagerModel.ErrEventManagementForbidden.Err()}}
-	router = testEventCRUDRouter(&eventCRUDContractUC{IUseCase: observer}, actor)
-	for _, request := range []*http.Request{
-		httptest.NewRequest(http.MethodGet, base+"board", nil),
-		httptest.NewRequest(http.MethodGet, base+"team", nil),
-		httptest.NewRequest(http.MethodGet, base+"challenges/"+challengeID.String()+"/solves", nil),
-		httptest.NewRequest(http.MethodPut, "/api/events/"+eventID.String()+"/manage/teams/"+uuid.Must(uuid.NewV7()).String()+"/hidden", strings.NewReader(`{"Hidden":true}`)),
-		httptest.NewRequest(http.MethodPost, base+"challenges/"+challengeID.String()+"/submit", strings.NewReader(`{"Answer":"x"}`)),
-		httptest.NewRequest(http.MethodGet, base+"challenges/"+challengeID.String()+"/files/"+uuid.Must(uuid.NewV7()).String(), nil),
-	} {
-		w = httptest.NewRecorder()
-		router.ServeHTTP(w, request)
-		if w.Code != http.StatusForbidden {
-			t.Fatalf("observer %s %s: %d", request.Method, request.URL.Path, w.Code)
-		}
 	}
 }

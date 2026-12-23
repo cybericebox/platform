@@ -66,7 +66,7 @@ func TestBannerStreamsRecheckPublicationStaffAccessAndReferences(t *testing.T) {
 			published = false
 			require.ErrorIs(t, read(context.Background()), eventModel.ErrEventNotFound.Err())
 			require.Equal(t, 1, media.streams, "unpublishing must deny before opening cached media")
-			staffCtx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: staff, Role: rbac.RoleUser})
+			staffCtx := withStaff(rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: staff, Role: rbac.RoleUser}), eventID, staff, func() bool { return member })
 			require.NoError(t, read(staffCtx))
 			member = false
 			require.ErrorIs(t, read(staffCtx), eventModel.ErrEventNotFound.Err())

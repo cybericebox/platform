@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
@@ -131,7 +132,8 @@ func serveAs(uc *fakeUseCase, role rbac.Role, method, path, body string) *httpte
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	router.Use(response.WithErrorHandler, func(c *gin.Context) {
-		c.Request = c.Request.WithContext(rbac.ContextWithCurrentUserSession(c.Request.Context(), rbac.Claims{UserID: uuid.Must(uuid.NewV7()), Role: role}))
+		reqCtx := rbac.ContextWithCurrentUserSession(c.Request.Context(), rbac.Claims{UserID: uuid.Must(uuid.NewV7()), Role: role})
+		c.Request = c.Request.WithContext(rights.WithChecker(reqCtx, rights.NewChecker(mailRights{full: !uc.viewer && !uc.manageDenied}, rights.FactorsOff, nil)))
 	})
 	NewMailAPIHandler(uc, passThrough{}).Init(router.Group("/api"))
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -250,12 +252,6 @@ func TestEventJournal_SortsByTheListedColumnsOnly(t *testing.T) {
 	}
 }
 
-func TestEventSMTP_WriteNeedsManageAccess(t *testing.T) {
-	uc := &fakeUseCase{manageDenied: true}
-	w := serve(uc, http.MethodPut, "/api/events/"+uuid.Must(uuid.NewV7()).String()+"/manage/mail/smtp", `{"Host":"h","Port":587}`)
-	require.Equal(t, http.StatusForbidden, w.Code)
-}
-
 func TestIdentity_PlatformAndEventMapBothParties(t *testing.T) {
 	body := `{"Sender":{"Name":"Org","Address":"o@x.io"},"ReplyTo":{"Name":"Help","Address":"h@x.io"}}`
 	want := mailModel.Identity{FromName: "Org", FromAddress: "o@x.io", ReplyToName: "Help", ReplyToAddress: "h@x.io"}
@@ -268,9 +264,6 @@ func TestIdentity_PlatformAndEventMapBothParties(t *testing.T) {
 	path := "/api/events/" + uuid.Must(uuid.NewV7()).String() + "/manage/mail/identity"
 	require.Equal(t, http.StatusOK, serve(uc, http.MethodPut, path, body).Code)
 	require.Equal(t, want, uc.identity)
-
-	uc = &fakeUseCase{manageDenied: true}
-	require.Equal(t, http.StatusForbidden, serve(uc, http.MethodPut, path, body).Code)
 }
 
 func TestPlatformIdentity_PassesTheSendingDomain(t *testing.T) {
@@ -318,8 +311,6 @@ func TestEventMail_PrivateDataPerRole(t *testing.T) {
 	}{
 		{"owner or write moderator", rbac.RoleUser, false, true},
 		{"read-only moderator", rbac.RoleUser, true, false},
-		{"platform admin", rbac.RoleAdmin, true, true},
-		{"platform admin viewer", rbac.RoleAdminViewer, true, true},
 	}
 	eventID := uuid.Must(uuid.NewV7())
 	for _, c := range cases {
@@ -349,4 +340,14 @@ func (passThrough) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
 			legacy(c)
 		}
 	}
+}
+
+// mailRights reads the caller's rights from the fixture: everything, or nothing.
+type mailRights struct{ full bool }
+
+func (r mailRights) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	if !r.full {
+		return rights.Grants{}, nil
+	}
+	return rights.Grants{All: []rights.Grant{{Full: true}}}, nil
 }

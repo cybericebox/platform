@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -133,7 +133,7 @@ func parseScreenQuery(ctx *gin.Context) (uuid.UUID, bool) {
 // only to them, like the link routes).
 func (h *Handler) canManage(ctx *gin.Context, eventID uuid.UUID) bool {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	return ok && h.requireManageFor(ctx, eventID, claims.UserID, authz.EventScoreboardUpdate) == nil
+	return ok && h.requireRight(ctx, eventID, claims.UserID, rights.EventResultsEdit) == nil
 }
 
 // listLiveScreens godoc

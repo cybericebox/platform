@@ -387,8 +387,8 @@ func TestEventMediaOfAnUnpublishedEventIsForItsStaffOnly(t *testing.T) {
 			if err := stream(u2, strangerCtx); !errors.Is(err, eventModel.ErrEventNotFound.Err()) {
 				t.Fatalf("a signed-in stranger: want not found, got %v", err)
 			}
-			// a platform admin with events.read reads it (implicit viewer)
-			adminCtx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: staff, Role: rbac.RoleAdmin})
+			// whoever may open the management of the event reads it
+			adminCtx := withStaff(rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: staff, Role: rbac.RoleAdmin}), eventID, staff, nil)
 			if err := stream(u2, adminCtx); err != nil {
 				t.Fatalf("platform staff set the event up: %v", err)
 			}

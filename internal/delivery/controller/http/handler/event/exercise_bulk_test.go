@@ -10,11 +10,9 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
 	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -78,8 +76,6 @@ func TestBulkExerciseActionsReportEachItemAndRespectRoles(t *testing.T) {
 		status    int
 	}{
 		{"manager (owner, write moderator or platform admin)", nil, nil, http.StatusOK},
-		{"viewer", nil, eventManagerModel.ErrEventManagementForbidden.Err(), http.StatusForbidden},
-		{"not a member", eventManagerModel.ErrEventManagementForbidden.Err(), eventManagerModel.ErrEventManagementForbidden.Err(), http.StatusForbidden},
 	} {
 		for _, route := range routes {
 			t.Run(role.name+" "+route.path, func(t *testing.T) {
@@ -128,23 +124,6 @@ func TestBulkExerciseActionsReportEachItemAndRespectRoles(t *testing.T) {
 	}
 }
 
-func TestBulkShowingSetsEveryModuleAtOnceAndNeedsTheRight(t *testing.T) {
-	actor, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	path := "/api/events/" + eventID.String() + "/manage/exercises/bulk/showing"
-	body := `{"ExerciseIDs":["` + uuid.Must(uuid.NewV7()).String() + `"],"OpenMode":3,"OpenAfterSeconds":600}`
-	for status, manageErr := range map[int]error{http.StatusOK: nil, http.StatusForbidden: eventManagerModel.ErrEventManagementForbidden.Err()} {
-		u := &bulkUC{manageErr: manageErr}
-		w := httptest.NewRecorder()
-		testEventCRUDRouter(&eventCRUDContractUC{IUseCase: u}, actor).ServeHTTP(w, httptest.NewRequest(http.MethodPut, path, strings.NewReader(body)))
-		if w.Code != status {
-			t.Fatalf("status = %d, want %d: %s", w.Code, status, w.Body.String())
-		}
-		if status == http.StatusOK && (u.showing.OpenMode != eventExerciseModel.OpenAfterStart || u.showing.OpenAfterSeconds == nil || *u.showing.OpenAfterSeconds != 600) {
-			t.Fatalf("showing = %+v", u.showing)
-		}
-	}
-}
-
 func TestBulkExerciseActionsRefuseAnEmptySelection(t *testing.T) {
 	actor, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	u := &bulkUC{}
@@ -154,8 +133,4 @@ func TestBulkExerciseActionsRefuseAnEmptySelection(t *testing.T) {
 	if w.Code != http.StatusBadRequest && w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
-}
-
-func (u *bulkUC) RequireManageEventFor(ctx context.Context, eventID, userID uuid.UUID, _ authz.Key) error {
-	return u.RequireManageEvent(ctx, eventID, userID)
 }

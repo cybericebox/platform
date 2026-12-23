@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
@@ -83,7 +82,6 @@ func TestPersonalResultsKeepFrozenRankAndFullyLivePoints(t *testing.T) {
 	cutoff := pgtype.Timestamptz{Time: started.FinishAt.Time.Add(-90 * time.Minute), Valid: true}
 	ownParam := uuid.NullUUID{UUID: own, Valid: true}
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: ownParam, CreatedAt: now}, nil).Times(3)
-	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows)
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(frozenConfig(eventID, now, 10), nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(started, nil)
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID, Cutoff: cutoff}).Return([]postgres.ListEventScoreboardRow{{TeamID: leader, Points: 200}, {TeamID: own, Points: 100, Solved: 1}}, nil)

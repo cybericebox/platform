@@ -12,9 +12,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
-	"github.com/cybericebox/backend/internal/model/platformSettings"
+	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
+	platformSettingsModel "github.com/cybericebox/backend/internal/model/platformSettings"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/pkg/tools"
 )
@@ -50,11 +51,11 @@ func TestGet_EmptyPermissionIsAdminOnly(t *testing.T) {
 		allowed bool
 	}{
 		{"anonymous", context.Background(), false},
-		{"public", rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{Role: rbac.RolePublic}), false},
-		{"user", rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{Role: rbac.RoleUser}), false},
-		{"admin_viewer", rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{Role: rbac.RoleAdminViewer}), false},
-		{"admin", rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{Role: rbac.RoleAdmin}), false},
-		{"super_admin", rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{Role: rbac.RoleSuperAdmin}), true},
+		{"public", asRole(rbac.RolePublic), false},
+		{"user", asRole(rbac.RoleUser), false},
+		{"admin_viewer", asRole(rbac.RoleAdminViewer), false},
+		{"admin", asRole(rbac.RoleAdmin), false},
+		{"super_admin", asRole(rbac.RoleSuperAdmin), true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -77,7 +78,7 @@ func TestGet_EmptyPermissionIsAdminOnly(t *testing.T) {
 func TestGet_PermissionedSettingAllowedBySuperAdmin(t *testing.T) {
 	ctrl, repo, uc := setup(t)
 	defer ctrl.Finish()
-	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{Role: rbac.RoleSuperAdmin})
+	ctx := asRole(rbac.RoleSuperAdmin)
 	repo.EXPECT().
 		GetPlatformSettingByKey(gomock.Any(), "secret").
 		Return(sampleRow("secret", string(rbac.PermPlatformSettingsRead)), nil)
@@ -92,7 +93,7 @@ func TestGet_PermissionedSettingAllowedBySuperAdmin(t *testing.T) {
 func TestGet_PermissionedSettingDeniedForAdmin(t *testing.T) {
 	ctrl, repo, uc := setup(t)
 	defer ctrl.Finish()
-	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{Role: rbac.RoleAdmin})
+	ctx := asRole(rbac.RoleAdmin)
 	repo.EXPECT().
 		GetPlatformSettingByKey(gomock.Any(), "secret").
 		Return(sampleRow("secret", string(rbac.PermPlatformSettingsRead)), nil)
@@ -107,7 +108,7 @@ func TestGet_PermissionedSettingDeniedForAdmin(t *testing.T) {
 func TestGet_DeniedByPermission_ReturnsNotFound(t *testing.T) {
 	ctrl, repo, uc := setup(t)
 	defer ctrl.Finish()
-	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{Role: rbac.RoleUser}) // RoleUser holds no permissions
+	ctx := asRole(rbac.RoleUser) // RoleUser holds no permissions
 	repo.EXPECT().
 		GetPlatformSettingByKey(gomock.Any(), "secret").
 		Return(sampleRow("secret", string(rbac.PermPlatformSettingsRead)), nil)
@@ -122,7 +123,7 @@ func TestGet_DeniedByPermission_ReturnsNotFound(t *testing.T) {
 func TestList_HidesEverythingFromNonAdmins(t *testing.T) {
 	ctrl, repo, uc := setup(t)
 	defer ctrl.Finish()
-	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{Role: rbac.RoleUser})
+	ctx := asRole(rbac.RoleUser)
 	repo.EXPECT().ListPlatformSettings(gomock.Any()).Return([]postgres.AppSetting{
 		sampleRow("default-key", ""),
 		sampleRow("admin-key", string(rbac.PermPlatformSettingsRead)),
@@ -138,7 +139,7 @@ func TestList_HidesEverythingFromNonAdmins(t *testing.T) {
 func TestList_ReturnsAllForSuperAdmin(t *testing.T) {
 	ctrl, repo, uc := setup(t)
 	defer ctrl.Finish()
-	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{Role: rbac.RoleSuperAdmin})
+	ctx := asRole(rbac.RoleSuperAdmin)
 	repo.EXPECT().ListPlatformSettings(gomock.Any()).Return([]postgres.AppSetting{
 		sampleRow("public-key", ""),
 		sampleRow("admin-key", string(rbac.PermPlatformSettingsRead)),
@@ -216,4 +217,19 @@ func TestGenericSettingsCannotBypassTypedPreviewPublicationValidation(t *testing
 	_, _, uc := setup(t)
 	_, err := uc.UpsertPlatformSetting(context.Background(), UpsertInput{Key: "participant_preview_exercises", Value: json.RawMessage(`[{"ExerciseVersionID":"private"}]`)})
 	require.Error(t, err)
+}
+
+// asRole is a signed-in request; the super administrator holds every right, the other roles here none of the settings.
+func asRole(role rbac.Role) context.Context {
+	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: uuid.Must(uuid.NewV7()), Role: role})
+	return rights.WithChecker(ctx, rights.NewChecker(settingsRights(role == rbac.RoleSuperAdmin), rights.FactorsOff, nil))
+}
+
+type settingsRights bool
+
+func (r settingsRights) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	if !r {
+		return rights.Grants{}, nil
+	}
+	return rights.Grants{All: []rights.Grant{{Full: true}}}, nil
 }

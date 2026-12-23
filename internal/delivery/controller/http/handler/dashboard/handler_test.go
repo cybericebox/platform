@@ -8,6 +8,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/dashboardRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/platformAnalyticsRepo"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -28,11 +29,16 @@ func TestTheDashboardOfAnEmptyPlatformHasNoNullLists(t *testing.T) {
 		platformAnalyticsRepo.New(db.Queries),
 		noMail{},
 	)
-	for role, solves := range map[rbac.Role]int{rbac.RoleSuperAdmin: 7, rbac.RoleAdmin: 0, rbac.RoleAdminViewer: 0} {
-		ctx := rbac.ContextWithCurrentUserSession(
+	// A holder of everything sees the solves series; one who sees events and people only gets it empty.
+	for role, solves := range map[string]int{"everything": 7, "people": 0} {
+		grant := rights.Grant{Full: true}
+		if role == "people" {
+			grant = rights.Grant{Rights: []rights.Right{rights.EventSee, rights.UsersView}}
+		}
+		ctx := rights.WithChecker(rbac.ContextWithCurrentUserSession(
 			context.Background(),
-			rbac.Claims{UserID: uuid.Must(uuid.NewV7()), Role: role},
-		)
+			rbac.Claims{UserID: uuid.Must(uuid.NewV7())},
+		), rights.NewChecker(holding(grant), rights.FactorsOff, nil))
 		view, err := board.GetAdminDashboard(ctx)
 		require.NoError(t, err, role)
 		raw, err := json.Marshal(toResponse(view))
@@ -52,4 +58,10 @@ func TestTheDashboardOfAnEmptyPlatformHasNoNullLists(t *testing.T) {
 		require.Len(t, answer.Trends7d["Registrations"], 7, role)
 		require.Len(t, answer.Trends7d["Solves"], solves, role)
 	}
+}
+
+type holding rights.Grant
+
+func (h holding) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	return rights.Grants{All: []rights.Grant{rights.Grant(h)}}, nil
 }

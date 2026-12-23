@@ -17,6 +17,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -133,10 +134,14 @@ func (h *Handler) list(c *gin.Context) {
 	response.AbortWithData(c, out)
 }
 
-// seesAddresses is the data-level key of the recorded client address: the audit read admits the caller today, so the
-// address shows; under AUTHZ_MODE keys it shows only with platform.addresses.read.
+// seesAddresses: whether the caller sees the recorded client addresses.
 func seesAddresses(ctx context.Context) bool {
-	return authz.PlatformKey(ctx, "adminAudit.addresses", true, authz.PlatformAddressesRead)
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx)
+	if !ok {
+		return false
+	}
+	held, err := rights.Can(ctx, claims.UserID, rights.AuditAddresses, rights.All())
+	return err == nil && held
 }
 
 func toItem(x postgres.AdminAuditLog, addresses bool) auditItem {

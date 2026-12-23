@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -24,8 +23,6 @@ import (
 // panic on the nil embedded interface.
 type fakeUseCase struct {
 	IUseCase
-	levels    []eventAnalyticsUseCase.Level
-	deny      error
 	from, to  *time.Time
 	overview  eventAnalyticsUseCase.OverviewView
 	sensitive bool
@@ -36,11 +33,6 @@ type fakeUseCase struct {
 	usageTo   *time.Time
 	members   eventAnalyticsUseCase.ParticipantsView
 	submitted eventAnalyticsUseCase.SubmissionsView
-}
-
-func (f *fakeUseCase) RequireEventAnalytics(_ context.Context, _ uuid.UUID, _ rbac.Claims, level eventAnalyticsUseCase.Level) error {
-	f.levels = append(f.levels, level)
-	return f.deny
 }
 
 func (f *fakeUseCase) EventAnalyticsAccess(context.Context, uuid.UUID, rbac.Claims) (eventAnalyticsModel.Access, error) {
@@ -96,9 +88,6 @@ func TestOverviewNeedsSectionAccessAndPassesThePeriod(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
-	if len(uc.levels) != 1 || uc.levels[0] != eventAnalyticsUseCase.LevelSections {
-		t.Fatalf("access levels checked: %v", uc.levels)
-	}
 	if uc.from == nil || !uc.from.Equal(start) || uc.to == nil || !uc.to.Equal(start.Add(2*time.Hour)) {
 		t.Fatalf("period: %v %v", uc.from, uc.to)
 	}
@@ -113,64 +102,11 @@ func TestOverviewNeedsSectionAccessAndPassesThePeriod(t *testing.T) {
 	}
 }
 
-func TestOverviewDeniedWithoutAccess(t *testing.T) {
-	uc := &fakeUseCase{deny: eventAnalyticsModel.ErrEventAnalyticsForbidden.Err()}
-	w := serve(t, uc, "/api/events/"+uuid.Must(uuid.NewV7()).String()+"/manage/analytics/overview")
-	if w.Code != http.StatusForbidden || uc.from != nil {
-		t.Fatalf("status = %d, want 403 and no report", w.Code)
-	}
-}
-
 func TestOverviewRejectsABadPeriod(t *testing.T) {
 	uc := &fakeUseCase{}
 	w := serve(t, uc, "/api/events/"+uuid.Must(uuid.NewV7()).String()+"/manage/analytics/overview?from=yesterday")
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", w.Code)
-	}
-}
-
-// requireSensitive is the gate section agents put on wrong answers and
-// integrity routes.
-func TestRequireSensitiveChecksTheSensitiveLevel(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	uc := &fakeUseCase{deny: eventAnalyticsModel.ErrEventAnalyticsSensitiveForbidden.Err()}
-	h := NewEventAnalyticsAPIHandler(uc, allowAll{})
-	w := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(w)
-	eventID := uuid.Must(uuid.NewV7())
-	request := httptest.NewRequest(http.MethodGet, "/", nil)
-	ctx.Request = request.WithContext(rbac.ContextWithCurrentUserSession(request.Context(), rbac.Claims{UserID: uuid.Must(uuid.NewV7())}))
-	ctx.Params = gin.Params{{Key: "id", Value: eventID.String()}}
-	h.requireSensitive(ctx)
-	if !ctx.IsAborted() || len(uc.levels) != 1 || uc.levels[0] != eventAnalyticsUseCase.LevelSensitive {
-		t.Fatalf("aborted=%v levels=%v", ctx.IsAborted(), uc.levels)
-	}
-}
-
-// Every download (section CSVs, the report ZIP) checks the export level, so a
-// read-only moderator (observer) gets 403 and no file.
-func TestEveryExportRouteNeedsTheExportLevel(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	router := gin.New()
-	NewEventAnalyticsAPIHandler(&fakeUseCase{}, allowAll{}).Init(router.Group("api"))
-	eventID := uuid.Must(uuid.NewV7()).String()
-	exports := 0
-	for _, route := range router.Routes() {
-		if !strings.Contains(route.Path, "/export.") {
-			continue
-		}
-		exports++
-		uc := &fakeUseCase{deny: eventAnalyticsModel.ErrEventAnalyticsExportForbidden.Err()}
-		w := serve(t, uc, strings.ReplaceAll(route.Path, ":id", eventID))
-		if w.Code != http.StatusForbidden {
-			t.Errorf("%s: status = %d, want 403", route.Path, w.Code)
-		}
-		if len(uc.levels) != 1 || (uc.levels[0] != eventAnalyticsUseCase.LevelExport && !(strings.Contains(route.Path, "/integrity/") && uc.levels[0] == eventAnalyticsUseCase.LevelSensitive)) {
-			t.Errorf("%s: levels checked %v, want the export level", route.Path, uc.levels)
-		}
-	}
-	if exports < 10 {
-		t.Fatalf("found %d export routes, want every section's CSV and the report ZIP", exports)
 	}
 }
 

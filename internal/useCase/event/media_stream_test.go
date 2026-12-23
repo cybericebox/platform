@@ -43,7 +43,7 @@ func TestCheckEventMediaTellsPublicFromStaffOnly(t *testing.T) {
 	if _, err := build(t, startedEvent(eventID, time.Now())).CheckEventMedia(context.Background(), event.EventMediaLogo, eventID, other); err == nil {
 		t.Fatal("a file that is not the event's logo must be refused")
 	}
-	adminCtx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: staff, Role: rbac.RoleAdmin})
+	adminCtx := withStaff(rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: staff}), eventID, staff, nil)
 	public, err = build(t, postgres.Event{ID: eventID, LifecycleConfigured: false}).CheckEventMedia(adminCtx, event.EventMediaLogo, eventID, logoID)
 	if err != nil || public {
 		t.Fatalf("unpublished event for platform staff: public=%v err=%v", public, err)

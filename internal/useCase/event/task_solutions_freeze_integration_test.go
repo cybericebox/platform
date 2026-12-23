@@ -127,7 +127,7 @@ func TestParticipantTaskSolutionsFreezeIncludesOwnTeam(t *testing.T) {
 	if string(bannerFields["BannerText"]) != `"Final results later."` || string(bannerFields["BannerLevel"]) != `"critical"` {
 		t.Errorf("participant freeze banner lost: %s", banner)
 	}
-	staffSnapshot, err := uc.GetResultsSnapshot(ctx, f.eventID, event.ResultsAccess{UserID: &f.ownerID}, false)
+	staffSnapshot, err := uc.GetResultsSnapshot(withStaff(ctx, f.eventID, f.ownerID, nil), f.eventID, event.ResultsAccess{UserID: &f.ownerID}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

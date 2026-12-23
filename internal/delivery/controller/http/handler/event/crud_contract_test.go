@@ -13,6 +13,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
@@ -104,8 +105,36 @@ func testEventCRUDRouterFor(u eventHandler.IUseCase, actor uuid.UUID) *gin.Engin
 		ctx.Request = ctx.Request.WithContext(rbac.ContextWithCurrentUserSession(ctx.Request.Context(), claims))
 		ctx.Next()
 	})
-	eventHandler.NewEventAPIHandler(u, allowEventCRUD{}).Init(router.Group("api"))
+	eventHandler.NewEventAPIHandler(byRights(u), allowEventCRUD{}).Init(router.Group("api"))
 	return router
+}
+
+type manages interface {
+	RequireManageEvent(context.Context, uuid.UUID, uuid.UUID) error
+}
+
+// rightsFixture answers the right a handler asks from the two answers of a fixture: one for looking, one for changing.
+type rightsFixture struct {
+	eventHandler.IUseCase
+	manage manages
+}
+
+func (f rightsFixture) RequireEventRight(ctx context.Context, eventID, userID uuid.UUID, right rights.Right) error {
+	if lookingRights[right] {
+		return f.IUseCase.RequireReadEvent(ctx, eventID, userID)
+	}
+	return f.manage.RequireManageEvent(ctx, eventID, userID)
+}
+
+func byRights(u eventHandler.IUseCase) eventHandler.IUseCase {
+	inner := u
+	if c, ok := u.(*eventCRUDContractUC); ok {
+		inner = c.IUseCase
+	}
+	if m, ok := inner.(manages); ok {
+		return rightsFixture{IUseCase: u, manage: m}
+	}
+	return u
 }
 
 func eventRequest(t *testing.T, router *gin.Engine, method, path, body string) map[string]json.RawMessage {

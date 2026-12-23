@@ -54,8 +54,6 @@ type (
 		TestEventSMTP(ctx context.Context, eventID uuid.UUID, in *mailModel.SMTPInput, userID uuid.UUID) (mailUseCase.TestResult, error)
 		ListEventMailJournal(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter) ([]dispatchModel.DispatchDetail, int64, error)
 		ListEventMailJournalSorted(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter, sort dispatchModel.EventSort) ([]dispatchModel.DispatchDetail, int64, string, error)
-		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
-		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
 	}
 )
 
@@ -165,12 +163,12 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 	platform.POST("providers/:providerId/test", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), write), h.testProvider)
 
 	manage := router.Group("events/:id/manage/mail", h.prot.RequirePermission(rbac.PermSelf))
-	manage.GET("", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead).WithData(authz.EventPersonalDataRead), nil), h.requireRead, h.getEvent)
-	manage.PUT("identity", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireManage, h.updateEventIdentity)
-	manage.PUT("smtp", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireManage, h.updateEventSMTP)
-	manage.DELETE("smtp", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireManage, h.deleteEventSMTP)
-	manage.POST("smtp/test", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireManage, h.testEventSMTP)
-	manage.GET("journal", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead).WithData(authz.EventPersonalDataRead), nil), h.requireRead, h.eventJournal)
+	manage.GET("", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead).WithData(authz.EventPersonalDataRead), nil), h.getEvent)
+	manage.PUT("identity", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.updateEventIdentity)
+	manage.PUT("smtp", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.updateEventSMTP)
+	manage.DELETE("smtp", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.deleteEventSMTP)
+	manage.POST("smtp/test", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.testEventSMTP)
+	manage.GET("journal", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead).WithData(authz.EventPersonalDataRead), nil), h.eventJournal)
 }
 
 // getPlatform godoc
@@ -630,36 +628,18 @@ func (h *Handler) sortedEventJournal(ctx *gin.Context, eventID uuid.UUID) {
 	stats.WriteSortedJournalPage(ctx, rows, total, next)
 }
 
-func (h *Handler) requireManage(ctx *gin.Context) {
-	h.requireEvent(ctx, func(c context.Context, eventID, userID uuid.UUID) error {
-		if err := h.useCase.RequireManageEvent(c, eventID, userID); err != nil {
-			return err
-		}
-		return middleware.CheckEventWritable(ctx, h.useCase, eventID)
-	})
-}
-
-// seesPrivate: the owner, write moderators and platform staff see the addresses and the SMTP username in full.
-func (h *Handler) seesPrivate(ctx *gin.Context, eventID uuid.UUID) (bool, error) {
-	return middleware.SeesEventPersonalData(ctx, eventID, h.useCase.RequireManageEvent)
-}
-
-func (h *Handler) requireRead(ctx *gin.Context) {
-	h.requireEvent(ctx, h.useCase.RequireReadEvent)
-}
-
-func (h *Handler) requireEvent(ctx *gin.Context, check func(context.Context, uuid.UUID, uuid.UUID) error) {
+// writable refuses a change of the mail of an archived event.
+func (h *Handler) writable(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
 		return
 	}
-	userID, ok := currentUser(ctx)
-	if !ok {
-		return
-	}
-	if err := check(ctx, eventID, userID); err != nil {
-		response.AbortWithError(ctx, err)
-	}
+	middleware.RequireEventWritable(ctx, h.useCase, eventID)
+}
+
+// seesPrivate: whether the caller sees the addresses and the SMTP username in full.
+func (h *Handler) seesPrivate(ctx *gin.Context, eventID uuid.UUID) (bool, error) {
+	return middleware.SeesEventPersonalData(ctx, eventID)
 }
 
 // optionalSMTP reads an optional SMTP form: an empty body (or {}) means

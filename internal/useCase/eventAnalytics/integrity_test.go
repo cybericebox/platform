@@ -9,6 +9,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
@@ -206,7 +207,7 @@ func TestIntegrityReadsAreCachedButReviewsAreFresh(t *testing.T) {
 
 func TestDismissIntegrityPattern(t *testing.T) {
 	f := newIntegrityFixture(t)
-	ctx := context.Background()
+	ctx := reviewerOfAll()
 	th := eventAnalyticsModel.DefaultIntegrityThresholds()
 	by := uuid.UUID{15: 77}
 
@@ -312,7 +313,7 @@ func TestExerciseScopeDismissalsAreForPlatformAdmins(t *testing.T) {
 	f := newIntegrityFixture(t)
 	manager := uuid.UUID{15: 5}
 	managerCtx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: manager, Role: rbac.RoleUser})
-	adminCtx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: uuid.UUID{15: 6}, Role: rbac.RoleAdmin})
+	adminCtx := reviewerOfAll()
 	denied := authModel.ErrInsufficientPermission.Err()
 
 	// create: the manager may dismiss for THIS event only; without any identity not at all.
@@ -411,4 +412,16 @@ func TestDismissSharedWrongValueIsStoredHashed(t *testing.T) {
 	list, err := f.uc.ListIntegrityDismissals(ctx, f.eventID)
 	require.NoError(t, err)
 	require.Equal(t, "ice{decoy}", list[0].Key)
+}
+
+// reviewerOfAll is the request of a person who reviews signals in every event.
+func reviewerOfAll() context.Context {
+	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: uuid.UUID{15: 6}})
+	return rights.WithChecker(ctx, rights.NewChecker(everyRight{}, rights.FactorsOff, nil))
+}
+
+type everyRight struct{}
+
+func (everyRight) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	return rights.Grants{All: []rights.Grant{{Full: true}}}, nil
 }

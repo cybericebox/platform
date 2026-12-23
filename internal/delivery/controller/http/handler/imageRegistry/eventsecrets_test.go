@@ -105,26 +105,6 @@ func TestEventSecretRoutes(t *testing.T) {
 	}
 }
 
-func TestEventSecretWritesNeedManage(t *testing.T) {
-	uc := &fakeUseCase{}
-	engine := secretsEngine(uc)
-	base := "/api/events/" + evB.String() + "/manage/registry-secrets"
-	body := `{"Host":"ghcr.io","Username":"bob","Token":"x"}`
-	for _, c := range []struct{ method, path string }{
-		{http.MethodPost, base}, {http.MethodPut, base + "/" + secUID.String()}, {http.MethodDelete, base + "/" + secUID.String()},
-	} {
-		if w := do(engine, c.method, c.path, body); w.Code != http.StatusNotFound || uc.deletes != 0 || uc.secretInput.Token != "" {
-			t.Errorf("%s %s without manage: %d", c.method, c.path, w.Code)
-		}
-	}
-	if w := do(engine, http.MethodGet, base, ""); w.Code != http.StatusNotFound {
-		t.Errorf("list without manage: %d", w.Code)
-	}
-	if w := do(engine, http.MethodGet, "/api/events/"+evA.String()+"/manage/registry-secrets", ""); w.Code != http.StatusOK {
-		t.Errorf("list with manage: %d", w.Code)
-	}
-}
-
 func TestEventSecretBadIDs(t *testing.T) {
 	engine := secretsEngine(&fakeUseCase{})
 	for _, p := range []string{
@@ -167,7 +147,7 @@ func TestArchivedEventRefusesSecretWrites(t *testing.T) {
 	}
 }
 
-func TestEventSecretCheckNowNeedsManageAndReturnsTheResult(t *testing.T) {
+func TestEventSecretCheckNowReturnsTheResult(t *testing.T) {
 	uc := &fakeUseCase{}
 	engine := secretsEngine(uc)
 	w := do(engine, http.MethodPost, "/api/events/"+evA.String()+"/manage/registry-secrets/"+secUID.String()+"/check", "")
@@ -176,10 +156,6 @@ func TestEventSecretCheckNowNeedsManageAndReturnsTheResult(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), `"Check":{"State":"ok","CheckedAt":"2026-10-18T12:00:00Z","Reason":"","AttemptedAt":"2026-10-18T12:00:00Z","Failure":""}`) {
 		t.Fatalf("body %s", w.Body)
-	}
-	w = do(engine, http.MethodPost, "/api/events/"+evB.String()+"/manage/registry-secrets/"+secUID.String()+"/check", "")
-	if w.Code != http.StatusNotFound || uc.checks != 1 {
-		t.Fatalf("without manage: %d", w.Code)
 	}
 	// the list carries the last result too
 	w = do(engine, http.MethodGet, "/api/events/"+evA.String()+"/manage/registry-secrets", "")

@@ -34,9 +34,6 @@ type (
 	}
 
 	IUseCase interface {
-		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
-		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
-
 		CountBroadcastAudience(
 			ctx context.Context,
 			scopeEventID *uuid.UUID,
@@ -232,27 +229,26 @@ func (h *Handler) Init(api *gin.RouterGroup) {
 
 	// Event scope: owners and write moderators send and edit; viewers read.
 	manage := api.Group("events/:id/manage", h.prot.RequirePermission(rbac.PermSelf))
-	manage.POST("broadcasts/audience-count", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireManage, h.countAudience(eventScope))
-	manage.POST("broadcasts", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireManage, h.send(eventScope))
-	manage.GET("broadcasts", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.requireRead, h.listBroadcasts(eventScope))
-	manage.GET("broadcasts/:broadcastID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.requireRead, h.getBroadcast(eventScope))
-	manage.GET("broadcasts/:broadcastID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead).WithData(authz.EventPersonalDataRead), nil), h.requireRead, h.listDeliveries(eventScope))
+	manage.POST("broadcasts/audience-count", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.countAudience(eventScope))
+	manage.POST("broadcasts", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.send(eventScope))
+	manage.GET("broadcasts", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.listBroadcasts(eventScope))
+	manage.GET("broadcasts/:broadcastID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.getBroadcast(eventScope))
+	manage.GET("broadcasts/:broadcastID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead).WithData(authz.EventPersonalDataRead), nil), h.listDeliveries(eventScope))
 	manage.GET(
 		"broadcasts/:broadcastID/deliveries/export",
 		h.prot.Route(authz.AllOf(authz.SourceEventParam("id"), authz.EventCommsRead, authz.EventExport).WithData(authz.EventPersonalDataRead), nil),
-		h.requireRead,
 		h.exportDeliveries(eventScope),
 	)
-	manage.POST("broadcasts/:broadcastID/cancel", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireManage, h.cancelBroadcast(eventScope))
-	manage.GET("notification-templates/custom", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.requireRead, h.listTemplates(eventScope))
-	manage.GET("notification-templates/custom/:templateID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.requireRead, h.getTemplate(eventScope))
-	manage.POST("notification-templates/custom", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireManage, h.createTemplate(eventScope))
-	manage.PUT("notification-templates/custom/:templateID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireManage, h.updateTemplate(eventScope))
-	manage.DELETE("notification-templates/custom/:templateID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsDelete), nil), h.requireManage, h.deleteTemplate(eventScope))
-	manage.GET("banners", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.requireRead, h.listBanners(eventScope))
-	manage.POST("banners", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireManage, h.createBanner(eventScope))
-	manage.PUT("banners/:bannerID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireManage, h.updateBanner(eventScope))
-	manage.DELETE("banners/:bannerID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsDelete), nil), h.requireManage, h.deleteBanner(eventScope))
+	manage.POST("broadcasts/:broadcastID/cancel", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.cancelBroadcast(eventScope))
+	manage.GET("notification-templates/custom", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.listTemplates(eventScope))
+	manage.GET("notification-templates/custom/:templateID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.getTemplate(eventScope))
+	manage.POST("notification-templates/custom", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.createTemplate(eventScope))
+	manage.PUT("notification-templates/custom/:templateID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.updateTemplate(eventScope))
+	manage.DELETE("notification-templates/custom/:templateID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsDelete), nil), h.writable, h.deleteTemplate(eventScope))
+	manage.GET("banners", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.listBanners(eventScope))
+	manage.POST("banners", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.createBanner(eventScope))
+	manage.PUT("banners/:bannerID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.writable, h.updateBanner(eventScope))
+	manage.DELETE("banners/:bannerID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsDelete), nil), h.writable, h.deleteBanner(eventScope))
 }
 
 func eventScope(ctx *gin.Context) (*uuid.UUID, bool) {
@@ -264,31 +260,13 @@ func eventScope(ctx *gin.Context) (*uuid.UUID, bool) {
 	return &id, true
 }
 
-func (h *Handler) requireManage(ctx *gin.Context) { h.requireEvent(ctx, true) }
-func (h *Handler) requireRead(ctx *gin.Context)   { h.requireEvent(ctx, false) }
-
-func (h *Handler) requireEvent(ctx *gin.Context, manage bool) {
+// writable refuses a change of the messages of an archived event.
+func (h *Handler) writable(ctx *gin.Context) {
 	id, ok := eventScope(ctx)
 	if !ok {
 		return
 	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	var err error
-	if manage {
-		err = h.useCase.RequireManageEvent(ctx, *id, claims.UserID)
-		if err == nil {
-			err = middleware.CheckEventWritable(ctx, h.useCase, *id)
-		}
-	} else {
-		err = h.useCase.RequireReadEvent(ctx, *id, claims.UserID)
-	}
-	if err != nil {
-		response.AbortWithError(ctx, err)
-	}
+	middleware.RequireEventWritable(ctx, h.useCase, *id)
 }
 
 func (a audienceDTO) toModel() broadcastModel.Audience {

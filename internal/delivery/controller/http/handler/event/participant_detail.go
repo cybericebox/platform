@@ -75,7 +75,7 @@ func (h *Handler) getParticipantDetail(ctx *gin.Context) {
 // seesPersonalData tells whether the caller sees the participants' addresses in full (owner decision 2026-10-19,
 // as in mail and broadcasts): a read-only moderator gets them masked. ok false: the error is sent.
 func (h *Handler) seesPersonalData(ctx *gin.Context, eventID uuid.UUID) (private, ok bool) {
-	private, err := middleware.SeesEventPersonalData(ctx, eventID, h.useCase.RequireManageEvent)
+	private, err := middleware.SeesEventPersonalData(ctx, eventID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return false, false

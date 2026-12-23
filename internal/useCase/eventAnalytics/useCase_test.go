@@ -3,10 +3,11 @@ package eventAnalytics_test
 import (
 	"context"
 	"errors"
-	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
 	"sync"
 	"testing"
 	"time"
+
+	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
 
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
@@ -16,7 +17,6 @@ import (
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/useCase/eventAnalytics"
 )
 
@@ -370,46 +370,6 @@ func TestGetEventAnalyticsOverview_Errors(t *testing.T) {
 	from, to := now, now.Add(-time.Hour)
 	if _, err := uc.GetEventAnalyticsOverview(context.Background(), event.ID, &from, &to); !errors.Is(err, eventAnalyticsModel.ErrEventAnalyticsPeriodInvalid.Err()) {
 		t.Fatalf("reversed period: %v", err)
-	}
-}
-
-func TestRequireEventAnalytics(t *testing.T) {
-	clock := now
-	event := runningEvent()
-	owner, reader, stranger := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	uc := newUC(&fakeStore{}, event, fakeMemberships{owner: eventManagerModel.RoleOwner, reader: eventManagerModel.RoleViewer}, &clock)
-	ctx := context.Background()
-	check := func(user uuid.UUID, role rbac.Role, level eventAnalytics.Level) error {
-		return uc.RequireEventAnalytics(ctx, event.ID, rbac.Claims{UserID: user, Role: role}, level)
-	}
-
-	if err := check(owner, rbac.RoleUser, eventAnalytics.LevelSensitive); err != nil {
-		t.Fatalf("owner: %v", err)
-	}
-	if err := check(reader, rbac.RoleUser, eventAnalytics.LevelSections); err != nil {
-		t.Fatalf("read-only moderator, sections: %v", err)
-	}
-	if err := check(reader, rbac.RoleUser, eventAnalytics.LevelSensitive); !errors.Is(err, eventAnalyticsModel.ErrEventAnalyticsSensitiveForbidden.Err()) {
-		t.Fatalf("read-only moderator, sensitive: %v", err)
-	}
-	if err := check(stranger, rbac.RoleUser, eventAnalytics.LevelSections); !errors.Is(err, eventAnalyticsModel.ErrEventAnalyticsForbidden.Err()) {
-		t.Fatalf("stranger: %v", err)
-	}
-	if err := check(stranger, rbac.RoleAdmin, eventAnalytics.LevelSensitive); err != nil {
-		t.Fatalf("platform admin: %v", err)
-	}
-	// Exports: never a read-only moderator (observer) or an admin viewer; owners and admins keep them.
-	if err := check(reader, rbac.RoleUser, eventAnalytics.LevelExport); !errors.Is(err, eventAnalyticsModel.ErrEventAnalyticsExportForbidden.Err()) {
-		t.Fatalf("read-only moderator, export: %v", err)
-	}
-	if err := check(stranger, rbac.RoleAdminViewer, eventAnalytics.LevelExport); !errors.Is(err, eventAnalyticsModel.ErrEventAnalyticsExportForbidden.Err()) {
-		t.Fatalf("admin viewer, export: %v", err)
-	}
-	if err := check(owner, rbac.RoleUser, eventAnalytics.LevelExport); err != nil {
-		t.Fatalf("owner, export: %v", err)
-	}
-	if err := check(stranger, rbac.RoleAdmin, eventAnalytics.LevelExport); err != nil {
-		t.Fatalf("platform admin, export: %v", err)
 	}
 }
 

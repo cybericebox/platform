@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
@@ -29,7 +30,7 @@ func TestNavigationPagesOfAHiddenEventAreForStaffOnly(t *testing.T) {
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	uc := NewEventUseCase(Dependencies{Repo: q})
 
-	pages, err := uc.ListNavigationPages(context.Background(), eventID, ContentAccess{UserID: &staff})
+	pages, err := uc.ListNavigationPages(rights.WithChecker(context.Background(), rights.NewChecker(ownerOf{eventID, staff}, rights.FactorsOff, nil)), eventID, ContentAccess{UserID: &staff})
 	require.NoError(t, err)
 	require.Empty(t, pages)
 
@@ -38,4 +39,14 @@ func TestNavigationPagesOfAHiddenEventAreForStaffOnly(t *testing.T) {
 
 	_, err = uc.ListNavigationPages(context.Background(), eventID, ContentAccess{UserID: &other})
 	require.ErrorIs(t, err, eventModel.ErrEventNotFound.Err())
+}
+
+// ownerOf gives the person everything at the event.
+type ownerOf struct{ event, person uuid.UUID }
+
+func (o ownerOf) Grants(_ context.Context, user uuid.UUID) (rights.Grants, error) {
+	if user != o.person {
+		return rights.Grants{}, nil
+	}
+	return rights.Grants{Events: map[uuid.UUID][]rights.Grant{o.event: {{Full: true}}}}, nil
 }

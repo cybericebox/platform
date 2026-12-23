@@ -145,52 +145,6 @@ func TestDeclarationsFollowAppendixA3(t *testing.T) {
 	}
 }
 
-// TestDeclaredKeysMapToTheLegacyGate: for each declared route, the keys map back (authz.LegacyOf) to the check that
-// routes.golden shows today. A key maps when today's permission that decides it gates the route, or when its named
-// legacy check is a layer of the route (event.requireManage, ...), or through the platform key that carries it.
-// Implicit keys stand for their own permission (self, notifications.self); a public or service route has no real gate;
-// a relation is checked behind a self gate. Disagreement is a failure unless testdata/routes.legacy-divergences
-// explains it with the A.3 row and the spec section that makes the change.
-func TestDeclaredKeysMapToTheLegacyGate(t *testing.T) {
-	divergences := readRouteList(t, divergencesPath)
-	pins := readRouteList(t, useCaseChecksPath)
-	seen, pinned := map[string]bool{}, map[string]bool{}
-	for _, s := range buildRoutePolicy(t) {
-		if s.decl == nil {
-			continue
-		}
-		id := s.method + " " + s.path
-		var pin []string
-		if p, ok := pins[id]; ok {
-			pin = strings.Split(strings.ReplaceAll(p, " ", ""), ",")
-		}
-		problem, used := legacyMismatch(s, pin)
-		if used {
-			pinned[id] = true
-		}
-		_, excused := divergences[id]
-		if excused {
-			seen[id] = true
-		}
-		switch {
-		case problem != "" && !excused:
-			t.Errorf("%s: declared %s, legacy gate %v layers %v: %s", id, s.decl, s.gates, s.layers, problem)
-		case problem == "" && excused:
-			t.Errorf("%s is in %s but its keys map to the legacy gate: drop the line", id, divergencesPath)
-		}
-	}
-	for id := range divergences {
-		if !seen[id] {
-			t.Errorf("%s lists %s, which is not a declared route", divergencesPath, id)
-		}
-	}
-	for id := range pins {
-		if !pinned[id] {
-			t.Errorf("%s pins %s, which needs no pin (or is not declared): drop the line", useCaseChecksPath, id)
-		}
-	}
-}
-
 // TestEventScopedObjectRoutes keeps testdata/routes.event-objects: every declared route checked at an event that also
 // names another object in its path (a page, a form, a team, a secret, a user). The enforcement (P2) must make each of
 // their use cases check that the object belongs to that event; the list is the checklist. Regenerate with -update.

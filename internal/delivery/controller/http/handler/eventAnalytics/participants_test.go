@@ -22,15 +22,9 @@ import (
 // use-case call panics on the nil embedded interface.
 type peopleUseCase struct {
 	IUseCase
-	levels         []eventAnalyticsUseCase.Level
 	participants   eventAnalyticsUseCase.ParticipantsView
 	communications eventAnalyticsUseCase.CommunicationsView
 	from, to       *time.Time
-}
-
-func (f *peopleUseCase) RequireEventAnalytics(_ context.Context, _ uuid.UUID, _ rbac.Claims, level eventAnalyticsUseCase.Level) error {
-	f.levels = append(f.levels, level)
-	return nil
 }
 
 // The owner's access: the report goes out unmasked (masking is in TestDropOffAddressesMaskedWithoutThePeopleAccess).
@@ -65,9 +59,6 @@ func TestParticipantsReportNeedsSectionsOnlyAndPassesTheWindow(t *testing.T) {
 		Answers:  eventAnalyticsUseCase.AnswersView{Questions: []eventAnalyticsUseCase.QuestionView{{Key: "city", Input: "select"}}},
 	}}
 	w := servePeople(t, uc, "participants?from=2026-09-01T00:00:00Z")
-	if w.Code != http.StatusOK || len(uc.levels) != 1 || uc.levels[0] != eventAnalyticsUseCase.LevelSections {
-		t.Fatalf("status = %d levels = %v", w.Code, uc.levels)
-	}
 	if uc.from == nil || uc.to != nil {
 		t.Fatalf("window: %v %v", uc.from, uc.to)
 	}

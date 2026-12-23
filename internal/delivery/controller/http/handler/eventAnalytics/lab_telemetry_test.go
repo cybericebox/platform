@@ -18,7 +18,6 @@ import (
 
 type labTelemetryUseCase struct {
 	IUseCase
-	levels      []eventAnalyticsUseCase.Level
 	telemetry   eventAnalyticsUseCase.LabTelemetryView
 	transitions eventAnalyticsUseCase.LabTransitionsView
 	kinds       []string
@@ -30,10 +29,6 @@ func (f *labTelemetryUseCase) EventAnalyticsAccess(context.Context, uuid.UUID, r
 	return eventAnalyticsModel.Access{People: f.people, Traffic: true}, nil
 }
 
-func (f *labTelemetryUseCase) RequireEventAnalytics(_ context.Context, _ uuid.UUID, _ rbac.Claims, level eventAnalyticsUseCase.Level) error {
-	f.levels = append(f.levels, level)
-	return nil
-}
 func (f *labTelemetryUseCase) GetEventLabTelemetry(
 	_ context.Context, _, team uuid.UUID, _, _ *time.Time,
 ) (eventAnalyticsUseCase.LabTelemetryView, error) {

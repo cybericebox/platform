@@ -11,8 +11,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
@@ -80,7 +82,7 @@ func TestLaterPartTasksAreClosedToDirectCalls(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newStandFixture(t)
 			f.uc.SetLifecycleControls(true)
-			ctx := context.Background()
+			ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(f.db.Queries), rights.FactorsOff, nil))
 			exec := func(query string, args ...any) {
 				t.Helper()
 				_, err := f.db.Pool.Exec(ctx, query, args...)

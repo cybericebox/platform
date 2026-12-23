@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
@@ -238,7 +238,7 @@ func (h *Handler) listQuestionChoices(ctx *gin.Context) {
 		return
 	}
 	// The whole list is answers.
-	if err = h.requireManageFor(ctx, eventID, claims.UserID, authz.EventAttemptsAnswersRead); err != nil {
+	if err = h.requireRight(ctx, eventID, claims.UserID, rights.EventAnswersView); err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
@@ -362,7 +362,7 @@ func (h *Handler) listQuestionCorrections(ctx *gin.Context) {
 		return
 	}
 	// The accepted values are answers: only who may read answers sees them, the rest of the entry is for every reader.
-	denied := h.requireManageFor(ctx, eventID, claims.UserID, authz.EventAttemptsAnswersRead)
+	denied := h.requireRight(ctx, eventID, claims.UserID, rights.EventAnswersView)
 	if denied != nil && !errors.Is(denied, eventManagerModel.ErrEventManagementForbidden.Err()) {
 		response.AbortWithError(ctx, denied)
 		return

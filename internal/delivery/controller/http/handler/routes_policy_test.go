@@ -412,9 +412,9 @@ func TestRouteInvariants(t *testing.T) {
 			t.Errorf("%s: PermSelf is the only gate: add a second layer or list its area in selfWithoutLayerPrefixes", id)
 		}
 
-		// 3. The event manage area is only for the event's managers.
-		if strings.Contains(s.path, "/manage/") && !hasLayer(s, "requireManage", "requireRead", "requireSections", "requireSensitive", "requireExport", "requireJournalRead", "requireFairPlayRead", "requireVerdict", "requireReportAnswer", "requirePreviewCleanup", "requireStaffRead", "requireStaffUpdate", "requireStaffDelete", "requireHeadTransfer", "requireReadOrJury") {
-			t.Errorf("%s: a /manage/ route without a manager-membership layer (requireManage/requireRead/requireSections)", id)
+		// 3. The event manage area opens by rights only.
+		if strings.Contains(s.path, "/manage/") && !byRight {
+			t.Errorf("%s: a /manage/ route without a line in routerights", id)
 		}
 	}
 	for id := range publicRoutes {

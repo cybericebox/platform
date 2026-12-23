@@ -42,21 +42,3 @@ func TestEventImagesAvailabilityRoute(t *testing.T) {
 		t.Fatalf("body %s", w.Body)
 	}
 }
-
-// noReadUseCase: the caller cannot read the event.
-type noReadUseCase struct{ *fakeUseCase }
-
-func (noReadUseCase) RequireReadEvent(context.Context, uuid.UUID, uuid.UUID) error {
-	return imageRegistryModel.ErrEventSecretNotFound.Err()
-}
-
-func TestEventImagesAvailabilityNeedsRead(t *testing.T) {
-	uc := &fakeUseCase{}
-	w := do(secretsEngine(noReadUseCase{uc}), http.MethodGet, "/api/events/"+evA.String()+"/manage/images/availability", "")
-	if w.Code != http.StatusNotFound || uc.availabilityEvent != uuid.Nil {
-		t.Fatalf("%d %s", w.Code, w.Body)
-	}
-	if w := do(secretsEngine(uc), http.MethodGet, "/api/events/nope/manage/images/availability", ""); w.Code != http.StatusBadRequest {
-		t.Fatalf("bad id: %d", w.Code)
-	}
-}

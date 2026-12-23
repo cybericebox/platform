@@ -3,16 +3,14 @@ package event
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
@@ -324,76 +322,20 @@ func (h *Handler) fairPlayTimeline(ctx *gin.Context) {
 	response.AbortWithData(ctx, fairPlayTimelineResponse{Rows: rows})
 }
 
-// requireFairPlayRead admits who reads the cases: today the owner, write moderators and platform admins (the sensitive
-// analytics gate); under AUTHZ_MODE keys, event.stats.sensitive.read, which the jury holds.
-func (h *Handler) requireFairPlayRead(ctx *gin.Context) {
-	h.requireEventKeyOrJury(ctx, "event.stats.sensitive.read", authz.EventStatsSensitiveRead)
-}
-
-// holdsJuryRole: in the gate and compare modes, whether the caller holds the jury role at the event (event.verdicts.decide,
-// to a person or through a group). A juror who is not an organiser gets through the gate of exactly the routes the page of
-// the jury uses (the entry, the cases and reports, the tasks' names, the decision) and no other: today's gate knows only the
-// members of event_managers. In the keys mode the key check already decides, so nothing is added.
-func (h *Handler) holdsJuryRole(ctx *gin.Context, eventID uuid.UUID) bool {
-	if authz.ModeOf(ctx.Request.Context()) == authz.ModeKeys {
-		return false
-	}
-	_, holds, err := h.useCase.VerdictHolder(ctx.Request.Context(), eventID)
-	return err == nil && holds
-}
-
-// readsCaseAnswers says whether the card of a case shows the texts of the wrong answers: who holds
-// event.attempts.answers.read at the event. In the gate and compare modes today's gate knows organisers only, so the
-// jury role, which holds that key, is asked for too.
+// readsCaseAnswers says whether the card of a case shows the texts of the wrong answers.
 func (h *Handler) readsCaseAnswers(ctx *gin.Context, eventID uuid.UUID) (bool, error) {
-	allowed, err := h.holdsEventKey(ctx, eventID, "event.attempts.answers.read", authz.EventAttemptsAnswersRead)
-	if err != nil || allowed {
-		return allowed, err
-	}
-	return h.holdsJuryRole(ctx, eventID), nil
+	return h.holds(ctx.Request.Context(), eventID, rights.EventAnswersView)
 }
 
-// juryView: the caller is a juror who is no organiser, so the cases and reports they may read are the page of the jury's and no
-// more: in the gate and compare modes the gate does not let them in as an organiser (they came through the jury role), in the keys mode
-// they hold the jury key and no key to write the attempts, which every role that manages the event holds (reading does not widen it).
+// juryView: the caller decides the cases and does not work on the attempts, so the cases and reports they may read are
+// the page of the jury's and no more.
 func (h *Handler) juryView(ctx *gin.Context, eventID uuid.UUID) bool {
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
+	decides, err := h.holds(ctx.Request.Context(), eventID, rights.EventVerdictsDecide)
+	if err != nil || !decides {
 		return false
 	}
-	jury, err := authz.Decide(ctx.Request.Context(), "event.fairplay.jury-view",
-		func() (bool, error) {
-			manages, err := h.gateManages(ctx, eventID, claims)
-			if err != nil || manages {
-				return false, err
-			}
-			// Reading the event (an observer, an analyst) does not widen the view: nobody sees more by two roles than by the wider one.
-			return h.holdsJuryRole(ctx, eventID), nil
-		},
-		func(k authz.Holds) (bool, error) {
-			manages, err := k.Event(authz.EventAttemptsUpdate, eventID)
-			if err != nil || manages {
-				return false, err
-			}
-			return k.Event(authz.EventVerdictsDecide, eventID)
-		})
-	return err == nil && jury
-}
-
-// requireEventKeyOrJury is requireEventKey that also admits a holder of the jury role (holdsJuryRole).
-func (h *Handler) requireEventKeyOrJury(ctx *gin.Context, name string, key authz.Key) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	allowed, err := h.holdsEventKey(ctx, eventID, name, key)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	if !allowed && !h.holdsJuryRole(ctx, eventID) {
-		response.AbortWithError(ctx, eventManagerForbidden())
-	}
+	manages, err := h.holds(ctx.Request.Context(), eventID, rights.EventAttemptsDecide)
+	return err == nil && !manages
 }
 
 type fairPlayTaskResponse struct {
@@ -426,88 +368,3 @@ func (h *Handler) listFairPlayTasks(ctx *gin.Context) {
 	}
 	response.AbortWithData(ctx, out)
 }
-
-// requireVerdict admits who decides (authz.VerdictAdmits): under AUTHZ_MODE keys only the holders of event.verdicts.decide
-// (the jury; the owner does not hold it by default); in the gate mode, while the event has no jury, today's gate (the owner,
-// write moderators and platform admins as for every manage write), and as soon as the event has a jury only its holders.
-func (h *Handler) requireVerdict(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithError(ctx, eventManagerModel.ErrEventManagementForbidden.Err())
-		return
-	}
-	allowed, err := h.verdictAllowed(ctx, eventID, claims)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	if !allowed {
-		response.AbortWithError(ctx, eventManagerForbidden())
-	}
-}
-
-// verdictAllowed is authz.VerdictAdmits for the caller of the request: the same rule for a decision and for the answer to an appeal.
-func (h *Handler) verdictAllowed(ctx *gin.Context, eventID uuid.UUID, claims rbac.Claims) (bool, error) {
-	jury, holds, err := h.useCase.VerdictHolder(ctx.Request.Context(), eventID)
-	if err != nil {
-		return false, err
-	}
-	mode := authz.ModeOf(ctx.Request.Context())
-	gateAllowed := false
-	allowed, err := authz.VerdictAdmits(mode, jury, holds, func() (bool, error) {
-		var gateErr error
-		gateAllowed, gateErr = h.gateManages(ctx, eventID, claims)
-		return gateAllowed, gateErr
-	})
-	if err != nil {
-		return false, err
-	}
-	if mode == authz.ModeCompare && !jury && gateAllowed != holds {
-		authz.Disagree(ctx.Request.Context(), "event.requireVerdict", gateAllowed, holds)
-	}
-	return allowed, nil
-}
-
-func (h *Handler) requireEventKey(ctx *gin.Context, name string, key authz.Key) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	allowed, err := h.holdsEventKey(ctx, eventID, name, key)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	if !allowed {
-		response.AbortWithError(ctx, eventManagerForbidden())
-	}
-}
-
-// holdsEventKey says whether the caller holds the key at the event: under AUTHZ_MODE keys the key decides, otherwise today's gate (a
-// platform write permission or a manager of the event).
-func (h *Handler) holdsEventKey(ctx *gin.Context, eventID uuid.UUID, name string, key authz.Key) (bool, error) {
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		return false, eventManagerModel.ErrEventManagementForbidden.Err()
-	}
-	return authz.Decide(ctx.Request.Context(), name, func() (bool, error) { return h.gateManages(ctx, eventID, claims) },
-		func(k authz.Holds) (bool, error) { return k.Event(key, eventID) })
-}
-
-// gateManages is today's gate of an organiser's write: the platform write permission or a manager of the event.
-func (h *Handler) gateManages(ctx *gin.Context, eventID uuid.UUID, claims rbac.Claims) (bool, error) {
-	if claims.Role.HasPermission(rbac.PermEventsWrite) {
-		return true, nil
-	}
-	manageErr := h.useCase.RequireManageEvent(ctx, eventID, claims.UserID)
-	if manageErr != nil && !errors.Is(manageErr, eventManagerModel.ErrEventManagementForbidden.Err()) {
-		return false, manageErr
-	}
-	return manageErr == nil, nil
-}
-
-func eventManagerForbidden() error { return eventManagerModel.ErrEventManagementForbidden.Err() }

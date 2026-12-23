@@ -11,7 +11,6 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
 	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
@@ -367,8 +366,4 @@ func TestLiveScreensHTTPContract(t *testing.T) {
 	if write = liveStatusRequest(t, router, http.MethodGet, base+"/screens/not-a-uuid", ""); write.Code != http.StatusBadRequest {
 		t.Fatalf("a malformed screen ID: %d", write.Code)
 	}
-}
-
-func (u *liveContractUC) RequireManageEventFor(ctx context.Context, eventID, userID uuid.UUID, _ authz.Key) error {
-	return u.RequireManageEvent(ctx, eventID, userID)
 }

@@ -11,7 +11,6 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	event "github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -41,7 +40,11 @@ func liveBoardNames(t *testing.T, visibility eventConfigModel.Visibility, access
 		q.EXPECT().GetEventContentStatistics(gomock.Any(), gomock.Any()).Return(postgres.GetEventContentStatisticsRow{}, nil)
 		q.EXPECT().ListEventBigTaskQuestions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	}
-	got, err := uc.GetResultsSnapshot(context.Background(), eventID, access, liveScreen)
+	ctx := context.Background()
+	if access.UserID != nil {
+		ctx = withStaff(ctx, eventID, *access.UserID, nil)
+	}
+	got, err := uc.GetResultsSnapshot(ctx, eventID, access, liveScreen)
 	if err != nil {
 		t.Fatalf("GetResultsSnapshot: %v", err)
 	}
@@ -51,7 +54,8 @@ func liveBoardNames(t *testing.T, visibility eventConfigModel.Visibility, access
 // The live screen is shown to the hall: real names follow the public rule
 // whether a screen link or a moderator's session opened it.
 func TestLiveScreenMasksRealNamesUnlessParticipantsArePublic(t *testing.T) {
-	screen, staff := event.LiveScreenResultsAccess, event.ResultsAccess{Role: rbac.RoleSuperAdmin}
+	moderator := uuid.Must(uuid.NewV7())
+	screen, staff := event.LiveScreenResultsAccess, event.ResultsAccess{UserID: &moderator}
 	for _, tc := range []struct {
 		name       string
 		visibility eventConfigModel.Visibility
@@ -78,7 +82,8 @@ func TestLiveScreenMasksRealNamesUnlessParticipantsArePublic(t *testing.T) {
 
 // The moderator's own manage view (not the live screen) keeps the real names.
 func TestManagerPageViewKeepsRealNames(t *testing.T) {
-	rows := liveBoardNames(t, eventConfigModel.VisibilityHidden, event.ResultsAccess{Role: rbac.RoleSuperAdmin}, false)
+	viewer := uuid.Must(uuid.NewV7())
+	rows := liveBoardNames(t, eventConfigModel.VisibilityHidden, event.ResultsAccess{UserID: &viewer}, false)
 	if rows[0].TeamName != "Olena Real" || rows[0].NameHidden {
 		t.Fatalf("manager page row = %+v", rows[0])
 	}

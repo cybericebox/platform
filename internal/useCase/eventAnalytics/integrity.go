@@ -10,7 +10,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
 	"github.com/cybericebox/backend/internal/model"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
@@ -19,13 +19,16 @@ import (
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
-// isPlatformAdmin reports whether the caller is platform staff who may write
-// events (admin, super_admin). A dismissal with the exercise scope outlives the
-// event: it silences the signal in EVERY event that uses the catalog exercise,
-// so it is not the business of one event's manager.
-func isPlatformAdmin(ctx context.Context) bool {
+// reviewsEverywhere reports whether the caller reviews signals in every event. A dismissal with the exercise scope
+// outlives the event: it silences the signal in EVERY event that uses the catalog exercise, so it is not the business of
+// one event's staff.
+func reviewsEverywhere(ctx context.Context) bool {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx)
-	return ok && authz.PlatformKey(ctx, "eventAnalytics.platformAdmin", claims.Role.HasPermission(rbac.PermEventsWrite), authz.EventsSettingsUpdate)
+	if !ok {
+		return false
+	}
+	held, err := rights.Can(ctx, claims.UserID, rights.EventStatsReview, rights.All())
+	return err == nil && held
 }
 
 // IntegrityStore is the statement port of "Integrity".
@@ -374,7 +377,7 @@ func (u *EventAnalyticsUseCase) DismissIntegrityPattern(ctx context.Context, eve
 	if scope != eventAnalyticsModel.DismissEvent && scope != eventAnalyticsModel.DismissExercise {
 		return eventAnalyticsModel.ErrEventAnalyticsDismissalInvalid.Err()
 	}
-	if scope == eventAnalyticsModel.DismissExercise && !isPlatformAdmin(ctx) {
+	if scope == eventAnalyticsModel.DismissExercise && !reviewsEverywhere(ctx) {
 		return authModel.ErrInsufficientPermission.Err()
 	}
 	if kind == eventAnalyticsModel.IntegritySharedWrong {
@@ -441,7 +444,7 @@ func (u *EventAnalyticsUseCase) ListIntegrityDismissals(ctx context.Context, eve
 	if err != nil {
 		return nil, err
 	}
-	admin := isPlatformAdmin(ctx)
+	admin := reviewsEverywhere(ctx)
 	out := make([]DismissalView, 0, len(stored))
 	for _, d := range stored {
 		view := DismissalView{ID: d.ID, Scope: d.Scope, Kind: d.Kind, Key: values[d.Key], Note: d.Note,
@@ -462,7 +465,7 @@ func (u *EventAnalyticsUseCase) RemoveIntegrityDismissal(ctx context.Context, ev
 	if _, err := u.event(ctx, eventID); err != nil {
 		return err
 	}
-	if !isPlatformAdmin(ctx) {
+	if !reviewsEverywhere(ctx) {
 		// An exercise-scope dismissal belongs to every event that uses the
 		// exercise: only platform admins take it back.
 		stored, listErr := u.store.Dismissals(ctx, eventID)

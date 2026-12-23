@@ -32,9 +32,6 @@ type (
 	}
 
 	IUseCase interface {
-		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
-		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
-
 		GetResourceCalendarTimeline(ctx context.Context, from, to time.Time) (calUseCase.TimelineView, error)
 		GetResourceCalendarCapacity(ctx context.Context) (calUseCase.CapacityView, error)
 		GetResourceCalendarStats(ctx context.Context) (calUseCase.StatsView, error)
@@ -88,8 +85,8 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 	self := h.prot.RequirePermission(rbac.PermSelf)
 	manage := router.Group("events/:id/manage/resources", self)
 	{
-		manage.GET("", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsRead), nil), h.requireRead, h.getEventResources)
-		manage.POST("change-requests", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsUpdate), nil), h.requireManage, h.requestChange)
+		manage.GET("", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsRead), nil), h.getEventResources)
+		manage.POST("change-requests", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsUpdate), nil), h.writable, h.requestChange)
 	}
 
 	labs := router.Group("exercises/test-labs", self)
@@ -102,34 +99,13 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 }
 
 // requireTestLabAuthor: the room check and the bookings are for those who may run a test deploy.
-func (h *Handler) requireManage(ctx *gin.Context) {
-	h.requireEvent(ctx, func(c context.Context, eventID, userID uuid.UUID) error {
-		if err := h.useCase.RequireManageEvent(c, eventID, userID); err != nil {
-			return err
-		}
-		return middleware.CheckEventWritable(ctx, h.useCase, eventID)
-	})
-}
-
-func (h *Handler) requireRead(ctx *gin.Context) {
-	h.requireEvent(ctx, func(c context.Context, eventID, userID uuid.UUID) error {
-		return h.useCase.RequireReadEvent(c, eventID, userID)
-	})
-}
-
-func (h *Handler) requireEvent(ctx *gin.Context, check func(context.Context, uuid.UUID, uuid.UUID) error) {
+// writable refuses a change of the resources of an archived event.
+func (h *Handler) writable(ctx *gin.Context) {
 	id, ok := uuidParam(ctx, "id")
 	if !ok {
 		return
 	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	if err := check(ctx, id, claims.UserID); err != nil {
-		response.AbortWithError(ctx, err)
-	}
+	middleware.RequireEventWritable(ctx, h.useCase, id)
 }
 
 func uuidParam(ctx *gin.Context, name string) (uuid.UUID, bool) {

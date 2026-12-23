@@ -1,127 +1,44 @@
-// Package eventManager implements event-local authorization. It deliberately
-// takes the event ID explicitly and never derives it from Origin or Host.
+// Package eventManager answers what a person may do in one event, by the rights of the roles. It deliberately takes
+// the event ID explicitly and never derives it from Origin or Host.
 package eventManager
 
 import (
 	"context"
-	"errors"
 
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
-	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
-// MembershipReader is the narrow port needed to authorize a management action.
-// It is implemented by the event-manager repository in the next persistence slice.
-type MembershipReader interface {
-	Get(ctx context.Context, eventID, userID uuid.UUID) (eventManagerModel.EventManager, error)
-}
-
-type AccessUseCase struct {
-	memberships MembershipReader
-}
-
-func NewAccessUseCase(memberships MembershipReader) *AccessUseCase {
-	return &AccessUseCase{memberships: memberships}
-}
-
-// RequireManage permits only an owner or manager membership for the exact
-// requested event. Missing membership is deliberately presented as forbidden,
-// preventing event-management membership enumeration.
-func (u *AccessUseCase) RequireManage(ctx context.Context, eventID, userID uuid.UUID) error {
-	return u.RequireManageFor(ctx, eventID, userID, authz.EventSettingsUpdate, true)
-}
-
-// RequireManageFor is RequireManage with the key that decides under AUTHZ_MODE keys. With routeAnswers the route's own
-// declaration answers first (the check repeats what the route gate asked); a use case that needs a more specific right
-// than the route (the preview, the answers) passes false and names the key.
-func (u *AccessUseCase) RequireManageFor(ctx context.Context, eventID, userID uuid.UUID, key authz.Key, routeAnswers bool) error {
-	return u.decide(ctx, "eventManager.RequireManage", eventID, userID, key, routeAnswers, u.legacyManage)
-}
-
-// decide runs today's check or the key check of the mode. The key check applies to the caller of the request only.
-func (u *AccessUseCase) decide(ctx context.Context, site string, eventID, userID uuid.UUID, key authz.Key, routeAnswers bool, old func(context.Context, uuid.UUID, uuid.UUID) error) error {
-	if claims, ok := rbac.CurrentUserSessionFromContext(ctx); !ok || claims.UserID != userID {
-		return old(ctx, eventID, userID)
-	}
-	var oldErr error
-	allowed, err := authz.Decide(ctx, site, func() (bool, error) {
-		oldErr = old(ctx, eventID, userID)
-		if oldErr != nil && !errors.Is(oldErr, eventManagerModel.ErrEventManagementForbidden.Err()) {
-			return false, oldErr
-		}
-		return oldErr == nil, nil
-	}, func(h authz.Holds) (bool, error) {
-		if routeAnswers {
-			if ok, known := h.Route(eventID); known {
-				return ok, nil
-			}
-		}
-		return h.Event(key, eventID)
-	})
+// Require refuses a person who does not hold the right at the event. A request without a checker (nobody signed in) is
+// refused the same way, so the answer never tells who takes part in an event.
+func Require(ctx context.Context, eventID, userID uuid.UUID, right rights.Right) error {
+	ok, err := rights.Can(ctx, userID, right, rights.Event(eventID))
 	if err != nil {
 		return err
 	}
-	if allowed {
-		return nil
-	}
-	return eventManagerModel.ErrEventManagementForbidden.Err()
-}
-
-// EventKeys lists the event keys the caller holds in one event, in catalogue order (GET /manage/access): by the key
-// check under AUTHZ_MODE keys, by today's roles and the Legacy map otherwise (compare logs the difference). The key check
-// applies to the caller of the request only.
-func (u *AccessUseCase) EventKeys(ctx context.Context, eventID uuid.UUID, claims rbac.Claims) ([]authz.Key, error) {
-	return authz.DecideKeys(ctx, "eventManager.EventKeys", func() ([]authz.Key, error) {
-		var membership *eventManagerModel.Role
-		member, err := u.memberships.Get(ctx, eventID, claims.UserID)
-		switch {
-		case err == nil:
-			membership = &member.Role
-		case !errors.Is(err, eventManagerModel.ErrEventManagerNotFound.Err()):
-			return nil, err
-		}
-		return authz.LegacyEventKeys(claims.Role, membership), nil
-	}, func(h authz.Holds) ([]authz.Key, error) { return authz.HeldEventKeys(h, eventID) })
-}
-
-func (u *AccessUseCase) legacyManage(ctx context.Context, eventID, userID uuid.UUID) error {
-	membership, err := u.memberships.Get(ctx, eventID, userID)
-	if err != nil {
-		if errors.Is(err, eventManagerModel.ErrEventManagerNotFound.Err()) {
-			return eventManagerModel.ErrEventManagementForbidden.Err()
-		}
-		return err
-	}
-	if !membership.CanManage() {
+	if !ok {
 		return eventManagerModel.ErrEventManagementForbidden.Err()
 	}
 	return nil
 }
 
-// RequireRead permits owner, manager, and viewer memberships for the exact
-// event. Platform staff holding events.read read every event without being
-// assigned (an implicit viewer); this never grants write access. Missing
-// membership remains indistinguishable from forbidden access.
-func (u *AccessUseCase) RequireRead(ctx context.Context, eventID, userID uuid.UUID) error {
-	return u.decide(ctx, "eventManager.RequireRead", eventID, userID, authz.EventRead, true, u.legacyRead)
+// RequireRead refuses a person who may not open the management of the event.
+func RequireRead(ctx context.Context, eventID, userID uuid.UUID) error {
+	return Require(ctx, eventID, userID, rights.EventOpen)
 }
 
-func (u *AccessUseCase) legacyRead(ctx context.Context, eventID, userID uuid.UUID) error {
-	if claims, ok := rbac.CurrentUserSessionFromContext(ctx); ok && claims.UserID == userID && claims.Role.HasPermission(rbac.PermEventsRead) {
-		return nil
+// EventKeys lists the event keys of the panel that the rights of the person stand for (authz.EventKeysOf).
+func EventKeys(ctx context.Context, eventID, userID uuid.UUID) ([]authz.Key, error) {
+	c, ok := rights.From(ctx)
+	if !ok {
+		return nil, nil
 	}
-	membership, err := u.memberships.Get(ctx, eventID, userID)
+	access, err := c.Access(ctx, userID, rights.Event(eventID))
 	if err != nil {
-		if errors.Is(err, eventManagerModel.ErrEventManagerNotFound.Err()) {
-			return eventManagerModel.ErrEventManagementForbidden.Err()
-		}
-		return err
+		return nil, err
 	}
-	if !membership.CanRead() {
-		return eventManagerModel.ErrEventManagementForbidden.Err()
-	}
-	return nil
+	return authz.EventKeysOf(access.Active), nil
 }
