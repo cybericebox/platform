@@ -15,12 +15,13 @@ import { apiGet, apiPost, apiDelete, ApiError } from "@/api/client"
 import { enrolmentUrl, type FactorResult } from "@/api/secondFactor"
 import { redirectToSignInAgain } from "@/lib/auth"
 import { localizedError } from "@/i18n/apiError"
-import { t, plural, locale } from "@/i18n/t"
+import { plural, getLocale } from "@/i18n/t"
 import { createPasskey, isPasskeyDismissed, passkeysSupported, type PasskeyCeremony } from "@/lib/passkey"
 import type { Account } from "./types"
 import { SecurityPage, useRowInfo } from "./SecurityPage"
 import { ReauthPasswordField } from "./ReauthPasswordField"
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog"
+import { useT, useTextState } from "@/i18n/useT"
 
 // Shape of one entry of GET /api/auth/passkeys (daemon passkeyResponse, PascalCase JSON).
 interface Passkey {
@@ -38,11 +39,12 @@ const WRONG_PASSWORD = 20410
 const REAUTH_REQUIRED = 60429
 
 function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })
+  return new Date(value).toLocaleDateString(getLocale(), { day: "numeric", month: "long", year: "numeric" })
 }
 
 // onChanged: a passkey was added or removed (it counts as a second factor).
 export function PasskeysCard({ account, onChanged }: { account: Account; onChanged?: () => void }) {
+  const t = useT()
   const [items, setItems] = useState<Passkey[] | null>(null)
   const [loadError, setLoadError] = useState<unknown>(null)
   const supported = passkeysSupported()
@@ -62,17 +64,17 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
   const [addName, setAddName] = useState("")
   const [addPassword, setAddPassword] = useState("")
   const [addBusy, setAddBusy] = useState(false)
-  const [addError, setAddError] = useState("")
-  const [addPasswordError, setAddPasswordError] = useState<string | null>(null)
-  const [addNameError, setAddNameError] = useState<string | null>(null)
+  const [addError, setAddError] = useTextState()
+  const [addPasswordError, setAddPasswordError] = useTextState()
+  const [addNameError, setAddNameError] = useTextState()
   // The recovery codes of the first second factor, shown this once.
   const [codes, setCodes] = useState<string[] | null>(null)
 
   const add = async () => {
     const name = addName.trim()
-    if (!name) { setAddNameError(t("validation.required")); return }
+    if (!name) { setAddNameError(() => t("validation.required")); return }
     setAddBusy(true)
-    setAddError("")
+    setAddError(null)
     setAddPasswordError(null)
     setAddNameError(null)
     try {
@@ -94,15 +96,15 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
       setItems((list) => [...(list ?? []), created])
       setAddOpen(false)
       onChanged?.()
-      toast.success(t("profile.passkeys.added"))
+      toast.success(() => t("profile.passkeys.added"))
       if (RecoveryCodes?.length) setCodes(RecoveryCodes)
     } catch (err) {
-      if (isPasskeyDismissed(err)) setAddError(t("profile.passkeys.cancelled"))
+      if (isPasskeyDismissed(err)) setAddError(() => t("profile.passkeys.cancelled"))
       else if (err instanceof ApiError && err.code === REAUTH_REQUIRED) redirectToSignInAgain(err.signInUrl, window.location.href)
       else {
         const passwordError = account.HasPassword ? fieldErrorMessage(err, [WRONG_PASSWORD]) : null
         if (passwordError) setAddPasswordError(passwordError)
-        else setAddError(localizedError(err))
+        else setAddError(() => localizedError(err))
       }
     } finally {
       setAddBusy(false)
@@ -112,14 +114,14 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
   // remove
   const [removeTarget, setRemoveTarget] = useState<Passkey | null>(null)
   const [removeBusy, setRemoveBusy] = useState(false)
-  const [removeError, setRemoveError] = useState("")
+  const [removeError, setRemoveError] = useTextState()
   const [removePassword, setRemovePassword] = useState("")
-  const [removePasswordError, setRemovePasswordError] = useState<string | null>(null)
+  const [removePasswordError, setRemovePasswordError] = useTextState()
 
   const remove = async () => {
     if (!removeTarget) return
     setRemoveBusy(true)
-    setRemoveError("")
+    setRemoveError(null)
     setRemovePasswordError(null)
     try {
       await apiDelete(
@@ -131,13 +133,13 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
       setItems((list) => (list ?? []).filter((p) => p.ID !== removeTarget.ID))
       setRemoveTarget(null)
       onChanged?.()
-      toast.success(t("profile.passkeys.removed"))
+      toast.success(() => t("profile.passkeys.removed"))
     } catch (err) {
       const passwordError = account.HasPassword ? fieldErrorMessage(err, [WRONG_PASSWORD]) : null
       if (passwordError) setRemovePasswordError(passwordError)
       // An account without a password needs a fresh sign-in: sign in again and come back here.
       else if (err instanceof ApiError && err.code === REAUTH_REQUIRED) redirectToSignInAgain(err.signInUrl, window.location.href)
-      else setRemoveError(localizedError(err))
+      else setRemoveError(() => localizedError(err))
     } finally {
       setRemoveBusy(false)
     }
@@ -192,7 +194,7 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
                     variant="danger-ghost"
                     size="icon-sm"
                     aria-label={t("profile.passkeys.removeLabel", { name: p.Name })}
-                    onClick={() => { setRemoveError(""); setRemovePasswordError(null); setRemovePassword(""); setRemoveTarget(p) }}
+                    onClick={() => { setRemoveError(null); setRemovePasswordError(null); setRemovePassword(""); setRemoveTarget(p) }}
                   >
                     <Trash2 aria-hidden="true" />
                   </Button>
@@ -205,7 +207,7 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
         {supported ? (
           <Button
             variant="outline"
-            onClick={() => { setAddError(""); setAddPasswordError(null); setAddNameError(null); setAddName(""); setAddPassword(""); setAddOpen(true) }}
+            onClick={() => { setAddError(null); setAddPasswordError(null); setAddNameError(null); setAddName(""); setAddPassword(""); setAddOpen(true) }}
           >
             {t("profile.passkeys.add")}
           </Button>

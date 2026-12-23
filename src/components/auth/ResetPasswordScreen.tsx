@@ -24,8 +24,9 @@ import { useGuestOnly } from "@/lib/useGuestOnly"
 import { forgetUrlToken, useUrlToken } from "@/lib/useUrlToken"
 import { AuthLayout } from "./AuthLayout"
 import { AuthHeading, AuthPane, AuthSwitch } from "./parts"
-import { t } from "@/i18n/t"
+import { deferText } from "@/i18n/t"
 import { apiPost } from "@/api/client"
+import { useT, useTextState } from "@/i18n/useT"
 
 // ---------------------------------------------------------------------------
 // Zod schema — NewPassword + ConfirmPassword (refine: must match).
@@ -37,13 +38,13 @@ function buildResetSchema(policyRef: React.RefObject<PasswordPolicy>) {
   return z
     .object({
       NewPassword: z.string().superRefine((value, ctx) => {
-        const msg = passwordError(value, policyRef.current)
-        if (msg) ctx.addIssue({ code: "custom", message: msg })
+        const policy = policyRef.current
+        if (passwordError(value, policy)) ctx.addIssue({ code: "custom", message: deferText(() => passwordError(value, policy) ?? "") })
       }),
       ConfirmPassword: z.string().max(255),
     })
     .refine((data) => data.NewPassword === data.ConfirmPassword, {
-      message: t("validation.passwordsNoMatch"),
+      message: "validation.passwordsNoMatch",
       path: ["ConfirmPassword"],
     })
 }
@@ -55,6 +56,7 @@ type ResetPasswordValues = z.infer<ReturnType<typeof buildResetSchema>>
 // once the URL is known (params !== null).
 // ---------------------------------------------------------------------------
 export function ResetPasswordScreen() {
+  const t = useT()
   const params = useUrlParams()
   // The reset email links to /reset-password?token=… (backend useCase/auth/password.go);
   // ?code= is still accepted for links issued before that. The token leaves the address once read.
@@ -64,7 +66,7 @@ export function ResetPasswordScreen() {
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [succeeded, setSucceeded] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useTextState()
 
   const policy = usePasswordPolicy()
   const policyRef = useRef(policy)
@@ -149,7 +151,6 @@ export function ResetPasswordScreen() {
     <AuthLayout reversed={false} variant="reset">
       <AuthPane>
         <AuthHeading title={t("resetPassword.title")} subtitle={t("resetPassword.subtitle")} />
-
 
         <Form {...form}>
           <form

@@ -31,6 +31,7 @@ import {
 import { keepBrand } from "@/i18n/brand"
 import { focusTab, nextTabIndex } from "@/lib/tablist"
 import { STORAGE_INBOX_READ } from "@/lib/storageKeys"
+import { useT, useTextState } from "@/i18n/useT"
 
 // Dropdown height cap, the same in every app: tune it here.
 const panelMaxHeight = "max-h-[min(28rem,calc(100dvh-6rem))]"
@@ -64,6 +65,7 @@ function resolvedLine(item: Message): string {
 }
 
 export function InboxButton({ defaultTab = "all", event }: InboxButtonProps = {}) {
+  const t = useT()
   const eventId = event?.id
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<InboxTab>("all")
@@ -76,7 +78,7 @@ export function InboxButton({ defaultTab = "all", event }: InboxButtonProps = {}
   // null = the backend has no categories yet: the dropdown shows only "All".
   const [counts, setCounts] = useState<InboxCounts | null>(null)
   const [otherEvents, setOtherEvents] = useState(0)
-  const [error, setError] = useState("")
+  const [error, setError] = useTextState()
   // A failed data load (list / poll): shown as the shared LoadError in the list area, never as a bar. `error` above is for actions only.
   const [loadFailure, setLoadFailure] = useState<{ error: unknown } | null>(null)
   const [resolving, setResolving] = useState<string | null>(null)
@@ -296,7 +298,7 @@ export function InboxButton({ defaultTab = "all", event }: InboxButtonProps = {}
       announceRead()
       return true
     } catch {
-      setError(t("inbox.readError"))
+      setError(() => t("inbox.readError"))
       return false
     }
   }
@@ -309,9 +311,9 @@ export function InboxButton({ defaultTab = "all", event }: InboxButtonProps = {}
 
   // "Resolved" closes a "Lab is down" request for every recipient (§8.2).
   async function resolve(item: Message) {
-    setError("")
+    setError(null)
     setResolving(item.ID)
-    let failure = ""
+    let failure: (() => string) | null = null
     try {
       await apiPost(`/api/notifications/inbox/${encodeURIComponent(item.ID)}/resolve`, {})
       if (countsRef.current) applyCounts(countsAfterResolve(countsRef.current, item))
@@ -322,7 +324,7 @@ export function InboxButton({ defaultTab = "all", event }: InboxButtonProps = {}
       announceRead()
     } catch (err) {
       // 30217 not found, 20218 not resolvable by hand, 70219 already resolved: show why, then the current state.
-      failure = localizedError(err)
+      failure = () => localizedError(err)
     }
     setResolving(null)
     await refresh()
@@ -332,7 +334,7 @@ export function InboxButton({ defaultTab = "all", event }: InboxButtonProps = {}
 
   // "Mark as read" acts on the current tab only.
   async function readAll() {
-    setError("")
+    setError(null)
     const current = tab
     try {
       await apiPatch(`/api/notifications/inbox/read-all${inboxQuery(current, eventId)}`, {})
@@ -348,7 +350,7 @@ export function InboxButton({ defaultTab = "all", event }: InboxButtonProps = {}
       // Category totals come from the server; a sync corrects the bell right away.
       if (current !== "all") syncNowRef.current()
     } catch {
-      setError(t("inbox.readError"))
+      setError(() => t("inbox.readError"))
     }
   }
 

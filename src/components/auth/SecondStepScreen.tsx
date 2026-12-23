@@ -23,7 +23,7 @@ import { Label } from "@/components/ui/label"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
+
 import { safeReturnTo } from "@/lib/auth"
 import { hosts } from "@/lib/hosts"
 import { isPasskeyDismissed, passkeysSupported } from "@/lib/passkey"
@@ -31,6 +31,7 @@ import { isRecoveryCode } from "@/lib/stepUp"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { AuthLayout } from "./AuthLayout"
 import { AuthHeading, AuthPane, AuthSwitch, inlineLinkClass } from "./parts"
+import { useT, useTextState } from "@/i18n/useT"
 
 /** The sign-in waiting for its second step is gone: expired, finished or out of answers. */
 const SECOND_STEP_EXPIRED = 50449
@@ -45,14 +46,15 @@ type State = { methods: SecondStepMethods } | { expired: true } | { failed: unkn
  * confirming again (step-up with a lost factor) is still signed in here.
  */
 export function SecondStepScreen() {
+  const t = useT()
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? ""
   const [state, setState] = useState<State>(null)
   const [recovery, setRecovery] = useState(false)
   const [code, setCode] = useState("")
   const [busy, setBusy] = useState<"code" | "passkey" | null>(null)
-  const [fieldError, setFieldError] = useState<string | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [fieldError, setFieldError] = useTextState()
+  const [formError, setFormError] = useTextState()
 
   const load = useCallback(async () => {
     try {
@@ -74,8 +76,8 @@ export function SecondStepScreen() {
     setBusy(null)
     if (err instanceof ApiError && err.code === SECOND_STEP_EXPIRED) setState({ expired: true })
     else if (onField && err instanceof ApiError && err.code != null && CODE_ERRORS.has(err.code)) // "Confirmation failed" speaks of a step-up; here the person only typed a code.
-      setFieldError(err.code === STEP_UP_FAILED ? t("secondStep.codeRejected") : localizedError(err))
-    else setFormError(localizedError(err))
+      setFieldError(() => err.code === STEP_UP_FAILED ? t("secondStep.codeRejected") : localizedError(err))
+    else setFormError(() => localizedError(err))
   }
 
   const finish = async (redirect: string, usedRecovery: boolean) => {
@@ -92,7 +94,7 @@ export function SecondStepScreen() {
     setFieldError(null)
     const value = byRecovery ? code.trim().toUpperCase() : code.trim()
     if (byRecovery ? !isRecoveryCode(value) : !/^\d{6}$/.test(value)) {
-      setFieldError(t(byRecovery ? "validation.recoveryCode" : "secondStep.codeFormat"))
+      setFieldError(() => t(byRecovery ? "validation.recoveryCode" : "secondStep.codeFormat"))
       return
     }
     setBusy("code")

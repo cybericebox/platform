@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import { ApiError } from "@/api/client"
 import { localizedError } from "@/i18n/apiError"
+import { resolveText } from "@/i18n/t"
 import { fieldErrorMessage, reportFieldOrFormError } from "./form-error"
 import { ReauthPasswordField } from "@/components/profile/ReauthPasswordField"
 
@@ -13,7 +14,8 @@ describe("field-specific API errors", () => {
     const global = vi.fn()
     const error = new ApiError(400, null, undefined, undefined, 20410)
     reportFieldOrFormError(error, global, field, { 20410: "CurrentPassword" })
-    expect(field).toHaveBeenCalledWith("CurrentPassword", { type: "server", message: localizedError(error) }, { shouldFocus: true })
+    expect(field).toHaveBeenCalledWith("CurrentPassword", { type: "server", message: expect.any(String) }, { shouldFocus: true })
+    expect(resolveText(field.mock.calls[0]![1].message)).toBe(localizedError(error))
     expect(global).not.toHaveBeenCalled()
   })
 
@@ -24,7 +26,7 @@ describe("field-specific API errors", () => {
       const error = new ApiError(400, null, undefined, undefined, code)
       reportFieldOrFormError(error, global, field, { 20410: "CurrentPassword" })
       expect(field).not.toHaveBeenCalled()
-      expect(global).toHaveBeenCalledWith(localizedError(error))
+      expect(global.mock.calls[0]![0]()).toBe(localizedError(error))
     }
     expect(fieldErrorMessage(new ApiError(500, null, undefined, undefined, 20410), [20410])).toBeNull()
   })

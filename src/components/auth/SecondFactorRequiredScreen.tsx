@@ -32,7 +32,7 @@ import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
+
 import { redirectToSignInAgain, safeReturnTo, type Me } from "@/lib/auth"
 import { isPasskeyDismissed, passkeysSupported } from "@/lib/passkey"
 import { cleanTotpCode, TOTP_DIGITS } from "@/lib/stepUp"
@@ -40,6 +40,7 @@ import { useUrlParams } from "@/lib/useUrlParams"
 import { AuthLayout } from "./AuthLayout"
 import { AuthDivider, AuthHeading, AuthPane, inlineLinkClass } from "./parts"
 import { SecondFactorPending } from "./SecondFactorPending"
+import { useT, useTextState } from "@/i18n/useT"
 
 const NAME_MAX = 64
 
@@ -52,6 +53,7 @@ type Loaded = { status: SecondFactorStatus; email: string }
  * factor returns (shown once), and continues to return_to (same guard as every auth page: our sites only, else the profile).
  */
 export function SecondFactorRequiredScreen() {
+  const t = useT()
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? ""
   const [data, setData] = useState<Loaded | null>(null)
@@ -82,20 +84,20 @@ export function SecondFactorRequiredScreen() {
 
   // The first factor waits for the mail link (super administrators): the "check your mailbox" step.
   const [pending, setPending] = useState<PendingFactor | null>(null)
-  const [restartNote, setRestartNote] = useState<string | null>(null)
-  const restart = useCallback((note?: string) => { setPending(null); setRestartNote(note ?? null) }, [])
+  const [restartNote, setRestartNote] = useTextState()
+  const restart = useCallback((note?: () => string) => { setPending(null); setRestartNote(note ?? null) }, [setRestartNote])
   const hasPassword = data?.status.HasPassword !== false
 
   const [password, setPassword] = useState("")
-  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [passwordError, setPasswordError] = useTextState()
 
   // -- authenticator app --------------------------------------------------------------------------------------------
   const [totpBusy, setTotpBusy] = useState(false)
-  const [totpError, setTotpError] = useState<string | null>(null)
+  const [totpError, setTotpError] = useTextState()
   const [enrolment, setEnrolment] = useState<TotpEnrolment | null>(null)
   const [code, setCode] = useState("")
-  const [codeError, setCodeError] = useState<string | null>(null)
-  const [scanError, setScanError] = useState<string | null>(null)
+  const [codeError, setCodeError] = useTextState()
+  const [scanError, setScanError] = useTextState()
   const [scanBusy, setScanBusy] = useState(false)
   const codeRef = useRef<HTMLInputElement>(null)
   useEffect(() => { if (enrolment) codeRef.current?.focus() }, [enrolment])
@@ -103,20 +105,20 @@ export function SecondFactorRequiredScreen() {
   // -- passkey ------------------------------------------------------------------------------------------------------
   const supported = passkeysSupported()
   const [name, setName] = useState("")
-  const [nameError, setNameError] = useState<string | null>(null)
+  const [nameError, setNameError] = useTextState()
   const [passkeyBusy, setPasskeyBusy] = useState(false)
-  const [passkeyError, setPasskeyError] = useState<string | null>(null)
+  const [passkeyError, setPasskeyError] = useTextState()
 
   // The recovery codes of the first factor: the screen goes on only after the person confirms they are saved.
   const [codes, setCodes] = useState<string[] | null>(null)
   const busy = totpBusy || passkeyBusy || scanBusy
 
   // A stale sign-in goes to sign-in and back; a wrong password stays beside its field; the rest belongs to the action.
-  const fail = (err: unknown, setForm: (message: string) => void) => {
+  const fail = (err: unknown, setForm: (make: () => string) => void) => {
     if (err instanceof ApiError && err.code === REAUTH_REQUIRED) { redirectToSignInAgain(err.signInUrl, window.location.href); return }
     const message = fieldErrorMessage(err, [WRONG_PASSWORD])
     if (message) setPasswordError(message)
-    else setForm(localizedError(err))
+    else setForm(() => localizedError(err))
   }
   const factorAdded = (result: FactorResult) => {
     setRestartNote(null)
@@ -143,7 +145,7 @@ export function SecondFactorRequiredScreen() {
   }
 
   const finishScan = async () => {
-    if (code.length !== TOTP_DIGITS) { setCodeError(t("validation.totpCode")); return }
+    if (code.length !== TOTP_DIGITS) { setCodeError(() => t("validation.totpCode")); return }
     setScanBusy(true)
     setScanError(null)
     setCodeError(null)
@@ -156,12 +158,12 @@ export function SecondFactorRequiredScreen() {
       if (err instanceof ApiError && err.code === TOTP_SECRET_CHANGED) {
         setEnrolment(null)
         setCode("")
-        setRestartNote(t("secondFactorRequired.secretChanged"))
+        setRestartNote(() => t("secondFactorRequired.secretChanged"))
         return
       }
       const message = fieldErrorMessage(err, [TOTP_INVALID_CODE, TOTP_CODE_USED])
       if (message) setCodeError(message)
-      else setScanError(localizedError(err))
+      else setScanError(() => localizedError(err))
     } finally {
       setScanBusy(false)
     }
@@ -171,15 +173,15 @@ export function SecondFactorRequiredScreen() {
     if (!enrolment) return
     try {
       await navigator.clipboard.writeText(enrolment.Secret)
-      toast.success(t("totp.secretCopied"))
+      toast.success(() => t("totp.secretCopied"))
     } catch {
-      toast.error(localizedError(null))
+      toast.error(() => localizedError(null))
     }
   }
 
   const addPasskey = async () => {
     const trimmed = name.trim()
-    if (!trimmed) { setNameError(t("validation.required")); return }
+    if (!trimmed) { setNameError(() => t("validation.required")); return }
     setPasskeyBusy(true)
     setPasskeyError(null)
     setPasswordError(null)
@@ -187,7 +189,7 @@ export function SecondFactorRequiredScreen() {
     try {
       factorAdded(await registerPasskeyFactor(trimmed, hasPassword ? password || undefined : undefined))
     } catch (err) {
-      if (isPasskeyDismissed(err)) setPasskeyError(t("profile.passkeys.cancelled"))
+      if (isPasskeyDismissed(err)) setPasskeyError(() => t("profile.passkeys.cancelled"))
       else fail(err, setPasskeyError)
     } finally {
       setPasskeyBusy(false)
@@ -212,7 +214,7 @@ export function SecondFactorRequiredScreen() {
               pending={pending}
               onChange={setPending}
               onActive={leave}
-              onGone={() => restart(t("secondFactorRequired.pendingGone"))}
+              onGone={() => restart(() => t("secondFactorRequired.pendingGone"))}
               onRestart={restart}
             />
           ) : enrolment ? (

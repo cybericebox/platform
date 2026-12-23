@@ -1,7 +1,10 @@
+"use client"
+
 import { cn } from "@/utils/cn"
-import { t } from "@/i18n/t"
+
 import { CREST_SRC } from "@/components/brand/Logo"
 import "./spinner.css"
+import { useT } from "@/i18n/useT"
 
 const SIZE_CLASS = {
   sm: "crest-loader-sm",
@@ -19,6 +22,7 @@ export function Spinner({
   label?: string
   className?: string
 }) {
+  const t = useT()
   return (
     <span
       role="status"
@@ -48,11 +52,13 @@ export function CrestMark() {
 }
 
 export function LoadingArea({ label, message, className }: { label?: string; message?: string; className?: string }) {
+  const t = useT()
   return <div className={cn("loading-area", className)}><Spinner size="lg" label={label ?? message ?? t("common.loading")} />{message && <span className="loading-area-label" aria-hidden="true">{message}</span>}</div>
 }
 
 // Full-screen centered loader for page-level loading states.
 export function PageLoader({ label, message }: { label?: string; message?: string }) {
+  const t = useT()
   return (
     <div className="loading-area loading-area-page fixed inset-0 z-[var(--z-popover)] bg-paper">
       <Spinner size="lg" label={label ?? message ?? t("common.loading")} />

@@ -1,3 +1,5 @@
+"use client"
+
 import * as React from "react"
 import {
   Activity,
@@ -26,8 +28,9 @@ import { CookieSettingsLink } from "@/components/CookieSettingsLink"
 import { Tooltip } from "@/components/ui/tooltip"
 import { cn } from "@/utils/cn"
 import { BRAND_HEAD, BRAND_TAIL } from "@/i18n/brand"
-import { t, tSegments } from "@/i18n/t"
+import { tSegments } from "@/i18n/t"
 import "./auth-panel.css"
+import { useT } from "@/i18n/useT"
 
 export type AuthVariant =
   | "signin"
@@ -107,6 +110,7 @@ export function AuthSidePanel({
   className?: string
   variant?: AuthVariant
 }) {
+  const t = useT()
   const items = PANELS[variant]
   return (
     <aside className={cn("ib-mass relative hidden overflow-hidden lg:block", className)}>

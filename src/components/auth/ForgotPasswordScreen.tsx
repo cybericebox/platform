@@ -23,14 +23,14 @@ import { MailCheck } from "lucide-react"
 import { AuthLayout } from "./AuthLayout"
 import { AuthHeading, AuthPane, AuthSwitch } from "./parts"
 import { ResendMail, CaptchaError } from "./ResendMail"
-import { t } from "@/i18n/t"
 import { apiPost } from "@/api/client"
+import { useT, useTextState } from "@/i18n/useT"
 
 // ---------------------------------------------------------------------------
 // Zod schema — mirrors the daemon's JSON body (Email)
 // ---------------------------------------------------------------------------
 const ForgotPasswordSchema = z.object({
-  Email: z.string().email({ message: t("validation.invalidEmail") }),
+  Email: z.string().email({ message: "validation.invalidEmail" }),
 })
 
 type ForgotPasswordValues = z.infer<typeof ForgotPasswordSchema>
@@ -39,13 +39,14 @@ type ForgotPasswordValues = z.infer<typeof ForgotPasswordSchema>
 // The form renders at once; an optional ?return_to comes from the URL on the client.
 // ---------------------------------------------------------------------------
 export function ForgotPasswordScreen() {
+  const t = useT()
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? undefined
   useGuestOnly(params !== null, returnTo, undefined)
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useTextState()
 
   const form = useForm<ForgotPasswordValues>({
     resolver: zodResolver(ForgotPasswordSchema),
@@ -64,7 +65,7 @@ export function ForgotPasswordScreen() {
       try {
         await sendResetMail(data.Email)
       } catch (err) {
-        if (err instanceof CaptchaError) { setFormError(err.message); return }
+        if (err instanceof CaptchaError) { setFormError(() => t(err.message)); return }
         throw err
       }
       setSubmittedEmail(data.Email)
@@ -83,7 +84,7 @@ export function ForgotPasswordScreen() {
     try {
       recaptchaToken = await executeCaptcha("forgotPassword")
     } catch {
-      throw new CaptchaError(t("error.captcha"))
+      throw new CaptchaError("error.captcha")
     }
     const body: Record<string, string> = { Email: email }
     if (recaptchaToken) body.RecaptchaToken = recaptchaToken
@@ -113,7 +114,6 @@ export function ForgotPasswordScreen() {
     <AuthLayout reversed={true} variant="recover">
       <AuthPane>
         <AuthHeading title={t("forgotPassword.title")} subtitle={t("forgotPassword.subtitle")} />
-
 
           <Form {...form}>
             <form

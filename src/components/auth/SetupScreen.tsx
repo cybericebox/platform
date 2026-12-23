@@ -30,11 +30,12 @@ import { useUrlParams } from "@/lib/useUrlParams"
 import { forgetUrlToken, useUrlToken } from "@/lib/useUrlToken"
 import { shownDocuments } from "@/lib/settings"
 import { AuthHeading, AuthPane, AuthSwitch, GoogleIcon, inlineLinkClass } from "./parts"
-import { t } from "@/i18n/t"
+
 import { apiPost, apiUrl } from "@/api/client"
 import { afterSignInUrl, secondStepUrl, type FirstStepResult } from "@/api/secondFactor"
 import { setupDraftKey } from "@/lib/storageKeys"
 import { buildSetupSchema, type SetupValues } from "./setupSchema"
+import { useT, useTextState } from "@/i18n/useT"
 
 // ---------------------------------------------------------------------------
 // Setup info returned by GET /api/auth/setup?token=<token>
@@ -95,6 +96,7 @@ function ErrorCard({
   title: string
   description: string
 }) {
+  const t = useT()
   return (
     <AuthLayout reversed={true} variant="setup">
       <AuthPane>
@@ -112,6 +114,7 @@ function ErrorCard({
 // the form block shows the crest loader while the token is read and the invite is fetched.
 // ---------------------------------------------------------------------------
 export function SetupScreen() {
+  const t = useT()
   const params = useUrlParams()
   // The token leaves the address once read (useUrlToken); the tab keeps it for a reload.
   const token = useUrlToken(params) ?? ""
@@ -145,7 +148,7 @@ export function SetupScreen() {
 
   // Fetch state
   const [setupInfo, setSetupInfo] = useState<SetupInfo | null>(null)
-  const [fetchError, setFetchError] = useState<string | null>(null)
+  const [fetchError, setFetchError] = useTextState()
   const [isFetching, setIsFetching] = useState(true)
   // Server/network failure while loading the invite (not an invalid link): full-page ErrorScreen with retry.
   const [loadFailure, setLoadFailure] = useState<{ error: unknown } | null>(null)
@@ -153,7 +156,7 @@ export function SetupScreen() {
 
   // Submit state
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useTextState()
 
   // Derived: whether Google is currently linked (may update after page reload post-link)
   const hasGoogle = setupInfo?.HasProvider ?? false
@@ -230,7 +233,7 @@ export function SetupScreen() {
           // invalid/expired link (generic, anti-enumeration).
           const env = await res.json().catch(() => null)
           const code = env?.Status?.Code
-          setFetchError(code === 20406 ? t("setup.alreadyCompleteDescription") : t("setup.invalidTokenDescription"))
+          setFetchError(() => code === 20406 ? t("setup.alreadyCompleteDescription") : t("setup.invalidTokenDescription"))
           setIsFetching(false)
           return
         }

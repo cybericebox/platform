@@ -1,8 +1,11 @@
+"use client"
+
 import * as React from "react"
 import Link from "next/link"
 import { Logo } from "./Logo"
 import { BRAND_HEAD, BRAND_TAIL } from "@/i18n/brand"
-import { t } from "@/i18n/t"
+
+import { useT } from "@/i18n/useT"
 
 // Brand lockup — the old crest logo plus the «Cyber ICE Box» wordmark (ICE in crest ice blue). Links to NEXT_PUBLIC_MAIN_SITE_URL when that is
 // set and to `/` of this site when it is not (two anchors, one hidden by src/styles/cfg.css); pass href={null} to render a non-linking lockup.
@@ -19,6 +22,7 @@ export function Wordmark({
   /** Link target; by default the main site if one is set, else `/`. Pass `null` for no link. */
   href?: string | null
 }) {
+  const t = useT()
   const bar = size === "bar"
   const text =
     size === "lg" ? "text-2xl" : size === "sm" ? "text-base" : bar ? "text-base leading-tight" : "text-lg"

@@ -4,7 +4,8 @@ import React, { createContext, use, useEffect } from "react"
 import { ArrowLeft } from "lucide-react"
 
 import { Card } from "@/components/ui/card"
-import { t } from "@/i18n/t"
+
+import { useT } from "@/i18n/useT"
 
 /** The pages of "Sign-in and security" (?section=), one per point of its list. */
 export const SECTIONS = ["email", "password", "passkeys", "google", "two-step", "recovery", "sessions"] as const
@@ -57,6 +58,7 @@ export function SecurityPage({ section, title, hint, children }: {
   hint?: React.ReactNode
   children: React.ReactNode
 }) {
+  const t = useT()
   const { active, back } = useSecurity()
   return (
     <section id={`security-${section}`} hidden={active !== section} aria-labelledby={titleId(section)}>

@@ -5,9 +5,10 @@
 import { useEffect, useRef, useState } from "react"
 import DOMPurify from "isomorphic-dompurify"
 import { X } from "lucide-react"
-import { t } from "@/i18n/t"
+
 import { NotificationMessageCard, notificationAccent } from "./NotificationMessageCard"
 import { keepBrand } from "@/i18n/brand"
+import { useT } from "@/i18n/useT"
 
 export type PopInMessage = {
   ID: string
@@ -34,6 +35,7 @@ export function NotificationPopIn({ message, onClose, onAction }: {
   onClose: () => void
   onAction: (href: string) => void
 }) {
+  const t = useT()
   const duration = popInDuration(message.AutoDismissMs)
   const accent = notificationAccent(message.Tone, message.AccentColor)
   const action = message.Actions?.find((item) => item.label && safeHref(item.href ?? ""))

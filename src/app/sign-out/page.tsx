@@ -11,8 +11,9 @@ import { PageLoader } from "@/components/ui/spinner"
 import { safeReturnTo } from "@/lib/auth"
 import { apiUrl } from "@/api/client"
 import { clearAccountDrafts } from "@/lib/drafts"
-import { t } from "@/i18n/t"
+
 import { PageFooter } from "@/components/PageFooter"
+import { useT } from "@/i18n/useT"
 
 // ---------------------------------------------------------------------------
 // SSO sign-out
@@ -34,6 +35,7 @@ import { PageFooter } from "@/components/PageFooter"
 type State = "ready" | "busy" | "failed"
 
 function SignOut() {
+  const t = useT()
   const searchParams = useSearchParams()
   const returnTo = searchParams.get("return_to")
   const [state, setState] = useState<State>("ready")

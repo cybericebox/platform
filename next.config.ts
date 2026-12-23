@@ -99,10 +99,9 @@ const nextConfig: NextConfig = {
   // nginx redirects a slashless page path once to the slashed one (deploy/nginx/server.conf).
   trailingSlash: true,
   basePath: LOCALE === "en" ? "/en" : "",
-  // The English export must not carry the Ukrainian catalogs: a constant condition does not drop an imported JSON module.
-  ...(LOCALE === "en"
-    ? { turbopack: { resolveAlias: { "../../messages/uk.json": "./messages/en.json", "../../messages/errors.uk.json": "./src/i18n/errors.none.json" } } }
-    : {}),
+  // Each export bundles its own catalog and fetches the other only for a switch (src/i18n/own.ts): a constant condition
+  // does not drop an imported JSON module, so the English build resolves the module itself.
+  ...(LOCALE === "en" ? { turbopack: { resolveAlias: { "@/i18n/own": "./src/i18n/own.en.ts" } } } : {}),
   allowedDevOrigins: devOrigins,
 }
 

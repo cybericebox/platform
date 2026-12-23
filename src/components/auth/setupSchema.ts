@@ -3,7 +3,7 @@ import type { RefObject } from "react"
 
 import { passwordError } from "@/components/ui/password-strength"
 import type { PasswordPolicy } from "@/lib/passwordPolicy"
-import { t } from "@/i18n/t"
+import { deferText } from "@/i18n/t"
 import { shownDocuments } from "@/lib/settings"
 
 // ---------------------------------------------------------------------------
@@ -17,11 +17,11 @@ import { shownDocuments } from "@/lib/settings"
 const BaseSetupSchema = z.object({
   FirstName: z
     .string()
-    .min(1, { message: t("validation.required") })
+    .min(1, { message: "validation.required" })
     .max(255),
   LastName: z
     .string()
-    .min(1, { message: t("validation.required") })
+    .min(1, { message: "validation.required" })
     .max(255),
   Password: z.string().max(255),
   ConfirmPassword: z.string().max(255),
@@ -42,17 +42,17 @@ export function buildSetupSchema(
   return BaseSetupSchema.superRefine((data, ctx) => {
     // An entered password must pass the backend policy (empty = no password).
     if (data.Password) {
-      const msg = passwordError(data.Password, policyRef.current)
-      if (msg) ctx.addIssue({ code: "custom", message: msg, path: ["Password"] })
+      const policy = policyRef.current
+      if (passwordError(data.Password, policy)) ctx.addIssue({ code: "custom", message: deferText(() => passwordError(data.Password!, policy) ?? ""), path: ["Password"] })
     }
 
     // The confirmation is required whenever a password is required or typed, and must match it.
     const passwordRequired = !hasGoogleRef.current
     if (data.Password || passwordRequired) {
       if (!data.ConfirmPassword) {
-        ctx.addIssue({ code: "custom", message: t("validation.required"), path: ["ConfirmPassword"] })
+        ctx.addIssue({ code: "custom", message: "validation.required", path: ["ConfirmPassword"] })
       } else if (data.Password !== data.ConfirmPassword) {
-        ctx.addIssue({ code: "custom", message: t("validation.passwordsNoMatch"), path: ["ConfirmPassword"] })
+        ctx.addIssue({ code: "custom", message: "validation.passwordsNoMatch", path: ["ConfirmPassword"] })
       }
     }
 
@@ -61,7 +61,7 @@ export function buildSetupSchema(
     if (!hasPassword && !hasGoogleRef.current) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: t("validation.methodRequired"),
+        message: "validation.methodRequired",
         path: ["Password"],
       })
     }
@@ -72,7 +72,7 @@ export function buildSetupSchema(
     if (shown.length > 0 && !data.AcceptTos) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: t(shown.length === 1 && shown[0] === "privacy" ? "validation.policyRequired" : "validation.tosRequired"),
+        message: shown.length === 1 && shown[0] === "privacy" ? "validation.policyRequired" : "validation.tosRequired",
         path: ["AcceptTos"],
       })
     }

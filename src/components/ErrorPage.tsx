@@ -9,10 +9,11 @@ import { FeedbackLink } from "@/components/FeedbackLink"
 import { CREST_SRC } from "@/components/brand/Logo"
 import { Button } from "@/components/ui/button"
 import { errorCode } from "@/components/ui/load-error"
-import { t } from "@/i18n/t"
+
 import { errorKind, reference, reportHref } from "@/lib/errorReport"
 import { cn } from "@/utils/cn"
 import "@/components/ui/error-page.css"
+import { useT } from "@/i18n/useT"
 
 const HOME = "/sign-in"
 
@@ -32,6 +33,7 @@ export function goBack() {
  * in the content area, no footer, no crest.
  */
 function Reference({ value }: { value: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   const copy = () => {
     void navigator.clipboard?.writeText(value).then(() => setCopied(true), () => {})
@@ -60,6 +62,7 @@ export function ErrorPage({ status, title, body, onRetry, error, report = false,
   mode?: "page" | "block"
   fill?: boolean
 }) {
+  const t = useT()
   const page = mode === "page"
   const code = errorCode(error)
   const ref = report ? reference(error) : undefined
@@ -104,12 +107,14 @@ export function ErrorPage({ status, title, body, onRetry, error, report = false,
 }
 
 /** The failed-load screen: 500 (an error boundary, a page whose load failed). */
-export function ErrorScreen({ onRetry, title = t("error.page.title"), error, mode }: { onRetry: () => void; title?: string; error?: unknown; mode?: "page" | "block" }) {
+export function ErrorScreen({ onRetry, title, error, mode }: { onRetry: () => void; title?: string; error?: unknown; mode?: "page" | "block" }) {
+  const t = useT()
   const body = errorKind(error) === "reported" ? t("error.page.bodyReported") : t("error.page.body")
-  return <ErrorPage status={500} title={title} body={body} onRetry={onRetry} error={error} report mode={mode} />
+  return <ErrorPage status={500} title={title ?? t("error.page.title")} body={body} onRetry={onRetry} error={error} report mode={mode} />
 }
 
 /** «Not found» (404): app/not-found.tsx, or an in-shell «item not found» with a context title. */
-export function NotFoundScreen({ title = t("error.notFound"), body = t("error.notFoundDescription"), mode }: { title?: string; body?: string; mode?: "page" | "block" }) {
-  return <ErrorPage status={404} title={title} body={body} mode={mode} />
+export function NotFoundScreen({ title, body, mode }: { title?: string; body?: string; mode?: "page" | "block" }) {
+  const t = useT()
+  return <ErrorPage status={404} title={title ?? t("error.notFound")} body={body ?? t("error.notFoundDescription")} mode={mode} />
 }

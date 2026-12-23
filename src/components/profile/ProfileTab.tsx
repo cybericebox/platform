@@ -29,17 +29,17 @@ import { FormError, reportFormError } from "@/components/ui/form-error"
 import { apiPatch, apiUrl, mediaUrl } from "@/api/client"
 import { uploadWithProgress } from "@/api/upload"
 import { localizedError, localizedResponseError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { initials } from "@/lib/initials"
 import type { Account } from "./types"
 
 import { AvatarCropDialog } from "./AvatarCropDialog"
 import { profileNameDraftKey } from "@/lib/storageKeys"
 import { fitImage, fitImageMaxSide } from "@/lib/fitImage"
+import { useT, useTextState } from "@/i18n/useT"
 
 const ProfileSchema = z.object({
-  FirstName: z.string().min(1, { message: t("validation.required") }).max(255),
-  LastName: z.string().min(1, { message: t("validation.required") }).max(255),
+  FirstName: z.string().min(1, { message: "validation.required" }).max(255),
+  LastName: z.string().min(1, { message: "validation.required" }).max(255),
 })
 
 type ProfileValues = z.infer<typeof ProfileSchema>
@@ -54,15 +54,16 @@ export function ProfileTab({
   account: Account
   onUpdated: () => void
 }) {
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const t = useT()
+  const [errorMsg, setErrorMsg] = useTextState()
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [photoError, setPhotoError] = useTextState()
   // "prepare": the picked picture is being shrunk; "upload": the cropped photo is on its way (progress in %, null
   // until the browser reports it)
   const [photoAction, setPhotoAction] = useState<"prepare" | "upload" | "remove" | null>(null)
   const [uploadPercent, setUploadPercent] = useState<number | null>(null)
   const [removeOpen, setRemoveOpen] = useState(false)
-  const [removeError, setRemoveError] = useState("")
+  const [removeError, setRemoveError] = useTextState()
   const isPhotoBusy = photoAction !== null
   const [cropSrc, setCropSrc] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -127,7 +128,7 @@ export function ProfileTab({
 
     setPhotoError(null)
     if (!picked.type.startsWith("image/")) {
-      setPhotoError(t("profile.profile.photoInvalidType"))
+      setPhotoError(() => t("profile.profile.photoInvalidType"))
       return
     }
     // Oversized pictures are shrunk first; the size limit applies to the result.
@@ -139,7 +140,7 @@ export function ProfileTab({
       setPhotoAction(null)
     }
     if (file.size > MAX_PHOTO_BYTES) {
-      setPhotoError(t("profile.profile.photoTooLarge"))
+      setPhotoError(() => t("profile.profile.photoTooLarge"))
       return
     }
     setCropSrc(URL.createObjectURL(file))
@@ -164,7 +165,7 @@ export function ProfileTab({
         setPhotoError(await localizedResponseError(res))
         return
       }
-      toast.success(t("profile.profile.photoUpdated"))
+      toast.success(() => t("profile.profile.photoUpdated"))
       onUpdated()
     } catch (err) {
       reportFormError(err, setPhotoError)
@@ -176,7 +177,7 @@ export function ProfileTab({
   // Runs from the confirmation dialog; its errors stay in the dialog.
   const onRemovePhoto = async () => {
     setPhotoError(null)
-    setRemoveError("")
+    setRemoveError(null)
     setPhotoAction("remove")
     try {
       const res = await fetch(apiUrl("/api/auth/account/avatar"), {
@@ -188,7 +189,7 @@ export function ProfileTab({
         return
       }
       setRemoveOpen(false)
-      toast.success(t("profile.profile.photoRemoved"))
+      toast.success(() => t("profile.profile.photoRemoved"))
       onUpdated()
     } catch (err) {
       reportFormError(err, setRemoveError)
@@ -216,7 +217,7 @@ export function ProfileTab({
         if (keepValues) { sessionStorage.setItem(draftKey, JSON.stringify(form.getValues())) }
         else sessionStorage.removeItem(draftKey)
       } catch { /* storage may be unavailable */ }
-      toast.success(t("profile.profile.saved"))
+      toast.success(() => t("profile.profile.saved"))
       onUpdated()
     } catch (err) {
       // A 401 is auto-redirected by the api client (the draft is already persisted).
@@ -289,7 +290,7 @@ export function ProfileTab({
                   type="button"
                   variant="danger-ghost"
                   size="sm"
-                  onClick={() => { setRemoveError(""); setRemoveOpen(true) }}
+                  onClick={() => { setRemoveError(null); setRemoveOpen(true) }}
                   disabled={isPhotoBusy}
                 >
                   {t("profile.profile.removePhoto")}

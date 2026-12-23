@@ -6,16 +6,12 @@
 //
 // errors.uk.json is intentionally partial: codes without a uk entry fall through
 // to the English catalog until translated.
-import errorsUk from "../../messages/errors.uk.json"
 import errorsEn from "../../messages/errors.en.json"
 import { ApiError } from "@/api/client"
 import { isOverloadCode, isOverloadError } from "@/api/retry"
 import { isUnavailableStatus } from "@/lib/serviceStatus"
-import { LANG } from "@/lib/language"
-import { t } from "./t"
+import { activeCatalog, t } from "./t"
 
-// The English build has no Ukrainian overrides.
-const uk: Record<string, string> = LANG === "en" ? {} : errorsUk
 const en = errorsEn as Record<string, string>
 
 /**
@@ -46,6 +42,8 @@ function withContext(message: string, err: ApiError): string {
 }
 
 export function localizedError(err: unknown): string {
+  // the overrides of the active language over the English texts
+  const uk = activeCatalog().errors
   // The server's overload signal (a 503 with Retry-After, an overload code) without a catalog message (reads were already retried).
   // The overload codes always read as the one overloaded line (with its retry), not as their catalog texts.
   if (err instanceof ApiError && isOverloadError(err) && (isOverloadCode(err.code) || !(err.code != null && (uk[String(err.code)] ?? en[String(err.code)])))) {
@@ -68,12 +66,13 @@ export function localizedError(err: unknown): string {
 
 /** Localize a raw fetch() error envelope ({ Status: { Code } }) — for the multipart
  *  avatar calls that bypass the api client. */
-export async function localizedResponseError(res: Response): Promise<string> {
+export async function localizedResponseError(res: Response): Promise<() => string> {
   try {
     const env = await res.json()
     const code = env?.Status?.Code
-    return localizedError(new ApiError(res.status, env, undefined, undefined, typeof code === "number" ? code : undefined))
+    const error = new ApiError(res.status, env, undefined, undefined, typeof code === "number" ? code : undefined)
+    return () => localizedError(error)
   } catch {
-    return t("error.generic")
+    return () => t("error.generic")
   }
 }

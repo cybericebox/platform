@@ -10,13 +10,14 @@ import { Button } from "@/components/ui/button"
 import { FormError } from "@/components/ui/form-error"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
+
 import { redirectToSignInAgain, safeReturnTo } from "@/lib/auth"
 import { passkeysSupported } from "@/lib/passkey"
 import { confirmMethods } from "@/lib/stepUp"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { AuthLayout } from "./AuthLayout"
 import { AuthHeading, AuthPane, inlineLinkClass } from "./parts"
+import { useT, useTextState } from "@/i18n/useT"
 
 type Loaded = { status: SecondFactorStatus; hasPassword: boolean }
 
@@ -26,6 +27,7 @@ type Loaded = { status: SecondFactorStatus; hasPassword: boolean }
  * through the same guard as every auth page (safeReturnTo: our sites only, else the profile).
  */
 export function StepUpScreen() {
+  const t = useT()
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? ""
   const [data, setData] = useState<Loaded | null>(null)
@@ -46,7 +48,7 @@ export function StepUpScreen() {
   const methods = data ? confirmMethods(data.status, passkeysSupported()) : []
   const form = useConfirmForm(methods, data?.hasPassword ?? false)
   const [busy, setBusy] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useTextState()
 
   const submit = async () => {
     if (!form.ready || !form.method || busy) return

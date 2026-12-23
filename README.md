@@ -33,6 +33,9 @@ Sign-up and sign-in forms are protected by a captcha (reCAPTCHA v3 or Cloudflare
 Text is Ukrainian by default, with English available. The language is fixed at build time: the export holds the Ukrainian
 pages at the root and the English ones under `/en`. A visitor switches in the page footer or the account menu; the choice
 is kept in the `cib_lang` cookie of the base domain, shared with the other sites, and the browser language is not guessed.
+A switch changes the texts in place, without loading the page: the other catalog is a chunk fetched on demand, and the
+address stays. On the next load the cookie wins over the address. In components take `t` from `useT()`, and keep a text
+that outlives a render as a key or a function (`useTextState`, `deferText`).
 
 ## Run it locally
 

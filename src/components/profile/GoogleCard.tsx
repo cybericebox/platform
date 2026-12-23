@@ -11,11 +11,12 @@ import { apiDelete, ApiError } from "@/api/client"
 import { REAUTH_REQUIRED } from "@/api/secondFactor"
 import { redirectToSignInAgain } from "@/lib/auth"
 import { startGoogleLink } from "@/api/googleLink"
-import { t } from "@/i18n/t"
+
 import type { Account } from "./types"
 import { extractError } from "./ProfileTab"
 import { ReauthPasswordField } from "./ReauthPasswordField"
 import { SecurityPage, useRowInfo } from "./SecurityPage"
+import { useT, useTextState } from "@/i18n/useT"
 
 export function GoogleCard({
   account,
@@ -27,19 +28,20 @@ export function GoogleCard({
   linkError: string | null
   onUpdated: () => void
 }) {
-  const [errorMsg, setErrorMsg] = useState<string | null>(() =>
-    linkError === "link_failed" ? t("profile.connections.linkFailed") : null
+  const t = useT()
+  const [errorMsg, setErrorMsg] = useTextState(() =>
+    linkError === "link_failed" ? () => t("profile.connections.linkFailed") : null
   )
   // Google returned an account with another address: the link takes only the account's own one.
   const [emailMismatch, setEmailMismatch] = useState(linkError === "email_mismatch")
   const [isBusy, setIsBusy] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [confirmError, setConfirmError] = useState("")
-  const [passwordError, setPasswordError] = useState<string | null>(null)
-  const [connectPasswordError, setConnectPasswordError] = useState<string | null>(null)
+  const [confirmError, setConfirmError] = useTextState()
+  const [passwordError, setPasswordError] = useTextState()
+  const [connectPasswordError, setConnectPasswordError] = useTextState()
   const [password, setPassword] = useState("")
   const [connectOpen, setConnectOpen] = useState(false)
-  const [connectError, setConnectError] = useState("")
+  const [connectError, setConnectError] = useTextState()
   const [connectPassword, setConnectPassword] = useState("")
   const [isConnecting, setIsConnecting] = useState(false)
 
@@ -49,7 +51,7 @@ export function GoogleCard({
 
   const unlink = async () => {
     setErrorMsg(null)
-    setConfirmError("")
+    setConfirmError(null)
     setPasswordError(null)
     setIsBusy(true)
     try {
@@ -62,12 +64,12 @@ export function GoogleCard({
       setPassword("")
       setConfirmOpen(false)
       onUpdated()
-      toast.success(t("profile.connections.unlinked"))
+      toast.success(() => t("profile.connections.unlinked"))
     } catch (err) {
       // 4xx lockout-guard (last login method) surfaces here — show, don't crash.
       const fieldError = account.HasPassword ? fieldErrorMessage(err, [20410]) : null
       if (fieldError) setPasswordError(fieldError)
-      else setConfirmError(extractError(err))
+      else setConfirmError(() => extractError(err))
     } finally {
       setIsBusy(false)
     }
@@ -78,7 +80,7 @@ export function GoogleCard({
   const connect = async () => {
     setErrorMsg(null)
     setEmailMismatch(false)
-    setConnectError("")
+    setConnectError(null)
     setConnectPasswordError(null)
     setIsConnecting(true)
     try {
@@ -90,8 +92,8 @@ export function GoogleCard({
       // A wrong password stays in the dialog.
       const fieldError = account.HasPassword ? fieldErrorMessage(err, [20410]) : null
       if (fieldError) setConnectPasswordError(fieldError)
-      else if (account.HasPassword) setConnectError(extractError(err))
-      else setErrorMsg(extractError(err))
+      else if (account.HasPassword) setConnectError(() => extractError(err))
+      else setErrorMsg(() => extractError(err))
       setIsConnecting(false)
     }
   }
@@ -109,7 +111,7 @@ export function GoogleCard({
       {hasGoogle ? (
         <Button
           variant="outline"
-          onClick={() => { setConfirmError(""); setPasswordError(null); setPassword(""); setConfirmOpen(true) }}
+          onClick={() => { setConfirmError(null); setPasswordError(null); setPassword(""); setConfirmOpen(true) }}
           disabled={isBusy || onlyMethod}
           aria-describedby={onlyMethod ? "unlink-only-method" : undefined}
         >
@@ -124,7 +126,7 @@ export function GoogleCard({
           disabled={isConnecting}
           onClick={() => {
             if (account.HasPassword) {
-              setConnectError("")
+              setConnectError(null)
               setConnectPasswordError(null)
               setConnectPassword("")
               setConnectOpen(true)

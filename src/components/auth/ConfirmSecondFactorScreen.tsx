@@ -21,18 +21,19 @@ import { RecoveryCodesDialog } from "@/components/profile/RecoveryCodesDialog"
 import { Button } from "@/components/ui/button"
 import { PageLoader } from "@/components/ui/spinner"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
+
 import { redirectToSignIn, safeReturnTo, type Me } from "@/lib/auth"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { forgetUrlToken, useUrlToken } from "@/lib/useUrlToken"
 import { inlineLinkClass } from "./parts"
+import { useT } from "@/i18n/useT"
 
 type State =
   | { kind: "ready" }
   | { kind: "busy" }
   | { kind: "codes"; codes: string[] }
   | { kind: "done" }
-  | { kind: "error"; message: string; restart: boolean }
+  | { kind: "error"; message: () => string; restart: boolean }
 
 // Codes after which only a new setup helps; the others (too many tries, network) keep the button to try again.
 const RESTART_CODES = [CONFIRM_LINK_INVALID, CONFIRM_LINK_EXPIRED, NOTHING_TO_CONFIRM, CONFIRM_MAIL_LIMIT, TOTP_SECRET_CHANGED]
@@ -44,6 +45,7 @@ const RESTART_CODES = [CONFIRM_LINK_INVALID, CONFIRM_LINK_EXPIRED, NOTHING_TO_CO
  * The recovery codes the confirmation returns are shown once; then the page goes on to the profile.
  */
 export function ConfirmSecondFactorScreen() {
+  const t = useT()
   const token = useUrlToken(useUrlParams())
   const [state, setState] = useState<State>({ kind: "ready" })
   const [email, setEmail] = useState("")
@@ -74,7 +76,7 @@ export function ConfirmSecondFactorScreen() {
   }, [token, toSignIn])
 
   if (token === null || (token && !checked)) return <PageLoader />
-  const view: State = !token && state.kind === "ready" ? { kind: "error", message: t("confirmSecondFactor.missing"), restart: true } : state
+  const view: State = !token && state.kind === "ready" ? { kind: "error", message: () => t("confirmSecondFactor.missing"), restart: true } : state
 
   const confirm = async () => {
     setState({ kind: "busy" })
@@ -90,7 +92,7 @@ export function ConfirmSecondFactorScreen() {
       setState({ kind: "codes", codes: result.RecoveryCodes })
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) { toSignIn(err.signInUrl); return }
-      setState({ kind: "error", message: localizedError(err), restart: err instanceof ApiError && err.code != null && RESTART_CODES.includes(err.code) })
+      setState({ kind: "error", message: () => localizedError(err), restart: err instanceof ApiError && err.code != null && RESTART_CODES.includes(err.code) })
     }
   }
 
@@ -123,7 +125,7 @@ export function ConfirmSecondFactorScreen() {
               <>
                 <LinkIcon size={32} className="text-danger" aria-hidden />
                 <h1 className="text-lg font-semibold">{t("confirmSecondFactor.failedTitle")}</h1>
-                <p className="text-sm text-dim">{view.message}</p>
+                <p className="text-sm text-dim">{view.message()}</p>
                 {view.restart ? (
                   <Link href="/second-factor" className={`text-xs ${inlineLinkClass}`}>{t("confirmSecondFactor.restart")}</Link>
                 ) : (

@@ -13,7 +13,8 @@ import { SessionsTab } from "./SessionsTab"
 import { SecurityContext, titleId, type RowInfo, type Section, type Tone } from "./SecurityPage"
 import { Card } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
+
+import { useT } from "@/i18n/useT"
 
 const ROWS: Record<Section, { title: string; icon: LucideIcon }> = {
   email: { title: "profile.account.title", icon: Mail },
@@ -36,6 +37,7 @@ const TONE: Record<Tone, string> = { warn: "text-warn", ok: "text-ok", danger: "
 const rowLinkId = (key: Section) => `security-row-${key}`
 
 function Row({ section, info, onOpen }: { section: Section; info: RowInfo | undefined; onOpen: (key: Section) => void }) {
+  const t = useT()
   const { title, icon: Icon } = ROWS[section]
   return (
     <li>
@@ -86,6 +88,7 @@ export function LoginSecurityTab({
   onBack: () => void
   onUpdated: () => void
 }) {
+  const t = useT()
   const [factorsVersion, setFactorsVersion] = useState(0)
   const [info, setInfo] = useState<Partial<Record<Section, RowInfo>>>({})
 

@@ -28,21 +28,26 @@ describe("LanguageSwitch", () => {
   it("shows the current language as text and the other as a link in its own language", () => {
     expect(host.querySelector("nav")!.getAttribute("aria-label")).toBe("Мова")
     expect(host.querySelector('[aria-current="true"]')!.textContent).toBe("Українська")
-    const english = host.querySelector("a")!
+    const english = host.querySelector('a[hreflang="en"]')!
     expect(english.textContent).toBe("English")
     expect(english.getAttribute("lang")).toBe("en")
     expect(english.getAttribute("href")).toBe("/en/sign-in/")
   })
 
-  it("remembers the choice for every site of the platform and opens the same page with its query", () => {
+  it("remembers the choice for every site of the platform and changes the texts without opening a page", async () => {
     const assign = vi.fn()
     vi.stubGlobal("location", { pathname: "/sign-in/", search: "?return_to=x", hash: "", origin: "https://id.example.test", assign })
     const cookie = vi.spyOn(document, "cookie", "set")
-    act(() => host.querySelector("a")!.click())
+    const nav = host.querySelector("nav")
+    await act(async () => { host.querySelector<HTMLAnchorElement>('a[hreflang="en"]')!.click() })
     expect(cookie.mock.calls.map(([value]) => value)).toEqual([
       "cib_lang=; Path=/; Max-Age=0",
       `cib_lang=en; Path=/; Domain=.${hosts().cookieDomain}; SameSite=Lax; Secure; Max-Age=31536000`,
     ])
-    expect(assign).toHaveBeenCalledWith("/en/sign-in/?return_to=x")
+    await vi.waitFor(() => expect(host.querySelector('[aria-current="true"]')!.textContent).toBe("English"))
+    expect(host.querySelector("nav")).toBe(nav)
+    expect(nav!.getAttribute("aria-label")).toBe("Language")
+    expect(document.documentElement.lang).toBe("en")
+    expect(assign).not.toHaveBeenCalled()
   })
 })

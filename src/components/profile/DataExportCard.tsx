@@ -19,6 +19,7 @@ import { passkeysSupported } from "@/lib/passkey"
 import { confirmMethods } from "@/lib/stepUp"
 import { ConfirmFields, confirmErrorPlace, useConfirmForm } from "./StepUpFields"
 import type { Account } from "./types"
+import { useT, useTextState } from "@/i18n/useT"
 
 // What the dialog asks for: a confirmation right here, or (where nothing here can confirm) a new sign-in.
 type Ask =
@@ -41,23 +42,24 @@ function privacyUrl(): string {
 }
 
 export function DataExportCard({ account }: { account: Account }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useTextState()
   // The received file stays at hand: a browser may drop a download that no click started (after a passkey prompt or a
   // new sign-in), and the page cannot tell.
   const [file, setFile] = useState<ExportFile | null>(null)
   useEffect(() => () => { if (file) URL.revokeObjectURL(file.url) }, [file])
   const [ask, setAsk] = useState<Ask | null>(null)
   const [working, setWorking] = useState<"confirm" | "file" | "leave" | null>(null)
-  const [dialogError, setDialogError] = useState("")
+  const [dialogError, setDialogError] = useTextState()
   const form = useConfirmForm(ask?.kind === "confirm" ? ask.methods : [], account.HasPassword)
 
-  const close = () => { setAsk(null); setWorking(null); setDialogError(""); form.reset() }
+  const close = () => { setAsk(null); setWorking(null); setDialogError(null); form.reset() }
 
   // The file is refused because the sign-in is old: ask for what can confirm this person.
   const askToConfirm = async (signInUrl?: string) => {
     const status = await getSecondFactorStatus()
-    setDialogError("")
+    setDialogError(null)
     form.reset()
     setAsk(!account.HasPassword && !status.HasSecondFactor
       ? { kind: "sign-in", signInUrl }
@@ -75,7 +77,7 @@ export function DataExportCard({ account }: { account: Account }) {
         await askToConfirm(err.signInUrl)
       }
     } catch (err) {
-      setError(exportError(err))
+      setError(() => exportError(err))
     } finally {
       setBusy(false)
     }
@@ -85,7 +87,7 @@ export function DataExportCard({ account }: { account: Account }) {
     if (ask?.kind !== "confirm" || !form.method) return
     const method = form.method
     setWorking("confirm")
-    setDialogError("")
+    setDialogError(null)
     form.setFieldError(null)
     try {
       await form.confirm()
@@ -94,7 +96,7 @@ export function DataExportCard({ account }: { account: Account }) {
       if (needsNewSignIn(err)) { setAsk({ kind: "sign-in", signInUrl: err.signInUrl }); return }
       const place = confirmErrorPlace(err, method)
       if (place.field) form.setFieldError(place.field)
-      else setDialogError(place.form ?? localizedError(err))
+      else setDialogError(place.form ?? (() => localizedError(err)))
       return
     }
     // Confirmed: the file comes at once, no second press.
@@ -106,7 +108,7 @@ export function DataExportCard({ account }: { account: Account }) {
       setWorking(null)
       // Refused all the same (a server that does not count the confirmation): say so, do not ask again in a circle.
       if (needsNewSignIn(err)) setAsk({ kind: "sign-in", signInUrl: err.signInUrl, refused: true })
-      else setDialogError(exportError(err))
+      else setDialogError(() => exportError(err))
     }
   }
 

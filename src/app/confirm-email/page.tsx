@@ -9,11 +9,12 @@ import { PageLoader } from "@/components/ui/spinner"
 import { Button } from "@/components/ui/button"
 import { apiPost } from "@/api/client"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
+
 import { PageFooter } from "@/components/PageFooter"
 import { inlineLinkClass } from "@/components/auth/parts"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { forgetUrlToken, useUrlToken } from "@/lib/useUrlToken"
+import { useT } from "@/i18n/useT"
 
 // ---------------------------------------------------------------------------
 // Email-change confirmation. The backend emails a link to
@@ -23,14 +24,15 @@ import { forgetUrlToken, useUrlToken } from "@/lib/useUrlToken"
 // Same centered layout as /sign-out.
 // ---------------------------------------------------------------------------
 
-type State = { kind: "ready" } | { kind: "busy" } | { kind: "ok" } | { kind: "error"; message: string }
+type State = { kind: "ready" } | { kind: "busy" } | { kind: "ok" } | { kind: "error"; message: () => string }
 
 export default function ConfirmEmailPage() {
+  const t = useT()
   // The token leaves the address once read (useUrlToken); null until the client knows the URL.
   const code = useUrlToken(useUrlParams())
   const [action, setAction] = useState<State>({ kind: "ready" })
   if (code === null) return <PageLoader />
-  const state: State = !code && action.kind === "ready" ? { kind: "error", message: t("confirmEmail.missing") } : action
+  const state: State = !code && action.kind === "ready" ? { kind: "error", message: () => t("confirmEmail.missing") } : action
 
   const confirm = async () => {
     setAction({ kind: "busy" })
@@ -39,7 +41,7 @@ export default function ConfirmEmailPage() {
       forgetUrlToken()
       setAction({ kind: "ok" })
     } catch (err) {
-      setAction({ kind: "error", message: localizedError(err) })
+      setAction({ kind: "error", message: () => localizedError(err) })
     }
   }
 
@@ -74,7 +76,7 @@ export default function ConfirmEmailPage() {
             <>
               <LinkIcon size={32} className="text-danger" aria-hidden />
               <h1 className="text-lg font-semibold">{t("confirmEmail.failedTitle")}</h1>
-              <p className="text-sm text-dim">{state.message}</p>
+              <p className="text-sm text-dim">{state.message()}</p>
               <Link href="/profile" className={`text-xs ${inlineLinkClass}`}>
                 {t("confirmEmail.toProfile")}
               </Link>

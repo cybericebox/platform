@@ -1,6 +1,9 @@
+"use client"
+
 import * as React from "react"
 import Link from "next/link"
-import { t } from "@/i18n/t"
+
+import { useT } from "@/i18n/useT"
 
 // The original CyberICEBox (ICE CTF) crest emblem — the brand logo used across
 // the apps (shipped as favicon). Served as a lossless WebP from public/ (128x125),
@@ -22,6 +25,7 @@ export interface LogoProps {
 }
 
 export function Logo({ size = 64, className, href, alt }: LogoProps) {
+  const t = useT()
   const img = (
     <img
       src={CREST_SRC}

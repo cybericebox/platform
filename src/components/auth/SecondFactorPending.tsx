@@ -6,10 +6,14 @@ import { ApiError } from "@/api/client"
 import { CONFIRM_MAIL_LIMIT, getSecondFactorStatus, resendSecondFactorMail, type PendingFactor } from "@/api/secondFactor"
 import { Button } from "@/components/ui/button"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
+
 import { ResendMail } from "./ResendMail"
+import { t } from "@/i18n/t"
+import { useT } from "@/i18n/useT"
 
 const POLL_MS = 5000
+
+const pendingLimit = () => t("secondFactorRequired.pendingLimit")
 
 /**
  * The first factor of a super administrator waits for the link mailed to the account. The crest loader stands while the
@@ -27,8 +31,9 @@ export function SecondFactorPending({
   onChange: (next: PendingFactor) => void
   onActive: () => void
   onGone: () => void
-  onRestart: (note?: string) => void
+  onRestart: (note?: () => string) => void
 }) {
+  const t = useT()
   const [now, setNow] = useState(() => Date.now())
   const busyRef = useRef(false)
 
@@ -65,7 +70,7 @@ export function SecondFactorPending({
       next = await resendSecondFactorMail()
     } catch (err) {
       // the limit of mails is used up: only a new setup helps
-      if (err instanceof ApiError && err.code === CONFIRM_MAIL_LIMIT) { onRestart(t("secondFactorRequired.pendingLimit")); return }
+      if (err instanceof ApiError && err.code === CONFIRM_MAIL_LIMIT) { onRestart(pendingLimit); return }
       throw err
     }
     if (next) {

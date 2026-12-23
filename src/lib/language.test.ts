@@ -1,6 +1,6 @@
 import { runInNewContext } from "node:vm"
 import { describe, expect, it, vi } from "vitest"
-import { LANGUAGE_BOOT_SCRIPT, appPath, barePath, pageIn, switchLanguage } from "./language"
+import { LANGUAGE_BOOT_SCRIPT, appPath, barePath, pageIn } from "./language"
 
 // The head script in a fake page: what it does with an address and a cookie.
 function boot(address: string, cookie = "") {
@@ -36,10 +36,32 @@ describe("language boot script", () => {
     }
   })
 
-  it("never touches an English address, so it cannot loop", () => {
-    for (const address of ["/en", "/en/", "/en/sign-in/", "/en/no-such-page"]) expect(boot(address, "cib_lang=en").to).toBeUndefined()
+  it("moves an English address back for a visitor who chose Ukrainian", () => {
+    expect(boot("/en/sign-in/?a=1#x", "cib_lang=uk").to).toBe("/sign-in/?a=1#x")
+    expect(boot("/en", "cib_lang=uk").to).toBe("/")
+    const moved = boot("/en/reset-password/?token=abc", "cib_lang=uk")
+    expect(moved.meta).toEqual([{ name: "referrer", content: "no-referrer" }])
+  })
+
+  it("stays where address and cookie agree, and without a choice, so it cannot loop", () => {
+    for (const address of ["/en", "/en/", "/en/sign-in/", "/en/no-such-page"]) {
+      expect(boot(address, "cib_lang=en").to).toBeUndefined()
+      expect(boot(address).to).toBeUndefined()
+    }
     // a path that only starts with the letters is not English
     expect(boot("/enrol/", "cib_lang=en").to).toBe("/en/enrol/")
+    expect(boot("/enrol/", "cib_lang=uk").to).toBeUndefined()
+    // every move ends: the target is followed until it stays
+    for (const cookie of ["cib_lang=en", "cib_lang=uk"]) {
+      for (const start of ["/en/en/en/x", "/en//en/x", "//en", "/sign-in/"]) {
+        let address: string | undefined = "https://id.example.test" + start
+        let moves = 0
+        while ((address = boot(address, cookie).to) !== undefined) {
+          address = "https://id.example.test" + address
+          expect(++moves).toBeLessThan(5)
+        }
+      }
+    }
   })
 })
 
@@ -51,23 +73,16 @@ describe("language paths", () => {
         const target = pageIn(lang, { pathname, search: "", hash: "" })
         expect(new URL(target, site).origin, `${lang} ${pathname}`).toBe(site)
       }
-      // the head script of the Ukrainian pages builds its own address
-      const moved = boot(site + pathname, "cib_lang=en").to
-      if (moved) expect(new URL(moved, site).origin, `boot ${pathname}`).toBe(site)
+      // the head script builds its own address
+      for (const cookie of ["cib_lang=en", "cib_lang=uk"]) {
+        const moved = boot(site + pathname, cookie).to
+        if (moved) expect(new URL(moved, site).origin, `boot ${cookie} ${pathname}`).toBe(site)
+      }
     }
     expect(barePath("/en//evil.com/")).toBe("/evil.com/")
     expect(barePath("/en/\\evil.com")).toBe("/evil.com")
     expect(barePath("//evil.com")).toBe("/evil.com")
     expect(barePath("/english/")).toBe("/english/")
-  })
-
-  it("switches to the root page rather than to another site", () => {
-    const assign = vi.fn()
-    vi.stubGlobal("document", { cookie: "" })
-    vi.stubGlobal("window", { location: { pathname: "/en//evil.com/", search: "?a=1", hash: "", origin: "https://id.example.test", assign } })
-    switchLanguage("uk")
-    expect(assign).toHaveBeenCalledWith("/evil.com/?a=1")
-    vi.unstubAllGlobals()
   })
 
   it("strips the prefix and moves a page between the languages", () => {
