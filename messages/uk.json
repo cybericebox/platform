@@ -968,7 +968,7 @@
   "exercises.filter.suitability.mixed": "Змішані",
   "exercises.help.suitability.basis": "За опублікованою версією.",
   "exercises.help.suitability.competition": "Для змагань: усі завдання з прапором.",
-  "exercises.help.suitability.mixed": "Змішані: є й інші види.",
+  "exercises.help.suitability.mixed": "Змішані: є й інші види, на заході вони без балів.",
   "exercises.help.suitability.not_for_events": "Не для заходів: захід такий модуль не прийме.",
   "exercises.filter.infra": "Інфраструктура",
   "exercises.filter.infraAll": "Усі",
@@ -2002,5 +2002,7 @@
   "admin.exFiles.nameN": "Назва файлу {n}",
   "admin.exFiles.nameRequired": "Введіть назву файлу.",
   "admin.exFiles.nameSlash": "Назва файлу не може містити «/» чи «\\».",
-  "admin.exFiles.nameDuplicate": "У цьому завданні вже є файл із такою назвою."
+  "admin.exFiles.nameControl": "Назва файлу не може містити керівних символів.",
+  "admin.exFiles.nameTooLong": "Назва файлу довша за 255 символів.",
+  "admin.exFiles.nameDuplicate": "Файл із такою назвою вже є."
 }

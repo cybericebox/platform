@@ -1042,7 +1042,7 @@ describe('toSaveDraftInput', () => {
     const input = toSaveDraftInput(toDraftFormValues(loadedVersion()))
     expect(input).toEqual({
       AdminNote: 'wip',
-      Narrative: { CoverFileID: null, Story: null },
+      Narrative: { CoverFileID: null, Story: null, Files: [] },
       Variants: [{
         ID: 'var1',
         Index: 1,

@@ -7,7 +7,7 @@ import { positionForDraftIssue } from "@/lib/exerciseErrorNavigation"
 import type { EditorPosition } from "@/lib/editorPosition"
 
 const story = (text: string) => ({ root: { type: "root", children: [{ type: "paragraph", children: [{ type: "text", text }] }] } })
-const draft = (narrative: { Cover: string; Story: Record<string, unknown> | null }) => ({ ...emptyDraft(), Narrative: narrative })
+const draft = (narrative: { Cover: string; Story: Record<string, unknown> | null }) => ({ ...emptyDraft(), Narrative: { Files: [], ...narrative } })
 
 describe("the module's cover and story in the draft", () => {
   it("keeps the server's when a buffer written before them is restored", () => {
@@ -19,7 +19,13 @@ describe("the module's cover and story in the draft", () => {
   })
 
   it("restores what the buffer holds, a removal included", () => {
-    expect(mergePendingDraft(draft({ Cover: "c1", Story: story("old") }), draft({ Cover: "", Story: null })).Narrative).toEqual({ Cover: "", Story: null })
+    expect(mergePendingDraft(draft({ Cover: "c1", Story: story("old") }), draft({ Cover: "", Story: null })).Narrative).toEqual({ Cover: "", Story: null, Files: [] })
+  })
+
+  it("keeps the server's files when a buffer written before them is restored", () => {
+    const server = { ...emptyDraft(), Narrative: { Cover: "", Story: null, Files: [{ FileID: "f1", Name: "map.pdf" }] } }
+    const old = { ...emptyDraft(), Narrative: { Cover: "c1", Story: null } } as never
+    expect(mergePendingDraft(server, old).Narrative).toEqual({ Cover: "c1", Story: null, Files: [{ FileID: "f1", Name: "map.pdf" }] })
   })
 
   it("refuses a story over 64 KiB at its field", () => {

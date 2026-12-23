@@ -968,7 +968,7 @@
   "exercises.filter.suitability.mixed": "Mixed",
   "exercises.help.suitability.basis": "By the published version.",
   "exercises.help.suitability.competition": "For competitions: every task is answered by a flag.",
-  "exercises.help.suitability.mixed": "Mixed: there are other kinds too.",
+  "exercises.help.suitability.mixed": "Mixed: there are other kinds too, and an event gives no points for them.",
   "exercises.help.suitability.not_for_events": "Not for events: an event does not take such a module.",
   "exercises.filter.infra": "Infrastructure",
   "exercises.filter.infraAll": "All",
@@ -2002,5 +2002,7 @@
   "admin.exFiles.nameN": "Name of file {n}",
   "admin.exFiles.nameRequired": "Enter a file name.",
   "admin.exFiles.nameSlash": "A file name cannot contain «/» or «\\».",
-  "admin.exFiles.nameDuplicate": "This task already has a file with this name."
+  "admin.exFiles.nameControl": "A file name cannot contain control characters.",
+  "admin.exFiles.nameTooLong": "A file name is longer than 255 characters.",
+  "admin.exFiles.nameDuplicate": "A file with this name already exists."
 }
