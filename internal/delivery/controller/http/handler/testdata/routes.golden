@@ -550,6 +550,7 @@ DELETE /api/exercises/:id/draft | gate: self | layers: exercise.authorize.func |
 GET    /api/exercises/:id/draft | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
 PUT    /api/exercises/:id/draft | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 GET    /api/exercises/:id/draft/document | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
+POST   /api/exercises/:id/duplicate | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
 GET    /api/exercises/:id/elevation | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
 POST   /api/exercises/:id/elevation | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 POST   /api/exercises/:id/files/lookup | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)

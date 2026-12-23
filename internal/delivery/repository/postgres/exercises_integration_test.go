@@ -366,7 +366,7 @@ func TestUpdateExercise_OptimisticLock(t *testing.T) {
 	}
 
 	stale := created
-	_ = stale.SetAccess(exerciseModel.AccessAllEvents, false, uuid.Nil, itNow.Add(2*time.Hour))
+	_ = stale.SetAccess(exerciseModel.AccessNone, false, uuid.Nil, itNow.Add(2*time.Hour))
 	affected, err = repo.Update(ctx, stale, created.UpdatedAt)
 	if err != nil || affected != 0 {
 		t.Fatalf("stale snapshot must hit 0 rows: affected=%d err=%v", affected, err)

@@ -115,10 +115,29 @@ func (u *ExerciseUseCase) importSummary(ctx context.Context, parsed ParsedExerci
 	return summary, nil
 }
 
+// sameStory compares the stories by what their placeholders are, not by the keys, which each catalog names on its own.
+func sameStory(source, target exerciseModel.Narrative) bool {
+	canonical := func(n exerciseModel.Narrative) []byte {
+		placeholders := slices.Clone(n.Placeholders)
+		keys := make(map[string]string, len(placeholders))
+		for i := range placeholders {
+			key := fmt.Sprintf("placeholder:%d", i)
+			keys[placeholders[i].Key], placeholders[i].Key = key, key
+		}
+		story, err := canonicalRichDocument(n.Story, keys)
+		if err != nil {
+			story = n.Story
+		}
+		raw, _ := json.Marshal(exerciseModel.Narrative{Story: story, Placeholders: placeholders})
+		return raw
+	}
+	return bytes.Equal(canonical(source), canonical(target))
+}
+
 // narrativeChanged compares the story, the cover and the files (by the hash of their bytes) of two versions.
 func narrativeChanged(source, target exerciseModel.Narrative, sourceHashes, targetHashes map[uuid.UUID]string) bool {
 	source, target = source.Normalize(), target.Normalize()
-	if !bytes.Equal(source.Story, target.Story) || len(source.Files) != len(target.Files) {
+	if !sameStory(source, target) || len(source.Files) != len(target.Files) {
 		return true
 	}
 	for i, file := range source.Files {

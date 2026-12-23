@@ -52,6 +52,7 @@ func TestEventOnALinkedVariantWithInheritedAnswers(t *testing.T) {
 	exercises := exerciseRepo.New(f.db.Queries)
 	entry, err := exerciseModel.NewExercise("Linked answers", "", nil, uuid.Nil, now)
 	require.NoError(t, err)
+	entry.AccessLevel, entry.OriginEventID = exerciseModel.AccessOriginEvent, uuid.NullUUID{UUID: f.eventID, Valid: true}
 	entry, err = exercises.Create(ctx, entry)
 	require.NoError(t, err)
 	draft, err := exercises.ForceUpsertDraft(ctx, entry.ID, uuid.Must(uuid.NewV7()), version, now, uuid.NullUUID{})

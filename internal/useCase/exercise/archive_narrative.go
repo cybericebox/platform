@@ -18,11 +18,11 @@ func (n *archiveNarrativeV2) toDomain(where string, links *archiveLinks) (exerci
 	if n == nil {
 		return exerciseModel.Narrative{}, nil
 	}
-	story, err := descriptionToRaw(n.Story, nil, "story")
+	story, err := descriptionToRaw(n.Story, n.Placeholders, "story")
 	if err != nil {
 		return exerciseModel.Narrative{}, archiveInvalid(where + ".story must be text or an editor document")
 	}
-	narrative := exerciseModel.Narrative{Story: story}
+	narrative := exerciseModel.Narrative{Story: story, Placeholders: n.Placeholders}
 	if n.Cover != "" {
 		ref, linkErr := links.attachment(where+".cover", archiveAttachmentV2{File: n.Cover})
 		if linkErr != nil {
@@ -63,7 +63,7 @@ func exportNarrativeV2(n exerciseModel.Narrative, paths map[uuid.UUID]string) *a
 	if n.IsZero() {
 		return nil
 	}
-	out := &archiveNarrativeV2{Story: n.Story}
+	out := &archiveNarrativeV2{Story: n.Story, Placeholders: n.Placeholders}
 	if n.CoverFileID != nil {
 		out.Cover = paths[*n.CoverFileID]
 	}

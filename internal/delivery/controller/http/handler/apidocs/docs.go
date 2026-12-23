@@ -26407,6 +26407,71 @@ const docTemplate = `{
                 }
             }
         },
+        "/exercises/{id}/duplicate": {
+            "post": {
+                "description": "A new closed module with a draft of this one's content; for whoever reads it in full and may create modules.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "Copy a module",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "exercise ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "name of the copy",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/exercise.duplicateExerciseRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/exercise.exerciseResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/exercises/{id}/elevation": {
             "get": {
                 "produces": [
@@ -41297,6 +41362,9 @@ const docTemplate = `{
                 "Infrastructure": {
                     "type": "boolean"
                 },
+                "LastShownAt": {
+                    "type": "string"
+                },
                 "MatchedCount": {
                     "description": "MatchedCount: how many exercises match the filters (the list holds at most 100); AvailableCount: how many the\nevent may attach without filters. The same on every row.",
                     "type": "integer"
@@ -41321,6 +41389,16 @@ const docTemplate = `{
                 "Scope": {
                     "description": "Scope: catalog | event (the event's own exercise).",
                     "type": "string"
+                },
+                "ShownCount": {
+                    "description": "ShownCount: the other events that already showed the module; LastShownAt: when the latest of them started\n(null: never shown); ShownEventNames: those of them the caller is in the team of, never any other.",
+                    "type": "integer"
+                },
+                "ShownEventNames": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "Suitability": {
                     "description": "Fit: competition | mixed | not_for_events; WithoutFlag: the tasks of a mixed one without a flag.",
@@ -46843,6 +46921,13 @@ const docTemplate = `{
                 "Story": {
                     "type": "object"
                 },
+                "StoryPlaceholders": {
+                    "description": "StoryPlaceholders are the values of the lab the story names; empty while it is closed.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exerciseModel.Placeholder"
+                    }
+                },
                 "Total": {
                     "type": "integer"
                 }
@@ -49219,7 +49304,6 @@ const docTemplate = `{
                 "AccessLevel": {
                     "type": "string",
                     "enum": [
-                        "all",
                         "selected",
                         "own",
                         "none"
@@ -49362,7 +49446,6 @@ const docTemplate = `{
                 "AccessLevel": {
                     "type": "string",
                     "enum": [
-                        "all",
                         "selected",
                         "own",
                         "none"
@@ -50039,6 +50122,10 @@ const docTemplate = `{
                 "LeaseMinutes": {
                     "description": "LeaseMinutes is the run length the author chose: one of the lengths offered (GET /exercises/test-runs/lengths);\n0 or absent takes the lease in force.",
                     "type": "integer"
+                },
+                "NoLab": {
+                    "description": "NoLab: walk through the module without its laboratory (answers can be tried, nothing is deployed).",
+                    "type": "boolean"
                 }
             }
         },
@@ -50531,6 +50618,15 @@ const docTemplate = `{
                 }
             }
         },
+        "exercise.duplicateExerciseRequest": {
+            "type": "object",
+            "properties": {
+                "Name": {
+                    "type": "string",
+                    "maxLength": 200
+                }
+            }
+        },
         "exercise.elevationCapacityResponse": {
             "type": "object",
             "properties": {
@@ -50724,7 +50820,7 @@ const docTemplate = `{
                     }
                 },
                 "AccessLevel": {
-                    "description": "all | selected | own | none; \"\" for event exercises",
+                    "description": "selected | own | none; \"\" for event exercises",
                     "type": "string"
                 },
                 "ArchivedAt": {
@@ -50896,7 +50992,7 @@ const docTemplate = `{
                     }
                 },
                 "AccessLevel": {
-                    "description": "all | selected | own | none; \"\" for event exercises",
+                    "description": "selected | own | none; \"\" for event exercises",
                     "type": "string"
                 },
                 "ArchivedAt": {
@@ -51648,6 +51744,13 @@ const docTemplate = `{
                         "$ref": "#/definitions/exercise.attachmentDTO"
                     }
                 },
+                "Placeholders": {
+                    "description": "Placeholders are the values of the lab the story names.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.placeholderDTO"
+                    }
+                },
                 "Story": {
                     "type": "object"
                 }
@@ -52246,7 +52349,6 @@ const docTemplate = `{
                 "AccessLevel": {
                     "type": "string",
                     "enum": [
-                        "all",
                         "selected",
                         "own",
                         "none"
@@ -52791,6 +52893,21 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "exerciseModel.AccessKind": {
+            "type": "string",
+            "enum": [
+                "http",
+                "terminal",
+                "vnc",
+                "rdp"
+            ],
+            "x-enum-varnames": [
+                "AccessHTTP",
+                "AccessTerminal",
+                "AccessVNC",
+                "AccessRDP"
+            ]
         },
         "exerciseModel.CheckDetail": {
             "type": "object",
@@ -53470,6 +53587,81 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "exerciseModel.Placeholder": {
+            "type": "object",
+            "properties": {
+                "access": {
+                    "$ref": "#/definitions/exerciseModel.AccessKind"
+                },
+                "as_link": {
+                    "description": "IP constructor link form: the resolved value is scheme://ip[:port][path].",
+                    "type": "boolean"
+                },
+                "device_name": {
+                    "description": "External link (Kind == PlaceholderExternalLink): a link to one access entry of the device. Access is the kind of the\nentry (empty = http). The device must have an entry of that kind; vnc and rdp validate and resolve to nothing yet.",
+                    "type": "string"
+                },
+                "gateway": {
+                    "description": "Gateway (gateway.subnet, and ip with ip_reference \"gateway\") is the name of the gateway device whose /24 it is.",
+                    "type": "string"
+                },
+                "ip_reference": {
+                    "description": "IP constructor (Kind == PlaceholderIP)",
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/exerciseModel.PlaceholderKind"
+                },
+                "last_octet": {
+                    "description": "0..255",
+                    "type": "integer"
+                },
+                "octets_1to3": {
+                    "description": "static only",
+                    "type": "string"
+                },
+                "path": {
+                    "description": "starts with \"/\"; no spaces or quotes",
+                    "type": "string"
+                },
+                "port": {
+                    "description": "1..65535; 0 = the scheme default",
+                    "type": "integer"
+                },
+                "scheme": {
+                    "description": "one of PlaceholderLinkSchemes; required with AsLink",
+                    "type": "string"
+                },
+                "show_mask": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "exerciseModel.PlaceholderKind": {
+            "type": "string",
+            "enum": [
+                "gateway.subnet",
+                "ip",
+                "external.link"
+            ],
+            "x-enum-comments": {
+                "PlaceholderExternalLink": "proxy access URL",
+                "PlaceholderIP": "IP constructor"
+            },
+            "x-enum-descriptions": [
+                "",
+                "IP constructor",
+                "proxy access URL"
+            ],
+            "x-enum-varnames": [
+                "PlaceholderGatewaySubnet",
+                "PlaceholderIP",
+                "PlaceholderExternalLink"
+            ]
         },
         "exerciseModel.PodFailure": {
             "type": "object",

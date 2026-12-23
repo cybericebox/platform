@@ -250,11 +250,11 @@ func TestPreviewExpiredDynamicRunRejectedOnStatus(t *testing.T) {
 		t.Fatal("expired status accepted")
 	}
 }
-func TestPreviewGlobalRejectsPrivateAndUnpublishedCatalogVersions(t *testing.T) {
+func TestPreviewGlobalRejectsEventAndUnpublishedVersions(t *testing.T) {
 	for _, tc := range []struct {
 		name, status  string
 		scope, access int16
-	}{{"private", "published", 0, 1}, {"event", "published", 1, 0}, {"draft", "draft", 0, 0}} {
+	}{{"event", "published", 1, 0}, {"draft", "draft", 0, 3}} {
 		t.Run(tc.name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 			allowJournal(q)
@@ -535,7 +535,7 @@ func TestPreviewSettingsExposePlatformDefaultsSeparatelyFromCurrentSelection(t *
 	data, _ := json.Marshal([]exerciseModel.Variant{{ID: variant, Index: 7}})
 	f.q.EXPECT().GetExerciseVersionByID(gomock.Any(), version).Return(postgres.ExerciseVersion{ID: version, ExerciseID: exercise, Status: "published", PublishedAt: pgtype.Timestamptz{Time: now, Valid: true}, Variants: data}, nil).AnyTimes()
 	f.q.EXPECT().GetExerciseByID(gomock.Any(), exercise).Return(postgres.Exercise{ID: exercise, Name: "Default exercise"}, nil).AnyTimes()
-	f.q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), postgres.IsExerciseAvailableToEventParams{EventID: f.event, ExerciseID: exercise}).Return(true, nil).AnyTimes()
+	f.q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), postgres.IsExerciseAvailableToEventParams{EventID: f.event, ExerciseID: exercise}).Return(false, nil).AnyTimes() // closed to the event, yet in the platform sample
 	view, err := f.uc.GetPreviewSettings(context.Background(), f.event, f.user)
 	if err != nil || view.Inherit || len(view.EffectiveSelections) != 1 || view.EffectiveSelections[0].ExerciseVersionID != f.version || len(view.DefaultSelections) != 1 || view.DefaultSelections[0].ExerciseVersionID != version || view.DefaultGroupName != "Platform group" || view.DefaultSelections[0].VariantPosition != 0 || view.DefaultSelections[0].VariantIndex != 7 {
 		t.Fatalf("restore preview %+v %v", view, err)
@@ -594,6 +594,8 @@ func TestPreviewGlobalCatalogListsIneligibleWithReasons(t *testing.T) {
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), okVer).Return(postgres.ExerciseVersion{ID: okVer, ExerciseID: okEx, Status: "published", PublishedAt: pgtype.Timestamptz{Time: published, Valid: true}, Variants: data}, nil).AnyTimes()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), emptyVer).Return(postgres.ExerciseVersion{ID: emptyVer, ExerciseID: emptyEx, Status: "published", PublishedAt: pgtype.Timestamptz{Time: published, Valid: true}, Variants: []byte("[]")}, nil).AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), okEx).Return(postgres.Exercise{ID: okEx, Name: "Ok"}, nil).AnyTimes()
+	q.EXPECT().GetExerciseVersionByID(gomock.Any(), restrictedVer).Return(postgres.ExerciseVersion{ID: restrictedVer, ExerciseID: restrictedEx, Status: "published", PublishedAt: pgtype.Timestamptz{Time: published, Valid: true}, Variants: data}, nil).AnyTimes()
+	q.EXPECT().GetExerciseByID(gomock.Any(), restrictedEx).Return(postgres.Exercise{ID: restrictedEx, Name: "Restricted", AccessLevel: 3}, nil).AnyTimes()
 	admin := id()
 	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: admin, Role: rbac.RoleAdmin})
 	items, err := uc.ListPreviewCatalog(ctx, uuid.Nil, admin, "")
@@ -603,18 +605,18 @@ func TestPreviewGlobalCatalogListsIneligibleWithReasons(t *testing.T) {
 	want := []struct {
 		name, reason string
 		eligible     bool
-	}{{"Ok", "", true}, {"Draft", event.PreviewReasonNotPublished, false}, {"Restricted", event.PreviewReasonRestrictedAccess, false}, {"Empty", event.PreviewReasonNoPreviewVariant, false}, {"Archived", event.PreviewReasonArchived, false}}
+	}{{"Ok", "", true}, {"Restricted", "", true}, {"Draft", event.PreviewReasonNotPublished, false}, {"Empty", event.PreviewReasonNoPreviewVariant, false}, {"Archived", event.PreviewReasonArchived, false}}
 	got := map[string]event.PreviewCatalogItem{}
 	for _, it := range items {
 		got[it.Name] = it
 	}
 	for i, w := range want {
 		it := got[w.name]
-		if it.Eligible != w.eligible || it.Reason != w.reason || (i == 0 && len(it.Variants) != 1) {
+		if it.Eligible != w.eligible || it.Reason != w.reason || (i < 2 && len(it.Variants) != 1) {
 			t.Fatalf("%s = %+v, want eligible=%v reason=%q", w.name, it, w.eligible, w.reason)
 		}
 	}
-	if !items[0].Eligible || items[1].Eligible {
+	if !items[1].Eligible || items[2].Eligible {
 		t.Fatalf("eligible items must come first: %+v", items)
 	}
 }

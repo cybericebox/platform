@@ -10,6 +10,18 @@
   },
   "versions": [
     {
+      "narrative": {
+        "story": "The web server of a small office answers strangers. It lives at {{server}}: find out what it tells them.",
+        "placeholders": [
+          {
+            "key": "server",
+            "kind": "ip",
+            "ip_reference": "gateway",
+            "gateway": "attack",
+            "last_octet": 10
+          }
+        ]
+      },
       "variants": [
         {
           "tasks": [

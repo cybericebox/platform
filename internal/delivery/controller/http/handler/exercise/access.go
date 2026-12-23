@@ -213,7 +213,7 @@ func (h *Handler) setAccess(ctx *gin.Context) {
 	}
 	level, valid := exerciseUseCase.ParseAccessLevel(req.AccessLevel)
 	if !valid {
-		response.AbortWithBadRequest(ctx, errors.New("AccessLevel must be all, selected, own or none"))
+		response.AbortWithBadRequest(ctx, errors.New("AccessLevel must be selected, own or none"))
 		return
 	}
 	v, err := h.useCase.SetExerciseAccess(ctx, actor, id, exerciseUseCase.SetAccessInput{AccessLevel: level, EventIDs: req.EventIDs, UpdatedBy: actor.UserID})

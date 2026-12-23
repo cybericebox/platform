@@ -300,9 +300,7 @@ func TestCatalogSubtaskNames(t *testing.T) {
 	repo := exerciseRepo.New(db.Queries)
 	event := mustSeedEventForParticipants(t, db, "picker")
 	task := mustCreateExerciseFull(t, repo, "Picker task", "", []string{"web"}, itNow)
-	if _, err := db.Pool.Exec(ctx, `UPDATE exercises SET access_level = 0 WHERE id = $1`, task.ID); err != nil {
-		t.Fatal(err)
-	}
+	mustShareWithEvents(t, db, task.ID, event.ID)
 	published := levels(exerciseModel.DifficultyEasy, exerciseModel.DifficultyHard) // «Task A», «Task B»: average 4
 	published = append(published, exerciseModel.Variant{Index: 1, Tasks: levels(exerciseModel.DifficultyInsane)[0].Tasks})
 	if _, err := repo.ForceUpsertDraft(ctx, task.ID, uuid.Must(uuid.NewV7()), exerciseModel.ExerciseVersion{Variants: published}, itNow, uuid.NullUUID{}); err != nil {
@@ -360,9 +358,7 @@ func TestEventCatalogDifficultyAndAttachedFilters(t *testing.T) {
 	publish := func(name string, variants []exerciseModel.Variant) uuid.UUID {
 		t.Helper()
 		task := mustCreateExerciseFull(t, repo, name, "", []string{"web"}, itNow)
-		if _, err := db.Pool.Exec(ctx, `UPDATE exercises SET access_level = 0 WHERE id = $1`, task.ID); err != nil {
-			t.Fatal(err)
-		}
+		mustShareWithEvents(t, db, task.ID, event.ID)
 		versionID := uuid.Must(uuid.NewV7())
 		if _, err := repo.ForceUpsertDraft(ctx, task.ID, versionID, exerciseModel.ExerciseVersion{Variants: variants}, itNow, uuid.NullUUID{}); err != nil {
 			t.Fatal(err)
