@@ -158,10 +158,6 @@ type UpdateConfigInput struct {
 	HintChargeMode *eventConfigModel.HintChargeMode
 	// MaxFlagAttempts left unset keeps the current value; set to null clears it (unlimited).
 	MaxFlagAttempts OptionalLimit
-	// PartialPoints left unset keeps the current value; a change is accepted until the event starts.
-	PartialPoints *bool
-	// MaxChoiceAttempts is the same for choice and matching tasks.
-	MaxChoiceAttempts OptionalLimit
 	// TaskRevealMode nil keeps the current value; a change is accepted until the event starts.
 	TaskRevealMode *eventConfigModel.TaskRevealMode
 	LabPolicy      *UpdateLabPolicyInput
@@ -213,7 +209,6 @@ func (in UpdateConfigInput) toConfigInput(current eventConfigModel.EventConfig) 
 		ShowDifficulty:         showDifficulty,
 		HintChargeMode:         hintChargeMode,
 		MaxFlagAttempts:        maxFlagAttempts,
-		MaxChoiceAttempts:      in.MaxChoiceAttempts.Or(current.MaxChoiceAttempts),
 		Countdown:              countdown,
 	}
 }

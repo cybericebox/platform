@@ -51,15 +51,15 @@ func TestSeveralOptionsAreJudgedAndTheSnapshotSaysNothing(t *testing.T) {
 	require.Len(t, answer.Options, 4)
 	require.NotContains(t, string(snapshot), "correct")
 	key := keyOf(t, task)
-	judge := func(chosen ...uuid.UUID) int16 {
+	judge := func(chosen ...uuid.UUID) bool {
 		stored, err := answer.CanonicalChoice(eventChallengeModel.Choice{Options: chosen})
 		require.NoError(t, err)
-		return key.Credit(stored, len(answer.Options))
+		return key.Accepts(stored)
 	}
-	require.EqualValues(t, 1000, judge(id[1], id[0]))
-	require.EqualValues(t, 500, judge(id[0]))
-	require.EqualValues(t, 0, judge(id[0], id[2]))
-	require.EqualValues(t, 0, judge(id[0], id[1], id[2], id[3]))
+	require.True(t, judge(id[1], id[0]))
+	require.False(t, judge(id[0]), "a part of the right ones")
+	require.False(t, judge(id[0], id[2]))
+	require.False(t, judge(id[0], id[1], id[2], id[3]))
 	for name, choice := range map[string]eventChallengeModel.Choice{
 		"none": {}, "unknown": {Options: ids(1)}, "twice": {Options: []uuid.UUID{id[0], id[0]}},
 		"pairs": {Matches: []eventChallengeModel.Match{{Left: id[0], Right: id[1]}}},
@@ -78,22 +78,22 @@ func TestMatchingIsJudgedByThePairs(t *testing.T) {
 	require.Len(t, answer.Left, 2)
 	require.Len(t, answer.Right, 3)
 	key := keyOf(t, task)
-	judge := func(first, second uuid.UUID) int16 {
+	judge := func(first, second uuid.UUID) bool {
 		stored, err := answer.CanonicalChoice(eventChallengeModel.Choice{Matches: []eventChallengeModel.Match{{Left: id[2], Right: second}, {Left: id[0], Right: first}}})
 		require.NoError(t, err)
-		return key.Credit(stored, 0)
+		return key.Accepts(stored)
 	}
-	require.EqualValues(t, 1000, judge(id[1], id[3]))
-	require.EqualValues(t, 500, judge(id[1], id[4]))
-	require.EqualValues(t, 0, judge(id[3], id[1]))
+	require.True(t, judge(id[1], id[3]))
+	require.False(t, judge(id[1], id[4]), "one pair of two")
+	require.False(t, judge(id[3], id[1]))
 	_, err := answer.CanonicalChoice(eventChallengeModel.Choice{Matches: []eventChallengeModel.Match{{Left: id[0], Right: id[1]}, {Left: id[2], Right: id[1]}}})
 	require.Error(t, err, "one right item twice")
 }
 
 func TestListedTextAndPinnedValuesHaveTheirOwnJudging(t *testing.T) {
 	task := answerTask(exerciseModel.AnswerCheck{Type: exerciseModel.AnswerTypeText, Accept: []string{"ARP"}, IgnoreCase: true})
-	require.EqualValues(t, 1000, keyOf(t, task).Credit(" arp ", 0))
-	require.EqualValues(t, 0, keyOf(t, task).Credit("dns", 0))
+	require.True(t, keyOf(t, task).Accepts(" arp "))
+	require.False(t, keyOf(t, task).Accepts("dns"))
 	for _, pinned := range []exerciseModel.AnswerCheck{{Type: exerciseModel.AnswerTypeFlag}, {Type: exerciseModel.AnswerTypeText, Values: []string{"a"}}} {
 		raw, err := eventChallengeModel.AnswerKeyFor(answerTask(pinned))
 		require.NoError(t, err)
@@ -121,20 +121,4 @@ func TestTheOrderIsStableForATeamAndDiffersBetweenTeams(t *testing.T) {
 		differ = differ || !slices.Equal(order(teams[0]), order(team))
 	}
 	require.True(t, differ)
-}
-
-func TestWrongMarksTakePointsAwayAndMarkingEverythingGivesNothing(t *testing.T) {
-	id := ids(4)
-	mostlyRight := eventChallengeModel.AnswerKey{Type: exerciseModel.AnswerTypeMany, Correct: id[:3]}
-	credit := func(key eventChallengeModel.AnswerKey, chosen ...uuid.UUID) int16 {
-		raw, err := json.Marshal(eventChallengeModel.Choice{Options: chosen})
-		require.NoError(t, err)
-		return key.Credit(string(raw), 4)
-	}
-	require.EqualValues(t, 0, credit(mostlyRight, id...), "everything marked")
-	require.EqualValues(t, 666, credit(mostlyRight, id[0], id[1]))
-	require.EqualValues(t, 0, credit(mostlyRight, id[0], id[3]))
-	// No wrong option to mark: nothing can be taken away.
-	all := eventChallengeModel.AnswerKey{Type: exerciseModel.AnswerTypeMany, Correct: id}
-	require.EqualValues(t, 500, credit(all, id[0], id[1]))
 }

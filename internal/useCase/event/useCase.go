@@ -797,7 +797,7 @@ func (u *EventUseCase) mutateEventConfigAs(ctx context.Context, eventID uuid.UUI
 			}
 		}
 		// These two move points already earned: readers of the results load them again.
-		if before.HintChargeMode != c.HintChargeMode || before.PartialPoints != c.PartialPoints {
+		if before.HintChargeMode != c.HintChargeMode {
 			if err = tx.announceScoreboardReload(ctx, eventID, time.Now()); err != nil {
 				return err
 			}

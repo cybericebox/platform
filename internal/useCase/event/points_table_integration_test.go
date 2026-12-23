@@ -42,6 +42,11 @@ func TestPointsTableAndScoringByKind(t *testing.T) {
 		return value
 	}
 	require.EqualValues(t, 100, score(), "a flag: all of the population solved it, a fifth of its 500")
-	exec(`UPDATE event_challenges SET task_type = $2 WHERE id = $1`, f.staticChallenge, eventChallengeModel.TaskTypeText)
-	require.EqualValues(t, 500, score(), "a text answer: the value of the task")
+	exec(`UPDATE event_challenges SET task_type = $2, points = 0 WHERE id = $1`, f.staticChallenge, eventChallengeModel.TaskTypeText)
+	var rows int
+	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT count(*) FROM event_solved_scores_at($1, NULL, NULL)`, f.eventID).Scan(&rows))
+	require.Zero(t, rows, "a text answer is done, never scored")
+	_, err = f.db.Queries.ApplyEventPointsTable(ctx, postgres.ApplyEventPointsTableParams{EventID: f.eventID})
+	require.NoError(t, err, "the table leaves a task without a flag at nothing")
+	require.Zero(t, points(f.staticChallenge))
 }

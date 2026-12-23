@@ -115,7 +115,7 @@ func (r *Repository) ContentStatistics(ctx context.Context, eventID uuid.UUID, c
 		return eventContentModel.Statistics{}, err
 	}
 	return eventContentModel.Statistics{
-		ChallengeCount: row.ChallengeCount, PublishedChallengeCount: row.PublishedChallengeCount,
+		ChallengeCount: row.ChallengeCount, PublishedChallengeCount: row.PublishedChallengeCount, PublishedFlagCount: row.PublishedFlagCount,
 		SolvedChallengeCount: row.SolvedChallengeCount, SolveCount: row.SolveCount,
 		PublishedMaxPoints: row.PublishedMaxPoints,
 	}, nil
@@ -326,7 +326,8 @@ func (r *Repository) UpdateContent(ctx context.Context, value eventChallengeMode
 	if err != nil {
 		return 0, err
 	}
-	affected, err := r.q.UpdateEventChallengeContent(ctx, postgres.UpdateEventChallengeContentParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Snapshot: value.Snapshot, Hints: hints, TaskType: int16(value.TaskType)})
+	affected, err := r.q.UpdateEventChallengeContent(ctx, postgres.UpdateEventChallengeContentParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Snapshot: value.Snapshot, Hints: hints, TaskType: int16(value.TaskType), Points: value.Points, PointsManual: value.PointsManual,
+		MaxFlagAttempts: nullableInt32(value.MaxFlagAttempts)})
 	if err != nil || affected == 0 {
 		return affected, err
 	}
