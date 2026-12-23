@@ -19,16 +19,15 @@ import { useT } from "@/i18n/useT"
 export function AccountMenu({ account }: { account: Account }) {
   const t = useT()
   const adminTier = Boolean(account.Role) && account.Role !== "user"
-  // Event staff open the catalog too (GET /exercises/access, the catalog's own rule).
-  const [staff, setStaff] = useState(false)
+  // The catalog's own rule (GET /exercises/access): the right to read it, or staff of an event.
+  const [catalog, setCatalog] = useState(false)
   useEffect(() => {
-    if (adminTier) return
     let cancelled = false
     apiGet<Parameters<typeof catalogAllowed>[0]>("/api/exercises/access", undefined, { required: false })
-      .then((access) => { if (!cancelled) setStaff(catalogAllowed(access)) })
-      .catch(() => { if (!cancelled) setStaff(false) })
+      .then((access) => { if (!cancelled) setCatalog(catalogAllowed(access)) })
+      .catch(() => { if (!cancelled) setCatalog(false) })
     return () => { cancelled = true }
-  }, [adminTier])
+  }, [account.ID])
 
   // One POST, no confirmation page; the sign-in page greets with "You have signed out". A failure stays here with a toast.
   const doSignOut = async () => {
@@ -46,7 +45,7 @@ export function AccountMenu({ account }: { account: Account }) {
     detail={account.Email}
     picture={account.Picture ? mediaUrl(account.Picture) : undefined}
     initials={initials(account.FirstName, account.LastName, account.Email)}
-    links={accountLinks("id", { adminTier, catalog: adminTier || staff, returnTo: "" }, { id: "", admin: adminOrigin, exercises: exercisesOrigin })}
+    links={accountLinks("id", { adminTier, catalog, returnTo: "" }, { id: "", admin: adminOrigin, exercises: exercisesOrigin })}
     feedback={<FeedbackLink />}
     cookiesHref={COOKIE_POLICY_HREF}
     onCookies={openConsentSettings}

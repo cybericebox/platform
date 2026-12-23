@@ -265,7 +265,8 @@ function ProfileShell() {
     <header data-topbar className="sticky top-0 z-[var(--z-topbar)] shrink-0 border-b border-line bg-surface">
       <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between gap-3 px-4 sm:px-6 md:h-15">
         <Wordmark size="bar" />
-        <div className="flex items-center gap-3">
+        {/* another account starts its bell and menu from nothing */}
+        <div key={account.ID} className="flex items-center gap-3">
           <InboxButton />
           <AccountMenu account={account} />
         </div>
