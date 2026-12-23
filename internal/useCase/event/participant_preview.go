@@ -99,10 +99,12 @@ type PreviewChallenge struct {
 // of the preview, nothing before the preview shows the task).
 type PreviewBigTask struct {
 	// ID is the selection, the same id the questions of the preview carry as EventExerciseID.
-	ID       uuid.UUID       `json:"ID"`
-	Name     string          `json:"Name"`
-	Story    json.RawMessage `json:"Story" swaggertype:"object"`
-	CoverURL *string         `json:"CoverURL"`
+	ID    uuid.UUID       `json:"ID"`
+	Name  string          `json:"Name"`
+	Story json.RawMessage `json:"Story" swaggertype:"object"`
+	// StoryPlaceholders are the values of the lab the story names.
+	StoryPlaceholders []exerciseModel.Placeholder `json:"StoryPlaceholders,omitempty"`
+	CoverURL          *string                     `json:"CoverURL"`
 	// Files are the files of the whole module.
 	Files []ChallengeFileView `json:"Files"`
 }
@@ -878,7 +880,7 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 			continue
 		}
 		selection := selectionIdentity(item.ExerciseVersionID, item.VariantID)
-		bigTask := PreviewBigTask{ID: selection, Name: entry.Name, Story: version.Narrative.Story, Files: narrativeFiles(version.Narrative)}
+		bigTask := PreviewBigTask{ID: selection, Name: entry.Name, Story: version.Narrative.Story, StoryPlaceholders: version.Narrative.Placeholders, Files: narrativeFiles(version.Narrative)}
 		if e = u.fillModuleFileSizes(ctx, bigTask.Files); e != nil {
 			return PreviewBoard{}, e
 		}

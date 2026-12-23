@@ -1968,6 +1968,12 @@
           },
           "type": "array"
         },
+        "placeholders": {
+          "items": {
+            "$ref": "#/$defs/Placeholder"
+          },
+          "type": "array"
+        },
         "story": {
           "oneOf": [
             {

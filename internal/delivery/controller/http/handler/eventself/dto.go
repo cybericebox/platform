@@ -2,6 +2,7 @@ package eventself
 
 import (
 	"encoding/json"
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -161,6 +162,8 @@ type bigTaskResponse struct {
 	Name     string          `json:"Name"`
 	Story    json.RawMessage `json:"Story" swaggertype:"object"`
 	CoverURL *string         `json:"CoverURL"`
+	// StoryPlaceholders are the values of the lab the story names; empty while it is closed.
+	StoryPlaceholders []exerciseModel.Placeholder `json:"StoryPlaceholders,omitempty"`
 	// Files are the files of the whole module; empty while it is closed.
 	Files  []challengeFileResponse `json:"Files"`
 	Order  int32                   `json:"Order"`
@@ -200,7 +203,7 @@ func toOwnBoardResponse(v eventUseCase.OwnBoardView) ownBoardResponse {
 		for _, f := range task.Files {
 			files = append(files, challengeFileResponse{FileID: f.FileID, Name: f.Name, Size: f.Size})
 		}
-		out.BigTasks = append(out.BigTasks, bigTaskResponse{Files: files, ID: task.ID, Name: task.Name, Story: task.Story, CoverURL: task.CoverURL, Order: task.Order, State: task.State, Reason: task.Reason,
+		out.BigTasks = append(out.BigTasks, bigTaskResponse{Files: files, ID: task.ID, Name: task.Name, Story: task.Story, StoryPlaceholders: task.StoryPlaceholders, CoverURL: task.CoverURL, Order: task.Order, State: task.State, Reason: task.Reason,
 			OpensAt: task.OpensAt, ClosesAt: task.ClosesAt, After: after, Total: task.Total, Solved: task.Solved})
 	}
 	for _, item := range v.Blocking {

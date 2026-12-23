@@ -73,7 +73,7 @@ attachment {file (path in the task folder), name?}
 ## Rich text
 
 `description`, `narrative.story` and the `doc` of a text block are either **a plain string** (the import makes the document: a
-blank line starts a paragraph, `{{key}}` in a description is a placeholder) or **an editor document**:
+blank line starts a paragraph, `{{key}}` in a description or in a story is a placeholder of that task or of the narrative) or **an editor document**:
 
 ```json
 {"root": {"type": "root", "children": [{"type": "paragraph", "children": [{"type": "text", "text": "Hello"}]}]}}
@@ -113,6 +113,8 @@ same bytes are stored once. A new task has one version, so `files/v1/...`.
 
 (`check.state` and `narrative` are part of 1.0 too.)
 
+* `narrative.placeholders[]`: what the `{{key}}` of the story stand for, written like the placeholders of a task. The story
+  opens every variant, so each variant's topology must meet them.
 * `narrative.files[]` (2.0 only): files of the whole module, written like the attachments of a task
   (`{file, name?}`). A participant gets them where the module opens, only while it is open to them.
 

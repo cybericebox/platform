@@ -1082,18 +1082,47 @@ type saveDraftRequest struct {
 	Narrative *narrativeDTO `json:"Narrative"`
 }
 
+func placeholdersFromDTO(in []placeholderDTO) []exerciseModel.Placeholder {
+	var out []exerciseModel.Placeholder
+	for _, p := range in {
+		out = append(out, exerciseModel.Placeholder{
+			Key:  p.Key,
+			Kind: exerciseModel.PlaceholderKind(p.Kind), IPReference: p.IPReference, Gateway: p.Gateway,
+			Octets1to3: p.Octets1to3, LastOctet: p.LastOctet, ShowMask: p.ShowMask,
+			AsLink: p.AsLink, Scheme: p.Scheme, Port: p.Port, Path: p.Path,
+			DeviceName: p.DeviceName, Access: exerciseModel.AccessKind(p.Access),
+		})
+	}
+	return out
+}
+
+func placeholdersToDTO(in []exerciseModel.Placeholder) []placeholderDTO {
+	var out []placeholderDTO
+	for _, p := range in {
+		out = append(out, placeholderDTO{
+			Key:  p.Key,
+			Kind: string(p.Kind), IPReference: p.IPReference, Gateway: p.Gateway, Octets1to3: p.Octets1to3,
+			LastOctet: p.LastOctet, ShowMask: p.ShowMask, DeviceName: p.DeviceName, Access: string(p.Access),
+			AsLink: p.AsLink, Scheme: p.Scheme, Port: p.Port, Path: p.Path,
+		})
+	}
+	return out
+}
+
 // narrativeDTO is the cover (the id of a stored picture), and the story (a rich-text document) of a
 // version; every part is optional and null or absent means none.
 type narrativeDTO struct {
 	CoverFileID *uuid.UUID      `json:"CoverFileID"`
 	Story       json.RawMessage `json:"Story" swaggertype:"object"`
+	// Placeholders are the values of the lab the story names.
+	Placeholders []placeholderDTO `json:"Placeholders,omitempty"`
 	// Files are the files of the whole module.
 	Files []attachmentDTO `json:"Files"`
 }
 
 // narrativeToDTO writes the narrative; hashes are the content hashes by file id (nil leaves them out).
 func narrativeToDTO(n exerciseModel.Narrative, hashes map[uuid.UUID]string) narrativeDTO {
-	out := narrativeDTO{CoverFileID: n.CoverFileID, Story: n.Story, Files: []attachmentDTO{}}
+	out := narrativeDTO{CoverFileID: n.CoverFileID, Story: n.Story, Placeholders: placeholdersToDTO(n.Placeholders), Files: []attachmentDTO{}}
 	for _, file := range n.Files {
 		out.Files = append(out.Files, attachmentDTO{FileID: file.FileID, Name: file.Name, ContentHash: hashes[file.FileID]})
 	}
@@ -1101,7 +1130,7 @@ func narrativeToDTO(n exerciseModel.Narrative, hashes map[uuid.UUID]string) narr
 }
 
 func (n narrativeDTO) toDomain() exerciseModel.Narrative {
-	out := exerciseModel.Narrative{CoverFileID: n.CoverFileID, Story: n.Story}
+	out := exerciseModel.Narrative{CoverFileID: n.CoverFileID, Story: n.Story, Placeholders: placeholdersFromDTO(n.Placeholders)}
 	for _, file := range n.Files {
 		out.Files = append(out.Files, exerciseModel.AttachmentRef{FileID: file.FileID, Name: file.Name})
 	}
@@ -1173,15 +1202,7 @@ func (d taskDTO) toDomain() exerciseModel.Task {
 		}
 		out.Hints = append(out.Hints, hint)
 	}
-	for _, p := range d.Placeholders {
-		out.Placeholders = append(out.Placeholders, exerciseModel.Placeholder{
-			Key:  p.Key,
-			Kind: exerciseModel.PlaceholderKind(p.Kind), IPReference: p.IPReference, Gateway: p.Gateway,
-			Octets1to3: p.Octets1to3, LastOctet: p.LastOctet, ShowMask: p.ShowMask,
-			AsLink: p.AsLink, Scheme: p.Scheme, Port: p.Port, Path: p.Path,
-			DeviceName: p.DeviceName, Access: exerciseModel.AccessKind(p.Access),
-		})
-	}
+	out.Placeholders = placeholdersFromDTO(d.Placeholders)
 	return out
 }
 
@@ -1533,14 +1554,7 @@ func taskToDTO(t exerciseModel.Task) taskDTO {
 		id := h.ID
 		out.Hints = append(out.Hints, hintDTO{ID: &id, Text: h.Text, Level: string(h.Level)})
 	}
-	for _, p := range t.Placeholders {
-		out.Placeholders = append(out.Placeholders, placeholderDTO{
-			Key:  p.Key,
-			Kind: string(p.Kind), IPReference: p.IPReference, Gateway: p.Gateway, Octets1to3: p.Octets1to3,
-			LastOctet: p.LastOctet, ShowMask: p.ShowMask, DeviceName: p.DeviceName, Access: string(p.Access),
-			AsLink: p.AsLink, Scheme: p.Scheme, Port: p.Port, Path: p.Path,
-		})
-	}
+	out.Placeholders = placeholdersToDTO(t.Placeholders)
 	return out
 }
 

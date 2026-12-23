@@ -466,6 +466,9 @@ func (v *ExerciseVersion) ValidateForPublish() error {
 		if err := validateVariantForPublish(variant); err != nil {
 			return InVariant(err, variantIndex+1)
 		}
+		if err := variant.Topology.validatePlaceholders(v.Narrative.Placeholders); err != nil {
+			return InVariant(err, variantIndex+1)
+		}
 	}
 	if err := validateLinkedContent(v.Variants); err != nil {
 		return err
