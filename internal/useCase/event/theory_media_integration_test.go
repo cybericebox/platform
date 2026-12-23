@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,8 +41,9 @@ func TestTheoryMediaFollowsTheAccessRuleOfTheTask(t *testing.T) {
 	exec(`INSERT INTO event_participants (event_id, user_id, status, team_id, created_at) VALUES ($1, $2, 2, $3, now())`, f.eventID, captain, f.blueID)
 	f.pass(t)
 
+	poster, subtitles := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	image, film, file, attached, practice := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	snapshot := fmt.Sprintf(`{"name":"Theory","kind":"theory","content":[{"type":"image","file_id":"%s"},{"type":"video","file_id":"%s"},{"type":"file","file_id":"%s","name":"a.pcap"}],"attachments":[{"file_id":"%s","name":"b.png"}]}`, image, film, file, attached)
+	snapshot := fmt.Sprintf(`{"name":"Theory","kind":"theory","content":[{"type":"image","file_id":"%s"},{"type":"video","file_id":"%s","poster":{"file_id":"%s","name":"p.png"},"subtitles":{"file_id":"%s","name":"s.vtt"}},{"type":"file","file_id":"%s","name":"a.pcap"}],"attachments":[{"file_id":"%s","name":"b.png"}]}`, image, film, poster, subtitles, file, attached)
 	exec(`UPDATE team_challenges SET snapshot = $3 WHERE event_team_id = $1 AND event_challenge_id = $2`, f.blueID, f.staticChallenge, snapshot)
 	uc := event.NewEventUseCase(event.Dependencies{
 		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(f.db.Pool)),
@@ -62,6 +64,9 @@ func TestTheoryMediaFollowsTheAccessRuleOfTheTask(t *testing.T) {
 	f.shiftLifecycle(t, -time.Minute, time.Hour)
 	require.NoError(t, show(f.eventID, f.staticChallenge, image))
 	require.NoError(t, show(f.eventID, f.staticChallenge, film))
+	// The poster and the subtitles follow the film: the same rule, before, during and on a part not open.
+	require.NoError(t, show(f.eventID, f.staticChallenge, poster))
+	require.NoError(t, show(f.eventID, f.staticChallenge, subtitles))
 	for name, id := range map[string]uuid.UUID{"a downloadable block": file, "an attachment": attached, "another file": uuid.Must(uuid.NewV7())} {
 		require.ErrorIs(t, show(f.eventID, f.staticChallenge, id), notFound, name)
 	}
@@ -79,5 +84,22 @@ func TestTheoryMediaFollowsTheAccessRuleOfTheTask(t *testing.T) {
 	exec(`INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, created_at, updated_at)
 		VALUES ($1, $2, 'Final', now() + interval '1 hour', now() + interval '2 hours', now(), now())`, part, f.eventID)
 	exec(`UPDATE event_exercises SET stage_id = $2 WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1)`, f.staticChallenge, part)
-	require.ErrorIs(t, show(f.eventID, f.staticChallenge, image), notFound)
+	for _, id := range []uuid.UUID{image, poster, subtitles} {
+		require.ErrorIs(t, show(f.eventID, f.staticChallenge, id), notFound)
+	}
+
+	// The board names the files of the file blocks with their sizes.
+	exec(`UPDATE event_exercises SET stage_id = NULL WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1)`, f.staticChallenge)
+	_, err := f.db.Queries.CreateFile(ctx, postgres.CreateFileParams{ID: file, Name: "a.pcap", ContentType: "application/octet-stream", SizeBytes: 4096,
+		ContentHash: strings.Repeat("a", 64), ObjectKey: "a", CreatedAt: time.Now()})
+	require.NoError(t, err)
+	board, err := uc.ListOwnBoard(ctx, f.eventID, captain)
+	require.NoError(t, err)
+	var listed []event.ChallengeFileView
+	for _, challenge := range board.Challenges {
+		if challenge.EventChallengeID == f.staticChallenge {
+			listed = challenge.ContentFiles
+		}
+	}
+	require.Equal(t, []event.ChallengeFileView{{FileID: file, Name: "a.pcap", Size: 4096}}, listed)
 }

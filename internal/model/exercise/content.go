@@ -50,6 +50,11 @@ type ContentBlock struct {
 	// Alt (image) describes the picture; Title (video, embed) names the film.
 	Alt   string `json:"alt,omitempty"`
 	Title string `json:"title,omitempty"`
+	// Caption (image, video, embed) is the line shown under it.
+	Caption string `json:"caption,omitempty"`
+	// Poster (video, embed) is the picture shown until the film is played; Subtitles (video) is a WebVTT file.
+	Poster    *AttachmentRef `json:"poster,omitempty"`
+	Subtitles *AttachmentRef `json:"subtitles,omitempty"`
 	// Provider and VideoID (embed).
 	Provider EmbedProvider `json:"provider,omitempty"`
 	VideoID  string        `json:"video_id,omitempty"`

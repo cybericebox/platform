@@ -815,7 +815,7 @@ func (t archiveTaskV2) toDomain(path string, deviceIDs map[string]uuid.UUID, lin
 	}
 	for bi, block := range t.Content {
 		at := fmt.Sprintf("%s.content[%d]", path, bi+1)
-		mapped := exerciseModel.ContentBlock{Type: block.Type, Name: block.Name, Alt: block.Alt, Title: block.Title, Provider: block.Provider, VideoID: block.VideoID}
+		mapped := exerciseModel.ContentBlock{Type: block.Type, Name: block.Name, Alt: block.Alt, Title: block.Title, Caption: block.Caption, Provider: block.Provider, VideoID: block.VideoID}
 		// Like a description: a document of the editor, or plain text.
 		if len(block.Doc) > 0 {
 			doc, docErr := descriptionToRaw(block.Doc, nil, t.Name)
@@ -830,6 +830,19 @@ func (t archiveTaskV2) toDomain(path string, deviceIDs map[string]uuid.UUID, lin
 				return exerciseModel.Task{}, linkErr
 			}
 			mapped.FileID, mapped.Name = ref.FileID, ref.Name
+		}
+		for _, own := range []struct {
+			file string
+			into **exerciseModel.AttachmentRef
+		}{{block.Poster, &mapped.Poster}, {block.Subtitles, &mapped.Subtitles}} {
+			if own.file == "" {
+				continue
+			}
+			ref, linkErr := links.attachment(at, archiveAttachmentV2{File: own.file})
+			if linkErr != nil {
+				return exerciseModel.Task{}, linkErr
+			}
+			*own.into = &ref
 		}
 		task.Content = append(task.Content, mapped)
 	}
@@ -1344,7 +1357,13 @@ func exportTaskV2(task exerciseModel.Task, refs deviceRefs, paths map[uuid.UUID]
 		out.Kind = task.Kind
 	}
 	for _, block := range task.Content {
-		mapped := archiveContentV2{Type: block.Type, Alt: block.Alt, Title: block.Title, Provider: block.Provider, VideoID: block.VideoID}
+		mapped := archiveContentV2{Type: block.Type, Alt: block.Alt, Title: block.Title, Caption: block.Caption, Provider: block.Provider, VideoID: block.VideoID}
+		if block.Poster != nil {
+			mapped.Poster = paths[block.Poster.FileID]
+		}
+		if block.Subtitles != nil {
+			mapped.Subtitles = paths[block.Subtitles.FileID]
+		}
 		if len(block.Doc) > 0 {
 			mapped.Doc = block.Doc
 		}

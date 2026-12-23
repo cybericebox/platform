@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -565,6 +566,22 @@ func UsesConsole(variants []Variant) bool {
 // UsesConsole reports whether any variant of the version has a console.
 func (v *ExerciseVersion) UsesConsole() bool { return UsesConsole(v.Variants) }
 
+// FileRefs lists the files the task names: its attachments, then block by block the file, the poster and the subtitles.
+func (t Task) FileRefs() []AttachmentRef {
+	refs := slices.Clone(t.Attachments)
+	for _, block := range t.Content {
+		if block.FileID != uuid.Nil {
+			refs = append(refs, AttachmentRef{FileID: block.FileID, Name: block.Name})
+		}
+		for _, ref := range []*AttachmentRef{block.Poster, block.Subtitles} {
+			if ref != nil {
+				refs = append(refs, *ref)
+			}
+		}
+	}
+	return refs
+}
+
 // CollectFileIDs returns every file id across a variant set (task attachments, theory content and the source files of device
 // bootstraps) — consumed by the media reference sync on draft save.
 func CollectFileIDs(variants []Variant) []uuid.UUID {
@@ -584,12 +601,22 @@ func (v *Variant) EachFileRef(fn func(*AttachmentRef)) {
 		}
 		for bi := range v.Tasks[ti].Content {
 			block := &v.Tasks[ti].Content[bi]
-			if block.FileID == uuid.Nil {
-				continue
+			if block.FileID != uuid.Nil {
+				ref := AttachmentRef{FileID: block.FileID, Name: block.Name}
+				fn(&ref)
+				block.FileID, block.Name = ref.FileID, ref.Name
 			}
-			ref := AttachmentRef{FileID: block.FileID, Name: block.Name}
-			fn(&ref)
-			block.FileID, block.Name = ref.FileID, ref.Name
+			// A poster and subtitles are the block's own references: a change goes to them, not to a copy of the task.
+			if block.Poster != nil {
+				poster := *block.Poster
+				fn(&poster)
+				block.Poster = &poster
+			}
+			if block.Subtitles != nil {
+				subtitles := *block.Subtitles
+				fn(&subtitles)
+				block.Subtitles = &subtitles
+			}
 		}
 	}
 	for di := range v.Topology.Devices {

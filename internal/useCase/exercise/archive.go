@@ -756,12 +756,7 @@ func (u *ExerciseUseCase) exportAttachments(ctx context.Context, versions []exer
 		for xi := range versions[vi].Variants {
 			for ti := range versions[vi].Variants[xi].Tasks {
 				// The files of theory content travel like attachments.
-				attachments := slices.Clone(versions[vi].Variants[xi].Tasks[ti].Attachments)
-				for _, block := range versions[vi].Variants[xi].Tasks[ti].Content {
-					if block.FileID != uuid.Nil {
-						attachments = append(attachments, exerciseModel.AttachmentRef{FileID: block.FileID, Name: block.Name})
-					}
-				}
+				attachments := versions[vi].Variants[xi].Tasks[ti].FileRefs()
 				for ai := range attachments {
 					ref := &attachments[ai]
 					if _, done := hashOf[ref.FileID]; !done {
