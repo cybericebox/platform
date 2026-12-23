@@ -1844,7 +1844,17 @@ func (h *Handler) getManagementAccess(ctx *gin.Context) {
 	if keys == nil {
 		keys = []authz.Key{}
 	}
-	response.AbortWithData(ctx, gin.H{"CanManage": canManage, "CanExport": canExport, "InfrastructureAllowed": event.InfrastructureAllowed, "Keys": keys})
+	// Rights and Inactive are the rights of the access model the caller holds at the event: those that act and those
+	// that wait for a second factor. Keys are the old names of the screens that are not moved yet.
+	held := rights.Access{}
+	if checker, found := rights.From(ctx.Request.Context()); found {
+		if held, err = checker.Access(ctx.Request.Context(), claims.UserID, rights.Event(id)); err != nil {
+			response.AbortWithError(ctx, err)
+			return
+		}
+	}
+	response.AbortWithData(ctx, gin.H{"CanManage": canManage, "CanExport": canExport, "InfrastructureAllowed": event.InfrastructureAllowed,
+		"Keys": keys, "Rights": held.Active.List(), "Inactive": held.Inactive.List()})
 }
 
 // list godoc

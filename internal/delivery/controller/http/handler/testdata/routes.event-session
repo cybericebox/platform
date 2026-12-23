@@ -10,6 +10,7 @@ PATCH /api/access/groups/:id | refused
 GET /api/access/groups/:id/grants | refused
 DELETE /api/access/groups/:id/members/:userID | refused
 PUT /api/access/groups/:id/members/:userID | refused
+GET /api/access/journal | refused
 GET /api/access/me | refused
 DELETE /api/access/me/grants/:grantID | refused
 GET /api/access/rights | refused
@@ -797,6 +798,7 @@ PUT /api/settings/test-runs | refused
 GET /api/users | refused
 DELETE /api/users/:userID | refused
 GET /api/users/:userID | refused
+GET /api/users/:userID/grants | refused
 POST /api/users/:userID/invitation/resend | refused
 GET /api/users/:userID/participations | refused
 PATCH /api/users/:userID/role | refused

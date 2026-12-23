@@ -145,6 +145,15 @@ FROM users
 WHERE deleted_at IS NULL
 GROUP BY 1;
 
+-- name: AccountRoleExists :one
+-- Whether an account can be given the role: a role of the platform, not of one event, and no owner role (an event and a
+-- module get their owner their own way).
+SELECT EXISTS (SELECT 1
+               FROM access_roles
+               WHERE key = sqlc.arg(key)
+                 AND event_id IS NULL
+                 AND key NOT IN ('event_owner', 'module_owner'))::boolean;
+
 -- name: ListUserRolesOf :many
 SELECT id, access_user_roles(id)::text[] AS roles
 FROM users

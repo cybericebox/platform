@@ -9,6 +9,7 @@ PATCH  /api/access/groups/:id | gate: * | layers: stepUpLayer | keys: access.gro
 GET    /api/access/groups/:id/grants | gate: users.role.write | layers: - | keys: anyOf(access.groups.manage,access.grants.read) @ platform
 DELETE /api/access/groups/:id/members/:userID | gate: * | layers: stepUpLayer | keys: access.groups.manage @ platform
 PUT    /api/access/groups/:id/members/:userID | gate: * | layers: stepUpLayer | keys: access.groups.manage @ platform
+GET    /api/access/journal | gate: self | layers: accessRole.requireRead | keys: access.audit.read @ platform
 GET    /api/access/me | gate: self | layers: - | keys: self @ self
 DELETE /api/access/me/grants/:grantID | gate: self | layers: stepUpLayer | keys: self @ self
 GET    /api/access/rights | gate: self | layers: - | keys: self @ self
@@ -796,6 +797,7 @@ PUT    /api/settings/test-runs | gate: platform.settings.write | layers: - | key
 GET    /api/users | gate: users.read | layers: - | keys: users.list @ platform
 DELETE /api/users/:userID | gate: users.delete | layers: - | keys: users.delete @ platform
 GET    /api/users/:userID | gate: users.read | layers: - | keys: users.read @ platform
+GET    /api/users/:userID/grants | gate: self | layers: accessRole.requireRead | keys: access.grants.read @ platform
 POST   /api/users/:userID/invitation/resend | gate: users.invite | layers: - | keys: users.invite @ platform
 GET    /api/users/:userID/participations | gate: users.read | layers: - | keys: users.read @ platform
 PATCH  /api/users/:userID/role | gate: users.role.write | layers: - | keys: allOf(access.grants.create,access.grants.delete) @ platform

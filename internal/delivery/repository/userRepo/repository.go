@@ -57,6 +57,7 @@ type Queries interface {
 	ListUsersPage(ctx context.Context, arg postgres.ListUsersPageParams) ([]postgres.User, error)
 	CountUsers(ctx context.Context, arg postgres.CountUsersParams) (int64, error)
 	SetUserPlatformRole(ctx context.Context, arg postgres.SetUserPlatformRoleParams) error
+	AccountRoleExists(ctx context.Context, key string) (bool, error)
 	ListUserRolesOf(ctx context.Context, ids []uuid.UUID) ([]postgres.ListUserRolesOfRow, error)
 	CountUsersByRole(ctx context.Context, role string) (int64, error)
 	CountUsersByRoleAll(ctx context.Context) ([]postgres.CountUsersByRoleAllRow, error)
@@ -165,6 +166,11 @@ func (r *Repository) CountFiltered(ctx context.Context, p PageParams) (int64, er
 // none. It is the only write of the role of an existing account.
 func (r *Repository) SetPlatformRole(ctx context.Context, userID uuid.UUID, role rbac.Role) error {
 	return r.q.SetUserPlatformRole(ctx, postgres.SetUserPlatformRoleParams{UserID: userID, Role: string(role)})
+}
+
+// AccountRoleExists reports whether an account can be given the role.
+func (r *Repository) AccountRoleExists(ctx context.Context, key string) (bool, error) {
+	return r.q.AccountRoleExists(ctx, key)
 }
 
 // RolesOf returns, for each of the accounts, the roles held on everything (their own and through groups).

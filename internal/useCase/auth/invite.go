@@ -26,33 +26,38 @@ import (
 // account is email-confirmed (authorized by an admin); the invitee finishes via
 // the normal setup link. Requires users.invite and authority to assign the role.
 func (u *AuthUseCase) InviteUser(ctx context.Context, emailAddr string, role rbac.Role, firstName, lastName string) error {
+	return u.invite(ctx, emailAddr, role, firstName, lastName, false)
+}
+
+// invite is InviteUser; with keepRoles the invitation is only sent again and what the account was given stays as it is.
+func (u *AuthUseCase) invite(ctx context.Context, emailAddr string, role rbac.Role, firstName, lastName string, keepRoles bool) error {
 	if u.delivery == nil || u.delivery.unit == nil {
-		return u.inviteUser(ctx, emailAddr, role, firstName, lastName)
+		return u.inviteUser(ctx, emailAddr, role, firstName, lastName, keepRoles)
 	}
 	// Authorize before opening a transaction; every write including the invitation command shares it.
 	if err := u.assertCanInvite(ctx, role); err != nil {
 		return err
 	}
 	if tx, ok := postgres.TransactionFromContext(ctx); ok {
-		return u.inviteWithRepository(ctx, postgres.New(tx), emailAddr, role, firstName, lastName)
+		return u.inviteWithRepository(ctx, postgres.New(tx), emailAddr, role, firstName, lastName, keepRoles)
 	}
 	txCtx, repo, unit, err := u.delivery.unit.UnitOfWork(ctx)
 	if err != nil {
 		return err
 	}
 	defer unit.Restore()
-	if err := u.inviteWithRepository(txCtx, repo, emailAddr, role, firstName, lastName); err != nil {
+	if err := u.inviteWithRepository(txCtx, repo, emailAddr, role, firstName, lastName, keepRoles); err != nil {
 		return err
 	}
 	return unit.Save()
 }
 
-func (u *AuthUseCase) inviteWithRepository(ctx context.Context, repo IRepository, emailAddr string, role rbac.Role, firstName, lastName string) error {
+func (u *AuthUseCase) inviteWithRepository(ctx context.Context, repo IRepository, emailAddr string, role rbac.Role, firstName, lastName string, keepRoles bool) error {
 	bound := &AuthUseCase{accounts: u.accounts, users: userRepo.New(repo), codes: temporalCodeRepo.New(repo), factors: secondFactorRepo.New(repo), token: u.token, notifier: u.notifier, cfg: u.cfg, limits: u.limits, setupTokens: NewSetupTokenStore(repo, u.token)}
-	return bound.inviteUser(ctx, emailAddr, role, firstName, lastName)
+	return bound.inviteUser(ctx, emailAddr, role, firstName, lastName, keepRoles)
 }
 
-func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rbac.Role, firstName, lastName string) error {
+func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rbac.Role, firstName, lastName string, keepRoles bool) error {
 	if err := u.assertCanInvite(ctx, role); err != nil {
 		return err
 	}
@@ -73,8 +78,18 @@ func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rba
 	switch {
 	case repositoryTools.IsObjectNotFoundError(dbErr):
 		userID = tools.NewUUIDv7()
-		if _, err := u.users.Create(ctx, userModel.NewInvitedUser(userID, emailAddr, firstName, lastName, role, time.Now())); err != nil {
+		// The column takes only the roles it knew; any other is given as a grant after the account is there.
+		column := role
+		if !rbac.ValidRole(string(role)) {
+			column = rbac.RoleUser
+		}
+		if _, err := u.users.Create(ctx, userModel.NewInvitedUser(userID, emailAddr, firstName, lastName, column, time.Now())); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to create user").Err()
+		}
+		if column != role {
+			if err := u.users.SetPlatformRole(ctx, userID, role); err != nil {
+				return model.ErrPlatform.WithError(err).WithMessage("Failed to set the role of the user").Err()
+			}
 		}
 	case user.Status == userModel.UserStatusIncomplete:
 		// Incomplete account exists — re-invite: update role, re-send link.
@@ -97,14 +112,17 @@ func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rba
 				}
 				return err
 			}
-			if user.Role != role {
-				if err := u.requireMayGive(ctx, caller.UserID, user.Role, role); err != nil {
-					return err
-				}
+			if !keepRoles && user.Role != role {
+				return u.requireMayGive(ctx, caller.UserID, user.Role, role)
 			}
-			return user.ChangeRole(role, time.Now())
+			return nil
 		}); err != nil {
 			return err
+		}
+		if !keepRoles {
+			if err := u.users.SetPlatformRole(ctx, userID, role); err != nil {
+				return model.ErrPlatform.WithError(err).WithMessage("Failed to set the role of the user").Err()
+			}
 		}
 	default:
 		// active, blocked, or any other status — cannot invite over it.
@@ -151,8 +169,8 @@ func (u *AuthUseCase) InviteUsers(ctx context.Context, role rbac.Role, emails []
 // assertCanInvite checks role validity and the subset rule for the role being
 // granted (the users.invite permission itself is enforced on the route).
 func (u *AuthUseCase) assertCanInvite(ctx context.Context, role rbac.Role) error {
-	if !rbac.ValidRole(string(role)) {
-		return authModel.ErrInvalidRole.Err()
+	if err := u.knownRole(ctx, role); err != nil {
+		return err
 	}
 	caller, ok := rbac.CurrentUserSessionFromContext(ctx)
 	if !ok {
@@ -160,6 +178,21 @@ func (u *AuthUseCase) assertCanInvite(ctx context.Context, role rbac.Role) error
 	}
 	// An invitation creates the account at that role: giving it like any other.
 	return u.requireMayGive(ctx, caller.UserID, role)
+}
+
+// knownRole refuses a key no account can be given.
+func (u *AuthUseCase) knownRole(ctx context.Context, role rbac.Role) error {
+	if rbac.ValidRole(string(role)) {
+		return nil
+	}
+	ok, err := u.users.AccountRoleExists(ctx, string(role))
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the role").Err()
+	}
+	if !ok {
+		return authModel.ErrInvalidRole.Err()
+	}
+	return nil
 }
 
 // Platform invitation outcome codes: the client shows its own text for each.
@@ -218,7 +251,7 @@ func (u *AuthUseCase) InviteEntries(ctx context.Context, entries []InviteEntry) 
 		switch {
 		case parseErr != nil || address.Address != emailAddr || len(emailAddr) > 254:
 			result.Code = InviteCodeEmailInvalid
-		case !rbac.ValidRole(string(role)):
+		case u.knownRole(ctx, role) != nil:
 			result.Code = InviteCodeRoleInvalid
 		case u.requireMayGive(ctx, caller.UserID, role) != nil:
 			result.Code = InviteCodeRoleForbidden

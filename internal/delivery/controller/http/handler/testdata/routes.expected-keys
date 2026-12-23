@@ -816,6 +816,7 @@ GET    /api/users | keys: users.list @ platform | data: - | A.3 #685
 DELETE /api/users/:userID | keys: users.delete @ platform | data: - | A.3 #686
 GET    /api/users/:userID | keys: users.read @ platform | data: - | A.3 #687
 POST   /api/users/:userID/invitation/resend | keys: users.invite @ platform | data: - | A.3 #688
+GET    /api/users/:userID/grants | keys: access.grants.read @ platform | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
 GET    /api/users/:userID/participations | keys: users.read @ platform | data: - | A.3 #689
 PATCH  /api/users/:userID/role | keys: allOf(access.grants.create,access.grants.delete) @ platform | data: - | A.3 #690
 POST   /api/users/:userID/sessions/end | keys: users.status.update @ platform | data: - | A.3 #691

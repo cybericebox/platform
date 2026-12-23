@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
@@ -48,6 +49,10 @@ type meResponse struct {
 	Picture     string            `json:"Picture"`
 	Role        rbac.Role         `json:"Role"`
 	Permissions []rbac.Permission `json:"Permissions"`
+	// Rights and Inactive are the rights held on everything: those that act and those that wait for a second factor.
+	// Role and Permissions above are the old names of the screens that are not moved yet.
+	Rights   []rights.Right `json:"Rights"`
+	Inactive []rights.Right `json:"Inactive"`
 	// EventOnly is the event the session is limited to (sign-in with an entry code). Such an answer carries no
 	// address.
 	EventOnly *uuid.UUID `json:"EventOnly,omitempty"`
@@ -109,6 +114,16 @@ func (h *Handler) getSelfProfile(ctx *gin.Context) {
 		Picture:     p.Picture,
 		Role:        p.Role,
 		Permissions: p.Permissions,
+		Rights:      []rights.Right{},
+		Inactive:    []rights.Right{},
+	}
+	if checker, found := rights.From(ctx.Request.Context()); found && claims.EventID == uuid.Nil {
+		held, err := checker.Access(ctx.Request.Context(), userID, rights.All())
+		if err != nil {
+			response.AbortWithError(ctx, err)
+			return
+		}
+		out.Rights, out.Inactive = held.Active.List(), held.Inactive.List()
 	}
 	if claims.EventID != uuid.Nil {
 		out.Email, out.EventOnly, out.ProfileUnfinished = "", &claims.EventID, claims.ProfileUnfinished

@@ -10,6 +10,8 @@ var routes = map[string]Need{
 	"PATCH /access/roles/:key":                                              oneOf(rights.RolesManage),
 	"DELETE /access/roles/:key":                                             oneOf(rights.RolesManage),
 	"GET /access/grants":                                                    oneOf(rights.RolesView),
+	"GET /access/journal":                                                   oneOf(rights.AuditView),
+	"GET /users/:userID/grants":                                             oneOf(rights.RolesView),
 	"POST /access/grants":                                                   oneOf(rights.RolesGrant),
 	"DELETE /access/grants/:grantID":                                        oneOf(rights.RolesGrant),
 	"GET /events/:id/manage/roles":                                          oneOf(rights.EventStaffView),

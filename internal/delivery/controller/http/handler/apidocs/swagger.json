@@ -485,6 +485,69 @@
                 }
             }
         },
+        "/access/journal": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "access"
+                ],
+                "summary": "The journal of the roles given and taken back, newest first",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "one event",
+                        "name": "eventID",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "one module",
+                        "name": "moduleID",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "one person",
+                        "name": "personID",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "the last entry of the page before",
+                        "name": "before",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/accessRole.journalResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/access/me": {
             "get": {
                 "produces": [
@@ -35321,6 +35384,55 @@
                 }
             }
         },
+        "/users/{userID}/grants": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "access"
+                ],
+                "summary": "Every role a person holds, their own and through groups",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "person",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/accessRole.personGrantResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/users/{userID}/invitation/resend": {
             "post": {
                 "description": "Only for status incomplete; the old link stops working.",
@@ -35759,6 +35871,78 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "Name": {
+                    "description": "Name of the event or the module.",
+                    "type": "string"
+                }
+            }
+        },
+        "accessRole.journalEntryResponse": {
+            "type": "object",
+            "properties": {
+                "Action": {
+                    "type": "string"
+                },
+                "ActorID": {
+                    "type": "string"
+                },
+                "ActorName": {
+                    "type": "string"
+                },
+                "At": {
+                    "type": "string"
+                },
+                "EventID": {
+                    "type": "string"
+                },
+                "GroupID": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "integer"
+                },
+                "ModuleID": {
+                    "type": "string"
+                },
+                "ObjectName": {
+                    "type": "string"
+                },
+                "Reason": {
+                    "type": "string"
+                },
+                "Role": {
+                    "type": "string"
+                },
+                "RoleName": {
+                    "type": "string"
+                },
+                "Scope": {
+                    "type": "string"
+                },
+                "SubjectID": {
+                    "type": "string"
+                },
+                "SubjectName": {
+                    "type": "string"
+                },
+                "SubjectType": {
+                    "type": "string"
+                }
+            }
+        },
+        "accessRole.journalResponse": {
+            "type": "object",
+            "properties": {
+                "Entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/accessRole.journalEntryResponse"
+                    }
+                },
+                "More": {
+                    "description": "More reports that an older page follows: ask with before = the ID of the last entry.",
+                    "type": "boolean"
                 }
             }
         },
@@ -35801,6 +35985,42 @@
                     "type": "string"
                 },
                 "Role": {
+                    "type": "string"
+                }
+            }
+        },
+        "accessRole.personGrantResponse": {
+            "type": "object",
+            "properties": {
+                "EventID": {
+                    "type": "string"
+                },
+                "ExpiresAt": {
+                    "type": "string"
+                },
+                "GrantedAt": {
+                    "type": "string"
+                },
+                "GroupID": {
+                    "description": "GroupID and GroupName name the group the role comes through; empty for the person's own.",
+                    "type": "string"
+                },
+                "GroupName": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "ModuleID": {
+                    "type": "string"
+                },
+                "ObjectName": {
+                    "type": "string"
+                },
+                "Role": {
+                    "type": "string"
+                },
+                "RoleName": {
                     "type": "string"
                 }
             }
@@ -60267,6 +60487,12 @@
                 "Role": {
                     "$ref": "#/definitions/rbac.Role"
                 },
+                "Roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "SignInMethods": {
                     "type": "array",
                     "items": {
@@ -60348,6 +60574,13 @@
                 },
                 "Role": {
                     "$ref": "#/definitions/rbac.Role"
+                },
+                "Roles": {
+                    "description": "Roles are the keys of the roles held on everything; [\"user\"] when none.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "SignInMethods": {
                     "description": "SignInMethods: email (a password) and the linked providers; filled in the offset (page) list.",

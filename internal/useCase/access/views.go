@@ -1,0 +1,141 @@
+package access
+
+import (
+	"context"
+	"time"
+
+	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+)
+
+// journalPage is how many entries of the journal of the grants one answer holds.
+const journalPage = 50
+
+// PersonGrant is one role in force a person holds: their own, or through a group.
+type PersonGrant struct {
+	ID         uuid.UUID
+	EventID    *uuid.UUID
+	ModuleID   *uuid.UUID
+	ObjectName string
+	Role       string
+	RoleName   string
+	ExpiresAt  *time.Time
+	GrantedAt  time.Time
+	GroupID    *uuid.UUID
+	GroupName  string
+}
+
+// PersonAccessGrants is every role a person holds, for who may see roles.
+func (u *Roles) PersonAccessGrants(ctx context.Context, userID uuid.UUID) ([]PersonGrant, error) {
+	actor, err := actorID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err = u.require(ctx, u.repo, actor, rights.RolesView, rights.All()); err != nil {
+		return nil, err
+	}
+	rows, err := u.repo.ListPersonAccessGrants(ctx, userID)
+	if err != nil {
+		return nil, platformErr(err, "Failed to read the roles of the person")
+	}
+	out := make([]PersonGrant, 0, len(rows))
+	for _, r := range rows {
+		g := PersonGrant{ID: r.ID, EventID: ptr(r.EventID), ModuleID: ptr(r.ModuleID), ObjectName: r.ObjectName, Role: r.RoleKey,
+			RoleName: r.RoleName, GrantedAt: r.GrantedAt, GroupName: r.GroupName}
+		if r.ExpiresAt.Valid {
+			g.ExpiresAt = &r.ExpiresAt.Time
+		}
+		if r.SubjectType == subjectGroup {
+			group := r.SubjectID
+			g.GroupID = &group
+		}
+		out = append(out, g)
+	}
+	return out, nil
+}
+
+// JournalFilter narrows the journal of the grants to one object or one person; Before is the last entry of the page
+// before.
+type JournalFilter struct {
+	EventID, ModuleID, PersonID uuid.UUID
+	Before                      int64
+}
+
+// JournalEntry is one change of a grant. Names of people and the reason, a free text, are empty for who holds no right
+// to personal data.
+type JournalEntry struct {
+	ID          int64
+	At          time.Time
+	ActorID     *uuid.UUID
+	ActorName   string
+	Action      string
+	Scope       string
+	EventID     *uuid.UUID
+	ModuleID    *uuid.UUID
+	ObjectName  string
+	SubjectType string
+	SubjectID   *uuid.UUID
+	SubjectName string
+	GroupID     *uuid.UUID
+	Role        string
+	RoleName    string
+	Reason      string
+}
+
+// Journal is a page of the changes of the grants, newest first; more reports that an older page follows.
+type Journal struct {
+	Entries []JournalEntry
+	More    bool
+}
+
+// AccessJournal reads the journal of the grants.
+func (u *Roles) AccessJournal(ctx context.Context, f JournalFilter) (Journal, error) {
+	actor, err := actorID(ctx)
+	if err != nil {
+		return Journal{}, err
+	}
+	if err = u.require(ctx, u.repo, actor, rights.AuditView, rights.All()); err != nil {
+		return Journal{}, err
+	}
+	personal, err := u.checker(u.repo).Check(ctx, actor, rights.UsersPersonal, rights.All())
+	if err != nil {
+		return Journal{}, platformErr(err, "Failed to read your rights")
+	}
+	rows, err := u.repo.ListAccessJournal(ctx, postgres.ListAccessJournalParams{BeforeID: f.Before, EventID: nullable(f.EventID),
+		ModuleID: nullable(f.ModuleID), PersonID: nullable(f.PersonID), LimitVal: journalPage + 1})
+	if err != nil {
+		return Journal{}, platformErr(err, "Failed to read the journal of the roles")
+	}
+	out := Journal{Entries: []JournalEntry{}, More: len(rows) > journalPage}
+	for i, r := range rows {
+		if i == journalPage {
+			break
+		}
+		e := JournalEntry{ID: r.ID, At: r.At, ActorID: ptr(r.ActorID), Action: r.Action, Scope: r.ScopeType, EventID: ptr(r.EventID),
+			ModuleID: ptr(r.ModuleID), ObjectName: r.ObjectName, SubjectType: r.SubjectType, SubjectID: ptr(r.SubjectID),
+			GroupID: ptr(r.GroupID), Role: r.RoleKey, RoleName: r.RoleName}
+		if personal {
+			e.ActorName, e.SubjectName, e.Reason = r.ActorName, r.SubjectName, r.Reason
+		}
+		out.Entries = append(out.Entries, e)
+	}
+	return out, nil
+}
+
+// objectNames are the names of the events and modules, by id.
+func (u *Roles) objectNames(ctx context.Context, events, modules []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := map[uuid.UUID]string{}
+	if len(events)+len(modules) == 0 {
+		return out, nil
+	}
+	rows, err := u.repo.ListAccessObjectNames(ctx, postgres.ListAccessObjectNamesParams{EventIds: events, ModuleIds: modules})
+	if err != nil {
+		return nil, platformErr(err, "Failed to read the names of the objects")
+	}
+	for _, r := range rows {
+		out[r.ID] = r.Name
+	}
+	return out, nil
+}

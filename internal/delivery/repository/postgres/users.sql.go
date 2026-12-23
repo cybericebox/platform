@@ -13,6 +13,23 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const accountRoleExists = `-- name: AccountRoleExists :one
+SELECT EXISTS (SELECT 1
+               FROM access_roles
+               WHERE key = $1
+                 AND event_id IS NULL
+                 AND key NOT IN ('event_owner', 'module_owner'))::boolean
+`
+
+// Whether an account can be given the role: a role of the platform, not of one event, and no owner role (an event and a
+// module get their owner their own way).
+func (q *Queries) AccountRoleExists(ctx context.Context, key string) (bool, error) {
+	row := q.db.QueryRow(ctx, accountRoleExists, key)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const avgDailyActiveSince = `-- name: AvgDailyActiveSince :one
 SELECT (COALESCE(count(*), 0)::float8 / 7.0) ::float8 AS avg_daily_active
 FROM (SELECT date_trunc('day', created_at) AS d, user_id

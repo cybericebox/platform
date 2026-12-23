@@ -27,6 +27,9 @@ type Querier interface {
 	AccessUserRole(ctx context.Context, id uuid.UUID) (string, error)
 	// The current access_version of a person: the caller of a request carries the version of the request's start.
 	AccessUserVersion(ctx context.Context, id uuid.UUID) (int64, error)
+	// Whether an account can be given the role: a role of the platform, not of one event, and no owner role (an event and a
+	// module get their owner their own way).
+	AccountRoleExists(ctx context.Context, key string) (bool, error)
 	AddAccessGroupMember(ctx context.Context, arg AddAccessGroupMemberParams) (int64, error)
 	AddAccessRoleRights(ctx context.Context, arg AddAccessRoleRightsParams) error
 	AddErrorNotFound(ctx context.Context, arg AddErrorNotFoundParams) error
@@ -1162,6 +1165,10 @@ type Querier interface {
 	ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListAccessGroupGrantsRow, error)
 	ListAccessGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListAccessGroupMembersRow, error)
 	ListAccessGroups(ctx context.Context, includeArchived bool) ([]ListAccessGroupsRow, error)
+	// The changes of the grants, newest first; before_id is the last entry of the page before.
+	ListAccessJournal(ctx context.Context, arg ListAccessJournalParams) ([]ListAccessJournalRow, error)
+	// What the access screens read: the roles of one person, the journal of the grants and the names of the objects.
+	ListAccessObjectNames(ctx context.Context, arg ListAccessObjectNamesParams) ([]ListAccessObjectNamesRow, error)
 	// The roles of the platform (event_id is null) and, when an event is asked, those composed for it.
 	ListAccessRoles(ctx context.Context, eventID uuid.NullUUID) ([]ListAccessRolesRow, error)
 	// The runs the leader drives: starting, running or closing.
@@ -1941,6 +1948,8 @@ type Querier interface {
 	ListPendingLabGroupCleanupRequests(ctx context.Context) ([]string, error)
 	ListPendingStoppedEventTeamLabs(ctx context.Context, arg ListPendingStoppedEventTeamLabsParams) ([]EventTeamLab, error)
 	ListPendingTeamInvitations(ctx context.Context, arg ListPendingTeamInvitationsParams) ([]ListPendingTeamInvitationsRow, error)
+	// Every role in force a person holds, their own and through groups that are not archived, with what it is held on.
+	ListPersonAccessGrants(ctx context.Context, userID uuid.UUID) ([]ListPersonAccessGrantsRow, error)
 	// The blobs still stored plain that the encryption pass has to move, after the cursor: every plain blob except one that
 	// only public images use (some file of it is referenced by a public kind and none by any other).
 	ListPlainBlobs(ctx context.Context, arg ListPlainBlobsParams) ([]ListPlainBlobsRow, error)

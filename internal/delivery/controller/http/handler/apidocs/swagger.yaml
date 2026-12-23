@@ -148,6 +148,55 @@ definitions:
         items:
           type: string
         type: array
+      Name:
+        description: Name of the event or the module.
+        type: string
+    type: object
+  accessRole.journalEntryResponse:
+    properties:
+      Action:
+        type: string
+      ActorID:
+        type: string
+      ActorName:
+        type: string
+      At:
+        type: string
+      EventID:
+        type: string
+      GroupID:
+        type: string
+      ID:
+        type: integer
+      ModuleID:
+        type: string
+      ObjectName:
+        type: string
+      Reason:
+        type: string
+      Role:
+        type: string
+      RoleName:
+        type: string
+      Scope:
+        type: string
+      SubjectID:
+        type: string
+      SubjectName:
+        type: string
+      SubjectType:
+        type: string
+    type: object
+  accessRole.journalResponse:
+    properties:
+      Entries:
+        items:
+          $ref: '#/definitions/accessRole.journalEntryResponse'
+        type: array
+      More:
+        description: 'More reports that an older page follows: ask with before = the
+          ID of the last entry.'
+        type: boolean
     type: object
   accessRole.mineResponse:
     properties:
@@ -175,6 +224,31 @@ definitions:
       ModuleID:
         type: string
       Role:
+        type: string
+    type: object
+  accessRole.personGrantResponse:
+    properties:
+      EventID:
+        type: string
+      ExpiresAt:
+        type: string
+      GrantedAt:
+        type: string
+      GroupID:
+        description: GroupID and GroupName name the group the role comes through;
+          empty for the person's own.
+        type: string
+      GroupName:
+        type: string
+      ID:
+        type: string
+      ModuleID:
+        type: string
+      ObjectName:
+        type: string
+      Role:
+        type: string
+      RoleName:
         type: string
     type: object
   accessRole.rightResponse:
@@ -17262,6 +17336,10 @@ definitions:
         type: string
       Role:
         $ref: '#/definitions/rbac.Role'
+      Roles:
+        items:
+          type: string
+        type: array
       SignInMethods:
         items:
           type: string
@@ -17321,6 +17399,12 @@ definitions:
         type: string
       Role:
         $ref: '#/definitions/rbac.Role'
+      Roles:
+        description: Roles are the keys of the roles held on everything; ["user"]
+          when none.
+        items:
+          type: string
+        type: array
       SignInMethods:
         description: 'SignInMethods: email (a password) and the linked providers;
           filled in the offset (page) list.'
@@ -18050,6 +18134,44 @@ paths:
             $ref: '#/definitions/response.Response'
       summary: Add a person to a group; the caller must be able to grant everything
         the group holds
+      tags:
+      - access
+  /access/journal:
+    get:
+      parameters:
+      - description: one event
+        in: query
+        name: eventID
+        type: string
+      - description: one module
+        in: query
+        name: moduleID
+        type: string
+      - description: one person
+        in: query
+        name: personID
+        type: string
+      - description: the last entry of the page before
+        in: query
+        name: before
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/accessRole.journalResponse'
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: The journal of the roles given and taken back, newest first
       tags:
       - access
   /access/me:
@@ -39980,6 +40102,35 @@ paths:
       summary: Get a single user's detail
       tags:
       - users
+  /users/{userID}/grants:
+    get:
+      parameters:
+      - description: person
+        in: path
+        name: userID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/accessRole.personGrantResponse'
+                  type: array
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Every role a person holds, their own and through groups
+      tags:
+      - access
   /users/{userID}/invitation/resend:
     post:
       description: Only for status incomplete; the old link stops working.

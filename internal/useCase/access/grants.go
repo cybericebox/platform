@@ -548,6 +548,8 @@ func (u *Roles) LeaveAccessGrant(ctx context.Context, id uuid.UUID) error {
 
 // Held is what a person holds on one object: the rights that act and those that wait for a second factor.
 type Held struct {
+	// Name is the name of the event or the module; empty for what is held on everything.
+	Name     string
 	Active   []rights.Right
 	Inactive []rights.Right
 }
@@ -566,6 +568,12 @@ type OwnGrant struct {
 	Role     string
 	EventID  *uuid.UUID
 	ModuleID *uuid.UUID
+}
+
+func heldOn(name string, a rights.Access) Held {
+	out := held(a)
+	out.Name = name
+	return out
 }
 
 func held(a rights.Access) Held { return Held{Active: a.Active.List(), Inactive: a.Inactive.List()} }
@@ -593,12 +601,16 @@ func (u *Roles) MyRights(ctx context.Context) (Mine, error) {
 	if err != nil {
 		return Mine{}, err
 	}
+	named, err := u.objectNames(ctx, events, modules)
+	if err != nil {
+		return Mine{}, err
+	}
 	for _, id := range events {
 		a, err := checker.Access(ctx, actor, rights.Event(id))
 		if err != nil {
 			return Mine{}, platformErr(err, "Failed to read your rights")
 		}
-		out.Events[id] = held(a)
+		out.Events[id] = heldOn(named[id], a)
 	}
 	for _, id := range modules {
 		owner, err := rightsRepo.New(u.repo).ModuleOwner(ctx, id)
@@ -609,7 +621,7 @@ func (u *Roles) MyRights(ctx context.Context) (Mine, error) {
 		if err != nil {
 			return Mine{}, platformErr(err, "Failed to read your rights")
 		}
-		out.Modules[id] = held(a)
+		out.Modules[id] = heldOn(named[id], a)
 	}
 	return out, nil
 }

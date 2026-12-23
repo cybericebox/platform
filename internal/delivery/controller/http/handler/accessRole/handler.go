@@ -4,6 +4,7 @@ package accessRole
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,6 +27,8 @@ type IUseCase interface {
 	MyRights(ctx context.Context) (accessUseCase.Mine, error)
 	LeaveAccessGrant(ctx context.Context, id uuid.UUID) error
 	ListModuleRoles(ctx context.Context, moduleID uuid.UUID) ([]accessUseCase.Role, error)
+	PersonAccessGrants(ctx context.Context, userID uuid.UUID) ([]accessUseCase.PersonGrant, error)
+	AccessJournal(ctx context.Context, f accessUseCase.JournalFilter) (accessUseCase.Journal, error)
 	GrantStaff(ctx context.Context, eventID uuid.UUID, in eventStaffUseCase.GrantInput) (eventStaffUseCase.GrantResult, error)
 	ListAccessRoles(ctx context.Context, eventID uuid.UUID) ([]accessUseCase.Role, error)
 	CreateAccessRole(ctx context.Context, eventID uuid.UUID, in accessUseCase.RoleInput) (accessUseCase.Role, error)
@@ -83,6 +86,11 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	grants.GET("", platform(authz.AccessGrantsRead), h.requireRead, h.listGrants)
 	grants.POST("", platform(authz.AccessGrantsCreate), h.requireManage, byAddress, stepUp, h.grant)
 	grants.DELETE(":grantID", platform(authz.AccessGrantsDelete), h.requireManage, stepUp, h.revoke)
+
+	journal := r.Group("access/journal", signedIn)
+	journal.GET("", platform(authz.AccessAuditRead), h.requireRead, h.journal)
+	person := r.Group("users/:userID/grants", signedIn)
+	person.GET("", platform(authz.AccessGrantsRead), h.requireRead, h.personGrants)
 
 	scope := authz.SourceEventParam("id")
 	read := h.prot.Route(authz.AnyOf(scope, authz.EventStaffRead, authz.EventsRead), nil)
@@ -198,6 +206,8 @@ func (h *Handler) catalogue(c *gin.Context) {
 }
 
 type heldResponse struct {
+	// Name of the event or the module.
+	Name     string   `json:"Name,omitempty"`
 	Active   []string `json:"Active"`
 	Inactive []string `json:"Inactive"`
 }
@@ -217,7 +227,7 @@ type mineResponse struct {
 }
 
 func heldOf(h accessUseCase.Held) heldResponse {
-	return heldResponse{Active: names(h.Active), Inactive: names(h.Inactive)}
+	return heldResponse{Name: h.Name, Active: names(h.Active), Inactive: names(h.Inactive)}
 }
 
 // mine godoc
@@ -557,4 +567,115 @@ func (h *Handler) revoke(c *gin.Context) {
 		return
 	}
 	response.AbortWithSuccess(c)
+}
+
+type personGrantResponse struct {
+	ID         uuid.UUID  `json:"ID"`
+	EventID    *uuid.UUID `json:"EventID"`
+	ModuleID   *uuid.UUID `json:"ModuleID"`
+	ObjectName string     `json:"ObjectName"`
+	Role       string     `json:"Role"`
+	RoleName   string     `json:"RoleName"`
+	ExpiresAt  *time.Time `json:"ExpiresAt"`
+	GrantedAt  time.Time  `json:"GrantedAt"`
+	// GroupID and GroupName name the group the role comes through; empty for the person's own.
+	GroupID   *uuid.UUID `json:"GroupID"`
+	GroupName string     `json:"GroupName"`
+}
+
+// personGrants godoc
+// @Summary  Every role a person holds, their own and through groups
+// @Tags     access
+// @Produce  json
+// @Param    userID  path  string  true  "person"
+// @Success  200  {object}  response.Response{data=[]personGrantResponse}
+// @Failure  403  {object}  response.Response
+// @Router   /users/{userID}/grants [get]
+func (h *Handler) personGrants(c *gin.Context) {
+	id, ok := param(c, "userID")
+	if !ok {
+		return
+	}
+	list, err := h.useCase.PersonAccessGrants(c.Request.Context(), id)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	out := make([]personGrantResponse, len(list))
+	for i, g := range list {
+		out[i] = personGrantResponse{ID: g.ID, EventID: g.EventID, ModuleID: g.ModuleID, ObjectName: g.ObjectName, Role: g.Role,
+			RoleName: g.RoleName, ExpiresAt: g.ExpiresAt, GrantedAt: g.GrantedAt, GroupID: g.GroupID, GroupName: g.GroupName}
+	}
+	response.AbortWithData(c, out)
+}
+
+type journalEntryResponse struct {
+	ID          int64      `json:"ID"`
+	At          time.Time  `json:"At"`
+	ActorID     *uuid.UUID `json:"ActorID"`
+	ActorName   string     `json:"ActorName"`
+	Action      string     `json:"Action"`
+	Scope       string     `json:"Scope"`
+	EventID     *uuid.UUID `json:"EventID"`
+	ModuleID    *uuid.UUID `json:"ModuleID"`
+	ObjectName  string     `json:"ObjectName"`
+	SubjectType string     `json:"SubjectType"`
+	SubjectID   *uuid.UUID `json:"SubjectID"`
+	SubjectName string     `json:"SubjectName"`
+	GroupID     *uuid.UUID `json:"GroupID"`
+	Role        string     `json:"Role"`
+	RoleName    string     `json:"RoleName"`
+	Reason      string     `json:"Reason"`
+}
+
+type journalResponse struct {
+	Entries []journalEntryResponse `json:"Entries"`
+	// More reports that an older page follows: ask with before = the ID of the last entry.
+	More bool `json:"More"`
+}
+
+// journal godoc
+// @Summary  The journal of the roles given and taken back, newest first
+// @Tags     access
+// @Produce  json
+// @Param    eventID   query  string  false  "one event"
+// @Param    moduleID  query  string  false  "one module"
+// @Param    personID  query  string  false  "one person"
+// @Param    before    query  int     false  "the last entry of the page before"
+// @Success  200  {object}  response.Response{data=journalResponse}
+// @Failure  403  {object}  response.Response
+// @Router   /access/journal [get]
+func (h *Handler) journal(c *gin.Context) {
+	var f accessUseCase.JournalFilter
+	for name, to := range map[string]*uuid.UUID{"eventID": &f.EventID, "moduleID": &f.ModuleID, "personID": &f.PersonID} {
+		if raw := c.Query(name); raw != "" {
+			id, err := uuid.FromString(raw)
+			if err != nil {
+				response.AbortWithBadRequest(c, err)
+				return
+			}
+			*to = id
+		}
+	}
+	if raw := c.Query("before"); raw != "" {
+		before, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			response.AbortWithBadRequest(c, err)
+			return
+		}
+		f.Before = before
+	}
+	page, err := h.useCase.AccessJournal(c.Request.Context(), f)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	out := journalResponse{Entries: make([]journalEntryResponse, len(page.Entries)), More: page.More}
+	for i, e := range page.Entries {
+		out.Entries[i] = journalEntryResponse{ID: e.ID, At: e.At, ActorID: e.ActorID, ActorName: e.ActorName, Action: e.Action, Scope: e.Scope,
+			EventID: e.EventID, ModuleID: e.ModuleID, ObjectName: e.ObjectName, SubjectType: e.SubjectType, SubjectID: e.SubjectID,
+			SubjectName: e.SubjectName, GroupID: e.GroupID, Role: e.Role, RoleName: e.RoleName, Reason: e.Reason}
+	}
+	c.Header("Cache-Control", "private, no-store")
+	response.AbortWithData(c, out)
 }

@@ -81,6 +81,10 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 				WithMessage("Failed to list user providers").
 				Err()
 		}
+		roles, err := u.users.RolesOf(ctx, ids)
+		if err != nil {
+			return UsersListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the roles of users").Err()
+		}
 		users := make([]UserInfo, 0, len(rows))
 		for _, r := range rows {
 			methods := make([]string, 0, 1+len(providers[r.ID]))
@@ -89,6 +93,7 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 			}
 			methods = append(methods, providers[r.ID]...)
 			users = append(users, UserInfo{
+				Roles:          roles[r.ID],
 				ID:             r.ID,
 				FirstName:      r.FirstName,
 				LastName:       r.LastName,
@@ -127,10 +132,18 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 		rows = rows[:limit]
 	}
 
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	roleKeys, err := u.users.RolesOf(ctx, ids)
+	if err != nil {
+		return UsersListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the roles of users").Err()
+	}
 	users := make([]UserInfo, 0, len(rows))
 	for _, r := range rows {
 		users = append(users, UserInfo{
-			ID: r.ID, FirstName: r.FirstName, LastName: r.LastName, Picture: r.Picture,
+			Roles: roleKeys[r.ID], ID: r.ID, FirstName: r.FirstName, LastName: r.LastName, Picture: r.Picture,
 			Email: r.Email, EmailConfirmed: r.EmailConfirmed, Role: r.Role, Status: r.Status,
 			LastSeen: r.LastSeen, CreatedAt: r.CreatedAt,
 		})
@@ -223,7 +236,13 @@ func (u *AuthUseCase) GetUser(ctx context.Context, userID uuid.UUID) (*UserDetai
 		methods = append(methods, p)
 	}
 
+	roles, err := u.users.RolesOf(ctx, []uuid.UUID{userID})
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get the roles of the user").Err()
+	}
+
 	return &UserDetail{
+		Roles:          roles[userID],
 		ID:             usr.ID,
 		FirstName:      usr.FirstName,
 		LastName:       usr.LastName,
@@ -425,7 +444,7 @@ func (u *AuthUseCase) ResendUserInvitation(ctx context.Context, userID uuid.UUID
 	if target.Status != userModel.UserStatusIncomplete {
 		return userModel.ErrUserNotIncomplete.Err()
 	}
-	return u.InviteUser(ctx, target.Email, target.Role, target.FirstName, target.LastName)
+	return u.invite(ctx, target.Email, target.Role, target.FirstName, target.LastName, true)
 }
 
 // Bulk actions on users.
