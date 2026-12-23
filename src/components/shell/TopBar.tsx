@@ -1,8 +1,8 @@
 "use client"
 import { usePathname } from "next/navigation"
-import { AccountMenu } from "@/components/header/AccountMenu"
-import { accountLinks } from "@/components/header/accountLinks"
-import { InboxButton } from "@/components/header/InboxButton"
+import { AccountMenu } from "@/components/user-menus/AccountMenu"
+import { accountLinks } from "@/components/user-menus/accountLinks"
+import { InboxButton } from "@/components/user-menus/InboxButton"
 import { useRole } from "@/lib/useRole"
 import { apiPost, mediaUrl } from "@/api/client"
 import { t } from "@/i18n/t"
@@ -39,7 +39,7 @@ export function TopBar({ onMenuClick, menuButtonRef }: { onMenuClick?: () => voi
         <button ref={menuButtonRef} type="button" aria-label={t("exercises.shell.openMenu")} onClick={onMenuClick} className="ib-hit shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent md:hidden"><Menu className="h-5 w-5" /></button>
         <span className="truncate text-sm font-semibold text-foreground">{t(section)}</span>
       </div>
-      <div className="ib-head-tools shrink-0">
+      <div className="flex shrink-0 items-center gap-3">
         <RunningTestsMenu />
         <InboxButton enabled={can("notifications.self")} />
         <AccountMenu

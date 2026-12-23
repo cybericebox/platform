@@ -8,7 +8,7 @@ import { TopBar } from "./TopBar"
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn() }) }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { FirstName: "Ada", LastName: "L", Email: "a@example.org" }, can: () => true }) }))
 vi.mock("./AccessContext", () => ({ useExerciseAccess: () => ({ access: { IsAdmin: false } }) }))
-vi.mock("@/components/header/InboxButton", () => ({ InboxButton: () => null }))
+vi.mock("@/components/user-menus/InboxButton", () => ({ InboxButton: () => null }))
 vi.mock("./RunningTestsMenu", () => ({ RunningTestsMenu: () => null }))
 vi.mock("@/lib/origins", async (orig) => ({ ...(await orig<typeof import("@/lib/origins")>()), idOrigin: "https://id.x", adminOrigin: "https://admin.x" }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))

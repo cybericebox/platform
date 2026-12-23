@@ -2,7 +2,7 @@
 
 /* eslint-disable @eslint-react/dom-no-dangerously-set-innerhtml -- Notification HTML is sanitized with DOMPurify at each insertion point. */
 
-// Part of the shared header core: the same bytes in every frontend (core.sha256.json). Change it in all five.
+// Part of the shared user menus: the same bytes in every frontend (core.sha256.json). Change it in all five.
 
 // Categorized inbox (docs/INBOX-DESIGN.md §3, §8): the bell, the window behind it and the pop-ins.
 
@@ -23,7 +23,7 @@ import { NotificationPopIn } from "./NotificationPopIn"
 import {
   Empty, INBOX_READ_KEY, LoadFailed, Loader, SITE, Tooltip, api, canStore, pulseNow, subscribeInbox, useHeaderText, useLeaveGuard,
 } from "./site"
-import "./header.css"
+import "./user-menus.css"
 
 // A link here with ?inbox opens the window on arrival (the event site's "N more in other events").
 const OPEN_PARAM = "inbox"
