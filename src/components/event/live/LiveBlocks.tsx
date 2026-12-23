@@ -47,7 +47,7 @@ function LivePodiumSteps({widget, top, metrics, empty}: {widget: LiveWidget; top
             return <div key={team.TeamID} className={`live-podium__tile is-place-${Math.min(3, place)}${lead ? " is-lead" : ""}`}
                 style={{height: `${livePodiumHeights[Math.min(2, place - 1)] * 100}%`, padding: fit.pad} as CSSProperties}>
                 <span className="live-podium__place" style={{fontSize: marker === "numbers" ? fit.meta : fit.name}}><LivePlaceMark place={place} marker={marker} images={images} /></span>
-                <strong style={{fontSize: lead ? fit.lead : fit.name}} title={team.TeamName}>{team.TeamName}</strong>
+                <strong style={{fontSize: lead ? fit.lead : fit.name}} data-overflow-tip={team.TeamName}>{team.TeamName}</strong>
                 {points && <span className="live-podium__points" style={{fontSize: fit.meta}}>{livePoints(team.Points)}</span>}
             </div>;
         })}
@@ -75,7 +75,7 @@ function LivePodiumCards({widget, top, results, metrics, empty, highlight}: {wid
             const solved = tasks ? Math.max(0, Math.min(1, team.Solved / tasks)) : 0;
             return <div key={team.TeamID} className={`live-card is-place-${Math.min(3, team.Rank)}${team.Rank === 1 ? " is-lead" : ""}`} style={{padding: `0 ${fit.pad}px ${fit.pad}px`}}>
                 <div className="live-card__head">
-                    <strong style={{fontSize: fit.name, paddingTop: fit.pad}} title={team.TeamName}>{team.TeamName}</strong>
+                    <strong style={{fontSize: fit.name, paddingTop: fit.pad}} data-overflow-tip={team.TeamName}>{team.TeamName}</strong>
                     {marker === "numbers" ? <span className="live-card__badge" style={{fontSize: fit.meta}}>{t("live.podium.place", {place: team.Rank})}</span>
                         : <span className="live-card__mark" style={{fontSize: fit.name * 1.6}}><LivePlaceMark place={team.Rank} marker={marker} images={images} /></span>}
                 </div>
@@ -122,7 +122,7 @@ export function LiveFactsBlock({widget, event, results, metrics, caption}: {widg
         <dl className="live-facts" ref={ref} style={{gap: fit.gap}}>
             {size.width > 0 && facts.map(fact => <div key={fact.key} className={fact.text ? "is-text" : undefined}>
                 <dt style={{fontSize: fit.label}}>{fact.label}</dt>
-                <dd style={{fontSize: fit.value}} title={fact.value}>{fact.value}</dd>
+                <dd style={{fontSize: fit.value}} data-overflow-tip={fact.value}>{fact.value}</dd>
             </div>)}
         </dl>
     </div>;

@@ -53,7 +53,7 @@ export function MatrixBlock({period, team, task}: {period: AnalyticsPeriod; team
                 head={<tr>
                     {matrixHead("team", tm("manage.analytics.progress.matrix.col.team"))}
                     {matrixHead("points", t("manage.analytics.progress.matrix.col.points"), true)}
-                    {tasks.map(task => <SortHeader key={task.ChallengeID} columnKey={`task.${task.ChallengeID}`} label={<span className="event-analytics-tasks__task-head" title={task.Name}>{task.Name}</span>} sort={table.sort} onSort={table.setSort} />)}
+                    {tasks.map(task => <SortHeader key={task.ChallengeID} columnKey={`task.${task.ChallengeID}`} label={<span className="event-analytics-tasks__task-head" data-overflow-tip={task.Name}>{task.Name}</span>} sort={table.sort} onSort={table.setSort} />)}
                 </tr>}
                 footer={<ManageTablePagination event={event} page={current} pageSize={table.pageSize} total={teams.length} hasNext={current < pages} busy={matrix.isPlaceholderData} onPrevious={() => table.setPage(current - 1)} onNext={() => table.setPage(current + 1)} onPageSize={table.setPageSize} />}>
                 <tbody>{pageTeams.map(team => <tr key={team.TeamID}>
@@ -63,8 +63,8 @@ export function MatrixBlock({period, team, task}: {period: AnalyticsPeriod; team
                         const item = cell?.(team.TeamID, task.ChallengeID);
                         if (!item || item.kind === "untouched") return <td key={task.ChallengeID}><span className="event-analytics-tasks__cell event-analytics-tasks__cell--untouched">—</span></td>;
                         return <td key={task.ChallengeID}>{item.kind === "solved" && item.solvedAt
-                            ? <time className="event-analytics-tasks__cell event-analytics-tasks__cell--solved" dateTime={item.solvedAt} title={t("manage.analytics.progress.matrix.solvedTitle", {time: stamp.format(new Date(item.solvedAt)), attempts: item.attempts})}>{cellTime.format(new Date(item.solvedAt))}</time>
-                            : <span className="event-analytics-tasks__cell event-analytics-tasks__cell--tried" title={t("manage.analytics.progress.matrix.triedTitle", {attempts: item.attempts})}>{item.attempts}</span>}</td>;
+                            ? <time className="event-analytics-tasks__cell event-analytics-tasks__cell--solved" dateTime={item.solvedAt} role="img" aria-label={t("manage.analytics.progress.matrix.solvedTitle", {time: stamp.format(new Date(item.solvedAt)), attempts: item.attempts})} data-own-tip={t("manage.analytics.progress.matrix.solvedTitle", {time: stamp.format(new Date(item.solvedAt)), attempts: item.attempts})}>{cellTime.format(new Date(item.solvedAt))}</time>
+                            : <span className="event-analytics-tasks__cell event-analytics-tasks__cell--tried" role="img" aria-label={t("manage.analytics.progress.matrix.triedTitle", {attempts: item.attempts})} data-own-tip={t("manage.analytics.progress.matrix.triedTitle", {attempts: item.attempts})}>{item.attempts}</span>}</td>;
                     })}
                 </tr>)}</tbody>
             </ManageTable>

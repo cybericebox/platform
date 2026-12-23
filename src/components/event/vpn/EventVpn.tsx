@@ -149,7 +149,7 @@ export function VpnTowerItem() {
     if (!available) return null;
     const state = vpnConnectionState(ready, connected);
     const status = t(!ready && checkFailed ? "vpn.header.checkFailed" : ready && connected === null ? "vpn.header.unknown" : `vpn.header.${state}`);
-    return <button type="button" className={`ib-tower__item event-tower-vpn is-${state}`} aria-label={status} title={status} onClick={openVpn}>
+    return <button type="button" className={`ib-tower__item event-tower-vpn is-${state}`} aria-label={status} data-own-tip={status} onClick={openVpn}>
         <VpnConnectionIcon ready={ready} connected={connected} />
         <span className="ib-tower__label">{t(connected === true ? "nav.pin.vpn" : "tower.vpnOff")}</span>
     </button>;

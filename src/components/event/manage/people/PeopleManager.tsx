@@ -224,7 +224,7 @@ export function PeopleManager() {
                 <th scope="col" className="people-end"><span className="ib-sr">{t("manage.people.col.action")}</span></th>
             </tr></thead>
             <tbody>{list.map(p => <tr key={p.id} className={p.id === openedPerson ? "is-selected" : ""} onClick={event => {if (!(event.target as HTMLElement).closest("button,a")) go({person: p.id, team: null});}}>
-                <td><button className="people-name" type="button" title={label(p)} onClick={() => go({person: p.id, team: null})}>{label(p)}</button>{p.name && <small title={p.email}>{p.email}</small>}</td>
+                <td><button className="people-name" type="button" data-overflow-tip={label(p)} onClick={() => go({person: p.id, team: null})}>{label(p)}</button>{p.name && <small data-overflow-tip={p.email}>{p.email}</small>}</td>
                 {teamMode && <td>{p.teamName ? <>{p.teamName}{p.captain && <span className="ib-tag ib-tag--sm ib-tag--role">{t("manage.people.captain")}</span>}</> : <Status tone="dim">{t("manage.people.noTeam")}</Status>}</td>}
                 <td><StateStatus person={p} /><MailStatus person={p} /></td>
                 <td className="people-end">{quickAction(p)}</td>

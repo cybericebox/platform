@@ -313,14 +313,14 @@ function TableColumn({rows, pinned, own, rating, width, rowHeight, metrics, rank
     useRowMotion(body, `${rowHeight}:${width}`);
     return <table className={`live-table${medals ? " live-table--medals" : highlight === "none" ? " live-table--plain" : ""}`} style={{"--live-row-font": `${fit.font}px`} as CSSProperties}>
         <colgroup><col style={{width: fit.rankWidth}} /><col />{pointsCell ? <col style={{width: cellWidth}} /> : <col style={{width: pointsColumn}} />}{flags && <col style={{width: cellWidth}} />}{tasks.map(task => <col key={task.ID} style={{width: taskCell}} />)}</colgroup>
-        <thead><tr style={{height: metrics.caption * liveHeaderRow}}><th>{t("live.table.rank")}</th><th>{head}</th><th className="live-table__points">{pointsHead}</th>{flags && <th>{t("live.table.flags")}</th>}{tasks.map(task => <th key={task.ID} className="live-table__task" title={task.Name}>{task.Name}</th>)}</tr></thead>
+        <thead><tr style={{height: metrics.caption * liveHeaderRow}}><th>{t("live.table.rank")}</th><th>{head}</th><th className="live-table__points">{pointsHead}</th>{flags && <th>{t("live.table.flags")}</th>}{tasks.map(task => <th key={task.ID} className="live-table__task" data-overflow-tip={task.Name}>{task.Name}</th>)}</tr></thead>
         <tbody ref={body} style={{fontSize: fit.font}}>{(own.below ? [...rows, own.below] : rows).map((team, index) => {
             const mine = own.id !== null && team.TeamID === own.id;
             const hiddenPoints = mine && own.masked;
             return <Fragment key={team.TeamID}><tr data-row={team.TeamID} style={{height: rowHeight}}
             className={[team.Rank === 1 ? "is-lead" : "", team.Rank >= 1 && team.Rank <= 3 ? `is-top is-place-${team.Rank}` : "", index === pinned - 1 ? "is-pinned-last" : "", mine ? "is-own" : "", own.below && index === rows.length ? "is-own-below" : ""].filter(Boolean).join(" ") || undefined}>
             <td>{hiddenPoints ? "–" : <LivePlaceMark place={team.Rank} marker={marker} images={images} />}</td>
-            <td className={fit.names[index].lines === 2 ? "live-table__name is-wrap" : "live-table__name"} style={{fontSize: fit.names[index].font}} title={team.TeamName}>
+            <td className={fit.names[index].lines === 2 ? "live-table__name is-wrap" : "live-table__name"} style={{fontSize: fit.names[index].font}} data-overflow-tip={team.TeamName}>
                 {legend?.has(team.TeamID) && <i className="live-table__legend" style={{background: legend.get(team.TeamID)}} aria-hidden="true" />}
                 {progress.initials && <i className="live-table__avatar" style={{"--live-avatar": paint.get(team.TeamID) ?? "var(--ib-live-other)"} as CSSProperties} aria-hidden="true">{liveInitials(team.TeamName)}</i>}
                 <span className="live-table__label">{rating?.pick ? <button type="button" className="live-table__pick" aria-expanded={rating.picked === team.TeamID} onClick={() => rating.pick?.(team.TeamID)}>{team.TeamName}</button> : team.TeamName}</span>

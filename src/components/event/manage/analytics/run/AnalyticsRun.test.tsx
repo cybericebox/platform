@@ -64,7 +64,7 @@ describe("Event progress", () => {
         const stats = await screen.findByRole("region", {name: "Ключові числа"});
         expect(within(stats).getByText("Правильних: 10 (25%)")).toBeTruthy();
         const matrixBlock = screen.getByRole("region", {name: "Команди й завдання"});
-        expect(await within(matrixBlock).findByTitle("Спроб: 3, без розвʼязання")).toBeTruthy();
+        expect(await within(matrixBlock).findByRole("img", {name: "Спроб: 3, без розвʼязання"})).toBeTruthy();
         expect(await within(screen.getByRole("region", {name: "Неактивні команди"})).findByText("1 год 30 хв")).toBeTruthy();
         await waitFor(() => expect(screen.getAllByTestId("chart")).toHaveLength(1));
         const feed = screen.getByRole("region", {name: "Стрічка активності"});

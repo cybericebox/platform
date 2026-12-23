@@ -1,5 +1,6 @@
 "use client";
 
+import {EventTooltip} from "@/components/ui/EventTooltip";
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {ApiErrorCode} from "@/api/apiErrors";
@@ -132,7 +133,7 @@ function SignalChip({signal}: {signal: IntegritySignal}) {
     const {teamMode} = useModeText();
     const tone = signal.Kind === "cross_flag" ? "ib-tag--danger" : signal.Info ? "" : "ib-tag--warn";
     const label = signal.Info ? t("manage.analytics.integrity.infoKind", {kind: kindLabel(signal.Kind, teamMode)}) : kindLabel(signal.Kind, teamMode);
-    return <span className={`ib-tag ib-tag--sm ${tone}${signal.Info ? " event-integrity__chip--muted" : ""}`} title={kindReason(signal.Kind, teamMode)}>{label}</span>;
+    return <EventTooltip content={kindReason(signal.Kind, teamMode)} floating>{id => <span aria-describedby={id} className={`ib-tag ib-tag--sm ${tone}${signal.Info ? " event-integrity__chip--muted" : ""}`}>{label}</span>}</EventTooltip>;
 }
 
 function Evidence({item, canManage, onDismiss}: {item: IntegrityItem; canManage: boolean; onDismiss: (item: IntegrityItem, kind: IntegrityKind, key: string) => void}) {
@@ -239,10 +240,10 @@ export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: Inte
         {view === "dismissals" ? <DismissalsPanel /> : <>
         <p className="event-integrity__notice">{t("manage.analytics.integrity.notice")}</p>
         <div className="event-integrity__chips" role="group" aria-label={t("manage.analytics.integrity.signalFilter")}>
-            {integrityKinds.map((kind: IntegrityKind) => <button key={kind} type="button" className="event-integrity__chip" aria-pressed={filters.signal === kind} title={kindReason(kind, teamMode)} data-kind={kind}
+            {integrityKinds.map((kind: IntegrityKind) => <EventTooltip key={kind} content={kindReason(kind, teamMode)} floating>{id => <button type="button" className="event-integrity__chip" aria-describedby={id} aria-pressed={filters.signal === kind} data-kind={kind}
                 onClick={() => patchFilters({signal: filters.signal === kind ? null : kind})}>
                 {kindLabel(kind, teamMode)} <span className="event-integrity__chip-count">{formatCount(data.Counts[kind])}</span>
-            </button>)}
+            </button>}</EventTooltip>)}
         </div>
         <ThresholdsPanel key={JSON.stringify(applied)} defaults={data.Defaults} applied={applied}
             onApply={value => {const next = thresholdsEqual(value, data.Defaults) ? null : value; setThresholds(next); saveThresholds(eventID, next);}}
