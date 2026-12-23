@@ -26,7 +26,8 @@ const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const attachment = (n: number, extra: Partial<EventExerciseAttachment> = {}) => ({ID: ID(n), ExerciseName: `Set ${n}`, ExerciseID: `x${n}`, VersionNumber: 1, LatestVersionNumber: 1,
     UpdateAvailable: false, Status: 0, Revision: 0, Resources: null, ChallengeCount: 1, VariantCount: 1, HasAttempts: false, FlagsRepeat: null, AvgDifficulty: null, TaskCount: null, TaskNames: [], ...extra}) as unknown as EventExerciseAttachment;
 const sets = [attachment(1), attachment(2, {HasAttempts: true}), attachment(3)].map(item => ({attachment: item, challenges: []}));
-vi.mock("./useBoardSets", () => ({
+vi.mock("./useBoardSets", async () => ({
+    ...(await vi.importActual<object>("./useBoardSets")),
     useBoardSets: () => ({attachments: {data: sets.map(set => set.attachment)}, groups: {data: []}, sets: {data: sets}, pending: false, failed: false, error: null,
         retry: vi.fn(), refreshSets: vi.fn(), refreshAll: vi.fn()}),
 }));

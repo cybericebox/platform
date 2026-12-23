@@ -125,7 +125,8 @@ export function ExerciseAttachments() {
                 const result = await detachWithConfirm(confirm => detachEventExercise(eventID, action.attachment.ID, confirm), !!action.attempts);
                 if (result === "needs-confirm") {setAction({...action, attempts: true}); return;}
             }
-            await board.refreshAll();
+            if (action.kind === "detach") await board.dropSets([action.attachment.ID]);
+            else await board.refreshAll();
             setAction(null);
             toast.success(t(`manage.exercises.action.${action.kind}.done`));
         } catch (error) {

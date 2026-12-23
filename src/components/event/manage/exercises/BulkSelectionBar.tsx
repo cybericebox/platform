@@ -4,7 +4,7 @@ import {useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import {Clock, SlidersHorizontal, Unlink, X} from "lucide-react";
 import {
-    bulkDetachEventExercises, bulkSetEventExerciseScoring, getEventBoardChallenges, getEventExerciseAttachments,
+    bulkDetachEventExercises, bulkSetEventExerciseScoring, getEventBoardChallenges,
     type BulkExerciseResult, type ChallengeScoringOverride,
 } from "@/api/manageChallenges";
 import type {ManageLifecycle} from "@/api/manage";
@@ -23,6 +23,7 @@ import {ScoringChangeConfirm, recomputesResults} from "./ScoringChangeConfirm";
 import {ShowingDialog} from "./ShowingDialog";
 import {SHOWING, type Showing} from "./showingModel";
 import {useBoardMutations} from "./useBoardMutations";
+import {dropSets} from "./useBoardSets";
 import {toastFailure} from "@/components/ui/toastApiError";
 
 type Kind = "scoring" | "detach";
@@ -85,14 +86,7 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
         const result = await run("detach", chunk => bulkDetachEventExercises(eventID, chunk, true));
         setDialog(null);
         if (!result || result.changed.length === 0) return;
-        // The removed sets leave the list: the fresh attachment list, with the boards already shown for the rest.
-        const removed = new Set(result.changed);
-        const fresh = await getEventExerciseAttachments(eventID);
-        const active = fresh.filter(item => item.Status === 0);
-        const shown = (queryClient.getQueriesData<BoardSet[]>({queryKey: boardsKey(eventID)}).find(([, data]) => data)?.[1] ?? []).filter(set => !removed.has(set.attachment.ID));
-        queryClient.setQueryData([...boardsKey(eventID), active.map(item => `${item.ID}:${item.Revision}`).join("|")],
-            shown.map(set => ({...set, attachment: active.find(item => item.ID === set.attachment.ID) ?? set.attachment})));
-        queryClient.setQueryData(["event-exercise-attachments", eventID], fresh);
+        await dropSets(queryClient, eventID, result.changed);
         onRemoved(result.changed);
     }
 
