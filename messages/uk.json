@@ -25,6 +25,7 @@
   "serviceGate.checking": "Перевіряємо зʼєднання…",
   "serviceGate.nextTry": "Наступна спроба через {seconds} с",
   "serviceGate.retryNow": "Спробувати зараз",
+  "exercises.preview.action": "Переглянути як учасник",
   "exercises.duplicate.action": "Дублювати",
   "exercises.duplicate.actionNamed": "Дублювати «{name}»",
   "exercises.duplicate.title": "Дублювати модуль?",

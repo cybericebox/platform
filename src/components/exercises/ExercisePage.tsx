@@ -48,7 +48,7 @@ import { t } from "@/i18n/t"
 import { DEFAULT_EDITOR_POSITION, editorPositionStorageKey, parseEditorPosition, type EditorPosition } from "@/lib/editorPosition"
 import { positionForDraftIssue } from "@/lib/exerciseErrorNavigation"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
-import { exerciseHref, testLabHref, testLabStartHref } from "@/lib/exerciseRoutes"
+import { exerciseHref, testLabHref, testLabStartHref, walkthroughHref } from "@/lib/exerciseRoutes"
 import { canPublishExercise, exerciseBadgeKind, formatExerciseDate, formatExerciseDateTime } from "@/lib/exerciseStatus"
 import { useExerciseLeaveGuard } from "@/lib/useExerciseLeaveGuard"
 import { useRole } from "@/lib/useRole"
@@ -376,6 +376,11 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         onAccess={canManageAccess ? () => setDialog("access") : undefined}
         onPropose={canPropose ? () => setDialog("propose") : undefined}
         proposalPending={Boolean(exercise?.PendingProposalID)}
+        onPreview={permissions.write && !archived && !isVersion && !readOnly && exercise ? () => void actions.test(position.variant).then((target) => {
+          if (!target) return
+          leave.allowNavigation()
+          router.push(walkthroughHref(target.exerciseId, target.versionId, target.variantId))
+        }) : undefined}
         onDuplicate={exercise && access && canDuplicate(exercise, access) ? () => setDialog("duplicate") : undefined}
       />
       {!exercise && owners.length > 0 && (

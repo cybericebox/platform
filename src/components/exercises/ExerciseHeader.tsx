@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import {
-  Archive, ArchiveRestore, ArrowLeft, BookOpen, Camera, Copy, Check, CircleAlert, Download, Ellipsis, FileCode, History, Pencil, Play,
+  Archive, ArchiveRestore, ArrowLeft, BookOpen, Camera, Copy, Check, CircleAlert, Download, Ellipsis, Eye, FileCode, History, Pencil, Play,
   RotateCcw, Send, ShieldCheck, Trash2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -68,6 +68,8 @@ export type ExerciseHeaderProps = {
   onPropose?: () => void
   /** Whoever may create modules and reads this one in full: copy it. */
   onDuplicate?: () => void
+  /** Whoever may test: walk through the module as a participant reads it, without its laboratory. */
+  onPreview?: () => void
   /** A proposal is already under review: the propose action is shown disabled. */
   proposalPending?: boolean
   /** Render only when a working, separately approved reimport destination exists. */
@@ -155,6 +157,7 @@ function MoreMenu(props: ExerciseHeaderProps) {
       </>}
       <DropdownMenuGroup aria-label={t("admin.exGeneral.versions")}>
         <DropdownMenuItem className="gap-2" onSelect={props.onHistory}><History aria-hidden="true" className={ICON} />{t("admin.exPage.action.history")}</DropdownMenuItem>
+        {props.onPreview && <DropdownMenuItem className="gap-2" disabled={busy} onSelect={props.onPreview}><Eye aria-hidden="true" className={ICON} />{t("exercises.preview.action")}</DropdownMenuItem>}
         {snapshot && <DropdownMenuItem className="gap-2" onSelect={props.onSnapshot}><Camera aria-hidden="true" className={ICON} />{t("admin.exPage.action.snapshot")}</DropdownMenuItem>}
       </DropdownMenuGroup>
       {access && <>

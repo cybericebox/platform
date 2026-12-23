@@ -25,6 +25,7 @@
   "serviceGate.checking": "Checking the connection…",
   "serviceGate.nextTry": "Next try in {seconds} s",
   "serviceGate.retryNow": "Try now",
+  "exercises.preview.action": "View as a participant",
   "exercises.duplicate.action": "Duplicate",
   "exercises.duplicate.actionNamed": "Duplicate “{name}”",
   "exercises.duplicate.title": "Duplicate the module?",

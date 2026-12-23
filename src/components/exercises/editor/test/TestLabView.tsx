@@ -50,7 +50,7 @@ import { functionalAllowed } from "@/lib/consent"
 import { STORAGE_LAB_DOCK_SHOWN } from "@/lib/storageKeys"
 
 /** What the page was opened with: a running deploy, or a variant to start one for (and for how long). */
-export type TestLabInitial = { deploy: string | null; version: string | null; variant: string | null; minutes: number | null }
+export type TestLabInitial = { deploy: string | null; version: string | null; variant: string | null; minutes: number | null; noLab?: boolean }
 
 type Meta = { exercise: Exercise; variant: NormalizedVariant; variantNumber: number; versionId: string; resources: VersionResources | null; narrative?: NarrativeDTO }
 type Load = { state: "loading" } | { state: "error"; cause: unknown } | { state: "ready"; meta: Meta }
@@ -162,7 +162,7 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
         setItem(running)
         setLoad({ state: "ready", meta: { exercise, variant, variantNumber: index + 1, versionId, resources: version.Resources, narrative: version.Narrative } })
         if (running) attach(running.DeployID, running.Tasks, running.Kind ?? "lab")
-        else void start(exerciseId, versionId, variantId, initial.minutes ?? undefined)
+        else void start(exerciseId, versionId, variantId, initial.minutes ?? undefined, initial.noLab)
       } catch (cause) {
         if (!cancelled) setLoad({ state: "error", cause })
       }
@@ -214,9 +214,9 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const endsSoon = left !== null && left <= ENDING_SOON_MS
 
   const retry = useCallback(() => {
-    if (load.state === "ready") void start(exerciseId, load.meta.versionId, load.meta.variant.ID ?? "", initial.minutes ?? undefined)
+    if (load.state === "ready") void start(exerciseId, load.meta.versionId, load.meta.variant.ID ?? "", initial.minutes ?? undefined, initial.noLab)
     else setAttempt((n) => n + 1)
-  }, [load, start, exerciseId, initial.minutes])
+  }, [load, start, exerciseId, initial.minutes, initial.noLab])
 
   async function extend() {
     if (!deploy.deployId) return

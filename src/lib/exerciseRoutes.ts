@@ -16,3 +16,8 @@ export function testLabStartHref(exerciseId: string, versionId: string, variantI
   if (leaseMinutes) params.set("minutes", String(leaseMinutes))
   return `/test?${params}`
 }
+
+/** The module as a participant reads it, without its laboratory: the answers can be tried. */
+export function walkthroughHref(exerciseId: string, versionId: string, variantId: string): string {
+  return `/test?${new URLSearchParams({ exercise: exerciseId, version: versionId, variant: variantId, nolab: "1" })}`
+}

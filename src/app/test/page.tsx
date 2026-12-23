@@ -16,7 +16,7 @@ function TestRoute() {
   const minutes = Number(params.get("minutes"))
   if (!exercise || (!deploy && !(version && variant))) return <ErrorPage mode="page" status={404} title={t("ed.d.notFound")} />
   // The page swaps ?version&variant for ?deploy once the lab is created; it keeps what it opened with.
-  return <TestLabView key={exercise} exerciseId={exercise} initial={{ deploy, version, variant, minutes: Number.isInteger(minutes) && minutes > 0 ? minutes : null }} />
+  return <TestLabView key={exercise} exerciseId={exercise} initial={{ deploy, version, variant, minutes: Number.isInteger(minutes) && minutes > 0 ? minutes : null, noLab: params.get("nolab") === "1" }} />
 }
 
 export default function Page() {
