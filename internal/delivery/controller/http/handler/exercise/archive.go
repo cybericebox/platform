@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"mime"
 	"net/http"
-	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
@@ -698,19 +698,40 @@ func abortArchiveError(ctx *gin.Context, failure error) {
 	}
 }
 
+// archiveNameRunes caps the module's part of an archive name: 80 letters of two bytes each stay well under the 255
+// bytes a file system takes.
+const archiveNameRunes = 80
+
+// archiveFilename names the archive of one module after it: letters of any alphabet and digits stay, everything else
+// (path separators, quotes, control characters) collapses into one dash.
 func archiveFilename(name string) string {
-	name = strings.ToLower(strings.TrimSpace(name))
-	name = strings.Map(func(r rune) rune {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
-			return r
+	var b strings.Builder
+	length, dash := 0, false
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case r == '\'' || r == '’':
+			// An apostrophe inside a word does not split it.
+			continue
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_':
+			if dash && length > 0 {
+				b.WriteByte('-')
+				length++
+			}
+			dash = false
+			b.WriteRune(r)
+			length++
+		default:
+			dash = true
 		}
-		return '-'
-	}, name)
-	name = strings.Trim(name, "-_")
-	if name == "" {
-		name = "exercise"
+		if length >= archiveNameRunes {
+			break
+		}
 	}
-	return filepath.Base(name) + ".cybericebox.zip"
+	base := strings.Trim(b.String(), "_")
+	if base == "" {
+		base = "exercise"
+	}
+	return base + ".cybericebox.zip"
 }
 
 // Explicit choices opt into the additive mixed-import result. Legacy clients
