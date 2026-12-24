@@ -67,7 +67,7 @@ export function DefenseView({ variantIndex, readOnly }: { variantIndex: number; 
       <p className="text-sm text-muted-foreground">{t("ed.c.def.opponentsIntro")}</p>
       <FieldError path={`${base}.Opponents`} />
       {opponents.length === 0
-        ? <div className="flex min-h-32 items-center justify-center"><EmptyState message={t("ed.c.def.noOpponents")} /></div>
+        ? <div className="flex min-h-32 items-center justify-center"><EmptyState picture="cards" message={t("ed.c.def.noOpponents")} /></div>
         : <ul className="min-w-0 space-y-3">{opponents.map((opponent, index) => <OpponentRow key={index} variantIndex={variantIndex} index={index} opponent={opponent}
           opponents={opponents} topology={topology} readOnly={readOnly} />)}</ul>}
     </section>

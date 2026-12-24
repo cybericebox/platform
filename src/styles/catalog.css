@@ -78,7 +78,7 @@
 /* A state (loading, empty, error) fills the whole block under the header, centred; the header row keeps 40px. */
 .catalog-data-state{height:100%}
 .catalog-data-state thead tr{height:40px}
-.catalog-data-state .ib-table__state td{height:auto;vertical-align:middle}
+.catalog-data-state .ib-table__state td{height:auto;padding:0;vertical-align:middle}
 .catalog-data th,.catalog-data td{height:40px;padding:0 12px;border-bottom:1px solid var(--ib-line);text-align:left;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .catalog-data tbody td{background:var(--card)}
 /* The empty filler after the last column: no text, no divider of its own; the row background and line go on. */
@@ -121,7 +121,7 @@
 /* Phone cards. */
 .catalog-cards{display:flex;flex:1;flex-direction:column;gap:8px;min-height:0}
 .catalog-cards-meta{font-size:12px;color:var(--ib-dim)}
-.catalog-cards-state{display:flex;min-height:320px;align-items:center;justify-content:center;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg)}
+.catalog-cards-state{display:flex;flex:1;min-height:320px;align-items:center;justify-content:center;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg)}
 .catalog-card{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--card)}
 .catalog-card-link{font-weight:500;color:var(--ib-ink);overflow-wrap:anywhere}
 .catalog-card-link::after{content:"";position:absolute;inset:0;border-radius:var(--ib-r-lg)}

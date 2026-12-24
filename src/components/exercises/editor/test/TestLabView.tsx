@@ -378,7 +378,7 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
 
       {failure ?? (expired ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-4">
-          <EmptyState className="min-h-0 py-0" message={t("ed.d.expired")} />
+          <EmptyState picture="list" className="min-h-0 py-0" message={t("ed.d.expired")} />
           <Button type="button" variant="destructive" onClick={askEnd}>{t("ed.d.header.end")}</Button>
         </div>
       ) : tasks.length === 0 ? (
