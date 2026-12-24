@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string, vars?: Record<string, unknown>) => vars ? `${key}${JSON.stringify(vars)}` : key }))
 vi.mock("@/api/exercises/files", () => ({ uploadExerciseAttachment: vi.fn().mockResolvedValue({ FileID: "up1", Name: "new.zip", Size: 1 }) }))
@@ -9,6 +9,7 @@ import type { UseFormReturn } from "react-hook-form"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import type { EditorApi } from "../context"
 import { AllVariantsView } from "./AllVariantsView"
+import { ModuleReadsContext } from "../../ModuleReadsContext"
 import { EditorHarness } from "./testHarness"
 import { baseVariant, linkedVariant } from "./testkit"
 
@@ -33,6 +34,14 @@ describe("AllVariantsView", () => {
     expect(within(rows()[0]).getByRole("spinbutton")).toHaveValue(3)
     expect(within(rows()[0]).getByText("60%")).toBeInTheDocument()
     expect(within(rows()[1]).getByText("20%")).toBeInTheDocument()
+  })
+
+  it("offers the statistics only to who may see where the module is used", () => {
+    setup()
+    expect(screen.getByRole("button", { name: "admin.exStats.open" })).toBeInTheDocument()
+    cleanup()
+    render(<ModuleReadsContext.Provider value={{ flagPolicy: true, variantStats: false }}><EditorHarness variants={[baseVariant()]}><AllVariantsView /></EditorHarness></ModuleReadsContext.Provider>)
+    expect(screen.queryByRole("button", { name: "admin.exStats.open" })).not.toBeInTheDocument()
   })
 
   it("has the one add action in the toolbar and none when read-only", () => {

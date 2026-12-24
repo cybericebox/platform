@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { registerSecondFactorNeeded } from "@/lib/secondFactorNeeded"
+import { getExerciseCapabilities } from "@/api/exercises/capabilities"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import type { ExerciseAccess } from "@/api/exercises/access"
 import type { Exercise } from "@/api/exercises/catalog"
@@ -6,13 +8,14 @@ import type { Version } from "@/api/exercises/versions"
 
 const h = vi.hoisted(() => ({
   push: vi.fn(),
+  replace: vi.fn(),
   access: null as ExerciseAccess | null,
   returnUrl: null as string | null,
 }))
 
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { ID: "user-1" }, isLoading: false, can: () => false }) }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: h.push, replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: h.push, replace: h.replace }), useSearchParams: () => new URLSearchParams() }))
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }))
@@ -31,6 +34,7 @@ vi.mock("@/api/exercises/deploy", () => ({ checkDeployFlag: vi.fn(), getTestRunL
   destroyDeploy: vi.fn().mockResolvedValue(undefined), openDeployLink: vi.fn(),
 }))
 vi.mock("@/api/exercises/proposals", () => ({ proposeExercise: vi.fn() }))
+vi.mock("@/api/exercises/grants", async (orig) => ({ ...(await orig<typeof import("@/api/exercises/grants")>()), listModuleGrants: vi.fn(), setModuleAuthor: vi.fn(), listGroupOptions: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/api/events/list", () => ({ listEventOptions: vi.fn().mockResolvedValue([{ ID: "ev9", Name: "Spring Cup", Tag: "spring" }]), listNearestEvents: vi.fn().mockResolvedValue([{ ID: "ev9", Name: "Spring Cup", Tag: "spring" }]), getEventOption: vi.fn().mockRejectedValue(new Error("missing")) }))
 vi.mock("@/api/exercises/versions", () => ({
   EMPTY_VERSION_ID: "00000000-0000-0000-0000-000000000000",
@@ -39,15 +43,18 @@ vi.mock("@/api/exercises/versions", () => ({
   publishDraft: vi.fn(), createCheckpoint: vi.fn(), restoreVersion: vi.fn(),
 }))
 
-import { createExercise, getExercise } from "@/api/exercises/catalog"
+import { createExercise, getExercise, getExerciseUsage } from "@/api/exercises/catalog"
 import { deployVariant, listDeploys } from "@/api/exercises/deploy"
 import { proposeExercise } from "@/api/exercises/proposals"
+import { listModuleGrants, setModuleAuthor } from "@/api/exercises/grants"
+import { ApiError } from "@/api/client"
 import { getDraft, getVersion, listVersions, saveDraft } from "@/api/exercises/versions"
 import { OWNERSHIP } from "@/test/exerciseFixtures"
+import { MODULE_ROLE_PERMISSIONS } from "@/test/modulePermissions"
 import { ExercisePage } from "./ExercisePage"
 
-const all = { CanRead: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
-const managerRights = { CanRead: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: false, CanPropose: true, CanExport: false }
+const all = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
+const managerRights = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: false, CanPropose: true, CanExport: false }
 const base: Exercise = {
   ...OWNERSHIP,
   ID: "ex-1", Name: "Web 101", Description: "", Tags: [], DraftVersionID: null, PublishedVersionID: "pub-1",
@@ -60,11 +67,11 @@ const version: Version = {
   Topology: { Variables: [], Devices: [], Connections: [], VisualRender: null } }],
 }
 const managerAccess: ExerciseAccess = {
-  IsAdmin: false, CanCreateCatalog: false, CanPublish: false, CanDelete: false, CanExport: true, CanImport: true,
+  IsAdmin: false, CanCreateCatalog: false, CanPublish: false, CanDelete: false, CanExport: true, CanImport: true, HasModuleGrants: false,
   Events: [{ ID: "ev1", Name: "Winter CTF", Tag: "winter", CanWrite: true, InfrastructureAllowed: false },
     { ID: "ev2", Name: "Spring Cup", Tag: "spring", CanWrite: true, InfrastructureAllowed: true }],
 }
-const adminAccess: ExerciseAccess = { IsAdmin: true, CanCreateCatalog: true, CanPublish: true, CanDelete: true, CanExport: true, CanImport: true, Events: [] }
+const adminAccess: ExerciseAccess = { IsAdmin: true, CanCreateCatalog: true, CanPublish: true, CanDelete: true, CanExport: true, CanImport: true, HasModuleGrants: false, Events: [] }
 
 beforeEach(() => {
   vi.useRealTimers()
@@ -187,6 +194,71 @@ describe("exercise editor — W4 rights", () => {
     fireEvent.click(screen.getByRole("button", { name: "admin.exPage.test.open" }))
     expect(h.push).toHaveBeenCalledWith("/test?exercise=ex-1&deploy=run-1")
     expect(deployVariant).not.toHaveBeenCalled()
+  })
+
+  it("goes to the catalog after a hand-over that leaves the module closed to the former author", async () => {
+    h.access = adminAccess
+    vi.mocked(getExercise).mockResolvedValueOnce({ ...base, Permissions: all }).mockRejectedValue(new ApiError(403, null))
+    vi.mocked(listModuleGrants).mockResolvedValue([{ ID: "g0", SubjectType: "user", SubjectID: "user-1", SubjectName: "Me", SubjectEmail: "me@example.test", Role: "module_owner", ExpiresAt: null, AttachedEvents: 0 }])
+    vi.mocked(setModuleAuthor).mockResolvedValue(undefined)
+    render(<ExercisePage exerciseId="ex-1" versionId={null} />)
+    await screen.findByRole("heading", { level: 1 })
+    fireEvent.keyDown(screen.getByRole("button", { name: "admin.exPage.action.more" }), { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("menuitem", { name: "exercises.grants.menu" }))
+    fireEvent.click(await screen.findByRole("button", { name: "exercises.grants.handOver" }))
+    const dialog = await screen.findByRole("dialog", { name: "exercises.grants.handOverTitle" })
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "next@example.test" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "exercises.grants.handOver" }))
+    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/"))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ["module_owner", { edit: true, test: true, archive: true, export: true, access: true, usage: true }],
+    ["catalog_editor", { edit: true, test: true, archive: true, export: false, access: false, usage: false }],
+    ["catalog_reader", { edit: false, test: false, archive: false, export: false, access: false, usage: false }],
+    ["module_uses", { edit: false, test: false, archive: false, export: false, access: false, usage: false }],
+  ] as const)("shows a person with only %s on the module what that role allows", async (role, shown) => {
+    h.access = { ...adminAccess, IsAdmin: false, CanCreateCatalog: false, CanImport: false, CanExport: false, HasModuleGrants: true, Events: [] }
+    vi.mocked(getExercise).mockResolvedValue({ ...base, Permissions: MODULE_ROLE_PERMISSIONS[role] })
+    render(<ExercisePage exerciseId="ex-1" versionId={null} />)
+    await screen.findByRole("heading", { level: 1 })
+    await waitFor(() => expect(Boolean(screen.queryByRole("button", { name: "admin.exPage.action.edit" }))).toBe(shown.edit))
+    expect(Boolean(screen.queryByRole("button", { name: "admin.exPage.action.test" }))).toBe(shown.test)
+    // What the backend refuses to this role is not asked for.
+    expect(vi.mocked(getExerciseUsage).mock.calls.length > 0).toBe(shown.usage)
+    // Who may not edit reads the working copy if the role shows it, else the published version.
+    const readsDraft = role !== "module_uses"
+    expect(vi.mocked(getDraft).mock.calls.length > 0).toBe(readsDraft)
+    if (!shown.edit) {
+      expect(listVersions).not.toHaveBeenCalled()
+      expect(getExerciseCapabilities).not.toHaveBeenCalled()
+    }
+    const more = screen.queryByRole("button", { name: "admin.exPage.action.more" })
+    expect(Boolean(more)).toBe(shown.edit)
+    if (!more) {
+      if (readsDraft) expect(screen.queryByText(/exercises\.readOnly\./)).not.toBeInTheDocument()
+      else expect(screen.getByText("exercises.readOnly.published")).toBeInTheDocument()
+      return
+    }
+    fireEvent.keyDown(more, { key: "ArrowDown" })
+    await screen.findByRole("menu")
+    expect(Boolean(screen.queryByRole("menuitem", { name: "admin.exPage.action.archive" }))).toBe(shown.archive)
+    expect(Boolean(screen.queryByRole("menuitem", { name: "admin.exPage.action.export" }))).toBe(shown.export)
+    expect(Boolean(screen.queryByRole("menuitem", { name: "exercises.grants.menu" }))).toBe(shown.access)
+  })
+
+  it.each(["admin.exPage.action.delete", "exercises.grants.menu"])("keeps %s while it waits for a second factor, and says that one is needed", async (item) => {
+    h.access = { ...adminAccess, IsAdmin: false, HasModuleGrants: true, Events: [] }
+    vi.mocked(getExercise).mockResolvedValue({ ...base, Permissions: { ...MODULE_ROLE_PERMISSIONS.module_owner, CanDelete: false, CanManageAccess: false, Inactive: ["CanDelete", "CanManageAccess"] } })
+    const asked = vi.fn()
+    registerSecondFactorNeeded(asked)
+    render(<ExercisePage exerciseId="ex-1" versionId={null} />)
+    fireEvent.keyDown(await screen.findByRole("button", { name: "admin.exPage.action.more" }), { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("menuitem", { name: item }))
+    expect(asked).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
   })
 
   it("lets full access open the access list of a catalog module it did not write", async () => {

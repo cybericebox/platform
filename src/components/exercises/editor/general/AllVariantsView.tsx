@@ -4,7 +4,7 @@ import { useT } from "@/i18n/useT"
 import { hasPinnedValues } from "@/lib/editor/schemas/task"
 import { checkChoiceOf } from "../tasks/taskShared"
 import { kindLabel } from "../tasks/TaskRail"
-import { useId, useMemo, useRef, useState } from "react"
+import { useId, useMemo, useRef, useState, useContext } from "react"
 import { BarChart3, Copy, Ellipsis, FileText, Link2Off, Plus, RefreshCw, Trash2, X } from "lucide-react"
 import { useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
@@ -23,6 +23,7 @@ import { pluralKey } from "@/lib/presetLabels"
 import { linkedFlagConflicts, withOwnImage } from "@/lib/linkedVariants"
 import { cn } from "@/utils/cn"
 import { VariantStatsDialog } from "../../VariantStatsDialog"
+import { ModuleReadsContext } from "../../ModuleReadsContext"
 import { ExpandableRow, FieldError, FieldLabel, ViewToolbar, fieldProps, useEditor, useFieldError, type HelpContent } from "../kit"
 import { nodeDevices, generatedFlag } from "./wizardModel"
 import { baseIndexOf, detachVariantAt, duplicateVariantAt, needlessVariants, removeVariantAt, variantSummary, weightShares } from "./variantsModel"
@@ -264,6 +265,7 @@ export function AllVariantsView() {
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [pending, setPending] = useState<Pending>(null)
   const [statsOpen, setStatsOpen] = useState(false)
+  const { variantStats } = useContext(ModuleReadsContext)
   const returnTo = useRef("ea-add")
   const shares = useMemo(() => weightShares(variants.map((variant) => variant.Weight)), [variants])
   const needless = useMemo(() => needlessVariants(variants), [variants])
@@ -298,7 +300,7 @@ export function AllVariantsView() {
   return <div className="flex min-w-0 flex-col gap-3">
     <ViewToolbar add={!disabled ? <Button type="button" id="ea-add" onClick={openWizard}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("ed.a.variants.add")}</Button> : undefined}>
       <h2 className="text-sm font-semibold text-foreground">{t("ed.a.variants.title")}<span className="ml-1.5 text-[13px] font-normal text-muted-foreground">· {variants.length}</span></h2>
-      {exerciseId && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setStatsOpen(true)}><BarChart3 aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.exStats.open")}</Button>}
+      {variantStats && exerciseId && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setStatsOpen(true)}><BarChart3 aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.exStats.open")}</Button>}
     </ViewToolbar>
     {needless && <div role="note" id="ea-needless" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">{t("ed.a.variants.needless")}</div>}
     <div role="list" aria-label={t("ed.a.variants.title")} className="min-w-0 rounded-md border border-border">

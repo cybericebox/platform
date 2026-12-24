@@ -63,10 +63,12 @@ export default function Page() {
   const { access: loadedAccess } = useExerciseAccess()
   const access = loadedAccess ?? accessFromRbac(can)
   const isAdmin = access.IsAdmin
-  const [filters, setFilters] = useState<CatalogFilters>(() => initialFilters(isAdmin))
+  // Somebody with a granted module has modules outside their events: they get every storage too, like an admin.
+  const wide = access.IsAdmin || access.HasModuleGrants
+  const [filters, setFilters] = useState<CatalogFilters>(() => initialFilters(wide))
   const [search, setSearch] = useState(filters.search)
   // The page and its size are not in the address: kept here so "back" from a task returns to them.
-  const [page, setPage] = useCachedState(`catalog:page:${filtersToSearch(filters, isAdmin)}`, 1)
+  const [page, setPage] = useCachedState(`catalog:page:${filtersToSearch(filters, wide)}`, 1)
   const [pageSize, setPageSize] = useCachedState("catalog:pageSize", 50)
   // A list opened before shows its rows at once and reads them again quietly; another filter or page keeps the
   // previous rows under the loading state until its answer.
@@ -86,7 +88,7 @@ export default function Page() {
   // A row is exportable per the server (a moderator: their events' tasks); an older API falls back to the RBAC right.
   const exportable = (item: ExerciseListItem) => item.Permissions ? item.Permissions.CanExport : canExport
   // A row is selectable for export or a bulk action (archive, access) the server allows on it.
-  const selectable = (item: ExerciseListItem) => exportable(item) || Boolean(item.Permissions?.CanEdit)
+  const selectable = (item: ExerciseListItem) => exportable(item) || Boolean(item.Permissions?.CanArchive)
   const selecting = canExport || access.CanCreateCatalog || access.Events.some((event) => event.CanWrite)
   const pageRows = rows.filter(selectable)
   const allOnPage = pageRows.length > 0 && pageRows.every((row) => selected.has(row.ID))
@@ -177,11 +179,11 @@ export default function Page() {
 
   // Keep the filters in the address bar so a reload or a shared link restores them.
   useEffect(() => {
-    const query = filtersToSearch(filters, isAdmin)
+    const query = filtersToSearch(filters, wide)
     if (window.location.search.replace(/^\?/, "") !== query) {
       window.history.replaceState(window.history.state, "", query ? `?${query}` : window.location.pathname)
     }
-  }, [filters, isAdmin])
+  }, [filters, wide])
 
   useEffect(() => {
     let active = true
@@ -208,12 +210,12 @@ export default function Page() {
   }
 
   const retry = () => { setError(null); setLoading(true); setReloadKey((key) => key + 1) }
-  const filtered = hasActiveFilters(filters, isAdmin)
-  const activeCount = countActiveFilters(filters, isAdmin)
-  const reset = () => update(clearedFilters(filters, isAdmin))
+  const filtered = hasActiveFilters(filters, wide)
+  const activeCount = countActiveFilters(filters, wide)
+  const reset = () => update(clearedFilters(filters, wide))
   const authorLabel = (id: string) => authorNames.get(id)
   const onAuthorsLoaded = useCallback((options: ChoiceOption[]) => setAuthorNames((before) => new Map([...before, ...options.map(({ value, label }) => [value, label] as const)])), [])
-  const fieldsProps = { filters, isAdmin, eventOptions, authorLabel, onAuthorsLoaded, onChange: update }
+  const fieldsProps = { filters, isAdmin: wide, eventOptions, authorLabel, onAuthorsLoaded, onChange: update }
   const clearSearch = () => { setSearch(""); update({ search: "" }) }
   const sortProps = { activeField: filters.sortBy, direction: filters.sortDir, onSort: sort }
   const openImport = () => { setImportJobId(undefined); setImportOpen(true) }
@@ -221,7 +223,7 @@ export default function Page() {
   return (
     <div className="catalog-screen">
       <h1 className="sr-only">{t("exercises.nav.catalog")}</h1>
-      {selected.size === 0 && <CatalogToolbar filters={filters} isAdmin={isAdmin} search={search} onSearch={setSearch} onClearSearch={clearSearch}
+      {selected.size === 0 && <CatalogToolbar filters={filters} isAdmin={wide} search={search} onSearch={setSearch} onClearSearch={clearSearch}
         eventOptions={eventOptions} eventName={eventName} authorLabel={authorLabel} onAuthorsLoaded={onAuthorsLoaded} onChange={update}
         columns={columns} onColumns={catalogColumns.setColumns} columnsDefault={isDefaultLayout(catalogColumns.layout)} onColumnsReset={catalogColumns.reset} canImport={canImport} canWrite={canWrite} onImport={openImport} onCreate={() => router.push(createHref())}
         active={activeCount} onOpenSheet={() => setSheetOpen(true)} sheetOpen={mobile && sheetOpen} mobile={mobile} />}
@@ -236,12 +238,12 @@ export default function Page() {
         ? <CatalogCards rows={rows} sortBy={filters.sortBy} sortDir={filters.sortDir} total={total} page={page} pageSize={pageSize} onPage={goToPage} busy={loading} duplicable={duplicable} onDuplicate={setCopying}
           state={error ? <LoadError message={t("admin.ex.loadError")} error={error.cause} onRetry={retry} />
             : loading && rows.length === 0 ? <LoadingArea label={t("admin.loading")} />
-            : rows.length === 0 ? <EmptyFiltered filtered={filtered} canWrite={canWrite} picture="cards" onReset={() => { setSearch(""); update({ ...clearedFilters(filters, isAdmin), search: "" }) }} /> : undefined} />
+            : rows.length === 0 ? <EmptyFiltered filtered={filtered} canWrite={canWrite} picture="cards" onReset={() => { setSearch(""); update({ ...clearedFilters(filters, wide), search: "" }) }} /> : undefined} />
         : <CatalogTable rows={rows} columns={columns} nameWidth={catalogColumns.layout.nameWidth} onWidth={catalogColumns.setWidth} selected={selected} selecting={selecting} selectable={selectable} atLimit={atLimit} allOnPage={allOnPage} pageSelectable={pageRows.length}
           onToggle={toggle} onToggleAll={toggleAll} duplicable={duplicable} onDuplicate={setCopying} sortProps={sortProps} regionRef={tableScrollRef} busy={loading}
           state={error ? <LoadError message={t("admin.ex.loadError")} error={error.cause} onRetry={retry} />
             : loading && rows.length === 0 ? <LoadingArea label={t("admin.loading")} />
-            : rows.length === 0 ? <EmptyFiltered filtered={filtered} canWrite={canWrite} picture="table" onReset={() => { setSearch(""); update({ ...clearedFilters(filters, isAdmin), search: "" }) }} /> : undefined}
+            : rows.length === 0 ? <EmptyFiltered filtered={filtered} canWrite={canWrite} picture="table" onReset={() => { setSearch(""); update({ ...clearedFilters(filters, wide), search: "" }) }} /> : undefined}
           footer={!error && total > 0 && <CatalogFooter page={page} pageSize={pageSize} total={total} shown={rows.length} onPage={goToPage} onPageSize={(size) => { setPageSize(size); goToPage(1) }} />} />}
       {copying && <DuplicateDialog module={copying} onClose={() => setCopying(null)} />}
       {exportOpen && <ExportDialog exerciseIds={[...selected.keys()]} onClose={() => setExportOpen(false)} onExported={() => setSelected(new Map())} />}

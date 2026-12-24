@@ -20,7 +20,7 @@ import { guideHref } from "@/content/guide/registry"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 
 export type HeaderMode = "new" | "view" | "edit" | "version" | "readonly"
-export type HeaderPermissions = { write: boolean; publish: boolean; delete: boolean; export: boolean }
+export type HeaderPermissions = { write: boolean; publish: boolean; delete: boolean; export: boolean; archive: boolean }
 export type HeaderBadge = { kind: ExerciseBadgeKind; label?: string } | { kind: "version"; label: string }
 export type TestVariantOption = { index: number; label: string; disabled: boolean; reason?: string }
 
@@ -143,7 +143,7 @@ function MoreMenu(props: ExerciseHeaderProps) {
   const revert = permissions.write && revertable && !archived
   const access = Boolean(props.onAccess || props.onPropose)
   const transfer = Boolean(props.onDuplicate) || permissions.export || (permissions.write && !archived && props.onImportUpdate)
-  const lifecycle = permissions.write || permissions.delete
+  const lifecycle = permissions.archive || permissions.write || permissions.delete
   const inUse = usageEvents.length > 0
   return <DropdownMenu>
     <HoverTooltip text={t("admin.exPage.action.more")}>
@@ -186,7 +186,7 @@ function MoreMenu(props: ExerciseHeaderProps) {
       {lifecycle && <>
         <DropdownMenuSeparator />
         <DropdownMenuGroup aria-label={t("admin.exGeneral.lifecycle")}>
-          {permissions.write && (archived
+          {permissions.archive && (archived
             ? <DropdownMenuItem className="gap-2" onSelect={props.onUnarchive}><ArchiveRestore aria-hidden="true" className={ICON} />{t("admin.exPage.action.unarchive")}</DropdownMenuItem>
             : <DropdownMenuItem className="gap-2" onSelect={props.onArchive}><Archive aria-hidden="true" className={ICON} />{t("admin.exPage.action.archive")}</DropdownMenuItem>)}
           {revert && <>
@@ -223,6 +223,10 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
         <Button type="button" variant="outline" size="icon" className="general-utility" aria-label={t("admin.exPage.action.history")} onClick={props.onHistory}><History aria-hidden="true" className={ICON} /></Button>
       </HoverTooltip>}
       {created && mode !== "readonly" && mode !== "version" && <MoreMenu {...props} />}
+      {/* A module that is only read may still be exported by whoever holds that on it. */}
+      {mode === "readonly" && permissions.export && <HoverTooltip text={t("admin.exPage.action.export")} describe>
+        <Button type="button" variant="outline" size="icon" className="general-utility" aria-label={t("admin.exPage.action.export")} onClick={props.onExport}><Download aria-hidden="true" className={ICON} /></Button>
+      </HoverTooltip>}
     </div>
     {mode !== "readonly" && mode !== "version" && <div className="general-primary-actions">
       {created && testAvailable && <span className="general-direct-test">{(() => {

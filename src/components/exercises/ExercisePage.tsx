@@ -42,6 +42,9 @@ import type { LabCapabilities, ResourcesConfig } from "@/api/exercises/capabilit
 import { RunningLabsDialog } from "@/components/exercises/RunningLabsDialog"
 import { ExportDialog } from "@/components/exercises/ExportDialog"
 import { HistoryDialog } from "@/components/exercises/HistoryDialog"
+import type { ExercisePermissions } from "@/api/exercises/catalog"
+import { needSecondFactor } from "@/lib/secondFactorNeeded"
+import { ModuleReadsContext } from "@/components/exercises/ModuleReadsContext"
 import { SnapshotDialog } from "@/components/exercises/SnapshotDialog"
 import { useExerciseActions } from "@/components/exercises/useExerciseActions"
 import { useExerciseEditor } from "@/components/exercises/useExerciseEditor"
@@ -59,6 +62,8 @@ import { useExerciseLeaveGuard } from "@/lib/useExerciseLeaveGuard"
 import { useRole } from "@/lib/useRole"
 import { useExerciseAccess } from "@/components/shell/AccessContext"
 import { getExercise } from "@/api/exercises/catalog"
+import { FileDownloadsContext } from "./AttachmentDownload"
+import { ApiError } from "@/api/client"
 import { toastApiError } from "@/components/ui/toastApiError"
 import { headerStatus } from "@/lib/catalogList"
 import { useReturnContext } from "@/components/shell/ReturnContext"
@@ -75,6 +80,9 @@ import { functionalAllowed } from "@/lib/consent"
 // eventId: owner event of a new exercise (from /new?event=…), used from Phase 2 on.
 type Props = { exerciseId: string | null; versionId: string | null; eventId?: string | null }
 type DialogName = "history" | "snapshot" | "revert" | "restore" | "archive" | "delete" | "export" | "access" | "propose" | "duplicate" | "import" | "test" | "reload"
+
+/** A backend that does not say who reads the working copy leaves it to who edits it. */
+const mayViewDraft = ({ Permissions }: { Permissions?: ExercisePermissions | null }) => Permissions?.CanViewDraft ?? Permissions?.CanEdit ?? false
 
 export function ExercisePage(props: Props) {
   const t = useT()
@@ -99,7 +107,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   }
   const [loadedExercise, setLoadedExercise] = useState<Exercise | null>(null)
   const rights = editorPermissions(loadedExercise, access, can)
-  const permissions = { write: rights.write, publish: rights.publish, delete: rights.delete, export: rights.export }
+  const permissions = { write: rights.write, publish: rights.publish, delete: rights.delete, export: rights.export, archive: rights.archive }
   const [justDone, setJustDone] = useState<"created" | "published" | null>(null)
   const isVersion = versionId !== null
   const userId = me?.ID ?? null
@@ -143,6 +151,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     userId,
     ownerEventId: owner || null,
     publishedOnly: access && !access.IsAdmin ? (loaded) => isReadOnlyCatalogView(access, loaded) : undefined,
+    readsDraft: mayViewDraft,
     onCreated: (createdExercise) => {
       // Not router.replace: /new → /detail is another route segment and would remount the editor.
       window.history.replaceState(null, "", appPath(exerciseHref(createdExercise.ID)))
@@ -156,6 +165,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   // Rights follow the loaded card (server Permissions); synced from the editor state.
   if (exercise !== loadedExercise) setLoadedExercise(exercise)
   const readOnly = editor.readOnly
+  // Read-only, and what is on screen is the working copy rather than the published version.
+  const showsDraft = readOnly && !isVersion && editor.exercise !== null && mayViewDraft(editor.exercise)
   const ownerEventId = exercise ? exercise.OwnerEventID : owner || null
   const infraAllowed = infrastructureAllowed(access, ownerEventId)
   const publishedIdRef = useRef<string | null | undefined>(undefined)
@@ -173,6 +184,16 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   }, [replacementJob, editor, dialog, replacementError])
   const saveStatus = editor.autosave.status
   // A new task without a name is not on the server: only this browser holds it.
+  // What the person holds on the module changed: read it again, or leave when it is not theirs to open any more.
+  async function refreshExercise(id: string) {
+    try {
+      editor.setExercise(await getExercise(id))
+    } catch (error) {
+      if (!(error instanceof ApiError && (error.status === 403 || error.status === 404))) { toastApiError(error); return }
+      leave.allowNavigation()
+      router.replace("/")
+    }
+  }
   const leave = useExerciseLeaveGuard(
     () => editing && (exercise !== null ? (saveStatus === "pending" || saveStatus === "saving" || saveStatus === "error") : editor.hasLocalDraft()),
     () => editing && exercise === null && editor.hasLocalDraft(),
@@ -181,7 +202,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   const [cancelNewAsk, setCancelNewAsk] = useState(false)
   const leaveDraft = leave.destination !== null && exercise === null
   const actions = useExerciseActions({
-    editor, canWrite: permissions.write, canDelete: permissions.delete, setMode, setPosition, focusField,
+    editor, canWrite: permissions.write, canDelete: permissions.delete && rights.viewUsage, setMode, setPosition, focusField,
     allowNavigation: leave.allowNavigation,
     onIssues: (issues) => editorApi.current?.showIssues(issues, "publish"),
   })
@@ -293,7 +314,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   }
 
 
-  const testBookings = useTestBookings(permissions.write && Boolean(exerciseId))
+  const testBookings = useTestBookings(rights.test && Boolean(exerciseId))
   const [dropping, setDropping] = useState<Booking | null>(null)
   const [dropBusy, setDropBusy] = useState(false)
   const [dropError, setDropError] = useState("")
@@ -347,29 +368,33 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   // for other readers, so the fields are left out instead of showing empty.
   const showNotes = Boolean(access?.IsAdmin) || permissions.write
   // The author gives access; full access sees the list and names an author for a module left without one.
-  const canManageAccess = Boolean(exercise && exercise.Scope === "catalog" && (rights.manageAccess || access?.IsAdmin) && !archived && !isVersion)
+  // Held but asleep until the person adds a second factor: the control stays and says so.
+  const waits = (name: string) => exercise?.Permissions?.Inactive?.includes(name) ?? false
+  const deleteWaits = waits("CanDelete")
+  const accessWaits = waits("CanManageAccess")
+  const canManageAccess = Boolean(exercise && exercise.Scope === "catalog" && (rights.manageAccess || accessWaits || access?.IsAdmin) && !archived && !isVersion)
   const canPropose = Boolean(exercise && exercise.Scope === "event" && rights.propose && exercise.PublishedVersionID && !archived && !isVersion)
   const version = editor.version
   // One selected-version context; published-only readers never see working-copy state.
   const unpublishedWork = Boolean(exercise?.HasChanges || (editing && (saveStatus === "pending" || saveStatus === "saving" || saveStatus === "error")))
   const badge: HeaderBadge | null = isVersion && version
     ? { kind: "version", label: t("admin.exPage.badge.version", { date: formatExerciseDate(version.PublishedAt ?? version.CreatedAt) }) }
-    : exercise ? { kind: exerciseBadgeKind({ ...exercise, HasChanges: !readOnly && unpublishedWork }) } : null
+    : exercise ? { kind: exerciseBadgeKind({ ...exercise, HasChanges: (!readOnly || showsDraft) && unpublishedWork }) } : null
 
   const resourcesButton = infraAllowed ? <TopologyResourcesButton form={editor.draftForm} exerciseId={exercise?.ID ?? null} resources={editor.version?.Resources ?? null} elevation={editor.version?.Elevation ?? null}
-    config={resourcesConfig} canRequest={editing} canPublish={permissions.publish}
+    config={resourcesConfig} canRequest={editing && rights.requestResources} canPublish={permissions.publish}
     flush={() => editor.autosave.flush()} onRequested={editor.setElevation} onPickBlock={pickDeviceBlock}
     isVm={(issue) => editor.draftForm.getValues("Variants").some((variant) => variant.Topology.Devices.some((device) => device.ID === issue.DeviceID && device.Profile === "vm"))} /> : undefined
   const pageData = {
     identityForm: editor.identityForm, exercise, publishedVersion, publishedAt,
-    status: exercise ? headerStatus({ ...exercise, HasChanges: !readOnly && unpublishedWork }) : "none",
+    status: exercise ? headerStatus({ ...exercise, HasChanges: (!readOnly || showsDraft) && unpublishedWork }) : "none",
     resources: editor.version?.Resources ?? null,
     usageEvents: actions.usageEvents.map((event) => event.Name),
     autoFocusName: !exerciseId,
     viewing: !editing && Boolean(exercise),
   }
 
-  return <ExerciseIdProvider value={exercise?.ID ?? exerciseId}><DevicePersistenceProvider value={devicePersistence}><ResourcesConfigProvider value={resourcesConfig}><ResourcesConfigLoadingProvider value={permissions.write && !isVersion && !capabilitiesDone}><EditorPositionProvider position={position} onChange={updatePosition}>
+  return <ModuleReadsContext.Provider value={{ flagPolicy: permissions.write, variantStats: rights.viewUsage }}><FileDownloadsContext.Provider value={rights.downloadFiles}><ExerciseIdProvider value={exercise?.ID ?? exerciseId}><DevicePersistenceProvider value={devicePersistence}><ResourcesConfigProvider value={resourcesConfig}><ResourcesConfigLoadingProvider value={permissions.write && !isVersion && !capabilitiesDone}><EditorPositionProvider position={position} onChange={updatePosition}>
     <LabCapabilitiesProvider value={labCapabilities}><GatewayLimitProvider value={maxGateways}><ConsoleCablesAvailableProvider value={consoleCables}><KernelLogAvailableProvider value={kernelLog}>
     <EditorProvider form={editor.draftForm} exerciseId={exercise?.ID ?? null} disabled={!editing || actions.busy} infrastructureBlocked={!infraAllowed} showNotes={showNotes}
       resources={resourcesButton} page={pageData} onGoToField={goToField} apiRef={editorApi}>
@@ -380,14 +405,14 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         badge={badge}
         meta={!isVersion && <SuitabilityBadge suitability={exercise?.Suitability} />}
         saveStatus={saveStatus}
-        permissions={permissions}
+        permissions={{ ...permissions, delete: permissions.delete || deleteWaits }}
         archived={archived}
         publishable={exercise ? canPublishExercise({ ...exercise, HasChanges: unpublishedWork }) : false}
         publishBlockedReason={resourceBlocked ? t("exercises.res.publishBlockedShort") : undefined}
         revertable={Boolean(exercise?.PublishedVersionID && exercise.HasChanges)}
         busy={actions.busy || editor.replacementActive}
         running={actions.running}
-        testAvailable={permissions.write}
+        testAvailable={rights.test}
         usageEvents={actions.usageEvents.map((event) => event.Name)}
         onRetrySave={() => void editor.autosave.flush()}
         onCancelNew={(event) => {
@@ -411,8 +436,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         onExport={() => setDialog("export")}
         onArchive={() => { actions.clearConfirmError(); setDialog("archive") }}
         onUnarchive={() => void actions.unarchive()}
-        onDelete={() => { actions.clearConfirmError(); setDialog("delete") }}
-        onAccess={canManageAccess ? () => setDialog("access") : undefined}
+        onDelete={deleteWaits ? needSecondFactor : () => { actions.clearConfirmError(); setDialog("delete") }}
+        onAccess={canManageAccess ? accessWaits ? needSecondFactor : () => setDialog("access") : undefined}
         onPropose={canPropose ? () => setDialog("propose") : undefined}
         proposalPending={Boolean(exercise?.PendingProposalID)}
         onPreview={permissions.write && !archived && !isVersion && !readOnly && exercise ? () => void actions.test(position.variant).then((target) => {
@@ -434,7 +459,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         </div>
       )}
       {editor.replacementActive && <div className="exercise-import-strip" role="status"><span><Spinner size="sm" />{replacementError ? t(replacementError) : (editor.replacementRecovery?.state === "unknown" || editor.replacementRecovery?.jobID && !replacementJob ? t("admin.exImport.update.unknown") : replacementJob?.state === "running" ? importStageText(replacementJob) : t("admin.exImport.update.fenced"))}</span><Button type="button" variant="outline" size="sm" onClick={() => { setReplacementError(null); setDialog("import") }}>{t("admin.exImport.update.reopen")}</Button></div>}
-      {readOnly && <ReadOnlyBanner returnUrl={returnUrl} />}
+      {readOnly && (!showsDraft || returnUrl) && <ReadOnlyBanner returnUrl={returnUrl} draft={showsDraft} hasEvents={access === null || access.Events.length > 0} />}
       {returnUrl && justDone && <EventReturnCallout returnUrl={returnUrl} kind={justDone} />}
       {!infraAllowed && !readOnly && <InfrastructureBlockedNote />}
       {isVersion && version && exercise && <VersionBanner
@@ -444,7 +469,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         onBack={() => void actions.openVersion(null)}
         onRestore={() => { actions.clearConfirmError(); setDialog("restore") }} />}
       {!isVersion && editor.conflict && <DraftConflictBanner conflict={editor.conflict} onReload={() => { setReloadError(""); setDialog("reload") }} />}
-      {!isVersion && archived && <ArchivedBanner canUnarchive={permissions.write} busy={actions.busy} unarchiving={actions.running === "unarchive"} onUnarchive={() => void actions.unarchive()} />}
+      {!isVersion && archived && <ArchivedBanner canUnarchive={permissions.archive} busy={actions.busy} unarchiving={actions.running === "unarchive"} onUnarchive={() => void actions.unarchive()} />}
       <Form {...editor.draftForm}>
         {/* Image uploads live here, above the device cards: collapsing or switching panels never stops one; leaving the editor does. */}
         <ImageUploadsProvider canWrite={permissions.write && !readOnly} flush={() => editor.autosave.flush()} onNeedName={showNameField}>
@@ -481,7 +506,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
       onClose={() => setDialog(null)} prepareReplacement={editor.prepareImportReplacement} cancelReplacement={editor.cancelImportReplacement}
       recordDispatch={editor.recordImportDispatch} onReconcile={editor.reconcileImportReplacement} />}
     {dialog === "export" && exercise && <ExportDialog exerciseIds={[exercise.ID]} onClose={() => setDialog(null)} />}
-    {dialog === "access" && exercise && <ModuleAccessDialog moduleId={exercise.ID} onClose={() => setDialog(null)} onAuthorChanged={() => void getExercise(exercise.ID).then(editor.setExercise).catch(toastApiError)} />}
+    {dialog === "access" && exercise && <ModuleAccessDialog moduleId={exercise.ID} onClose={() => setDialog(null)} onAuthorChanged={() => void refreshExercise(exercise.ID)}
+      onHandedOver={() => void refreshExercise(exercise.ID)} />}
     {dialog === "duplicate" && exercise && <DuplicateDialog module={{ ID: exercise.ID, Name: exercise.Name }} onClose={() => setDialog(null)} />}
     {dialog === "propose" && exercise && <ProposeDialog exerciseId={exercise.ID} onClose={() => setDialog(null)}
       onProposed={(proposal) => { editor.setExercise({ ...exercise, PendingProposalID: proposal.ID }); setDialog(null) }} />}
@@ -514,5 +540,5 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
       onConfirm={() => { setLeaveOffline(false); leave.finishLeave() }} />
     </EditorProvider>
     </KernelLogAvailableProvider></ConsoleCablesAvailableProvider></GatewayLimitProvider></LabCapabilitiesProvider>
-  </EditorPositionProvider></ResourcesConfigLoadingProvider></ResourcesConfigProvider></DevicePersistenceProvider></ExerciseIdProvider>
+  </EditorPositionProvider></ResourcesConfigLoadingProvider></ResourcesConfigProvider></DevicePersistenceProvider></ExerciseIdProvider></FileDownloadsContext.Provider></ModuleReadsContext.Provider>
 }

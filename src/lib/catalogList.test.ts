@@ -158,7 +158,7 @@ describe("mergeCardIntoRow", () => {
   })
 
   it("takes the archive mark and the update time from the changed card, keeps the row's own fields", () => {
-    const permissions = { CanRead: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
+    const permissions = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
     const merged = mergeCardIntoRow(row("a", { Status: "published", AuthorName: "Ann", AvgDifficulty: 3, Permissions: permissions }),
       card({ ArchivedAt: "2026-10-19T10:00:00Z" }))
     expect(merged).toMatchObject({ ArchivedAt: "2026-10-19T10:00:00Z", Status: "archived", AuthorName: "Ann", AvgDifficulty: 3, Permissions: permissions })

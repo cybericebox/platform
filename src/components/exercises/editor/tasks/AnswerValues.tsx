@@ -2,8 +2,9 @@
 
 import { useT } from "@/i18n/useT"
 import { getLocale } from "@/lib/language"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useContext } from "react"
 import { Braces, RefreshCw } from "lucide-react"
+import { ModuleReadsContext } from "@/components/exercises/ModuleReadsContext"
 import { useController, useFormContext } from "react-hook-form"
 import { Input } from "@/components/ui/input"
 import { SelectMenu } from "@/components/ui/select-menu"
@@ -65,7 +66,13 @@ export function AnswerValues({ variantIndex, taskIndex, type, disabled, linked }
   const [pasteMode, setPasteMode] = useState<"fixed" | "template">("fixed")
   const [policy, setPolicy] = useState<FlagPolicy | null>(null)
   const focusLast = useRef(false)
-  useEffect(() => { let live = true; getFlagPolicy().then((next) => { if (live) setPolicy(next) }).catch(() => undefined); return () => { live = false } }, [])
+  const { flagPolicy } = useContext(ModuleReadsContext)
+  useEffect(() => {
+    if (!flagPolicy) return
+    let live = true
+    getFlagPolicy().then((next) => { if (live) setPolicy(next) }).catch(() => undefined)
+    return () => { live = false }
+  }, [flagPolicy])
   useEffect(() => {
     if (!focusLast.current) return
     focusLast.current = false

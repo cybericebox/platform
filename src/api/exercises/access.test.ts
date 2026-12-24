@@ -11,7 +11,7 @@ describe('exercise access', () => {
     const access = await getExerciseAccess()
     expect(client.apiGet).toHaveBeenCalledWith('/api/exercises/access')
     expect(access).toEqual({
-      IsAdmin: false, CanCreateCatalog: false, CanPublish: false, CanDelete: false, CanExport: false, CanImport: false,
+      IsAdmin: false, CanCreateCatalog: false, CanPublish: false, CanDelete: false, CanExport: false, CanImport: false, HasModuleGrants: false,
       Events: [{ ID: 'ev1', Name: 'CTF', Tag: '', CanWrite: true, InfrastructureAllowed: false }],
     })
   })

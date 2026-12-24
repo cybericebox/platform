@@ -24,6 +24,19 @@ export type ExercisePermissions = {
   CanPublish: boolean
   CanDelete: boolean
   CanManageAccess: boolean
+  /** What the person holds on this module. */
+  CanViewFlags: boolean
+  CanCopy: boolean
+  CanArchive: boolean
+  CanTest: boolean
+  CanViewUsage: boolean
+  CanUse: boolean
+  CanRequestResources: boolean
+  CanDownloadFiles: boolean
+  /** May read the working copy; a backend that does not say leaves it to CanEdit. */
+  CanViewDraft?: boolean
+  /** Names of the permissions above that are held and wait for a second factor: their own flag is false. */
+  Inactive?: string[] | null
   CanPropose: boolean
   CanExport: boolean
 }

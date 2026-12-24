@@ -35,11 +35,13 @@ const OTHER_ROLES: Record<string, string> = { catalog_author: "exercises.grants.
  * Who may use a catalog module. The author gives, changes and takes back access and can hand the module over; a
  * person who may only see the list reads it, and names an author when the module has none.
  */
-export function ModuleAccessDialog({ moduleId, onClose, onAuthorChanged }: {
+export function ModuleAccessDialog({ moduleId, onClose, onAuthorChanged, onHandedOver }: {
   moduleId: string
   onClose: () => void
   /** The module was handed over: what the page allows has changed. */
   onAuthorChanged: () => void
+  /** The author gave the module away: the dialog is closed, they may have no right to it any more. */
+  onHandedOver: () => void
 }) {
   const t = useT()
   const { me } = useRole()
@@ -157,7 +159,12 @@ export function ModuleAccessDialog({ moduleId, onClose, onAuthorChanged }: {
           <DialogDescription>{t("exercises.grants.handOverDescription")}</DialogDescription>
         </DialogHeader>
         <AuthorForm moduleId={moduleId} label={t("exercises.grants.handOver")} onCancel={() => setHanding(false)}
-          onDone={() => { setHanding(false); void reload(); onAuthorChanged() }} />
+          onDone={(email) => {
+            // The former author may no longer read the list, so it is not read again.
+            toast.success(t("exercises.grants.handedOver", { email }))
+            onClose()
+            onHandedOver()
+          }} />
       </DialogContent>
     </Dialog>}
   </>
@@ -242,7 +249,7 @@ function AddForm({ moduleId, onAdded }: { moduleId: string; onAdded: () => Promi
 }
 
 /** Names the author by address: the hand-over of the author, or the author of a module left without one. */
-function AuthorForm({ moduleId, label, onDone, onCancel }: { moduleId: string; label: string; onDone: () => void; onCancel?: () => void }) {
+function AuthorForm({ moduleId, label, onDone, onCancel }: { moduleId: string; label: string; onDone: (email: string) => void; onCancel?: () => void }) {
   const t = useT()
   const address = useAddress()
   const [busy, setBusy] = useState(false)
@@ -255,7 +262,7 @@ function AuthorForm({ moduleId, label, onDone, onCancel }: { moduleId: string; l
     setError("")
     try {
       await setModuleAuthor(moduleId, address.email.trim())
-      onDone()
+      onDone(address.email.trim())
     } catch (cause) {
       if (!address.take(cause)) setError(exerciseErrorMessage(cause))
       setBusy(false)

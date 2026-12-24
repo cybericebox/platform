@@ -15,7 +15,7 @@ import { ExerciseHeader, type ExerciseHeaderProps } from "./ExerciseHeader"
 function makeProps(overrides: Partial<ExerciseHeaderProps> = {}): ExerciseHeaderProps {
   return {
     mode: "view", title: "Web 101", badge: { kind: "changes" }, saveStatus: "saved",
-    permissions: { write: true, publish: true, delete: true, export: true },
+    permissions: { write: true, publish: true, delete: true, export: true, archive: true },
     archived: false, publishable: true, revertable: true, busy: false, testAvailable: true,
     usageEvents: [],
     onRetrySave: vi.fn(), onCancelNew: vi.fn(), onTest: vi.fn(), onHistory: vi.fn(), onEdit: vi.fn(), onDone: vi.fn(),
@@ -115,13 +115,13 @@ describe("ExerciseHeader", () => {
   })
 
   it("hides every action the user has no permission for", () => {
-    render(<ExerciseHeader {...makeProps({ permissions: { write: false, publish: false, delete: false, export: false } })} />)
+    render(<ExerciseHeader {...makeProps({ permissions: { write: false, publish: false, delete: false, export: false, archive: false } })} />)
     expect(screen.queryByRole("button", { name: "admin.exPage.action.edit" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "admin.exPage.action.publish" })).not.toBeInTheDocument()
   })
 
   it("lists only permitted items in the more menu", async () => {
-    render(<ExerciseHeader {...makeProps({ permissions: { write: false, publish: true, delete: false, export: true } })} />)
+    render(<ExerciseHeader {...makeProps({ permissions: { write: false, publish: true, delete: false, export: true, archive: false } })} />)
     openMenu("admin.exPage.action.more")
     expect(await screen.findByRole("menuitem", { name: "admin.exPage.action.export" })).toBeInTheDocument()
     expect(screen.queryByRole("menuitem", { name: "admin.exPage.action.revert" })).not.toBeInTheDocument()
@@ -131,7 +131,7 @@ describe("ExerciseHeader", () => {
   })
 
   it("offers Discard changes with write permission even without publish", async () => {
-    render(<ExerciseHeader {...makeProps({ permissions: { write: true, publish: false, delete: false, export: false } })} />)
+    render(<ExerciseHeader {...makeProps({ permissions: { write: true, publish: false, delete: false, export: false, archive: true } })} />)
     expect(screen.queryByRole("button", { name: "admin.exPage.action.publish" })).not.toBeInTheDocument()
     openMenu("admin.exPage.action.more")
     expect(await screen.findByRole("menuitem", { name: "admin.exPage.action.revert" })).toBeInTheDocument()
@@ -201,7 +201,7 @@ describe("ExerciseHeader", () => {
   })
 
   it("retains History in More when no other permission exists", async () => {
-    render(<ExerciseHeader {...makeProps({ permissions: { write: false, publish: false, delete: false, export: false }, testAvailable: false })} />)
+    render(<ExerciseHeader {...makeProps({ permissions: { write: false, publish: false, delete: false, export: false, archive: false }, testAvailable: false })} />)
     openMenu("admin.exPage.action.more")
     expect(await screen.findByRole("menuitem", { name: "admin.exPage.action.history" })).toBeInTheDocument()
     expect(screen.getAllByRole("group")).toHaveLength(1)

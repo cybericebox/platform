@@ -53,6 +53,8 @@ export type UseExerciseEditorOptions = {
    * fetched first and the draft or the published version is loaded after it.
    */
   publishedOnly?: (exercise: Exercise) => boolean
+  /** Whoever looks at it read-only reads the working copy, not the published version. */
+  readsDraft?: (exercise: Exercise) => boolean
 }
 
 export type ExerciseEditor = {
@@ -448,8 +450,9 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
           if (publishedOnly) {
             loaded = await getExercise(exerciseId)
             viewOnly = publishedOnly(loaded)
-            if (viewOnly && !versionId && !loaded.PublishedVersionID) throw new Error("nothing published")
-            loadedVersion = versionId || viewOnly
+            const published = viewOnly && !optionsRef.current.readsDraft?.(loaded)
+            if (published && !versionId && !loaded.PublishedVersionID) throw new Error("nothing published")
+            loadedVersion = versionId || published
               ? await getVersion(exerciseId, versionId ?? loaded.PublishedVersionID ?? "")
               : await getDraft(exerciseId)
           } else {
