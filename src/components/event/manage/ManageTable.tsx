@@ -47,13 +47,16 @@ export type ManageTableState = "loading" | "error" | "empty" | "ready";
 
 // The table, its header row and the footer always render; loading, error and
 // empty states fill the body area under the header, centered.
-export function ManageTable({event, state, loadingLabel, emptyMessage, emptyPicture, errorMessage, onRetry, error, busy = false, cards = false, fit = false, label, toolbar, footer, head, children}: {
+export function ManageTable({event, state, loadingLabel, emptyMessage, emptyPicture, onReset, errorMessage, onRetry, error, busy = false, cards = false, fit = false, label, toolbar, footer, head, children}: {
     event: PublicEventInfo;
     state: ManageTableState;
     loadingLabel: string;
     emptyMessage: string;
     // A whole section with nothing in it yet; leave out for a search or filter without results.
-    emptyPicture?: EmptyKind;
+    // What an empty table draws: what is missing, or "search" when a search or the person's filters found nothing.
+    emptyPicture: EmptyKind;
+    // Offered under an empty result of filters: puts them back to the defaults.
+    onReset?: () => void;
     errorMessage: string;
     onRetry: () => void;
     error?: unknown;
@@ -69,6 +72,7 @@ export function ManageTable({event, state, loadingLabel, emptyMessage, emptyPict
     head: ReactNode;
     children?: ReactNode;
 }) {
+    const t = useT()
     const ready = state === "ready";
     const scrollRef = useRef<HTMLDivElement>(null);
     const sectionRef = useRef<HTMLElement>(null);
@@ -133,7 +137,8 @@ export function ManageTable({event, state, loadingLabel, emptyMessage, emptyPict
                 {ready ? children : <tbody><tr><td className="event-manage-table__state" colSpan={1000}><div className="event-manage-table__state-view">
                     {state === "loading" ? <EventLoading event={event} label={loadingLabel} />
                         : state === "error" ? <EventLoadError message={errorMessage} onRetry={onRetry} error={error} />
-                            : <EmptyState message={emptyMessage} picture={emptyPicture} />}
+                            : <EmptyState message={emptyMessage} picture={emptyPicture}
+                                action={onReset && <button className="ib-btn ib-btn--sm" type="button" onClick={onReset}>{t("common.resetFilters")}</button>} />}
                 </div></td></tr></tbody>}
             </table>
         </div>

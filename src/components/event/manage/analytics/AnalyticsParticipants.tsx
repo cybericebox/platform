@@ -60,7 +60,7 @@ function DropOffTable({data, state, onRetry, error, period, eventID}: {error?: u
     return <AnalyticsBlock title={t("manage.analytics.people.dropoff.title")} subtitle={t("manage.analytics.people.dropoff.subtitle")} hint={t("manage.analytics.people.dropoff.hint")}
         actions={<AnalyticsTableExport eventID={eventID} section="participants" table="dropoff" period={period} disabled={!data || data.Total === 0} />}>
         <div className="event-analytics-people__table">
-            <ManageTable cards event={event} state={tableState} loadingLabel={t("manage.analytics.people.dropoff.loading")} errorMessage={t("manage.analytics.people.dropoff.loadFailed")} onRetry={onRetry} error={error}
+            <ManageTable emptyPicture={search ? "search" : "table"} cards event={event} state={tableState} loadingLabel={t("manage.analytics.people.dropoff.loading")} errorMessage={t("manage.analytics.people.dropoff.loadFailed")} onRetry={onRetry} error={error}
                 emptyMessage={search ? t("manage.analytics.people.dropoff.emptyFiltered") : t("manage.analytics.people.dropoff.empty")}
                 toolbar={<>
                     <ManageTableSearch value={search} label={tm("manage.analytics.people.dropoff.search")} onChange={value => {setSearch(value); setPage(1);}} />
@@ -94,7 +94,7 @@ function IncompleteTeamsTable({data, state, onRetry, error}: {error?: unknown; d
     const head = (column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={table.sort} onSort={table.setSort} />;
     const tableState = state !== "ready" ? state : rows.length === 0 ? "empty" : "ready";
     return <div className="event-analytics-people__table event-analytics-people__table--short">
-        <ManageTable cards event={event} state={tableState} loadingLabel={t("manage.analytics.people.fill.loading")} errorMessage={t("manage.analytics.people.fill.loadFailed")} onRetry={onRetry} error={error}
+        <ManageTable emptyPicture="table" cards event={event} state={tableState} loadingLabel={t("manage.analytics.people.fill.loading")} errorMessage={t("manage.analytics.people.fill.loadFailed")} onRetry={onRetry} error={error}
             emptyMessage={t("manage.analytics.people.fill.noIncomplete")}
             head={<tr>
                 {head("name", t("manage.analytics.people.fill.col.team"))}

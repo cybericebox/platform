@@ -49,7 +49,7 @@ export function TemplateList({event, state, onRetry, error, loadingLabel, errorM
     const tableState: ManageTableState = state !== "ready" ? state : shown.length + shownCustom.length === 0 ? "empty" : "ready";
     const kindOptions = (["all", "triggered", "custom"] as const).map(value => ({value, label: t(`manage.customTemplates.filter.${value}`)}));
     const filtered = !!needle || kind !== "all";
-    return <ManageTable cards event={event} state={tableState} loadingLabel={loadingLabel} errorMessage={errorMessage} onRetry={onRetry} error={error} emptyMessage={filtered ? t("manage.notifications.list.emptySearch") : emptyMessage}
+    return <ManageTable emptyPicture={filtered ? "search" : "list"} onReset={filtered ? () => {setSearch(""); setKind("all");} : undefined} cards event={event} state={tableState} loadingLabel={loadingLabel} errorMessage={errorMessage} onRetry={onRetry} error={error} emptyMessage={filtered ? t("manage.notifications.list.emptySearch") : emptyMessage}
         toolbar={<>
             <ManageTableSearch value={search} onChange={setSearch} label={t("manage.notifications.list.search")} />
             {withKinds && <EventSelect className="event-template-list__kind" ariaLabel={t("manage.customTemplates.filter.label")} value={kind} options={kindOptions} onValueChange={value => setKind(value as TemplateKindFilter)} />}

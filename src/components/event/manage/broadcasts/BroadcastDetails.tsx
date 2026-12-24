@@ -79,7 +79,7 @@ export function BroadcastDetails({broadcastID}: {broadcastID: string}) {
                 <section className="event-broadcast-section">
                     <h2>{t("manage.broadcasts.deliveries")}</h2>
                     <div className="event-broadcast-deliveries">
-                        <ManageTable cards event={event} state={state} busy={deliveries.isFetchingNextPage} loadingLabel={t("manage.broadcasts.deliveriesLoading")} emptyMessage={t("manage.broadcasts.deliveriesEmpty")}
+                        <ManageTable emptyPicture="table" cards event={event} state={state} busy={deliveries.isFetchingNextPage} loadingLabel={t("manage.broadcasts.deliveriesLoading")} emptyMessage={t("manage.broadcasts.deliveriesEmpty")}
                             errorMessage={t("manage.broadcasts.deliveriesError")} onRetry={() => void deliveries.refetch()} error={deliveries.error}
                             head={<tr>
                                 <th scope="col">{t("manage.mail.journal.col.recipient")}</th>
@@ -107,7 +107,7 @@ export function BroadcastDetails({broadcastID}: {broadcastID: string}) {
             <div className="event-template-grid__preview event-broadcast-preview">
                 <NotificationPreview email={emailInput ? {event, input: emailInput, valid: true} : undefined}
                     inApp={item.Channels.includes("in_app") ? {template: inAppPreviewInput(item), values: broadcastSampleValues(event.Name)} : undefined} />
-                {!emailInput && !item.Channels.includes("in_app") && <EmptyState message={t("manage.broadcasts.noMessage")} />}
+                {!emailInput && !item.Channels.includes("in_app") && <EmptyState picture="list" message={t("manage.broadcasts.noMessage")} />}
             </div>
         </div>
     </div>;

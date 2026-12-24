@@ -34,7 +34,7 @@ export function TilesBoard({sections, acceptedID, showDifficulty, onOpen, toolba
                 <Legend item={item} />
                 {item.visible.length > 0 && <div className="ib-tiles">{item.visible.map(challenge => <ChallengeTile key={challenge.EventChallengeID} challenge={challenge} showDifficulty={showDifficulty} accepted={acceptedID === challenge.EventChallengeID} onOpen={onOpen} />)}</div>}
             </section>)}
-            {!sections.length && <div className="ib-board__state"><EmptyState message={emptyMessage} picture={onResetFilters ? undefined : "cards"} />{onResetFilters && <button type="button" className="ib-btn ib-btn--sm" onClick={onResetFilters}>{t("challenges.filter.reset")}</button>}</div>}
+            {!sections.length && <div className="ib-board__state"><EmptyState message={emptyMessage} picture={onResetFilters ? "search" : "cards"} />{onResetFilters && <button type="button" className="ib-btn ib-btn--sm" onClick={onResetFilters}>{t("challenges.filter.reset")}</button>}</div>}
         </div>
     </div>;
 }

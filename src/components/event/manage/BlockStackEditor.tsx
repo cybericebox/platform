@@ -137,7 +137,7 @@ export function BlockStackEditor({editorKey, eventID, coverImage, document, cata
         <div className="event-content-editor">
             {before}
             <div className="event-content-editor__top"><div><h2>{t("manage.blocks.stack.title")}</h2><p>{t("manage.blocks.stack.hint")}</p></div><span>{tPlural("manage.blocks.count", document.blocks.length)}</span></div>
-            {document.blocks.length === 0 && <EmptyState message={t("manage.blocks.stack.emptyMessage")} />}
+            {document.blocks.length === 0 && <EmptyState picture="cards" message={t("manage.blocks.stack.emptyMessage")} />}
             <Sortable ids={document.blocks.map(block => block.id)} itemName={id => {const type = document.blocks.find(block => block.id === id)?.type; return blockPalette().find(item => item.type === type)?.label ?? type ?? "";}} onMove={(from, to) => {moveBlock(from, to); select(document.blocks[from].id);}} onDragStateChange={setDragging}>
             <div className="event-content-editor__stack">{document.blocks.map((block, index) => <PageBlockEditor key={block.id} eventID={eventID} coverImage={coverImage} block={block} index={index} count={document.blocks.length} anchorsInUse={document.blocks.filter(item => item.id !== block.id).flatMap(item => [item.id, item.anchor ?? ""])} values={values} catalog={catalog} canEdit={canEdit} selected={selectedBlockID === block.id} open={!dragging && openIDs.includes(block.id)} error={problems.find(problem => problem.index === index)?.message ?? (invalidBlockIndex === index ? validation ?? undefined : undefined)} errors={Object.fromEntries(problems.filter(problem => problem.index === index && problem.field).map(problem => [problem.field!, problem.message]))}
                 onSelect={() => select(block.id)} onToggle={() => setBlockOpen(block.id, !openIDs.includes(block.id))} onUpdate={value => updateBlock(block.id, value)} onMove={direction => moveBlock(index, index + direction)} onDuplicate={() => duplicateBlock(block)} onDelete={() => deleteBlock(block, index)} />)}</div>
@@ -154,8 +154,8 @@ export function BlockStackEditor({editorKey, eventID, coverImage, document, cata
                 {activePhase === "after" ? <EventTooltip content={t("manage.blocks.preview.registrationAfter")}>{id => registrationSwitch(id)}</EventTooltip> : registrationSwitch()}
             </div>
             <div className="event-manage-content__preview-window" ref={previewRef}>
-                {accessNotice ? <EmptyState message={t("manage.blocks.preview.accessNotice", {notice: accessNotice})} />
-                    : <div className={previewClassName}>{document.blocks.length === 0 && <EmptyState message={t("manage.blocks.preview.empty")} />}<ContentBlocks document={document} variables={shownValues} title={previewTitle} selectedBlockId={selectedBlockID ?? undefined} coverImage={coverImage} eventID={eventID} preview previewViewer={viewer} /></div>}
+                {accessNotice ? <EmptyState picture="cards" message={t("manage.blocks.preview.accessNotice", {notice: accessNotice})} />
+                    : <div className={previewClassName}>{document.blocks.length === 0 && <EmptyState picture="cards" message={t("manage.blocks.preview.empty")} />}<ContentBlocks document={document} variables={shownValues} title={previewTitle} selectedBlockId={selectedBlockID ?? undefined} coverImage={coverImage} eventID={eventID} preview previewViewer={viewer} /></div>}
             </div>
         </aside>
     </div></EditedDocumentContext.Provider>;

@@ -93,7 +93,7 @@ export function ChallengeSolvesTab({eventID, challengeID, moderators, enabled, p
             ? <EmptyState compact message={t(denied)} />
             : <EventLoadError compact message={t("challenges.solves.unavailableTitle")} error={query.error} onRetry={() => void query.refetch()} />;
     } else if (!rows.length) {
-        body = <EmptyState compact message={t("challenges.solves.emptyMessage")} />;
+        body = <EmptyState picture="list" message={t("challenges.solves.emptyMessage")} />;
     } else {
         const {start, end} = solvesWindow(rows.length, scrollTop);
         body = <div ref={scroller} className="ib-solvers__scroll" onScroll={event => setScrollTop(event.currentTarget.scrollTop)}>

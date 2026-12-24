@@ -148,7 +148,7 @@ export function ProfileTab({event, info, team, finished, preview, now, onOpenTea
             </dl>}
         </section>
         {noTeam ? <Card title={t("participation.stats.title")}>
-            <EmptyState message={t("participation.stats.noTeam")} action={<button type="button" className="ib-btn ib-btn--primary" onClick={onOpenTeam}>{t("participation.stats.toTeam")}</button>} />
+            <EmptyState picture="columns" message={t("participation.stats.noTeam")} action={<button type="button" className="ib-btn ib-btn--primary" onClick={onOpenTeam}>{t("participation.stats.toTeam")}</button>} />
         </Card> : <>
             <StatTiles label={t("participation.stats.title")} tiles={shownTiles} />
             <div className="event-pp-charts">
@@ -159,7 +159,7 @@ export function ProfileTab({event, info, team, finished, preview, now, onOpenTea
             </div>
             <SolvesTable event={event} state={scopeState} solves={mine} now={now} showSolver={false} error={stats.error} onRetry={stats.retry} title={t("participation.solves.title")} />
         </>}
-        {preview && !simulation.active && <Card title={t("participation.form.cardTitle")}><EmptyState message={t("participation.preview.noForm")} compact /></Card>}
+        {preview && !simulation.active && <Card title={t("participation.form.cardTitle")}><EmptyState message={t("participation.preview.noForm")} picture="list" /></Card>}
         {answers.isPending && !preview && <Card title={t("participation.form.cardTitle")}><EventLoading event={event} label={t("participation.loading")} /></Card>}
         {answers.isError && <Card title={t("participation.form.cardTitle")}><EventLoadError message={t("participation.fields.loadFailed")} error={answers.error} onRetry={() => void answers.refetch()} /></Card>}
         {answers.data && answers.data.Form.Enabled && <AnswersCard scope="participant" title={t("participation.form.cardTitle")} form={answers.data.Form} erased={answers.data.ErasedAnswers} answers={answers.data.Answers}

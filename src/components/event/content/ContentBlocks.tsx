@@ -112,7 +112,7 @@ export function ContentBlocks({document, variables, title, selectedBlockId, cove
     const joinPromptBlockID = blocks.find(block => block.type === "cta" && [block.action, block.secondaryAction].some(action => action?.kind === "join_event"))?.id;
     return <div className="ib-blocks">
         {!primaryID && title && <h1 className="ib-visually-hidden">{title}</h1>}
-        {!preview && !blocks.length && <EmptyState message={t("content.page.empty")} />}
+        {!preview && !blocks.length && <EmptyState picture="cards" message={t("content.page.empty")} />}
         {blocks.map((block, blockIndex) => {
             // Nothing is known of a block before its time: it takes no room until it comes.
             if (block.type === "pending") return null;

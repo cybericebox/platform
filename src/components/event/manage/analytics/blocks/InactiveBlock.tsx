@@ -47,7 +47,7 @@ export function InactiveBlock({team}: {team: string | null}) {
             <CsvButton eventID={eventID} path={inactiveExportPath(minutes)} name="analytics-progress-inactive" disabled={!idle} />
         </>}>
         <div className="event-analytics-tasks__table">
-            <ManageTable cards event={event} state={idleState} busy={inactive.isPlaceholderData} loadingLabel={t("manage.analytics.progress.loading")} emptyMessage={idleEmpty} errorMessage={t("manage.analytics.progress.loadFailed")} onRetry={() => void inactive.refetch()} error={inactive.error}
+            <ManageTable emptyPicture="table" cards event={event} state={idleState} busy={inactive.isPlaceholderData} loadingLabel={t("manage.analytics.progress.loading")} emptyMessage={idleEmpty} errorMessage={t("manage.analytics.progress.loadFailed")} onRetry={() => void inactive.refetch()} error={inactive.error}
                 head={<tr>
                     {idleHead("team", tm("manage.analytics.progress.matrix.col.team"))}
                     {idleHead("points", t("manage.analytics.progress.matrix.col.points"), true)}

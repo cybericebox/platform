@@ -224,7 +224,7 @@ function AttemptsLog({live: {stream, aliveAt}, onStatus}: {live: JournalLive; on
     </TableToolbar>;
 
     return <>
-        <ManageTable cards event={event} state={state} busy={busy} loadingLabel={t("manage.attempts.loading")} emptyMessage={filtered ? t("manage.attempts.emptyFiltered") : t("manage.attempts.empty")} emptyPicture={filtered ? undefined : "table"} errorMessage={t("manage.attempts.loadFailed")} onRetry={() => void pageQuery.refetch()} error={pageQuery.error}
+        <ManageTable cards event={event} state={state} busy={busy} loadingLabel={t("manage.attempts.loading")} emptyMessage={filtered ? t("manage.attempts.emptyFiltered") : t("manage.attempts.empty")} emptyPicture={filtered ? "search" : "table"} onReset={filtered ? table.reset : undefined} errorMessage={t("manage.attempts.loadFailed")} onRetry={() => void pageQuery.refetch()} error={pageQuery.error}
             toolbar={toolbar}
             head={<tr>
                 {head("time", t("manage.attempts.col.time", {offset}))}

@@ -73,7 +73,7 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
         <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.failed")}>
             <h3>{t("manage.analytics.tasks.detail.failed")}<HelpButton label={t("manage.analytics.tasks.detail.failed")} hint={tm("manage.analytics.tasks.detail.failedHint")} /></h3>
             <div className="event-analytics-tasks__table event-analytics-tasks__table--drawer">
-                <ManageTable cards event={event} state={failedState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={tm("manage.analytics.tasks.detail.failedEmpty")} errorMessage={t("manage.analytics.tasks.detail.loadFailed")} onRetry={() => undefined}
+                <ManageTable emptyPicture="table" cards event={event} state={failedState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={tm("manage.analytics.tasks.detail.failedEmpty")} errorMessage={t("manage.analytics.tasks.detail.loadFailed")} onRetry={() => undefined}
                     head={<tr>
                         {head(failed, "team", tm("manage.analytics.tasks.detail.col.team"))}
                         {head(failed, "attempts", t("manage.analytics.tasks.col.attempts"), true)}
@@ -99,7 +99,7 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
         {sensitive && choices.data && !chosen && <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.wrong")}>
             <h3>{t("manage.analytics.tasks.detail.wrong")}<HelpButton label={t("manage.analytics.tasks.detail.wrong")} hint={t("manage.analytics.tasks.detail.wrongHint")} /></h3>
             <div className="event-analytics-tasks__table event-analytics-tasks__table--drawer">
-                <ManageTable cards event={event} state={wrongState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.wrongEmpty")} errorMessage={t("manage.analytics.tasks.detail.wrongFailed")} onRetry={() => void wrong.refetch()} error={wrong.error}
+                <ManageTable emptyPicture="table" cards event={event} state={wrongState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.wrongEmpty")} errorMessage={t("manage.analytics.tasks.detail.wrongFailed")} onRetry={() => void wrong.refetch()} error={wrong.error}
                     head={<tr>
                         {head(answers, "answer", t("manage.analytics.tasks.detail.col.answer"))}
                         {head(answers, "attempts", t("manage.analytics.tasks.col.attempts"), true)}

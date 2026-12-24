@@ -72,7 +72,7 @@ export function AnalyticsTeams() {
     return <AnalyticsPage title={tm("manage.analytics.teams.title")} description={tm("manage.analytics.teams.description")} actions={actions} filter={<AnalyticsFilterRow filters={filter} team task />}>
         <ManageTable cards fit event={event} state={state} busy={matrix.isPlaceholderData} label={tm("manage.analytics.teams.title")}
             loadingLabel={t("manage.analytics.progress.loading")} errorMessage={t("manage.analytics.progress.loadFailed")} onRetry={() => void matrix.refetch()} error={matrix.error}
-            emptyMessage={tm(all.length ? "manage.analytics.progress.matrix.emptyFiltered" : "manage.analytics.progress.scores.noTeams")} emptyPicture={all.length ? undefined : "table"}
+            emptyMessage={tm(all.length ? "manage.analytics.progress.matrix.emptyFiltered" : "manage.analytics.progress.scores.noTeams")} emptyPicture={all.length ? "search" : "table"} onReset={all.length ? table.reset : undefined}
             toolbar={<TableToolbar table={table} specs={specs} searchLabel={tm("manage.analytics.progress.matrix.search")} />}
             head={<tr>
                 <th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.results.detail.toggleColumn")}</span></th>

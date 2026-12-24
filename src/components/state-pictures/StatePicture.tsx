@@ -1,6 +1,6 @@
 "use client"
 
-// The state pictures of every frontend (404, no access, server unavailable, load failed, mail sent, confirm it is you, empty section).
+// The state pictures of every frontend (404, no access, server unavailable, load failed, mail sent, confirm it is you, empty section, nothing found).
 // Decorative thin-line drawings: each moving part is its own <svg> layer and all motion is in state-pictures.css
 // (transform / opacity / stroke-dashoffset). No text, no dependencies, no inline styles.
 
@@ -304,7 +304,7 @@ export function ConfirmPicture({ kind, ok = false, className }: { kind: ConfirmK
 
 /* An empty section: dashed places for what will be there (a dashed outline drops into the first one and dissolves),
    or the axes of a chart with the outline of the missing data going back into them. Nothing here invites a click. */
-export type EmptyKind = "cards" | "table" | "list" | "columns" | "bars" | "line" | "area" | "donut"
+export type EmptyKind = "cards" | "table" | "list" | "columns" | "bars" | "line" | "area" | "donut" | "search"
 
 const EMPTY = "0 0 340 165"
 const CURVE = "M30 108L84 66L132 92L190 40L246 74L318 52"
@@ -336,6 +336,28 @@ const RING = "M180.5 12.8A70 70 0 0 1 240 80.5L216 80.9A46 46 0 0 0 176.9 36.5Z"
 
 function emptyDrawing(kind: EmptyKind) {
   switch (kind) {
+    case "search":
+      // Nothing found: a lens passes over rows with nothing in them and comes to rest.
+      return (
+        <>
+          <Ly vb={EMPTY}>
+            {[0, 1, 2].map((i) => (
+              <g key={i}>
+                {L(8, 56 + i * 40, 332, 56 + i * 40, "sheet")}
+                {R(18, 32 + i * 40, 110, 9, 4, "plan")}
+                {R(170, 32 + i * 40, 56, 9, 4, "plan")}
+                {R(262, 32 + i * 40, 50, 9, 4, "plan")}
+              </g>
+            ))}
+          </Ly>
+          <Ly vb={EMPTY} className="lens">
+            {C(196, 76, 34, "body")}
+            {C(196, 76, 27, "hair")}
+            {L(220, 101, 246, 128, "ln2")}
+            {L(182, 76, 210, 76, "ghost")}
+          </Ly>
+        </>
+      )
     case "cards":
       return (
         <>

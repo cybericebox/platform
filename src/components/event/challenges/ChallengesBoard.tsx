@@ -247,7 +247,7 @@ function ModeratorsBoard({event, finished}: {event: PublicEventInfo; finished: b
     const config = useQuery({queryKey: ["event-management-config", event.EventID], queryFn: () => getManageConfig(event.EventID), enabled: !!access.data?.CanManage, retry: false, refetchOnWindowFocus: false});
     if (access.isPending) return <EventLoading label={t("challenges.loading")} />;
     // Staff without the manage right cannot register for their own event either: no “Join” for them.
-    if (access.data && !access.data.CanManage) return <Page><EmptyState message={t("challenges.viewerOnly")} /></Page>;
+    if (access.data && !access.data.CanManage) return <Page><EmptyState picture="cards" message={t("challenges.viewerOnly")} /></Page>;
     if (!access.data?.CanManage) return <Page><NotParticipant eventID={event.EventID} message={t("challenges.participantsOnly")} action={t("challenges.join")} /></Page>;
     const banner = preview.active ? undefined : <EventBanner title={t("challenges.moderators.bannerTitle")} message={t("challenges.moderators.bannerMessage")} />;
     if (!board.data) {
@@ -320,9 +320,9 @@ export function ChallengesBoard() {
     if (preview.active) {
         // The test tasks are staff's own: unless “Show tasks” is off they show whatever the simulated registration, team and event phase say.
         if (preview.state!.tasks) return <PreviewBoard event={event} />;
-        if (preview.state!.status !== 2) return <Page><EmptyState message={t("challenges.participantsOnly")} action={<Link className="ib-btn ib-btn--primary" href="/join">{t("challenges.join")}</Link>} /></Page>;
+        if (preview.state!.status !== 2) return <Page><EmptyState picture="cards" message={t("challenges.participantsOnly")} action={<Link className="ib-btn ib-btn--primary" href="/join">{t("challenges.join")}</Link>} /></Page>;
         if (event.Participation === 1 && !preview.state!.team) return <Page banners={<EventBanner title={t("challenges.noTeam.title")} message={t("challenges.noTeam.message")} action={<Link className="ib-btn ib-btn--sm ib-btn--primary" href="/participation?tab=team">{t("challenges.noTeam.action")}</Link>} />} />;
-        if (event.Participation === 1 && !preview.state!.team?.Formed) return <Page><EmptyState message={t("challenges.preparing")} action={<Link className="ib-btn ib-btn--primary" href="/participation?tab=team">{t("challenges.myParticipation")}</Link>} /></Page>;
+        if (event.Participation === 1 && !preview.state!.team?.Formed) return <Page><EmptyState picture="cards" message={t("challenges.preparing")} action={<Link className="ib-btn ib-btn--primary" href="/participation?tab=team">{t("challenges.myParticipation")}</Link>} /></Page>;
         return <PreviewBoard event={event} />;
     }
     if (!participant) return <ModeratorsBoard event={event} finished={finished} />;
@@ -331,7 +331,7 @@ export function ChallengesBoard() {
     if (teamMode && !ownTeam) {
         return <Page banners={<EventBanner title={t("challenges.noTeam.title")} message={t("challenges.noTeam.message")} action={<Link className="ib-btn ib-btn--sm ib-btn--primary" href="/participation">{t("challenges.noTeam.action")}</Link>} />} />;
     }
-    if (!ownTeam) return <Page><EmptyState message={t("challenges.preparing")} /></Page>;
+    if (!ownTeam) return <Page><EmptyState picture="cards" message={t("challenges.preparing")} /></Page>;
     if (!admitted) {
         const missing = missingMembers(ownTeam.MemberCount, ownTeam.MinTeamSize ?? info?.MinTeamSize);
         const title = missing > 0 ? tPlural("team.notAdmitted.missing", missing) : t("team.notAdmitted.title");
@@ -348,7 +348,7 @@ export function ChallengesBoard() {
     if (!ownTeam.Formed && teamParticipation.isPending) return <Page countdown={countdown}><EventLoading label={t("challenges.loading")} /></Page>;
     if (!ownTeam.Formed) return needsConfirmation
         ? <Page banners={<TeamConfirmPrompt eventID={event.EventID} />} countdown={countdown} />
-        : <Page countdown={countdown}><EmptyState message={t("challenges.preparing")} /></Page>;
+        : <Page countdown={countdown}><EmptyState picture="cards" message={t("challenges.preparing")} /></Page>;
     // Not open for the server although the event reads as started: keep waiting; after the finish there is nothing to read.
     if (closed) return finished ? <Page banners={finishedBanner || undefined} /> : <Page><WaitingPage event={event} /></Page>;
     if (!board) {

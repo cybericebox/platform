@@ -186,7 +186,7 @@ export default function ManageResultsPage() {
             title={t("manage.results.freeze.confirmTitle")} description={t("manage.results.freeze.confirmBody")}
             confirmLabel={t("manage.results.freeze.confirm")} onConfirm={() => void toggleOpened(true)} />
         <ManageTable cards event={event} state={state} loadingLabel={t("manage.results.loading")} errorMessage={t("manage.results.loadFailed")} onRetry={() => void query.refetch()} error={query.error}
-            emptyMessage={table.filtered ? t("manage.results.emptyFiltered") : t("manage.results.empty")} emptyPicture={table.filtered ? undefined : "table"}
+            emptyMessage={table.filtered ? t("manage.results.emptyFiltered") : t("manage.results.empty")} emptyPicture={table.filtered ? "search" : "table"} onReset={table.filtered ? table.reset : undefined}
             toolbar={<>
                 <TableToolbar table={table} specs={specs} searchLabel={teamMode ? t("manage.results.searchTeams") : t("manage.results.searchParticipants")}>
                     {canExport && <div className="event-results-table__tools">

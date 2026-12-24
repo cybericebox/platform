@@ -28,7 +28,7 @@ import {useManager} from "@/components/event/manage/ManagerShell";
 import {useCanExport} from "@/components/event/manage/managerContext";
 import {useJournalOptions} from "@/components/event/manage/journalShared";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
-import {EmptyState} from "@/components/ui/EmptyState";
+import {NoAccessPicture} from "@/components/state-pictures/StatePicture";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {useModeText} from "./modeText";
@@ -228,7 +228,7 @@ export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: Inte
         <div className="event-analytics__block"><EventLoadError message={t("manage.analytics.integrity.loadFailed")} error={access.error} onRetry={() => void access.refetch()} /></div>
     </AnalyticsPage>;
     if (!allowed) return <AnalyticsPage title={title} description={description}>
-        <div className="event-analytics__block"><EmptyState message={t("manage.analytics.integrity.noAccess")} /></div>
+        <div className="event-analytics__block"><div data-empty-state className="event-block-state ib-empty"><NoAccessPicture /><p className="ib-empty__text">{t("manage.analytics.integrity.noAccess")}</p></div></div>
     </AnalyticsPage>;
     if (!data) return <AnalyticsPage title={title} description={description} actions={actions}>
         <div className="event-analytics__block"><EventLoadError message={t("manage.analytics.integrity.loadFailed")} error={query.error} onRetry={() => void query.refetch()} /></div>
@@ -256,7 +256,7 @@ export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: Inte
             onApply={value => {const next = thresholdsEqual(value, data.Defaults) ? null : value; setThresholds(next); saveThresholds(eventID, next);}}
             onReset={() => {setThresholds(null); saveThresholds(eventID, null);}} />
         {data.Total > items.length && <p className="event-integrity__notice" role="status">{t("manage.analytics.integrity.truncated", {shown: items.length, total: data.Total})}</p>}
-        <ManageTable cards event={event} state={state} loadingLabel={t("manage.analytics.integrity.loading")} errorMessage={t("manage.analytics.integrity.loadFailed")}
+        <ManageTable emptyPicture={narrowed ? "search" : "table"} onReset={narrowed ? () => setFilters(defaultIntegrityFilters) : undefined} cards event={event} state={state} loadingLabel={t("manage.analytics.integrity.loading")} errorMessage={t("manage.analytics.integrity.loadFailed")}
             emptyMessage={t(narrowed ? "manage.analytics.integrity.emptyFiltered" : "manage.analytics.integrity.empty")} onRetry={() => void query.refetch()} busy={query.isFetching}
             toolbar={<>
                 <EventSelect ariaLabel={tm("manage.analytics.integrity.teamFilter")} value={filters.teamID ?? all} options={options.teams} onValueChange={value => patchFilters({teamID: value === all ? null : value})} />

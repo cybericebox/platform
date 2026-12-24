@@ -264,7 +264,7 @@ export function StagesManager({eventID, lifecycle, canManage}: {eventID: string;
         <div className="event-manage-section__head"><h2 id="stages-title">{t("manage.stages.title")}</h2><p>{t("manage.stages.help")}</p></div>
         {items.length > 0 && <PartNamesSetting eventID={eventID} disabled={!canManage} />}
         {!hasSchedule && <p className="event-manage-feedback" role="status">{t("manage.stages.needsSchedule")}</p>}
-        {items.length === 0 ? <EmptyState compact message={t("manage.stages.empty")} /> : <ol className="event-stage-list">
+        {items.length === 0 ? <EmptyState picture="list" message={t("manage.stages.empty")} /> : <ol className="event-stage-list">
             {items.map(stage => <StageRow key={stage.ID} eventID={eventID} stage={stage} stages={items} lifecycle={lifecycle} canManage={canManage} />)}
         </ol>}
         {breaks.map(item => <p className="event-manage-feedback" role="status" key={item.name}>{t("manage.stages.shortBreak", {name: item.name, minutes: item.minutes})}</p>)}

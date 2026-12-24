@@ -35,7 +35,7 @@ export function BlockStates({state, event, loadingLabel, errorMessage, emptyMess
     return <div className="event-pp-state" style={{"--event-block-state-h": `${height}px`} as React.CSSProperties}>
         {state === "loading" && <EventLoading event={event} label={loadingLabel} />}
         {state === "error" && <EventLoadError message={errorMessage} onRetry={onRetry} error={error} />}
-        {state === "empty" && <EmptyState message={emptyMessage} picture={emptyPicture} />}
+        {state === "empty" && <EmptyState message={emptyMessage} picture={emptyPicture ?? "list"} />}
     </div>;
 }
 
