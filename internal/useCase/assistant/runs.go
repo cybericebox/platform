@@ -102,8 +102,20 @@ type (
 	}
 )
 
+// runsReady: runs can be read, stopped and followed. A run is only started with a connection (see requireBrain).
 func (u *UseCase) runsReady() error {
-	if !u.Enabled() || u.runs == nil || u.labs == nil {
+	if !u.wired() || u.runs == nil || u.labs == nil {
+		return assistantModel.ErrAssistantUnavailable.Err()
+	}
+	return nil
+}
+
+// requireBrain is runsReady plus a stored connection to run at.
+func (u *UseCase) requireBrain(ctx context.Context) error {
+	if err := u.runsReady(); err != nil {
+		return err
+	}
+	if !u.Enabled(ctx) {
 		return assistantModel.ErrAssistantUnavailable.Err()
 	}
 	return nil
@@ -114,7 +126,7 @@ func (u *UseCase) runsReady() error {
 // run is returned as it is, still starting. A variant has at most one active run, a user a few. A variant without devices
 // has no lab (its test deploy is only a row with the pinned answers): the run gets materials and answers only.
 func (u *UseCase) StartGraderRun(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID) (assistantModel.Run, error) {
-	if err := u.runsReady(); err != nil {
+	if err := u.requireBrain(ctx); err != nil {
 		return assistantModel.Run{}, err
 	}
 	if err := u.labs.AuthorizeTestDeploy(ctx, actor, exerciseID, versionID, variantID); err != nil {

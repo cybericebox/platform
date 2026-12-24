@@ -50,11 +50,32 @@ type memStore struct {
 
 func newMemStore() *memStore { return &memStore{conns: map[string]assistantModel.Connection{}} }
 
+func (s *memStore) Current(context.Context) (assistantModel.Connection, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out assistantModel.Connection
+	found := false
+	for _, c := range s.conns {
+		if !found || c.CreatedAt.After(out.CreatedAt) {
+			out, found = c, true
+		}
+	}
+	return out, found, nil
+}
+
+// Get is the row of one endpoint, for the assertions.
 func (s *memStore) Get(_ context.Context, endpoint string) (assistantModel.Connection, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c, ok := s.conns[endpoint]
 	return c, ok, nil
+}
+
+func (s *memStore) Replace(_ context.Context, c assistantModel.Connection) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.conns = map[string]assistantModel.Connection{c.Endpoint: c}
+	return nil
 }
 
 func (s *memStore) Create(_ context.Context, c assistantModel.Connection) (bool, error) {
@@ -70,27 +91,15 @@ func (s *memStore) Create(_ context.Context, c assistantModel.Connection) (bool,
 	return true, nil
 }
 
-func (s *memStore) SetGRPCEndpoint(_ context.Context, endpoint, grpcEndpoint string, at time.Time) (bool, error) {
+func (s *memStore) SetCertificate(_ context.Context, was assistantModel.Connection, certPEM, keyCT, caPEM string, notAfter, at time.Time) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	c, ok := s.conns[endpoint]
-	if !ok || c.GRPCEndpoint == grpcEndpoint {
-		return false, nil
-	}
-	c.GRPCEndpoint, c.UpdatedAt = grpcEndpoint, at
-	s.conns[endpoint] = c
-	return true, nil
-}
-
-func (s *memStore) SetCertificate(_ context.Context, endpoint, tenant, certPEM, keyCT, caPEM string, notAfter, at time.Time) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	c, ok := s.conns[endpoint]
-	if !ok || c.Tenant != tenant {
+	c, ok := s.conns[was.Endpoint]
+	if !ok || c.Tenant != was.Tenant || !c.CreatedAt.Equal(was.CreatedAt) {
 		return false, nil
 	}
 	c.CertPEM, c.KeyCiphertext, c.CAPEM, c.CertNotAfter, c.UpdatedAt = certPEM, keyCT, caPEM, notAfter, at
-	s.conns[endpoint] = c
+	s.conns[was.Endpoint] = c
 	return true, nil
 }
 
@@ -260,34 +269,35 @@ func TestBootstrapEnrollsOnceAndSealsTheKey(t *testing.T) {
 	}
 }
 
-func TestBootstrapStoresTheGRPCEndpointAndFollowsAChangeOfIt(t *testing.T) {
+// The stored connection is the truth: a changed BRAIN_GRPC_ENDPOINT or BRAIN_ENDPOINT changes nothing.
+func TestBootstrapStoresTheGRPCEndpointAndNeverEnrollsOverAStoredConnection(t *testing.T) {
 	r := newRig(t, nil)
 	if _, err := r.uc.BootstrapBrain(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	conn, _, _ := r.store.Get(context.Background(), r.fake.Endpoint())
+	conn, _, _ := r.store.Current(context.Background())
 	if conn.GRPCEndpoint != r.fake.GRPCEndpoint() {
 		t.Fatalf("the gRPC endpoint is stored next to the HTTP one: %+v", conn)
 	}
 	moved := newRig(t, func(d *assistant.Dependencies) {
-		d.Store, d.Config.Endpoint, d.Config.GRPCEndpoint = r.store, r.fake.Endpoint(), "brain.example.test:9443"
+		d.Store, d.Config.Endpoint, d.Config.GRPCEndpoint = r.store, "brain.example.test:8099", "brain.example.test:9443"
 	})
 	if enrolled, err := moved.uc.BootstrapBrain(context.Background()); err != nil || enrolled {
 		t.Fatalf("no second enrollment: %v %v", enrolled, err)
 	}
-	if conn, _, _ = r.store.Get(context.Background(), r.fake.Endpoint()); conn.GRPCEndpoint != "brain.example.test:9443" {
-		t.Fatalf("BRAIN_GRPC_ENDPOINT changed: the stored connection follows: %+v", conn)
+	if after, _, _ := r.store.Current(context.Background()); after != conn {
+		t.Fatalf("the stored connection changed: %+v", after)
 	}
 }
 
 func TestBootstrapIsOffWithoutEndpointAndUnavailableWithoutTheSecretsKey(t *testing.T) {
 	off := newRig(t, func(d *assistant.Dependencies) { d.Config.Endpoint = "" })
-	if ok, err := off.uc.BootstrapBrain(context.Background()); ok || err != nil || off.uc.Enabled() {
+	if ok, err := off.uc.BootstrapBrain(context.Background()); ok || err != nil || off.uc.Enabled(context.Background()) {
 		t.Fatalf("no endpoint: %v %v", ok, err)
 	}
 	nokey := newRig(t, func(d *assistant.Dependencies) { d.Cipher = nil })
 	ok, err := nokey.uc.BootstrapBrain(context.Background())
-	if ok || !errors.Is(err, assistantModel.ErrAssistantUnavailable.Err()) || nokey.uc.Enabled() {
+	if ok || !errors.Is(err, assistantModel.ErrAssistantUnavailable.Err()) || nokey.uc.Enabled(context.Background()) {
 		t.Fatalf("no cipher: ok=%v err=%v", ok, err)
 	}
 	if nokey.fake.Enrolls() != 0 {

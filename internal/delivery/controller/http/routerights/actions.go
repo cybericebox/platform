@@ -78,6 +78,8 @@ var actions = map[string]string{
 	"DELETE /exercises/:id/grants/:grantID": "module.access",
 	"POST /exercises/export":                "module.export",
 
+	"POST /brain/connection":                                                                      "brain.connect",
+	"DELETE /brain/connection":                                                                    "brain.disconnect",
 	"POST /infrastructure/agents":                                                                 "agent.add",
 	"DELETE /infrastructure/agents/:agentID":                                                      "agent.delete",
 	"PUT /infrastructure/agents/:agentID":                                                         "agent.save",

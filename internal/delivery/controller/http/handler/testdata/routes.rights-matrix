@@ -63,6 +63,11 @@ POST /assistant/sessions/:id/messages | brain.use | all: cyberbrain_user,super_a
 POST /assistant/sessions/:id/save | brain.use | all: cyberbrain_user,super_admin
 POST /assistant/sessions/:id/start | brain.use | all: cyberbrain_user,super_admin
 POST /assistant/sessions/:id/stop | brain.use | all: cyberbrain_user,super_admin
+GET /assistant/status | brain.use | all: cyberbrain_user,super_admin
+DELETE /brain/connection | brain.connection | all: super_admin | 2fa
+GET /brain/connection | brain.connection | all: super_admin | 2fa
+POST /brain/connection | brain.connection | all: super_admin | 2fa
+POST /brain/connection/check | brain.connection | all: super_admin | 2fa
 GET /events | event.see | all: admin,admin_viewer,super_admin
 POST /events | event.create | all: admin,super_admin
 DELETE /events/:id | event.delete | all: admin,super_admin | 2fa

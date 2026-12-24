@@ -62,6 +62,7 @@ type (
 	IUseCase interface {
 		// RequireAuthor: whoever may author tasks somewhere (an admin, or a manager of an event) may use the assistant.
 		RequireAuthor(ctx context.Context, actor exerciseUseCase.Actor) error
+		AssistantConnected(ctx context.Context) (bool, error)
 		AssistantProxy(ctx context.Context, user uuid.UUID, call assistantUseCase.Call) (*http.Response, error)
 		AssistantSaveSession(ctx context.Context, actor exerciseUseCase.Actor, sessionID string) (done bool, err error)
 	}
@@ -79,6 +80,7 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	// self: a signed-in person; author: one who may author tasks somewhere (the same rule as importing a task)
 	self := h.prot.RequirePermission(rbac.PermSelf)
 	long := download.LongOperation()
+	g.GET("status", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.status)
 	g.GET("ideas", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.passJSON(http.MethodGet, "/v1/assistant/ideas"))
 	g.POST("sessions", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.passJSON(http.MethodPost, "/v1/assistant/sessions"))
 	g.POST("sessions/:id/messages", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.passSessionJSON(http.MethodPost, "/messages"))
@@ -91,6 +93,25 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	g.GET("sessions/:id/archive", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainSessionsRead), self), h.author, h.archive)
 	g.DELETE("sessions/:id", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainChatUse), self), h.author, h.passSessionJSON(http.MethodDelete, ""))
 	g.GET("sessions/:id/events", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.CyberbrainSessionsRead), self), h.author, h.events)
+}
+
+type statusResponse struct {
+	Connected bool `json:"Connected"`
+}
+
+// GetAssistantStatus godoc
+// @Summary  Whether the authoring assistant is connected; the sites show it only then
+// @Tags     assistant
+// @Produce  json
+// @Success  200  {object}  response.Response{data=statusResponse}
+// @Router   /assistant/status [get]
+func (h *Handler) status(c *gin.Context) {
+	connected, err := h.useCase.AssistantConnected(c.Request.Context())
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	response.AbortWithData(c, statusResponse{Connected: connected})
 }
 
 const actorKey = "assistant.actor"

@@ -3,6 +3,10 @@
 # "-METHOD /api/path | reason" retires a route of A.3 that the platform no longer mounts.
 # The spec commit these overrides were last read against; routes.expected-keys must name the same one.
 # spec: 83580d5e49a72263df33a3ab0edde11582f6d801
++GET /api/brain/connection | keys: cyberbrain.settings.read @ platform | the connection to Cyber Brain made in the admin panel (owner decision 2026-12-24); right brain.connection, held by full access only
++POST /api/brain/connection | keys: cyberbrain.settings.update @ platform | connect or reconnect Cyber Brain (owner decision 2026-12-24)
++POST /api/brain/connection/check | keys: cyberbrain.settings.update @ platform | check the Cyber Brain connection now (owner decision 2026-12-24)
++DELETE /api/brain/connection | keys: cyberbrain.settings.update @ platform | disconnect Cyber Brain (owner decision 2026-12-24); the legacy gate is platform.settings.write
 +GET /api/auth/sign-in/second-step | keys: - @ public | second step of a sign-in (owner decision 2026-12-23): the mark of the first step is the credential
 +POST /api/auth/sign-in/second-step/totp | keys: - @ public | second step of a sign-in (owner decision 2026-12-23)
 +POST /api/auth/sign-in/second-step/passkey/begin | keys: - @ public | second step of a sign-in (owner decision 2026-12-23)

@@ -66,6 +66,7 @@ POST /api/assistant/sessions/:id/messages | refused
 POST /api/assistant/sessions/:id/save | refused
 POST /api/assistant/sessions/:id/start | refused
 POST /api/assistant/sessions/:id/stop | refused
+GET /api/assistant/status | refused
 DELETE /api/auth/account | refused
 GET /api/auth/account | refused
 DELETE /api/auth/account/avatar | refused
@@ -123,6 +124,10 @@ POST /api/auth/step-up/passkey/begin | refused
 DELETE /api/auth/totp | refused
 POST /api/auth/totp/begin | refused
 POST /api/auth/totp/finish | refused
+DELETE /api/brain/connection | refused
+GET /api/brain/connection | refused
+POST /api/brain/connection | refused
+POST /api/brain/connection/check | refused
 GET /api/events | refused
 POST /api/events | refused
 DELETE /api/events/:id | refused

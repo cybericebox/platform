@@ -11,6 +11,7 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/protobuf/proto"
@@ -66,6 +67,17 @@ func NewControl(endpoint string, certPEM, keyPEM, caPEM []byte) (*Control, error
 		return nil, fmt.Errorf("cyber-brain gRPC endpoint %q: %w", endpoint, err)
 	}
 	return &Control{conn: conn, api: brainapiv1.NewBrainClient(conn)}, nil
+}
+
+// Ready dials the gRPC endpoint and reports whether a connection over mutual TLS can be made before ctx ends.
+func (c *Control) Ready(ctx context.Context) error {
+	c.conn.Connect()
+	for state := c.conn.GetState(); state != connectivity.Ready; state = c.conn.GetState() {
+		if state == connectivity.TransientFailure || !c.conn.WaitForStateChange(ctx, state) {
+			return ErrUnreachable
+		}
+	}
+	return nil
 }
 
 // Close ends the connection and every call on it.

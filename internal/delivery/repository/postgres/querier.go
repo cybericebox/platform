@@ -297,9 +297,11 @@ type Querier interface {
 	CreateAdminAuditLog(ctx context.Context, arg CreateAdminAuditLogParams) error
 	// A run that is starting. The partial unique index refuses a second active run of the variant.
 	CreateAssistantRun(ctx context.Context, arg CreateAssistantRunParams) error
+	// Remembers where a new session is served and forgets those opened before the cutoff.
+	CreateAssistantSession(ctx context.Context, arg CreateAssistantSessionParams) error
 	// Gives the user a pseudonym on first use. Two requests at once: the first row stays (0 rows for the second).
 	CreateAssistantSubject(ctx context.Context, arg CreateAssistantSubjectParams) (int64, error)
-	// A freshly enrolled connection. Two replicas enrolling at once: the first row stays (0 rows for the second).
+	// A connection enrolled at start-up. Two replicas enrolling at once: the first row stays (0 rows for the second).
 	CreateBrainConnection(ctx context.Context, arg CreateBrainConnectionParams) (int64, error)
 	CreateChallengeAttempt(ctx context.Context, arg CreateChallengeAttemptParams) (ChallengeAttempt, error)
 	CreateChallengeAttemptDecision(ctx context.Context, arg CreateChallengeAttemptDecisionParams) (ChallengeAttemptDecision, error)
@@ -733,14 +735,16 @@ type Querier interface {
 	// The save of this session by this author: its state, the task (empty until done), the import job, whether the brain
 	// was told and when it was claimed.
 	GetAssistantSave(ctx context.Context, arg GetAssistantSaveParams) (GetAssistantSaveRow, error)
+	// Where the session is served.
+	GetAssistantSessionEndpoint(ctx context.Context, sessionID string) (string, error)
 	// The user's pseudonym at the brain.
 	GetAssistantSubject(ctx context.Context, userID uuid.UUID) (uuid.UUID, error)
 	// The user a pseudonym belongs to (the brain's requests name the pseudonym only).
 	GetAssistantSubjectUser(ctx context.Context, subject uuid.UUID) (uuid.UUID, error)
 	// The latest verdict on one attempt (the nil id and the epoch while it has none).
 	GetAttemptCurrentDecision(ctx context.Context, id uuid.UUID) (GetAttemptCurrentDecisionRow, error)
-	// The stored connection to one brain endpoint.
-	GetBrainConnection(ctx context.Context, endpoint string) (BrainConnection, error)
+	// The stored connection: the newest row. A row with an empty endpoint says the connection was removed in the platform.
+	GetBrainConnection(ctx context.Context) (BrainConnection, error)
 	GetClusterReservation(ctx context.Context, id uuid.UUID) (ClusterReservation, error)
 	GetClusterReservationOfTestGroup(ctx context.Context, ownerID uuid.NullUUID) (ClusterReservation, error)
 	GetClusterReservationOfTestRun(ctx context.Context, testDeployID uuid.NullUUID) (ClusterReservation, error)
@@ -2780,6 +2784,8 @@ type Querier interface {
 	// Priorities become the position in the given list (0, 1, ...); providers not
 	// in the list keep their order after it.
 	ReorderPlatformSMTPProviders(ctx context.Context, ids []uuid.UUID) error
+	// The one connection from now on: every other row goes, with its key and certificate.
+	ReplaceBrainConnection(ctx context.Context, arg ReplaceBrainConnectionParams) error
 	// Diff-style sync: drop references not in the new set, insert missing ones.
 	// Kept rows are never touched, so the delete CTE cannot collide with the
 	// insert (same-statement visibility).
@@ -2940,10 +2946,9 @@ type Querier interface {
 	SetAssistantSaveJob(ctx context.Context, arg SetAssistantSaveJobParams) (int64, error)
 	// The brain was told the task.
 	SetAssistantSaveNotified(ctx context.Context, arg SetAssistantSaveNotifiedParams) (int64, error)
-	// A renewed client certificate with its new key (the tenant is the certificate CN and stays).
+	// A renewed client certificate with its new key (the tenant is the certificate CN and stays). created_at names the
+	// enrollment that was renewed: a connection replaced meanwhile is left alone.
 	SetBrainConnectionCertificate(ctx context.Context, arg SetBrainConnectionCertificateParams) (int64, error)
-	// The gRPC endpoint of the control plane changed in the configuration (BRAIN_GRPC_ENDPOINT); the replicas rebuild their client.
-	SetBrainConnectionGRPCEndpoint(ctx context.Context, arg SetBrainConnectionGRPCEndpointParams) (int64, error)
 	// The first statement of a preview: it reads one consistent state of the results and holds no lock on the teams.
 	SetCorrectionPreviewSnapshot(ctx context.Context) error
 	SetCorrectionPreviewTimeout(ctx context.Context, milliseconds string) error

@@ -30,6 +30,8 @@ var confirmations = map[string]Confirmation{
 	"POST /events/:id/manage/grants":                            ConfirmAlways,
 	"DELETE /events/:id/manage/grants/:grantID":                 ConfirmAlways,
 	"PUT /exercises/:id/owner":                                  ConfirmAlways,
+	"POST /brain/connection":                                    ConfirmAlways,
+	"DELETE /brain/connection":                                  ConfirmAlways,
 	"DELETE /access/groups/:id/members/:userID":                 ConfirmAlways,
 	"PUT /access/groups/:id/members/:userID":                    ConfirmAlways,
 	"DELETE /events/:id":                                        ConfirmAlways,
@@ -88,6 +90,7 @@ var confirmations = map[string]Confirmation{
 	"POST /exercises/export":                ConfirmByCase,
 
 	// Routine work: a group without members, stands, test labs, reservations, ordinary settings, unblocking.
+	"POST /brain/connection/check":                                      ConfirmNever,
 	"POST /access/groups":                                               ConfirmNever,
 	"PATCH /access/groups/:id":                                          ConfirmNever,
 	"POST /infrastructure/stands/:eventID/:teamID/recreate":             ConfirmNever,

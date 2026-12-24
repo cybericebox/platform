@@ -11,6 +11,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 
+	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 	brainapiv1 "github.com/cybericebox/backend/pkg/brainapi/v1"
 )
 
@@ -269,7 +270,7 @@ const (
 // reconnects with an exponential backoff and jitter. There is no cursor: the brain re-sends every unanswered request on a new
 // stream, and a new leader's stream supersedes the old one. Only the leader replica runs it.
 func (u *UseCase) WatchOutbox(ctx context.Context) {
-	if !u.Enabled() {
+	if !u.wired() {
 		return
 	}
 	backoff := u.watchMin
@@ -278,6 +279,16 @@ func (u *UseCase) WatchOutbox(ctx context.Context) {
 		err := u.watchOnce(ctx)
 		if ctx.Err() != nil {
 			return
+		}
+		if errors.Is(err, assistantModel.ErrAssistantUnavailable.Err()) {
+			// No brain (yet, or no more): look again shortly.
+			backoff = u.watchMin
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(min(connectionPoll, u.watchMax)):
+			}
+			continue
 		}
 		if err != nil {
 			log.Warn().Err(err).Msg("The cyber-brain outbox stream ended")
@@ -299,13 +310,18 @@ func (u *UseCase) WatchOutbox(ctx context.Context) {
 // watchOnce holds one stream: the StreamHello first, then every request is handled (at most max_inflight at once: the stream
 // is not read while they are all taken) and answered on the open stream.
 func (u *UseCase) watchOnce(ctx context.Context) error {
-	c, err := u.control(ctx)
+	c, err := u.connection(ctx)
 	if err != nil {
 		return err
 	}
+	if c.control == nil {
+		return assistantModel.ErrAssistantUnavailable.Err()
+	}
 	streamCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stream, err := c.Requests(streamCtx)
+	defer context.AfterFunc(c.life, cancel)()
+	go u.follow(streamCtx, c)
+	stream, err := c.control.Requests(streamCtx)
 	if err != nil {
 		return err
 	}

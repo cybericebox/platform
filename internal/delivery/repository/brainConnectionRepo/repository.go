@@ -12,19 +12,20 @@ import (
 )
 
 type Queries interface {
-	GetBrainConnection(context.Context, string) (postgres.BrainConnection, error)
+	GetBrainConnection(context.Context) (postgres.BrainConnection, error)
 	CreateBrainConnection(context.Context, postgres.CreateBrainConnectionParams) (int64, error)
+	ReplaceBrainConnection(context.Context, postgres.ReplaceBrainConnectionParams) error
 	SetBrainConnectionCertificate(context.Context, postgres.SetBrainConnectionCertificateParams) (int64, error)
-	SetBrainConnectionGRPCEndpoint(context.Context, postgres.SetBrainConnectionGRPCEndpointParams) (int64, error)
 }
 
 type Repository struct{ q Queries }
 
 func New(q Queries) *Repository { return &Repository{q: q} }
 
-// Get reads the connection to one endpoint; found is false when none is stored.
-func (r *Repository) Get(ctx context.Context, endpoint string) (c assistantModel.Connection, found bool, err error) {
-	row, err := r.q.GetBrainConnection(ctx, endpoint)
+// Current reads the stored connection; found is false when nothing was ever stored. A connection with an empty
+// endpoint is the mark of a disconnect.
+func (r *Repository) Current(ctx context.Context) (c assistantModel.Connection, found bool, err error) {
+	row, err := r.q.GetBrainConnection(ctx)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return assistantModel.Connection{}, false, nil
@@ -46,19 +47,20 @@ func (r *Repository) Create(ctx context.Context, c assistantModel.Connection) (b
 	return n > 0, err
 }
 
-// SetCertificate stores a renewed certificate with its new key. It reports false when no such connection (endpoint and
-// tenant) is stored.
-func (r *Repository) SetCertificate(ctx context.Context, endpoint, tenant, certPEM, keyCiphertext, caPEM string, notAfter, at time.Time) (bool, error) {
-	n, err := r.q.SetBrainConnectionCertificate(ctx, postgres.SetBrainConnectionCertificateParams{
-		ClientCertPem: certPEM, ClientKeyCiphertext: keyCiphertext, CaPem: caPEM, CertNotAfter: notAfter, UpdatedAt: at,
-		Endpoint: endpoint, Tenant: tenant,
+// Replace makes c the only stored connection: every other one, with its key and certificate, is deleted.
+func (r *Repository) Replace(ctx context.Context, c assistantModel.Connection) error {
+	return r.q.ReplaceBrainConnection(ctx, postgres.ReplaceBrainConnectionParams{
+		Endpoint: c.Endpoint, GrpcEndpoint: c.GRPCEndpoint, Tenant: c.Tenant, ClientCertPem: c.CertPEM, ClientKeyCiphertext: c.KeyCiphertext, CaPem: c.CAPEM,
+		CertNotAfter: c.CertNotAfter, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	})
-	return n > 0, err
 }
 
-// SetGRPCEndpoint stores the gRPC endpoint of the control plane of a connection. It reports false when no such connection is
-// stored or it names that endpoint already.
-func (r *Repository) SetGRPCEndpoint(ctx context.Context, endpoint, grpcEndpoint string, at time.Time) (bool, error) {
-	n, err := r.q.SetBrainConnectionGRPCEndpoint(ctx, postgres.SetBrainConnectionGRPCEndpointParams{GrpcEndpoint: grpcEndpoint, UpdatedAt: at, Endpoint: endpoint})
+// SetCertificate stores a renewed certificate of the connection c with its new key. It reports false when that
+// enrollment is not stored any more.
+func (r *Repository) SetCertificate(ctx context.Context, c assistantModel.Connection, certPEM, keyCiphertext, caPEM string, notAfter, at time.Time) (bool, error) {
+	n, err := r.q.SetBrainConnectionCertificate(ctx, postgres.SetBrainConnectionCertificateParams{
+		ClientCertPem: certPEM, ClientKeyCiphertext: keyCiphertext, CaPem: caPEM, CertNotAfter: notAfter, UpdatedAt: at,
+		Endpoint: c.Endpoint, Tenant: c.Tenant, CreatedAt: c.CreatedAt,
+	})
 	return n > 0, err
 }

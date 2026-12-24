@@ -14,6 +14,7 @@ import (
 	adminAuditHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/adminAudit"
 	assistantHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/assistant"
 	authHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/auth"
+	brainHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/brain"
 	clientAddressHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/clientAddress"
 	dashboardHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/dashboard"
 	errorJournalHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/errorJournal"
@@ -72,6 +73,7 @@ type (
 		mailHandler.IUseCase
 		imageRegistryHandler.IUseCase
 		assistantHandler.IUseCase
+		brainHandler.IUseCase
 		assistantHandler.IStatsUseCase
 		assistantHandler.IMeasureUseCase
 		assistantHandler.IOpponentUseCase
@@ -138,6 +140,7 @@ func (h *Handler) Init(router *gin.Engine) {
 		assistantHandler.NewStats(h.useCase, h.prot).Init(baseAPI)
 		assistantHandler.NewMeasure(h.useCase, h.prot).Init(baseAPI)
 		assistantHandler.NewOpponent(h.useCase, h.prot).Init(baseAPI)
+		brainHandler.New(h.useCase, h.prot).Init(baseAPI)
 
 		eventHandler.NewEventAPIHandler(h.useCase, h.prot).Init(baseAPI)
 		eventAnalyticsHandler.NewEventAnalyticsAPIHandler(h.useCase, h.prot).Init(baseAPI)

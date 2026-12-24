@@ -49,8 +49,8 @@ func TestCatalogue(t *testing.T) {
 			t.Errorf("%s: wrong class", s.Right)
 		}
 	}
-	if len(seen) != 115 {
-		t.Errorf("rights = %d, want 115", len(seen))
+	if len(seen) != 116 {
+		t.Errorf("rights = %d, want 116", len(seen))
 	}
 }
 
@@ -100,6 +100,18 @@ func TestTheOwnerHandsOutEveryEventRole(t *testing.T) {
 				t.Errorf("the owner cannot give %s: lacks %v", r.Key, missing)
 			}
 		}
+	}
+}
+
+// The connection to Cyber Brain is held by the built-in full access alone: no ready role names it.
+func TestOnlyFullAccessHoldsTheBrainConnection(t *testing.T) {
+	for _, r := range ReadyRoles() {
+		if slices.Contains(r.Rights, BrainConnection) || r.Builtin != (r.Key == RoleFullAccess) {
+			t.Errorf("%s: holds %s or is unexpectedly built in", r.Key, BrainConnection)
+		}
+	}
+	if s, ok := Lookup(BrainConnection); !ok || !s.RequiresSecondFactor || !s.AllOnly {
+		t.Errorf("%s = %+v", BrainConnection, s)
 	}
 }
 
@@ -180,7 +192,7 @@ func TestSecondFactorRights(t *testing.T) {
 			}
 		}
 	}
-	if len(got) != len(secondFactorRights) || len(got) != 23 {
+	if len(got) != len(secondFactorRights) || len(got) != 24 {
 		t.Errorf("rights with a second factor = %d: %v", len(got), got)
 	}
 	// The ordinary work of a jury, a moderator and an author needs none.

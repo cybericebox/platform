@@ -2928,6 +2928,37 @@ const docTemplate = `{
                 }
             }
         },
+        "/assistant/status": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "assistant"
+                ],
+                "summary": "Whether the authoring assistant is connected; the sites show it only then",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/assistant.statusResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/auth/account": {
             "get": {
                 "produces": [
@@ -5254,6 +5285,146 @@ const docTemplate = `{
                         "description": "Too Many Requests",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/brain/connection": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "The connection to cyber-brain, checked at most a minute ago",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/brain.connectionResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "Connect or reconnect cyber-brain with a one-time enrollment token; the old connection stays on failure",
+                "parameters": [
+                    {
+                        "description": "Endpoint host:port, GRPCEndpoint host:port or empty (the same address), EnrollmentToken, CAPEM optional",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/brain.connectRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/brain.connectionResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "bad endpoint, token refused, bad CA (Context.field)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "PLATFORM_SECRETS_KEY is not configured",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "503": {
+                        "description": "cyber-brain is unreachable (Context.field)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "Forget the connection to cyber-brain: its key and certificate are deleted",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/brain/connection/check": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "Check the connection to cyber-brain now",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/brain.connectionResponse"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -37210,6 +37381,14 @@ const docTemplate = `{
                 }
             }
         },
+        "assistant.statusResponse": {
+            "type": "object",
+            "properties": {
+                "Connected": {
+                    "type": "boolean"
+                }
+            }
+        },
         "auth.accountResponse": {
             "type": "object",
             "properties": {
@@ -37888,6 +38067,57 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "LastName": {
+                    "type": "string"
+                }
+            }
+        },
+        "brain.connectRequest": {
+            "type": "object",
+            "properties": {
+                "CAPEM": {
+                    "type": "string"
+                },
+                "Endpoint": {
+                    "type": "string"
+                },
+                "EnrollmentToken": {
+                    "type": "string"
+                },
+                "GRPCEndpoint": {
+                    "type": "string"
+                }
+            }
+        },
+        "brain.connectionResponse": {
+            "type": "object",
+            "properties": {
+                "CertExpiresAt": {
+                    "type": "string"
+                },
+                "CheckedAt": {
+                    "type": "string"
+                },
+                "ConnectedAt": {
+                    "type": "string"
+                },
+                "Endpoint": {
+                    "type": "string"
+                },
+                "Error": {
+                    "type": "string"
+                },
+                "GRPCEndpoint": {
+                    "type": "string"
+                },
+                "State": {
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "connected",
+                        "unreachable"
+                    ]
+                },
+                "Tenant": {
                     "type": "string"
                 }
             }

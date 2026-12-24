@@ -128,7 +128,7 @@ func (u *UseCase) provideData(ctx context.Context, req OutboxRequest) (*brainapi
 // and no state is kept between runs; an aggregate the brain rejects is logged and goes again with the next push. Nothing is
 // sent when there is nothing to send.
 func (u *UseCase) PushStatistics(ctx context.Context) error {
-	if u.stats == nil || !u.Enabled() {
+	if u.stats == nil || !u.Enabled(ctx) {
 		return nil
 	}
 	aggregates, err := u.stats.Aggregates(ctx, nil, u.now().UTC())

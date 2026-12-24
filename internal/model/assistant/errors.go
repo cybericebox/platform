@@ -7,7 +7,7 @@ import (
 	"github.com/cybericebox/backend/pkg/err"
 )
 
-// next free detail code: 26
+// next free detail code: 30
 
 var (
 	// ErrAssistantUnavailable: the assistant is off (no BRAIN_ENDPOINT), not enrolled yet, or the platform secrets
@@ -153,4 +153,24 @@ var (
 	ErrAssistantOpponentGatewayLimit = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
 						WithMessage("The lab cannot hold a control gateway for every opponent: a lab has a limit of gateways").
 						WithDetailCode(25)
+
+	// ErrBrainEndpoint: an address of cyber-brain is not host:port.
+	ErrBrainEndpoint = err.ErrInvalidData.WithObjectCode(model.AssistantObjectCode).
+				WithMessage("The address of cyber-brain must be host:port").
+				WithDetailCode(26)
+
+	// ErrBrainTokenRefused: cyber-brain did not accept the enrollment token (used, expired or unknown).
+	ErrBrainTokenRefused = err.ErrInvalidData.WithObjectCode(model.AssistantObjectCode).
+				WithMessage("Cyber-brain refused the enrollment token: it is used, expired or unknown").
+				WithDetailCode(27)
+
+	// ErrBrainCA: the CA is not PEM, or the certificate of cyber-brain does not verify against it (or the system roots).
+	ErrBrainCA = err.ErrInvalidData.WithObjectCode(model.AssistantObjectCode).
+			WithMessage("The certificate of cyber-brain cannot be verified with this CA").
+			WithDetailCode(28)
+
+	// ErrBrainSecretsKeyMissing: the platform secrets key that seals the client key is not configured.
+	ErrBrainSecretsKeyMissing = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
+					WithMessage("PLATFORM_SECRETS_KEY is not configured").
+					WithDetailCode(29)
 )
