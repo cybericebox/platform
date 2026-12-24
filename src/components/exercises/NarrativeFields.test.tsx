@@ -101,8 +101,10 @@ describe("the module's cover and story", () => {
   it("reads without controls", () => {
     render(<Harness readOnly />)
     expect(screen.getByText("ed.a.general.cover.auto")).toBeTruthy()
-    expect(screen.getByText("ed.a.general.story.empty")).toBeTruthy()
-    expect(screen.getByText("ed.a.general.files.empty")).toBeTruthy()
+    // With no story and no files the participant's part is left out.
+    expect(screen.queryByRole("heading", { name: "ed.a.general.section.participant" })).toBeNull()
+    expect(screen.queryByText("ed.a.general.story.label")).toBeNull()
+    expect(screen.queryByText("ed.a.general.files.label")).toBeNull()
     expect(screen.queryByTestId("attachment-file-input")).toBeNull()
     expect(screen.queryByRole("button", { name: "ed.a.general.cover.upload" })).toBeNull()
   })

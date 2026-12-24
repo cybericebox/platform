@@ -10,8 +10,15 @@ vi.mock("@/components/editor/RichTextEditor", () => ({
   ),
 }))
 
+import { EditorProvider, useEditor } from "../context"
 import { TasksView } from "./index"
 import { flagTask, node, renderInEditor, task } from "./harness"
+
+/** The module viewed, not edited: the harness's editor with `reading` on. */
+function Viewing() {
+  const api = useEditor()
+  return <EditorProvider form={api.form} exerciseId="ex" disabled reading infrastructureBlocked={false} showNotes={false} page={api.page} onGoToField={() => {}}><TasksView /></EditorProvider>
+}
 
 const names = (values: { Tasks: { Name: string }[] }[]) => values.map((variant) => variant.Tasks.map((item) => item.Name))
 const rail = () => screen.getByTestId("task-rail")
@@ -154,8 +161,14 @@ describe("TasksView: form order and sections", () => {
 })
 
 describe("TasksView: nothing to require", () => {
-  it("disables the add menu and says nothing under the field (the reason is in the «?»)", () => {
+  it("leaves the field out for the only task of the variant", () => {
     renderInEditor(<TasksView />, { variants: [{ tasks: [flagTask("task_1", "First")] }] })
+    expect(screen.queryByText("ed.b.requires.title")).toBeNull()
+    expect(screen.queryByRole("button", { name: "ed.b.requires.add" })).toBeNull()
+  })
+
+  it("disables the add menu and says nothing under the field (the reason is in the «?»)", () => {
+    renderInEditor(<TasksView />, { variants: [{ tasks: [flagTask("task_1", "First"), task("task_2", "Second", { Requires: ["task_1"] })] }] })
     expect(screen.getByRole("button", { name: "ed.b.requires.add" })).toBeDisabled()
     expect(screen.queryByText(/noneEligible/)).toBeNull()
   })
@@ -163,7 +176,7 @@ describe("TasksView: nothing to require", () => {
 
 describe("TasksView: files", () => {
   it("shows no text when there are no files and nothing in read-only", () => {
-    renderInEditor(<TasksView />, { disabled: true, variants: [{ tasks: [flagTask("task_1", "First")] }] })
+    renderInEditor(<Viewing />, { variants: [{ tasks: [flagTask("task_1", "First")] }] })
     expect(screen.queryByTestId("attachments-drop-zone")).toBeNull()
   })
 
@@ -173,6 +186,41 @@ describe("TasksView: files", () => {
     expect(zone).toHaveTextContent("ed.b.files.drop")
     await act(async () => { fireEvent.dragOver(screen.getByTestId("task-drop-zone"), { dataTransfer: { types: ["Files"] } }) })
     expect(screen.queryByText("admin.exFiles.none")).toBeNull()
+  })
+})
+
+describe("TasksView: reading", () => {
+  const filled = () => {
+    const second = flagTask("task_2", "Second")
+    second.Requires = ["task_1"]
+    second.Check.Answer.InputHint = "a word"
+    second.Hints = [{ Text: "a tip", Level: "nudge", Penalty: 0 } as never]
+    second.Attachments = [{ FileID: "f1", Name: "map.pdf" }]
+    return second
+  }
+  const sections = () => ({
+    files: screen.queryByTestId("attachments-drop-zone"),
+    inputHint: screen.queryByRole("textbox", { name: "ed.b.answer.inputHint" }),
+    requires: screen.queryByText("ed.b.requires.title"),
+    hints: screen.queryByText("exercises.hints.title"),
+  })
+
+  it("leaves the empty sections out", () => {
+    renderInEditor(<Viewing />, { variants: [{ tasks: [flagTask("task_1", "First"), flagTask("task_2", "Second")] }] })
+    expect(sections()).toEqual({ files: null, inputHint: null, requires: null, hints: null })
+    expect(screen.getByTestId("check-section")).toBeInTheDocument()
+  })
+
+  it("still shows what is chosen", () => {
+    renderInEditor(<Viewing />, { variants: [{ tasks: [flagTask("task_1", "First"), filled()] }] })
+    fireEvent.click(within(rail()).getAllByRole("button", { name: /Second/ })[0])
+    for (const section of Object.values(sections())) expect(section).not.toBeNull()
+    expect(screen.getByRole("textbox", { name: "ed.b.answer.inputHint" })).toHaveValue("a word")
+  })
+
+  it("keeps the empty sections while the editor is only busy", () => {
+    renderInEditor(<TasksView />, { disabled: true, variants: [{ tasks: [flagTask("task_1", "First"), flagTask("task_2", "Second")] }] })
+    for (const section of Object.values(sections())) expect(section).not.toBeNull()
   })
 })
 

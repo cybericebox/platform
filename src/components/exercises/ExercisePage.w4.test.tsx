@@ -94,7 +94,8 @@ describe("exercise editor — W4 rights", () => {
     expect(screen.queryByText("Public description")).not.toBeInTheDocument()
     expect(screen.queryByText("public")).not.toBeInTheDocument()
     expect(screen.getByText("ed.a.general.description.empty")).toBeInTheDocument()
-    expect(screen.getByText("ed.a.general.tags.empty")).toBeInTheDocument()
+    // Nothing filled in: the one line above stands for the description, the tags and the notes.
+    expect(screen.queryByText("ed.a.general.tags.label")).not.toBeInTheDocument()
     if (!versionId) {
       fireEvent.click(screen.getByRole("button", { name:"admin.exPage.action.edit" }))
       expect(screen.getByLabelText(/ed.a.general.name.label/)).toHaveValue("Selected authored name")
