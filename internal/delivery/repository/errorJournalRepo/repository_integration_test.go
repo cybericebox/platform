@@ -340,3 +340,38 @@ func TestListGroupsNewSinceCountsGroupsFirstSeenLater(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, total)
 }
+
+// A refusal is kept and is not one of the errors: the list and the dashboard leave it out until it is asked for.
+func TestRefusalsAreNotCountedAsErrors(t *testing.T) {
+	r, db := newRepo(t)
+	ctx := context.Background()
+	record(t, r, "broken", t0, 3)
+	status := 403
+	_, err := r.Record(ctx, errorJournalUseCase.RecordInput{
+		Fingerprint: "refused", Kind: errorJournal.KindHTTP403, Source: "/api/x", Title: "forbidden", At: t0, Keep: 3,
+		Sample: errorJournal.Sample{ID: uuid.Must(uuid.NewV7()), OccurredAt: t0, Message: "forbidden", RequestID: "abcdef0123456789", HTTPStatus: &status},
+	})
+	require.NoError(t, err)
+
+	for name, c := range map[string]struct {
+		filter errorJournalUseCase.GroupFilter
+		want   []string
+	}{
+		"the errors":          {errorJournalUseCase.GroupFilter{Limit: 10}, []string{"broken"}},
+		"refusals asked for":  {errorJournalUseCase.GroupFilter{Limit: 10, Kinds: errorJournal.Refusals}, []string{"refused"}},
+		"a request looked up": {errorJournalUseCase.GroupFilter{Limit: 10, Request: "abcdef01"}, []string{"refused"}},
+	} {
+		groups, total, err := r.ListGroups(ctx, c.filter)
+		require.NoError(t, err)
+		require.EqualValues(t, len(c.want), total, name)
+		got := []string{}
+		for _, g := range groups {
+			got = append(got, g.Fingerprint)
+		}
+		require.Equal(t, c.want, got, name)
+	}
+	open, err := db.Queries.DashboardOpenErrors(ctx, 10)
+	require.NoError(t, err)
+	require.Len(t, open, 1)
+	require.EqualValues(t, 1, open[0].TotalGroups)
+}

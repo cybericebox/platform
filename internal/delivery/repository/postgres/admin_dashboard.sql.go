@@ -218,9 +218,10 @@ func (q *Queries) DashboardMailErrors(ctx context.Context, since time.Time) (int
 }
 
 const dashboardOpenErrors = `-- name: DashboardOpenErrors :many
-SELECT g.id, g.title, g.occurrences, g.last_seen_at, (SELECT count(*) FROM error_groups WHERE status = 'open')::bigint AS total_groups
+SELECT g.id, g.title, g.occurrences, g.last_seen_at, (SELECT count(*) FROM error_groups WHERE status = 'open' AND kind NOT IN ('http_403', 'http_429'))::bigint AS total_groups
 FROM error_groups g
 WHERE g.status = 'open'
+  AND g.kind NOT IN ('http_403', 'http_429')
 ORDER BY g.last_seen_at DESC, g.id
 LIMIT $1
 `

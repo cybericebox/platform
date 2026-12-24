@@ -18,6 +18,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model"
 	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
+	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/pkg/overload"
 )
@@ -181,6 +182,20 @@ func TestBusinessForbiddenIsNotRecorded(t *testing.T) {
 	r.POST("/api/events/:id/manage/x", func(c *gin.Context) { response.AbortWithForbidden(c) })
 
 	assert.Equal(t, 403, do(r, http.MethodPost, "/api/events/1/manage/x").Code)
+	assert.Empty(t, sink.events)
+}
+
+// No infrastructure connected is the state of the installation, not a fault of the request that met it.
+func TestNoInfrastructureIsNotRecorded(t *testing.T) {
+	sink := &fakeSink{}
+	r := newRouter(sink)
+	r.GET("/labs", func(c *gin.Context) { response.AbortWithError(c, infraModel.ErrInfrastructureUnavailable.Err()) })
+	r.GET("/wrapped", func(c *gin.Context) {
+		response.AbortWithError(c, model.ErrPlatform.WithError(infraModel.ErrInfrastructureUnavailable.Err()).WithMessage("Failed to start").Err())
+	})
+
+	assert.Equal(t, 503, do(r, http.MethodGet, "/labs").Code)
+	do(r, http.MethodGet, "/wrapped")
 	assert.Empty(t, sink.events)
 }
 

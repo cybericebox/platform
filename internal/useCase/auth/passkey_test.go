@@ -687,7 +687,7 @@ func TestPasskey_CounterRegressionRefused(t *testing.T) {
 	if got := e.keys[created.ID].SignCount; got != 5 {
 		t.Fatalf("the stored counter must not move back, got %d", got)
 	}
-	if len(spy.events) != 1 || spy.events[0].Key != "passkey-clone:"+created.ID.String() ||
+	if len(spy.events) != 1 || spy.events[0].Kind != errorJournal.KindSecurity || spy.events[0].Key != "passkey-clone:"+created.ID.String() ||
 		spy.events[0].UserID == nil {
 		t.Fatalf("the clone must reach the error journal once, got %+v", spy.events)
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
+	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	"github.com/cybericebox/backend/pkg/overload"
 )
 
@@ -52,5 +53,17 @@ func TestHandleErrorSkipsABusyDatabaseUntilTheLastAttempt(t *testing.T) {
 	h.HandleError(context.Background(), last, busy)
 	if n := reporter.count(); n != 2 {
 		t.Fatalf("want the other failure and the discard journaled, got %d events", n)
+	}
+}
+
+func TestHandleErrorSkipsNoInfrastructure(t *testing.T) {
+	reporter := &collectingReporter{}
+	errorJournal.SetReporter(reporter)
+	t.Cleanup(func() { errorJournal.SetReporter(nil) })
+
+	err := fmt.Errorf("deploy: %w", infraModel.ErrInfrastructureUnavailable.Err())
+	ErrorHandler{}.HandleError(context.Background(), &rivertype.JobRow{Kind: "k", Attempt: 5, MaxAttempts: 5}, err)
+	if len(reporter.events) != 0 {
+		t.Fatalf("recorded: %+v", reporter.events)
 	}
 }

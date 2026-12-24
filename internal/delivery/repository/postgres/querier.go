@@ -174,6 +174,7 @@ type Querier interface {
 	// platform and env transports count every dispatch that went through them,
 	// including Event mail that fell back to the platform.
 	CountEmailDeliveredSince(ctx context.Context, arg CountEmailDeliveredSinceParams) (int64, error)
+	// Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
 	CountErrorGroups(ctx context.Context, arg CountErrorGroupsParams) (int64, error)
 	// Accepted solves per board challenge by admitted, non-hidden teams, plus the
 	// caller's own team even when it is hidden or not admitted. A cutoff (freeze)
@@ -1305,6 +1306,7 @@ type Querier interface {
 	ListEmailTemplates(ctx context.Context, arg ListEmailTemplatesParams) ([]NotificationEmailTemplate, error)
 	// Secrets still marked broken whose event has finished or been archived: their alert is closed.
 	ListEndedBrokenEventRegistrySecrets(ctx context.Context, now time.Time) ([]EventRegistrySecret, error)
+	// Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
 	ListErrorGroups(ctx context.Context, arg ListErrorGroupsParams) ([]ErrorGroup, error)
 	ListErrorNotFound(ctx context.Context, arg ListErrorNotFoundParams) ([]ErrorNotFoundDaily, error)
 	ListErrorNotificationDeliveries(ctx context.Context, groupID uuid.UUID) ([]ErrorNotificationDelivery, error)

@@ -66,7 +66,8 @@ func TestFingerprintOfRateLimitUsesLimiter(t *testing.T) {
 
 func TestDefaultRulesFollowTheSpec(t *testing.T) {
 	assert.Equal(t, NotifyAlways, DefaultRule(KindPanic))
-	assert.Equal(t, NotifyNew, DefaultRule(KindHTTP403))
+	assert.Equal(t, NotifySpike, DefaultRule(KindHTTP403))
+	assert.Equal(t, NotifyNew, DefaultRule(KindSecurity))
 	assert.Equal(t, NotifySpike, DefaultRule(KindHTTP429))
 	assert.Equal(t, NotifyNewOrSpike, DefaultRule(KindHTTP5xx))
 	assert.Equal(t, NotifyAlways, DefaultRule(KindJob))

@@ -273,7 +273,7 @@ func settingsOf(v errorJournalUseCase.SettingsView) settingsResponse {
 // @Summary  List error groups (super admin)
 // @Tags     error-journal
 // @Produce  json
-// @Param    kind    query  []string  false  "kinds (repeat or comma separated): http_5xx, panic, http_403, http_429, job, queue, mail, lab_agent_offline, lab_deploy, lab_cert_expiry, lab_component"
+// @Param    kind    query  []string  false  "kinds (repeat or comma separated): http_5xx, panic, http_403, http_429, job, queue, mail, lab_agent_offline, lab_deploy, lab_cert_expiry, lab_component, lab_readiness, security. Without kinds the refusals (http_403, http_429) are left out, unless a request id is searched"
 // @Param    status  query  string    false  "open, resolved or ignored"
 // @Param    from    query  string    false  "last seen at or after (RFC 3339)"
 // @Param    to      query  string    false  "last seen at or before (RFC 3339)"

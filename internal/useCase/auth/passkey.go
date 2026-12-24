@@ -592,7 +592,7 @@ func (u *AuthUseCase) reportPasskeyClone(p passkeyModel.Passkey, why string) {
 		Str("passkey_id", p.ID.String()).
 		Msg("Passkey clone suspected: " + why)
 	errorJournal.Report(errorJournal.Event{
-		Kind:       errorJournal.KindHTTP403,
+		Kind:       errorJournal.KindSecurity,
 		Source:     "POST /api/auth/passkeys/sign-in/finish",
 		Method:     "POST",
 		Route:      "/api/auth/passkeys/sign-in/finish",
