@@ -1,3 +1,4 @@
+import type {ModuleCoverData} from "@/utils/moduleCover";
 import {getLocale} from "@/utils/language";
 import type {BigTaskInfo, OwnChallenge, SnapshotPlaceholder} from "@/api/participantChallenges";
 import {descriptionValues} from "./descriptionValues";
@@ -12,7 +13,7 @@ export type BigTaskLock =
     | {kind: "button" | "confirmation" | "part" | "other"};
 
 export type BigTask = {
-    key: string; title: string; story: unknown; storyPlaceholders?: SnapshotPlaceholder[]; coverURL: string | null; files: BigTaskInfo["Files"]; challenges: OwnChallenge[];
+    key: string; title: string; story: unknown; storyPlaceholders?: SnapshotPlaceholder[]; coverURL: string | null; cover?: ModuleCoverData | null; files: BigTaskInfo["Files"]; challenges: OwnChallenge[];
     solved: number; total: number; percent: number; finished: boolean;
     closesAt: string | null; lock: BigTaskLock | null;
     // Its time is gone: it stays on the board to be read, no answers are taken.
@@ -47,7 +48,7 @@ export function buildBigTasks(challenges: OwnChallenge[], bigTasks: BigTaskInfo[
         return bigTasks.map(info => {
             const questions = questionsOf(info.ID);
             return {
-                key: info.ID, title: info.Name, story: info.Story, storyPlaceholders: info.StoryPlaceholders, coverURL: info.CoverURL, files: info.Files, challenges: questions,
+                key: info.ID, title: info.Name, story: info.Story, storyPlaceholders: info.StoryPlaceholders, coverURL: info.CoverURL, cover: info.Cover, files: info.Files, challenges: questions,
                 ...progress(questions, info), closesAt: info.ClosesAt, lock: lockOf(info), over: info.State === "over",
             };
         });
