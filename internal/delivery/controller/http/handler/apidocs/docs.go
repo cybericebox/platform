@@ -23987,6 +23987,16 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "rounded average difficulty level 1..5, repeated or comma-separated: any of them (offset pages only)",
+                        "name": "difficulty",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "description": "id of the last row of the previous page",
                         "name": "cursor",
@@ -24055,8 +24065,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "competition, mixed or not_for_events (by the published version)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "competition, mixed or not_for_events (by the published version), repeated or comma-separated: any of them",
                         "name": "suitability",
                         "in": "query"
                     }

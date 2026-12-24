@@ -1783,7 +1783,8 @@ type Querier interface {
 	// event) — for the others a catalog exercise is simply "published".
 	// tags: any of them; tags_all: every one of them; tags_none: none of them.
 	// statuses: any of them (empty: every status). archived: exclude | only | any.
-	// difficulty_min/max: the rounded average level 1..5, inclusive (0: no bound).
+	// difficulty_min/max: the rounded average level 1..5, inclusive (0: no bound); difficulties: that level is any of
+	// them (empty: any).
 	ListExercisesPage(ctx context.Context, arg ListExercisesPageParams) ([]ListExercisesPageRow, error)
 	// Which of the given events still exist (the periodic orphan LabGroup sweep).
 	ListExistingEventIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)

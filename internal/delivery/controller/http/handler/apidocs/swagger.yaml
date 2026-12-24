@@ -33517,6 +33517,14 @@ paths:
         in: query
         name: difficultyMax
         type: integer
+      - collectionFormat: multi
+        description: 'rounded average difficulty level 1..5, repeated or comma-separated:
+          any of them (offset pages only)'
+        in: query
+        items:
+          type: integer
+        name: difficulty
+        type: array
       - description: id of the last row of the previous page
         in: query
         name: cursor
@@ -33567,10 +33575,14 @@ paths:
         in: query
         name: infrastructure
         type: string
-      - description: competition, mixed or not_for_events (by the published version)
+      - collectionFormat: multi
+        description: 'competition, mixed or not_for_events (by the published version),
+          repeated or comma-separated: any of them'
         in: query
+        items:
+          type: string
         name: suitability
-        type: string
+        type: array
       produces:
       - application/json
       responses:

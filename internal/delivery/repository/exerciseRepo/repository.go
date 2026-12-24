@@ -140,8 +140,9 @@ type Visibility struct {
 	Scope          string
 	EventIDs       []uuid.UUID
 	Infrastructure string
-	Fit            string
-	ViewerID       uuid.NullUUID
+	// Fits: any of them; empty does not filter.
+	Fits     []string
+	ViewerID uuid.NullUUID
 }
 
 // Listed is one catalog list row: the entity plus its derived catalog status
@@ -174,11 +175,13 @@ type PageParams struct {
 	Archived      string // "only", "any" or "exclude"
 	DifficultyMin int32
 	DifficultyMax int32
-	Visibility    Visibility
-	SortBy        string
-	SortDir       string
-	Limit         int32
-	Offset        int32
+	// Difficulties: the rounded average level is any of them.
+	Difficulties []int32
+	Visibility   Visibility
+	SortBy       string
+	SortDir      string
+	Limit        int32
+	Offset       int32
 }
 
 // statuses is Statuses plus the single Status.
@@ -215,7 +218,7 @@ func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]Listed, er
 		Scope:           p.Visibility.Scope,
 		EventIds:        p.Visibility.EventIDs,
 		Infrastructure:  p.Visibility.Infrastructure,
-		Fit:             p.Visibility.Fit,
+		Fits:            p.Visibility.Fits,
 		ViewerID:        p.Visibility.ViewerID,
 		CursorCreatedAt: p.CursorCreatedAt,
 		CursorID:        p.CursorID,
@@ -238,9 +241,9 @@ func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]Listed, er
 func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]Listed, error) {
 	rows, err := r.q.ListExercisesPage(ctx, postgres.ListExercisesPageParams{
 		Search: p.Search, Tags: orEmpty(p.Tags), TagsAll: orEmpty(p.TagsAll), TagsNone: orEmpty(p.TagsNone), AuthorIds: orEmpty(p.AuthorIDs),
-		Statuses: p.statuses(), Archived: p.Archived, DifficultyMin: p.DifficultyMin, DifficultyMax: p.DifficultyMax,
+		Statuses: p.statuses(), Archived: p.Archived, DifficultyMin: p.DifficultyMin, DifficultyMax: p.DifficultyMax, Difficulties: p.Difficulties,
 		SortBy: p.SortBy, SortDir: p.SortDir, LimitVal: p.Limit, OffsetVal: p.Offset,
-		Scope: p.Visibility.Scope, EventIds: p.Visibility.EventIDs, Infrastructure: p.Visibility.Infrastructure, Fit: p.Visibility.Fit, ViewerID: p.Visibility.ViewerID,
+		Scope: p.Visibility.Scope, EventIds: p.Visibility.EventIDs, Infrastructure: p.Visibility.Infrastructure, Fits: p.Visibility.Fits, ViewerID: p.Visibility.ViewerID,
 	})
 	if err != nil {
 		return nil, err
@@ -276,8 +279,8 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]Listed, erro
 func (r *Repository) CountPage(ctx context.Context, p PageParams) (int64, error) {
 	return r.q.CountExercisesPage(ctx, postgres.CountExercisesPageParams{
 		Search: p.Search, Tags: orEmpty(p.Tags), TagsAll: orEmpty(p.TagsAll), TagsNone: orEmpty(p.TagsNone), AuthorIds: orEmpty(p.AuthorIDs),
-		Statuses: p.statuses(), Archived: p.Archived, DifficultyMin: p.DifficultyMin, DifficultyMax: p.DifficultyMax,
-		Scope: p.Visibility.Scope, EventIds: p.Visibility.EventIDs, Infrastructure: p.Visibility.Infrastructure, Fit: p.Visibility.Fit, ViewerID: p.Visibility.ViewerID,
+		Statuses: p.statuses(), Archived: p.Archived, DifficultyMin: p.DifficultyMin, DifficultyMax: p.DifficultyMax, Difficulties: p.Difficulties,
+		Scope: p.Visibility.Scope, EventIds: p.Visibility.EventIDs, Infrastructure: p.Visibility.Infrastructure, Fits: p.Visibility.Fits, ViewerID: p.Visibility.ViewerID,
 	})
 }
 

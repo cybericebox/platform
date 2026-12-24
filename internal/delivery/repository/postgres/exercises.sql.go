@@ -65,7 +65,7 @@ WHERE ($2::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || $2::
                                 AND ee.event_id = ANY ($6::uuid[]))))
   AND ($7::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = ($7::text = 'yes'))
-  AND ($8::text = '' OR exercise_version_fit(exercises.published_version_id) = $8::text)
+  AND (coalesce(cardinality($8::text[]), 0) = 0 OR exercise_version_fit(exercises.published_version_id) = ANY ($8::text[]))
   AND ($1::uuid IS NULL OR exercise_readable_by(exercises.id, $1::uuid))
 `
 
@@ -77,7 +77,7 @@ type CountExercisesParams struct {
 	Scope          string        `json:"scope"`
 	EventIds       []uuid.UUID   `json:"event_ids"`
 	Infrastructure string        `json:"infrastructure"`
-	Fit            string        `json:"fit"`
+	Fits           []string      `json:"fits"`
 }
 
 func (q *Queries) CountExercises(ctx context.Context, arg CountExercisesParams) (int64, error) {
@@ -89,7 +89,7 @@ func (q *Queries) CountExercises(ctx context.Context, arg CountExercisesParams) 
 		arg.Scope,
 		arg.EventIds,
 		arg.Infrastructure,
-		arg.Fit,
+		arg.Fits,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -156,7 +156,8 @@ WITH listed AS (SELECT e.id,
                   -- The level shown is the rounded average; a task without one never passes a range.
                   AND ($12::int = 0 OR round(version.avg_difficulty) >= $12::int)
                   AND ($13::int = 0 OR round(version.avg_difficulty) <= $13::int)
-                  AND ($14::text = '' OR exercise_version_fit(e.published_version_id) = $14::text)
+                  AND (coalesce(cardinality($14::int[]), 0) = 0 OR round(version.avg_difficulty)::int = ANY ($14::int[]))
+                  AND (coalesce(cardinality($15::text[]), 0) = 0 OR exercise_version_fit(e.published_version_id) = ANY ($15::text[]))
                   AND ($2::uuid IS NULL OR exercise_readable_by(e.id, $2::uuid)))
 SELECT count(*)
 FROM listed
@@ -177,7 +178,8 @@ type CountExercisesPageParams struct {
 	Infrastructure string        `json:"infrastructure"`
 	DifficultyMin  int32         `json:"difficulty_min"`
 	DifficultyMax  int32         `json:"difficulty_max"`
-	Fit            string        `json:"fit"`
+	Difficulties   []int32       `json:"difficulties"`
+	Fits           []string      `json:"fits"`
 }
 
 func (q *Queries) CountExercisesPage(ctx context.Context, arg CountExercisesPageParams) (int64, error) {
@@ -195,7 +197,8 @@ func (q *Queries) CountExercisesPage(ctx context.Context, arg CountExercisesPage
 		arg.Infrastructure,
 		arg.DifficultyMin,
 		arg.DifficultyMax,
-		arg.Fit,
+		arg.Difficulties,
+		arg.Fits,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -870,7 +873,7 @@ WHERE ($2::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || $2::
                                 AND ee.event_id = ANY ($6::uuid[]))))
   AND ($7::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = ($7::text = 'yes'))
-  AND ($8::text = '' OR exercise_version_fit(exercises.published_version_id) = $8::text)
+  AND (coalesce(cardinality($8::text[]), 0) = 0 OR exercise_version_fit(exercises.published_version_id) = ANY ($8::text[]))
   AND ($1::uuid IS NULL OR exercise_readable_by(exercises.id, $1::uuid))
   AND (exercises.created_at, exercises.id) < ($9::timestamptz, $10::uuid)
 ORDER BY exercises.created_at DESC, exercises.id DESC
@@ -885,7 +888,7 @@ type ListExercisesCursorParams struct {
 	Scope           string        `json:"scope"`
 	EventIds        []uuid.UUID   `json:"event_ids"`
 	Infrastructure  string        `json:"infrastructure"`
-	Fit             string        `json:"fit"`
+	Fits            []string      `json:"fits"`
 	CursorCreatedAt time.Time     `json:"cursor_created_at"`
 	CursorID        uuid.UUID     `json:"cursor_id"`
 	LimitVal        int32         `json:"limit_val"`
@@ -913,7 +916,7 @@ func (q *Queries) ListExercisesCursor(ctx context.Context, arg ListExercisesCurs
 		arg.Scope,
 		arg.EventIds,
 		arg.Infrastructure,
-		arg.Fit,
+		arg.Fits,
 		arg.CursorCreatedAt,
 		arg.CursorID,
 		arg.LimitVal,
@@ -1059,7 +1062,8 @@ WITH listed AS (SELECT e.id,
                   -- The level shown is the rounded average; a task without one never passes a range.
                   AND ($16::int = 0 OR round(version.avg_difficulty) >= $16::int)
                   AND ($17::int = 0 OR round(version.avg_difficulty) <= $17::int)
-                  AND ($18::text = '' OR exercise_version_fit(e.published_version_id) = $18::text)
+                  AND (coalesce(cardinality($18::int[]), 0) = 0 OR round(version.avg_difficulty)::int = ANY ($18::int[]))
+                  AND (coalesce(cardinality($19::text[]), 0) = 0 OR exercise_version_fit(e.published_version_id) = ANY ($19::text[]))
                   AND ($6::uuid IS NULL OR exercise_readable_by(e.id, $6::uuid)))
 SELECT exercises.id, exercises.name, exercises.description, exercises.tags, exercises.created_at, exercises.created_by, exercises.updated_at, exercises.updated_by, exercises.draft_version_id, exercises.published_version_id, exercises.archived_at, exercises.scope, exercises.owner_event_id, exercises.access_level, exercises.origin_event_id, exercises.forked_from_exercise_id, exercises.forked_from_version_id, listed.status, listed.author_name, listed.author_id,
        listed.visible_name, listed.visible_description, listed.visible_tags,
@@ -1118,7 +1122,8 @@ type ListExercisesPageParams struct {
 	Infrastructure string        `json:"infrastructure"`
 	DifficultyMin  int32         `json:"difficulty_min"`
 	DifficultyMax  int32         `json:"difficulty_max"`
-	Fit            string        `json:"fit"`
+	Difficulties   []int32       `json:"difficulties"`
+	Fits           []string      `json:"fits"`
 }
 
 type ListExercisesPageRow struct {
@@ -1143,7 +1148,8 @@ type ListExercisesPageRow struct {
 // event) — for the others a catalog exercise is simply "published".
 // tags: any of them; tags_all: every one of them; tags_none: none of them.
 // statuses: any of them (empty: every status). archived: exclude | only | any.
-// difficulty_min/max: the rounded average level 1..5, inclusive (0: no bound).
+// difficulty_min/max: the rounded average level 1..5, inclusive (0: no bound); difficulties: that level is any of
+// them (empty: any).
 func (q *Queries) ListExercisesPage(ctx context.Context, arg ListExercisesPageParams) ([]ListExercisesPageRow, error) {
 	rows, err := q.db.Query(ctx, listExercisesPage,
 		arg.Statuses,
@@ -1163,7 +1169,8 @@ func (q *Queries) ListExercisesPage(ctx context.Context, arg ListExercisesPagePa
 		arg.Infrastructure,
 		arg.DifficultyMin,
 		arg.DifficultyMax,
-		arg.Fit,
+		arg.Difficulties,
+		arg.Fits,
 	)
 	if err != nil {
 		return nil, err

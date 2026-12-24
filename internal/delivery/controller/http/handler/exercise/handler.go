@@ -463,6 +463,7 @@ func (h *Handler) capabilities(ctx *gin.Context) {
 // @Param    author    query  []string  false  "author (creator) ids, repeated or comma-separated, max 100: any of them (offset pages only)"  collectionFormat(multi)
 // @Param    difficultyMin  query  int  false  "lowest rounded average difficulty level, 1 elementary … 5 expert; tasks without one are excluded (offset pages only)"
 // @Param    difficultyMax  query  int  false  "highest rounded average difficulty level, 1..5 (offset pages only)"
+// @Param    difficulty     query  []int  false  "rounded average difficulty level 1..5, repeated or comma-separated: any of them (offset pages only)"  collectionFormat(multi)
 // @Param    cursor    query  string    false  "id of the last row of the previous page"
 // @Param    page      query  int       false  "1-based page; selects offset pagination"
 // @Param    pageSize  query  int       false  "page size"
@@ -473,7 +474,7 @@ func (h *Handler) capabilities(ctx *gin.Context) {
 // @Param    scope     query  string    false  "catalog, event, or empty for both"
 // @Param    event     query  []string  false  "event ids, repeated or comma-separated (max 100): relevant to ANY of them"  collectionFormat(multi)
 // @Param    infrastructure  query  string  false  "yes or no"
-// @Param    suitability     query  string  false  "competition, mixed or not_for_events (by the published version)"
+// @Param    suitability     query  []string  false  "competition, mixed or not_for_events (by the published version), repeated or comma-separated: any of them"  collectionFormat(multi)
 // @Success  200  {object}  response.Response{data=pagination.CursorPage[exerciseListItemResponse]}
 // @Failure  400  {object}  response.Response
 // @Router   /exercises [get]

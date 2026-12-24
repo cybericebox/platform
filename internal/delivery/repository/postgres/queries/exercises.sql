@@ -63,7 +63,7 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
                                 AND ee.event_id = ANY (sqlc.arg(event_ids)::uuid[]))))
   AND (sqlc.arg(infrastructure)::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
-  AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(exercises.published_version_id) = sqlc.arg(fit)::text)
+  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(exercises.published_version_id) = ANY (sqlc.arg(fits)::text[]))
   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(exercises.id, sqlc.narg(viewer_id)::uuid))
   AND (exercises.created_at, exercises.id) < (sqlc.arg(cursor_created_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
 ORDER BY exercises.created_at DESC, exercises.id DESC
@@ -90,7 +90,7 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
                                 AND ee.event_id = ANY (sqlc.arg(event_ids)::uuid[]))))
   AND (sqlc.arg(infrastructure)::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
-  AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(exercises.published_version_id) = sqlc.arg(fit)::text)
+  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(exercises.published_version_id) = ANY (sqlc.arg(fits)::text[]))
   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(exercises.id, sqlc.narg(viewer_id)::uuid));
 
 -- name: ListExercisesPage :many
@@ -99,7 +99,8 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
 -- event) — for the others a catalog exercise is simply "published".
 -- tags: any of them; tags_all: every one of them; tags_none: none of them.
 -- statuses: any of them (empty: every status). archived: exclude | only | any.
--- difficulty_min/max: the rounded average level 1..5, inclusive (0: no bound).
+-- difficulty_min/max: the rounded average level 1..5, inclusive (0: no bound); difficulties: that level is any of
+-- them (empty: any).
 WITH listed AS (SELECT e.id,
                        COALESCE(version.name, e.name)::text AS visible_name,
                        COALESCE(version.description, e.description)::text AS visible_description,
@@ -162,7 +163,8 @@ WITH listed AS (SELECT e.id,
                   -- The level shown is the rounded average; a task without one never passes a range.
                   AND (sqlc.arg(difficulty_min)::int = 0 OR round(version.avg_difficulty) >= sqlc.arg(difficulty_min)::int)
                   AND (sqlc.arg(difficulty_max)::int = 0 OR round(version.avg_difficulty) <= sqlc.arg(difficulty_max)::int)
-                  AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(e.published_version_id) = sqlc.arg(fit)::text)
+                  AND (coalesce(cardinality(sqlc.arg(difficulties)::int[]), 0) = 0 OR round(version.avg_difficulty)::int = ANY (sqlc.arg(difficulties)::int[]))
+                  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(e.published_version_id) = ANY (sqlc.arg(fits)::text[]))
                   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(e.id, sqlc.narg(viewer_id)::uuid)))
 SELECT sqlc.embed(exercises), listed.status, listed.author_name, listed.author_id,
        listed.visible_name, listed.visible_description, listed.visible_tags,
@@ -262,7 +264,8 @@ WITH listed AS (SELECT e.id,
                   -- The level shown is the rounded average; a task without one never passes a range.
                   AND (sqlc.arg(difficulty_min)::int = 0 OR round(version.avg_difficulty) >= sqlc.arg(difficulty_min)::int)
                   AND (sqlc.arg(difficulty_max)::int = 0 OR round(version.avg_difficulty) <= sqlc.arg(difficulty_max)::int)
-                  AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(e.published_version_id) = sqlc.arg(fit)::text)
+                  AND (coalesce(cardinality(sqlc.arg(difficulties)::int[]), 0) = 0 OR round(version.avg_difficulty)::int = ANY (sqlc.arg(difficulties)::int[]))
+                  AND (coalesce(cardinality(sqlc.arg(fits)::text[]), 0) = 0 OR exercise_version_fit(e.published_version_id) = ANY (sqlc.arg(fits)::text[]))
                   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(e.id, sqlc.narg(viewer_id)::uuid)))
 SELECT count(*)
 FROM listed
