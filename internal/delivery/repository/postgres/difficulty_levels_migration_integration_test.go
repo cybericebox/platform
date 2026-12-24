@@ -12,9 +12,9 @@ import (
 	"github.com/cybericebox/backend/internal/testhelpers"
 )
 
-// Migration 0320 turns the six difficulty levels into five: "trivial" joins "elementary", "insane" becomes "expert",
+// Migration 0321 turns the six difficulty levels into five: "trivial" joins "elementary", "insane" becomes "expert",
 // in the stored tasks and in the points table of an event. Stored points of tasks are not touched.
-func TestMigration0320FiveDifficultyLevels(t *testing.T) {
+func TestMigration0321FiveDifficultyLevels(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
 	run := func(path string) {
@@ -24,7 +24,7 @@ func TestMigration0320FiveDifficultyLevels(t *testing.T) {
 		_, err = db.Pool.Exec(ctx, string(script))
 		require.NoError(t, err)
 	}
-	run("migrations/0320_five_difficulty_levels.down.sql")
+	run("migrations/0321_five_difficulty_levels.down.sql")
 
 	ex := mustCreateExercise(t, exerciseRepo.New(db.Queries), "Levels")
 	version := uuid.Must(uuid.NewV7())
@@ -36,7 +36,7 @@ func TestMigration0320FiveDifficultyLevels(t *testing.T) {
 	rtExec(t, db, `UPDATE events SET points_by_difficulty =
 		'{"elementary": 50, "trivial": 90, "easy": 200, "medium": 300, "hard": 500, "insane": 900}' WHERE id = $1`, event.ID)
 
-	run("migrations/0320_five_difficulty_levels.up.sql")
+	run("migrations/0321_five_difficulty_levels.up.sql")
 
 	var levels, name, table string
 	var average float64
