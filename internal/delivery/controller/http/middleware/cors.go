@@ -46,6 +46,10 @@ func HandleCORS(policy OriginPolicy) gin.HandlerFunc {
 		if render {
 			renderResponseHeaders(ctx)
 		}
+		// The answer depends on Origin whether or not one came: a cache that keeps the answer to a plain <img> and
+		// gives it to a cross-origin request of the same address would hand it out without the CORS headers. Whoever
+		// sets Vary after this names Origin again.
+		ctx.Writer.Header().Add("Vary", "Origin")
 		origin := ctx.GetHeader("Origin")
 		if origin == "" {
 			ctx.Next()
@@ -101,7 +105,6 @@ func HandleCORS(policy OriginPolicy) gin.HandlerFunc {
 func setCORSHeaders(ctx *gin.Context, origin string) {
 	ctx.Header("Access-Control-Allow-Origin", origin)
 	ctx.Header("Access-Control-Allow-Credentials", "true")
-	ctx.Header("Vary", "Origin")
 	if IsEventRenderRoute(ctx.Request.URL.Path) {
 		renderResponseHeaders(ctx)
 	}
