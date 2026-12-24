@@ -2,8 +2,6 @@ package exercise
 
 import (
 	"context"
-	"github.com/cybericebox/backend/internal/authz/rights"
-	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	"strings"
 	"time"
 
@@ -11,9 +9,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	"github.com/cybericebox/backend/pkg/pagination"
@@ -82,7 +82,7 @@ func (u *ExerciseUseCase) GetExerciseFor(ctx context.Context, actor Actor, id uu
 			if entityErr != nil {
 				return ExerciseView{}, model.ErrPlatform.WithError(entityErr).WithMessage("Failed to get exercise").Err()
 			}
-			view.Cover = u.cover(e, view.Name, view.Tags, view.Description)
+			view.Cover = cover(e, view.Name, view.Tags, view.Description)
 		} else if readErr != nil && !repositoryTools.IsObjectNotFoundError(readErr) {
 			return ExerciseView{}, model.ErrPlatform.WithError(readErr).WithMessage("Failed to read working metadata").Err()
 		}
@@ -286,7 +286,7 @@ func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, 
 		items := make([]ExerciseListItem, 0, len(exercises))
 		for _, e := range exercises {
 			item := toExerciseListItem(e.Exercise, e.Status)
-			item.Cover = u.cover(e.Exercise, item.Name, item.Tags, item.Description)
+			item.Cover = cover(e.Exercise, item.Name, item.Tags, item.Description)
 			item.AuthorID = uuidPtr(e.AuthorID)
 			item.AuthorName, item.AvgDifficulty, item.TaskCount, item.TaskNames, item.VariantCount = e.AuthorName, e.AvgDifficulty, e.TaskCount, e.TaskNames, e.VariantCount
 			items = append(items, item)
@@ -328,7 +328,7 @@ func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, 
 	items := make([]ExerciseListItem, 0, len(exercises))
 	for _, e := range exercises {
 		item := toExerciseListItem(e.Exercise, e.Status)
-		item.Cover = u.cover(e.Exercise, item.Name, item.Tags, item.Description)
+		item.Cover = cover(e.Exercise, item.Name, item.Tags, item.Description)
 		item.AuthorID = uuidPtr(authors[e.ID])
 		items = append(items, item)
 	}

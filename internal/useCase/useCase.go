@@ -368,7 +368,6 @@ func NewUseCase(deps Dependencies) *UseCase {
 	eventUC := eventUseCase.NewEventUseCase(
 		eventUseCase.Dependencies{
 			AutoRecreate:             autoRecreateRepo.New(deps.Repo.Pool()),
-			ExerciseCipher:           deps.ExerciseCipher,
 			WaitDetails:              waitDetailRepo.New(deps.Repo.Pool()),
 			StandVariables:           instanceValueRepo.New(deps.Repo.Pool()),
 			LabChecks:                labCheckRepo.New(deps.Repo.Pool()),

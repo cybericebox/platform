@@ -13,7 +13,6 @@ import (
 
 	"github.com/cybericebox/backend/internal/authz/rights"
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
-	coverModel "github.com/cybericebox/backend/internal/model/cover"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
@@ -21,6 +20,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/platformSettingsRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
@@ -1017,7 +1017,7 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 		}
 		selection := selectionIdentity(item.ExerciseVersionID, item.VariantID)
 		bigTask := PreviewBigTask{ID: selection, Name: entry.Name, Story: version.Narrative.Story, StoryPlaceholders: version.Narrative.Placeholders, Files: narrativeFiles(version.Narrative)}
-		bigTask.Cover = u.covers.Make(coverModel.Module(entry.ID, entry.IsEventScoped(), entry.ForkedFromExerciseID), entry.Name, version.Tags, version.Description)
+		bigTask.Cover = coverModel.Make(coverModel.Module(entry.ID, entry.IsEventScoped(), entry.ForkedFromExerciseID), entry.Name, version.Tags, version.Description)
 		if e = u.fillModuleFileSizes(ctx, bigTask.Files); e != nil {
 			return PreviewBoard{}, e
 		}

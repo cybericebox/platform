@@ -1,16 +1,14 @@
 package coverModel
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"testing"
 
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-type oneKey byte
-
-func (k oneKey) DeriveKeys(string) [][32]byte { return [][32]byte{{byte(k)}} }
 
 func TestChooseOrderOfSources(t *testing.T) {
 	// A tag leads over the title, the title over the description.
@@ -70,16 +68,14 @@ func TestTopicsAreWellFormed(t *testing.T) {
 	}
 }
 
-func TestMakerSeedFollowsTheModule(t *testing.T) {
-	maker, module := NewMaker(oneKey(1)), uuid.Must(uuid.NewV7())
-	first := maker.Make(module, "Нічний гість", []string{"ssh"}, "")
-	renamed := maker.Make(module, "Інша назва", []string{"ssh"}, "")
-	assert.Equal(t, first, renamed)
-	assert.Len(t, first.Seed, 16)
-	assert.NotEqual(t, first.Seed, maker.Make(uuid.Must(uuid.NewV7()), "", nil, "").Seed)
-	assert.NotEqual(t, first.Seed, NewMaker(oneKey(2)).Make(module, "", nil, "").Seed)
-	var none *Maker
-	assert.Nil(t, none.Make(module, "", nil, ""))
+func TestMakeSeedFollowsTheModule(t *testing.T) {
+	module := uuid.FromStringOrNil("01998a1c-7c00-7000-8000-000000000001")
+	first := Make(module, "Нічний гість", []string{"ssh"}, "")
+	assert.Equal(t, first, Make(module, "Інша назва", []string{"ssh"}, ""))
+	// The first 8 bytes of sha256("module-cover-v1:" + id): the same on every installation and after any key change.
+	sum := sha256.Sum256([]byte("module-cover-v1:01998a1c-7c00-7000-8000-000000000001"))
+	assert.Equal(t, hex.EncodeToString(sum[:8]), first.Seed)
+	assert.NotEqual(t, first.Seed, Make(uuid.Must(uuid.NewV7()), "", nil, "").Seed)
 }
 
 func TestKnownTags(t *testing.T) {

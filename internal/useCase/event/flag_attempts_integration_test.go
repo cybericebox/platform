@@ -12,8 +12,6 @@ import (
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/useCase/event"
-	"github.com/cybericebox/backend/pkg/secret"
-	"github.com/stretchr/testify/require"
 )
 
 type flagAttemptFixture struct {
@@ -35,11 +33,8 @@ func newFlagAttemptFixture(t *testing.T) *flagAttemptFixture {
 		t.Fatal(err)
 	}
 	f.shiftLifecycle(t, -10*time.Minute, 2*time.Hour)
-	covers, err := secret.NewFromBytes(make([]byte, 32))
-	require.NoError(t, err)
 	uc := event.NewEventUseCase(event.Dependencies{
-		ExerciseCipher: covers,
-		Repo:           f.db.Queries, UoW: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(f.db.Pool)),
+		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(f.db.Pool)),
 		SignalPublishers: event.NewOutboxSignalPublisherFactory(time.Now),
 	})
 	if err := uc.ReconcileEventStands(ctx); err != nil {

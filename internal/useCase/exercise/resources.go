@@ -68,7 +68,7 @@ func (u *ExerciseUseCase) versionView(ctx context.Context, v exerciseModel.Exerc
 	view := toVersionView(v)
 	// Best effort: a version is read without its cover rather than not at all.
 	if e, err := u.exercises.GetByID(ctx, v.ExerciseID); err == nil {
-		view.Cover = u.cover(e, v.Name, v.Tags, v.Description)
+		view.Cover = cover(e, v.Name, v.Tags, v.Description)
 	}
 	view.Resources = u.versionResources(ctx, v.ExerciseID, v.Variants)
 	view.Elevation = u.elevationView(ctx, v.ExerciseID, "")

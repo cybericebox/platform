@@ -2,7 +2,6 @@
 package coverModel
 
 import (
-	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -19,9 +18,6 @@ import (
 // MaxObjects is the most parts one cover holds.
 const MaxObjects = 3
 
-// KeyPurpose names the key the seeds are made with.
-const KeyPurpose = "module-cover-v1"
-
 // Cover is what a site draws a module with. Objects are part ids, the main one first; none means the form made of the
 // letters of the name. Seed fixes the arrangement: it follows the module, not its name.
 type Cover struct {
@@ -29,27 +25,15 @@ type Cover struct {
 	Seed    string   `json:"Seed"`
 }
 
-// Maker makes covers with a keyed seed, so that the seed does not tell the module. A nil Maker makes none.
-type Maker struct{ key [32]byte }
-
-type keyDeriver interface {
-	DeriveKeys(purpose string) [][32]byte
-}
-
-// NewMaker takes the current key of the ring; every maker of one ring gives the same seeds.
-func NewMaker(keys keyDeriver) *Maker {
-	return &Maker{key: keys.DeriveKeys(KeyPurpose)[0]}
-}
+// seedPurpose keeps the seed apart from any other hash of a module id.
+const seedPurpose = "module-cover-v1:"
 
 // Make is the cover of a module. The module is the catalog one: a copy made for an event keeps the arrangement of its
-// origin. Only what the reader is shown anyway goes in: tags, name and description of the version on screen.
-func (m *Maker) Make(module uuid.UUID, title string, tags []string, description string) *Cover {
-	if m == nil {
-		return nil
-	}
-	mac := hmac.New(sha256.New, m.key[:])
-	mac.Write(module.Bytes())
-	seed := hex.EncodeToString(mac.Sum(nil)[:8])
+// origin. The seed is a hash of its id, which tells nothing to somebody who does not have the id already. Only what the
+// reader is shown anyway goes in: tags, name and description of the version on screen.
+func Make(module uuid.UUID, title string, tags []string, description string) *Cover {
+	sum := sha256.Sum256([]byte(seedPurpose + module.String()))
+	seed := hex.EncodeToString(sum[:8])
 	return &Cover{Objects: Choose(seed, title, tags, description), Seed: seed}
 }
 

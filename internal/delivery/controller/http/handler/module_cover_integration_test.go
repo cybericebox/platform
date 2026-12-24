@@ -15,7 +15,6 @@ type moduleCover struct {
 // A catalog module carries its cover on the card, in the list and on a version, chosen from what the reader is shown.
 func TestCatalogModuleCover(t *testing.T) {
 	f := newCatalogEntry(t)
-	f.covers = true
 	f.exec(`UPDATE exercise_versions SET tags = ARRAY['ssh'] WHERE exercise_id = $1`, f.mine)
 	f.exec(`UPDATE exercises SET tags = ARRAY['ssh'] WHERE id = $1`, f.mine)
 

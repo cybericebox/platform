@@ -56,7 +56,7 @@ type BigTaskView struct {
 }
 
 // bigTaskViews decides every big task of the team with the one rule and projects what the board may show.
-func bigTaskViews(covers *coverModel.Maker, tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, now time.Time) ([]BigTaskView, map[uuid.UUID]teamChallengeRepo.Place) {
+func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, now time.Time) ([]BigTaskView, map[uuid.UUID]teamChallengeRepo.Place) {
 	places := make(map[uuid.UUID]teamChallengeRepo.Place, len(tasks))
 	out := make([]BigTaskView, 0, len(tasks))
 	decide := func(task teamChallengeRepo.BigTaskOfTeam) taskAccessModel.BigTask {
@@ -85,7 +85,7 @@ func bigTaskViews(covers *coverModel.Maker, tasks []teamChallengeRepo.BigTaskOfT
 		}
 		view.CoverFileID = task.Narrative.CoverFileID
 		if decision.State != taskAccessModel.BigTaskClosed {
-			view.Cover = covers.Make(task.ModuleID, task.Name, task.Tags, task.Description)
+			view.Cover = coverModel.Make(task.ModuleID, task.Name, task.Tags, task.Description)
 			view.Story = task.Narrative.Story
 			view.StoryPlaceholders = task.Narrative.Placeholders
 			view.Files = narrativeFiles(task.Narrative)

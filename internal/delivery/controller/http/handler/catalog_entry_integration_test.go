@@ -32,7 +32,6 @@ import (
 	infrastructureUseCase "github.com/cybericebox/backend/internal/useCase/infrastructure"
 	mediaUseCase "github.com/cybericebox/backend/internal/useCase/media"
 	calendarUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
-	"github.com/cybericebox/backend/pkg/secret"
 )
 
 // catalogUseCase is what the routes of the catalog are served by, as the application composes it.
@@ -66,8 +65,6 @@ type catalogEntry struct {
 	mine, foreign  uuid.UUID
 	author, theirs uuid.UUID
 	version        uuid.UUID
-	// covers: the exercise cipher is set, so modules carry their generated covers.
-	covers bool
 	// noFactor: the person has added no second factor.
 	noFactor bool
 }
@@ -127,13 +124,7 @@ func (f *catalogEntry) call(person uuid.UUID, method, path string) (int, string)
 	prot := protection.New(protection.Dependencies{UseCase: personSession{id: person}, Config: auth, Rights: store, Factors: factors})
 	router := gin.New()
 	router.Use(gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, _ any) { c.AbortWithStatus(http.StatusTeapot) }), response.WithErrorHandler)
-	deps := exerciseUseCase.Dependencies{Rights: rights.NewChecker(store, factors, nil), Repo: f.db.Queries}
-	if f.covers {
-		cipher, err := secret.NewFromBytes(make([]byte, 32))
-		require.NoError(f.t, err)
-		deps.Cipher = cipher
-	}
-	uc := exerciseUseCase.NewExerciseUseCase(deps)
+	uc := exerciseUseCase.NewExerciseUseCase(exerciseUseCase.Dependencies{Rights: rights.NewChecker(store, factors, nil), Repo: f.db.Queries})
 	exerciseHandler.NewExerciseAPIHandler(catalogUseCase{ExerciseUseCase: uc, MediaUseCase: mediaUseCase.NewMediaUseCase(mediaUseCase.Dependencies{Repo: f.db.Queries, Storage: testhelpers.NewMemoryStorage(), FilesSealer: testhelpers.FilesSealer()})}, prot).Init(router.Group("api"))
 	req := httptest.NewRequest(method, path, strings.NewReader("{}"))
 	req.Host = hosts.API
