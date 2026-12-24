@@ -16,11 +16,11 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain/brainfake"
 	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	"github.com/cybericebox/backend/internal/useCase/assistant"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -817,7 +817,7 @@ func TestASavedTaskIsAuditedOnceLikeAnImport(t *testing.T) {
 	}
 	e := entries[0]
 	if e.ActorID != userOne || e.Target != "exercise:"+taskID.String()+" source:assistant" || e.Method != http.MethodPost || e.ResponseStatus != http.StatusOK ||
-		e.Route != "/api/assistant/sessions/:id/save" || e.Permission != string(rbac.PermSelf) {
+		e.Route != "/api/assistant/sessions/:id/save" || e.Permission != string(rights.BrainUse) {
 		t.Fatalf("entry: %+v", e)
 	}
 }

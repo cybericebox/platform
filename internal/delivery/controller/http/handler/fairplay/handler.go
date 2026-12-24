@@ -10,6 +10,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
@@ -141,7 +142,7 @@ func (h *Handler) evidence(c *gin.Context) {
 	// A GET is not audited by the middleware; a read of addresses is written to the journal on purpose, and BEFORE the
 	// addresses are read: when the journal cannot be written nothing is returned (fail closed).
 	if auditErr := h.useCase.RecordAdminAction(c.Request.Context(), adminAuditUseCase.Entry{
-		ActorID: claims.UserID, Permission: string(rbac.PermPlatformAuditRead), Method: c.Request.Method, Route: c.FullPath(),
+		ActorID: claims.UserID, Permission: audit.Permission(c, rbac.PermPlatformAuditRead), Method: c.Request.Method, Route: c.FullPath(),
 		ResponseStatus: 200, Target: "fairplay-finding:" + findingID.String(),
 	}); auditErr != nil {
 		response.AbortWithError(c, auditErr)

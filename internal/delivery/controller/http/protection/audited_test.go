@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
@@ -62,4 +63,24 @@ var readingPosts = []string{
 	"/api/notifications/templates/email/preview",
 	"/api/settings/image-registry/check",
 	"/api/settings/image-registry/repositories",
+}
+
+// An entry keeps the right the route asked, not the name of the sign-in gate in front of it.
+func TestAuditRecordsTheRightOfTheRoute(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, c := range []struct{ method, path, want string }{
+		{http.MethodPut, "/api/mail/settings/footer", "mail.edit"},
+		{http.MethodPost, "/api/auth/passkeys/registration/finish", "self"},
+	} {
+		r, got := gin.New(), ""
+		gate := rbac.PermSelf
+		if c.want != "self" {
+			gate = rbac.PermPlatformSettingsWrite
+		}
+		r.Handle(c.method, c.path, func(ctx *gin.Context) { got = audit.Permission(ctx, gate) })
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(c.method, c.path, nil))
+		if got != c.want {
+			t.Errorf("%s %s: %q, want %q", c.method, c.path, got, c.want)
+		}
+	}
 }

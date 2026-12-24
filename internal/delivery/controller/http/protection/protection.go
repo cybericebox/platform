@@ -233,7 +233,7 @@ func (p *Protection) recordAudit(
 	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx.Request.Context()), auditRecordTimeout)
 	defer cancel()
 	if err := p.useCase.RecordAdminAction(auditCtx, adminAuditUseCase.Entry{
-		ActorID: claims.UserID, Permission: string(required), Method: ctx.Request.Method,
+		ActorID: claims.UserID, Permission: audit.Permission(ctx, required), Method: ctx.Request.Method,
 		Route: ctx.FullPath(), ResponseStatus: status, Target: target, Known: known, Changes: audit.Changes(ctx),
 		IP: clientip.Public(clientaddr.FromRequest(ctx.Request)),
 	}); err != nil {

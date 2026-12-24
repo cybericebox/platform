@@ -5,8 +5,19 @@ package audit
 import (
 	"github.com/gin-gonic/gin"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
+	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 )
+
+// Permission is what an entry records: the right the route asked (routerights; the first one when it names
+// several). A route that asks only a session keeps the name of its sign-in gate.
+func Permission(ctx *gin.Context, gate rbac.Permission) string {
+	if need, ok := routerights.Of(ctx.Request.Method, ctx.FullPath()); ok {
+		return string(need.Rights()[0])
+	}
+	return string(gate)
+}
 
 const targetKey = "adminAuditTarget"
 

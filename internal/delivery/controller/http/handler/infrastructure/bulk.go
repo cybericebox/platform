@@ -202,7 +202,7 @@ func (h *Handler) bulkTerminateTestLabs(ctx *gin.Context) {
 func (h *Handler) auditBulkItem(ctx *gin.Context, actor uuid.UUID, target string, status int) {
 	_ = h.useCase.RecordAdminAction(ctx.Request.Context(), adminAuditUseCase.Entry{
 		ActorID:        actor,
-		Permission:     string(rbac.PermInfrastructureWrite),
+		Permission:     audit.Permission(ctx, rbac.PermInfrastructureWrite),
 		Method:         ctx.Request.Method,
 		Route:          ctx.FullPath(),
 		ResponseStatus: status,
