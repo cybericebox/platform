@@ -10,11 +10,6 @@ import type { ExerciseOwnership, ExercisePermissions } from "@/api/exercises/cat
 
 export type RbacCheck = (permission: string) => boolean
 
-/** The app opens for admins, for anyone with an event membership and for anyone who holds a module. */
-export function hasCatalogAccess(access: ExerciseAccess): boolean {
-  return access.IsAdmin || access.Events.length > 0 || access.HasModuleGrants
-}
-
 /** Rights derived from RBAC only — used when /exercises/access is unavailable. */
 export function accessFromRbac(can: RbacCheck): ExerciseAccess {
   return {

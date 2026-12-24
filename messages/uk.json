@@ -1026,7 +1026,7 @@
   "exercises.filter.infraAll": "Усі",
   "exercises.filter.infraYes": "Потрібна (стенд + VPN)",
   "exercises.filter.infraNo": "Не потрібна (лише прапор)",
-  "exercises.grants.email": "Пошта людини",
+  "exercises.grants.email": "Людина",
   "exercises.grants.close": "Закрити",
   "exercises.grants.level.module_uses": "Використання",
   "exercises.grants.level.catalog_reader": "Перегляд",
@@ -2239,5 +2239,13 @@
   "exercises.assistant.step.solve": "Пробне розвʼязання",
   "exercises.assistant.step.grade": "Оцінка складності",
   "exercises.assistant.size.kb": "{kb} КБ",
-  "exercises.assistant.result.solved": "Модель розвʼязала {solved} з {runs}"
+  "exercises.assistant.result.solved": "Модель розвʼязала {solved} з {runs}",
+  "ui.person.search": "Імʼя або пошта",
+  "ui.person.found": "Знайдені люди",
+  "ui.person.other": "Вибрати іншу людину",
+  "ui.person.willInvite": "Отримає запрошення",
+  "ui.person.invite": "Запросити {email}",
+  "ui.person.nobody": "Нікого не знайдено. Введіть імʼя або повну адресу.",
+  "ui.person.noAccount": "Акаунта з такою адресою немає",
+  "ui.person.failed": "Пошук не працює. Введіть повну адресу."
 }

@@ -11,7 +11,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import { Input } from "@/components/ui/input"
+import type { PersonPick } from "@/api/people"
+import { PersonField } from "@/components/people/PersonField"
 import { LoadError } from "@/components/ui/load-error"
 import { Segmented } from "@/components/ui/segmented"
 import { SelectMenu } from "@/components/ui/select-menu"
@@ -172,23 +173,26 @@ export function ModuleAccessDialog({ moduleId, onClose, onAuthorChanged, onHande
 
 const roleOptions = (t: ReturnType<typeof useT>) => MODULE_ROLES.map((value) => ({ value, label: t(`exercises.grants.level.${value}`), description: t(`exercises.grants.roleHelp.${value}`) }))
 
-/** An address field with its own error: an address that cannot be added is said here. */
-function useAddress() {
+/** The field for a person with its own error: somebody who cannot be added is said here. */
+function usePerson() {
   const t = useT()
-  const [email, setEmail] = useState("")
+  const [person, setPerson] = useState<{ pick: PersonPick; name: string } | null>(null)
   const [error, setError] = useState("")
+  // Another key is an empty field.
+  const [round, setRound] = useState(0)
   const errorId = useId()
+  const fieldId = useId()
   return {
-    email, errorId, error,
-    set: (value: string) => { setEmail(value); setError("") },
+    person,
+    reset: () => { setPerson(null); setError(""); setRound((n) => n + 1) },
     /** True when the failure belongs to the field. */
     take: (cause: unknown) => {
       if (exerciseErrorCode(cause) !== ERR_NO_ACCOUNT) return false
       setError(t("exercises.grants.noAccount"))
       return true
     },
-    input: (label: string, disabled: boolean) => <Input type="email" className="h-10" value={email} disabled={disabled} aria-label={label} placeholder={label}
-      aria-invalid={Boolean(error) || undefined} aria-describedby={error ? errorId : undefined} onChange={(event) => { setEmail(event.target.value); setError("") }} />,
+    input: (label: string, disabled: boolean) => <PersonField key={round} id={fieldId} disabled={disabled} aria-label={label}
+      aria-invalid={Boolean(error) || undefined} aria-describedby={error ? errorId : undefined} onChange={(pick, name) => { setPerson(pick && { pick, name }); setError("") }} />,
     message: error && <p id={errorId} role="alert" className="text-xs text-destructive">{error}</p>,
   }
 }
@@ -202,8 +206,8 @@ function AddForm({ moduleId, onAdded }: { moduleId: string; onAdded: () => Promi
   const [until, setUntil] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const address = useAddress()
-  const who = kind === "user" ? address.email.trim() : group
+  const field = usePerson()
+  const who = kind === "user" ? field.person !== null : group !== ""
 
   // Only somebody who may see the groups is offered a group.
   useEffect(() => {
@@ -219,14 +223,16 @@ function AddForm({ moduleId, onAdded }: { moduleId: string; onAdded: () => Promi
     setError("")
     try {
       const grant = { Role: role, ExpiresAt: until ? new Date(until).toISOString() : null }
-      await giveModuleAccess(moduleId, kind === "user" ? { SubjectType: "user", Email: who, ...grant } : { SubjectType: "group", SubjectID: who, ...grant })
-      address.set("")
+      const pick = field.person?.pick
+      await giveModuleAccess(moduleId, kind === "group" || !pick ? { SubjectType: "group", SubjectID: group, ...grant }
+        : "UserID" in pick ? { SubjectType: "user", SubjectID: pick.UserID, ...grant } : { SubjectType: "user", Email: pick.Email, ...grant })
+      field.reset()
       setGroup("")
       setUntil("")
       toast.success(t("exercises.grants.added"))
       await onAdded()
     } catch (cause) {
-      if (!address.take(cause)) setError(exerciseErrorMessage(cause))
+      if (!field.take(cause)) setError(exerciseErrorMessage(cause))
     } finally {
       setBusy(false)
     }
@@ -236,7 +242,7 @@ function AddForm({ moduleId, onAdded }: { moduleId: string; onAdded: () => Promi
     {Boolean(groups?.length) && <Segmented ariaLabel={t("exercises.grants.kind")} className="justify-self-start" value={kind} onChange={(value) => { setKind(value as "user" | "group"); setError("") }}
       options={[{ value: "user", label: t("exercises.grants.person") }, { value: "group", label: t("exercises.grants.group") }]} />}
     {kind === "user"
-      ? <>{address.input(t("exercises.grants.email"), busy)}{address.message}</>
+      ? <>{field.input(t("exercises.grants.email"), busy)}{field.message}</>
       : <SelectMenu ariaLabel={t("exercises.grants.group")} value={group} onChange={setGroup} disabled={busy} className="h-10 w-full" placeholder={t("exercises.grants.pickGroup")}
         options={(groups ?? []).map(({ ID, Name }) => ({ value: ID, label: Name }))} />}
     <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
@@ -251,29 +257,29 @@ function AddForm({ moduleId, onAdded }: { moduleId: string; onAdded: () => Promi
 /** Names the author by address: the hand-over of the author, or the author of a module left without one. */
 function AuthorForm({ moduleId, label, onDone, onCancel }: { moduleId: string; label: string; onDone: (email: string) => void; onCancel?: () => void }) {
   const t = useT()
-  const address = useAddress()
+  const field = usePerson()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (!address.email.trim() || busy) return
+    if (!field.person || busy) return
     setBusy(true)
     setError("")
     try {
-      await setModuleAuthor(moduleId, address.email.trim())
-      onDone(address.email.trim())
+      await setModuleAuthor(moduleId, field.person.pick)
+      onDone(field.person.name)
     } catch (cause) {
-      if (!address.take(cause)) setError(exerciseErrorMessage(cause))
+      if (!field.take(cause)) setError(exerciseErrorMessage(cause))
       setBusy(false)
     }
   }
 
-  const send = <Button type="submit" disabled={!address.email.trim()} busy={busy} busyLabel={t("exercises.grants.saving")}>{label}</Button>
+  const send = <Button type="submit" disabled={!field.person} busy={busy} busyLabel={t("exercises.grants.saving")}>{label}</Button>
   const failure = error && <p role="alert" className="text-sm text-destructive">{error}</p>
   // In its own dialog the buttons sit in the footer; above the list the button stands beside the field.
   if (onCancel) return <form onSubmit={(event) => void submit(event)} className="grid gap-3">
-    <div className="grid gap-1">{address.input(t("exercises.grants.email"), busy)}{address.message}</div>
+    <div className="grid gap-1">{field.input(t("exercises.grants.email"), busy)}{field.message}</div>
     {failure}
     <DialogFooter>
       <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>{t("admin.exPage.dialog.cancel")}</Button>
@@ -283,10 +289,10 @@ function AuthorForm({ moduleId, label, onDone, onCancel }: { moduleId: string; l
 
   return <form onSubmit={(event) => void submit(event)} className="grid gap-2">
     <div className="flex flex-wrap items-center gap-2">
-      <div className="min-w-0 flex-1 basis-56">{address.input(t("exercises.grants.email"), busy)}</div>
+      <div className="min-w-0 flex-1 basis-56">{field.input(t("exercises.grants.email"), busy)}</div>
       {send}
     </div>
-    {address.message}
+    {field.message}
     {failure}
   </form>
 }

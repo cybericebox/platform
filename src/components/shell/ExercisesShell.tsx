@@ -14,9 +14,7 @@ import { setImportActor } from "@/lib/importJobs"
 import { ErrorPage } from "@/components/ErrorPage"
 import { PageLoader } from "@/components/ui/spinner"
 import { ShellFrame } from "./ShellFrame"
-import { NoAccessScreen } from "./NoAccessScreen"
 import { SignInRedirect } from "./SignInRedirect"
-import { hasCatalogAccess } from "@/lib/exerciseRights"
 import { AccessProvider, useExerciseAccess } from "./AccessContext"
 
 export function ExercisesShell({ children }: { children: React.ReactNode }) {
@@ -61,10 +59,6 @@ function AccessGate({ children }: { children: React.ReactNode }) {
   // The rights did not load (5xx, network): an error with a retry, not the no-access screen.
   if (error) return <FramedShell owner="error"><ErrorPage mode="block" status={500} error={error} onRetry={retry} /></FramedShell>
   if (loading || !access) return <Waiting pathname={pathname} />
-
-  // Neither admin nor an event member (403) → the no-access screen (do NOT loop to sign-in).
-  // The bar stays, so the person can sign out or go to another site; the sidebar's sections are not theirs to open.
-  if (!hasCatalogAccess(access)) return <FramedShell owner={owner} bare><NoAccessScreen /></FramedShell>
 
   // The lab testing page is full-screen on its own: none of the catalog chrome.
   if (pathname.startsWith("/test")) {

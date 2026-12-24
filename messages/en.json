@@ -1026,7 +1026,7 @@
   "exercises.filter.infraAll": "All",
   "exercises.filter.infraYes": "Needed (stand + VPN)",
   "exercises.filter.infraNo": "Not needed (flag only)",
-  "exercises.grants.email": "Person's email",
+  "exercises.grants.email": "Person",
   "exercises.grants.close": "Close",
   "exercises.grants.level.module_uses": "Use",
   "exercises.grants.level.catalog_reader": "View",
@@ -2239,5 +2239,13 @@
   "exercises.assistant.step.solve": "Trial solving",
   "exercises.assistant.step.grade": "Rating the difficulty",
   "exercises.assistant.size.kb": "{kb} KB",
-  "exercises.assistant.result.solved": "The model solved {solved} of {runs}"
+  "exercises.assistant.result.solved": "The model solved {solved} of {runs}",
+  "ui.person.search": "Name or email",
+  "ui.person.found": "People found",
+  "ui.person.other": "Choose another person",
+  "ui.person.willInvite": "Will get an invitation",
+  "ui.person.invite": "Invite {email}",
+  "ui.person.nobody": "Nobody found. Enter a name or the full address.",
+  "ui.person.noAccount": "There is no account with this address",
+  "ui.person.failed": "The search does not work. Enter the full address."
 }

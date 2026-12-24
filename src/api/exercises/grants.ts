@@ -4,6 +4,7 @@
  * GET/POST /api/exercises/:id/grants, PATCH/DELETE /api/exercises/:id/grants/:grantID, PUT /api/exercises/:id/owner.
  * The routes ask module.access.grant: without it the list is refused; with it but not being the author only reads.
  */
+import type { PersonPick } from "@/api/people"
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/api/client"
 
 /** The roles the dialog gives; each one includes the previous and all let one add the module to an event. */
@@ -27,7 +28,7 @@ export type ModuleGrant = {
   AttachedEvents: number
 }
 
-export type ModuleGrantInput = ({ SubjectType: "user"; Email: string } | { SubjectType: "group"; SubjectID: string }) & {
+export type ModuleGrantInput = ({ SubjectType: "user"; Email: string } | { SubjectType: "user"; SubjectID: string } | { SubjectType: "group"; SubjectID: string }) & {
   Role: ModuleRole
   ExpiresAt: string | null
 }
@@ -54,8 +55,8 @@ export async function takeModuleAccess(moduleId: string, grantId: string): Promi
 }
 
 /** Hands the module over (its author), or names one for a module left without an author (full access). */
-export async function setModuleAuthor(moduleId: string, email: string): Promise<void> {
-  await apiPut(`${base(moduleId)}/owner`, { Email: email })
+export async function setModuleAuthor(moduleId: string, person: PersonPick): Promise<void> {
+  await apiPut(`${base(moduleId)}/owner`, person)
 }
 
 /** Refused to everybody who may not see the groups. */
