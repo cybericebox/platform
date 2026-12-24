@@ -9,7 +9,6 @@ const SMALL_PLACES: string[] = [
   "components/editor/VariablePickerMenu.tsx",
   "components/exercises/HintsEditor.tsx",
   "components/exercises/ImportTargetPicker.tsx",
-  "components/exercises/catalog/FilterChip.tsx",
   "components/exercises/editor/infra/DefenseView.tsx",
   "components/exercises/editor/infra/IconPicker.tsx",
   "components/exercises/editor/infra/sections/EnvBlock.tsx",
@@ -17,6 +16,7 @@ const SMALL_PLACES: string[] = [
   "components/exercises/editor/infra/sections/PortsSection.tsx",
   "components/exercises/editor/tasks/StatePane.tsx",
   "components/exercises/editor/test/DossierTab.tsx",
+  "components/table/PersonSearch.tsx",
   "components/user-menus/site.tsx",
 ]
 
