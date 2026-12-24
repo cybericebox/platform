@@ -7,7 +7,7 @@ import {previewModuleFileUrl} from "@/api/participantPreview";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
 import {richTextHasContent} from "@/components/event/content/richTextState";
 import {useParticipantPreview} from "@/components/event/ParticipantPreview";
-import {AutoCover} from "@/components/event/AutoCover";
+import {ModuleCover} from "@/components/event/ModuleCover";
 import {AttachmentDownload} from "./AttachmentDownload";
 import {labChallenge, type BigTask} from "./bigTaskModel";
 import {descriptionValues} from "./descriptionValues";
@@ -40,7 +40,7 @@ export function ModuleIntro({task, stages, modal, onStart}: {task: BigTask; stag
             // A picture of the organizer's: the box gives its size.
             // eslint-disable-next-line @next/next/no-img-element
             ? <img className="event-intro__cover" src={task.coverURL} alt="" referrerPolicy="no-referrer" />
-            : <span className="event-intro__drawn"><AutoCover name={task.title} /></span>}
+            : <span className="event-intro__drawn"><ModuleCover cover={task.cover} title={task.title} /></span>}
         {lab
             ? <ChallengeModal {...modal} inline labOnly lead={{placeholders, render: legend}} challenge={lab} stage={stages.find(item => item.ID === lab.StageID) ?? null} onClose={() => undefined} />
             : legend({...descriptionValues(placeholders, undefined), openVariables: {}})}

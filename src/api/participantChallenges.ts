@@ -149,6 +149,8 @@ export const bigTaskSchema = z.object({
     StoryPlaceholders: z.array(placeholderSchema).nullish().transform(value => value ?? []),
     // A path of the API (/api/events/{e}/teams/exercises/{id}/cover): the address of the API goes in front. Only here, never on a question.
     CoverURL: z.string().nullish().transform(value => value ? (value.startsWith("/") ? `${requireApiOrigin()}${value}` : value) : null),
+    // The drawn cover the backend chose; absent while the task is closed.
+    Cover: z.object({Objects: z.array(z.string()).nullish(), Seed: z.string().nullish()}).nullish(),
     Order: z.number().int().nullish().transform(value => value ?? 0),
     State: z.enum(BIG_TASK_STATES).catch("open"),
     Reason: z.enum(BIG_TASK_REASONS).catch(""),

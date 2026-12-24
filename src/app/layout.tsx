@@ -7,7 +7,7 @@ import "@/styles/navbar.css";
 import "@/styles/tower.css";
 import "@/styles/event-participant-shell.css";
 import "@/styles/event-bigtasks.css";
-import "@/styles/auto-cover.css";
+import "@/styles/module-cover.css";
 import "@/styles/event-task.css";
 import "@/styles/event-theory.css";
 import "@/styles/event-manage-now.css";
