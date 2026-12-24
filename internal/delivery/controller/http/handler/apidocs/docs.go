@@ -33081,7 +33081,7 @@ const docTemplate = `{
         },
         "/notifications/templates/email/preview": {
             "post": {
-                "description": "Renders subject, preheader and body with the dispatch renderer and sample variables (type defaults overlaid by Values). Images are embedded as data: URIs instead of cid: parts. A missing/non-image file or inline images over the per-email cap are 400. Nothing is persisted. A caller who may send broadcasts but may not change templates gets a text-only preview: block presets are not read and a body with an uploaded image is 400.",
+                "description": "Renders subject, preheader and body with the dispatch renderer and sample variables (type defaults overlaid by Values). Images are embedded as data: URIs instead of cid: parts. A missing/non-image file or inline images over the per-email cap are 400. Nothing is persisted. A caller who may send broadcasts but may not change templates sees block presets and the uploaded images used by a preset, a saved broadcast template or a published template; any other uploaded image is 400.",
                 "consumes": [
                     "application/json"
                 ],

@@ -137,12 +137,12 @@ func (g grantsOf) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
 	return rights.Grants{All: []rights.Grant{{Role: "test", Rights: g}}}, nil
 }
 
-// Only somebody who may change templates gets stored blocks and images; a
-// sender of broadcasts gets the text-only preview.
-func TestPreviewEmail_TextOnlyWithoutRightToChangeTemplates(t *testing.T) {
+// Only somebody who may change templates may preview any upload; a sender of
+// broadcasts sees the stored images alone.
+func TestPreviewEmail_StoredImagesOnlyWithoutRightToChangeTemplates(t *testing.T) {
 	cases := map[string]struct {
-		held     grantsOf
-		textOnly bool
+		held       grantsOf
+		storedOnly bool
 	}{
 		"sends broadcasts":  {grantsOf{rights.BroadcastView, rights.BroadcastSend}, true},
 		"changes templates": {grantsOf{rights.TemplatesView, rights.TemplatesEdit}, false},
@@ -161,7 +161,7 @@ func TestPreviewEmail_TextOnlyWithoutRightToChangeTemplates(t *testing.T) {
 			w := postPreview(engine, `{"NotificationType":"participant.approval_registration.approved","Body":[]}`)
 
 			require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-			assert.Equal(t, tc.textOnly, uc.previewed.TextOnly)
+			assert.Equal(t, tc.storedOnly, uc.previewed.StoredImagesOnly)
 		})
 	}
 }

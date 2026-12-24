@@ -13,6 +13,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	mailModel "github.com/cybericebox/backend/internal/model/mail"
 	notificationModel "github.com/cybericebox/backend/internal/model/notification"
+	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
 	emailModel "github.com/cybericebox/backend/internal/model/notification/email"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
 	"github.com/cybericebox/backend/internal/useCase/notification/channels/render"
@@ -27,10 +28,11 @@ type PreviewInput struct {
 	// Values are sample variable values; a variable missing here takes the
 	// notification type's default (the `default` tag of its payload).
 	Values map[string]string
-	// TextOnly renders nothing that is stored: no block preset and no
-	// uploaded image is read, only what the input holds and the footer. It is
-	// for a caller who may see a message but may not change templates.
-	TextOnly bool
+	// StoredImagesOnly embeds an uploaded image only when a block preset, a
+	// saved broadcast template or a published template of the platform uses
+	// that file; any other file is refused. It is for a caller who may see a
+	// message but may not change templates.
+	StoredImagesOnly bool
 }
 
 // PreviewOutput is the rendered draft. HTML equals the dispatched HTML, footer
@@ -62,10 +64,40 @@ type EventPreviewScope struct {
 }
 
 // PreviewEmail renders a platform template draft with the platform brand.
-// Nothing is persisted; any uploaded PNG/JPEG may be embedded (the platform
-// template write rule), whether referenced yet or not.
+// Nothing is persisted. Any uploaded PNG/JPEG may be embedded (the platform
+// template write rule), whether referenced yet or not, unless the input asks
+// for stored images only.
 func (u *NotificationEmailTemplateUseCase) PreviewEmail(ctx context.Context, in PreviewInput) (PreviewOutput, error) {
-	return Preview(ctx, u.templates, u.images, u.footers, nil, in)
+	var stored storedBodies
+	if in.StoredImagesOnly {
+		stored = u.storedTemplateBodies
+	}
+	return preview(ctx, u.templates, u.images, u.footers, nil, stored, in)
+}
+
+// storedBodies loads the bodies of the stored templates whose images a
+// stored-images-only preview may show.
+type storedBodies func(ctx context.Context) ([]json.RawMessage, error)
+
+// storedTemplateBodies are the bodies of the saved platform broadcast
+// templates and of the published platform email templates.
+func (u *NotificationEmailTemplateUseCase) storedTemplateBodies(ctx context.Context) ([]json.RawMessage, error) {
+	saved, err := u.broadcasts.ListTemplates(ctx, nil, broadcastModel.MaxTemplates)
+	if err != nil {
+		return nil, err
+	}
+	published, err := u.templates.List(ctx, "", notificationModel.TemplateStatusPublished, nil)
+	if err != nil {
+		return nil, err
+	}
+	bodies := make([]json.RawMessage, 0, len(saved)+len(published))
+	for _, t := range saved {
+		bodies = append(bodies, t.Content.EmailBody)
+	}
+	for _, t := range published {
+		bodies = append(bodies, t.Body)
+	}
+	return bodies, nil
 }
 
 // SetFooterSource wires the footer builder of the mail use case (composition
@@ -89,6 +121,12 @@ func (u *NotificationEmailTemplateUseCase) SetFooterSource(footers FooterSource)
 // ErrTemplateInlineTooLarge. Preset and media load failures stay platform
 // errors. images may be nil for a draft without uploaded images.
 func Preview(ctx context.Context, presets PresetLister, images *TemplateImages, footers FooterSource, scope *EventPreviewScope, in PreviewInput) (PreviewOutput, error) {
+	return preview(ctx, presets, images, footers, scope, nil, in)
+}
+
+// preview is Preview with the stored templates a stored-images-only input may
+// take images from (nil: those of the presets alone).
+func preview(ctx context.Context, presets PresetLister, images *TemplateImages, footers FooterSource, scope *EventPreviewScope, stored storedBodies, in PreviewInput) (PreviewOutput, error) {
 	typ := notificationTypes.NotificationType(in.NotificationType)
 	if !notificationTypes.Supports(typ, notificationTypes.NotificationChannelEmail) {
 		return PreviewOutput{}, notificationModel.ErrInvalidTemplateVariables.
@@ -97,13 +135,9 @@ func Preview(ctx context.Context, presets PresetLister, images *TemplateImages, 
 	if err := render.ValidateStyling(in.Styling); err != nil {
 		return PreviewOutput{}, err
 	}
-	var presetList []emailModel.BlockPreset
-	if !in.TextOnly {
-		list, err := presets.ListPresets(ctx)
-		if err != nil {
-			return PreviewOutput{}, model.ErrPlatform.WithError(err).WithMessage("Failed to load block presets").Err()
-		}
-		presetList = list
+	presetList, err := presets.ListPresets(ctx)
+	if err != nil {
+		return PreviewOutput{}, model.ErrPlatform.WithError(err).WithMessage("Failed to load block presets").Err()
 	}
 	var scopeEventID *uuid.UUID
 	if scope != nil {
@@ -133,9 +167,19 @@ func Preview(ctx context.Context, presets PresetLister, images *TemplateImages, 
 		// failure here comes from the draft itself.
 		return PreviewOutput{}, previewInvalid(err)
 	}
+	var allowed map[uuid.UUID]bool
 	parts, err := loadInlineParts(ctx, composed.Assets, brand, func(ctx context.Context, id uuid.UUID) ([]byte, string, error) {
-		if in.TextOnly {
-			return nil, "", templateImageInvalid(fmt.Errorf("image file %s cannot be shown in a text-only preview", id))
+		if in.StoredImagesOnly {
+			if allowed == nil {
+				set, err := storedImageIDs(ctx, presetList, stored)
+				if err != nil {
+					return nil, "", model.ErrPlatform.WithError(err).WithMessage("Failed to check preview image").Err()
+				}
+				allowed = set
+			}
+			if !allowed[id] {
+				return nil, "", templateImageInvalid(fmt.Errorf("image file %s is not used by a stored template", id))
+			}
 		}
 		return images.previewFile(ctx, scope, id)
 	})
@@ -164,6 +208,29 @@ func Preview(ctx context.Context, presets PresetLister, images *TemplateImages, 
 		html, _ = footer.Append(html, "")
 	}
 	return PreviewOutput{Subject: composed.Subject, Preheader: composed.Preheader, HTML: html}, nil
+}
+
+// storedImageIDs are the files the image blocks of the presets and of the
+// stored templates use.
+func storedImageIDs(ctx context.Context, presets []emailModel.BlockPreset, stored storedBodies) (map[uuid.UUID]bool, error) {
+	var bodies []json.RawMessage
+	if stored != nil {
+		list, err := stored(ctx)
+		if err != nil {
+			return nil, err
+		}
+		bodies = list
+	}
+	for _, p := range presets {
+		bodies = append(bodies, p.Blocks)
+	}
+	ids := map[uuid.UUID]bool{}
+	for _, body := range bodies {
+		for _, id := range render.ImageFileIDs(body) {
+			ids[id] = true
+		}
+	}
+	return ids, nil
 }
 
 // previewInvalid turns a render failure into the 4xx ErrTemplatePreviewInvalid

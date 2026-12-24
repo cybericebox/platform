@@ -18,6 +18,7 @@ import (
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	notificationModel "github.com/cybericebox/backend/internal/model/notification"
 	"github.com/cybericebox/backend/internal/model/notification/branding"
+	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
 	signalModel "github.com/cybericebox/backend/internal/model/signal"
 	userModel "github.com/cybericebox/backend/internal/model/user"
@@ -235,25 +236,51 @@ func TestPreviewEmail_UnknownBodyVariableRendersEmptyLikeDispatch(t *testing.T) 
 	require.NoError(t, err)
 }
 
-// A text-only preview reads nothing stored: the repository takes no call, a
-// preset block renders empty and an uploaded image is refused.
-func TestPreviewEmail_TextOnlyReadsNothingStored(t *testing.T) {
-	repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
+// A stored-images-only preview renders presets and shows the images that a
+// preset, a saved broadcast template or a published template uses; any other
+// file is refused.
+func TestPreviewEmail_StoredImagesOnly(t *testing.T) {
 	media := newFakeTemplateMedia()
-	pngID := media.addBlob("image/png", []byte("png-bytes"))
-	uc := emailUseCase.NewNotificationEmailTemplateUseCase(repo, media)
+	blob := func(data string) uuid.UUID { return media.addBlob("image/png", []byte(data)) }
+	inPreset, inSaved, inPublished, foreign := blob("preset"), blob("saved"), blob("published"), blob("foreign")
+	presetID := uuid.Must(uuid.NewV7())
+	presetBody := json.RawMessage(`[{"type":"preset","preset_id":"` + presetID.String() + `"}]`)
 
-	out, err := uc.PreviewEmail(context.Background(), emailUseCase.PreviewInput{
-		NotificationType: string(previewType), Subject: "Hi", TextOnly: true,
-		Body: json.RawMessage(`[{"type":"logo"},{"type":"preset","preset_id":"` + uuid.Must(uuid.NewV7()).String() + `"}]`),
-	})
-	require.NoError(t, err)
-	require.Contains(t, out.HTML, `src="data:image/png;base64,`)
+	cases := map[string]struct {
+		body  json.RawMessage
+		shows string
+	}{
+		"preset rendered":          {presetBody, "preset"},
+		"image of a preset":        {imageBody(inPreset.String()), "preset"},
+		"image of a saved one":     {imageBody(inSaved.String()), "saved"},
+		"image of a published one": {imageBody(inPublished.String()), "published"},
+		"foreign image":            {imageBody(foreign.String()), ""},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			repo.EXPECT().ListEmailBlockPresets(gomock.Any()).Return([]postgres.NotificationEmailBlockPreset{
+				{ID: presetID, Blocks: imageBody(inPreset.String())},
+			}, nil)
+			repo.EXPECT().ListNotificationBroadcastTemplates(gomock.Any(), postgres.ListNotificationBroadcastTemplatesParams{
+				ScopeFilter: "platform", LimitVal: broadcastModel.MaxTemplates,
+			}).Return([]postgres.ListNotificationBroadcastTemplatesRow{{EmailBody: imageBody(inSaved.String())}}, nil).MaxTimes(1)
+			repo.EXPECT().ListEmailTemplates(gomock.Any(), postgres.ListEmailTemplatesParams{
+				StatusFilter: string(notificationModel.TemplateStatusPublished),
+			}).Return([]postgres.NotificationEmailTemplate{{Body: imageBody(inPublished.String())}}, nil).MaxTimes(1)
+			uc := emailUseCase.NewNotificationEmailTemplateUseCase(repo, media)
 
-	_, err = uc.PreviewEmail(context.Background(), emailUseCase.PreviewInput{
-		NotificationType: string(previewType), Subject: "Hi", TextOnly: true, Body: imageBody(pngID.String()),
-	})
-	requireInvalidInput(t, notificationModel.ErrTemplateImageInvalid, err)
+			out, err := uc.PreviewEmail(context.Background(), emailUseCase.PreviewInput{
+				NotificationType: string(previewType), Subject: "Hi", Body: tc.body, StoredImagesOnly: true,
+			})
+			if tc.shows == "" {
+				requireInvalidInput(t, notificationModel.ErrTemplateImageInvalid, err)
+				return
+			}
+			require.NoError(t, err)
+			require.Contains(t, out.HTML, `src="`+dataURI("image/png", []byte(tc.shows))+`"`)
+		})
+	}
 }
 
 func TestPreviewEmail_PresetLoadFailureIsPlatformError(t *testing.T) {
