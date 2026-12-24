@@ -141,6 +141,10 @@ export function buildDraft(shape: DraftShape = "rich") {
     ID: FIXTURE_DRAFT_ID, ExerciseID: FIXTURE_EXERCISE_ID, Status: "draft", Label: "",
     Name: "Routing and service", Description: "Set up dynamic routing between two routers and find the hidden service behind them.", Tags: ["network", "academy"],
     AdminNote: "The frr image is built from FRR 9.1. Check the script time limit on r2 before publishing.",
+    Narrative: {
+      CoverFileID: null, Story: lexical("The night shift reports that the branch office has lost its route to the file server.\nBring the routing back and find what hides behind the server."), Placeholders: [],
+      Files: [{ FileID: "f-map", Name: "branch-map.pdf", ContentHash: "map" }],
+    },
     Variants: [
       { ID: V1, Index: 1, Note: "Main variant", Weight: 2, Tasks: stateOnly(first), Topology: topology() },
       { ID: V2, Index: 2, Note: "Variant B: another flag and file", Weight: 1, LinkedTo: V1, Tasks: stateOnly(variantTwo(shape)), Topology: topology() },

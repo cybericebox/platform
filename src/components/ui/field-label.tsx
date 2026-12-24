@@ -35,7 +35,7 @@ export function FieldLabel({ text, required = false, help, helpText, helpLines, 
   className?: string
   labelClassName?: string
   /** `span` for a heading or a group caption that is not bound to one control. */
-  as?: "label" | "span" | "h3" | "h4"
+  as?: "label" | "span" | "h2" | "h3" | "h4"
   /** Extra inline content after the «?» (a badge). */
   children?: ReactNode
 }) {

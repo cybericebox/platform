@@ -1,7 +1,7 @@
 "use client"
 
 import { Activity, ArrowDown, ArrowUp, BookOpen, ChevronDown, CircleDot, Ellipsis, FileText, Flag, Link2, ListChecks, Plus, Trash2 } from "lucide-react"
-import { useRef, useState, type ReactNode } from "react"
+import { useRef, useState } from "react"
 import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -18,14 +18,18 @@ export const kindLabel = (choice: CheckChoice | "theory") => t(`ed.b.kind.${choi
 /** What can be added: something to do, or something to read. */
 const ADD_KINDS: TaskKind[] = ["practice", "theory"]
 
-/** The two kinds behind one «add» control. */
-export function AddMenu({ children, onAdd }: { children: ReactNode; onAdd: (kind: TaskKind) => void }) {
-  return <DropdownMenu>
-    <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-    <DropdownMenuContent align="start">
-      {ADD_KINDS.map((kind) => <DropdownMenuItem key={kind} onSelect={() => onAdd(kind)}>{t(`ed.b.kind.${kind}`)}</DropdownMenuItem>)}
-    </DropdownMenuContent>
-  </DropdownMenu>
+/** Both kinds in sight, each saying what it is: a theory task must be as easy to find as a practice one. */
+export function AddButtons({ onAdd }: { onAdd: (kind: TaskKind) => void }) {
+  return <div role="group" aria-label={t("ed.b.rail.add")} className="rail-add-group">
+    <p aria-hidden="true" className="rail-add-title">{t("ed.b.rail.add")}</p>
+    {ADD_KINDS.map((kind) => {
+      const Icon = kind === "theory" ? BookOpen : Flag
+      return <button key={kind} type="button" className="rail-add" aria-label={t("ed.b.rail.addKind", { kind: t(`ed.b.kind.${kind}`) })} onClick={() => onAdd(kind)}>
+        <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+        <span className="min-w-0"><span className="block font-medium text-foreground">{t(`ed.b.kind.${kind}`)}</span><span className="block text-xs">{t(`ed.b.rail.addHint.${kind}`)}</span></span>
+      </button>
+    })}
+  </div>
 }
 
 /** "Flag · after 1, 2" — the second line of a rail item. */
@@ -113,6 +117,6 @@ export function TaskRail({ rows, selected, onSelect, editable, phone, onAdd, onM
         </li>
       })}
     </ul>
-    {editable && <AddMenu onAdd={onAdd}><button type="button" className="rail-add"><Plus aria-hidden="true" className="h-4 w-4" />{t("ed.b.rail.add")}</button></AddMenu>}
+    {editable && <AddButtons onAdd={onAdd} />}
   </nav>
 }

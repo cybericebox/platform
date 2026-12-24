@@ -19,7 +19,7 @@
   "ed.shell.linked.done": "Variant {n} is now separate",
   "ed.shell.linked.note": "Preview: variant {n} is based on {base}; only answers, files and images can be its own.",
   "ed.shell.linked.title": "Detach the variant from its base?",
-  "ed.shell.menu.document": "Document (YAML of the current state)",
+  "ed.shell.menu.document": "Module file (YAML)",
   "ed.shell.menu.documentTitle": "Document",
   "ed.shell.tab.general": "General",
   "ed.shell.tab.infrastructure": "Infrastructure",

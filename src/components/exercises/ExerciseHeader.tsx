@@ -146,10 +146,6 @@ function MoreMenu(props: ExerciseHeaderProps) {
       </DropdownMenuTrigger>
     </HoverTooltip>
     <DropdownMenuContent align="end" className="w-72">
-      <DropdownMenuGroup aria-label={t("admin.exGuide.zavdannia")}>
-        <DropdownMenuItem asChild className="gap-2"><Link href={guideHref("zavdannia")}><BookOpen aria-hidden="true" className={ICON} />{t("admin.exGuide.zavdannia")}</Link></DropdownMenuItem>
-      </DropdownMenuGroup>
-      <DropdownMenuSeparator />
       {props.onDocument && <>
         <DropdownMenuGroup aria-label={t("ed.shell.menu.documentTitle")}>
           <DropdownMenuItem className="gap-2" onSelect={props.onDocument}><FileCode aria-hidden="true" className={ICON} />{t("ed.shell.menu.document")}</DropdownMenuItem>

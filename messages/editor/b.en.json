@@ -458,6 +458,8 @@
   "ed.b.kind.theory": "Theory",
   "ed.b.kind.practice": "Practice",
   "ed.b.kind.stateNote": "Not for events",
+  "ed.b.rail.addHint.practice": "With an answer check",
+  "ed.b.rail.addHint.theory": "Reading only",
   "ed.b.rail.addKind": "Add: {kind}",
   "ed.b.check.choiceHint": "the participant picks from the options",
   "ed.b.check.matchHint": "the participant matches the pairs",

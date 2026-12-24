@@ -35,7 +35,7 @@ export type DescriptionEditorConfig = Pick<RichTextEditorProps, "variables" | "u
 function HintTextEditor({ text, onChange, disabled, invalid, ariaLabel, describedBy, fieldName, config }: { text: string; onChange: (text: string) => void; disabled: boolean; invalid: boolean; ariaLabel: string; describedBy?: string; fieldName: string; config?: DescriptionEditorConfig }) {
   const [local, setLocal] = useState<{ text: string; state: LexicalState | null }>({ text: "", state: null })
   const value = local.text === text && local.state ? local.state : hintTextToState(text)
-  return <RichTextEditor {...config} value={value} disabled={disabled} ariaLabel={ariaLabel} ariaDescribedBy={describedBy} invalid={invalid} fieldName={fieldName}
+  return <RichTextEditor {...config} value={value} disabled={disabled} ariaLabel={ariaLabel} ariaDescribedBy={describedBy} invalid={invalid} fieldName={fieldName} minHeightClassName="min-h-20"
     placeholder={t("exercises.hints.textPlaceholder")}
     onChange={(state) => {
       const next = stateToHintText(state)
@@ -94,6 +94,8 @@ export function HintsEditor({ variantIndex, taskIndex, disabled, editor, textsOn
       <div className="subtask-section-title">
         <FieldLabel as="h4" id={headingId} text={t("exercises.hints.title")} labelClassName="text-sm" help={{ intro: t("exercises.hints.help"), default: t("ed.b.hints.default") }} />
         <span className="text-xs font-normal text-muted-foreground">{hints.length}/{MAX_HINTS}</span>
+        {!structureLocked && <SectionAddButton label={t("exercises.hints.add")} onClick={add}
+          blockedReason={canAddHint(hints) ? null : t("exercises.hints.limitReached", { max: MAX_HINTS })} />}
       </div>
       <FieldError path={base} />
       {hints.length === 0 ? (
@@ -142,8 +144,6 @@ export function HintsEditor({ variantIndex, taskIndex, disabled, editor, textsOn
           })}
         </ol>
       )}
-      {!structureLocked && <div className="flex subtask-add-left"><SectionAddButton label={t("exercises.hints.add")} onClick={add}
-        blockedReason={canAddHint(hints) ? null : t("exercises.hints.limitReached", { max: MAX_HINTS })} /></div>}
       <ConfirmDialog open={removing !== null} tone="danger" onCancel={() => setRemoving(null)} title={t("admin.ex.removeTitle")} description={t("admin.ex.removeDescription")}
         confirmLabel={t("exercises.hints.remove")} onConfirm={() => { if (removing !== null) remove(removing); setRemoving(null) }} />
     </section>
