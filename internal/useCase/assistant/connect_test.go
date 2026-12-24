@@ -79,7 +79,7 @@ func TestConnectRefusalsAreTypedAndStoreNothing(t *testing.T) {
 		in   assistant.ConnectInput
 		want error
 	}{
-		"endpoint with a scheme": {with(func(in *assistant.ConnectInput) { in.Endpoint = "https://brain.test:443" }), assistantModel.ErrBrainEndpoint.Err()},
+		"endpoint with a scheme":  {with(func(in *assistant.ConnectInput) { in.Endpoint = "https://brain.test:443" }), assistantModel.ErrBrainEndpoint.Err()},
 		"endpoint without a port": {with(func(in *assistant.ConnectInput) { in.Endpoint = "brain.test" }), assistantModel.ErrBrainEndpoint.Err()},
 		"bad gRPC endpoint":       {with(func(in *assistant.ConnectInput) { in.GRPCEndpoint = "brain.test:0" }), assistantModel.ErrBrainEndpoint.Err()},
 		"no token":                {with(func(in *assistant.ConnectInput) { in.EnrollmentToken = "" }), assistantModel.ErrBrainTokenRefused.Err()},

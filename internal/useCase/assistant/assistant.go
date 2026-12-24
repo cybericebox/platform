@@ -93,6 +93,8 @@ type (
 		// Saves remembers how a session was saved; Subjects keeps the users' pseudonyms.
 		Saves    SaveStore
 		Subjects SubjectStore
+		// Sessions remembers where the brain serves each session; nil: everything at the address of the connection (tests).
+		Sessions SessionStore
 		// Audit records the admin audit entry of a task the assistant saved; nil: none.
 		Audit  func(ctx context.Context, entry adminAuditUseCase.Entry) error
 		Enroll Enroller
@@ -153,6 +155,7 @@ type (
 		labSweep          time.Duration
 
 		subjects     SubjectStore
+		sessions     SessionStore
 		subjectCache sync.Map // user id -> subject: a pseudonym never changes while the account lives
 
 		// outbox is the open outbox stream of this replica (the leader's), the one every answer goes up on.
@@ -179,6 +182,8 @@ type (
 	clients struct {
 		http    *brain.Client
 		control *brain.Control
+		// sessions are the clients of the proxies the brain serves its sessions at.
+		sessions *sessionClients
 		// life ends when the connection they belong to is removed or replaced (not when its certificate is renewed):
 		// the streams open on it stop.
 		life context.Context
@@ -190,6 +195,7 @@ type (
 func (c *clients) stop() {
 	c.end()
 	c.http.Close()
+	c.sessions.close()
 	if c.control != nil {
 		_ = c.control.Close()
 	}
@@ -198,7 +204,7 @@ func (c *clients) stop() {
 // New builds the use case. It reads nothing and dials nothing.
 func New(d Dependencies) *UseCase {
 	u := &UseCase{
-		store: d.Store, cipher: d.Cipher, cfg: d.Config, enroll: d.Enroll, now: d.Now, importer: d.Importer, files: d.Files, saves: d.Saves, subjects: d.Subjects, audit: d.Audit, stats: d.Stats, statsAdmin: d.StatsAdmin,
+		store: d.Store, cipher: d.Cipher, cfg: d.Config, enroll: d.Enroll, now: d.Now, importer: d.Importer, files: d.Files, saves: d.Saves, subjects: d.Subjects, sessions: d.Sessions, audit: d.Audit, stats: d.Stats, statsAdmin: d.StatsAdmin,
 		watchMin: orDefault(d.WatchMin, watchBackoffMin), watchMax: orDefault(d.WatchMax, watchBackoffMax), answerPause: orDefault(d.AnswerPause, 200*time.Millisecond),
 		namesImages: d.NamesImages,
 		runs:        d.Runs, users: d.Users, labs: d.Labs, activity: d.LabActivity, tasks: d.Tasks, maxActive: d.MaxActiveRuns,
@@ -497,6 +503,7 @@ func (u *UseCase) connection(ctx context.Context) (*clients, error) {
 		c.end()
 		c.life, c.end = old.life, old.end
 		old.http.Close()
+		old.sessions.close()
 		if old.control != nil {
 			time.AfterFunc(connectionTTL, func() { _ = old.control.Close() })
 		}
@@ -543,7 +550,9 @@ func (u *UseCase) buildClients(conn assistantModel.Connection) (*clients, error)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("The stored cyber-brain connection is unusable").Err()
 	}
-	out := &clients{http: h}
+	out := &clients{http: h, sessions: &sessionClients{dial: func(endpoint string) (*brain.Client, error) {
+		return brain.NewClient(endpoint, []byte(conn.CertPEM), key, []byte(conn.CAPEM))
+	}}}
 	if grpcEndpoint := u.grpcFor(conn); grpcEndpoint != "" {
 		if out.control, err = brain.NewControl(grpcEndpoint, []byte(conn.CertPEM), key, []byte(conn.CAPEM)); err != nil {
 			h.Close()

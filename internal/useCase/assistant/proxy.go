@@ -40,6 +40,10 @@ func (u *UseCase) Proxy(ctx context.Context, user uuid.UUID, call Call) (*http.R
 	if err != nil {
 		return nil, err
 	}
+	client, err := u.clientFor(ctx, c, call.Path)
+	if err != nil {
+		return nil, err
+	}
 	header := call.Header.Clone()
 	if header == nil {
 		header = http.Header{}
@@ -49,12 +53,18 @@ func (u *UseCase) Proxy(ctx context.Context, user uuid.UUID, call Call) (*http.R
 	ctx, cancel := context.WithCancel(ctx)
 	unhook := context.AfterFunc(c.life, cancel)
 	release := func() { unhook(); cancel() }
-	resp, err := c.http.Do(ctx, brain.Request{
+	resp, err := client.Do(ctx, brain.Request{
 		Method: call.Method, Path: call.Path, Query: call.Query, Header: header, Body: call.Body, ContentLength: call.ContentLength,
 	})
 	if err != nil {
 		release()
 		return nil, mapError(err)
+	}
+	if call.Method == http.MethodPost && call.Path == sessionsPath && u.sessions != nil {
+		if err = u.opened(ctx, resp); err != nil {
+			release()
+			return nil, err
+		}
 	}
 	go u.follow(ctx, c)
 	resp.Body = &releasingBody{ReadCloser: resp.Body, release: release}

@@ -15,6 +15,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository"
 	"github.com/cybericebox/backend/internal/delivery/repository/assistantRunRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/assistantSaveRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/assistantSessionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/assistantStatsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/assistantSubjectRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/autoRecreateRepo"
@@ -634,7 +635,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 		Config:     assistantUseCase.Config{Endpoint: deps.Brain.Endpoint, GRPCEndpoint: deps.Brain.GRPCEndpoint, EnrollmentToken: deps.Brain.EnrollmentToken, CAFile: deps.Brain.CAFile},
 		Stats:      assistantUseCase.MultiSource{assistantUseCase.EventsSource{Store: statsRepo, Exclusion: assistantUseCase.NoExclusion{}, Activity: labActivityUC}},
 		StatsAdmin: statsRepo,
-		Importer:   exerciseUC, Files: mediaUC, Saves: assistantSaveRepo.New(deps.Repo), Subjects: assistantSubjectRepo.New(deps.Repo), Audit: adminAuditUC.RecordAdminAction,
+		Importer:   exerciseUC, Files: mediaUC, Saves: assistantSaveRepo.New(deps.Repo), Subjects: assistantSubjectRepo.New(deps.Repo), Sessions: assistantSessionRepo.New(deps.Repo), Audit: adminAuditUC.RecordAdminAction,
 		// The grader runs: a test lab of the variant, a VPN client of its own, and the checker of the lab's flags.
 		Runs: assistantRunRepo.New(deps.Repo).WithUnitOfWork(postgres.NewUnitOfWorker[assistantRunRepo.Queries](deps.Repo.UoWFactory())), Users: userRepo.New(deps.Repo), Labs: exerciseUC, LabActivity: labActivityUC, Tasks: exerciseUC, RunGrace: deps.Brain.RunGrace, RunMaxDuration: deps.Brain.RunMaxDuration,
 		OpponentBudget: assistantModel.RunBudget{Actions: deps.Brain.OpponentActions, Tokens: deps.Brain.OpponentTokens, Time: deps.Brain.OpponentSeconds},

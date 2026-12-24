@@ -2293,6 +2293,20 @@ func (mr *MockQuerierMockRecorder) CreateAssistantRun(ctx, arg any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateAssistantRun", reflect.TypeOf((*MockQuerier)(nil).CreateAssistantRun), ctx, arg)
 }
 
+// CreateAssistantSession mocks base method.
+func (m *MockQuerier) CreateAssistantSession(ctx context.Context, arg postgres.CreateAssistantSessionParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateAssistantSession", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateAssistantSession indicates an expected call of CreateAssistantSession.
+func (mr *MockQuerierMockRecorder) CreateAssistantSession(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateAssistantSession", reflect.TypeOf((*MockQuerier)(nil).CreateAssistantSession), ctx, arg)
+}
+
 // CreateAssistantSubject mocks base method.
 func (m *MockQuerier) CreateAssistantSubject(ctx context.Context, arg postgres.CreateAssistantSubjectParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -6003,6 +6017,21 @@ func (m *MockQuerier) GetAssistantSave(ctx context.Context, arg postgres.GetAssi
 func (mr *MockQuerierMockRecorder) GetAssistantSave(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAssistantSave", reflect.TypeOf((*MockQuerier)(nil).GetAssistantSave), ctx, arg)
+}
+
+// GetAssistantSessionEndpoint mocks base method.
+func (m *MockQuerier) GetAssistantSessionEndpoint(ctx context.Context, sessionID string) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAssistantSessionEndpoint", ctx, sessionID)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAssistantSessionEndpoint indicates an expected call of GetAssistantSessionEndpoint.
+func (mr *MockQuerierMockRecorder) GetAssistantSessionEndpoint(ctx, sessionID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAssistantSessionEndpoint", reflect.TypeOf((*MockQuerier)(nil).GetAssistantSessionEndpoint), ctx, sessionID)
 }
 
 // GetAssistantSubject mocks base method.
