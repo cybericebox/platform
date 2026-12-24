@@ -9,8 +9,15 @@ import { deviceAmount } from "@/lib/deviceResources"
 import type { ResourcesConfig } from "@/api/exercises/capabilities"
 import type { NormalizedVariant, VersionResources } from "@/api/exercises/versions"
 import { ApiError } from "@/api/client"
+import { BOOKING_MAX_DAYS_AHEAD } from "@/lib/bookingLimits"
 
 export const ERR_NO_TEST_LAB_ROOM = 72509
+
+/** What a test of one variant takes. */
+export type TestSize = { size: Amount; largestDevice: Amount }
+
+/** A window further than a booking may start is not offered. */
+export const withinHorizon = (from: string | null) => from && new Date(from).getTime() <= Date.now() + BOOKING_MAX_DAYS_AHEAD * 24 * 60 * 60 * 1000 ? from : null
 
 export function isNoTestLabRoom(error: unknown): boolean {
   return exerciseErrorCode(error) === ERR_NO_TEST_LAB_ROOM

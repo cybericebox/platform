@@ -3,11 +3,8 @@
 import { useEffect, useState } from "react"
 
 import { getExerciseCapabilities, type ResourcesConfig } from "@/api/exercises/capabilities"
-import { getRoom, type Amount } from "@/api/exercises/testLabs"
-import { BOOKING_OFFER_DAYS } from "@/lib/bookingLimits"
-
-/** What a test of one variant takes; null for a static one, which takes no room. */
-export type TestSize = { size: Amount; largestDevice: Amount }
+import { getRoom } from "@/api/exercises/testLabs"
+import { withinHorizon, type TestSize } from "@/lib/noTestLabRoom"
 
 /** Null for a static variant; else how its size is counted against the platform's presets. */
 export type SizeOf = (variant: number) => ((config: ResourcesConfig) => TestSize) | null
@@ -18,11 +15,6 @@ export type StartRoom =
   | { state: "free" }
   /** No room now; `from` is the nearest free start within the booking horizon, null when there is none. */
   | { state: "busy"; from: string | null; target: TestSize }
-
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/** A window further than the booking horizon is not offered. */
-export const withinHorizon = (from: string | null) => from && new Date(from).getTime() <= Date.now() + BOOKING_OFFER_DAYS * DAY_MS ? from : null
 
 export function useStartRoom(variant: number, minutes: number, sizeOf?: SizeOf): StartRoom {
   const key = `${variant}:${minutes}`

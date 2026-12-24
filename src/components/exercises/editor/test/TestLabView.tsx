@@ -326,7 +326,7 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
 
   const failure = labFailed ? (
     startFailed && isNoTestLabRoom(deploy.errorCause)
-      ? <NoRoomPanel className="min-h-0 flex-1" error={deploy.errorCause} variant={variant} resources={load.meta.resources} onRetry={retry} />
+      ? <NoRoomPanel className="min-h-0 flex-1" error={deploy.errorCause} variant={variant} resources={load.meta.resources} minutes={initial.minutes ?? undefined} onRetry={retry} />
       : startFailed && unavailableImages
         ? <LoadError className="min-h-0 flex-1" error={deploy.errorCause} message={t("exercises.image.startRefused")} onRetry={retry} details={<UnavailableImages images={unavailableImages} />} />
         : <LoadError className="min-h-0 flex-1" error={deploy.errorCause}

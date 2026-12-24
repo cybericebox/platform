@@ -66,5 +66,5 @@ function ConfirmBody({ className, error, children }: { className: string; error?
     body.nextElementSibling?.toggleAttribute("data-overflow", body.scrollHeight > body.clientHeight + 1)
     if (error) body.scrollTop = 0
   }, [children, error])
-  return <div ref={ref} className={className}>{error && <p role="alert" className="booking-form-request-error">{error}</p>}{children}</div>
+  return <div ref={ref} className={className}>{error && <p role="alert" className="mb-4 text-[13px] leading-normal text-[var(--ib-danger)] [overflow-wrap:anywhere]">{error}</p>}{children}</div>
 }
