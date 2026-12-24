@@ -103,7 +103,7 @@ export default function NewEventPage() {
   if (!can("events.write")) return <NoAccess message={t("admin.events.create.forbidden")} />
 
   return <div className="w-full space-y-5">
-    <PageHeader title={t("admin.events.create.title")} sub={t("admin.events.create.description")}
+    <PageHeader title={t("admin.events.create.title")} help={t("admin.events.create.description")}
       crumbs={[{ label: t("admin.nav.events"), href: "/events" }, { label: t("admin.events.create.title") }]} />
     <Card><CardContent className="pt-5">
       <form onSubmit={(event) => void submit(event)} className="space-y-4">

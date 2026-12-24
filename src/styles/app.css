@@ -101,7 +101,7 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 .ib-table-wrap--fill::-webkit-scrollbar-thumb { background: var(--ib-dim); border-radius: 6px; border: 2px solid var(--ib-table-head); }
 @media (min-width: 768px) {
   .ib-index { height: 100%; min-height: 0; }
-  .ib-table-wrap--fill { flex: 1 1 0; min-height: 0; }
+  .ib-table-wrap--fill, .ib-table-frame--fill { flex: 1 1 0; min-height: 0; }
 }
 .ib-table td.ib-table__actions { white-space: nowrap; }
 /* Pinned left area: the select column and the identity column stay while the rest scrolls under them; a thin border

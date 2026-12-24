@@ -117,7 +117,7 @@ export function FilterBar({ defs, bag, onChange, pinned, onPinned, facets }: {
       const parts = chipParts(def, cond, opText, t("admin.table.yes"), t("admin.table.no"), t("admin.table.any"))
       const isPinned = pinned.includes(key)
       return <Popover.Root key={key} open={open === key} onOpenChange={(next) => setOpen(next ? key : null)}>
-        <span className={`inline-flex items-center overflow-hidden ${CONTROL_SHAPE}`} data-filter={key}>
+        <span className={`inline-flex items-center overflow-hidden ${CONTROL_SHAPE}${cond ? " !border-[var(--ib-action)] !bg-[var(--ib-soft)]" : ""}`} data-filter={key}>
           <Popover.Trigger asChild>
             <button type="button" className="inline-flex h-full max-w-64 items-center gap-1.5 truncate pl-3 pr-2 hover:bg-accent" aria-label={t("admin.table.filterEdit", { name: def.label })}>
               <span className="font-medium">{parts.key}</span>{parts.op && <span className="text-muted-foreground">{parts.op}</span>}<span className={cond ? "truncate" : "truncate text-muted-foreground"}>{parts.value}</span>
@@ -139,7 +139,7 @@ export function FilterBar({ defs, bag, onChange, pinned, onPinned, facets }: {
     })}
     <Popover.Root open={adding} onOpenChange={(next) => { setAdding(next); if (!next) setSearch("") }}>
       <Popover.Trigger asChild>
-        <Button type="button" variant="outline" className="text-sm" disabled={defs.every((d) => chipKeys.includes(d.key)) && !adding}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.table.addFilter")}</Button>
+        <Button type="button" variant="ghost" className="px-3 text-sm text-muted-foreground" disabled={defs.every((d) => chipKeys.includes(d.key)) && !adding}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.table.addFilter")}</Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="start" sideOffset={6} collisionPadding={12} onCloseAutoFocus={(event) => event.preventDefault()} className="z-50 flex max-h-[min(70dvh,26rem)] w-72 max-w-full flex-col gap-2 rounded-lg border border-border bg-popover p-3 text-popover-foreground outline-none">

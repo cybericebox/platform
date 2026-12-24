@@ -57,7 +57,7 @@ export default function Page() {
   const canInvite = can("users.invite")
 
   return <div className="flex min-h-full flex-col gap-5">
-    <PageHeader title={t("admin.dashboard.title")} sub={t("admin.dashboard.subtitle")} actions={<>
+    <PageHeader title={t("admin.dashboard.title")} actions={<>
       <RefreshIndicator updatedAt={updatedAt} refreshing={refreshing} />
       {canInvite && <Button asChild variant="outline"><Link href="/users?invite=1">{t("admin.dashboard.action.invite")}</Link></Button>}
       {canEvent && <Button asChild><Link href="/events/new">{t("admin.dashboard.action.createEvent")}</Link></Button>}

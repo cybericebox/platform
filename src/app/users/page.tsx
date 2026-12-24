@@ -10,7 +10,7 @@ import { RoleBadge, StatusBadge } from "@/components/users/RoleStatusBadge"
 import { Badge } from "@/components/ui/badge"
 import { Avatar } from "@/components/ui/avatar"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { PageHeader } from "@/components/ui/page-header"
 import { SortTh, TableState, TableWrap, Th, TimeText } from "@/components/common/DsTable"
 import { ColumnsMenu } from "@/components/table/ColumnsMenu"
@@ -298,9 +298,7 @@ function UsersList() {
       ))}
     </SelectionBar>
     : <>
-      <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-        placeholder={t("admin.users.search")} aria-label={t("admin.users.search")}
-        className="min-w-[min(100%,14rem)] flex-1 lg:max-w-sm" />
+      <SearchInput value={search} onChange={setSearch} label={t("admin.users.search")} />
       <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={view.pinned ?? []} onPinned={(pinned) => update({ pinned })} facets={facets} />
       <ResetFilters active={filtered} onReset={resetFilters} />
       <span className="ml-auto">
@@ -310,9 +308,8 @@ function UsersList() {
 
   return (
     <div className="ib-index">
-      <PageHeader title={t("admin.users.title")} count={loading && users.length === 0 ? undefined : total}
-        actions={can("users.invite") ? <Button className="h-10 shrink-0 text-sm" onClick={() => setInviteOpen(true)}>{t("admin.users.invite.button")}</Button> : undefined}
-        filters={toolbar} />
+      <PageHeader title={t("admin.users.title")} onTitleLine="always"
+        actions={can("users.invite") ? <Button className="h-10 shrink-0 text-sm" onClick={() => setInviteOpen(true)}>{t("admin.users.invite.button")}</Button> : undefined} />
 
       <InviteUsersDialog
         open={inviteOpen}
@@ -320,7 +317,9 @@ function UsersList() {
         onClosed={() => { goToPage(1); setError(null); setReloadKey((k) => k + 1) }}
       />
 
-      <TableWrap fill scrollRef={tableScrollRef} label={t("admin.users.title")} rows={8} className="min-h-0">
+      <TableWrap fill scrollRef={tableScrollRef} label={t("admin.users.title")} rows={8} className="min-h-0" toolbar={toolbar}
+        footer={<TablePagination page={page} pageSize={pageSize} total={total} busy={loading}
+          onPage={goToPage} onPageSize={(size) => change({ size: String(size), page: "1" })} />}>
         <table aria-busy={loading} style={{ width: tableWidth, minWidth: "100%" }}
           className={`ib-table ib-table--cards ib-table--fixed${hasSelect ? " ib-table--selectable" : ""}${loading && !firstLoad ? " is-refreshing" : ""}`} aria-label={t("admin.users.title")}>
           <colgroup>
@@ -372,8 +371,6 @@ function UsersList() {
           )}
         </table>
       </TableWrap>
-      <TablePagination page={page} pageSize={pageSize} total={total} busy={loading}
-        onPage={goToPage} onPageSize={(size) => change({ size: String(size), page: "1" })} />
 
       <ConfirmDialog open={bulk !== null} onCancel={() => { if (!bulkBusy) setBulk(null) }} tone={bulk && BULK[bulk].danger ? "danger" : "default"}
         busy={bulkBusy} busyLabel={t(bulk ? BULK[bulk].busy : "busy.applying")} error={bulkError}

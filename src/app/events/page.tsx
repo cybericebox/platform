@@ -2,7 +2,7 @@
 import { useT } from "@/i18n/useT"
 import { Suspense, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { LayoutDashboard, MoreHorizontal } from "lucide-react"
+import { LayoutDashboard, MoreHorizontal, Plus } from "lucide-react"
 import { tPlural } from "@/i18n/plural"
 import { errorOr } from "@/i18n/apiError"
 import { useRole } from "@/lib/useRole"
@@ -10,7 +10,7 @@ import {
   bulkArchiveEvents, getEventFacets, listEventOrganizers, listEventsIndex, type EventOrganizer, type EventRow,
 } from "@/api/events/catalog"
 import { EventActionDialog, EventActionItems, type Confirming } from "@/components/events/EventLifecycle"
-import { EventStatusBadge, type DisplayStatus } from "@/components/events/EventStatusBadge"
+import { displayStatus, EventStatusBadge, type DisplayStatus } from "@/components/events/EventStatusBadge"
 import { EventSiteLink } from "@/components/events/EventSiteLink"
 import { useEventSiteAddress } from "@/lib/eventSite"
 import { IndexTable, TimeText } from "@/components/table/IndexTable"
@@ -67,16 +67,16 @@ function EventsList() {
   }, [])
 
   const columns = useMemo<ColumnDef<EventRow>[]>(() => [
-    { key: IDENTITY, label: t("admin.events.col.name"), sort: "name", width: 280, cell: (ev) => <span className="flex min-w-0 items-center gap-2"><Link className="ib-table__name block min-w-0 truncate hover:underline" data-overflow-tip={eventName(ev)} href={`/events/detail?id=${encodeURIComponent(ev.ID)}`}>{eventName(ev)}</Link><HeadMark event={ev} /></span> },
-    { key: "tag", label: t("admin.events.col.tag"), sort: "tag", width: 260, cell: (ev) => <EventSiteLink tag={ev.Tag} /> },
-    { key: "status", label: t("admin.events.col.status"), sort: "status", width: 170, cell: (ev) => <EventStatusBadge event={ev} /> },
-    { key: "start", label: t("admin.events.col.start"), sort: "start", firstDesc: true, dim: true, width: 170, cell: (ev) => ev.StartAt ? <TimeText iso={ev.StartAt}>{formatListDateTime(ev.StartAt)}</TimeText> : "—" },
-    { key: "availableFrom", label: t("admin.events.col.availableFrom"), sort: "availableFrom", firstDesc: true, dim: true, width: 170, cell: (ev) => <TimeText iso={ev.AvailableFrom}>{formatListDateTime(ev.AvailableFrom)}</TimeText> },
-    { key: "archiveAt", label: t("admin.events.col.archiveAt"), sort: "archiveAt", firstDesc: true, dim: true, width: 170, cell: (ev) => isUnsetEventDate(ev.ArchiveAt) ? t("admin.events.notScheduled") : <TimeText iso={ev.ArchiveAt}>{formatListDateTime(ev.ArchiveAt)}</TimeText> },
-    { key: "participants", label: t("admin.events.col.participants"), sort: "participants", firstDesc: true, width: 130, cell: (ev) => count(ev.ParticipantsCount) },
-    { key: "teams", label: t("admin.events.col.teams"), sort: "teams", firstDesc: true, width: 110, cell: (ev) => count(ev.TeamsCount) },
-    { key: "stands", label: t("admin.events.col.stands"), sort: "stands", firstDesc: true, width: 130, cell: (ev) => standsText(ev) },
-    { key: "updated", label: t("admin.events.col.updated"), sort: "updated", firstDesc: true, dim: true, width: 170, cell: (ev) => <TimeText iso={ev.UpdatedAt}>{formatListDateTime(ev.UpdatedAt)}</TimeText> },
+    { key: IDENTITY, label: t("admin.events.col.name"), sort: "name", width: 280, text: eventName, cell: (ev) => <span className="flex min-w-0 items-center gap-2"><Link className="ib-table__name block min-w-0 truncate hover:underline" data-overflow-tip={eventName(ev)} href={`/events/detail?id=${encodeURIComponent(ev.ID)}`}>{eventName(ev)}</Link><HeadMark event={ev} /></span> },
+    { key: "tag", label: t("admin.events.col.tag"), sort: "tag", width: 260, text: (ev) => ev.Tag, cell: (ev) => <EventSiteLink tag={ev.Tag} /> },
+    { key: "status", label: t("admin.events.col.status"), sort: "status", width: 170, text: (ev) => t(`admin.events.lifecycle.${displayStatus(ev)}`), cell: (ev) => <EventStatusBadge event={ev} /> },
+    { key: "start", label: t("admin.events.col.start"), sort: "start", firstDesc: true, dim: true, width: 170, text: (ev) => ev.StartAt ? formatListDateTime(ev.StartAt) : "", cell: (ev) => ev.StartAt ? <TimeText iso={ev.StartAt}>{formatListDateTime(ev.StartAt)}</TimeText> : "—" },
+    { key: "availableFrom", label: t("admin.events.col.availableFrom"), sort: "availableFrom", firstDesc: true, dim: true, width: 170, text: (ev) => formatListDateTime(ev.AvailableFrom), cell: (ev) => <TimeText iso={ev.AvailableFrom}>{formatListDateTime(ev.AvailableFrom)}</TimeText> },
+    { key: "archiveAt", label: t("admin.events.col.archiveAt"), sort: "archiveAt", firstDesc: true, dim: true, width: 170, text: (ev) => isUnsetEventDate(ev.ArchiveAt) ? "" : formatListDateTime(ev.ArchiveAt), cell: (ev) => isUnsetEventDate(ev.ArchiveAt) ? t("admin.events.notScheduled") : <TimeText iso={ev.ArchiveAt}>{formatListDateTime(ev.ArchiveAt)}</TimeText> },
+    { key: "participants", label: t("admin.events.col.participants"), sort: "participants", firstDesc: true, width: 130, text: (ev) => String(ev.ParticipantsCount ?? ""), cell: (ev) => count(ev.ParticipantsCount) },
+    { key: "teams", label: t("admin.events.col.teams"), sort: "teams", firstDesc: true, width: 110, text: (ev) => String(ev.TeamsCount ?? ""), cell: (ev) => count(ev.TeamsCount) },
+    { key: "stands", label: t("admin.events.col.stands"), sort: "stands", firstDesc: true, width: 130, text: (ev) => ev.StandsTotal === undefined || ev.StandsTotal === null ? "" : standsText(ev), cell: (ev) => standsText(ev) },
+    { key: "updated", label: t("admin.events.col.updated"), sort: "updated", firstDesc: true, dim: true, width: 170, text: (ev) => formatListDateTime(ev.UpdatedAt), cell: (ev) => <TimeText iso={ev.UpdatedAt}>{formatListDateTime(ev.UpdatedAt)}</TimeText> },
   ], [t])
 
   const defs = useMemo<FilterDef[]>(() => [
@@ -124,7 +124,8 @@ function EventsList() {
         list={list} columns={columns} identity={IDENTITY} title={t("admin.nav.events")} rowId={(ev) => ev.ID} rowLabel={eventName}
         defs={defs} facets={facets} searchLabel={t("admin.events.search")}
         emptyLabel={t("admin.events.empty")} emptyInitialLabel={t(writable ? "admin.events.emptyInitial" : "admin.events.emptyInitialReadonly")} errorLabel={t("admin.events.loadError")}
-        actions={writable ? <Button className="h-10 shrink-0 text-sm" asChild><Link href="/events/new">{t("admin.events.create.button")}</Link></Button> : undefined}
+        exportName="events"
+        actions={writable ? <Button className="h-10 shrink-0 text-sm" asChild><Link href="/events/new"><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.events.create.button")}</Link></Button> : undefined}
         actionsLabel={t("admin.events.col.actions")} actionsWidth={writable ? 100 : 56}
         selectable={(ev) => ev.Status !== "archived"}
         bulk={writable ? <Button type="button" variant="outline" size="sm" onClick={() => { setConfirmError(null); setBulkArchive(true) }}>{t("admin.events.bulk.archive")}</Button> : undefined}

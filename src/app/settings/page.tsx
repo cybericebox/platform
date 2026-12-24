@@ -153,7 +153,7 @@ export default function Page() {
   return (
     <RequirePermission perm="platform.settings.read" fallback={<NoAccess message={t("admin.settings.noAccess")} />}>
       <div className="flex min-h-full flex-col gap-5">
-        <PageHeader title={t("admin.settings.title")} sub={t("admin.settings.description")} filters={<Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("admin.settings.search")} aria-label={t("admin.settings.search")} className="min-w-[min(100%,14rem)] flex-1 lg:max-w-sm" />} />
+        <PageHeader title={t("admin.settings.title")} help={t("admin.settings.description")} filters={<Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("admin.settings.search")} aria-label={t("admin.settings.search")} className="min-w-[min(100%,14rem)] flex-1 lg:max-w-sm" />} />
         <SettingsTabs />
         {error && <p role="alert" className="rounded-md bg-[var(--ib-danger-bg)] p-3 text-sm text-[var(--ib-danger)]">{error}</p>}
         {loading ? <LoadingArea className="flex-1" label={t("admin.loading")} /> : loadFailed ? <LoadError message={t("admin.settings.loadError")} error={loadFailed.cause} onRetry={() => void load()} className="flex-1" /> : items.length === 0 ? <EmptyState message={t("admin.settings.emptyExplained", { tab: t("admin.settings.tab.mail") })} className="flex-1" /> : (

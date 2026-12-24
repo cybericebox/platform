@@ -1,4 +1,7 @@
 {
+  "ui.pageMenu": "Page actions",
+  "ui.pageMenu.export": "Export CSV",
+  "ui.pageMenu.exportError": "Could not export",
   "admin.notif.tpl.textLanguage": "Text language",
   "admin.notif.tpl.englishHint": "Optional: without English text everyone sees the Ukrainian one.",
   "admin.notif.diff.titleEn": "English title",
@@ -2984,7 +2987,7 @@
   "admin.table.resetView": "Reset view",
   "admin.table.resizeColumn": "Width of column “{name}”",
   "admin.table.filters": "Filters",
-  "admin.table.addFilter": "Add filter",
+  "admin.table.addFilter": "Filter",
   "admin.table.addFilterSearch": "Search fields",
   "admin.table.addFilterNone": "All fields are added",
   "admin.table.filterEdit": "Edit filter “{name}”",

@@ -1,4 +1,7 @@
 {
+  "ui.pageMenu": "Дії сторінки",
+  "ui.pageMenu.export": "Експорт CSV",
+  "ui.pageMenu.exportError": "Не вдалося експортувати",
   "admin.notif.tpl.textLanguage": "Мова тексту",
   "admin.notif.tpl.englishHint": "Необовʼязково: без англійського тексту всі бачать український.",
   "admin.notif.diff.titleEn": "Заголовок англійською",
@@ -2984,7 +2987,7 @@
   "admin.table.resetView": "Скинути вигляд",
   "admin.table.resizeColumn": "Ширина колонки «{name}»",
   "admin.table.filters": "Фільтри",
-  "admin.table.addFilter": "Додати фільтр",
+  "admin.table.addFilter": "Фільтр",
   "admin.table.addFilterSearch": "Пошук поля",
   "admin.table.addFilterNone": "Усі поля вже додано",
   "admin.table.filterEdit": "Змінити фільтр «{name}»",

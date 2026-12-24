@@ -47,7 +47,7 @@ export function ResourcesPage() {
   const changed = useCallback(() => setVersion((value) => value + 1), [])
 
   return <div className="space-y-5">
-    <PageHeader title={t("admin.nav.resources")} sub={t("admin.resources.subtitle")} />
+    <PageHeader title={t("admin.nav.resources")} help={t("admin.resources.subtitle")} />
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList aria-label={t("admin.resources.tabsLabel")}>
         <TabsTrigger value="timeline">{t("admin.resources.tabs.timeline")}</TabsTrigger>

@@ -124,7 +124,7 @@ export default function Page() {
       fallback={<NoAccess message={t("admin.settings.noAccess")} />}
     >
       <div className="flex min-h-full flex-col gap-5">
-        <PageHeader title={t("admin.mail.title")} sub={t("admin.mail.description")} />
+        <PageHeader title={t("admin.mail.title")} help={t("admin.mail.description")} />
         <SettingsTabs />
 
         {loadError ? (

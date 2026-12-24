@@ -36,7 +36,7 @@ function ErrorsList() {
   const [url, setUrl] = useUrlState({ tab: "journal" })
   const tab = TABS.includes(url.tab) ? url.tab : "journal"
   return <>
-    <PageHeader title={t("admin.nav.errors")} sub={t("admin.errors.sub")} />
+    <PageHeader title={t("admin.nav.errors")} help={t("admin.errors.sub")} />
     <Tabs value={tab} onValueChange={(value) => setUrl({ tab: value })} className="flex min-h-0 flex-1 flex-col">
       <TabsList className="mb-4 w-fit" aria-label={t("admin.errors.tabs")}>
         <TabsTrigger value="journal">{t("admin.errors.tab.journal")}</TabsTrigger>

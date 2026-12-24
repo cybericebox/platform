@@ -194,11 +194,17 @@ export function AuditLogPage() {
 
   return (
     <div className="flex min-h-full min-w-0 flex-col md:h-full md:min-h-0 gap-4">
-      <PageHeader title={t("admin.nav.audit")} sub={t("admin.audit.sub")} count={data?.total ?? undefined}
+      <PageHeader title={t("admin.nav.audit")} help={t("admin.audit.sub")}
         actions={<ExportCsv filters={filters} disabled={!data || badRange} />}
         filters={<div role="group" aria-label={t("admin.audit.filter.groupLabel")} className="flex flex-wrap items-center gap-x-3 gap-y-3">{filterControls}</div>} />
 
-      <TableWrap label={t("admin.audit.table")} rows={10} className="min-h-0">
+      <TableWrap fill label={t("admin.audit.table")} rows={10} className="min-h-0" footer={data?.next || moreState?.error ? <div className="flex shrink-0 items-center justify-center gap-3 text-sm text-muted-foreground">
+        {moreState?.error ? <LoadError compact message={t("admin.audit.loadMoreError")} error={moreState.error} onRetry={loadMore} className="min-h-0 w-auto py-0" /> : null}
+        {data?.next && !moreState?.error ? (
+          <Button type="button" variant="outline" onClick={loadMore} busy={!!moreState?.loading} busyLabel={t("busy.loading")}>{t("admin.audit.showMore")}</Button>
+        ) : null}
+        <span className="inline-flex w-5 justify-center">{refreshing && !!data && <Spinner size="sm" label={t("admin.table.updating")} />}</span>
+      </div> : null}>
         <table aria-label={t("admin.audit.table")} aria-busy={refreshing} className="ib-table min-w-[960px]">
           <thead><tr>{COLUMNS.map(sortHeader)}</tr></thead>
           {state ? <TableState colSpan={COLUMNS.length} kind={state}
@@ -237,14 +243,6 @@ export function AuditLogPage() {
           )}
         </table>
       </TableWrap>
-
-      <div className="flex shrink-0 items-center justify-center gap-3 text-sm text-muted-foreground">
-        {moreState?.error ? <LoadError compact message={t("admin.audit.loadMoreError")} error={moreState.error} onRetry={loadMore} className="min-h-0 w-auto py-0" /> : null}
-        {data?.next && !moreState?.error ? (
-          <Button type="button" variant="outline" onClick={loadMore} busy={!!moreState?.loading} busyLabel={t("busy.loading")}>{t("admin.audit.showMore")}</Button>
-        ) : null}
-        <span className="inline-flex w-5 justify-center">{refreshing && !!data && <Spinner size="sm" label={t("admin.table.updating")} />}</span>
-      </div>
     </div>
   )
 }

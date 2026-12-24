@@ -25,7 +25,7 @@ export default function Page() {
   return (
     <RequirePermission perm="platform.settings.read" fallback={<NoAccess message={t("admin.settings.noAccess")} />}>
       <div className="flex min-h-full flex-col gap-5">
-        <PageHeader title={t("admin.settings.dataRetention.title")} sub={t("admin.settings.dataRetention.description")} />
+        <PageHeader title={t("admin.settings.dataRetention.title")} help={t("admin.settings.dataRetention.description")} />
         <SettingsTabs />
         <LimitSettingsCard card="retention" title={t("admin.limits.card.retention.title")} description={t("admin.limits.card.retention.description")}
           groups={GROUPS} units={UNITS} labelKey={labelKey} />

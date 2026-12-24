@@ -9,10 +9,10 @@ vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }))
 
 describe("PageHeader", () => {
-  it("owns the page's only h1 with count, sub line and actions", () => {
-    render(<PageHeader title="Events" count={12} sub="All events of the platform" actions={<button>Create</button>} />)
+  it("owns the page's only h1 with a sub line and actions", () => {
+    render(<PageHeader title="Events" sub="All events of the platform" actions={<button>Create</button>} />)
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1)
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Events12")
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Events$/)
     expect(screen.getByText("All events of the platform")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument()
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument()

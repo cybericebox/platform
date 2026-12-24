@@ -95,6 +95,11 @@ const isActive = (pathname: string, href: string, exact?: boolean) => {
   return here === href || (!exact && here.startsWith(href + "/"))
 }
 
+/** The sidebar group of a page ("Users and access"), for the path in the top bar; null for a page outside the groups. */
+export function navGroupLabel(pathname: string): string | null {
+  return GROUPS.find((group) => group.children.some((child) => isActive(pathname, child.href) || (!!child.also && isActive(pathname, child.also))))?.label ?? null
+}
+
 export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: () => void }) {
   const t = useT()
   const pathname = usePathname()

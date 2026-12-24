@@ -181,7 +181,7 @@ export function AgentsPage() {
   const counts = (state: string) => all.filter((agent) => stateOf(agent) === state).length
 
   return <div className="flex min-h-full flex-col gap-5">
-    <PageHeader title={t("admin.nav.agents")} sub={t("admin.agents.subtitle")} actions={<>
+    <PageHeader title={t("admin.nav.agents")} help={t("admin.agents.subtitle")} actions={<>
       <RefreshIndicator updatedAt={updatedAt} refreshing={refreshing} />
       <label className="flex items-center gap-2 text-sm text-muted-foreground">
         <Switch checked={archived} onCheckedChange={setArchived} aria-label={t("admin.agents.archived")} />{t("admin.agents.archived")}

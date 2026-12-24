@@ -9,7 +9,7 @@ import { useCatalogAccess } from "./useCatalogAccess"
 import { useRole } from "@/lib/useRole"
 import { apiPost, mediaUrl } from "@/api/client"
 import { Menu, X } from "lucide-react"
-import type { Crumb } from "@/components/ui/breadcrumbs"
+import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs"
 import { exercisesOrigin, idOrigin } from "@/lib/origins"
 import { initials } from "@/lib/initials"
 import { openConsentSettings } from "@/lib/consent"
@@ -32,13 +32,12 @@ async function signOutAndRedirect(): Promise<void> {
   if (typeof window !== "undefined") window.location.href = `${idOrigin}/sign-in/`
 }
 
-// Only the section belongs in the top bar; the object's full title lives in PageHeader.
+// The bar shows the path to the page, never its title or buttons: those live in PageHeader.
 // On a phone the menu button opens the menu under the bar and, while it is open, shows «×» (the menu closes on any tap
 // outside it, this button included).
 // brand: a screen without the side menu shows the logo link where the menu button and the section stand.
 export function TopBar({ crumbs = [], onMenuClick, menuOpen = false, brand = false, ref }: { crumbs?: readonly Crumb[]; onMenuClick?: () => void; menuOpen?: boolean; brand?: boolean; ref?: React.Ref<HTMLElement> }) {
   const t = useT()
-  const section = crumbs[0]
   const { me, role, can, identity } = useRole()
   const returnTo = typeof window !== "undefined" ? window.location.href : ""
   const adminTier = role !== null && role !== "user"
@@ -47,11 +46,7 @@ export function TopBar({ crumbs = [], onMenuClick, menuOpen = false, brand = fal
     <header ref={ref} className="ib-topbar sticky top-0 z-40 justify-between max-md:px-4!">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {brand ? <Wordmark size="sm" /> : <button type="button" aria-label={t(menuOpen ? "admin.shell.closeMenu" : "admin.shell.openMenu")} aria-expanded={menuOpen} onClick={onMenuClick} className="admin-tap shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent md:hidden">{menuOpen ? <X aria-hidden="true" className="h-5 w-5" /> : <Menu aria-hidden="true" className="h-5 w-5" />}</button>}
-        {section && <nav aria-label={t("ui.breadcrumbs")} className="min-w-0">
-          {section.href && crumbs.length > 1
-            ? <Link href={section.href} className="block truncate rounded-sm text-sm text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ib-action)]">{section.label}</Link>
-            : <span aria-current="page" className="block truncate text-sm font-semibold text-foreground">{section.label}</span>}
-        </nav>}
+        <Breadcrumbs items={crumbs} className="min-w-0" />
       </div>
       <div className="flex shrink-0 items-center gap-3">
         {/* another account starts its bell and menu from nothing */}

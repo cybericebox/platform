@@ -106,7 +106,7 @@ function LabsPage() {
   return <RequirePermission perm="infrastructure.read" fallback={<NoAccess message={t("admin.labs.noAccess")} />}>
     <div className="flex min-h-full min-w-0 flex-col gap-4 md:h-full md:min-h-0">
       {/* Nothing to refresh while the laboratory is not connected: the page keeps polling quietly and switches on its own. */}
-      <PageHeader title={t("admin.labs.title")} sub={t("admin.labs.subtitle")} actions={connected ? <>
+      <PageHeader title={t("admin.labs.title")} help={t("admin.labs.subtitle")} actions={connected ? <>
         <RefreshIndicator updatedAt={updatedAt} refreshing={refreshing} />
         <Button variant="outline" onClick={retry} disabled={refreshing}><RefreshCw className="mr-2 h-4 w-4" />{t("admin.labs.refresh")}</Button>
       </> : undefined} />

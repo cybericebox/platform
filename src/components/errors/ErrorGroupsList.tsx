@@ -188,7 +188,8 @@ export function ErrorGroupsList() {
         {(["resolve", "ignore", "reopen"] as const).map((action) => <Button key={action} type="button" variant="outline" size="sm" onClick={() => { setBulkError(null); setBulk(action) }}>{t(`admin.errors.bulk.${action}`)}</Button>)}
       </SelectionBar></div>}
 
-      <TableWrap label={t("admin.errors.table")} rows={10} className="min-h-0">
+      <TableWrap fill label={t("admin.errors.table")} rows={10} className="min-h-0"
+        footer={data && !failed ? <TablePagination page={page} pageSize={pageSize} total={data.page.total} busy={refreshing} onPage={setPage} onPageSize={(size) => setUrl({ size: String(size), page: "1" })} /> : null}>
         <table aria-label={t("admin.errors.table")} aria-busy={refreshing} className="ib-table min-w-[960px]">
           <thead>
             <tr>
@@ -228,7 +229,6 @@ export function ErrorGroupsList() {
       <ConfirmDialog open={bulk !== null} onCancel={() => { if (!bulkBusy) setBulk(null) }} tone={bulk === "ignore" ? "danger" : "default"} busy={bulkBusy} busyLabel={t("busy.applying")} error={bulkError}
         title={bulk ? tPlural(`admin.errors.bulk.${bulk}.title`, selected.size) : ""} description={bulk ? t(`admin.errors.bulk.${bulk}.body`) : undefined}
         confirmLabel={bulk ? t(`admin.errors.bulk.${bulk}.confirm`) : ""} onConfirm={() => void runBulk()} />
-      {data && !failed && <TablePagination page={page} pageSize={pageSize} total={data.page.total} busy={refreshing} onPage={setPage} onPageSize={(size) => setUrl({ size: String(size), page: "1" })} />}
     </div>
   )
 }

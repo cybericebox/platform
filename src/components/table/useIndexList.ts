@@ -20,6 +20,8 @@ export type ColumnDef<Row> = {
   /** Dim text (secondary data). */
   dim?: boolean
   cell: (row: Row) => React.ReactNode
+  /** The cell as plain text, for the export. */
+  text?: (row: Row) => string
 }
 export type ListQuery = { search: string; bag: FilterBag; page: number; pageSize: number; sortBy: string; sortDir: "asc" | "desc" }
 export type ListPage<Row> = { Items?: Row[] | null; Total?: number }
@@ -129,6 +131,16 @@ export function useIndexList<Row>({ table, columns, identity, defs, defaultSort,
     } catch (cause) { onError(cause) } finally { setGathering(false) }
   }
 
+  /** Every row of the current search and filters, page by page, in the current order. */
+  async function allRows(): Promise<Row[]> {
+    const all = new Map<string, Row>()
+    for (let at = 1; ; at += 1) {
+      const items = (await fetchRef.current({ ...request, page: at, pageSize: 100 })).Items ?? []
+      for (const row of items) all.set(rowId(row), row)
+      if (items.length < 100) return [...all.values()]
+    }
+  }
+
   const byKey = new Map(columns.map((c) => [c.key, c]))
   const widthOf = (key: string) => live[key] ?? columnWidth(byKey.get(key)?.width, view.widths?.[key])
   return {
@@ -136,7 +148,7 @@ export function useIndexList<Row>({ table, columns, identity, defs, defaultSort,
     page, pageSize, sortBy, sortDir, sort, goToPage, setPageSize: (size: number) => change({ size: String(size), page: "1" }),
     rows, total, loading, error, retry: () => { setError(null); setLoading(true); setReloadKey((k) => k + 1) }, reload: () => setReloadKey((k) => k + 1),
     view, cols, update, resetView: reset, viewChanged: changed, allKeys, widthOf, setLive, scrollRef,
-    selected, setSelected, toggle, toggleAll, allSelected, selectableIds, canSelectAll, gathering, selectAllMatching,
+    selected, setSelected, toggle, toggleAll, allSelected, selectableIds, canSelectAll, gathering, selectAllMatching, allRows,
   }
 }
 export type IndexList<Row> = ReturnType<typeof useIndexList<Row>>
