@@ -223,6 +223,30 @@ describe('LogsTab', () => {
     expect(screen.getByText(/Відкладено: вичерпано добовий ліміт/)).toBeInTheDocument()
   })
 
+  it('a reason code is told in our words, an unknown one keeps the text of the server', async () => {
+    mockApiGet.mockImplementation((url: string) => {
+      if (url.startsWith('/api/notifications/dispatches/')) {
+        return Promise.resolve({
+          ...DISPATCH_ROW,
+          Targets: [
+            { Channel: 'email', Status: 'skipped', Error: 'Пропущено: …', ReasonCode: 'skipped_reserved_domain', Attempts: 0, UpdatedAt: '2026-06-01T00:00:00Z' },
+            { Channel: 'in_app', Status: 'error', Error: 'cannot parse', ReasonCode: 'a_code_of_tomorrow', Attempts: 1, UpdatedAt: '2026-06-01T00:00:00Z' },
+          ],
+        })
+      }
+      return Promise.resolve(LIST_RESPONSE)
+    })
+
+    render(<LogsTab />)
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Ann Lee' })).toBeInTheDocument())
+    fireEvent.click(within(screen.getAllByRole('cell')[1].closest('tr')!).getAllByRole('button')[0])
+
+    await waitFor(() => expect(screen.getByText('admin.notif.status.skipped')).toBeInTheDocument())
+    expect(screen.getByText(/admin\.notif\.logs\.reasonCode\.skipped_reserved_domain/)).toBeInTheDocument()
+    expect(screen.queryByText(/Пропущено: …/)).not.toBeInTheDocument()
+    expect(screen.getByText(/cannot parse/)).toBeInTheDocument()
+  })
+
   it('pages by offset and keeps the rows while the next page loads', async () => {
     mockApiGet.mockImplementation((url: string) => {
       if (url.endsWith('/types')) return Promise.resolve([])

@@ -27,7 +27,7 @@ import { listEvents } from "@/api/events/catalog"
 import { useRole } from "@/lib/useRole"
 import { mailTransportLabel } from "@/utils/notifType"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import { smtpErrorView } from "@/utils/smtpError"
+import { deliveryErrorView } from "@/utils/smtpError"
 
 // W7 journal fields (ScopeEventID … Targets) are optional so an older backend
 // without them still renders the list.
@@ -39,7 +39,9 @@ type Target = {
   Transport?: string
   ErrorKind?: string
   ErrorCode?: string
+  ReasonCode?: string
   FallbackError?: string
+  FallbackReasonCode?: string
   FallbackErrorKind?: string
   FallbackErrorCode?: string
   UpdatedAt: string
@@ -61,7 +63,9 @@ type Dispatch = {
 type DispatchDetail = Dispatch & { Targets: Target[] }
 const STATUSES = ["pending", "started", "done"]
 const CHANNELS = ["email", "in_app"]
-const RESULTS = [{ value: "done", label: "admin.notif.logs.resultDone" }, { value: "error", label: "admin.notif.logs.resultError" }, { value: "deferred", label: "admin.notif.logs.resultDeferred" }]
+const RESULTS = [{ value: "done", label: "admin.notif.logs.resultDone" }, { value: "error", label: "admin.notif.logs.resultError" }, { value: "deferred", label: "admin.notif.logs.resultDeferred" }, { value: "skipped", label: "admin.notif.logs.resultSkipped" }]
+// Not sent on purpose or put off: a reason to read, not a failure.
+const isQuiet = (status: string) => status === "deferred" || status === "skipped"
 const TRANSPORTS = ["event", "platform", "env"]
 const EVENT_OPTIONS_LIMIT = 100
 
@@ -82,7 +86,7 @@ function useEventOptions(enabled: boolean): EventOption[] {
 }
 
 // A compact error line for the journal row: the human text, the raw error in the tooltip.
-function ErrorText({ view, prefix = "", className }: { view: ReturnType<typeof smtpErrorView>; prefix?: string; className: string }) {
+function ErrorText({ view, prefix = "", className }: { view: ReturnType<typeof deliveryErrorView>; prefix?: string; className: string }) {
   useLang()
   if (!view) return null
   const full = view.technical ? `${view.text}\n${view.technical}` : view.text
@@ -90,7 +94,7 @@ function ErrorText({ view, prefix = "", className }: { view: ReturnType<typeof s
 }
 
 // The error of a detail card: the human line, with the raw text under "Technical details".
-function DetailError({ label, view, tone }: { label: string; view: ReturnType<typeof smtpErrorView>; tone: string }) {
+function DetailError({ label, view, tone }: { label: string; view: ReturnType<typeof deliveryErrorView>; tone: string }) {
   const t = useT()
   if (!view) return null
   return (
@@ -137,8 +141,8 @@ function TargetLine({ target }: { target: Target }) {
         {transport && <span className="text-xs text-muted-foreground">{transport}</span>}
         {target.Attempts > 1 && <span className="text-xs text-muted-foreground">· {t("admin.notif.logs.attemptsLine", { count: target.Attempts })}</span>}
       </div>
-      {target.FallbackError && <ErrorText view={smtpErrorView(target.FallbackErrorKind, target.FallbackErrorCode, target.FallbackError)} prefix={t("admin.notif.logs.fallbackPrefix")} className="text-muted-foreground" />}
-      {target.Error && <ErrorText view={smtpErrorView(target.ErrorKind, target.ErrorCode, target.Error)} className={target.Status === "deferred" ? "text-muted-foreground" : "text-destructive"} />}
+      {target.FallbackError && <ErrorText view={deliveryErrorView(target.FallbackReasonCode, target.FallbackErrorKind, target.FallbackErrorCode, target.FallbackError)} prefix={t("admin.notif.logs.fallbackPrefix")} className="text-muted-foreground" />}
+      {target.Error && <ErrorText view={deliveryErrorView(target.ReasonCode, target.ErrorKind, target.ErrorCode, target.Error)} className={isQuiet(target.Status) ? "text-muted-foreground" : "text-destructive"} />}
     </div>
   )
 }
@@ -299,8 +303,8 @@ export function LogsTab() {
                     {t("admin.notif.logs.attemptsLine", { count: tg.Attempts })}
                     {tg.Transport && <> · {t("admin.notif.logs.transportLine", { transport: mailTransportLabel(tg.Transport) })}</>}
                   </div>
-                  <DetailError label={t("admin.notif.logs.fallback")} view={smtpErrorView(tg.FallbackErrorKind, tg.FallbackErrorCode, tg.FallbackError)} tone="text-muted-foreground" />
-                  <DetailError label={t(tg.Status === "deferred" ? "admin.notif.logs.reason" : "admin.notif.logs.error")} view={smtpErrorView(tg.ErrorKind, tg.ErrorCode, tg.Error)} tone={tg.Status === "deferred" ? "text-muted-foreground" : "text-destructive"} />
+                  <DetailError label={t("admin.notif.logs.fallback")} view={deliveryErrorView(tg.FallbackReasonCode, tg.FallbackErrorKind, tg.FallbackErrorCode, tg.FallbackError)} tone="text-muted-foreground" />
+                  <DetailError label={t(isQuiet(tg.Status) ? "admin.notif.logs.reason" : "admin.notif.logs.error")} view={deliveryErrorView(tg.ReasonCode, tg.ErrorKind, tg.ErrorCode, tg.Error)} tone={isQuiet(tg.Status) ? "text-muted-foreground" : "text-destructive"} />
                 </div>
               ))}
             </div>

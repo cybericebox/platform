@@ -25,3 +25,26 @@ export function smtpErrorView(kind: string | undefined, code: string | undefined
   if (key) return { text: t(key), technical: rawText }
   return rawText ? { text: rawText, technical: "" } : null
 }
+
+// The platform's own reasons (ReasonCode of a journal target).
+const REASONS = [
+  "skipped_reserved_domain",
+  "deferred_quota",
+  "deferred_rate",
+  "no_template",
+  "event_deleted",
+  "template_render_failed",
+  "inline_images_too_large",
+  "event_sender_invalid",
+  "mail_not_configured",
+  "smtp_password_unreadable",
+  "smtp_destination_blocked",
+]
+// Their stored text adds nothing to the code (and is Ukrainian whatever the language shown).
+const NO_DETAILS = new Set(["skipped_reserved_domain", "deferred_quota", "deferred_rate", "no_template", "event_deleted"])
+
+/** The line of a journal error: the platform's reason when its code is known, else what the SMTP kind or the raw text says. */
+export function deliveryErrorView(reason: string | undefined, kind: string | undefined, code: string | undefined, raw: string | undefined): SmtpErrorView | null {
+  if (reason && REASONS.includes(reason)) return { text: t(`admin.notif.logs.reasonCode.${reason}`), technical: NO_DETAILS.has(reason) ? "" : raw ?? "" }
+  return smtpErrorView(kind, code, raw)
+}

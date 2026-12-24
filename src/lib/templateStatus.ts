@@ -48,7 +48,7 @@ export function hasDraftPending(entry: {
  * - "published" → "admin.notif.status.published"
  * - "unpublished" → "admin.notif.status.unpublished"
  * - "active" (legacy) → "admin.notif.status.published"
- * - dispatch statuses: "pending", "started", "done", "error", "deferred" → "admin.notif.status.<value>"
+ * - dispatch statuses: "pending", "started", "done", "error", "deferred", "skipped" → "admin.notif.status.<value>"
  *
  * For unknown statuses, returns the status unchanged (passthrough).
  *
@@ -66,6 +66,7 @@ export function statusLabelKey(status: string): string {
     done: 'admin.notif.status.done',
     error: 'admin.notif.status.error',
     deferred: 'admin.notif.status.deferred',
+    skipped: 'admin.notif.status.skipped',
   };
 
   return keyMap[status] ?? status;
