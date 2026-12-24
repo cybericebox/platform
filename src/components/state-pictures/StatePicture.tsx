@@ -35,7 +35,7 @@ function usePaused() {
   return ref
 }
 
-function Picture({ name, className, children }: { name: string; className?: string; children: ReactNode }) {
+export function Picture({ name, className, children }: { name: string; className?: string; children: ReactNode }) {
   const ref = usePaused()
   return (
     <div ref={ref} aria-hidden="true" data-state-picture={name} className={["state-pic", `state-pic--${name}`, className].filter(Boolean).join(" ")}>
@@ -44,7 +44,7 @@ function Picture({ name, className, children }: { name: string; className?: stri
   )
 }
 
-const Ly = ({ vb = FULL, className, children }: { vb?: string; className?: string; children: ReactNode }) => (
+export const Ly = ({ vb = FULL, className, children }: { vb?: string; className?: string; children: ReactNode }) => (
   <svg className={className ? `ly ${className}` : "ly"} viewBox={vb} focusable="false">{children}</svg>
 )
 const R = (x: number, y: number, w: number, h: number, rx: number, className: string) => <rect x={x} y={y} width={w} height={h} rx={rx} className={className} />
