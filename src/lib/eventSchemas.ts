@@ -24,7 +24,8 @@ export const eventFormSchema = z
   .refine(
     (v) => {
       const from = new Date(v.AvailableFrom).getTime()
-      if (!Number.isFinite(from)) return false
+      // A missing start has its own error: the archive date is not wrong because of it.
+      if (!Number.isFinite(from)) return true
       if (!v.ArchiveAt) return true
       const to = new Date(v.ArchiveAt).getTime()
       return Number.isFinite(to) && to > from

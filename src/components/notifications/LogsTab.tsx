@@ -242,7 +242,7 @@ export function LogsTab() {
         {names[d.RecipientUserID]
           ? <Link href={names[d.RecipientUserID].href} className="truncate font-medium text-foreground hover:underline">{names[d.RecipientUserID].name}</Link>
           : d.RecipientName ? <span className="truncate font-medium text-foreground">{d.RecipientName}</span> : <span className="font-mono text-xs text-muted-foreground">{d.RecipientUserID.slice(0, 8)}</span>}
-        <HoverTooltip text={t("admin.notif.logs.filterByUser")}><button type="button" aria-label={t("admin.notif.logs.filterByUser")} onClick={() => list.setBag({ ...list.bag, user: { op: "in", v: [d.RecipientUserID] } })} className="admin-tap ml-0.5 inline-flex items-center rounded-sm text-muted-foreground hover:text-foreground"><ListFilter aria-hidden="true" className="h-3.5 w-3.5" /></button></HoverTooltip>
+        {seesPeople && <HoverTooltip text={t("admin.notif.logs.filterByUser")}><button type="button" aria-label={t("admin.notif.logs.filterByUser")} onClick={() => list.setBag({ ...list.bag, user: { op: "in", v: [d.RecipientUserID] } })} className="admin-tap ml-0.5 inline-flex items-center rounded-sm text-muted-foreground hover:text-foreground"><ListFilter aria-hidden="true" className="h-3.5 w-3.5" /></button></HoverTooltip>}
       </span>
       {d.RecipientEmail && <span className="block truncate text-xs text-muted-foreground">{d.RecipientEmail}</span>}
     </span> },

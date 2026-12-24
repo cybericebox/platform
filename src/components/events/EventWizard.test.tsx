@@ -164,6 +164,7 @@ describe("new event wizard", () => {
     const error = await screen.findByRole("alert")
     if (!named) return expect(text(/admin.events.head.title/)).toBeInTheDocument()
     expect(error).toHaveTextContent("admin.events.create.copyModulesRefused")
-    expect(error.closest('[role="group"]')).toContainElement(screen.getByRole("button", { name: "admin.events.create.copyFrom" }))
+    // The step is shown again and its picker reads the events anew: it appears a moment after the error.
+    expect(error.closest('[role="group"]')).toContainElement(await screen.findByRole("button", { name: "admin.events.create.copyFrom" }))
   })
 })

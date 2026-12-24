@@ -41,8 +41,9 @@ vi.mock('@/lib/userNames', () => ({
 }))
 
 // useRole — events.read unlocks the event filter (listEvents)
+const rights = vi.hoisted(() => ({ people: true }))
 vi.mock('@/lib/useRole', () => ({
-  useRole: () => ({ can: (perm: string) => perm === 'events.read' || perm === 'notifications.broadcast' }),
+  useRole: () => ({ can: (perm: string) => perm === 'events.read' || perm === 'notifications.broadcast' || (rights.people && perm === 'users.read') }),
 }))
 
 // next/link — render a plain <a> so href / onClick are testable in jsdom
@@ -112,6 +113,7 @@ describe('LogsTab', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    rights.people = true
     window.history.replaceState(null, '', '/test/')
     window.localStorage.clear()
     mockApiGet.mockImplementation((url: string) => {
@@ -164,6 +166,13 @@ describe('LogsTab', () => {
       expect(lists.length).toBeGreaterThan(0)
       expect(lists.every(([url]) => !url.includes('user='))).toBe(true)
     })
+  })
+
+  it('offers no recipient filter without the right to see people, whose filter it would be', async () => {
+    rights.people = false
+    render(<LogsTab />)
+    await screen.findByRole('link', { name: 'Ann Lee' })
+    expect(screen.queryByRole('button', { name: 'admin.notif.logs.filterByUser' })).not.toBeInTheDocument()
   })
 
   it('detail dialog target pill shows translated status label for error status', async () => {
