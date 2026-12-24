@@ -170,6 +170,20 @@ describe("IdentityConfirmDialog", () => {
     expect(top().textContent).toContain("Підтвердіть у вікні, що відкрилося.")
   })
 
+  it("Open full screen closes the small window and opens the same page as a tab", async () => {
+    const small = opens()
+    stepUpAnswer = () => refusal(403, 60429)
+    await startAction()
+    await type(input("identity-code"), "123456")
+    await click(button("Підтвердити"))
+    const tab = fakeWindow()
+    vi.mocked(window.open).mockReturnValue(tab as unknown as Window)
+    await click(button("Відкрити на весь екран"))
+    expect(small.close).toHaveBeenCalled()
+    expect(vi.mocked(window.open).mock.calls[1][2]).toBeUndefined()
+    expect(address(tab).href).toBe(address(small).href)
+  })
+
   it("the recovery code is taken in the window, and the dialog goes on once the server says so", async () => {
     const win = opens()
     const result = await startAction()

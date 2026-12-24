@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react"
 
 import { apiGet, ApiError } from "@/api/client"
 import { REAUTH_REQUIRED, getSecondFactorStatus, type SecondFactorStatus } from "@/api/secondFactor"
+import { authLinkClass } from "@/components/auth/parts"
 import { ConfirmPicture } from "@/components/state-pictures/StatePicture"
 import { ConfirmFields, confirmErrorPlace, useConfirmForm } from "@/components/profile/StepUpFields"
 import type { Account } from "@/components/profile/types"
@@ -57,7 +58,7 @@ export function IdentityConfirmDialog() {
     closingRef.current = setTimeout(() => { setBusy(false); close(true) }, CONFIRMED_MS)
   }
 
-  const { state: windowState, start: startWindow, open: openWindow, stop: stopWindow } = useConfirmWindow({
+  const { state: windowState, link: windowLink, start: startWindow, openTab, stop: stopWindow } = useConfirmWindow({
     url: () => (recovering.current ? signInAgainURL() : stepUpURL()),
     getStatus: getSecondFactorStatus,
     isFresh: (status) => (recovering.current ? factorStepUpFresh(status) : stepUpFresh(status)),
@@ -147,7 +148,7 @@ export function IdentityConfirmDialog() {
     }
   }
 
-  const windowLabel = windowState === "blocked" ? t("stepUp.submit") : t("stepUp.windowAgain")
+  const windowLabel = t("stepUp.windowFullScreen")
   const methodLabel = method === "passkey" ? t("stepUp.submitPasskey") : t("stepUp.submit")
 
   return (
@@ -160,14 +161,17 @@ export function IdentityConfirmDialog() {
       busy={busy}
       disabled={!inWindow && (!loaded || !form.ready)}
       error={formError}
-      onConfirm={() => { if (inWindow) openWindow(); else void submit() }}
+      onConfirm={() => { if (inWindow) openTab(); else void submit() }}
     >
       <div ref={body} className="flex min-h-52 flex-col justify-center gap-4">
         {data && method && <ConfirmPicture kind={method} ok={confirmed} />}
         {windowState === "waiting" ? (
           <LoadingArea message={t("stepUp.windowWaiting")} />
         ) : windowState !== null ? (
-          <p role="status" className="text-center text-sm text-dim">{t(windowState === "blocked" ? "stepUp.windowBlocked" : "stepUp.windowClosed")}</p>
+          <>
+            <p role="status" className="text-center text-sm text-dim">{t(windowState === "unseen" ? "stepUp.windowUnseen" : windowState === "closed" ? "stepUp.windowClosed" : "stepUp.windowBlocked")}</p>
+            {windowState === "link" && <p className="text-center text-sm"><a href={windowLink} target="_blank" rel="noopener" className={authLinkClass}>{t("stepUp.windowLink")}</a></p>}
+          </>
         ) : data ? (
           <ConfirmFields
             idPrefix="identity"

@@ -153,7 +153,7 @@ describe("StepUpScreen", () => {
       expect(post).toHaveBeenCalledWith("/api/auth/step-up", { Method: "passkey", CeremonyID: "c1", Credential: { id: "c" } })
       expect(close).toHaveBeenCalled()
       expect(assign).not.toHaveBeenCalled()
-      expect(host.textContent).toContain("Підтверджено. Закрийте це вікно.")
+      expect(host.textContent).toContain("Підтверджено. Можна закрити цю вкладку.")
     })
 
     it("keeps the other methods behind a link", async () => {
