@@ -42,7 +42,8 @@ function body(type: string, w: Wire): AssistantEventBody | null {
     case "plan":
       return { type, steps: list(w.steps).map(text).filter(Boolean) }
     case "step": {
-      const status = text(w.status) as StepStatus
+      // The service says "error" for a stage that failed.
+      const status = (text(w.status) === "error" ? "failed" : text(w.status)) as StepStatus
       if (!STEP_STATUSES.includes(status)) return null
       return { type, key: text(w.key), status, at: count(w.at), error: text(w.error) || undefined }
     }

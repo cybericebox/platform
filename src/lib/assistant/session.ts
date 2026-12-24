@@ -45,7 +45,7 @@ export interface SessionState {
   attachments: Attachment[]
   /** The catalog id of the task once it has been saved there. */
   savedExerciseId: string | null
-  /** A failure of the session itself, not of one stage. */
+  /** What went wrong last, in the words of the service; a new message or a new attempt clears it. */
   error: string | null
 }
 
@@ -69,9 +69,9 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
   const next = { ...state, seq: event.seq }
   switch (event.type) {
     case "status":
-      return { ...next, status: event.status, expiresAt: event.expiresAt ?? next.expiresAt }
+      return { ...next, error: event.status === "working" ? null : next.error, status: event.status, expiresAt: event.expiresAt ?? next.expiresAt }
     case "message":
-      return { ...next, messages: [...next.messages.filter((item) => item.id !== event.id), { id: event.id, role: event.role, text: event.text, writing: false }] }
+      return { ...next, error: event.role === "user" ? null : next.error, messages: [...next.messages.filter((item) => item.id !== event.id), { id: event.id, role: event.role, text: event.text, writing: false }] }
     case "delta": {
       const known = next.messages.some((item) => item.id === event.id)
       const messages = known

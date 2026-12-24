@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react"
 
-// A small renderer for the assistant's replies: paragraphs, bullet and numbered lists, fenced code,
+// A small renderer for the assistant's replies: paragraphs, quotes, bullet and numbered lists, fenced code,
 // and bold, italic and inline code inside a line. It builds React nodes and never injects HTML, so
 // whatever the model writes is shown as text.
 
@@ -19,8 +19,10 @@ type Block =
   | { kind: "text"; lines: string[] }
   | { kind: "list"; ordered: boolean; items: string[] }
   | { kind: "code"; lines: string[] }
+  | { kind: "quote"; lines: string[] }
 
 const BULLET = /^\s*[-*]\s+(.*)$/
+const QUOTE = /^\s*>\s?(.*)$/
 const NUMBER = /^\s*\d+[.)]\s+(.*)$/
 
 export function parseBlocks(source: string): Block[] {
@@ -35,6 +37,12 @@ export function parseBlocks(source: string): Block[] {
     const bullet = BULLET.exec(line)
     const number = bullet ? null : NUMBER.exec(line)
     const last = blocks[blocks.length - 1]
+    const quote = QUOTE.exec(line)
+    if (quote) {
+      if (last?.kind === "quote") last.lines.push(quote[1])
+      else blocks.push({ kind: "quote", lines: [quote[1]] })
+      continue
+    }
     if (bullet || number) {
       const ordered = !bullet
       const item = (bullet ?? number)![1]
@@ -64,7 +72,8 @@ export function Markdown({ text }: { text: string }) {
           {block.items.map((item, itemIndex) => <li key={itemIndex}>{inline(item)}</li>)}
         </List>
       }
-      return <p key={index}>{block.lines.map((line, lineIndex) => <Fragment key={lineIndex}>{lineIndex > 0 && <br />}{inline(line)}</Fragment>)}</p>
+      const Text = block.kind === "quote" ? "blockquote" : "p"
+      return <Text key={index} className={block.kind === "quote" ? "rounded-md bg-muted/60 px-3 py-2" : undefined}>{block.lines.map((line, lineIndex) => <Fragment key={lineIndex}>{lineIndex > 0 && <br />}{inline(line)}</Fragment>)}</Text>
     })}
   </div>
 }

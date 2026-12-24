@@ -6,23 +6,22 @@ import { readSse } from "./sse"
 import type { AssistantSource, Idea, SessionSeed } from "./types"
 import { fromWire } from "./wire"
 
-// The routes are not final: the backend side of the assistant is still being laid out. They are
-// kept in one place so that settling them is a change to these lines only.
+// The platform passes the bodies on as they are, so they carry the field names of the service.
 const ROOT = "/api/assistant"
 const session = (id: string, tail = "") => `${ROOT}/sessions/${encodeURIComponent(id)}${tail}`
 
 export function createHttpSource(): AssistantSource {
   return {
     async ideas() {
-      const data = await apiGet<{ Ideas?: { ID: string; Title: string; Text: string; Kind: string }[] }>(`${ROOT}/ideas`)
-      return (data?.Ideas ?? []).map((idea): Idea => ({ id: idea.ID, title: idea.Title, text: idea.Text, kind: idea.Kind }))
+      const data = await apiGet<Idea[] | null>(`${ROOT}/ideas`)
+      return (data ?? []).map(({ id, title, text, kind }) => ({ id, title, text, kind }))
     },
     async open(seed?: SessionSeed) {
-      const data = await apiPost<{ ID: string }>(`${ROOT}/sessions`, seed ? { ExerciseID: seed.exerciseId, VersionID: seed.versionId } : {})
-      return data.ID
+      const data = await apiPost<{ id: string }>(`${ROOT}/sessions`, seed ? { exercise_id: seed.exerciseId, version: seed.versionId ?? "" } : {})
+      return data.id
     },
     async send(id, text) {
-      await apiPost(session(id, "/messages"), { Text: text })
+      await apiPost(session(id, "/messages"), { text })
     },
     async attach(id, file) {
       const form = new FormData()

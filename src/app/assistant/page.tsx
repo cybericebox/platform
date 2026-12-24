@@ -9,7 +9,7 @@ export function generateMetadata(): Metadata {
 }
 
 export default function Page() {
-  return <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}>
+  return <Suspense fallback={<LoadingArea className="h-full" />}>
     <AssistantScreen />
   </Suspense>
 }

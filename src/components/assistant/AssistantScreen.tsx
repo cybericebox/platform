@@ -7,7 +7,8 @@ import { createMockSource, type DemoScenario } from "@/api/assistant/mockSource"
 import type { AssistantEvent, AssistantSource, Idea, SessionSeed } from "@/api/assistant/types"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { LoadError } from "@/components/ui/load-error"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ApiError } from "@/api/client"
 import { Segmented } from "@/components/ui/segmented"
 import { toastApiError } from "@/components/ui/toastApiError"
 import { useT } from "@/i18n/useT"
@@ -82,6 +83,7 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
       if (!live) return
       setDropped(cause)
       const wait = RETRY_MS[Math.min(failures.current, RETRY_MS.length - 1)]
+      if (cause instanceof ApiError && (cause.status === 404 || cause.status === 410)) return
       failures.current += 1
       timer = window.setTimeout(() => setAttempt((current) => current + 1), wait)
     })
@@ -160,6 +162,8 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
     }
   }
 
+  // The service no longer has the session: reading it again would never help.
+  const gone = dropped instanceof ApiError && (dropped.status === 404 || dropped.status === 410)
   const closed = state.status === "closed"
   const busy = assistantBusy(state)
   const until = expiryTime(state.expiresAt)
@@ -181,8 +185,8 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
       </>} />
     {scenario && <p className="rounded-md bg-[var(--ib-warn-bg)] px-3 py-2 text-sm text-[var(--ib-warn)]">{t("exercises.assistant.demo.notice")}</p>}
 
-    {state.error
-      ? <LoadError className="flex-1" message={t("exercises.assistant.sessionError")} help={state.error} onRetry={() => void startNew()} />
+    {gone
+      ? <EmptyState className="flex-1" picture="doc" message={t("exercises.assistant.closed")} action={<Button onClick={() => router.replace(href(null))}>{t("exercises.assistant.new")}</Button>} />
       : offerSeed
         ? <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center">
           <h2 className="text-base font-semibold text-foreground">{t("exercises.assistant.seed.title")}</h2>
@@ -195,7 +199,7 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
           {dropped !== null && <p role="status" className="text-sm text-muted-foreground">{t("exercises.assistant.reconnecting")}</p>}
           {closed && <p role="status" className="text-sm text-muted-foreground">{t("exercises.assistant.closed")}</p>}
           <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
-            <ChatPane className={cn(!showChat && "hidden lg:flex")} messages={state.messages} attachments={state.attachments} attaching={pending === "attach"}
+            <ChatPane className={cn(!showChat && "hidden lg:flex")} messages={state.messages} failure={state.steps.some((step) => step.status === "failed") ? null : state.error} attachments={state.attachments} attaching={pending === "attach"}
               ideas={ideas} onRetryIdeas={() => setIdeasKey((key) => key + 1)}
               busy={busy} canSend={!closed && canSend(state)} closed={closed}
               onSend={(text) => void send(text)} onStop={() => void run("stop", (id) => source.stop(id))}

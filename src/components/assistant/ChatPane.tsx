@@ -10,6 +10,8 @@ import { Segmented } from "@/components/ui/segmented"
 import { LoadingArea, Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { useT } from "@/i18n/useT"
+import { categoryName } from "@/lib/assistant/category"
+import { FailureNote } from "./FailureNote"
 import type { ChatMessage } from "@/lib/assistant/session"
 import { cn } from "@/utils/cn"
 import { Markdown } from "./Markdown"
@@ -49,13 +51,13 @@ function Ideas({ state, onRetry, onPick }: { state: IdeasState; onRetry: () => v
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-sm font-medium text-foreground">{t("exercises.assistant.ideas.title")}</h2>
       {kinds.length > 1 && <Segmented value={kind} onChange={setKind} ariaLabel={t("exercises.assistant.ideas.kind")}
-        options={[{ value: "all", label: t("exercises.assistant.ideas.all") }, ...kinds.map((value) => ({ value, label: value }))]} />}
+        options={[{ value: "all", label: t("exercises.assistant.ideas.all") }, ...kinds.map((value) => ({ value, label: categoryName(value) }))]} />}
     </div>
     {shown.length === 0 ? <EmptyState compact message={t("exercises.assistant.ideas.empty")} /> : <ul className="grid gap-2 sm:grid-cols-2">
       {shown.map((idea) => <li key={idea.id} className="min-w-0">
         <button type="button" onClick={() => onPick(idea)}
           className="flex h-full w-full flex-col gap-1 rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <span className="flex items-center justify-between gap-2"><span className="truncate text-sm font-medium text-foreground">{idea.title}</span><span className="shrink-0 font-mono text-xs text-muted-foreground">{idea.kind}</span></span>
+          <span className="flex items-center justify-between gap-2"><span className="truncate text-sm font-medium text-foreground">{idea.title}</span><span className="shrink-0 text-xs text-muted-foreground">{categoryName(idea.kind)}</span></span>
           <span className="text-sm text-muted-foreground">{idea.text}</span>
         </button>
       </li>)}
@@ -63,11 +65,13 @@ function Ideas({ state, onRetry, onPick }: { state: IdeasState; onRetry: () => v
   </div>
 }
 
-export function ChatPane({ messages, attachments, attaching, ideas, onRetryIdeas, busy, canSend, closed, onSend, onStop, onAttach, onDetach, className }: {
+export function ChatPane({ messages, failure = null, attachments, attaching, ideas, onRetryIdeas, busy, canSend, closed, onSend, onStop, onAttach, onDetach, className }: {
   messages: ChatMessage[]
   attachments: Attachment[]
   /** A file is being uploaded. */
   attaching: boolean
+  /** What went wrong with the last message, in the words of the service. */
+  failure?: string | null
   ideas: IdeasState
   onRetryIdeas: () => void
   /** The assistant is replying. */
@@ -149,6 +153,7 @@ export function ChatPane({ messages, attachments, attaching, ideas, onRetryIdeas
               </div>}
           </li>)}
           {waiting && <li className="flex"><Spinner size="sm" label={t("exercises.assistant.replying")} /></li>}
+          {failure && <li><FailureNote text={failure} /></li>}
         </ol>}
     </div>
     {attachments.length > 0 && <ul aria-label={t("exercises.assistant.attach.list")} className="mt-3 flex flex-wrap gap-1.5">

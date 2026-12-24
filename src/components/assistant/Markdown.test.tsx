@@ -34,3 +34,8 @@ describe("Markdown", () => {
     expect(container.textContent).toContain("<script>bad()</script>")
   })
 })
+
+it("shows a quoted text as a quote", () => {
+  const { container } = render(<Markdown text={"Умова:\n\n> перший рядок\n> другий"} />)
+  expect(container.querySelector("blockquote")?.textContent).toBe("перший рядокдругий")
+})

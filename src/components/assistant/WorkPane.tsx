@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState } from "react"
 import { Check, ChevronDown, Minus, TriangleAlert, X } from "lucide-react"
 import Link from "next/link"
-import { KNOWN_STEPS, type Measure } from "@/api/assistant/types"
+import type { Measure } from "@/api/assistant/types"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Spinner } from "@/components/ui/spinner"
 import { useT } from "@/i18n/useT"
+import { hasMessage } from "@/i18n/hasMessage"
+import { categoryName, levelName } from "@/lib/assistant/category"
+import { FailureNote } from "./FailureNote"
 import { stepDuration, type SessionState, type StepState, type TestRun } from "@/lib/assistant/session"
 import { exerciseHref } from "@/lib/exerciseRoutes"
 import { cn } from "@/utils/cn"
@@ -22,21 +25,21 @@ function megabytes(bytes: number): string {
 }
 
 function Chip({ children }: { children: string }) {
-  return <span className="rounded-md border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground">{children}</span>
+  return <span className="rounded-md border border-border px-1.5 py-0.5 text-xs text-muted-foreground">{children}</span>
 }
 
 function SpecCard({ state }: { state: SessionState }) {
   const t = useT()
   const spec = state.spec
   if (!spec) return null
-  return <section aria-label={t("exercises.assistant.spec")} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+  return <section aria-label={t("exercises.assistant.spec")} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
     <h2 className="text-sm font-semibold text-foreground">{spec.name}</h2>
     <p className="text-sm text-muted-foreground">{spec.story}</p>
     <div className="flex flex-wrap gap-1.5">
-      <Chip>{spec.category}</Chip>
-      <Chip>{t(`exercises.assistant.kind.${spec.kind}`)}</Chip>
-      <Chip>{t("exercises.assistant.declared", { level: spec.difficulty })}</Chip>
-      {spec.tags.filter((tag) => tag !== spec.category).map((tag) => <Chip key={tag}>{tag}</Chip>)}
+      <Chip>{categoryName(spec.category)}</Chip>
+      {hasMessage(`exercises.assistant.kind.${spec.kind}`) && <Chip>{t(`exercises.assistant.kind.${spec.kind}`)}</Chip>}
+      <Chip>{t("exercises.assistant.declared", { level: levelName(spec.difficulty) })}</Chip>
+      {spec.tags.filter((tag) => tag.toLowerCase() !== categoryName(spec.category).toLowerCase()).map((tag) => <Chip key={tag}>{tag}</Chip>)}
     </div>
   </section>
 }
@@ -82,7 +85,7 @@ function MeasureView({ measure }: { measure: Measure }) {
   const rows: [string, string][] = [
     [t("exercises.assistant.measure.solved"), t("exercises.assistant.measure.solvedValue", { solved: measure.solved, runs: measure.runs })],
     [t("exercises.assistant.measure.actions"), measure.actionsMedian === null ? t("exercises.assistant.measure.none") : String(measure.actionsMedian)],
-    [t("exercises.assistant.measure.band"), measure.band],
+    [t("exercises.assistant.measure.band"), levelName(measure.band)],
     ...(measure.excluded ? [[t("exercises.assistant.measure.excluded"), String(measure.excluded)] as [string, string]] : []),
     ...(measure.solverVersion ? [[t("exercises.assistant.measure.version"), measure.solverVersion] as [string, string]] : []),
   ]
@@ -110,7 +113,7 @@ function StepMark({ step, index }: { step: StepState; index: number }) {
 function StepRow({ step, index, state, now }: { step: StepState; index: number; state: SessionState; now: number }) {
   const t = useT()
   const lines = state.logs[step.key] ?? []
-  const detail: "runs" | "measure" | "log" | null = step.key === "test" && state.runs.length > 0 ? "runs"
+  const detail: "runs" | "measure" | "log" | null = (step.key === "test" || step.key === "solve") && state.runs.length > 0 ? "runs"
     : step.key === "measure" && state.measure ? "measure"
     : lines.length > 0 ? "log" : null
   // What the author came for is open without a click: the stage that is running, a failed one, and the measurement.
@@ -119,7 +122,7 @@ function StepRow({ step, index, state, now }: { step: StepState; index: number; 
   const open = detail !== null && (chosen ?? auto)
   const duration = stepDuration(step, now)
   // A stage the page has no name for yet is shown by its key rather than hidden.
-  const label = (KNOWN_STEPS as readonly string[]).includes(step.key) ? t(`exercises.assistant.step.${step.key}`) : step.key
+  const label = hasMessage(`exercises.assistant.step.${step.key}`) ? t(`exercises.assistant.step.${step.key}`) : step.key
   const panel = `assistant-step-${step.key}`
   return <li className="border-b border-border last:border-b-0">
     <button type="button" disabled={detail === null} aria-expanded={detail === null ? undefined : open} aria-controls={detail === null ? undefined : panel}
@@ -131,7 +134,7 @@ function StepRow({ step, index, state, now }: { step: StepState; index: number; 
       {duration !== null && <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{clock(duration)}</span>}
       <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180", detail === null && "invisible")} />
     </button>
-    {step.error && <p role="alert" className="pb-2 pl-7 text-sm text-destructive">{step.error}</p>}
+    {step.error && <div className="pb-2 pl-7"><FailureNote text={step.error} /></div>}
     {open && <div id={panel} className="pb-3 pl-7">
       {detail === "runs" ? <RunList runs={state.runs} /> : detail === "measure" ? <MeasureView measure={state.measure!} /> : <LogView lines={lines} label={label} />}
     </div>}
@@ -184,12 +187,12 @@ export function WorkPane({ state, onStart, onStop, onDownload, onSave, starting,
     <div ref={body} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto"
       onScroll={(event) => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48 }}>
     <SpecCard state={state} />
-    {state.archive && <section aria-label={t("exercises.assistant.result")} className="flex flex-col gap-3 rounded-lg border border-border p-3">
+    {state.archive && <section aria-label={t("exercises.assistant.result")} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
       <div className="flex items-baseline justify-between gap-2">
         <span className="min-w-0 truncate font-mono text-sm text-foreground" data-overflow-tip={state.archive.name}>{state.archive.name}</span>
         <span className="shrink-0 text-xs text-muted-foreground">{t("exercises.assistant.size", { mb: megabytes(state.archive.size) })}</span>
       </div>
-      {state.measure && <p className="text-sm text-foreground">{t(state.measure.calibrated ? "exercises.assistant.result.level" : "exercises.assistant.result.levelProvisional", { band: state.measure.band, solved: state.measure.solved, runs: state.measure.runs })}</p>}
+      {state.measure && <p className="text-sm text-foreground">{t(state.measure.calibrated ? "exercises.assistant.result.level" : "exercises.assistant.result.levelProvisional", { band: levelName(state.measure.band), solved: state.measure.solved, runs: state.measure.runs })}</p>}
       {state.savedExerciseId
         ? <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[var(--ib-ok-bg)] px-2.5 py-2 text-sm text-[var(--ib-ok)]">
           <span>{t("exercises.assistant.saved")}</span>
@@ -199,7 +202,7 @@ export function WorkPane({ state, onStart, onStop, onDownload, onSave, starting,
       <Button variant="outline" onClick={onDownload} busy={downloading} busyLabel={t("exercises.assistant.downloading")}>{t("exercises.assistant.download")}</Button>
       <p className="text-xs text-muted-foreground">{t("exercises.assistant.result.hint")}</p>
     </section>}
-    {state.steps.length > 0 && <section aria-label={t("exercises.assistant.steps")} className="rounded-lg border border-border px-3">
+    {state.steps.length > 0 && <section aria-label={t("exercises.assistant.steps")} className="rounded-lg border border-border bg-card px-3">
       <p className="flex items-center justify-between gap-2 border-b border-border py-2 text-xs text-muted-foreground">
         <span>{t("exercises.assistant.progress", { done: state.steps.filter((step) => step.status === "done" || step.status === "skipped").length, total: state.steps.length })}</span>
         <span className="font-mono tabular-nums">{clock(state.steps.reduce((sum, step) => sum + (stepDuration(step, now) ?? 0), 0))}</span>
