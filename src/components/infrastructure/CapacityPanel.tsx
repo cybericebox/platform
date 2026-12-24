@@ -31,7 +31,7 @@ export function CapacityPanel({ rows, agents, loadError, errorCause, onRetry }: 
   return <Card id="capacity" className="scroll-mt-4">
     <CardHeader><CardTitle className="flex items-center gap-1.5 text-base">{t("admin.labs.capacity.title")}<FieldHelp text={t("admin.labs.capacity.titleHelp")} /></CardTitle></CardHeader>
     <CardContent className="space-y-5">
-      {loadError ? <LoadError message={loadError} error={errorCause} compact onRetry={onRetry} /> : rows.length === 0 ? <EmptyState message={t("admin.labs.capacity.empty")} compact /> : rows.map((row) => {
+      {loadError ? <LoadError message={loadError} error={errorCause} compact onRetry={onRetry} /> : rows.length === 0 ? <EmptyState picture="list" message={t("admin.labs.capacity.empty")} /> : rows.map((row) => {
         const agent = agents.find((item) => item.ID === row.AgentID || item.Key === row.AgentID)
         const name = agent ? agentDisplayName(agent) : row.AgentID
         const metrics = capacityMetrics(row.Payload)

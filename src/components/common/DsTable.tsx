@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
+import { Button } from "@/components/ui/button"
 import type { EmptyKind } from "@/components/state-pictures/StatePicture"
 import { cn } from "@/utils/cn"
 
@@ -48,12 +49,14 @@ export function TableWrap({ label, rows = 6, minHeight, fill, scrollRef, classNa
 export type TableStateKind = "loading" | "empty" | "error"
 
 /** The state body of a table: one full-width cell under the header, centred. */
-export function TableState({ colSpan, kind, message, picture, error, onRetry, loadingLabel }: {
+export function TableState({ colSpan, kind, message, picture = "table", onReset, error, onRetry, loadingLabel }: {
   colSpan: number
   kind: TableStateKind
   message?: string
-  /** A whole section with nothing in it yet; leave out for a search or filter without results. */
+  /** What an empty table draws: what is missing; "search" when a search or the person's own filters found nothing. */
   picture?: EmptyKind
+  /** Offered under an empty result of filters: puts them back to the defaults. */
+  onReset?: () => void
   error?: unknown
   onRetry?: () => void
   loadingLabel?: string
@@ -63,7 +66,8 @@ export function TableState({ colSpan, kind, message, picture, error, onRetry, lo
   return <tbody className="ib-table__state"><tr><td colSpan={colSpan}><div className={cls}>
     {kind === "loading" && <LoadingArea label={loadingLabel ?? t("admin.loading")} />}
     {kind === "error" && <LoadError className="w-full" message={message} error={error} onRetry={onRetry} />}
-    {kind === "empty" && <EmptyState className="w-full" picture={picture} message={message ?? t("admin.platformAnalytics.table.empty")} />}
+    {kind === "empty" && <EmptyState className="w-full" picture={picture} message={message ?? t("admin.platformAnalytics.table.empty")}
+      action={onReset && <Button type="button" variant="outline" size="sm" onClick={onReset}>{t("admin.table.resetFilters")}</Button>} />}
   </div></td></tr></tbody>
 }
 

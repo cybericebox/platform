@@ -138,7 +138,9 @@ export function ErrorGroupsList() {
   }
   const sort = (field: string) => setUrl({ sort: field, dir: sortField === field && sortDir === "asc" ? "desc" : "asc" })
   const state = failed ? "error" : !data ? "loading" : rows.length === 0 ? "empty" : null
-  const filtered = !!(kinds.length || status || period || q || request)
+  // The default status (open) is not a filter of the person's own, and "all" only widens it.
+  const filtered = !!(kinds.length || (status && status !== "open") || period || q || request)
+  const resetFilters = () => { setQInput(""); setRefInput(""); setUrl({ q: "", ref: "", kind: "", status: "open", period: "", page: "1" }) }
   const setPage = (value: number) => setUrl({ page: String(value) })
   const resetPage = () => setUrl({ page: "1" })
 
@@ -204,7 +206,7 @@ export function ErrorGroupsList() {
           </thead>
           {state ? <TableState colSpan={canWrite ? 7 : 6} kind={state}
             message={state === "error" ? t("admin.errors.loadError") : t(filtered ? "admin.errors.emptyFiltered" : "admin.errors.empty")}
-            error={failed?.cause} onRetry={resync} /> : (
+            picture={filtered ? "search" : "table"} onReset={filtered ? resetFilters : undefined} error={failed?.cause} onRetry={resync} /> : (
             <tbody>
               {rows.map((group) => (
                 <tr key={group.ID} aria-selected={selected.has(group.ID) || undefined}>

@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { Fragment, useMemo, useState, type ReactNode } from "react"
 import { SortTh, TableState, TableWrap, Th } from "@/components/common/DsTable"
+import type { EmptyKind } from "@/components/state-pictures/StatePicture"
 
 export type Column<Row> = {
   key: string
@@ -22,7 +23,7 @@ export type Column<Row> = {
  * (LoadError) and empty (EmptyState) are one centred body cell, and the block keeps `minHeight`, so it
  * does not jump. Wide tables scroll inside a focusable region.
  */
-export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail }: {
+export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail }: {
   columns: Column<Row>[]
   rows: Row[] | undefined
   rowKey: (row: Row) => string
@@ -32,6 +33,9 @@ export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false
   onRetry?: () => void
   emptyMessage?: string
   errorMessage?: string
+  /** "search" when a search or filter found nothing; the table picture otherwise. */
+  emptyPicture?: EmptyKind
+  onReset?: () => void
   minHeight?: number
   ariaLabel: string
   defaultSort?: { field: string; direction: "asc" | "desc" }
@@ -73,7 +77,7 @@ export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false
       </thead>
       {state !== "ready" && <TableState colSpan={columns.length} kind={state}
         message={state === "error" ? errorMessage ?? t("admin.platformAnalytics.table.error") : emptyMessage ?? t("admin.platformAnalytics.table.empty")}
-        error={error} onRetry={onRetry} />}
+        picture={emptyPicture} onReset={state === "empty" ? onReset : undefined} error={error} onRetry={onRetry} />}
       {state === "ready" && <tbody>
         {sorted.map((row) => {
           const href = rowHref?.(row)

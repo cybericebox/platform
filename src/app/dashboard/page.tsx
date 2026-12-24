@@ -67,7 +67,7 @@ export default function Page() {
       : <>
         {error && <LoadError message={t("admin.dashboard.partialError")} error={error.cause} compact onRetry={() => void refresh(true)} />}
         <Section id="dash-attention" title={t("admin.dashboard.attention")}>
-          {attention.length === 0 ? <EmptyState compact message={t("admin.dashboard.attentionNone")} /> : <ul className="divide-y divide-border">{attention.map((item) => (
+          {attention.length === 0 ? <EmptyState picture="list" message={t("admin.dashboard.attentionNone")} /> : <ul className="divide-y divide-border">{attention.map((item) => (
             <li key={item.Kind} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
               <Link href={ATTENTION_HREF[item.Kind]} className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-foreground hover:underline">
                 {t(`admin.dashboard.attention.${item.Kind}`, { count: item.Count })}<ArrowUpRight aria-hidden="true" className="h-4 w-4 opacity-60" />
@@ -78,7 +78,7 @@ export default function Page() {
         </Section>
 
         {summary.Events != null && <Section id="dash-events" title={t("admin.dashboard.nowSoon")}>
-          {events.length === 0 ? <EmptyState compact message={t("admin.dashboard.nowSoonNone")} /> : <ul className="divide-y divide-border">{events.map((event) => (
+          {events.length === 0 ? <EmptyState picture="list" message={t("admin.dashboard.nowSoonNone")} /> : <ul className="divide-y divide-border">{events.map((event) => (
             <li key={event.ID} className="grid grid-cols-1 gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <Link href={`/events/detail?id=${encodeURIComponent(event.ID)}`} className="min-w-0 truncate text-sm font-medium text-foreground hover:underline">{event.Name || event.Tag}</Link>

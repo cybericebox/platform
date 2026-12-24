@@ -50,6 +50,9 @@ export function ChangeRequestsTab({ canWrite, version, onDecided }: { canWrite: 
     return (data ?? []).filter((request) => !needle || `${request.EventName} ${request.EventTag}`.toLowerCase().includes(needle))
   }, [data, query])
 
+  // "pending" is where the tab opens and "all" only widens it: neither is a filter of the person's own.
+  const filtered = !!query.trim() || (status !== "pending" && status !== "all")
+  const emptyKey = filtered ? "admin.resources.requests.emptyFiltered" : status === "pending" ? "admin.resources.requests.emptyPending" : "admin.resources.requests.empty"
   const open = (next: Decision) => { setNote(""); setDialogError(""); setNeedsConflicts(false); setDecision(next) }
   const close = () => { if (!busy) { setDecision(null); setNeedsConflicts(false) } }
 
@@ -89,7 +92,7 @@ export function ChangeRequestsTab({ canWrite, version, onDecided }: { canWrite: 
         <thead><tr><Th>{t("admin.resources.col.event")}</Th><Th>{t("admin.resources.requests.asked")}</Th><Th>{t("admin.resources.requests.reason")}</Th><Th>{t("admin.resources.col.state")}</Th><Th className="w-44"><span className="sr-only">{t("admin.resources.col.actions")}</span></Th></tr></thead>
         {error && data === null ? <TableState colSpan={5} kind="error" message={t("admin.resources.requests.loadError")} error={error} onRetry={() => void refresh(true)} />
           : data === null ? <TableState colSpan={5} kind="loading" />
-          : rows.length === 0 ? <TableState colSpan={5} kind="empty" message={t(query || status !== "all" ? "admin.resources.requests.emptyFiltered" : "admin.resources.requests.empty")} picture={query || status !== "all" ? undefined : "table"} />
+          : rows.length === 0 ? <TableState colSpan={5} kind="empty" message={t(emptyKey)} picture={filtered ? "search" : "table"} onReset={filtered ? () => { setQuery(""); setStatus("pending") } : undefined} />
           : <tbody>{rows.map((request) => <tr key={request.ID} data-testid={`request-${request.ID}`}>
             <td><span className="block font-medium leading-tight">{request.EventName || request.EventTag}</span><span className="text-xs text-muted-foreground"><TimeText iso={request.RequestedAt}>{formatDateTime(request.RequestedAt, { dateStyle: "short", timeStyle: "short" })}</TimeText></span></td>
             <td className="!whitespace-normal py-1"><Asked request={request} /></td>

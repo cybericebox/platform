@@ -84,6 +84,6 @@ export function TaskUsagePagedTable({ filters }: { filters?: { category?: string
   return <PagedTable<TaskUsageRow> section="tasks" path="table" extra={{ category: filters?.category, level: filters?.level }} columns={usageColumns()} rowKey={rowKey}
     title={t("admin.platformAnalytics.tasks.usage.title")} hint={t("admin.platformAnalytics.tasks.usage.hint")}
     actions={({ loading, error, empty }) => <CsvExportButton section="tasks" table="tasks" params={filters} disabled={loading || !!error || empty} />}
-    ariaLabel={t("admin.platformAnalytics.tasks.usage.title")} emptyMessage={t("admin.platformAnalytics.tasks.usage.empty")} errorMessage={t("admin.platformAnalytics.tasks.usage.error")}
+    ariaLabel={t("admin.platformAnalytics.tasks.usage.title")} emptyMessage={t("admin.platformAnalytics.tasks.usage.empty")} notFoundMessage={t("admin.platformAnalytics.tasks.usage.notFound")} errorMessage={t("admin.platformAnalytics.tasks.usage.error")}
     searchLabel={t("admin.platformAnalytics.tasks.search")} defaultSort={{ field: "eventsUsed", direction: "desc" }} />
 }

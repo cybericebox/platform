@@ -40,7 +40,7 @@ export function GroupsList() {
         footer={groups ? <span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: shown.length })}</span> : null}>
         <table aria-label={t("admin.nav.groups")} className="ib-table ib-table--cards">
           <thead><tr><Th>{t("admin.access.groups.name")}</Th><Th>{t("admin.access.groups.description")}</Th><Th className="ib-table__num">{t("admin.access.groups.members")}</Th></tr></thead>
-          {state ? <TableState colSpan={3} kind={state} message={t(state === "error" ? "admin.access.groups.loadError" : needle ? "admin.table.nothingFound" : "admin.access.groups.empty")} picture={needle ? undefined : "table"} error={error?.cause} onRetry={() => { setError(null); setReload((n) => n + 1) }} /> : (
+          {state ? <TableState colSpan={3} kind={state} message={t(state === "error" ? "admin.access.groups.loadError" : needle ? "admin.table.nothingFound" : "admin.access.groups.empty")} picture={needle ? "search" : "table"} onReset={needle ? () => setSearch("") : undefined} error={error?.cause} onRetry={() => { setError(null); setReload((n) => n + 1) }} /> : (
             <tbody>{shown.map((group) => (
               <tr key={group.ID}>
                 <td className="ib-table__primary"><Link href={`/access/groups/detail?id=${encodeURIComponent(group.ID)}`} className="ib-table__name block py-1 hover:underline">{group.Name}</Link></td>

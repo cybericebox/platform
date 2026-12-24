@@ -72,7 +72,7 @@ describe("elevations list", () => {
   it("changes the status filter through the chip and sends no status for «all»", async () => {
     apiGet.mockResolvedValue([])
     render(<ElevationsPage />)
-    expect(await screen.findByText("За цими умовами запитів не знайдено")).toBeInTheDocument()
+    expect(await screen.findByText("Запитів не знайдено")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: /Прибрати фільтр/ }))
     await waitFor(() => expect(apiGet).toHaveBeenLastCalledWith("/api/exercises/elevations"))
     expect(await screen.findByText(/^Запитів ще немає\./)).toBeInTheDocument()
@@ -84,7 +84,7 @@ describe("elevations list", () => {
     const retry = await screen.findByRole("button", { name: /Спробувати ще раз/ })
     apiGet.mockResolvedValue([])
     fireEvent.click(retry)
-    expect(await screen.findByText("За цими умовами запитів не знайдено")).toBeInTheDocument()
+    expect(await screen.findByText("Запитів не знайдено")).toBeInTheDocument()
   })
 })
 

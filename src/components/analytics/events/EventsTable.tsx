@@ -42,6 +42,6 @@ export function EventsTable() {
   ]
   return <PagedTable<EventAnalyticsRow> section="events" path="table" columns={columns} rowKey={(row) => row.ID} title={t("admin.platformAnalytics.events.table.title")} hint={t("admin.platformAnalytics.events.table.hint")}
     actions={({ loading, error, empty }) => <CsvExportButton section="events" table="events" disabled={loading || !!error || empty} />}
-    ariaLabel={t("admin.platformAnalytics.events.table.title")} emptyMessage={t("admin.platformAnalytics.events.table.empty")} errorMessage={t("admin.platformAnalytics.events.table.error")}
+    ariaLabel={t("admin.platformAnalytics.events.table.title")} emptyMessage={t("admin.platformAnalytics.events.table.empty")} notFoundMessage={t("admin.platformAnalytics.events.table.notFound")} errorMessage={t("admin.platformAnalytics.events.table.error")}
     searchLabel={t("admin.platformAnalytics.events.table.search")} defaultSort={{ field: "start", direction: "desc" }} />
 }

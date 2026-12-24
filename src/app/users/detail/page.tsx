@@ -256,7 +256,7 @@ function Detail() {
         <div className="min-h-32">
           {participationsError ? <LoadError message={t("admin.userDetail.participationsError")} error={participationsError.cause} compact onRetry={() => setParticipationsKey((k) => k + 1)} />
             : participations === null ? <LoadingArea compact label={t("admin.loading")} />
-            : participations.length === 0 ? <EmptyState compact message={t("admin.userDetail.participationsEmpty")} />
+            : participations.length === 0 ? <EmptyState picture="list" message={t("admin.userDetail.participationsEmpty")} />
             : <ul className="divide-y divide-border rounded-lg border border-border bg-card">{participations.map((item) => (
               <li key={`${item.EventID}:${item.TeamID ?? ""}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
                 <Link href={`/events/detail?id=${encodeURIComponent(item.EventID)}`} className="min-w-0 break-words font-medium text-foreground hover:underline">{item.EventName || item.EventTag}</Link>

@@ -118,7 +118,7 @@ export function EventUsageTable({ eventID }: { eventID: string }) {
   let body
   if (report.failed && !data) {
     body = <Block height={BLOCK_HEIGHT}><div className="flex flex-1">{isForbidden(report.error)
-      ? <EmptyState className="flex-1" message={t("admin.events.analytics.noAccess")} />
+      ? <EmptyState picture="table" className="flex-1" message={t("admin.events.analytics.noAccess")} />
       : <LoadError className="flex-1" message={t(`${P}.loadFailed`)} error={report.error} onRetry={report.retry} />}</div></Block>
   } else if (report.loading) {
     body = <Block height={BLOCK_HEIGHT}><LoadingArea className="h-full min-h-[inherit] flex-1" label={t("admin.loading")} /></Block>

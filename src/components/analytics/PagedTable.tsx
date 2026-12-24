@@ -11,7 +11,7 @@ import { TablePagination } from "@/components/ui/table-pagination"
  * A table of an analytics section read page by page from `<section>/<table>` (page, pageSize, search, sortBy, sortDir,
  * the period of the page, plus `extra` filters): the whole list, not the newest N. The found total drives the paging.
  */
-export function PagedTable<Row>({ section, path, extra, columns, rowKey, title, hint, subtitle, actions, ariaLabel, emptyMessage, errorMessage, searchLabel, defaultSort }: {
+export function PagedTable<Row>({ section, path, extra, columns, rowKey, title, hint, subtitle, actions, ariaLabel, emptyMessage, notFoundMessage, errorMessage, searchLabel, defaultSort }: {
   section: string
   path: string
   extra?: Record<string, string | undefined>
@@ -23,6 +23,8 @@ export function PagedTable<Row>({ section, path, extra, columns, rowKey, title, 
   actions?: (state: { loading: boolean; error: unknown; empty: boolean }) => ReactNode
   ariaLabel: string
   emptyMessage: string
+  /** Shown when the search found nothing. */
+  notFoundMessage: string
   errorMessage: string
   searchLabel: string
   defaultSort: { field: string; direction: "asc" | "desc" }
@@ -43,7 +45,7 @@ export function PagedTable<Row>({ section, path, extra, columns, rowKey, title, 
   const rows = data?.Items
   return <AnalyticsBlock title={title} hint={hint} subtitle={subtitle} actions={actions?.({ loading, error, empty: !rows?.length })}>
     <div className="mb-3"><Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={searchLabel} aria-label={searchLabel} className="max-w-sm" /></div>
-    <DataTable columns={columns} rows={rows} rowKey={rowKey} loading={loading} error={error} onRetry={reload} ariaLabel={ariaLabel} emptyMessage={emptyMessage} errorMessage={errorMessage}
+    <DataTable columns={columns} rows={rows} rowKey={rowKey} loading={loading} error={error} onRetry={reload} ariaLabel={ariaLabel} emptyMessage={query ? notFoundMessage : emptyMessage} emptyPicture={query ? "search" : "table"} errorMessage={errorMessage}
       sort={sort} onSort={(field) => { setSort((current) => ({ field, direction: current.field === field ? (current.direction === "asc" ? "desc" : "asc") : defaultSort.field === field ? defaultSort.direction : "asc" })); setPage(1) }} />
     <TablePagination page={page} pageSize={pageSize} total={data?.Total ?? 0} busy={loading} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1) }} />
   </AnalyticsBlock>

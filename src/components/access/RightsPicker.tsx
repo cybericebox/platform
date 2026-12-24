@@ -60,7 +60,7 @@ export function RightsPicker({ kind, catalogue, chosen, held, readOnly, onChange
           {classes.map((c) => <TabsTrigger key={c} value={c}>{t(`admin.access.class.${c}`)}{filtering && ` · ${found(c)}`}</TabsTrigger>)}
         </TabsList>}
         <TabsContent value={current} tabIndex={-1}>
-          {!found(current) ? <EmptyState message={t("admin.access.rights.empty")} /> : (
+          {!found(current) ? <EmptyState picture="search" message={t("admin.access.rights.empty")} /> : (
             <div className="divide-y divide-border rounded-lg border border-border bg-card">
               {groupRights(fitting.filter((r) => r.Object === current)).map((group) => {
                 const visible = group.rights.filter((r) => shown.includes(r))

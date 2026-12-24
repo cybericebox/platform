@@ -97,7 +97,8 @@ function Deliveries({ id, sending }: { id: string; sending: boolean }) {
         ) : firstLoad ? (
           <LoadingArea compact className="flex-1" label={t("admin.loading")} />
         ) : rows.length === 0 ? (
-          <EmptyState compact className="flex-1" message={t(status ? "admin.notif.broadcast.deliveriesEmptyFiltered" : "admin.notif.broadcast.deliveriesEmpty")} />
+          <EmptyState picture={status ? "search" : "table"} className="flex-1" message={t(status ? "admin.notif.broadcast.deliveriesEmptyFiltered" : "admin.notif.broadcast.deliveriesEmpty")}
+            action={status ? <Button type="button" variant="outline" size="sm" onClick={() => { setStatus(""); setPage(1) }}>{t("admin.table.resetFilters")}</Button> : undefined} />
         ) : (
           <div className="overflow-auto">
             <table className={`ib-table${loading ? " is-refreshing" : ""}`} aria-label={t("admin.notif.broadcast.deliveries")}>

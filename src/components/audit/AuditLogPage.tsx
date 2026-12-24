@@ -222,7 +222,7 @@ export function AuditLogPage() {
         <table aria-label={t("admin.audit.table")} aria-busy={refreshing} className="ib-table ib-table--cards">
           <thead><tr>{cols.map((column) => <Th key={column}>{t(`admin.audit.col.${column}`)}</Th>)}<Th className="w-10"><span className="sr-only">{t("admin.audit.details")}</span></Th></tr></thead>
           {state ? <TableState colSpan={cols.length + 1} kind={state}
-            message={state === "error" ? t("admin.audit.loadError") : t(filtered ? "admin.audit.emptyFiltered" : "admin.audit.empty")} picture={filtered ? undefined : "table"}
+            message={state === "error" ? t("admin.audit.loadError") : t(filtered ? "admin.audit.emptyFiltered" : "admin.audit.empty")} picture={filtered ? "search" : "table"} onReset={filtered ? reset : undefined}
             error={failed?.cause} onRetry={() => setReload((value) => value + 1)} /> : (
             <tbody>
               {rows.map((row) => <AuditRow key={row.ID} row={row} cols={cols} actor={names[row.ActorID]?.name ?? row.ActorID.slice(0, 8)} open={openRow === row.ID} onToggle={() => setOpenRow((current) => current === row.ID ? null : row.ID)} />)}

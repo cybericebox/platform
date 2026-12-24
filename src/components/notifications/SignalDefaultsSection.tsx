@@ -109,7 +109,7 @@ export function SignalDefaultsSection() {
   if (loading) return <LoadingArea label={t("admin.loading")} />
 
   const rows = groupBySignalType(items)
-  if (rows.length === 0) return <EmptyState message={t("admin.notif.settings.empty")} />
+  if (rows.length === 0) return <EmptyState picture="table" message={t("admin.notif.settings.empty")} />
 
   return (
     <div className="space-y-3 pt-6">

@@ -84,7 +84,7 @@ export function GlobalSettingsTab() {
   } else if (loading) {
     globalSettings = <LoadingArea label={t("admin.loading")} />
   } else if (rows.length === 0) {
-    globalSettings = <EmptyState message={t("admin.notif.settings.empty")} />
+    globalSettings = <EmptyState picture="table" message={t("admin.notif.settings.empty")} />
   } else {
     globalSettings = (
       <div className="overflow-x-auto">

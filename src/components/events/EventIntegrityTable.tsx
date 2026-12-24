@@ -50,7 +50,7 @@ function JournalLink({ tag, item }: { tag: string; item: IntegrityItem }) {
 }
 
 function NoAccess({ message }: { message: string }) {
-  return <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card" style={{ minHeight: BLOCK_HEIGHT }}><div className="flex flex-1"><EmptyState className="flex-1" message={message} /></div></div>
+  return <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card" style={{ minHeight: BLOCK_HEIGHT }}><div className="flex flex-1"><EmptyState picture="table" className="flex-1" message={message} /></div></div>
 }
 
 /**
@@ -100,7 +100,7 @@ export function EventIntegrityTable({ eventID, tag, canOpenJournal }: { eventID:
       </div>
       {data && data.Total > data.Items.length && <p role="status" className="mb-3 text-sm text-muted-foreground">{t(`${P}.truncated`, { shown: data.Items.length, total: data.Total })}</p>}
       <DataTable columns={columns} rows={data?.Items} rowKey={(item) => item.TeamChallengeID} loading={report.loading} error={report.failed ? report.error : undefined} onRetry={report.retry}
-        errorMessage={t(`${P}.loadFailed`)} emptyMessage={t(narrowed ? `${P}.emptyFiltered` : `${P}.empty`)} minHeight={BLOCK_HEIGHT} ariaLabel={t(`${P}.tableLabel`)} />
+        errorMessage={t(`${P}.loadFailed`)} emptyMessage={t(narrowed ? `${P}.emptyFiltered` : `${P}.empty`)} emptyPicture={narrowed ? "search" : "table"} onReset={narrowed ? () => setFilters(defaultIntegrityFilters) : undefined} minHeight={BLOCK_HEIGHT} ariaLabel={t(`${P}.tableLabel`)} />
     </>
   }
   return <AnalyticsBlock title={title}>{body}</AnalyticsBlock>

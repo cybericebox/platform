@@ -109,7 +109,7 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
           </tr>
         </thead>
         {stateKind ? (
-          <TableState colSpan={colCount} kind={stateKind} message={list.error ? errorLabel : list.filtered ? emptyLabel : emptyInitialLabel} picture={list.filtered ? undefined : "table"} error={list.error?.cause} onRetry={list.retry} />
+          <TableState colSpan={colCount} kind={stateKind} message={list.error ? errorLabel : list.filtered ? emptyLabel : emptyInitialLabel} picture={list.filtered ? "search" : "table"} onReset={list.filtered ? list.resetFilters : undefined} error={list.error?.cause} onRetry={list.retry} />
         ) : (
           <tbody className={list.loading ? "pointer-events-none" : undefined}>
             {list.rows.map((row) => {

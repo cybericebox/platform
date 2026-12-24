@@ -32,7 +32,7 @@ function Kpis({ eventID, tag }: { eventID: string; tag: string }) {
   let body
   if (report.failed && !data) {
     body = <div className="rounded-lg border border-border" style={{ minHeight: 160 }}>
-      {isForbidden(report.error) ? <EmptyState message={t(`${P}.noAccess`)} className="min-h-[inherit]" /> : <LoadError message={t(`${P}.loadFailed`)} error={report.error} onRetry={report.retry} className="min-h-[inherit]" />}
+      {isForbidden(report.error) ? <EmptyState picture="columns" message={t(`${P}.noAccess`)} className="min-h-[inherit]" /> : <LoadError message={t(`${P}.loadFailed`)} error={report.error} onRetry={report.retry} className="min-h-[inherit]" />}
     </div>
   } else {
     const loading = report.loading

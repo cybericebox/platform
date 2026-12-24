@@ -203,7 +203,8 @@ export function AgentsPage() {
     {error !== null && items && <LoadError message={t("admin.agents.error.load")} error={error} compact onRetry={retry} />}
     {loading ? <LoadingArea className="flex-1" label={t("admin.loading")} />
       : !items ? <LoadError message={t("admin.agents.error.load")} error={error} onRetry={retry} className="flex-1" />
-      : list.length === 0 ? <EmptyState className="flex-1" picture={all.length > 0 || archived ? undefined : "list"} message={t(all.length > 0 ? "admin.agents.emptyFiltered" : archived ? "admin.agents.emptyArchived" : canWrite ? "admin.agents.empty" : "admin.agents.emptyReadonly")} />
+      : list.length === 0 ? <EmptyState className="flex-1" picture={all.length > 0 ? "search" : "list"} message={t(all.length > 0 ? "admin.agents.emptyFiltered" : archived ? "admin.agents.emptyArchived" : canWrite ? "admin.agents.empty" : "admin.agents.emptyReadonly")}
+        action={all.length > 0 ? <Button type="button" variant="outline" size="sm" onClick={() => { setSearch(""); setStateFilter("all") }}>{t("admin.table.resetFilters")}</Button> : undefined} />
       : <Card><ul className="divide-y divide-border" data-testid="agents-list">
         {list.map((agent) => {
           const state = agentState(agent)
