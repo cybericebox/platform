@@ -196,34 +196,40 @@ function screenURL(path: string, params: Record<string, string> = {}): string {
     return `${requireApiOrigin()}/api/events/self/live-screen${path}${query ? `?${query}` : ""}`;
 }
 
-async function screenRequest<T>(path: string, token: string, schema: z.ZodType<T>): Promise<T> {
+async function screenRequest<T>(path: string, token: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
     // The event comes from the Origin of this site; no session is used. The token goes in a header.
-    const response = await fetch(screenURL(path), {credentials: "omit", cache: "no-store", headers: {Accept: "application/json", [liveScreenTokenHeader]: token}});
+    const response = await fetch(screenURL(path), {credentials: "omit", cache: "no-store", headers: {Accept: "application/json", [liveScreenTokenHeader]: token}, ...(signal ? {signal} : {})});
     if (!response.ok) throw new LiveScreenLinkError(response.status);
     return z.object({Data: schema}).parse(await response.json()).Data;
 }
 
 // Stages in the event order: the screen timer counts by them.
-const liveStageSchema = z.object({Name: z.string(), OpensAt: z.string(), ClosesAt: z.string()});
+// A part that has not opened may come without its name: it is called by its number until the name is due.
+const liveStageSchema = z.object({Number: z.number().int().optional(), Name: z.string(), OpensAt: z.string(), ClosesAt: z.string()})
+    .transform(stage => stage.Name ? stage : {...stage, Name: t("live.stage.numbered", {number: stage.Number ?? 1})});
 export const liveScreenByLinkSchema = z.object({
     Event: PublicEventInfoSchema, Layout: liveLayoutSchema, Screen: z.object({ID: z.string(), Name: z.string()}).optional(),
     Stages: list(liveStageSchema),
+    // The server's clock, and the moment the next withheld part name is due.
+    ServerNow: z.string().optional(),
+    NextChangeAt: z.string().nullable().optional(),
 });
-export const getLiveScreenByLink = (token: string) => screenRequest("", token, liveScreenByLinkSchema);
+const atQuery = (at?: string) => at ? `?at=${encodeURIComponent(at)}` : "";
+export const getLiveScreenByLink = (token: string, at?: string, signal?: AbortSignal) => screenRequest(atQuery(at), token, liveScreenByLinkSchema, signal);
 export type LiveScreenByLink = Awaited<ReturnType<typeof getLiveScreenByLink>>;
 // The screen of a results block of a published page, for any reader of the
 // page. The answer never carries a screen link.
-export async function getResultsBlockScreen(eventID: string, ref: ResultsBlockRef): Promise<LiveScreenByLink> {
-    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/content/pages/${encodeURIComponent(ref.page)}/results/${encodeURIComponent(ref.block)}`, {
-        credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
+export async function getResultsBlockScreen(eventID: string, ref: ResultsBlockRef, at?: string, signal?: AbortSignal): Promise<LiveScreenByLink> {
+    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/content/pages/${encodeURIComponent(ref.page)}/results/${encodeURIComponent(ref.block)}${atQuery(at)}`, {
+        credentials: "include", cache: "no-store", headers: {Accept: "application/json"}, ...(signal ? {signal} : {}),
     });
     if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
     return z.object({Data: liveScreenByLinkSchema}).parse(await response.json()).Data;
 }
 // The screen of the built-in results page; 404 while the event has its own page with the results block.
-export async function getResultsPageScreen(eventID: string): Promise<LiveScreenByLink> {
-    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/results/screen`, {
-        credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
+export async function getResultsPageScreen(eventID: string, at?: string, signal?: AbortSignal): Promise<LiveScreenByLink> {
+    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/results/screen${atQuery(at)}`, {
+        credentials: "include", cache: "no-store", headers: {Accept: "application/json"}, ...(signal ? {signal} : {}),
     });
     if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
     return z.object({Data: liveScreenByLinkSchema}).parse(await response.json()).Data;

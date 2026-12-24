@@ -9,6 +9,7 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 import type {LiveScreenStart} from "@/api/liveScreenServer";
 import {LiveFailure, LiveLinkClosed, LiveLinkNotFound, LiveScreen, LiveState} from "./LiveScreen";
 import {useLiveRetry} from "./liveRecovery";
+import {usePartNamesAtTheirTime} from "./usePartNamesAtTheirTime";
 import "./live.css";
 import {t} from "@/i18n/t";
 import {EventLoading} from "@/components/event/EventLoading";
@@ -57,6 +58,12 @@ function LiveLinkBootstrap({token, start}: {token: string; start?: LiveScreenSta
         refetchInterval: query => linkStatus(query.state.error) === 404 && !query.state.data ? liveNotFoundRecheckMs : liveEventRefreshMs,
     });
     useEffect(() => {if (screen.data) applyEventTheme(screen.data.Event);}, [screen.data]);
+    usePartNamesAtTheirTime({
+        queryKey: ["event-live-link", token], screen: screen.data, readAt: screen.dataUpdatedAt,
+        read: (at, signal) => getLiveScreenByLink(token, at, signal),
+        lostOn: error => linkStatus(error) === 403 || linkStatus(error) === 404,
+        onLost: () => void screen.refetch(),
+    });
     const status = linkStatus(screen.error);
     const closed = start?.kind === "closed" || status === 403;
     // A missing or unpublished event (404) is final; only a temporary failure (network, 5xx) retries.
