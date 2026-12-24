@@ -6,7 +6,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   ArrowLeft, Bell, CalendarCheck, CalendarDays, ChartNoAxesCombined, ChevronDown, ClipboardList, ExternalLink, Gauge, Layers,
-  History, KeyRound, LayoutDashboard, UserRound, UsersRound, Mail, Megaphone, PanelLeftClose, PanelLeftOpen, MessageSquare, Puzzle, ScrollText, Send, Server, Settings, ShieldCheck, Bug, Settings2, Cpu, Users, UserSearch, X, Activity, Cable, CalendarClock,
+  History, KeyRound, LayoutDashboard, UserRound, UsersRound, Mail, Megaphone, PanelLeftClose, PanelLeftOpen, MessageSquare, Puzzle, ScrollText, Send, Server, Settings, ShieldCheck, Bug, Settings2, Cpu, Users, UserSearch, X, Activity, BrainCircuit, Cable, CalendarClock,
   type LucideIcon,
 } from "lucide-react"
 import { BRAND_HEAD, BRAND_TAIL } from "@/i18n/brand"
@@ -16,6 +16,7 @@ import { STORAGE_SIDE_COLLAPSED } from "@/lib/storageKeys"
 import { ShellAccount } from "./ShellAccount"
 import { Logo } from "@/components/brand/Logo"
 import { ELEVATION_READ_PERM } from "@/lib/elevationPermission"
+import { BRAIN_RIGHT } from "@/api/brain"
 import { useRole } from "@/lib/useRole"
 import { useAccess } from "@/lib/access"
 import { exercisesOrigin } from "@/lib/origins"
@@ -78,13 +79,14 @@ const GROUPS: Group[] = [
     ],
   },
   {
-    // Three blocks split by thin dividers: resources, logs, settings.
+    // Four blocks split by thin dividers: resources, Cyber Brain, logs, settings.
     id: "platform", label: "admin.nav.section.platform", icon: Layers,
     children: [
       { href: "/labs", label: "admin.nav.labs", icon: Server, perm: "infrastructure.read" },
       { href: "/agents", label: "admin.nav.agents", icon: Cable, perm: "infrastructure.read" },
       { href: "/resources", label: "admin.nav.resources", icon: CalendarClock, perm: "infrastructure.read" },
       { href: "/elevations", label: "admin.nav.elevations", icon: Cpu, perm: ELEVATION_READ_PERM },
+      { href: "/brain", label: "admin.nav.brain", icon: BrainCircuit, right: BRAIN_RIGHT, divider: true },
       { href: "/audit", label: "admin.nav.audit", icon: ShieldCheck, perm: "platform.audit.read", divider: true },
       { href: "/errors", label: "admin.nav.errors", icon: Bug, perm: "platform.errors.read" },
       { href: "/settings", label: "admin.nav.settings", icon: Settings, perm: "platform.settings.read", divider: true },

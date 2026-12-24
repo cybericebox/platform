@@ -25,6 +25,7 @@ const ROUTE_TITLES: [prefix: string, key: string][] = [
   ["/agents", "admin.nav.agents"],
   ["/resources", "admin.nav.resources"],
   ["/elevations", "admin.nav.elevations"],
+  ["/brain", "admin.nav.brain"],
   ["/audit", "admin.nav.audit"],
   ["/errors", "admin.nav.errors"],
   ["/settings", "admin.nav.settings"],

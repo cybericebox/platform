@@ -23,7 +23,7 @@ import { formatDateTime } from "@/lib/locale"
 import { formatBytes, formatCpu } from "@/lib/infrastructureMonitoring"
 import { AGENT_NAME_MAX, AGENT_PRIORITY_MAX, parsePriority } from "./agentView"
 
-function Field({ id, label, help, required, children, error }: { id: string; label: string; help?: string; required?: boolean; children: ReactNode; error?: string }) {
+export function Field({ id, label, help, required, children, error }: { id: string; label: string; help?: string; required?: boolean; children: ReactNode; error?: string }) {
   return <div className="space-y-1.5">
     <div className="flex items-center gap-1.5">
       <label htmlFor={id} className="block text-sm font-medium">{label}</label>
@@ -41,10 +41,10 @@ const CA_ERRORS: Record<CaError, string> = {
 }
 
 // What is sent: nothing for an empty field, the certificates alone otherwise; or why the text is refused.
-const checkCa = (text: string) => (text.trim() ? certificateFromText(text) : { pem: "", error: undefined })
+export const checkCa = (text: string) => (text.trim() ? certificateFromText(text) : { pem: "", error: undefined })
 
 // The CA is for self-signed development clusters only, so it stays folded away.
-function CaField({ id, value, onChange, hint, error }: { id: string; value: string; onChange: (value: string) => void; hint: string; error?: CaError }) {
+export function CaField({ id, value, onChange, hint, error }: { id: string; value: string; onChange: (value: string) => void; hint: string; error?: CaError }) {
   const t = useT()
   const [open, setOpen] = useState(value !== "")
   const [fileName, setFileName] = useState<string | null>(null)
@@ -97,7 +97,7 @@ function CaField({ id, value, onChange, hint, error }: { id: string; value: stri
   </div>
 }
 
-const ENDPOINT = /^(\[[^\]\s]+\]|[^\s:/@[\]]+):\d{1,5}$/
+export const ENDPOINT = /^(\[[^\]\s]+\]|[^\s:/@[\]]+):\d{1,5}$/
 
 /** One-time token + endpoint: the platform generates every key itself and never stores the token. */
 export function EnrollDialog({ onClose, onDone }: { onClose: () => void; onDone: (agent: Agent) => void }) {
