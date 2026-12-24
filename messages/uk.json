@@ -2034,17 +2034,11 @@
   "stepUp.factor.body": "Додайте ключ доступу або застосунок-автентифікатор у безпеці облікового запису.",
   "stepUp.factor.close": "Закрити",
   "stepUp.factor.open": "Відкрити безпеку",
+  "stepUp.windowWaiting": "Підтвердіть у вікні, що відкрилося.",
+  "stepUp.windowBlocked": "Браузер не відкрив вікно.",
+  "stepUp.windowClosed": "Вікно закрито без підтвердження.",
+  "stepUp.windowAgain": "Відкрити вікно ще раз",
   "stepUp.title": "Підтвердьте, що це ви",
-  "stepUp.methods": "Спосіб підтвердження",
-  "stepUp.method.totp": "Код із застосунку-автентифікатора",
-  "stepUp.method.passkey": "Ключ доступу",
-  "stepUp.code": "Код із застосунку",
-  "stepUp.password": "Поточний пароль",
-  "stepUp.passkeyHint": "Підтвердження відкриється в новій вкладці.",
-  "stepUp.recentSignInHint": "Пароля немає: підтвердженням є нещодавній вхід.",
   "stepUp.submit": "Підтвердити",
-  "stepUp.submitPasskey": "Підтвердити ключем доступу",
-  "stepUp.confirming": "Підтверджуємо…",
-  "stepUp.loadError": "Не вдалося завантажити способи підтвердження",
-  "stepUp.useRecoveryCode": "Увійти за кодом відновлення"
+  "stepUp.confirming": "Підтверджуємо…"
 }
