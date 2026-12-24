@@ -43,7 +43,7 @@ ${doc([
 ])}
 <h2>Start errors</h2>
 ${doc([
-  ["73509", "The laboratory cannot apply a requirement, VNC or RDP is given for example.", "Do not use VNC and RDP access: they do not start yet."],
+  ["73509", "The laboratory cannot apply a requirement, RDP is given for example.", "Do not use RDP access: it does not start yet."],
   ["73511", "The command to run after the initialization of a device is unknown.", "Give a “Service command” in the “Service” section; it is required for images referred to by an external link."],
   ["73512", "The laboratory lacks a capability or size the module needs (checks, terminal, initialization, limit of files or checks).", "Choose a laboratory with the capability or reduce the module's requirements."],
   ["73514", "The task is waiting for others (“Opens after”).", "Do the named tasks first."],

@@ -2,7 +2,8 @@
 import { note, table, ul } from "./_h"
 
 export const html = `
-<p><strong>What it is.</strong> The “Test” button in the editor header runs the module as the participant will see it: with its own laboratory, tasks, checks and hints. A test is how you make sure, before publishing, that the laboratory starts, answers are counted and the console and web open. The button is not available for an archived module.</p>
+<p><strong>What it is.</strong> The “Test” button in the editor header runs the module as the participant will see it: tasks, checks, hints and, if there is infrastructure, its own laboratory. A module without infrastructure is tested without a laboratory. A test is how you make sure, before publishing, that the laboratory starts, answers are counted and the console and web open.</p>
+<p>The “View as a participant” item in the “…” menu opens the same screen without a laboratory: to reread the texts and check the answers.</p>
 <h2>Before the start</h2>
 <p>The editor first checks the chosen variant. If the laboratory would not start, this is explained rather than started blindly: the “The test may not start” window lists the problems, each with a “Go to” button to the place to fix. If you want, press “Start anyway”.</p>
 <p>Then the “Start a test” window opens.</p>
@@ -15,7 +16,7 @@ ${table(["Element", "What it means"], [
 <h2>The test screen</h2>
 ${ul([
   "<strong>Task.</strong> The step is shown as the participant sees it: description, files, answer form (“Check”), hints (“Show the hint”). Locked steps show what they open after.",
-  "<strong>Cover and story</strong> of the module stand above the first task.",
+  "<strong>Introduction.</strong> When the module has a story, a cover or files, the test opens with the “Introduction” screen; the “To the tasks” button goes on.",
   "<strong>Theory.</strong> Blocks are shown in order; a YouTube or Vimeo video opens as a link in a new tab. Theory does not count in the solved counter.",
   "<strong>Tasks with a state.</strong> The laboratory checks on its own schedule; if allowed, there is “Check now”. Too many requests give a waiting countdown (no more than 3 a minute).",
   "<strong>The “Devices”, “Diagram” and “For the author” tabs.</strong> The state of every device: “Waiting”, “Starting”, “Initialization”, “Ready”, “Failed”. For initialization the attempt out of 3 is shown. The laboratory diagram can be opened full screen; the “Hide the laboratory” button removes the panel.",
@@ -34,7 +35,7 @@ ${ul([
 <p>If the infrastructure has at least one VPN gateway, the VPN button in the header opens the “VPN connection” window. It shows the state and gives the connection file once the laboratory is ready. Without a VPN gateway there is no button. Gateways are devices: on the “Devices” and “Diagram” tabs they have their own state, and the gateway card on the diagram shows its subnet, DHCP and (for a VPN gateway) the state of reverse connections.</p>
 ${ul([
   "Download the connection file, import it into WireGuard and turn the connection on (or with a terminal command from the folder where the file is).",
-  "It is the same VPN config as in the module studio: all your test laboratories are in one network.",
+  "One config serves all your test laboratories: they are in one network.",
   "Do not give the file to others. When you finish, turn the VPN off, and do not delete the file before that.",
   "If the laboratory is still being prepared, the window asks you to try a little later.",
 ])}

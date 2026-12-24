@@ -33,7 +33,7 @@ ${note("warn", `<strong>Export without a password.</strong> Answers, files for d
 <p>Export writes all versions with identifiers (so that a repeated import recognises the module), the files and ${c("manifest.json")} with checksums. Several modules go into one archive, each in its own folder.</p>
 <h2>Import</h2>
 ${ol([
-  "Press “Import” in the catalog and drag the .zip into the window, or press “Choose file”. You can also download an example archive here.",
+  "In the “…” menu of the catalog page choose “Import from an archive” (or the “Import an archive” way while creating a module). Drag the .zip into the window or press “Choose file”. You can also download an example archive here.",
   "The platform checks the archive at once and writes nothing. For a protected archive press “Password-protected archive?” and type the password.",
   "Look through the table: “From the archive”, “Where”, “What changes”. The arrow in a row opens the report.",
   "Press “Import”. The button shows how many modules will be created and updated. The archive is applied in full or not at all.",
