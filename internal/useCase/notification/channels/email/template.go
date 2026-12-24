@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/repository/broadcastRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/emailTemplateRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/notificationSettingsRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
@@ -23,6 +24,9 @@ type NotificationEmailTemplateUseCase struct {
 	media     TemplateMedia
 	images    *TemplateImages
 	footers   FooterSource
+	// broadcasts reads the saved broadcast templates, for the images a
+	// stored-images-only preview may show.
+	broadcasts *broadcastRepo.TemplateRepository
 }
 
 // repoPort composes the two aggregate-repository query slices this use case
@@ -30,6 +34,7 @@ type NotificationEmailTemplateUseCase struct {
 type repoPort interface {
 	emailTemplateRepo.Queries
 	notificationSettingsRepo.Queries
+	broadcastRepo.TemplateQueries
 }
 
 func NewNotificationEmailTemplateUseCase(repo repoPort, media TemplateMedia) *NotificationEmailTemplateUseCase {
@@ -39,6 +44,8 @@ func NewNotificationEmailTemplateUseCase(repo repoPort, media TemplateMedia) *No
 		settings:  notificationSettingsRepo.New(repo),
 		media:     media,
 		images:    NewTemplateImages(media, templates),
+
+		broadcasts: broadcastRepo.NewTemplates(repo),
 	}
 }
 
