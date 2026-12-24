@@ -477,12 +477,27 @@ func (h *Handler) previewFile(ctx *gin.Context) {
 		return
 	}
 	defer stream.Close()
+	if showInPage(ctx, stream, file) {
+		return
+	}
 	ctx.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
 	ctx.Header("X-Content-Type-Options", "nosniff")
 	download.ExtendDeadline(ctx)
 	ctx.Header("Cache-Control", "private, no-store")
 	ctx.Header("Content-Security-Policy", "default-src 'none'; sandbox")
 	download.File(ctx, stream, file.SizeBytes, file.ContentType)
+}
+
+// showInPage answers with a picture or film of a theory task, shown inside the page: the event site loads it from
+// another host of the platform, and it is not kept, so a revoked access stops it at once.
+func showInPage(ctx *gin.Context, stream io.ReadCloser, file mediaModel.File) bool {
+	shown, ok := stream.(mediaModel.Shown)
+	if !ok {
+		return false
+	}
+	ctx.Header("Cross-Origin-Resource-Policy", "same-site")
+	download.ShowInlineUncached(ctx, shown, file.ContentHash)
+	return true
 }
 
 // endPreviewRuns godoc

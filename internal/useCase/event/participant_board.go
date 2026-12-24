@@ -534,7 +534,24 @@ func (u *EventUseCase) StreamModeratorsChallengeAttachment(ctx context.Context, 
 	if err != nil {
 		return nil, mediaModel.File{}, err
 	}
+	// The pictures and films of a theory task are shown inside the page; the board lists none for a locked task.
+	if view, found := boardChallenge(views, challengeID); found && slices.Contains(view.Media, fileID) {
+		return u.openShown(ctx, fileID)
+	}
 	return u.streamBoardFile(ctx, views, challengeID, fileID)
+}
+
+// openShown opens a file to be shown inside a page.
+func (u *EventUseCase) openShown(ctx context.Context, fileID uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
+	seeker, ok := u.brandMedia.(mediaSeeker)
+	if !ok {
+		return nil, mediaModel.File{}, mediaModel.ErrMediaStorageNotConfigured.Err()
+	}
+	content, file, err := seeker.OpenFileSeek(ctx, fileID)
+	if err != nil {
+		return nil, mediaModel.File{}, err
+	}
+	return mediaModel.Shown{ReadSeekCloser: content}, file, nil
 }
 
 // ownBoard applies the participant board gates (approved, admitted and formed team, board visible, nothing left to
