@@ -164,7 +164,7 @@ func (u *NotificationBroadcastUseCase) SendBroadcast(ctx context.Context, in Sen
 	if !ok {
 		return broadcastModel.Broadcast{}, model.ErrPlatform.WithMessage("Broadcast transaction missing").Err()
 	}
-	if err := broadcastRepo.New(repo).Create(txCtx, b); err != nil {
+	if err := broadcastRepo.New(repo).Create(txCtx, b, emailImages(b.Content)...); err != nil {
 		return broadcastModel.Broadcast{}, model.ErrPlatform.WithError(err).WithMessage("Failed to store broadcast").Err()
 	}
 	if err := queue.EnqueueTx(txCtx, tx, jobsModel.BroadcastSendArgs{BroadcastID: b.ID}); err != nil {
@@ -179,6 +179,15 @@ func (u *NotificationBroadcastUseCase) SendBroadcast(ctx context.Context, in Sen
 		log.Warn().Err(err).Str("broadcast", b.ID.String()).Msg("Failed to name the audience of a sent broadcast")
 	}
 	return b, nil
+}
+
+// emailImages are the uploaded files the email body of a message embeds; a message without the email channel embeds
+// none, and its body is not checked.
+func emailImages(c broadcastModel.Content) []uuid.UUID {
+	if !c.HasChannel(notificationTypes.NotificationChannelEmail) {
+		return nil
+	}
+	return render.ImageFileIDs(c.EmailBody)
 }
 
 // checkFilter refuses a filter that names an event, a group or a platform role that is not there.
@@ -232,7 +241,7 @@ func (u *NotificationBroadcastUseCase) checkImages(ctx context.Context, in SendI
 }
 
 func (u *NotificationBroadcastUseCase) checkContentImages(ctx context.Context, scopeEventID *uuid.UUID, actor uuid.UUID, c broadcastModel.Content) error {
-	if !c.HasChannel(notificationTypes.NotificationChannelEmail) || len(render.ImageFileIDs(c.EmailBody)) == 0 {
+	if len(emailImages(c)) == 0 {
 		return nil
 	}
 	if u.images == nil {

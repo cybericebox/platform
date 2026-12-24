@@ -1,4 +1,10 @@
 -- name: CreateNotificationBroadcast :one
+-- The broadcast owns references to the uploaded images of its email body (file_ids): the copy opened from the journal
+-- keeps them after the templates it was made from are gone.
+WITH referenced AS (
+    INSERT INTO file_references (ref_type, ref_id, file_id)
+        SELECT sqlc.arg(ref_type)::text, sqlc.arg(id)::uuid, unnest(sqlc.arg(file_ids)::uuid[])
+        ON CONFLICT DO NOTHING)
 INSERT INTO notification_broadcasts (id, scope_event_id, created_by, channels, subject, preheader, email_body, email_styling,
                                      inapp_title, inapp_body, inapp_link, audience, recipient_count, status)
 VALUES (sqlc.arg(id), sqlc.narg(scope_event_id), sqlc.narg(created_by), sqlc.arg(channels)::text[], sqlc.arg(subject),

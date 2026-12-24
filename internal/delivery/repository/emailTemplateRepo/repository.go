@@ -34,6 +34,7 @@ type Queries interface {
 	RollbackEmailTemplate(ctx context.Context, arg postgres.RollbackEmailTemplateParams) (postgres.NotificationEmailTemplate, error)
 	DeleteEventEmailTemplatesOfType(ctx context.Context, arg postgres.DeleteEventEmailTemplatesOfTypeParams) ([]uuid.UUID, error)
 	EmailTemplateFileUsableByEvent(ctx context.Context, arg postgres.EmailTemplateFileUsableByEventParams) (bool, error)
+	BroadcastTemplateUsesFile(ctx context.Context, arg postgres.BroadcastTemplateUsesFileParams) (bool, error)
 	ListEmailBlockPresets(ctx context.Context) ([]postgres.NotificationEmailBlockPreset, error)
 	GetEmailBlockPreset(ctx context.Context, id uuid.UUID) (postgres.NotificationEmailBlockPreset, error)
 	CreateEmailBlockPreset(ctx context.Context, arg postgres.CreateEmailBlockPresetParams) (postgres.NotificationEmailBlockPreset, error)
@@ -130,6 +131,16 @@ func (r *Repository) FileUsableByEvent(ctx context.Context, fileID, eventID uuid
 		PresetRefType:   mediaModel.RefTypeEmailBlockPreset,
 		FileID:          fileID,
 		EventID:         eventID,
+	})
+}
+
+// SavedBroadcastTemplateUses reports whether a saved broadcast template of the
+// scope (nil: the platform) uses fileID.
+func (r *Repository) SavedBroadcastTemplateUses(ctx context.Context, fileID uuid.UUID, scopeEventID *uuid.UUID) (bool, error) {
+	return r.q.BroadcastTemplateUsesFile(ctx, postgres.BroadcastTemplateUsesFileParams{
+		RefType:      mediaModel.RefTypeBroadcastTemplate,
+		FileID:       fileID,
+		ScopeEventID: nullableUUID(scopeEventID),
 	})
 }
 

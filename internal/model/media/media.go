@@ -38,8 +38,16 @@ const RefTypeEmailTemplate = "notification_email_template"
 // block preset: the uploaded images its image blocks use.
 const RefTypeEmailBlockPreset = "notification_email_block_preset"
 
+// RefTypeBroadcastTemplate marks a reference owned by a saved broadcast
+// template: the uploaded images of its email body.
+const RefTypeBroadcastTemplate = "notification_broadcast_template"
+
+// RefTypeBroadcast marks a reference owned by a sent broadcast, whose copy is
+// opened from the journal.
+const RefTypeBroadcast = "notification_broadcast"
+
 // PublicRefTypes are the kinds of file that are public images: an event logo, favicon, preview picture or page image, and
-// the images of an email template or block preset. They are served to anyone who opens the page or the mail, so they are
+// the images of an email template, block preset or broadcast. They are served to anyone who opens the page or the mail, so they are
 // stored plain; every other kind of file (task files and archives, exports, avatars, participants' answer files, whatever
 // has no owner yet) is stored encrypted. A kind that is not listed here is encrypted, so a new kind is private by default.
 var PublicRefTypes = []string{
@@ -49,6 +57,8 @@ var PublicRefTypes = []string{
 	RefTypeEventContentImage,
 	RefTypeEmailTemplate,
 	RefTypeEmailBlockPreset,
+	RefTypeBroadcastTemplate,
+	RefTypeBroadcast,
 }
 
 // IsPublicRefType reports whether files of the kind are public images.

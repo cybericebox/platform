@@ -9,6 +9,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
@@ -46,7 +47,7 @@ type Repository struct {
 func New(q Queries) *Repository { return &Repository{q: q} }
 
 // Create stores a broadcast in the sending state.
-func (r *Repository) Create(ctx context.Context, b broadcastModel.Broadcast) error {
+func (r *Repository) Create(ctx context.Context, b broadcastModel.Broadcast, images ...uuid.UUID) error {
 	audience, err := json.Marshal(b.Audience)
 	if err != nil {
 		return err
@@ -56,6 +57,8 @@ func (r *Repository) Create(ctx context.Context, b broadcastModel.Broadcast) err
 		channels = append(channels, string(ch))
 	}
 	_, err = r.q.CreateNotificationBroadcast(ctx, postgres.CreateNotificationBroadcastParams{
+		RefType:        mediaModel.RefTypeBroadcast,
+		FileIds:        fileIDs(images),
 		ID:             b.ID,
 		ScopeEventID:   nullUUID(b.ScopeEventID),
 		CreatedBy:      nullUUID(b.CreatedBy),

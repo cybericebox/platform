@@ -254,9 +254,11 @@ func (t *TemplateImages) ValidateEventBody(ctx context.Context, source EventImag
 // ValidateBroadcastBody is the image policy of a broadcast body, whose files must belong to the broadcast's
 // scope: an event broadcast may embed what an event template may (ValidateEventBody: platform template and
 // preset images, the event's own), a platform broadcast the platform templates' and presets' images and the
-// sender's own uploads. Every file must be an uploaded PNG/JPEG. Without it a manager could mail themselves
+// sender's own uploads. Either also embeds what a saved broadcast template of its own scope uses, so whoever may
+// send may send a saved template as it is. Every file must be an uploaded PNG/JPEG. Without it a manager could mail themselves
 // any media file (an avatar, an answer file, another event's image) by its id.
-func (t *TemplateImages) ValidateBroadcastBody(ctx context.Context, source EventImageSource, scopeEventID *uuid.UUID, actor uuid.UUID, body json.RawMessage) error {
+func (t *TemplateImages) ValidateBroadcastBody(ctx context.Context, saved BroadcastImageSource, scopeEventID *uuid.UUID, actor uuid.UUID, body json.RawMessage) error {
+	source := scopedBroadcastImages{BroadcastImageSource: saved, scopeEventID: scopeEventID}
 	if scopeEventID != nil {
 		return t.ValidateEventBody(ctx, source, *scopeEventID, body, nil)
 	}
@@ -264,7 +266,7 @@ func (t *TemplateImages) ValidateBroadcastBody(ctx context.Context, source Event
 		return err
 	}
 	for _, id := range render.ImageFileIDs(body) {
-		// The nil event matches only platform templates and presets.
+		// The nil event matches only platform email templates and presets.
 		ok, err := source.FileUsableByEvent(ctx, id, uuid.Nil)
 		if err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to check broadcast image").Err()
@@ -283,14 +285,35 @@ func (t *TemplateImages) ValidateBroadcastBody(ctx context.Context, source Event
 	return nil
 }
 
+// BroadcastImageSource is EventImageSource plus the images of the saved broadcast templates of one scope
+// (*emailTemplateRepo.Repository satisfies it).
+type BroadcastImageSource interface {
+	EventImageSource
+	SavedBroadcastTemplateUses(ctx context.Context, fileID uuid.UUID, scopeEventID *uuid.UUID) (bool, error)
+}
+
+// scopedBroadcastImages also admits the files of the saved broadcast templates of one scope.
+type scopedBroadcastImages struct {
+	BroadcastImageSource
+	scopeEventID *uuid.UUID
+}
+
+func (s scopedBroadcastImages) FileUsableByEvent(ctx context.Context, fileID, eventID uuid.UUID) (bool, error) {
+	ok, err := s.BroadcastImageSource.FileUsableByEvent(ctx, fileID, eventID)
+	if err != nil || ok {
+		return ok, err
+	}
+	return s.SavedBroadcastTemplateUses(ctx, fileID, s.scopeEventID)
+}
+
 // BroadcastImages is the image policy of broadcast bodies over one image source (*emailTemplateRepo.Repository
 // satisfies both ports).
 type BroadcastImages struct {
 	images *TemplateImages
-	source EventImageSource
+	source BroadcastImageSource
 }
 
-func NewBroadcastImages(media TemplateMedia, presets PresetSource, source EventImageSource) *BroadcastImages {
+func NewBroadcastImages(media TemplateMedia, presets PresetSource, source BroadcastImageSource) *BroadcastImages {
 	return &BroadcastImages{images: NewTemplateImages(media, presets), source: source}
 }
 

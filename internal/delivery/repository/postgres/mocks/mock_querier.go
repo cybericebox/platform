@@ -634,6 +634,21 @@ func (mr *MockQuerierMockRecorder) BlobExists(ctx, contentHash any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BlobExists", reflect.TypeOf((*MockQuerier)(nil).BlobExists), ctx, contentHash)
 }
 
+// BroadcastTemplateUsesFile mocks base method.
+func (m *MockQuerier) BroadcastTemplateUsesFile(ctx context.Context, arg postgres.BroadcastTemplateUsesFileParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BroadcastTemplateUsesFile", ctx, arg)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BroadcastTemplateUsesFile indicates an expected call of BroadcastTemplateUsesFile.
+func (mr *MockQuerierMockRecorder) BroadcastTemplateUsesFile(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BroadcastTemplateUsesFile", reflect.TypeOf((*MockQuerier)(nil).BroadcastTemplateUsesFile), ctx, arg)
+}
+
 // CancelNotificationBroadcast mocks base method.
 func (m *MockQuerier) CancelNotificationBroadcast(ctx context.Context, id uuid.UUID) (int64, error) {
 	m.ctrl.T.Helper()
