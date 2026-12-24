@@ -48,6 +48,22 @@ describe("Basic", () => {
     expect(screen.getByRole("menuitemradio", { name: /ed.c.profile.vm/ })).toHaveTextContent("ed.c.profile.notOffered")
   })
 
+  it("treats a microVM the platform has switched off like a VM, and keeps the device that already has it", () => {
+    const caps = capabilities({ Known: false, PlatformProfiles: { container: true, microvm: false, vm: false } })
+    renderMain({}, { caps })
+    fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.main.profile/ }), { key: "ArrowDown" })
+    const microvm = screen.getByRole("menuitemradio", { name: /ed.c.profile.microvm/ })
+    expect(microvm).toHaveAttribute("aria-disabled", "true")
+    expect(microvm).toHaveTextContent("ed.c.profile.notOffered")
+    cleanup()
+    renderMain({ Profile: "microvm" }, { caps })
+    fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.main.profile/ }), { key: "ArrowDown" })
+    const kept = screen.getByRole("menuitemradio", { name: /ed.c.profile.microvm/ })
+    expect(kept).not.toHaveAttribute("aria-disabled", "true")
+    expect(kept).toHaveTextContent("ed.c.profile.notOffered")
+    expect(readValues()).toMatchObject({ Profile: "microvm" })
+  })
+
   it("offers only the platform's security profiles and shows the stored default when empty", () => {
     renderMain()
     expect(screen.getByRole("button", { name: /ed.c.main.security/ })).toHaveTextContent("admin.exTopo.security.standard")

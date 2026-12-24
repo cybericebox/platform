@@ -40,6 +40,8 @@ function valueOf(caps: LabCapabilities, kind: LabKind): LabSupportValue {
 const OK: LabSupport = { state: "ok", reason: "" }
 
 export function labSupport(caps: LabCapabilities | null | undefined, kind: LabKind): LabSupport {
+  // The platform setting of node profiles is a fact of its own: it holds before any laboratory has reported.
+  if (typeof kind === "object" && "profile" in kind && caps?.PlatformProfiles?.[kind.profile] === false) return { state: "disabled", reason: t("ed.c.profile.notOffered") }
   if (!caps || !caps.Known) return OK
   const value = valueOf(caps, kind)
   if (value === "none") return { state: "disabled", reason: t("ed.ui.lab.none") }
