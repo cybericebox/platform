@@ -6117,10 +6117,16 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "page slug",
+                        "description": "page slug, _landing for the landing",
                         "name": "slug",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC 3339 moment, at most a few seconds ahead: the answer is held until then",
+                        "name": "at",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -46871,6 +46877,10 @@ const docTemplate = `{
                     "description": "Sensitive marks a question whose answer is asked only when needed: staff see it only with the personal-data key, it\nis never in an export, and it is deleted SensitiveRetentionDays after the event ends.",
                     "type": "boolean"
                 },
+                "showAt": {
+                    "description": "ShowAt is set on a BlockPending only: when the block it holds the place of is sent.",
+                    "type": "string"
+                },
                 "showFromDate": {
                     "type": "string"
                 },
@@ -47021,6 +47031,7 @@ const docTemplate = `{
             "type": "string",
             "enum": [
                 "section",
+                "pending",
                 "text",
                 "field",
                 "facts",
@@ -47037,6 +47048,7 @@ const docTemplate = `{
             ],
             "x-enum-varnames": [
                 "BlockSection",
+                "BlockPending",
                 "BlockText",
                 "BlockField",
                 "BlockFacts",
@@ -47819,6 +47831,10 @@ const docTemplate = `{
                     "additionalProperties": {
                         "$ref": "#/definitions/event.RenderImageDimensions"
                     }
+                },
+                "NextChangeAt": {
+                    "description": "NextChangeAt is the next moment another set of blocks is due (null when none is known).",
+                    "type": "string"
                 },
                 "Page": {
                     "$ref": "#/definitions/eventself.eventRenderDocumentResponse"
@@ -48826,8 +48842,15 @@ const docTemplate = `{
                     "description": "AwaitsConfirmation: the page blocks something and the caller has not confirmed it yet; personal, false for a guest and for staff.",
                     "type": "boolean"
                 },
+                "NextChangeAt": {
+                    "type": "string"
+                },
                 "Page": {
                     "$ref": "#/definitions/eventself.publicEventPageContentResponse"
+                },
+                "ServerNow": {
+                    "description": "ServerNow is the server's clock; NextChangeAt the next moment another set of blocks is due (null when none is known).",
+                    "type": "string"
                 },
                 "Variables": {
                     "type": "object",

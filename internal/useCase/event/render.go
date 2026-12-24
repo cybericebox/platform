@@ -36,6 +36,8 @@ type EventRenderPageView struct {
 	Page      RenderPageInfo
 	Document  eventContentModel.Document
 	Variables map[string]any
+	// NextChangeAt is the next moment another set of blocks is due.
+	NextChangeAt *time.Time
 }
 
 func renderRevision(revision string, phase eventModel.LifecycleStatus) string {
@@ -123,8 +125,10 @@ func (u *EventUseCase) GetEventRenderPage(ctx context.Context, eventID uuid.UUID
 	if err != nil {
 		return EventRenderPageView{}, err
 	}
+	var nextChangeAt *time.Time
 	if !preview {
-		document, _ = dueBlocks(document, content.Variables)
+		due := dueDocument(document, content.Boundaries, time.Now().UTC(), content.ValuesAt)
+		document, nextChangeAt = due.Document, due.NextChangeAt
 	}
 	values := projectContentVariables(document, content.Variables, eventContentModel.PageVisibilityPublic)
 	for key, value := range values {
@@ -140,5 +144,5 @@ func (u *EventUseCase) GetEventRenderPage(ctx context.Context, eventID uuid.UUID
 	if after.Revision != revision || after.Audience != before.Audience {
 		return EventRenderPageView{}, ErrRenderRevisionChanged
 	}
-	return EventRenderPageView{Revision: revision, Event: after.Event, Page: after.Page, Document: document, Variables: values, Images: images}, nil
+	return EventRenderPageView{Revision: revision, Event: after.Event, Page: after.Page, Document: document, Variables: values, Images: images, NextChangeAt: nextChangeAt}, nil
 }

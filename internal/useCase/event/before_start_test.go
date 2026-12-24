@@ -139,6 +139,15 @@ func TestBlocksAndPicturesAwaitTheirTime(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, started, strings.Contains(string(sent), "LATER"), "block")
 			require.Equal(t, started, strings.Contains(string(sent), fileID.String()), "picture block")
+			if !started {
+				// Each block keeps its place and tells its moment, and nothing else of itself.
+				require.Len(t, got.Page.Document.Blocks, 2)
+				for i, block := range got.Page.Document.Blocks {
+					require.Equal(t, eventContentModel.Block{ID: document.Blocks[i].ID, Type: eventContentModel.BlockPending, ShowAt: row.StartAt.UTC().Format(time.RFC3339Nano)}, block)
+				}
+				require.NotNil(t, got.NextChangeAt)
+				require.True(t, got.NextChangeAt.Equal(row.StartAt))
+			}
 
 			_, err = uc.CheckEventMedia(context.Background(), event.EventMediaContentImage, eventID, fileID)
 			if started {

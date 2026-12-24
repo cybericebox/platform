@@ -7788,6 +7788,10 @@ definitions:
           Sensitive marks a question whose answer is asked only when needed: staff see it only with the personal-data key, it
           is never in an export, and it is deleted SensitiveRetentionDays after the event ends.
         type: boolean
+      showAt:
+        description: 'ShowAt is set on a BlockPending only: when the block it holds
+          the place of is sent.'
+        type: string
       showFromDate:
         type: string
       showFromSource:
@@ -7889,6 +7893,7 @@ definitions:
   eventContentModel.BlockType:
     enum:
     - section
+    - pending
     - text
     - field
     - facts
@@ -7905,6 +7910,7 @@ definitions:
     type: string
     x-enum-varnames:
     - BlockSection
+    - BlockPending
     - BlockText
     - BlockField
     - BlockFacts
@@ -8440,6 +8446,10 @@ definitions:
         additionalProperties:
           $ref: '#/definitions/event.RenderImageDimensions'
         type: object
+      NextChangeAt:
+        description: NextChangeAt is the next moment another set of blocks is due
+          (null when none is known).
+        type: string
       Page:
         $ref: '#/definitions/eventself.eventRenderDocumentResponse'
       Revision:
@@ -9161,8 +9171,14 @@ definitions:
         description: 'AwaitsConfirmation: the page blocks something and the caller
           has not confirmed it yet; personal, false for a guest and for staff.'
         type: boolean
+      NextChangeAt:
+        type: string
       Page:
         $ref: '#/definitions/eventself.publicEventPageContentResponse'
+      ServerNow:
+        description: ServerNow is the server's clock; NextChangeAt the next moment
+          another set of blocks is due (null when none is known).
+        type: string
       Variables:
         additionalProperties: {}
         type: object
@@ -21365,10 +21381,15 @@ paths:
         name: id
         required: true
         type: string
-      - description: page slug
+      - description: page slug, _landing for the landing
         in: path
         name: slug
         required: true
+        type: string
+      - description: 'RFC 3339 moment, at most a few seconds ahead: the answer is
+          held until then'
+        in: query
+        name: at
         type: string
       produces:
       - application/json

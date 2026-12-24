@@ -28,6 +28,9 @@ type BlockType string
 
 const (
 	BlockSection   BlockType = "section"
+	// BlockPending holds the place of a block whose time has not come. Only the public answers carry it: it is never
+	// saved.
+	BlockPending BlockType = "pending"
 	BlockText      BlockType = "text"
 	BlockField     BlockType = "field"
 	BlockFacts     BlockType = "facts"
@@ -249,6 +252,8 @@ type Block struct {
 	Condition         *Condition                        `json:"condition,omitempty"`
 	// ScreenID is the result screen a results block shows.
 	ScreenID string `json:"screenId,omitempty"`
+	// ShowAt is set on a BlockPending only: when the block it holds the place of is sent.
+	ShowAt string `json:"showAt,omitempty"`
 }
 
 type Document struct {

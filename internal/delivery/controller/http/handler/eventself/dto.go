@@ -479,6 +479,9 @@ type publicEventPageResponse struct {
 	Variables map[string]any                 `json:"Variables"`
 	// AwaitsConfirmation: the page blocks something and the caller has not confirmed it yet; personal, false for a guest and for staff.
 	AwaitsConfirmation bool `json:"AwaitsConfirmation"`
+	// ServerNow is the server's clock; NextChangeAt the next moment another set of blocks is due (null when none is known).
+	ServerNow    time.Time  `json:"ServerNow"`
+	NextChangeAt *time.Time `json:"NextChangeAt"`
 }
 type publicEventPageContentResponse struct {
 	Slug     string `json:"Slug"`
@@ -492,6 +495,8 @@ func toPublicEventPageResponse(v eventUseCase.PublicEventPageView) publicEventPa
 		Variables: v.Variables,
 
 		AwaitsConfirmation: v.AwaitsConfirmation,
+		ServerNow:          v.ServerNow,
+		NextChangeAt:       v.NextChangeAt,
 	}
 }
 

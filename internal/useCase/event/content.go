@@ -39,6 +39,9 @@ type PublicEventContentView struct {
 type PublicEventPageView struct {
 	Page      EventPageView
 	Variables map[string]any
+	// ServerNow is the clock the answer was made by; NextChangeAt the next moment another set of blocks is due.
+	ServerNow    time.Time
+	NextChangeAt *time.Time
 	// AwaitsConfirmation: the page blocks something and this person has not confirmed it yet. Personal: false for a guest
 	// and for staff, so the answer must never come from a shared cache.
 	AwaitsConfirmation bool
@@ -160,11 +163,14 @@ func (u *EventUseCase) GetEventContent(ctx context.Context, eventID uuid.UUID) (
 	if err != nil {
 		return EventContentView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event content settings").Err()
 	}
+	now := time.Now().UTC()
 	return EventContentView{
 		Landing:      settings.Landing,
 		LandingDraft: settings.LandingDraft,
 		Live:         settings.Live,
-		Variables:    resolveContentVariables(event, config, statistics, time.Now().UTC()),
+		Variables:    resolveContentVariables(event, config, statistics, now),
+		ValuesAt:     func(at time.Time) map[string]any { return resolveContentVariables(event, config, statistics, at) },
+		Boundaries:   clockBoundaries(event.Lifecycle, now),
 	}, nil
 }
 
@@ -259,9 +265,12 @@ func (u *EventUseCase) GetPublicEventContent(ctx context.Context, eventID uuid.U
 	if err := validateContentAudience(content.Landing, eventContentModel.PageVisibilityPublic); err != nil {
 		return PublicEventContentView{}, eventContentModel.ErrPageInvalid.WithError(err).Err()
 	}
-	content.Landing, _ = dueBlocks(content.Landing, content.Variables)
+	content.Landing = dueDocument(content.Landing, content.Boundaries, time.Now().UTC(), content.ValuesAt).Document
 	return PublicEventContentView{Landing: content.Landing, Live: content.Live, Variables: projectContentVariables(content.Landing, content.Variables, eventContentModel.PageVisibilityPublic)}, nil
 }
+
+// LandingPageSlug names the landing among the pages of a public read; no page can take it (a slug has no underscore).
+const LandingPageSlug = "_landing"
 
 // GetPublicEventPage resolves a static page according to its visibility. A
 // manager-only page remains available only through management routes.
@@ -276,8 +285,12 @@ func (u *EventUseCase) GetPublicEventPage(ctx context.Context, eventID uuid.UUID
 			return PublicEventPageView{}, err
 		}
 	}
-	page, err := u.getPublishedPage(ctx, eventID, slug)
-	if err != nil {
+	var page EventPageView
+	if slug == LandingPageSlug {
+		// The landing is read the same way as a page, so it can be asked for again at the moment a block is due.
+		name, _ := content.Variables["event.name"].(string)
+		page = EventPageView{Slug: slug, Title: name, Visibility: eventContentModel.PageVisibilityPublic, Document: content.Landing}
+	} else if page, err = u.getPublishedPage(ctx, eventID, slug); err != nil {
 		return PublicEventPageView{}, err
 	}
 	approved, takesPart := false, false
@@ -311,12 +324,14 @@ func (u *EventUseCase) GetPublicEventPage(ctx context.Context, eventID uuid.UUID
 	} else if page.Visibility == eventContentModel.PageVisibilityParticipant {
 		content.Variables["event.availableChallengeCount"] = int64(0)
 	}
+	now := time.Now().UTC()
 	// A block whose time has not come is not sent; who may read the event as staff gets the page whole (the preview).
-	if due, dropped := dueBlocks(page.Document, content.Variables); dropped &&
+	var nextChangeAt *time.Time
+	if due := dueDocument(page.Document, content.Boundaries, now, content.ValuesAt); (due.Held || due.NextChangeAt != nil) &&
 		(access.UserID == nil || u.RequireReadEvent(ctx, eventID, *access.UserID) != nil) {
-		page.Document = due
+		page.Document, nextChangeAt = due.Document, due.NextChangeAt
 	}
-	view := PublicEventPageView{Page: page, Variables: projectContentVariables(page.Document, content.Variables, page.Visibility)}
+	view := PublicEventPageView{Page: page, Variables: projectContentVariables(page.Document, content.Variables, page.Visibility), ServerNow: now, NextChangeAt: nextChangeAt}
 	if takesPart {
 		pending, pendingErr := u.pageGates.Pending(ctx, eventID, *access.UserID)
 		if pendingErr != nil {

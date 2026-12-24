@@ -84,6 +84,9 @@ func TransferRoutes() []string {
 	}
 }
 
+// heldPageRoute serves a page read that may be held until a moment (?at=).
+const heldPageRoute = "/api/events/:id/content/pages/:slug"
+
 type internalListenerKey struct{}
 
 // WithInternalListener marks the context of a connection to the internal listener (in-cluster SSR): one
@@ -105,6 +108,7 @@ const (
 	inflightStreams
 	inflightTransfers
 	inflightMedia
+	inflightHolds
 	inflightClasses
 )
 
@@ -170,6 +174,7 @@ func NewInflightLimiter(
 		inflightStreams:   cfg.StreamsMax,
 		inflightTransfers: cfg.TransfersMax,
 		inflightMedia:     cfg.MediaMax,
+		inflightHolds:     cfg.HoldsMax,
 	}
 	for class, size := range sizes {
 		if size > 0 {
@@ -197,6 +202,10 @@ func (l *InflightLimiter) Handle(ctx *gin.Context) {
 	switch {
 	case exemptFromRateLimit[path]:
 		class, wait = inflightStreams, 0
+	case path == heldPageRoute && ctx.Query("at") != "":
+		// A read held until its moment sleeps and keeps no database connection: it takes its own slots, or a
+		// whole hall would fill the general ones. Refused, the page reads at its moment instead.
+		class, wait = inflightHolds, 0
 	case PublicMediaRoutes[path]:
 		class, wait = inflightMedia, l.subcapWait
 	case l.transfers[path]:
@@ -419,11 +428,13 @@ func (l *InflightLimiter) report() {
 		Int64("rejected_streams", counts[inflightStreams]).
 		Int64("rejected_transfers", counts[inflightTransfers]).
 		Int64("rejected_media", counts[inflightMedia]).
+		Int64("rejected_holds", counts[inflightHolds]).
 		Int64("db_busy", l.dbBusy.Swap(0)).
 		Int64("peak_general", peaks[inflightGeneral]).
 		Int64("peak_streams", peaks[inflightStreams]).
 		Int64("peak_transfers", peaks[inflightTransfers]).
 		Int64("peak_media", peaks[inflightMedia]).
+		Int64("peak_holds", peaks[inflightHolds]).
 		Msg("In-flight limit refused requests")
 }
 

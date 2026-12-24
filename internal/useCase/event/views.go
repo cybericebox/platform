@@ -342,6 +342,10 @@ type EventContentView struct {
 	LandingDraft *eventContentModel.Document
 	Live         eventContentModel.LiveLayout
 	Variables    map[string]any
+	// ValuesAt gives the variables as they are at another moment of the event clock, and Boundaries the known moments
+	// ahead at which its state changes: what a public answer holds back and when it comes.
+	ValuesAt   func(time.Time) map[string]any
+	Boundaries []time.Time
 }
 
 // EventPageView: the top-level fields are the published version (for a page

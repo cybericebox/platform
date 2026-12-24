@@ -753,6 +753,7 @@ type InflightConfig struct {
 	StreamsMax   int           `env:"STREAMS_MAX"   envDefault:"200"`
 	TransfersMax int           `env:"TRANSFERS_MAX" envDefault:"32"`
 	MediaMax     int           `env:"MEDIA_MAX"     envDefault:"64"`
+	HoldsMax     int           `env:"HOLDS_MAX"     envDefault:"1000"`
 	AnonShare    int           `env:"ANON_SHARE"    envDefault:"25"`
 	PerSession   int           `env:"PER_SESSION"   envDefault:"8"`
 	SubcapWait   time.Duration `env:"SUBCAP_WAIT"   envDefault:"1s"`
@@ -762,9 +763,9 @@ type InflightConfig struct {
 const maxSubcapWait = 5 * time.Second
 
 func (c InflightConfig) Validate() error {
-	if c.Max < 0 || c.StreamsMax < 0 || c.TransfersMax < 0 || c.MediaMax < 0 || c.PerSession < 0 {
+	if c.Max < 0 || c.StreamsMax < 0 || c.TransfersMax < 0 || c.MediaMax < 0 || c.HoldsMax < 0 || c.PerSession < 0 {
 		return errors.New(
-			"in-flight limit: HTTP_INFLIGHT_{MAX,STREAMS_MAX,TRANSFERS_MAX,MEDIA_MAX,PER_SESSION} " +
+			"in-flight limit: HTTP_INFLIGHT_{MAX,STREAMS_MAX,TRANSFERS_MAX,MEDIA_MAX,HOLDS_MAX,PER_SESSION} " +
 				"must not be negative",
 		)
 	}

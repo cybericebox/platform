@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"golang.org/x/sync/singleflight"
 	"io"
 	"net/http"
 	"strconv"
@@ -49,6 +50,8 @@ type (
 		// signIn serves the sign-in by entry code (WithSignInByCode).
 		signIn      SignInCodeUseCase
 		openSession SessionCookieSetter
+		// pageReads joins the reads of one page by guests asking at the same time.
+		pageReads singleflight.Group
 	}
 
 	IProtection interface {

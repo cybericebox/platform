@@ -1,6 +1,8 @@
 package eventself
 
 import (
+	"context"
+	"github.com/gofrs/uuid"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -49,7 +51,8 @@ func (h *Handler) visiblePages(ctx *gin.Context) {
 // @Tags events-self
 // @Produce json
 // @Param id path string true "event ID"
-// @Param slug path string true "page slug"
+// @Param slug path string true "page slug, _landing for the landing"
+// @Param at query string false "RFC 3339 moment, at most a few seconds ahead: the answer is held until then"
 // @Success 200 {object} response.Response{data=publicEventPageResponse}
 // @Router /events/{id}/content/pages/{slug} [get]
 func (h *Handler) publicPage(ctx *gin.Context) {
@@ -57,7 +60,21 @@ func (h *Handler) publicPage(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	page, err := h.useCase.GetPublicEventPage(ctx, eventID, ctx.Param("slug"), contentAccess(ctx))
+	page, err := h.readPublicPage(ctx, eventID, "")
+	if err == nil {
+		if wait, held := holdFor(ctx.Query("at"), time.Now()); held {
+			// The caller was checked above; nothing of the moment leaves before it: the page is read again after the wait.
+			timer := time.NewTimer(wait)
+			defer timer.Stop()
+			select {
+			case <-ctx.Request.Context().Done():
+				ctx.Abort()
+				return
+			case <-timer.C:
+			}
+			page, err = h.readPublicPage(ctx, eventID, ctx.Query("at"))
+		}
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -69,6 +86,42 @@ func (h *Handler) publicPage(ctx *gin.Context) {
 		ctx.Header("Cache-Control", "private, no-store")
 	}
 	response.AbortWithData(ctx, toPublicEventPageResponse(page))
+}
+
+// MaxContentHold is the longest a page read is held for its moment: it stays inside the write timeout of the server.
+const MaxContentHold = 8 * time.Second
+
+// holdMargin puts the read just past the moment, so the event clock has reached it.
+const holdMargin = 20 * time.Millisecond
+
+// holdFor is how long a read asked for the moment at waits; a moment passed, too far or unreadable is not waited for.
+func holdFor(at string, now time.Time) (time.Duration, bool) {
+	moment, err := time.Parse(time.RFC3339Nano, at)
+	if err != nil {
+		return 0, false
+	}
+	wait := moment.Sub(now)
+	if wait <= 0 || wait > MaxContentHold {
+		return 0, false
+	}
+	return wait + holdMargin, true
+}
+
+// readPublicPage reads a page for the caller. Guests are all answered alike, so many of them asking at one moment share
+// one read; key tells the reads of different moments apart.
+func (h *Handler) readPublicPage(ctx *gin.Context, eventID uuid.UUID, key string) (eventUseCase.PublicEventPageView, error) {
+	access, slug := contentAccess(ctx), ctx.Param("slug")
+	if access.UserID != nil {
+		return h.useCase.GetPublicEventPage(ctx, eventID, slug, access)
+	}
+	shared := context.WithoutCancel(ctx.Request.Context())
+	view, err, _ := h.pageReads.Do(eventID.String()+"|"+slug+"|"+key, func() (any, error) {
+		return h.useCase.GetPublicEventPage(shared, eventID, slug, access)
+	})
+	if err != nil {
+		return eventUseCase.PublicEventPageView{}, err
+	}
+	return view.(eventUseCase.PublicEventPageView), nil
 }
 
 // resultsBlock godoc
