@@ -80,7 +80,7 @@ func (q *Queries) CountUnreadInbox(ctx context.Context, arg CountUnreadInboxPara
 
 const createInApp = `-- name: CreateInApp :exec
 INSERT INTO in_app_notifications
-    (id, user_id, title, body, link, icon, tone, accent_color, surface, auto_dismiss_ms, actions, dismissible, scope_event_id,
+    (id, user_id, title, body, title_en, body_en, link, icon, tone, accent_color, surface, auto_dismiss_ms, actions, dismissible, scope_event_id,
      notification_type, category, action_required, subject_ref, resolved_at, resolution, resolved_by, read_at)
 SELECT $1,
        $2,
@@ -96,13 +96,15 @@ SELECT $1,
        $12,
        $13,
        $14,
-       COALESCE(NULLIF($15::text, ''), 'personal'), $16, $17,
+       $15,
+       $16,
+       COALESCE(NULLIF($17::text, ''), 'personal'), $18, $19,
        decided.resolved_at, decided.resolution, decided.resolved_by, decided.resolved_at
 FROM (SELECT 1) AS one
 LEFT JOIN inbox_subject_resolutions decided
-       ON $16::boolean
-      AND decided.subject_ref = $17::text
-      AND decided.resolved_at >= $18::timestamptz
+       ON $18::boolean
+      AND decided.subject_ref = $19::text
+      AND decided.resolved_at >= $20::timestamptz
 `
 
 type CreateInAppParams struct {
@@ -110,6 +112,8 @@ type CreateInAppParams struct {
 	UserID           uuid.UUID          `json:"user_id"`
 	Title            string             `json:"title"`
 	Body             string             `json:"body"`
+	TitleEn          string             `json:"title_en"`
+	BodyEn           string             `json:"body_en"`
 	Link             string             `json:"link"`
 	Icon             string             `json:"icon"`
 	Tone             string             `json:"tone"`
@@ -135,6 +139,8 @@ func (q *Queries) CreateInApp(ctx context.Context, arg CreateInAppParams) error 
 		arg.UserID,
 		arg.Title,
 		arg.Body,
+		arg.TitleEn,
+		arg.BodyEn,
 		arg.Link,
 		arg.Icon,
 		arg.Tone,
@@ -303,7 +309,7 @@ func (q *Queries) InboxSubjectExists(ctx context.Context, subjectRef string) (bo
 }
 
 const listActiveBannersByUser = `-- name: ListActiveBannersByUser :many
-SELECT n.id, n.user_id, n.title, n.body, n.link, n.read_at, n.created_at, n.icon, n.tone, n.accent_color, n.surface, n.auto_dismiss_ms, n.actions, n.dismissible, n.dismissed_at, n.scope_event_id, n.notification_type, n.category, n.action_required, n.subject_ref, n.resolved_at, n.resolution, n.resolved_by, COALESCE(e.name, '')::text AS event_name, COALESCE(e.tag, '')::text AS event_tag,
+SELECT n.id, n.user_id, n.title, n.body, n.link, n.read_at, n.created_at, n.icon, n.tone, n.accent_color, n.surface, n.auto_dismiss_ms, n.actions, n.dismissible, n.dismissed_at, n.scope_event_id, n.notification_type, n.category, n.action_required, n.subject_ref, n.resolved_at, n.resolution, n.resolved_by, n.title_en, n.body_en, COALESCE(e.name, '')::text AS event_name, COALESCE(e.tag, '')::text AS event_tag,
        COALESCE(NULLIF(btrim(r.first_name || ' ' || r.last_name), ''), r.email, '')::text AS resolved_by_name
 FROM in_app_notifications n
 LEFT JOIN events e ON e.id = n.scope_event_id
@@ -344,6 +350,8 @@ type ListActiveBannersByUserRow struct {
 	ResolvedAt       pgtype.Timestamptz `json:"resolved_at"`
 	Resolution       pgtype.Text        `json:"resolution"`
 	ResolvedBy       uuid.NullUUID      `json:"resolved_by"`
+	TitleEn          string             `json:"title_en"`
+	BodyEn           string             `json:"body_en"`
 	EventName        string             `json:"event_name"`
 	EventTag         string             `json:"event_tag"`
 	ResolvedByName   string             `json:"resolved_by_name"`
@@ -382,6 +390,8 @@ func (q *Queries) ListActiveBannersByUser(ctx context.Context, arg ListActiveBan
 			&i.ResolvedAt,
 			&i.Resolution,
 			&i.ResolvedBy,
+			&i.TitleEn,
+			&i.BodyEn,
 			&i.EventName,
 			&i.EventTag,
 			&i.ResolvedByName,
@@ -397,7 +407,7 @@ func (q *Queries) ListActiveBannersByUser(ctx context.Context, arg ListActiveBan
 }
 
 const listInAppByUser = `-- name: ListInAppByUser :many
-SELECT n.id, n.user_id, n.title, n.body, n.link, n.read_at, n.created_at, n.icon, n.tone, n.accent_color, n.surface, n.auto_dismiss_ms, n.actions, n.dismissible, n.dismissed_at, n.scope_event_id, n.notification_type, n.category, n.action_required, n.subject_ref, n.resolved_at, n.resolution, n.resolved_by, COALESCE(e.name, '')::text AS event_name, COALESCE(e.tag, '')::text AS event_tag,
+SELECT n.id, n.user_id, n.title, n.body, n.link, n.read_at, n.created_at, n.icon, n.tone, n.accent_color, n.surface, n.auto_dismiss_ms, n.actions, n.dismissible, n.dismissed_at, n.scope_event_id, n.notification_type, n.category, n.action_required, n.subject_ref, n.resolved_at, n.resolution, n.resolved_by, n.title_en, n.body_en, COALESCE(e.name, '')::text AS event_name, COALESCE(e.tag, '')::text AS event_tag,
        COALESCE(NULLIF(btrim(r.first_name || ' ' || r.last_name), ''), r.email, '')::text AS resolved_by_name
 FROM in_app_notifications n
 LEFT JOIN events e ON e.id = n.scope_event_id
@@ -443,6 +453,8 @@ type ListInAppByUserRow struct {
 	ResolvedAt       pgtype.Timestamptz `json:"resolved_at"`
 	Resolution       pgtype.Text        `json:"resolution"`
 	ResolvedBy       uuid.NullUUID      `json:"resolved_by"`
+	TitleEn          string             `json:"title_en"`
+	BodyEn           string             `json:"body_en"`
 	EventName        string             `json:"event_name"`
 	EventTag         string             `json:"event_tag"`
 	ResolvedByName   string             `json:"resolved_by_name"`
@@ -491,6 +503,8 @@ func (q *Queries) ListInAppByUser(ctx context.Context, arg ListInAppByUserParams
 			&i.ResolvedAt,
 			&i.Resolution,
 			&i.ResolvedBy,
+			&i.TitleEn,
+			&i.BodyEn,
 			&i.EventName,
 			&i.EventTag,
 			&i.ResolvedByName,
@@ -506,7 +520,7 @@ func (q *Queries) ListInAppByUser(ctx context.Context, arg ListInAppByUserParams
 }
 
 const listNewInboxSince = `-- name: ListNewInboxSince :many
-SELECT n.id, n.user_id, n.title, n.body, n.link, n.read_at, n.created_at, n.icon, n.tone, n.accent_color, n.surface, n.auto_dismiss_ms, n.actions, n.dismissible, n.dismissed_at, n.scope_event_id, n.notification_type, n.category, n.action_required, n.subject_ref, n.resolved_at, n.resolution, n.resolved_by, COALESCE(e.name, '')::text AS event_name, COALESCE(e.tag, '')::text AS event_tag,
+SELECT n.id, n.user_id, n.title, n.body, n.link, n.read_at, n.created_at, n.icon, n.tone, n.accent_color, n.surface, n.auto_dismiss_ms, n.actions, n.dismissible, n.dismissed_at, n.scope_event_id, n.notification_type, n.category, n.action_required, n.subject_ref, n.resolved_at, n.resolution, n.resolved_by, n.title_en, n.body_en, COALESCE(e.name, '')::text AS event_name, COALESCE(e.tag, '')::text AS event_tag,
        COALESCE(NULLIF(btrim(r.first_name || ' ' || r.last_name), ''), r.email, '')::text AS resolved_by_name
 FROM in_app_notifications n
 LEFT JOIN events e ON e.id = n.scope_event_id
@@ -550,6 +564,8 @@ type ListNewInboxSinceRow struct {
 	ResolvedAt       pgtype.Timestamptz `json:"resolved_at"`
 	Resolution       pgtype.Text        `json:"resolution"`
 	ResolvedBy       uuid.NullUUID      `json:"resolved_by"`
+	TitleEn          string             `json:"title_en"`
+	BodyEn           string             `json:"body_en"`
 	EventName        string             `json:"event_name"`
 	EventTag         string             `json:"event_tag"`
 	ResolvedByName   string             `json:"resolved_by_name"`
@@ -593,6 +609,8 @@ func (q *Queries) ListNewInboxSince(ctx context.Context, arg ListNewInboxSincePa
 			&i.ResolvedAt,
 			&i.Resolution,
 			&i.ResolvedBy,
+			&i.TitleEn,
+			&i.BodyEn,
 			&i.EventName,
 			&i.EventTag,
 			&i.ResolvedByName,

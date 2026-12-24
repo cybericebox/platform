@@ -109,23 +109,26 @@ type (
 // ── in-app DTOs ──
 
 type inAppTemplateResponse struct {
-	ID               uuid.UUID       `json:"ID"`
-	NotificationType string          `json:"NotificationType"`
-	Status           string          `json:"Status"`
-	Title            string          `json:"Title"`
-	Body             string          `json:"Body"`
-	Link             string          `json:"Link"`
-	Icon             string          `json:"Icon"`
-	Tone             string          `json:"Tone"`
-	AccentColor      string          `json:"AccentColor"`
-	Surface          string          `json:"Surface"`
-	AutoDismissMs    *int32          `json:"AutoDismissMs"`
-	Actions          json.RawMessage `json:"Actions"          swaggertype:"object"`
-	Dismissible      bool            `json:"Dismissible"`
-	PublishedAt      *time.Time      `json:"PublishedAt"`
-	UpdatedByUserID  *uuid.UUID      `json:"UpdatedByUserID"`
-	CreatedAt        time.Time       `json:"CreatedAt"`
-	UpdatedAt        time.Time       `json:"UpdatedAt"`
+	ID               uuid.UUID `json:"ID"`
+	NotificationType string    `json:"NotificationType"`
+	Status           string    `json:"Status"`
+	Title            string    `json:"Title"`
+	Body             string    `json:"Body"`
+	// TitleEn and BodyEn are the optional English copy; empty means there is none.
+	TitleEn         string          `json:"TitleEn"`
+	BodyEn          string          `json:"BodyEn"`
+	Link            string          `json:"Link"`
+	Icon            string          `json:"Icon"`
+	Tone            string          `json:"Tone"`
+	AccentColor     string          `json:"AccentColor"`
+	Surface         string          `json:"Surface"`
+	AutoDismissMs   *int32          `json:"AutoDismissMs"`
+	Actions         json.RawMessage `json:"Actions"          swaggertype:"object"`
+	Dismissible     bool            `json:"Dismissible"`
+	PublishedAt     *time.Time      `json:"PublishedAt"`
+	UpdatedByUserID *uuid.UUID      `json:"UpdatedByUserID"`
+	CreatedAt       time.Time       `json:"CreatedAt"`
+	UpdatedAt       time.Time       `json:"UpdatedAt"`
 }
 
 type inAppListResponse struct {
@@ -141,22 +144,28 @@ type inAppLatestResponse struct {
 }
 
 type createInAppRequest struct {
-	NotificationType string          `json:"NotificationType"`
-	Title            string          `json:"Title"`
-	Body             string          `json:"Body"`
-	Link             string          `json:"Link"`
-	Icon             string          `json:"Icon"`
-	Tone             string          `json:"Tone"`
-	AccentColor      string          `json:"AccentColor"`
-	Surface          string          `json:"Surface"`
-	AutoDismissMs    *int32          `json:"AutoDismissMs"`
-	Actions          json.RawMessage `json:"Actions"          swaggertype:"object"`
-	Dismissible      bool            `json:"Dismissible"`
+	NotificationType string `json:"NotificationType"`
+	Title            string `json:"Title"`
+	Body             string `json:"Body"`
+	// TitleEn and BodyEn are the optional English copy; empty means there is none.
+	TitleEn       string          `json:"TitleEn"`
+	BodyEn        string          `json:"BodyEn"`
+	Link          string          `json:"Link"`
+	Icon          string          `json:"Icon"`
+	Tone          string          `json:"Tone"`
+	AccentColor   string          `json:"AccentColor"`
+	Surface       string          `json:"Surface"`
+	AutoDismissMs *int32          `json:"AutoDismissMs"`
+	Actions       json.RawMessage `json:"Actions"          swaggertype:"object"`
+	Dismissible   bool            `json:"Dismissible"`
 }
 
 type updateInAppRequest struct {
-	Title         string          `json:"Title"`
-	Body          string          `json:"Body"`
+	Title string `json:"Title"`
+	Body  string `json:"Body"`
+	// TitleEn and BodyEn are the optional English copy; empty means there is none.
+	TitleEn       string          `json:"TitleEn"`
+	BodyEn        string          `json:"BodyEn"`
 	Link          string          `json:"Link"`
 	Icon          string          `json:"Icon"`
 	Tone          string          `json:"Tone"`
@@ -236,6 +245,8 @@ func inAppToResponse(t inAppModel.InAppTemplate) inAppTemplateResponse {
 		Status:           string(t.Status),
 		Title:            t.Title,
 		Body:             t.Body,
+		TitleEn:          t.TitleEn,
+		BodyEn:           t.BodyEn,
 		Link:             t.Link,
 		Icon:             t.Icon,
 		Tone:             t.Tone,
@@ -517,6 +528,8 @@ func (h *Handler) createInApp(ctx *gin.Context) {
 		NotificationType: req.NotificationType,
 		Title:            req.Title,
 		Body:             req.Body,
+		TitleEn:          req.TitleEn,
+		BodyEn:           req.BodyEn,
 		Link:             req.Link,
 		Icon:             req.Icon,
 		Tone:             req.Tone,
@@ -565,6 +578,8 @@ func (h *Handler) updateInApp(ctx *gin.Context) {
 		ID:            id,
 		Title:         req.Title,
 		Body:          req.Body,
+		TitleEn:       req.TitleEn,
+		BodyEn:        req.BodyEn,
 		Link:          req.Link,
 		Icon:          req.Icon,
 		Tone:          req.Tone,

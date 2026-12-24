@@ -16,18 +16,21 @@ type InAppTemplate struct {
 	Status           notificationModel.TemplateStatus
 	Title            string
 	Body             string
-	Link             string
-	Icon             string
-	Tone             string
-	AccentColor      string
-	Surface          string
-	AutoDismissMs    *int32
-	Actions          json.RawMessage
-	Dismissible      bool
-	PublishedAt      *time.Time
-	UpdatedByUserID  *uuid.UUID
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	// TitleEn and BodyEn are optional; empty means the template has no English text.
+	TitleEn         string
+	BodyEn          string
+	Link            string
+	Icon            string
+	Tone            string
+	AccentColor     string
+	Surface         string
+	AutoDismissMs   *int32
+	Actions         json.RawMessage
+	Dismissible     bool
+	PublishedAt     *time.Time
+	UpdatedByUserID *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 // NewDraft is the domain factory for a fresh template version: the id and the
@@ -40,6 +43,8 @@ func NewDraft(in CreateTemplateInput) InAppTemplate {
 		Status:           notificationModel.TemplateStatusDraft,
 		Title:            in.Title,
 		Body:             in.Body,
+		TitleEn:          in.TitleEn,
+		BodyEn:           in.BodyEn,
 		Link:             in.Link,
 		Icon:             in.Icon,
 		Tone:             in.Tone,

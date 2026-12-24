@@ -12,10 +12,13 @@ import (
 // InAppNotification is the domain view of an in-app inbox entry. ReadAt is nil
 // when the notification is unread.
 type InAppNotification struct {
-	ID            uuid.UUID
-	UserID        uuid.UUID
-	Title         string
-	Body          string
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Title  string
+	Body   string
+	// TitleEn and BodyEn are the English copy; empty when the message has none (the client shows the Ukrainian one).
+	TitleEn       string
+	BodyEn        string
 	Link          string
 	Icon          string
 	Tone          string

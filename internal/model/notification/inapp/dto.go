@@ -11,6 +11,8 @@ type CreateTemplateInput struct {
 	NotificationType string
 	Title            string
 	Body             string
+	TitleEn          string
+	BodyEn           string
 	Link             string
 	Icon             string
 	Tone             string
@@ -26,6 +28,8 @@ type UpdateTemplateInput struct {
 	ID            uuid.UUID
 	Title         string
 	Body          string
+	TitleEn       string
+	BodyEn        string
 	Link          string
 	Icon          string
 	Tone          string

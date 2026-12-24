@@ -39758,6 +39758,9 @@
                 "Body": {
                     "type": "string"
                 },
+                "BodyEn": {
+                    "type": "string"
+                },
                 "Dismissible": {
                     "type": "boolean"
                 },
@@ -39774,6 +39777,10 @@
                     "type": "string"
                 },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and BodyEn are the optional English copy; empty means there is none.",
                     "type": "string"
                 },
                 "Tone": {
@@ -39794,6 +39801,9 @@
                     "type": "integer"
                 },
                 "Body": {
+                    "type": "string"
+                },
+                "BodyEn": {
                     "type": "string"
                 },
                 "CreatedAt": {
@@ -39835,6 +39845,10 @@
                     "type": "string"
                 },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and BodyEn are the optional English copy; empty means there is none.",
                     "type": "string"
                 },
                 "Tone": {
@@ -54686,6 +54700,9 @@
                 "Body": {
                     "type": "string"
                 },
+                "BodyEn": {
+                    "type": "string"
+                },
                 "Category": {
                     "description": "Category is the inbox tab, computed by the server.",
                     "type": "string",
@@ -54753,6 +54770,10 @@
                     "type": "string"
                 },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and BodyEn are the English copy; empty when the message has none (show Title and Body then).",
                     "type": "string"
                 },
                 "Tone": {
@@ -58619,7 +58640,14 @@
                 "Text": {
                     "type": "string"
                 },
+                "TextEn": {
+                    "type": "string"
+                },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and TextEn are the English copy of a personal banner; empty when there is none.",
                     "type": "string"
                 },
                 "Version": {
@@ -60108,6 +60136,9 @@
                 "Body": {
                     "type": "string"
                 },
+                "BodyEn": {
+                    "type": "string"
+                },
                 "Dismissible": {
                     "type": "boolean"
                 },
@@ -60124,6 +60155,10 @@
                     "type": "string"
                 },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and BodyEn are the optional English copy; empty means there is none.",
                     "type": "string"
                 },
                 "Tone": {
@@ -60304,6 +60339,9 @@
                 "Body": {
                     "type": "string"
                 },
+                "BodyEn": {
+                    "type": "string"
+                },
                 "CreatedAt": {
                     "type": "string"
                 },
@@ -60332,6 +60370,10 @@
                     "type": "string"
                 },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and BodyEn are the optional English copy; empty means there is none.",
                     "type": "string"
                 },
                 "Tone": {
@@ -60414,6 +60456,9 @@
                 "Body": {
                     "type": "string"
                 },
+                "BodyEn": {
+                    "type": "string"
+                },
                 "Dismissible": {
                     "type": "boolean"
                 },
@@ -60427,6 +60472,10 @@
                     "type": "string"
                 },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and BodyEn are the optional English copy; empty means there is none.",
                     "type": "string"
                 },
                 "Tone": {

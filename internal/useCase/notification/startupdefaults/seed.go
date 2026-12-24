@@ -29,6 +29,7 @@ type Queries interface {
 	GetPublishedInAppTemplate(ctx context.Context, arg postgres.GetPublishedInAppTemplateParams) (postgres.NotificationInAppTemplate, error)
 	CreateInAppTemplate(ctx context.Context, arg postgres.CreateInAppTemplateParams) (postgres.NotificationInAppTemplate, error)
 	PublishInAppTemplate(ctx context.Context, arg postgres.PublishInAppTemplateParams) (postgres.NotificationInAppTemplate, error)
+	FillInAppTemplateEnglish(ctx context.Context, arg postgres.FillInAppTemplateEnglishParams) (int64, error)
 }
 
 // inAppLook is the icon and tone the in-app templates of the startup-seeded types get (the migration-seeded
@@ -76,7 +77,31 @@ func Seed(ctx context.Context, q Queries) error {
 			return fmt.Errorf("publish the %s template: %w", tpl.Type, err)
 		}
 	}
-	return seedInApp(ctx, q)
+	if err := seedInApp(ctx, q); err != nil {
+		return err
+	}
+	return fillInAppEnglish(ctx, q)
+}
+
+// fillInAppEnglish gives the published platform in-app templates their English default, the migrated ones too.
+// Only a template whose Ukrainian text is still the default one gets it.
+func fillInAppEnglish(ctx context.Context, q Queries) error {
+	english := map[string]inappdefaults.Template{}
+	for _, tpl := range inappdefaults.All(inappdefaults.EN) {
+		english[tpl.Type] = tpl
+	}
+	for _, tpl := range inappdefaults.All(inappdefaults.UK) {
+		en, ok := english[tpl.Type]
+		if !ok {
+			continue
+		}
+		if _, err := q.FillInAppTemplateEnglish(ctx, postgres.FillInAppTemplateEnglishParams{
+			NotificationType: tpl.Type, Title: tpl.Title, Body: tpl.Body, TitleEn: en.Title, BodyEn: en.Body,
+		}); err != nil {
+			return fmt.Errorf("fill the English text of the %s in-app template: %w", tpl.Type, err)
+		}
+	}
+	return nil
 }
 
 // seedInApp creates the published platform in-app template of every startup-seeded in-app type that has none.

@@ -121,7 +121,10 @@ func TestInAppTemplatesRedesignMigration(t *testing.T) {
 	}
 	requireDefaults("")
 
-	_, err := db.Pool.Exec(ctx, down)
+	// As a real rollback does, the later columns of the table go first: 0128 restores whole rows from its backup.
+	_, err := db.Pool.Exec(ctx, readMigration(t, "0313_inbox_english.down.sql"))
+	require.NoError(t, err)
+	_, err = db.Pool.Exec(ctx, down)
 	require.NoError(t, err)
 	title, _, _, _ := load("participant.event.finished")
 	require.Equal(t, "Захід завершено", title)
