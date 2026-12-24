@@ -83,6 +83,9 @@ describe("exercises shell", () => {
     expect(await screen.findByText("auth.noAccess.body")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "auth.noAccess.switch" })).toBeInTheDocument()
     expect(screen.queryByText("content")).not.toBeInTheDocument()
+    // the bar stays (sign out, other sites), the sidebar's sections do not
+    expect(screen.getByText("top")).toBeInTheDocument()
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument()
     expect(replace).not.toHaveBeenCalled()
   })
 
@@ -102,6 +105,8 @@ describe("exercises shell", () => {
     role.value = { role: null, isLoading: false, error: failure, retry, me: null, can: () => false }
     render(<ExercisesShell><span>content</span></ExercisesShell>)
     expect(document.querySelector('[data-state-picture="torn"]')).toBeInTheDocument()
+    // the failed page keeps the site's bar
+    expect(screen.getByText("top")).toBeInTheDocument()
     expect(screen.getByText("error.page.ref")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "error.load.retry" }))
     expect(retry).toHaveBeenCalledTimes(1)

@@ -14,6 +14,7 @@ import { COOKIE_POLICY_HREF } from "@/components/consent/cookiePolicyHref"
 import { adminOrigin, idOrigin } from "@/lib/origins"
 import { initials } from "@/lib/initials"
 import { Menu } from "lucide-react"
+import { Wordmark } from "@/components/brand/Wordmark"
 
 // Sign out from this origin so the API clears the session, then go straight to
 // the id sign-in page (same flow as the admin app).
@@ -26,7 +27,8 @@ async function signOutAndRedirect(): Promise<void> {
   if (typeof window !== "undefined") window.location.href = `${idOrigin}/sign-in/`
 }
 
-export function TopBar({ onMenuClick, menuButtonRef }: { onMenuClick?: () => void; menuButtonRef?: Ref<HTMLButtonElement> }) {
+/** `bare`: a bar with no sidebar beside it (no access): the logo stands where the menu button and the section are. */
+export function TopBar({ bare, onMenuClick, menuButtonRef }: { bare?: boolean; onMenuClick?: () => void; menuButtonRef?: Ref<HTMLButtonElement> }) {
   const t = useT()
   const pathname = usePathname()
   const section = pathname.startsWith("/proposals") ? "exercises.nav.proposals" : pathname.startsWith("/guide") ? "exercises.guide.section" : "exercises.nav.catalog"
@@ -35,11 +37,13 @@ export function TopBar({ onMenuClick, menuButtonRef }: { onMenuClick?: () => voi
   return (
     <header className="ib-topbar sticky top-0 z-(--ib-z-header) justify-between max-md:px-4!">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <button ref={menuButtonRef} type="button" aria-label={t("exercises.shell.openMenu")} onClick={onMenuClick} className="ib-hit shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent md:hidden"><Menu className="h-5 w-5" /></button>
-        <span className="truncate text-sm font-semibold text-foreground">{t(section)}</span>
+        {bare ? <Wordmark /> : <>
+          <button ref={menuButtonRef} type="button" aria-label={t("exercises.shell.openMenu")} onClick={onMenuClick} className="ib-hit shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent md:hidden"><Menu className="h-5 w-5" /></button>
+          <span className="truncate text-sm font-semibold text-foreground">{t(section)}</span>
+        </>}
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        <RunningTestsMenu />
+        {!bare && <RunningTestsMenu />}
         {/* another account starts its bell and menu from nothing */}
         <InboxButton key={`bell:${identity}`} enabled={can("notifications.self")} />
         <AccountMenu
