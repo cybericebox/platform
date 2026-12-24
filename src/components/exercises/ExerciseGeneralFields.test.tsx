@@ -42,7 +42,7 @@ describe("ExerciseGeneralFields", () => {
   it("reads natural selectable values without a duplicate Name or disabled form", () => {
     render(<Harness disabled />)
     // The name is read in the page header; here it is only written on the drawn cover.
-    expect(screen.queryByText("Web 101", { ignore: ".ib-autocover__title" })).not.toBeInTheDocument()
+    expect(screen.queryByText("Web 101", { ignore: ".ib-cover__title" })).not.toBeInTheDocument()
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
     expect(screen.getByText("About")).toBeInTheDocument()
     expect(screen.getByText("Day one")).toBeInTheDocument()

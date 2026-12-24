@@ -53,7 +53,7 @@ import { STORAGE_LAB_DOCK_SHOWN } from "@/lib/storageKeys"
 /** What the page was opened with: a running deploy, or a variant to start one for (and for how long). */
 export type TestLabInitial = { deploy: string | null; version: string | null; variant: string | null; minutes: number | null; noLab?: boolean }
 
-type Meta = { exercise: Exercise; variant: NormalizedVariant; variantNumber: number; versionId: string; resources: VersionResources | null; narrative?: NarrativeDTO }
+type Meta = { cover?: Exercise["Cover"]; exercise: Exercise; variant: NormalizedVariant; variantNumber: number; versionId: string; resources: VersionResources | null; narrative?: NarrativeDTO }
 type Load = { state: "loading" } | { state: "error"; cause: unknown } | { state: "ready"; meta: Meta }
 
 /** A deploy the list no longer knows: ended, or its lease ran out. */
@@ -166,7 +166,7 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
         // As on the event site: a module with an intro opens on it.
         setSelected(hasIntro(version.Narrative) ? INTRO : variant.Tasks[0]?.ID ?? null)
         setItem(running)
-        setLoad({ state: "ready", meta: { exercise, variant, variantNumber: index + 1, versionId, resources: version.Resources, narrative: version.Narrative } })
+        setLoad({ state: "ready", meta: { exercise, variant, variantNumber: index + 1, versionId, resources: version.Resources, narrative: version.Narrative, cover: version.Cover ?? exercise.Cover } })
         if (running) attach(running.DeployID, running.Tasks, running.Kind ?? "lab")
         else void start(exerciseId, versionId, variantId, initial.minutes ?? undefined, initial.noLab)
       } catch (cause) {
@@ -392,7 +392,7 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
               <div className={cn("flex flex-col gap-6", consoleDevice && "@[980px]:flex-row @[980px]:items-start")}>
                 <div className="min-w-0 flex-1 space-y-6">
                   {/* The module's intro is its own first screen, as on the event site: cover, legend, files. */}
-                  {intro && meta && <ModuleIntro narrative={meta.narrative} name={meta.exercise.Name} status={resolveStatus} labReady={labReadyForCheck && !isStatic} openingKey={openingKey}
+                  {intro && meta && <ModuleIntro narrative={meta.narrative} drawn={meta.cover} name={meta.exercise.Name} status={resolveStatus} labReady={labReadyForCheck && !isStatic} openingKey={openingKey}
                     onStart={tasks[0] ? () => setSelected(tasks[0].ID) : undefined}
                     onOpenExternal={(target, destination) => (target.port === CONSOLE_PORT ? openConsole(target.device) : deploy.openLink(target.device, target.port, destination))} />}
                   {task && values && <ParticipantTask key={task.ID} task={task} number={index + 1} values={values} deployId={deploy.deployId} runAnswer={deploy.tasks.find((entry) => entry.TaskID === task.ID)?.Answer} labReady={labReadyForCheck}

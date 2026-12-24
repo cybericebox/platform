@@ -14,10 +14,10 @@ import { emptyDraft, toSaveDraftInput, type DraftFormValues } from "@/lib/exerci
 import { NarrativeFields } from "./NarrativeFields"
 
 let form: UseFormReturn<DraftFormValues>
-function Harness({ cover = "", readOnly = false }: { cover?: string; readOnly?: boolean }) {
+function Harness({ cover = "", readOnly = false, drawn }: { cover?: string; readOnly?: boolean; drawn?: { Objects: string[]; Seed: string } }) {
   const own = useForm<DraftFormValues>({ defaultValues: { ...emptyDraft(), Narrative: { Cover: cover, Story: null, Files: [] } } })
   useEffect(() => { form = own }, [own])
-  return <FormProvider {...own}><NarrativeFields draftForm={own} disabled={false} readOnly={readOnly} name="Трафік Пекіну" /></FormProvider>
+  return <FormProvider {...own}><NarrativeFields draftForm={own} disabled={false} readOnly={readOnly} name="Трафік Пекіну" drawn={drawn} /></FormProvider>
 }
 const pick = (type: string, size = 10) => fireEvent.change(screen.getByTestId("cover-input"), { target: { files: [Object.defineProperty(new File(["x"], "c", { type }), "size", { value: size })] } })
 
@@ -69,6 +69,25 @@ describe("the module's cover and story", () => {
     pick("image/png")
     await screen.findByRole("img", { name: "ed.a.general.cover.alt" })
     expect(screen.queryByTestId("auto-cover")).toBeNull()
+  })
+
+  it("removing the own picture brings back the cover the backend chose", async () => {
+    render(<Harness cover="c1" drawn={{ Objects: ["terminal", "key"], Seed: "a1" }} />)
+    expect(screen.queryByTestId("auto-cover")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "ed.a.general.cover.remove" }))
+    const buttons = await screen.findAllByRole("button", { name: "ed.a.general.cover.remove" })
+    fireEvent.click(buttons[buttons.length - 1])
+    const drawn = await screen.findByTestId("auto-cover")
+    expect(drawn.querySelector('.ib-cover__art[data-size="large"]')?.querySelectorAll(".obj")).toHaveLength(2)
+    expect(drawn.textContent).toContain("ed.a.general.cover.auto")
+  })
+
+  it("asks an author for a technology tag when the drawing has no topic, not a reader", () => {
+    const { unmount } = render(<Harness drawn={{ Objects: [], Seed: "a1" }} />)
+    expect(screen.getByTestId("auto-cover").textContent).toContain("ed.a.general.cover.noTopic")
+    unmount()
+    render(<Harness readOnly drawn={{ Objects: [], Seed: "a1" }} />)
+    expect(screen.getByTestId("auto-cover").textContent).not.toContain("noTopic")
   })
 
   it("holds the files of the whole module and saves their names and ids", async () => {

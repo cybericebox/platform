@@ -6,6 +6,7 @@
  * Pagination: cursor + pageSize for existing consumers, or page + pageSize
  * with total/sort/filter options for the platform admin catalog.
  */
+import type { ModuleCoverData } from "@/lib/moduleCover"
 import { apiGet, apiPost, apiPatch, apiPut, apiDelete, apiKeepalive } from "@/api/client"
 import type { OffsetPage } from "@/api/pagination"
 
@@ -92,6 +93,8 @@ export type ExerciseListItem = ExerciseOwnership & {
 }
 
 export type Exercise = ExerciseOwnership & {
+  /** The drawn cover the backend chose (absent from an older API). */
+  Cover?: ModuleCoverData | null
   ID: string
   Name: string
   Description: string

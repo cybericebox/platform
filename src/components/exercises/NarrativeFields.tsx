@@ -9,7 +9,7 @@ import { apiGetBlob } from "@/api/client"
 import { uploadExerciseFile } from "@/api/exercises/files"
 import RichTextEditor from "@/components/editor/RichTextEditor"
 import { AttachmentList } from "@/components/exercises/AttachmentList"
-import { AutoCover } from "@/components/exercises/AutoCover"
+import { ModuleCover } from "@/components/exercises/ModuleCover"
 import { FieldError, fieldProps, useErrorsAt } from "@/components/exercises/editor/fieldErrors"
 import { placeholderMessages, useTextEditor } from "@/components/exercises/editor/tasks/useTextEditor"
 import { TaskRichTextView } from "@/components/exercises/TaskRichTextView"
@@ -22,6 +22,7 @@ import { t } from "@/i18n/t"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { richTextHasContent } from "@/lib/hintText"
+import type { ModuleCoverData } from "@/lib/moduleCover"
 
 /** What the server takes as a cover (it looks at the content, not the name), and the size the catalog sends. */
 export const COVER = { accept: ["image/png", "image/jpeg", "image/gif", "image/webp"], max: 5 * 1024 * 1024 }
@@ -58,12 +59,12 @@ export function CoverPicture({ fileId }: { fileId: string }) {
   </div>
 }
 
-/** What the participant sees while no picture is uploaded. */
-export function DrawnCover({ name }: { name: string }) {
+/** What the participant sees while no picture is uploaded. `hint`: an author may still give the drawing a topic. */
+export function DrawnCover({ name, cover, hint = false }: { name: string; cover: ModuleCoverData | null | undefined; hint?: boolean }) {
   const t = useT()
   return <div className="w-full max-w-sm space-y-1" data-testid="auto-cover">
-    <AutoCover name={name} />
-    <p className="text-xs text-muted-foreground">{t("ed.a.general.cover.auto")}</p>
+    <ModuleCover cover={cover} title={name} />
+    <p className="text-xs text-muted-foreground">{t(hint && cover && !cover.Objects?.length ? "ed.a.general.cover.noTopic" : "ed.a.general.cover.auto")}</p>
   </div>
 }
 
@@ -71,7 +72,7 @@ export function DrawnCover({ name }: { name: string }) {
  * The module's own face, above its tasks: a cover picture and a story. Both are optional and belong to the version, so
  * they are saved with the draft.
  */
-export function NarrativeFields({ draftForm, disabled, readOnly, name }: { draftForm: UseFormReturn<DraftFormValues>; disabled: boolean; readOnly: boolean; name: string }) {
+export function NarrativeFields({ draftForm, disabled, readOnly, name, drawn }: { draftForm: UseFormReturn<DraftFormValues>; disabled: boolean; readOnly: boolean; name: string; drawn?: ModuleCoverData | null }) {
   const t = useT()
   const cover = useWatch({ control: draftForm.control, name: "Narrative.Cover" }) ?? ""
   const story = useWatch({ control: draftForm.control, name: "Narrative.Story" }) ?? null
@@ -109,7 +110,7 @@ export function NarrativeFields({ draftForm, disabled, readOnly, name }: { draft
   return <>
     <section className="general-section general-field" aria-label={t("ed.a.general.cover.label")}>
       <FieldLabel as="h2" text={t("ed.a.general.cover.label")} help={helpOf("cover")} labelClassName="general-section-title" />
-      {cover ? <CoverPicture fileId={cover} /> : <DrawnCover name={name} />}
+      {cover ? <CoverPicture fileId={cover} /> : <DrawnCover name={name} cover={drawn} hint={!readOnly} />}
       {!readOnly && <div {...fieldProps("Narrative.Cover", coverError)} tabIndex={-1} className="flex flex-wrap items-center gap-2">
         <input ref={input} type="file" className="hidden" data-testid="cover-input" accept={COVER.accept.join(",")} onChange={picked} />
         <Button type="button" variant="outline" size="sm" disabled={disabled} busy={busy !== null} busyLabel={t("admin.exFiles.uploadingProgress", { percent: busy ?? 0 })} onClick={() => input.current?.click()}>

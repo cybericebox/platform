@@ -10,6 +10,7 @@ import type { HelpContent } from "@/components/ui/help-content"
 import { FieldError } from "@/components/exercises/editor/fieldErrors"
 import { NarrativeFields } from "@/components/exercises/NarrativeFields"
 import { TagInput } from "@/components/exercises/TagInput"
+import type { ModuleCoverData } from "@/lib/moduleCover"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { DraftFormValues, IdentityFormValues } from "@/lib/exerciseSchemas"
@@ -33,13 +34,14 @@ function GeneralSectionHeading({ field }: { field: FieldKey }) {
  * showNotes: the internal notes are for full access only (admins, the owner event's owners/managers); the API
  * blanks them for everyone else, and the field is left out rather than shown empty.
  */
-export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoFocusName = false, showNotes = true, readOnly = disabled }: {
+export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoFocusName = false, showNotes = true, readOnly = disabled, cover }: {
   identityForm: UseFormReturn<IdentityFormValues>
   draftForm: UseFormReturn<DraftFormValues>
   disabled: boolean
   autoFocusName?: boolean
   showNotes?: boolean
   readOnly?: boolean
+  cover?: ModuleCoverData | null
 }) {
   const t = useT()
   const tags = useWatch({ control: identityForm.control, name: "Tags" })
@@ -95,12 +97,12 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
       {readOnly ? <GeneralSectionHeading field="tags" /> : <FieldLabel text={t("ed.a.general.tags.label")} htmlFor="exercise-tags" help={helpOf("tags")} />}
       {readOnly ? <div className="general-read-box general-read-tags" data-read-field>{tags.length ? tags.map((tag) => <span key={tag} className="general-tag">{tag}</span>) : <span className="text-sm text-muted-foreground">{t("ed.a.general.tags.empty")}</span>}</div> : <>
         <TagInput disabled={disabled} id="exercise-tags" value={tags} onChange={(nextTags) => identityForm.setValue("Tags", nextTags, { shouldValidate: true })} aria-invalid={Boolean(tagErrorMessage)} aria-describedby={tagErrorMessage ? "fe-Tags-error" : undefined}
-          draftValue={pendingTag} suggestions={tagSuggestions} onDraftValueChange={setPendingTag}
+          draftValue={pendingTag} serverMatched suggestions={tagSuggestions} onDraftValueChange={setPendingTag}
           createLabel={(tag) => t("ed.a.general.tags.create", { tag })} onFocusChange={(focused) => { if (focused) setTagsTouched(true) }} />
         <FieldError path="Tags" message={tagErrorMessage} />
       </>}
     </div>
     </section>
-    <NarrativeFields draftForm={draftForm} disabled={disabled} readOnly={readOnly} name={name} />
+    <NarrativeFields draftForm={draftForm} disabled={disabled} readOnly={readOnly} name={name} drawn={cover} />
   </div>
 }

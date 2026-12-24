@@ -294,7 +294,7 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
             rememberDraftVersion(updated.DraftVersionID ?? "")
             if (mountedRef.current) {
               setExercise(updated)
-              setVersion((current) => current && { ...current, ID: updated.DraftVersionID ?? current.ID, ...fullIdentity.data })
+              setVersion((current) => current && { ...current, ID: updated.DraftVersionID ?? current.ID, ...fullIdentity.data, Cover: updated.Cover })
             }
           }
         } else if (JSON.stringify(identity) !== savedIdentityRef.current) {
@@ -320,7 +320,7 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
         const lastSave = { DraftRevision: saved.Revision ?? "", DraftUpdatedAt: saved.UpdatedAt || null, DraftUpdatedBy: saved.UpdatedBy ?? null, DraftUpdatedByName: saved.UpdatedByName ?? "" }
         if (mountedRef.current) setExerciseState((current) => current && { ...current, DraftVersionID: saved.ID, HasChanges: true, ...lastSave })
         // The server recounts the resources and the elevation state on every save.
-        if (mountedRef.current) setVersion((current) => current && { ...current, ID: saved.ID, Resources: saved.Resources, Elevation: saved.Elevation, Revision: saved.Revision, UpdatedAt: saved.UpdatedAt, UpdatedBy: saved.UpdatedBy, UpdatedByName: saved.UpdatedByName })
+        if (mountedRef.current) setVersion((current) => current && { ...current, ID: saved.ID, Cover: saved.Cover, Resources: saved.Resources, Elevation: saved.Elevation, Revision: saved.Revision, UpdatedAt: saved.UpdatedAt, UpdatedBy: saved.UpdatedBy, UpdatedByName: saved.UpdatedByName })
         // Computed before the ids are written: both guard on the variant ids that were sent.
         const secretUpdates = savedSecretUpdates(sent, saved, draftForm.getValues())
         const updates = serverIdUpdates(sent, saved, draftForm.getValues())
