@@ -97,7 +97,7 @@ export function VariablesTable({ variantIndex, disabled, onOpenUse }: { variantI
   const removing = pendingRemoval !== null ? rows[pendingRemoval] : null
   const removingUse = removing && topology ? variableUsage(variantIndex, topology, tasks, removing.Name) : []
 
-  return <div className={cn("flex min-h-0 min-w-0 flex-col gap-2 rounded-md", dragging && "outline-2 outline-dashed outline-offset-2 outline-primary")}
+  return <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col gap-2 rounded-lg", dragging && "outline-2 outline-dashed outline-offset-2 outline-primary")}
     onDragOver={(event) => { if (disabled || !hasFiles(event)) return; event.preventDefault(); setDragging(true) }}
     onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
     onDrop={(event) => { if (disabled || !hasFiles(event)) return; event.preventDefault(); setDragging(false); void importFile(event.dataTransfer.files[0]) }}>
@@ -108,13 +108,11 @@ export function VariablesTable({ variantIndex, disabled, onOpenUse }: { variantI
         <AddButton label={t("ed.c.vars.add")} onClick={add} blockedReason={full ? t("ed.c.val.variablesMax", { max: MAX_VARIABLES }) : null} />
       </>}
     </InActionsSlot>
-    {/* Column headers are not fields: what the columns mean is said once, in one line above the table. */}
-    <p className="text-sm text-muted-foreground">{t("ed.c.desc.variables")}</p>
     {report && <p role="status" className="text-xs text-muted-foreground">{report}</p>}
     <FieldError path={base} />
     {fields.length === 0
-      ? <div className="flex min-h-48 flex-1 items-center justify-center rounded-md border border-border"><EmptyState picture="table" message={t(disabled ? "ed.c.vars.empty" : "ed.c.vars.emptyEditable")} /></div>
-      : <Table label={t("ed.c.vars.title")} className="min-w-[44rem] table-fixed" regionClassName="rounded-md border border-border">
+      ? <div className="flex min-h-48 flex-1 items-center justify-center rounded-lg border border-border bg-card"><EmptyState picture="table" message={t(disabled ? "ed.c.vars.empty" : "ed.c.vars.emptyEditable")} /></div>
+      : <Table label={t("ed.c.vars.title")} className="min-w-[44rem] table-fixed" regionClassName="flex-1 rounded-lg border border-border bg-card">
         <colgroup><col className="w-11" /><col className="w-[20%]" /><col className="w-[21%]" /><col className="w-[26%]" /><col /><col className="w-14" /></colgroup>
         <thead>
           <tr className={TABLE_HEAD_ROW}>
@@ -205,7 +203,7 @@ function VariableRow({ base, index, open, onToggle, row, variantIndex, disabled,
 
   if (!open) {
     return <Fragment>
-      <tr data-variable-row className={cn("group h-[49px] cursor-default transition-colors hover:bg-[var(--ib-hover)]", lineError && "bg-destructive/5")}
+      <tr data-variable-row className={cn("group h-10 cursor-default transition-colors hover:bg-[var(--ib-hover)]", lineError && "bg-destructive/5")}
         onClick={(event) => { if (!(event.target as HTMLElement).closest("a,button,input")) onToggle() }}>
         <td className={cn(TABLE_CELL, "px-0")}>{chevron}</td>
         <td className={cn(TABLE_CELL, "font-mono text-[13px]")}>{row.Name || <span className="text-muted-foreground">{t("ed.c.vars.noName")}</span>}</td>

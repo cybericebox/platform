@@ -728,7 +728,7 @@ function ToolbarPlugin({
     "text-foreground hover:bg-accent hover:text-accent-foreground"
   );
   const btnActive = cn(btnBase, "bg-primary text-primary-foreground");
-  const group = "flex items-center gap-0.5 pr-1.5 mr-1 border-r border-input";
+  const group = "flex items-center gap-0.5 pr-1.5 mr-1 border-r border-border";
 
   const toolButton = (label: string, active: boolean, onPress: () => void, icon: JSX.Element) => (
     <Tooltip label={label}>
@@ -766,7 +766,7 @@ function ToolbarPlugin({
   const markerLabel = t(highlightVariables ? "admin.exPh.cleanView" : "admin.exPh.showMarkers");
 
   return (
-    <div className="rounded-t-lg border-b border-input">
+    <div className="rounded-t-md border-b border-border">
       <div role="toolbar" aria-label={t("admin.notif.editor.toolbar")} className="exercise-editor-toolbar flex flex-wrap items-center gap-0.5 p-1.5">
         <div className={group}>
           {toolButton(t("admin.notif.editor.bold"), formats.has("bold"), () => formatText("bold"), <Bold size={16} aria-hidden />)}
@@ -868,7 +868,7 @@ function ToolbarPlugin({
       </div>
 
       {showLinkInput && (
-        <div className="border-t border-input px-3 py-2">
+        <div className="border-t border-border px-3 py-2">
         <div className="flex gap-2">
           <input
             ref={linkInputRef}
@@ -1292,8 +1292,8 @@ export function RichTextEditor({
     <LexicalComposer initialConfig={initialConfig}>
       <div
         className={cn(
-          "relative rounded-lg overflow-visible bg-background border",
-          invalid ? "border-destructive" : "border-input",
+          "relative rounded-md overflow-visible bg-card border",
+          invalid ? "border-destructive" : "border-border",
           className
         )}
       >

@@ -2,18 +2,19 @@
 import { c, field, fieldTable, items, lines, note, ol, pre, table, ul } from "./_h"
 
 export const html = `
-<p><strong>What it is.</strong> Device settings open in a large window titled “Device setup · name”: double-click a node on the diagram, choose “Configure” in the node's menu or click a summary row. The sections are on the left: <strong>Basic</strong> · <strong>Network</strong> · <strong>Initialization</strong> · <strong>Service</strong> · <strong>Access</strong>. In a linked variant the window lets you change only the image.</p>
+<p><strong>What it is.</strong> Device settings open in a large window titled “Device setup · name”: double-click a node on the diagram, choose “Configure” in the node's menu or click a summary row. The sections are on the left: <strong>Basic</strong> · <strong>Network</strong> · <strong>Ports</strong> · <strong>Initialization</strong> · <strong>Service</strong> · <strong>Access</strong>. In a linked variant the window lets you change only the image.</p>
 <p>The settings apply to a node (a device with an image). A switch and a hub have no settings.</p>
 ${table(["Section", "What for"], [
   [field("Basic"), "Name, image, launch profile, resource size, security profile."],
   [field("Network"), "Interfaces: name, addressing, address, gateway, routes."],
+  [field("Ports"), "Console and serial ports. A virtual machine has none."],
   [field("Initialization"), "What is put on a clean device before the service starts: files, then a script."],
   [field("Service"), "Service command, environment variables, keeping state, own readiness signal."],
   [field("Access"), "How the participant reaches the device in the browser without VPN: web access and terminal, and the screen for a virtual machine."],
 ])}
 <h2>Basic</h2>
 ${fieldTable([
-  [field("Device name", "Basic"), c("devices[].name"), "The name that is part of the laboratory address. The device is referred to by name (conditions, connections).", lines("Unique in the variant.", "For a node: lower case Latin letters, digits, hyphens; up to 35 characters.")],
+  [field("Name", "Basic"), c("devices[].name"), "The name that is part of the laboratory address. The device is referred to by name (conditions, connections).", lines("Unique in the variant.", "For a node: lower case Latin letters, digits, hyphens; up to 35 characters.")],
   [field("Image", "Basic; one full-width field, upload by the icon inside it"), c("devices[].image"), "The image the device starts from: a registry reference or a file. Details: “<a href=\"/guide/obrazy/\">Images</a>”.", `A reference or ${c("{file: images/web.tar}")}.`],
   [field("Launch profile", "Basic"), c("devices[].profile"), "How the device is run.", lines("“Container”: an ordinary application.", "“MicroVM (Kata Containers)”: a separate kernel, full isolation.", "“Virtual machine”: its own system from a disk, Linux or Windows. See <a href=\"/guide/prystroi/#vm\">below</a>.", "The platform sets which profiles are available: unavailable ones are disabled.")],
   [field("Resource size", "Basic"), c("devices[].resource_preset"), lines("How many processors and how much memory the device gets.", "The panel shows what each size gives and marks those that need approval. The sum over all devices is shown above the diagram."), lines("The set of sizes and what each gives is defined by the platform; do not rely on fixed names or numbers.", "A size above the limit without approval can be saved, but the module cannot be published until the elevation is approved. The “Request elevation” button sends a request to the platform administrator.")],
@@ -56,6 +57,12 @@ ${fieldTable([
   [field("MAC address", "The last optional field"), c("interfaces[].mac"), "The hardware address.", "Empty: the laboratory assigns it."],
 ])}
 <p>A network the participant has to configure themselves is written as “No IP” interfaces. The result is checked with state conditions (see “<a href="/guide/stan/">State check</a>”).</p>
+<h2 id="ports">Ports</h2>
+${fieldTable([
+  [field("Console ports", "Ports; “Add a console port”"), c("devices[].console_ports[]"), "Lines this device is managed from.", items("“What answers on the port”:", "“Program”: the platform runs a command, /bin/login as root by default", "“Native console: stdio”: the input and output of the device service, on one port only", "“Native console: TCP”: a TCP port on the device loopback", "Names console0…console99 or aux0…aux99, up to 4 ports.")],
+  [field("Serial ports", "Ports; “Add a serial port”"), c("devices[].serial_ports[]"), "Other devices are managed from here: the port is opened in the terminal of this device.", lines("Names serial0…serial99, up to 16 ports.", `The default path is ${c("/dev/ttyCON<n>")}.`)],
+])}
+<p>Ports are connected with a console cable on the diagram. “Kernel log” on a console port is available only for the “MicroVM” profile.</p>
 <h2>Initialization</h2>
 <p>Everything that happens to a clean device before the service starts. The order: <strong>files</strong>, then the <strong>script</strong>, then the service command. Initialization runs as <strong>root</strong> and only on a clean file system: on the first start and on a reset, but not after a saved state is restored.</p>
 ${fieldTable([

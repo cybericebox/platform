@@ -12,7 +12,12 @@ vi.mock("@/api/events/list", () => ({ listNearestEvents: vi.fn().mockResolvedVal
 
 import { bulkArchive, bulkUnarchive } from "@/api/exercises/bulk"
 import { toast } from "@/components/ui/toast"
-import { BulkActions } from "./BulkActions"
+import { useBulkActions } from "./BulkActions"
+
+function BulkActions(props: Parameters<typeof useBulkActions>[0]) {
+  const { buttons, dialogs } = useBulkActions(props)
+  return <>{props.selected.length > 0 && buttons}{dialogs}</>
+}
 
 const RIGHTS: ExercisePermissions = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
 
@@ -29,7 +34,7 @@ function setup(selected: ExerciseListItem[], canExport = true) {
   const onChanged = vi.fn()
   const onClear = vi.fn()
   const onExport = vi.fn()
-  render(<BulkActions selected={selected} canExport={canExport} atLimit={false} onExport={onExport} onClear={onClear} onChanged={onChanged} />)
+  render(<BulkActions selected={selected} canExport={canExport} onExport={onExport} onClear={onClear} onChanged={onChanged} />)
   return { onChanged, onClear, onExport }
 }
 
@@ -37,7 +42,7 @@ beforeEach(() => vi.clearAllMocks())
 
 describe("catalog bulk actions", () => {
   it("shows only the actions the user can perform for at least one selected task", () => {
-    const { unmount } = render(<BulkActions selected={[row("a", { Permissions: { ...RIGHTS, CanManageAccess: false } })]} canExport atLimit={false}
+    const { unmount } = render(<BulkActions selected={[row("a", { Permissions: { ...RIGHTS, CanManageAccess: false } })]} canExport
       onExport={vi.fn()} onClear={vi.fn()} onChanged={vi.fn()} />)
     expect(screen.getByRole("button", { name: "exercises.bulk.archive.action" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "exercises.bulk.unarchive.action" })).not.toBeInTheDocument()

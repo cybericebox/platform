@@ -37,8 +37,9 @@ describe("error pages", () => {
     expect(html).toMatch(/^<html lang="uk"/)
     expect(html).toContain("<title>Не вдалося завантажити сторінку</title>")
     expect(html).toContain(">Спробувати ще раз<")
-    // inside the site's own frame: the bar with its bell and account menu, the message as the page's content
-    expect(html).toContain("ib-topbar")
+    // inside the site's own frame: the side menu with its bell and account menu (no bar on a wide screen), the message as the page's content
+    expect(html).toContain("ib-admin-side__user")
+    expect(html).not.toContain("ib-topbar")
     expect(html).toContain('<main id="main"')
     expect(html).toContain("ib-error--block")
     expect(html).toContain("mailto:")

@@ -62,7 +62,7 @@ function AccessGate({ children }: { children: React.ReactNode }) {
   if (error) return <FramedShell owner="error"><ErrorPage mode="block" status={500} error={error} onRetry={retry} /></FramedShell>
   if (loading || !access) return <Waiting pathname={pathname} />
 
-  // Neither admin nor an event member (403) → the no-access screen (do NOT loop to sign-in).
+  // No right about modules at all (403) → the no-access screen (do NOT loop to sign-in).
   // The bar stays, so the person can sign out or go to another site; the sidebar's sections are not theirs to open.
   if (!hasCatalogAccess(access)) return <FramedShell owner={owner} bare><NoAccessScreen /></FramedShell>
 
@@ -97,12 +97,12 @@ function CatalogLayout({ owner, bare, children }: { owner: string; bare?: boolea
   return <>
     <SkipLink />
     <div className="flex h-dvh overflow-hidden bg-background">
-      {!bare && desktop && <Sidebar />}
+      {!bare && desktop && <Sidebar account />}
       {!bare && !desktop && <MobileDrawer open={menuOpen} onOpenChange={setMenuOpen} anchor={menuButton} onReturnFocus={() => menuButton.current?.focus()} />}
       <div className="flex min-w-0 flex-1 flex-col bg-[var(--ib-surface)]">
         <SiteBanners />
-        <TopBar bare={bare} onMenuClick={() => setMenuOpen(true)} menuButtonRef={menuButton} />
-        <main key={owner} id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-auto bg-[var(--ib-surface)] p-4 md:p-6 [&>*]:shrink-0">{children}</main>
+        {(bare || !desktop) && <TopBar bare={bare} onMenuClick={() => setMenuOpen(true)} menuButtonRef={menuButton} />}
+        <main key={owner} id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-auto bg-background p-4 md:px-6 md:py-4 [&>*]:shrink-0">{children}</main>
       </div>
     </div>
   </>

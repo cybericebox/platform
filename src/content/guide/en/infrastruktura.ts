@@ -9,21 +9,21 @@ ${note("note", "<strong>Limits of a laboratory.</strong> Devices see only their 
 <h2>Subsections</h2>
 ${table(["Subsection", "What is in it"], [
   [field("Diagram"), "A drawing of how devices are connected. Double-click a device to set it up. A right click gives the menu “Configure”, “Connect”, “Delete”. Above the diagram is the sum of the laboratory resources. Nodes can be dragged; the diagram can be expanded to full screen."],
-  [field("Devices"), "All devices as a table: image, connections, related tasks, access. The “Add device” button (a node, a switch or a hub), and “Show on diagram” in a row."],
-  [field("Connections"), "Every cable separately: “First endpoint”, “Second endpoint”. The “Add connection” button."],
+  [field("Devices"), "All devices as a table: image, connections, related tasks, access. The “Add” menu (host, switch, hub, gateways), and “Show on diagram” in a row."],
+  [field("Connections"), "Every cable separately: “First endpoint”, “Second endpoint”. The “Add” menu has “Add connection” and “Console cable”."],
   [field("Variables"), "Variables of the diagram. The “Add variable” button. A row is opened with the arrow and only then edited."],
 ])}
 <p>A click on a node of the diagram opens a side panel: a short read-only summary (image, profile, resources, interfaces, initialization, service, access, related tasks). A summary row opens the setup at the matching section. At the bottom of the panel are “Configure” and the bin “Delete” (with a confirmation). Deleting a device also removes its connections; state conditions that looked at it will have to be chosen again.</p>
 <h2>Kinds of nodes</h2>
 ${table(["Node", "What it is"], [
-  ["Node (device)", `Runs an image. Details: “<a href="/guide/prystroi/">Device setup</a>”.`],
+  ["Host (node)", `Runs an image. Details: “<a href="/guide/prystroi/">Device setup</a>”.`],
   ["Switch", "Unmanaged. No settings: connection ports are created by themselves."],
   ["Hub", "Network hub. No settings. Every connection takes an automatic virtual port in a shared segment."],
   ["VPN gateway", "The participant's way into the laboratory. Without a connection to it the laboratory is unreachable, and an address from this gateway is not available."],
   ["Internet gateway", "The way out of the laboratory to the internet for the connected segment."],
 ])}
 <h2>Gateways: VPN and Internet</h2>
-<p>A gateway is a device of the diagram of a special kind: ${c("type: vpn_gateway")} or ${c("type: internet_gateway")}. There may be several gateways, but no more than the platform allows (the limit is shown in the “Add device” list when it is reached). Every network may have only one gateway. A laboratory without gateways is also allowed. A gateway has one port ${c("eth0")}, used in one connection. Interfaces, an image and other node settings on a gateway are an error.</p>
+<p>A gateway is a device of the diagram of a special kind: ${c("type: vpn_gateway")} or ${c("type: internet_gateway")}. There may be several gateways, but no more than the platform allows (the limit is shown in the “Add” menu when it is reached). Every network may have only one gateway. A laboratory without gateways is also allowed. A gateway has one port ${c("eth0")}, used in one connection. Interfaces, an image and other node settings on a gateway are an error.</p>
 ${fieldTable([
   [field("Name", "Gateway setup"), c("devices[].name"), "The name of the gateway on the diagram and in references to it: addresses, default gateways and interface routes, task placeholders.", lines("Lower case Latin letters, digits, hyphens; does not repeat names of other devices.", "vpn-1, vpn-2, internet-1 by default.", "Renaming updates all references to the gateway.")],
   [field("DHCP server", "Gateway setup"), c("devices[].dhcp"), "The gateway gives IP, mask and gateway to interfaces in DHCP mode. When off, addresses are set by hand.", "On by default for a new gateway."],
@@ -41,6 +41,7 @@ ${fieldTable([
   [field("First endpoint, Second endpoint", "Lists in the connections table"), `${c("endpoints[].kind")}, ${c("device")}, ${c("interface")}`, "A device with an interface, or a gateway (its only port eth0).", lines(`${c("kind")}: always ${c("device")}; a gateway is a device.`, "Two gateways in one network are an error: a network has one gateway.", "A node interface and a gateway port are used in one connection only.")],
   [fileOnly, c("topology.visual_render"), "Positions of the nodes on the diagram.", "An internal object of the editor; import does not check it."],
 ])}
+<p><strong>A console cable</strong> connects a serial port of one device with a console port of another (ports are set in the device, the “<a href="/guide/prystroi/#ports">Ports</a>” section). It is outside the networks of the laboratory and does not go through a switch or a hub. In the file it is a connection with ${c("kind: console")}. Up to 64 such cables.</p>
 <p>A sample diagram:</p>
 ${pre(`login ──── VPN ──── [switch] ──┬── web.eth0
                               └── db.eth0

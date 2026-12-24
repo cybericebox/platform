@@ -11,6 +11,8 @@ vi.mock("@/components/shell/AccessContext", () => ({
 }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { Email: "viewer@cib.test" } }) }))
 vi.mock("@/api/events/list", () => ({ listEventOptions: vi.fn().mockResolvedValue([]), listNearestEvents: vi.fn().mockResolvedValue([]), getEventOption: vi.fn().mockRejectedValue(new Error("missing")) }))
+vi.mock("@/api/tablePrefs", () => ({ getTablePrefs: vi.fn().mockResolvedValue(null), putTablePrefs: vi.fn().mockResolvedValue({}), deleteTablePrefs: vi.fn().mockResolvedValue(undefined) }))
+vi.mock("next/navigation", () => ({ useSearchParams: () => null, usePathname: () => "/proposals", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
 vi.mock("@/api/exercises/proposals", () => ({ listProposals: vi.fn(), approveProposal: vi.fn(), rejectProposal: vi.fn() }))
 
 import { approveProposal, listProposals, rejectProposal } from "@/api/exercises/proposals"
@@ -24,35 +26,41 @@ const proposal: Proposal = {
   DecidedAt: null, DecisionNote: "", CatalogExerciseID: null,
 }
 
+// The page reads the three statuses and filters here, so each read answers with its own rows only.
+const serve = (...items: Proposal[]) => vi.mocked(listProposals).mockImplementation(async (status) => items.filter((item) => item.Status === status))
+
 beforeEach(() => {
   vi.clearAllMocks()
+  window.history.replaceState(null, "", "/proposals")
+  window.localStorage.clear()
   h.isAdmin = true
   h.canPublish = true
-  vi.mocked(listProposals).mockResolvedValue([proposal])
+  serve(proposal)
 })
 
 describe("proposals page", () => {
-  it("lists pending proposals and switches status", async () => {
+  it("opens on the pending proposals and shows another status when the filter is changed", async () => {
+    serve(proposal, { ...proposal, ID: "p2", ExerciseName: "Old trick", Status: "approved" })
     render(<ProposalsPage />)
     expect(await screen.findByText("Header tricks")).toBeInTheDocument()
     expect(screen.getByText("Winter CTF")).toBeInTheDocument()
-    expect(listProposals).toHaveBeenCalledWith("pending")
-    fireEvent.click(screen.getByRole("radio", { name: "exercises.proposals.status.approved" }))
-    await waitFor(() => expect(listProposals).toHaveBeenLastCalledWith("approved"))
+    expect(screen.queryByText("Old trick")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "admin.table.filterEdit" }))
+    fireEvent.click(await screen.findByRole("checkbox", { name: /exercises\.proposals\.status\.approved/ }))
+    expect(await screen.findByText("Old trick")).toBeInTheDocument()
+    expect(screen.getByText("Header tricks")).toBeInTheDocument()
   })
 
-  it("keeps the full rationale and actions with the proposal in a phone-sized row", async () => {
+  it("keeps the full rationale and actions with the proposal in its row", async () => {
     const note = "First line\nSecond line\nThird line\nThe full rationale must remain reachable."
-    vi.mocked(listProposals).mockResolvedValue([{ ...proposal, Note: note }])
+    serve({ ...proposal, Note: note })
     render(<ProposalsPage />)
-    const identity = await screen.findByText("Header tricks")
-    const row = identity.closest("tr")!
-    expect(row).toHaveClass("block", "md:table-row")
+    const row = (await screen.findByText("Header tricks")).closest("tr")!
     expect(row).toContainElement(screen.getByRole("button", { name: "exercises.proposals.approve" }))
-    const rationale = screen.getByText(/The full rationale must remain reachable/)
-    expect(row).toContainElement(rationale)
-    expect(rationale).not.toHaveClass("line-clamp-3")
-    expect(screen.getByRole("table")).not.toHaveClass("min-w-[44rem]")
+    // The cell is one cut line; the whole text is in its overflow tip.
+    expect(row.querySelector(`[data-label="exercises.proposals.col.note"] [data-overflow-tip]`)).toHaveAttribute("data-overflow-tip", note)
+    // On a phone the rows turn into cards.
+    expect(screen.getByRole("table")).toHaveClass("ib-table--cards")
   })
 
   it("approves with the prefilled name and links to the new catalog exercise", async () => {
@@ -67,7 +75,11 @@ describe("proposals page", () => {
   })
 
   it("rejects with a note", async () => {
-    vi.mocked(rejectProposal).mockResolvedValue({ ...proposal, Status: "rejected" })
+    vi.mocked(rejectProposal).mockImplementation(async () => {
+      const rejected: Proposal = { ...proposal, Status: "rejected" }
+      serve(rejected)
+      return rejected
+    })
     render(<ProposalsPage />)
     fireEvent.click(await screen.findByRole("button", { name: "exercises.proposals.reject" }))
     fireEvent.change(screen.getByLabelText("exercises.proposals.rejectNote"), { target: { value: "Duplicate" } })

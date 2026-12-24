@@ -107,11 +107,9 @@ export function ConnectionsTable({ variantIndex, readOnly, expandedIndex, onExpa
   }
 
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
-    {/* Column headers are not fields: what the columns mean is said once, in one line above the table. */}
-    <p id="connections-description" className="text-sm text-muted-foreground">{t("ed.c.desc.connections")}</p>
     {fields.length === 0
-      ? <div className="flex min-h-48 flex-1 items-center justify-center rounded-md border border-border"><EmptyState picture="table" message={t(readOnly ? "admin.exTopo.noConnections" : "admin.exTopo.noConnectionsEditable")} /></div>
-      : <Table label={t("admin.exTopo.connections")} className="min-w-[36rem] table-fixed" regionClassName="rounded-md border border-border">
+      ? <div className="flex min-h-48 flex-1 items-center justify-center rounded-lg border border-border bg-card"><EmptyState picture="table" message={t(readOnly ? "admin.exTopo.noConnections" : "admin.exTopo.noConnectionsEditable")} /></div>
+      : <Table label={t("admin.exTopo.connections")} className="min-w-[36rem] table-fixed" regionClassName="flex-1 rounded-lg border border-border bg-card">
         <thead>
           <tr className={TABLE_HEAD_ROW}>
             <th scope="col" className={cn(TABLE_HEAD_CELL, "w-24 px-0")}><div className="pl-10">#</div></th>
@@ -126,7 +124,7 @@ export function ConnectionsTable({ variantIndex, readOnly, expandedIndex, onExpa
             const cable = isConsoleCable(connections[ci] ?? {})
             const open = expandedIndex === ci
             return <Fragment key={field.id}>
-              <tr data-testid={`connection-row-${ci}`} data-console={cable || undefined} data-selected={selectedIndex === ci || undefined} className="group h-[49px] cursor-default transition-colors hover:bg-[var(--ib-hover)] data-[selected]:bg-accent/60"
+              <tr data-testid={`connection-row-${ci}`} data-console={cable || undefined} data-selected={selectedIndex === ci || undefined} className="group h-10 cursor-default transition-colors hover:bg-[var(--ib-hover)] data-[selected]:bg-accent/60"
                 onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) onExpand(open ? null : ci) }}>
                 <td className={cn(TABLE_CELL, "px-0 tabular-nums")}>
                   <button type="button" aria-expanded={open} aria-label={t("admin.exTopo.overview.editConnectionN", { n: ci + 1 })} onClick={() => onExpand(open ? null : ci)}

@@ -1,0 +1,101 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { createMockSource } from "@/api/assistant/mockSource"
+import type { AssistantSource } from "@/api/assistant/types"
+
+const nav = vi.hoisted(() => ({ search: "", replace: vi.fn() }))
+const access = vi.hoisted(() => ({ use: true as boolean | null }))
+const service = vi.hoisted(() => ({ source: null as AssistantSource | null }))
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: nav.replace }),
+  useSearchParams: () => new URLSearchParams(nav.search),
+}))
+vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
+vi.mock("@/lib/useBrainUse", () => ({ useBrainUse: () => access.use }))
+vi.mock("@/components/ui/toastApiError", () => ({ toastApiError: vi.fn() }))
+vi.mock("@/api/assistant/httpSource", () => ({ createHttpSource: () => service.source }))
+
+vi.mock("@/components/shell/NoAccessScreen", () => ({ NoAccessScreen: ({ title }: { title: string }) => <p>{title}</p> }))
+
+import { AssistantScreen } from "./AssistantScreen"
+
+/** The scripted source at a speed that finishes within a test, standing in for the service. */
+function fastSource(): AssistantSource {
+  const source = createMockSource("auto", 2000)
+  return { ...source, open: vi.fn(source.open), send: vi.fn(source.send), start: vi.fn(source.start), save: vi.fn(source.save) }
+}
+
+describe("AssistantScreen", () => {
+  beforeEach(() => { access.use = true; nav.search = ""; nav.replace.mockReset(); service.source = fastSource() })
+
+  it("uses the service by default and says nothing about demo data", async () => {
+    render(<AssistantScreen />)
+    expect(await screen.findByText("exercises.assistant.lead")).toBeInTheDocument()
+    expect(screen.queryByText("exercises.assistant.demo.notice")).toBeNull()
+    expect(screen.queryByRole("radiogroup", { name: "exercises.assistant.demo" })).toBeNull()
+  })
+
+  it("stays closed to a person without the right to use it", () => {
+    access.use = false
+    render(<AssistantScreen />)
+    expect(screen.getByText("exercises.assistant.noAccess")).toBeInTheDocument()
+    expect(screen.queryByRole("textbox")).toBeNull()
+  })
+
+  it("marks the scripted session as demo data", async () => {
+    nav.search = "demo=fail"
+    render(<AssistantScreen />)
+    expect(await screen.findByText("exercises.assistant.demo.notice")).toBeInTheDocument()
+    expect(screen.getByRole("radio", { name: "exercises.assistant.demo.fail" })).toBeChecked()
+    for (const name of ["static", "auto", "live", "trivial"]) expect(screen.getByRole("radio", { name: `exercises.assistant.demo.${name}` })).not.toBeChecked()
+  })
+
+  it("opens a session with the first message and puts it in the address", async () => {
+    render(<AssistantScreen />)
+    const field = screen.getByRole("textbox", { name: "exercises.assistant.field" })
+    fireEvent.change(field, { target: { value: "a notes app" } })
+    fireEvent.keyDown(field, { key: "Enter" })
+    await waitFor(() => expect(service.source!.send).toHaveBeenCalled())
+    expect(service.source!.open).toHaveBeenCalledWith()
+    const id = (service.source!.send as ReturnType<typeof vi.fn>).mock.calls[0][0]
+    expect(nav.replace).toHaveBeenCalledWith(`/assistant/?session=${id}`)
+  })
+
+  it("shows the conversation of the session in the address and the work once it is described", async () => {
+    const id = await service.source!.open()
+    await service.source!.send(id, "first")
+    await service.source!.send(id, "second")
+    nav.search = `session=${id}`
+    render(<AssistantScreen />)
+    expect(await screen.findByText("first")).toBeInTheDocument()
+    const start = await screen.findByRole("button", { name: "exercises.assistant.start" }, { timeout: 3000 })
+    fireEvent.click(start)
+    await waitFor(() => expect(service.source!.start).toHaveBeenCalledWith(id))
+    const save = await screen.findByRole("button", { name: "exercises.assistant.save" }, { timeout: 4000 })
+    fireEvent.click(save)
+    expect(await screen.findByRole("link", { name: "exercises.assistant.saved.open" }, { timeout: 3000 })).toBeInTheDocument()
+  })
+
+  it("asks before sending an existing task's sources, then opens a session seeded with it", async () => {
+    nav.search = "from=ex-1&version=v-2"
+    render(<AssistantScreen />)
+    expect(screen.getByText("exercises.assistant.seed.text")).toBeInTheDocument()
+    expect(screen.queryByRole("textbox")).toBeNull()
+    expect(service.source!.open).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "exercises.assistant.seed.start" }))
+    await waitFor(() => expect(service.source!.open).toHaveBeenCalledWith({ exerciseId: "ex-1", versionId: "v-2" }))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith(expect.stringMatching(/^\/assistant\/\?session=/)))
+  })
+
+  it("asks before deleting a conversation to start a new task", async () => {
+    const id = await service.source!.open()
+    await service.source!.send(id, "first")
+    nav.search = `session=${id}`
+    render(<AssistantScreen />)
+    await screen.findByText("first")
+    fireEvent.click(screen.getByRole("button", { name: "exercises.assistant.new" }))
+    expect(await screen.findByText("exercises.assistant.new.title")).toBeInTheDocument()
+    expect(nav.replace).not.toHaveBeenCalled()
+  })
+})

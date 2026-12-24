@@ -54,7 +54,7 @@
   "ed.c.diagram.status.starting": "Запускається",
   "ed.c.edge.first": "Перший кінець",
   "ed.c.edge.second": "Другий кінець",
-  "ed.c.edge.subtitle": "Кабель між двома вузлами",
+  "ed.c.edge.subtitle": "Кабель між двома пристроями",
   "ed.c.edge.title": "Зʼєднання {n}",
   "ed.c.env.add": "Додати змінну",
   "ed.c.env.empty": "Змінних середовища ще немає",

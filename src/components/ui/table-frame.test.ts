@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 
 // A table's loading, empty and error states stand in the centre of its whole body. That layout lives in the
 // shared frame only: no other file puts a state into a table cell of its own.
-const FRAMES: string[] = []
+const FRAMES: string[] = ["components/common/DsTable.tsx"]
 
 const root = join(process.cwd(), "src")
 const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

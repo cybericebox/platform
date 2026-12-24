@@ -49,6 +49,8 @@ export type EditorApi = {
   selectVariant: (index: number) => void
   /** The editor is read-only (viewing, archived, a published version, no right to write, busy). */
   disabled: boolean
+  /** The module is being viewed, not edited: fields with nothing in them are left out. Unlike `disabled`, never true while a save runs. */
+  reading: boolean
   /** The owner event forbids lab infrastructure: the infrastructure view is replaced by a note. */
   infrastructureBlocked: boolean
   /** The internal notes are for full access only. */
@@ -91,6 +93,7 @@ export type EditorProviderProps = {
   form: UseFormReturn<DraftFormValues>
   exerciseId: string | null
   disabled: boolean
+  reading?: boolean
   infrastructureBlocked: boolean
   showNotes: boolean
   resources?: ReactNode
@@ -103,7 +106,7 @@ export type EditorProviderProps = {
 }
 
 /** Gives the header, the tab row and every view one api; wraps the whole page, so the «…» menu reaches the dialogs too. */
-export function EditorProvider({ form, exerciseId, disabled, infrastructureBlocked, showNotes, resources, page, onGoToField, apiRef, children }: EditorProviderProps) {
+export function EditorProvider({ form, exerciseId, disabled, reading = false, infrastructureBlocked, showNotes, resources, page, onGoToField, apiRef, children }: EditorProviderProps) {
   const [variant, setVariant] = useEditorPosition("variant")
   const [, setTab] = useEditorPosition("tab")
   const [, setTask] = useEditorPosition("task")
@@ -149,9 +152,9 @@ export function EditorProvider({ form, exerciseId, disabled, infrastructureBlock
   }, [])
 
   const value = useMemo<EditorApi>(() => ({
-    form, exerciseId, variantIndex, variantCount, baseIndex, selectVariant, disabled, infrastructureBlocked, showNotes, resources, page,
+    form, exerciseId, variantIndex, variantCount, baseIndex, selectVariant, disabled, reading, infrastructureBlocked, showNotes, resources, page,
     goTo, goToField: onGoToField, dialog, openDialog, closeDialog, openWizard, issues, showIssues,
-  }), [form, exerciseId, variantIndex, variantCount, baseIndex, selectVariant, disabled, infrastructureBlocked, showNotes, resources, page, goTo, onGoToField, dialog, openDialog, closeDialog, openWizard, issues, showIssues])
+  }), [form, exerciseId, variantIndex, variantCount, baseIndex, selectVariant, disabled, reading, infrastructureBlocked, showNotes, resources, page, goTo, onGoToField, dialog, openDialog, closeDialog, openWizard, issues, showIssues])
   useEffect(() => {
     if (!apiRef) return
     apiRef.current = value

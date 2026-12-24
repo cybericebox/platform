@@ -1,5 +1,6 @@
 "use client"
 
+import { useBrainUse } from "@/lib/useBrainUse"
 import { useT } from "@/i18n/useT"
 import { appPath } from "@/lib/language"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -111,7 +112,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   const [justDone, setJustDone] = useState<"created" | "published" | null>(null)
   const isVersion = versionId !== null
   const userId = me?.ID ?? null
-  const [mode, setMode] = useState<"view" | "edit">(exerciseId ? "view" : "edit")
+  const [mode, setMode] = useState<"view" | "edit">(() => exerciseId && new URLSearchParams(window.location.search).get("edit") !== "1" ? "view" : "edit")
   const [dialog, setDialog] = useState<DialogName | null>(null)
   const router = useRouter()
   // The user's running test labs, offered instead of a start once the limit of running labs is reached.
@@ -171,6 +172,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   const infraAllowed = infrastructureAllowed(access, ownerEventId)
   const publishedIdRef = useRef<string | null | undefined>(undefined)
   const archived = Boolean(exercise?.ArchivedAt)
+  const brain = useBrainUse()
   const editing = !editor.replacementActive && !isVersion && !archived && mode === "edit" && permissions.write && !readOnly && (exercise !== null || owner !== null)
   const replacementJob = useImportJob(editor.replacementRecovery?.jobID ?? null)
   const [replacementError, setReplacementError] = useState<string | null>(null)
@@ -397,7 +399,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
 
   return <ModuleReadsContext.Provider value={{ flagPolicy: permissions.write, variantStats: rights.viewUsage }}><FileDownloadsContext.Provider value={rights.downloadFiles}><ExerciseIdProvider value={exercise?.ID ?? exerciseId}><DevicePersistenceProvider value={devicePersistence}><ResourcesConfigProvider value={resourcesConfig}><ResourcesConfigLoadingProvider value={permissions.write && !isVersion && !capabilitiesDone}><EditorPositionProvider position={position} onChange={updatePosition}>
     <LabCapabilitiesProvider value={labCapabilities}><GatewayLimitProvider value={maxGateways}><ConsoleCablesAvailableProvider value={consoleCables}><KernelLogAvailableProvider value={kernelLog}>
-    <EditorProvider form={editor.draftForm} exerciseId={exercise?.ID ?? null} disabled={!editing || actions.busy} infrastructureBlocked={!infraAllowed} showNotes={showNotes}
+    <EditorProvider form={editor.draftForm} exerciseId={exercise?.ID ?? null} disabled={!editing || actions.busy} reading={!editing} infrastructureBlocked={!infraAllowed} showNotes={showNotes}
       resources={resourcesButton} page={pageData} onGoToField={goToField} apiRef={editorApi}>
     <div className="exercise-general-screen">
       <EditorHeader
@@ -413,7 +415,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         revertable={Boolean(exercise?.PublishedVersionID && exercise.HasChanges)}
         busy={actions.busy || editor.replacementActive}
         running={actions.running}
-        testAvailable={rights.test}
+        testAvailable={rights.test && !archived}
         usageEvents={actions.usageEvents.map((event) => event.Name)}
         onRetrySave={() => void editor.autosave.flush()}
         onCancelNew={(event) => {
@@ -434,6 +436,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         onSnapshot={() => setDialog("snapshot")}
         onRevert={() => { actions.clearConfirmError(); setDialog("revert") }}
         onImportUpdate={exercise && permissions.write && !archived && !isVersion && !readOnly && !editor.replacementActive ? () => setDialog("import") : undefined}
+        onAssistant={brain && exercise && permissions.write && !archived && !isVersion && !readOnly ? () => router.push(`/assistant/?from=${encodeURIComponent(exercise.ID)}`) : undefined}
         onExport={() => setDialog("export")}
         onArchive={() => { actions.clearConfirmError(); setDialog("archive") }}
         onUnarchive={() => void actions.unarchive()}

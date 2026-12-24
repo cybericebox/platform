@@ -56,7 +56,7 @@ ${note("warn", "<strong>Academy only.</strong> A task with a state cannot be con
 <h2>Check parameters</h2>
 ${fieldTable([
   [field("Mode", "“Check” section, kind “State”"), c("check.state.mode"), "When the state is counted.", items("Allowed values:", `“Once” (${c("once")}), the default: after the first success it is not checked again`, `“Continuously” (${c("continuous")}): shows the current state and can become not done again`)],
-  [field("Check interval", "“Check” section"), c("check.state.interval"), "How often the laboratory checks the conditions. Format: a number and a unit (30s, 2m, 1h).", lines("From 5s to 24h.", "Empty or 0 means no schedule.")],
+  [field("Check interval", "“Check” section"), c("check.state.interval"), "How often the laboratory checks the conditions. Format: a number and a unit (30s, 2m, 1h).", lines("From 5s to 24h.", "Empty or 0 means no schedule.", "Without an interval and without a manual check the laboratory never checks.")],
   [field("Allow a manual check", "“Check” section"), c("check.state.manual"), "The participant sees a “Check now” button.", "No more than 3 times a minute for one laboratory and task; after that the answer is 429 with the waiting time."],
   [field("Conditions (all must hold)", "“Check” section; “Add condition”"), c("check.state.conditions"), "The state is reached when every condition holds.", lines("From 1 to 20 conditions.", "Conditions are numbered and collapse.")],
 ])}

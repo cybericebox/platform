@@ -50,10 +50,10 @@ export function FieldLabel({ text, required = false, help, helpText, helpLines, 
       {lead}
       <span className="whitespace-nowrap">
         {last}
-        {required && <>
+        {required && <span data-required-mark>
           <span className="text-destructive" aria-hidden="true">*</span>
           <span className="sr-only">{t("admin.ex.field.required")}</span>
-        </>}
+        </span>}
       </span>
     </Tag>
     {hasHelp && <>{GLUE}<span className="ml-1 inline-flex align-middle"><FieldHelp help={help} text={helpText} lines={helpLines} /></span></>}

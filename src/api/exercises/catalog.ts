@@ -174,6 +174,9 @@ export type ExercisesPageFilter = {
   events?: string[]
   infrastructure?: InfrastructureFilter
   suitability?: SuitabilityFilter
+  /** Any of these levels 1..5 of the rounded average. */
+  difficulties?: number[]
+  suitabilities?: Exclude<SuitabilityFilter, "">[]
   page: number
   pageSize: number
   sortBy: string
@@ -250,6 +253,8 @@ export async function listExercisesPage(filter: ExercisesPageFilter): Promise<Of
   for (const event of filter.events ?? []) p.append("event", event)
   if (filter.infrastructure) p.set("infrastructure", filter.infrastructure)
   if (filter.suitability) p.set("suitability", filter.suitability)
+  for (const level of filter.difficulties ?? []) p.append("difficulty", String(level))
+  for (const suitability of filter.suitabilities ?? []) p.append("suitability", suitability)
   p.set("page", String(filter.page))
   p.set("pageSize", String(filter.pageSize))
   p.set("sortBy", filter.sortBy)

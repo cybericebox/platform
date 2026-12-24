@@ -8,6 +8,7 @@ const rights = vi.hoisted(() => ({ value: { IsAdmin: true, CanCreateCatalog: tru
 
 const nav = vi.hoisted(() => ({ path: "/" }))
 vi.mock("next/navigation", () => ({ usePathname: () => nav.path, useSelectedLayoutSegment: () => null }))
+vi.mock("./Sidebar", () => ({ Sidebar: () => <aside>side</aside> }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => role.value }))
 vi.mock("@/lib/origins", () => ({ mainHost: "cybericebox.local", apiOrigin: "https://api.cybericebox.local", eventDomain: "cybericebox.local", adminOrigin: "https://admin.cybericebox.local", exercisesOrigin: "https://exercises.cybericebox.local", idOrigin: "https://id.cybericebox.local", mainOrigin: "https://cybericebox.local", signInURL: (back: string) => back.includes("/sign-in") ? "" : `https://id.cybericebox.local/sign-in?return_to=${encodeURIComponent(back)}` }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
@@ -34,11 +35,31 @@ describe("exercises shell", () => {
     accessFailure.value = null
   })
 
-  it("gives the lab testing page the whole screen: no top bar", async () => {
+  // jsdom has no matchMedia, which reads as a wide screen; a phone is stubbed.
+  const phone = () => vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("has the side menu and no top bar on a wide screen", async () => {
+    render(<ExercisesShell><span>content</span></ExercisesShell>)
+    expect(await screen.findByText("content")).toBeInTheDocument()
+    expect(screen.getByText("side")).toBeInTheDocument()
+    expect(screen.queryByText("top")).not.toBeInTheDocument()
+  })
+
+  it("has the top bar and no side column on a phone", async () => {
+    phone()
+    render(<ExercisesShell><span>content</span></ExercisesShell>)
+    expect(await screen.findByText("content")).toBeInTheDocument()
+    expect(screen.getByText("top")).toBeInTheDocument()
+    expect(screen.queryByText("side")).not.toBeInTheDocument()
+  })
+
+  it("gives the lab testing page the whole screen: no frame", async () => {
     nav.path = "/test"
     render(<ExercisesShell><span>lab</span></ExercisesShell>)
     expect(await screen.findByText("lab")).toBeInTheDocument()
     expect(screen.queryByText("top")).not.toBeInTheDocument()
+    expect(screen.queryByText("side")).not.toBeInTheDocument()
     nav.path = "/"
   })
 
@@ -49,7 +70,7 @@ describe("exercises shell", () => {
     expect(container.firstElementChild).toBe(skip)
     expect(screen.getByRole("main")).toHaveAttribute("id", "main")
     // One inner padding for every page, as in the admin app: 16px on a phone, 24px from md.
-    expect(screen.getByRole("main")).toHaveClass("p-4", "md:p-6")
+    expect(screen.getByRole("main")).toHaveClass("p-4", "md:px-6", "md:py-4")
     // A flex column filling the screen: pages stretch to its bottom by flex, the padding counted inside; it is the
     // containing block of its absolutely placed descendants, so none of them scrolls the document.
     expect(screen.getByRole("main")).toHaveClass("relative", "flex", "flex-col", "min-h-0", "flex-1", "overflow-auto")
@@ -63,7 +84,8 @@ describe("exercises shell", () => {
     nav.path = "/"
   })
 
-  it("places announcements above navigation", async () => {
+  it("places announcements above the phone's top bar", async () => {
+    phone()
     render(<ExercisesShell><span>content</span></ExercisesShell>)
     await screen.findByText("content")
     const announcements = screen.getByText("announcements")
@@ -71,22 +93,27 @@ describe("exercises shell", () => {
     expect(announcements.compareDocumentPosition(navigation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it("renders the page", async () => {
-    render(<ExercisesShell><span>content</span></ExercisesShell>)
-    expect(await screen.findByText("content")).toBeInTheDocument()
-  })
+  const nothing = { IsAdmin: false, CanCreateCatalog: false, CanPublish: false, CanDelete: false, CanExport: false, CanImport: false, Events: [] }
+  const person = { role: "user", isLoading: false, error: null, retry: () => {}, me: { Email: "a@b.test" }, can: () => false }
 
-  it("shows the no-access panel for a user who is neither admin nor event member", async () => {
-    role.value = { role: "user", isLoading: false, error: null, retry: () => {}, me: { Email: "a@b.test" }, can: () => false }
-    rights.value = { ...rights.value, IsAdmin: false, Events: [] }
+  it("shows the no-access screen to a person without a single right about modules", async () => {
+    role.value = person
+    rights.value = nothing
     render(<ExercisesShell><span>content</span></ExercisesShell>)
     expect(await screen.findByText("auth.noAccess.body")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "auth.noAccess.switch" })).toBeInTheDocument()
     expect(screen.queryByText("content")).not.toBeInTheDocument()
-    // the bar stays (sign out, other sites), the sidebar's sections do not
+    // the bar stays (sign out, other sites), the side menu's sections do not
     expect(screen.getByText("top")).toBeInTheDocument()
-    expect(screen.queryByRole("navigation")).not.toBeInTheDocument()
+    expect(screen.queryByText("side")).not.toBeInTheDocument()
     expect(replace).not.toHaveBeenCalled()
+  })
+
+  it.each(["CanCreateCatalog", "CanImport"] as const)("opens for a person whose only right is %s", async (right) => {
+    role.value = person
+    rights.value = { ...nothing, [right]: true }
+    render(<ExercisesShell><span>content</span></ExercisesShell>)
+    expect(await screen.findByText("content")).toBeInTheDocument()
   })
 
   it("redirects a visitor without a session straight to the sign-in, with the loader and no button", () => {
@@ -105,8 +132,8 @@ describe("exercises shell", () => {
     role.value = { role: null, isLoading: false, error: failure, retry, me: null, can: () => false }
     render(<ExercisesShell><span>content</span></ExercisesShell>)
     expect(document.querySelector('[data-state-picture="torn"]')).toBeInTheDocument()
-    // the failed page keeps the site's bar
-    expect(screen.getByText("top")).toBeInTheDocument()
+    // the failed page keeps the site's menu
+    expect(screen.getByText("side")).toBeInTheDocument()
     expect(screen.getByText("error.page.ref")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "error.load.retry" }))
     expect(retry).toHaveBeenCalledTimes(1)
@@ -114,14 +141,7 @@ describe("exercises shell", () => {
     expect(screen.queryByText("content")).not.toBeInTheDocument()
   })
 
-  it("opens for an event manager without RBAC exercise permissions", async () => {
-    role.value = { role: "user", isLoading: false, error: null, retry: () => {}, me: null, can: () => false }
-    rights.value = { ...rights.value, IsAdmin: false, Events: [{ ID: "ev1", Name: "CTF", Tag: "ctf", CanWrite: true, InfrastructureAllowed: false }] }
-    render(<ExercisesShell><span>content</span></ExercisesShell>)
-    expect(await screen.findByText("content")).toBeInTheDocument()
-  })
-
-  it("shows a load error with retry, not «no access», when the rights could not be read", async () => {
+  it("shows a load error with retry when the rights could not be read", async () => {
     role.value = { role: "user", isLoading: false, error: null, retry: () => {}, me: { Email: "a@b.test" }, can: () => false }
     rights.value = { ...rights.value, IsAdmin: false, Events: [{ ID: "ev1", Name: "CTF", Tag: "ctf", CanWrite: true, InfrastructureAllowed: false }] }
     accessFailure.value = Object.assign(new Error("API error 503"), { status: 503 })

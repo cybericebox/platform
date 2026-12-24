@@ -21,13 +21,16 @@ import { contentSignature } from "./theory/theoryDocument"
 export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; taskIndex: number }) {
   const t = useT()
   const form = useFormContext<DraftFormValues>()
-  const { disabled, baseIndex } = useEditor()
+  const { reading, disabled, baseIndex } = useEditor()
   const lock = disabled || baseIndex >= 0
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}` as const
   const attachments = useRef<AttachmentListHandle>(null)
   const files = useWatch({ control: form.control, name: `${base}.Attachments` }) ?? []
   const blocks = useWatch({ control: form.control, name: `${base}.Content` }) ?? []
   const listError = useFieldError(`${base}.Content`)
+  // The only task has nothing to open after; a module that is viewed shows the rule only when there is one.
+  const requires = useWatch({ control: form.control, name: `${base}.Requires` }) ?? []
+  const taskCount = (useWatch({ control: form.control, name: `Variants.${variantIndex}.Tasks` }) ?? []).length
   const taskKey = useWatch({ control: form.control, name: `${base}.Key` })
   const errors = useErrorsAt(`${base}.Content`)
   const textErrors = blocks.flatMap((block, index) => (block.Type === "text" && get(errors, `${base}.Content.${index}.Doc`) ? [index] : []))
@@ -47,7 +50,7 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
     if (index >= 0) write(index, form.getValues(`Variants.${variantIndex}.Tasks.${index}.Content`).map((item) => (item.Key === key ? { ...item, ...change } : item)))
   }
 
-  return <div className="subtask-form">
+  return <div className="subtask-form" data-reading={reading || undefined}>
     <section className="subtask-fields">
       <Field path={`${base}.Name`} label={t("ed.b.theory.name")} required help={{ intro: t("ed.b.theory.name.help"), default: t("ed.b.name.default") }}>
         <TextControl path={`${base}.Name`} ariaLabel={t("ed.b.theory.name")} disabled={lock} maxLength={60} onValue={(value) => setSharedTaskValue(form, taskIndex, "Name", value)} />
@@ -64,7 +67,6 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
       <FieldError path={`${base}.Content`} />
     </section>
     {files.length > 0 && <><Separator /><AttachmentList ref={attachments} variantIndex={variantIndex} taskIndex={taskIndex} disabled={disabled} /></>}
-    <Separator />
-    <RequiresSection variantIndex={variantIndex} taskIndex={taskIndex} disabled={lock} />
+    {(requires.length > 0 || (!reading && taskCount > 1)) && <><Separator /><RequiresSection variantIndex={variantIndex} taskIndex={taskIndex} disabled={lock} /></>}
   </div>
 }

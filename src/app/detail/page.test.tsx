@@ -123,6 +123,8 @@ describe("exercise page — modes", () => {
   })
 
   it("shows the internal notes to an editor and leaves them out for a reader without full access", async () => {
+    // Read mode shows the note only when there is one.
+    vi.mocked(getDraft).mockResolvedValue({ ...workingCopy, AdminNote: "For the authors" })
     const { unmount } = render(<Page />)
     await screen.findByRole("heading", { name: "Web 101" })
     expect(screen.getByText("ed.a.general.note.label")).toBeInTheDocument()

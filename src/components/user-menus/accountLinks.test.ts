@@ -30,6 +30,10 @@ describe("account menu", () => {
     expect(accountLinks("event", { ...everyone, returnTo: "" }, origins)[0].href).toBe("https://id.cybericebox.local/profile")
   })
 
+  it.each(["CanCreateCatalog", "CanPublish", "CanDelete", "CanExport", "CanImport"] as const)("offers the catalog for %s alone, as the catalog's own gate does", (right) => {
+    expect(catalogAllowed({ IsAdmin: false, Events: [], [right]: true })).toBe(true)
+  })
+
   it("opens the catalog to admins, event staff and module holders", () => {
     expect(catalogAllowed(null)).toBe(false)
     expect(catalogAllowed({ IsAdmin: false, Events: [] })).toBe(false)

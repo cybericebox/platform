@@ -1,13 +1,13 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { ApiError } from "@/api/client"
 import { bulkArchive, bulkUnarchive, runBulk, type BulkItem } from "@/api/exercises/bulk"
 import type { Exercise, ExerciseListItem } from "@/api/exercises/catalog"
-import { Download, X } from "lucide-react"
+import { Download } from "lucide-react"
+import { EXPORT_LIMIT } from "@/api/exercises/archive"
 import { Button } from "@/components/ui/button"
-import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { toast } from "@/components/ui/toast"
@@ -39,7 +39,7 @@ export function summarize(items: BulkItem[], local: { reason: string; count: num
 const canArchive = (item: ExerciseListItem) => Boolean(item.Permissions?.CanArchive)
 
 /**
- * The bar over the catalog table for the selected tasks: export, “Archive”, “Unarchive”.
+ * The bulk actions of the selected modules (the buttons of the selection bar and their dialogs): export, “Archive”, “Unarchive”.
  * An action shows only when the user may perform it for at least one selected task and runs on those tasks only (the
  * rest are reported as skipped); the server checks every task again by the single-task rule and skips the refused
  * ones, which the summary lists with the reasons.
@@ -56,16 +56,15 @@ export function localSkips(kind: Kind, selected: ExerciseListItem[]): { reason: 
   ]
 }
 
-export function BulkActions({ selected, canExport, atLimit, onExport, onClear, onChanged }: {
+export function useBulkActions({ selected, canExport, onExport, onClear, onChanged }: {
   selected: ExerciseListItem[]
   /** The export right of an older API without per-task Permissions; export shows when every selected task may be exported. */
   canExport: boolean
-  atLimit: boolean
   onExport: () => void
   onClear: () => void
   /** The changed cards, to update their rows in place. */
   onChanged: (cards: Exercise[]) => void
-}) {
+}): { buttons: ReactNode; dialogs: ReactNode } {
   const t = useT()
   const [dialog, setDialog] = useState<Kind | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
@@ -73,7 +72,7 @@ export function BulkActions({ selected, canExport, atLimit, onExport, onClear, o
   const toArchive = selected.filter((item) => !item.ArchivedAt && canArchive(item))
   const toUnarchive = selected.filter((item) => item.ArchivedAt && canArchive(item))
   const showExport = selected.every((item) => item.Permissions ? item.Permissions.CanExport : canExport)
-  const label = t("admin.ex.selection.count", { count: selected.length })
+  const atLimit = selected.length > EXPORT_LIMIT
 
   async function run(kind: Kind) {
     if (progress) return
@@ -92,26 +91,16 @@ export function BulkActions({ selected, canExport, atLimit, onExport, onClear, o
   }
 
   const busyLabel = (kind: Kind) => progress?.kind === kind ? t(`exercises.bulk.${kind}.busy`, { done: progress.done, total: progress.total }) : undefined
-  const barButton = (kind: Kind) => <Button type="button" size="sm" variant="ghost" busy={progress?.kind === kind} disabled={progress !== null}
+  const barButton = (kind: Kind) => <Button type="button" size="sm" variant="outline" busy={progress?.kind === kind} disabled={progress !== null}
     onClick={() => setDialog(kind)}>{busyLabel(kind) ?? t(`exercises.bulk.${kind}.action`)}</Button>
 
-  return <>
-    {selected.length > 0 && (
-      <div role="region" aria-label={label} className="catalog-bulkbar">
-        <HoverTooltip text={t("admin.ex.selection.clear")}>
-          <label className="catalog-check"><input type="checkbox" checked aria-label={t("admin.ex.selection.clear")} disabled={progress !== null} onChange={onClear} /></label>
-        </HoverTooltip>
-        <span className="font-semibold text-foreground">{label}</span>
-        {showExport && <Button type="button" size="sm" variant="ghost" onClick={onExport}><Download aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.ex.selection.export")}</Button>}
-        {toArchive.length > 0 && barButton("archive")}
-        {toUnarchive.length > 0 && barButton("unarchive")}
-        {atLimit && <span className="text-xs text-muted-foreground">{t("admin.ex.selection.limit")}</span>}
-        <span className="flex-1" />
-        <HoverTooltip text={t("admin.ex.selection.clear")}>
-          <Button type="button" size="icon" variant="ghost" aria-label={t("admin.ex.selection.clear")} disabled={progress !== null} onClick={onClear}><X aria-hidden="true" className="h-4 w-4" /></Button>
-        </HoverTooltip>
-      </div>
-    )}
+  const buttons = <>
+    {showExport && <Button type="button" size="sm" variant="outline" disabled={atLimit} onClick={onExport}><Download aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.ex.selection.export")}</Button>}
+    {toArchive.length > 0 && barButton("archive")}
+    {toUnarchive.length > 0 && barButton("unarchive")}
+    {atLimit && <span className="text-xs text-muted-foreground">{t("admin.ex.selection.limit")}</span>}
+  </>
+  const dialogs = <>
     <ConfirmDialog open={dialog === "archive"} tone="danger" onCancel={() => setDialog(null)}
       title={t("exercises.bulk.archive.title", { count: toArchive.length })} description={t("exercises.bulk.archive.description")}
       confirmLabel={t("admin.exPage.archive.confirm")} busy={progress?.kind === "archive"} busyLabel={busyLabel("archive")}
@@ -135,4 +124,5 @@ export function BulkActions({ selected, canExport, atLimit, onExport, onClear, o
       </DialogContent>
     </Dialog>}
   </>
+  return { buttons, dialogs }
 }

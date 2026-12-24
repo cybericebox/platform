@@ -29,6 +29,8 @@ import {
   buildCapabilities, buildDeployStatus, fixtureConsoleCables, fixtureDossier, gatewaysOfTopology, withConsoleLines, withVirtualMachine, FIXTURE_VM_RESOURCES, type FixtureGateway, buildDraft, buildExercise, buildImportPreview, buildListItem, type DraftShape, type ImportKind, type LabsMode,
 } from "./data"
 
+import { labPage, type LabPageKind } from "./labPages"
+
 const MARK = "[editor fixtures]"
 const KEY = "cib-editor-fixtures"
 
@@ -183,6 +185,8 @@ export function installFixtures(): void {
       if (method === "POST") return json(booking(String(b.Start)))
       return json(query.get("booked") ? [booking(soon(3))] : [])
     }
+    if (path === "/api/access/me") return json({ All: { Active: ["module.create", "brain.use"], Inactive: [] }, Events: [], Modules: [] })
+    if (path === "/api/assistant/status") return json({ Connected: true })
     if (path === "/api/exercises/access") return json(FIXTURE_ACCESS)
     if (path === "/api/access/groups") return json([{ ID: "fx-group", Name: "Викладачі кафедри" }])
     // Who may use the module: the signed-in person is its author, so the dialog can be tried in full.
@@ -299,17 +303,12 @@ export function installFixtures(): void {
         if (sw.cables === "off") return json({ Declared: false, Links: [], Forbidden: [], Credentials: [], Topology: "full", Operates: [] })
         return (deployStatus(d.startedAt, sw, d.gateways) as { Ready?: boolean }).Ready ? json(fixtureDossier()) : fail(409, 70959, "the lab is not ready")
       }
-      if (rest === "/link" && b.Access === "vnc") {
-        const page = `<body style="font:14px sans-serif;background:#1d4e89;color:#fff;margin:0;padding:24px">${String(b.Device)}: virtual machine screen fixture</body>`
-        return json({ URL: URL.createObjectURL(new Blob([page], { type: "text/html" })), Grant: "fixture", ExpiresAt: new Date(Date.now() + 60_000).toISOString() })
+      if (rest === "/link") {
+        if (b.Access === "terminal" && sw.console === "none") return fail(404, 33518, "the lab has no console for this device")
+        if (b.Access === "terminal" && sw.console === "fail") return fail(500, 500, "console link failed")
+        const kind: LabPageKind = b.Access === "terminal" ? "term" : b.Access === "vnc" ? "screen" : "web"
+        return json({ URL: `https://${kind}-${String(b.Device ?? "srv")}.labs.${window.location.hostname}/_auth`, Grant: "fixture", ExpiresAt: new Date(Date.now() + 60_000).toISOString() })
       }
-      if (rest === "/link" && b.Access === "terminal") {
-        if (sw.console === "none") return fail(404, 33518, "the lab has no console for this device")
-        if (sw.console === "fail") return fail(500, 500, "console link failed")
-        const page = `<body style="font:14px monospace;background:#111;color:#9f9;margin:0;padding:12px">${String(b.Device)}:~# console fixture (a real console page is served by the lab)</body>`
-        return json({ URL: URL.createObjectURL(new Blob([page], { type: "text/html" })), ExpiresAt: new Date(Date.now() + 60_000).toISOString() })
-      }
-      if (rest === "/link") return json({ URL: `https://${String(b.Device ?? "srv")}-ab1t.labs.${window.location.hostname}/_auth`, Grant: "fixture", ExpiresAt: new Date(Date.now() + 60_000).toISOString() })
       if (rest === "/extend") return json({ DeployID: d.id, Lab: "fixture", ExerciseID: FIXTURE_EXERCISE_ID, VersionID: d.versionId, VariantID: d.variantId, CreatedAt: new Date(d.startedAt).toISOString(), ExpiresAt: new Date(Date.now() + 3_600_000).toISOString(), Tasks: [] })
       if (rest === "/check") return json({ Correct: String(b.Flag ?? "").startsWith("ICE{") })
       if (rest.endsWith("/run-checks")) {
@@ -322,6 +321,17 @@ export function installFixtures(): void {
       return empty()
     }
     return null
+  }
+
+  // A grant is posted by a form to a lab host. There is none here: the named frame or tab gets a canned page of the lab instead.
+  const submit = HTMLFormElement.prototype.submit
+  HTMLFormElement.prototype.submit = function (this: HTMLFormElement) {
+    const hit = new RegExp(`^https://(term|screen|web)-(.+)\\.labs\\.${window.location.hostname}/_auth$`).exec(this.action)
+    if (!hit) return submit.call(this)
+    const page = URL.createObjectURL(new Blob([labPage(hit[1] as LabPageKind, hit[2])], { type: "text/html" }))
+    const frame = document.querySelector<HTMLIFrameElement>(`iframe[name="${CSS.escape(this.target)}"]`)
+    if (frame) frame.src = page
+    else window.open(page, this.target)
   }
 
   // Attachment upload goes through XMLHttpRequest (progress): answer it here, so a dropped file lands in the task.

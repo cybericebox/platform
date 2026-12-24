@@ -33,6 +33,8 @@ export function DeliveryBlock({ variantIndex, taskKey, randomFlag }: { variantIn
     if (place.path) goToField(["Variants", variantIndex, ...place.path.split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : part))])
     else goTo({ tab: "infrastructure", variant: variantIndex, node: place.deviceId, section: place.section })
   }
+  // Nowhere to deliver to and nothing to warn about: the block says nothing.
+  if (places.length === 0 && nodes.length === 0 && !randomFlag) return null
   const labelId = `deliver-label-${variantIndex}-${taskKey}`
   return <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1" data-testid="deliver-block">
     <FieldLabel as="span" id={labelId} text={t("ed.b.deliver.title")} help={{ intro: t("ed.b.deliver.help"), default: t("ed.b.deliver.helpDefault") }} />

@@ -22,11 +22,11 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        // One control height: 36px, 44px on touch screens (every size; sm only narrows the padding).
-        default: "h-9 px-4 pointer-coarse:h-11",
-        sm: "h-9 rounded-md px-3 pointer-coarse:h-11",
-        lg: "h-9 rounded-md px-8 pointer-coarse:h-11",
-        icon: "h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11",
+        // One control height: 32px as in the admin panel (sm 28px in dense places), 44px on touch screens.
+        default: "h-8 px-3 py-1 pointer-coarse:h-11",
+        sm: "h-7 rounded-md px-2.5 text-xs pointer-coarse:h-11",
+        lg: "h-10 rounded-md px-8 pointer-coarse:h-11",
+        icon: "h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11",
       },
     },
     defaultVariants: {

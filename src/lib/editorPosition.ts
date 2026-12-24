@@ -89,3 +89,8 @@ export function parseEditorPosition(raw: string | null): EditorPosition | null {
   if (!raw) return null
   try { return normalizeEditorPosition(JSON.parse(raw) as unknown) } catch { return null }
 }
+
+/** Where the editor of a module opens next time. */
+export function rememberEditorPosition(userId: string, exerciseId: string, position: EditorPosition): void {
+  try { window.localStorage.setItem(editorPositionStorageKey(userId, exerciseId), JSON.stringify(position)) } catch { /* storage is off: the editor opens on its first tab */ }
+}

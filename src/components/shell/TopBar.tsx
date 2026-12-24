@@ -1,41 +1,22 @@
 "use client"
 import { useT } from "@/i18n/useT"
 import { usePathname, useSelectedLayoutSegment } from "next/navigation"
-import { AccountMenu } from "@/components/user-menus/AccountMenu"
-import { accountLinks } from "@/components/user-menus/accountLinks"
-import { InboxButton } from "@/components/user-menus/InboxButton"
-import { useRole } from "@/lib/useRole"
-import { apiPost, mediaUrl } from "@/api/client"
-import { RunningTestsMenu } from "./RunningTestsMenu"
 import type { Ref } from "react"
-import { FeedbackLink } from "@/components/FeedbackLink"
-import { openConsentSettings } from "@/lib/consent"
-import { COOKIE_POLICY_HREF } from "@/components/consent/cookiePolicyHref"
-import { adminOrigin, idOrigin } from "@/lib/origins"
-import { initials } from "@/lib/initials"
-import { Menu, User as UserIcon } from "lucide-react"
+import { Menu } from "lucide-react"
 import { Wordmark } from "@/components/brand/Wordmark"
+import { RunningTestsMenu } from "./RunningTestsMenu"
+import { ShellAccount } from "./ShellAccount"
 
-// Sign out from this origin so the API clears the session, then go straight to
-// the id sign-in page (same flow as the admin app).
-async function signOutAndRedirect(): Promise<void> {
-  try {
-    await apiPost("/api/auth/sign-out", {}, undefined, { required: false })
-  } catch {
-    // Even if the call fails, fall through to sign-in.
-  }
-  if (typeof window !== "undefined") window.location.href = `${idOrigin}/sign-in/`
-}
-
-/** `bare`: a bar with no sidebar beside it (no access): the logo stands where the menu button and the section are. */
+/**
+ * The bar of a screen without the side menu: a phone, or `bare` (no access), where the logo stands in the place of the
+ * menu button and the section. On a wide screen the side menu carries the bell and the account.
+ */
 export function TopBar({ bare, onMenuClick, menuButtonRef }: { bare?: boolean; onMenuClick?: () => void; menuButtonRef?: Ref<HTMLButtonElement> }) {
   const t = useT()
   const pathname = usePathname()
   // the 404 page belongs to no section: the bar carries the name of the site there
   const lost = useSelectedLayoutSegment() === "/_not-found"
-  const section = lost ? "app.brand" : pathname.startsWith("/proposals") ? "exercises.nav.proposals" : pathname.startsWith("/guide") ? "exercises.guide.section" : "exercises.nav.catalog"
-  const { me, role, can, identity } = useRole()
-  const returnTo = typeof window !== "undefined" ? window.location.href : ""
+  const section = lost ? "app.brand" : pathname.startsWith("/proposals") ? "exercises.nav.proposals" : pathname.startsWith("/guide") ? "exercises.guide.section" : pathname.startsWith("/assistant") ? "exercises.nav.assistant" : "exercises.nav.catalog"
   return (
     <header className="ib-topbar sticky top-0 z-(--ib-z-header) justify-between max-md:px-4!">
       <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -46,21 +27,7 @@ export function TopBar({ bare, onMenuClick, menuButtonRef }: { bare?: boolean; o
       </div>
       <div className="flex shrink-0 items-center gap-3">
         {!bare && <RunningTestsMenu />}
-        {/* another account starts its bell and menu from nothing */}
-        <InboxButton key={`bell:${identity}`} enabled={can("notifications.self")} />
-        <AccountMenu
-          key={`menu:${identity}`}
-          name={me ? `${me.FirstName} ${me.LastName}`.trim() || me.Email : ""}
-          detail={me?.Email}
-          picture={me?.Picture ? mediaUrl(me.Picture) : undefined}
-          /* an account not read shows the neutral person of the loading frame, never a «?» */
-          initials={me ? initials(me.FirstName, me.LastName, me.Email) : <UserIcon size={16} aria-hidden="true" />}
-          links={accountLinks("exercises", { adminTier: Boolean(role) && role !== "user", catalog: true, returnTo }, { id: idOrigin, admin: adminOrigin, exercises: "" })}
-          feedback={<FeedbackLink />}
-          cookiesHref={COOKIE_POLICY_HREF}
-          onCookies={openConsentSettings}
-          onSignOut={() => void signOutAndRedirect()}
-        />
+        <ShellAccount place="bar" />
       </div>
     </header>
   )
