@@ -10,7 +10,10 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import fs from "node:fs";
 import path from "node:path";
 
-vi.mock("@/api/clientAuth", () => ({getCurrentUser: () => Promise.resolve({ID: "u1", Email: "a@b.test"})}));
+vi.mock("@/api/clientAuth", () => ({getCurrentUser: () => Promise.resolve({ID: "u1", Email: "a@b.test"}), profilePictureUrl: () => "", getCatalogAccess: async () => false}));
+// the bar over the screen has its own tests
+vi.mock("@/components/user-menus/InboxButton", () => ({InboxButton: () => null}));
+vi.mock("@/components/user-menus/AccountMenu", () => ({AccountMenu: () => null}));
 vi.mock("@/api/authAPI", () => ({signOut: vi.fn()}));
 vi.mock("@/utils/signInRedirect", () => ({signInRedirectTarget: () => "#signed-out"}));
 

@@ -39,8 +39,8 @@ function ReportLink({ticket, message}: {ticket?: string; message: string}) {
 //   is received, and the reference «{code}-{request id, 8 chars}» (the 8 characters alone when there is no platform code) shows when the
 //   request id is known (X-Request-ID; without it, the code alone);
 //   anything else is a frontend crash: nothing is journaled, so no report line and no reference number.
-// `page` is the full-screen mode with the footer (global error, the shell could not render); otherwise it is
-// the block inside the shell's content area. A backend 5xx always gets the «report received» text; a caller's own `body` wins over the default text otherwise.
+// `page` is for a failure of the whole page (its title is the h1); otherwise it is a block inside the page.
+// Both sit inside a site frame, so the header stays. A backend 5xx always gets the «report received» text; a caller's own `body` wins over the default text otherwise.
 export function EventErrorScreen({onRetry, title = t("error.page.title"), body, page = false, error}: {
     onRetry: () => void;
     title?: string;
@@ -58,7 +58,7 @@ export function EventErrorScreen({onRetry, title = t("error.page.title"), body, 
     const shortId = requestId ? requestId.replace(/-/g, "").slice(0, 8) : "";
     const ref = shortId ? (code ? `${code}-${shortId}` : shortId) : undefined;
     const message = error instanceof Error ? error.message : "";
-    return <ErrorPage mode={page ? "page" : "block"} role="alert" code={500} title={title}
+    return <ErrorPage mode={page ? "frame" : "block"} role="alert" code={500} title={title}
         text={fromApi ? t("error.page.reported") : (body ?? t("error.page.body"))}
         refCode={code || undefined} ticket={ref}
         report={<ReportLink ticket={ref} message={message} />}>

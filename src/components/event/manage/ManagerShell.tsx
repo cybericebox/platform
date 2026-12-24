@@ -40,7 +40,8 @@ export function useManager() {
 }
 
 
-export function ManagerShell({event, children, onSection}: {event: PublicEventInfo; children: ReactNode; onSection?: (title: string | null) => void}) {
+// fallback: shown instead of the loader, redirect and screens of the access check (the global error screen uses it).
+export function ManagerShell({event, children, onSection, fallback}: {event: PublicEventInfo; children: ReactNode; onSection?: (title: string | null) => void; fallback?: ReactNode}) {
     const t = useT()
     const pathname = usePathname();
     const router = useRouter();
@@ -106,6 +107,7 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
         return () => onSection?.(null);
     }, [section, onSection]);
 
+    if (fallback && (!access.data || !profile.data)) return fallback;
     if (access.isPending || profile.isPending) return <EventLoading event={event} full label={t("manage.shell.checkingAccess")} />;
     if (access.isError) {
         const status = access.error instanceof ManageApiError ? access.error.status : 0;
@@ -115,11 +117,11 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
         if (status === 401) return <SignInRedirect event={event} />;
         // 403 held at enrolment: the call already sent the browser to the ID second-factor page.
         if (status === 403 && access.error instanceof ManageApiError && access.error.code === SECOND_FACTOR_ENROLMENT_REQUIRED) return <EventLoading event={event} full label={t("auth.secondFactorRedirect")} />;
-        if (status === 403) return <NoAccessScreen title={t("manage.shell.forbiddenTitle")} homeHref="/" />;
-        return <EventErrorScreen title={t("manage.shell.loadFailedTitle")} body={t("manage.shell.loadFailedBody")} error={access.error} onRetry={() => void access.refetch()} page />;
+        if (status === 403) return <NoAccessScreen event={event} title={t("manage.shell.forbiddenTitle")} homeHref="/" />;
+        return <OutageShell manage event={event}><EventErrorScreen title={t("manage.shell.loadFailedTitle")} body={t("manage.shell.loadFailedBody")} error={access.error} onRetry={() => void access.refetch()} page /></OutageShell>;
     }
 
-    if (profile.isError && !profile.data) return <EventErrorScreen title={t("manage.shell.loadFailedTitle")} body={t("manage.shell.loadFailedBody")} error={profile.error} onRetry={() => void profile.refetch()} page />;
+    if (profile.isError && !profile.data) return <OutageShell manage event={event}><EventErrorScreen title={t("manage.shell.loadFailedTitle")} body={t("manage.shell.loadFailedBody")} error={profile.error} onRetry={() => void profile.refetch()} page /></OutageShell>;
 
     return <ManualDraftProvider userID={profile.data?.ID ?? ""} eventID={event.EventID}><div className="event-manage-frame">
         <SiteBannerBar eventID={event.EventID} />
@@ -135,7 +137,7 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
                         : <li key={index}>{crumb.href ? <Link href={crumb.href}>{crumb.label}</Link> : crumb.label}</li>)}</ol>
                     <div ref={actionsRef} className="ib-topbar__actions">{!jury && <SetupChip eventID={event.EventID} />}{access.data.CanManage && <ParticipantPreviewEntry eventID={event.EventID} registration={event.Registration} />}{!access.data.CanManage && !jury && <span className="event-manage-mode">{t("manage.shell.readOnly")}</span>}<EventHeaderActions event={event} authenticated inbox={!jury} /></div>
                 </header>
-                <main ref={scrollRef} id="main" tabIndex={-1} className="ib-admin-shell__scroll"><ManagerContext.Provider value={{event, canManage: access.data.CanManage, canExport: access.data.CanExport, keys: access.data.Keys}}>{jury && !juryPlace ? (juryEntry ? <EventLoading event={event} label={t("manage.shell.checkingAccess")} /> : <NoAccessScreen title={t("manage.shell.juryForbiddenTitle")} homeHref={JURY_HOME} homeLabel={t("manage.shell.juryHome")} noSwitch />) : <>{!jury && <ModulesBar eventID={event.EventID} />}{children}</>}</ManagerContext.Provider></main>
+                <main ref={scrollRef} id="main" tabIndex={-1} className="ib-admin-shell__scroll"><ManagerContext.Provider value={{event, canManage: access.data.CanManage, canExport: access.data.CanExport, keys: access.data.Keys}}>{jury && !juryPlace ? (juryEntry ? <EventLoading event={event} label={t("manage.shell.checkingAccess")} /> : <NoAccessScreen framed title={t("manage.shell.juryForbiddenTitle")} homeHref={JURY_HOME} homeLabel={t("manage.shell.juryHome")} noSwitch />) : <>{!jury && <ModulesBar eventID={event.EventID} />}{children}</>}</ManagerContext.Provider></main>
             </div>
         </div>
         <button className="ib-admin-shell__backdrop" type="button" aria-label={t("manage.shell.closeMenu")} onClick={closeDrawer} />

@@ -89,7 +89,8 @@ export function AccountMenu({event, approved, pinned, theme, tower}: Required<Pi
         ? {...link, href: withManageOrigin(link.href, window.location.href, event.Name)} : link);
     const fullName = profile.data ? `${profile.data.FirstName} ${profile.data.LastName}`.trim() || profile.data.Email : "";
     const picture = profilePictureUrl(profile.data?.Picture ?? "");
-    const avatar = initials(profile.data?.FirstName, profile.data?.LastName, profile.data?.Email) || <UserRound size={18} />;
+    // an account not read (yet) shows the neutral person of the loading bar, never a «?»
+    const avatar = profile.data ? initials(profile.data.FirstName, profile.data.LastName, profile.data.Email) : <UserRound size={18} />;
     const performLeave = async () => {
         try {
             setSignOutError(false);

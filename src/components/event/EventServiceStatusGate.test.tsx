@@ -107,6 +107,29 @@ describe("EventServiceStatusGate", () => {
         expect(invalidate).toHaveBeenCalled();
     });
 
+    it("with a site header: covers only the content, so the header and side menu stay usable", async () => {
+        vi.useFakeTimers();
+        vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+        const page = (title: string) => <><div id={APP_ROOT_ID}><aside>menu</aside><header className="ib-navbar">bar</header><main key={title}>{title}</main><footer>foot</footer></div><EventServiceStatusGate serverUnavailable /></>;
+        const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+            return {top: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}), bottom: this.tagName === "HEADER" ? 56 : 0, left: this.tagName === "MAIN" ? 240 : 0} as DOMRect;
+        });
+        const client = new QueryClient();
+        const view = render(withQuery(page("first"), client));
+        const dialog = screen.getByRole("alertdialog");
+        expect(dialog.getAttribute("aria-modal")).toBeNull();
+        expect(dialog.parentElement!.getAttribute("style")).toBe("top: 56px; left: 240px; z-index: 39;");
+        // Tab reaches the header from the card
+        expect(fireEvent.keyDown(dialog, {key: "Tab"})).toBe(true);
+        expect(document.getElementById(APP_ROOT_ID)!.hasAttribute("inert")).toBe(false);
+        for (const text of ["first", "foot"]) expect(screen.getByText(text).hasAttribute("inert")).toBe(true);
+        for (const text of ["menu", "bar"]) expect(screen.getByText(text).hasAttribute("inert")).toBe(false);
+        // another screen replaced the content: the new one is covered too
+        await act(async () => { view.rerender(withQuery(page("second"), client)); });
+        expect(screen.getByText("second").hasAttribute("inert")).toBe(true);
+        rect.mockRestore();
+    });
+
     it("shows nothing when the API is back before the first probe (10 s)", async () => {
         vi.useFakeTimers();
         const fetch = vi.fn().mockResolvedValue(new Response("{}", {status: 200}));

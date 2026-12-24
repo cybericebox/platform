@@ -17,7 +17,7 @@ describe("the mark of a chosen menu item", () => {
     expect(withIndicator.map(file => file.slice(root.length + 1))).toEqual([])
   })
   it("is loaded after the select styles", () => {
-    const layout = readFileSync(join(root, "src/app/layout.tsx"), "utf8")
-    expect(layout.indexOf("selection-mark.css")).toBeGreaterThan(layout.indexOf("select.css"))
+    const styles = readFileSync(join(root, "src/app/siteStyles.ts"), "utf8")
+    expect(styles.indexOf("selection-mark.css")).toBeGreaterThan(styles.indexOf("select.css"))
   })
 })

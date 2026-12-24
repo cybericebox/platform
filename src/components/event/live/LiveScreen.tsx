@@ -27,6 +27,7 @@ import {whiteTextContrast} from "@/components/event/manage/deriveTheme";
 import {ManageApiError} from "@/api/manage";
 import {SignInRedirect} from "@/components/event/SignInRedirect";
 import {NoAccessScreen} from "@/components/event/NoAccessScreen";
+import {PlatformFrame} from "@/components/event/PlatformFrame";
 import {liveSampleResults} from "./liveSample";
 
 // A full-screen state of the live screen (loading, error, closed link): the
@@ -66,7 +67,7 @@ export function LiveLinkNotFound() {
 function LiveNeutralPage({code, title, text}: {code: number; title: string | [string, string]; text: string}) {
     const documentTitle = typeof title === "string" ? title : title.join(" ");
     useEffect(() => {document.title = documentTitle;}, [documentTitle]);
-    return <div className="live-neutral"><ErrorPage mode="page" role="alert" platformBrand code={code} title={title} text={text} /></div>;
+    return <div className="live-neutral"><PlatformFrame><ErrorPage mode="frame" role="alert" platformBrand code={code} title={title} text={text} /></PlatformFrame></div>;
 }
 
 const wakeLabel = (state: WakeLockState) => t(`live.wake.${state}`);
@@ -232,7 +233,7 @@ export function LiveScreen({event, token, link, serverNow}: {event: PublicEventI
     // A link revoked or expired while the screen is open.
     if (closed) return <LiveLinkClosed event={event} />;
     if (denied === 401) return <SignInRedirect event={event} />;
-    if (denied === 403) return <NoAccessScreen title={t("live.forbidden.title")} homeHref="/" />;
+    if (denied === 403) return <NoAccessScreen event={event} title={t("live.forbidden.title")} homeHref="/" />;
     if (staff && layoutQuery.isError && !layoutQuery.data) return <LiveFailure event={event} message={t("live.loadFailed")} error={layoutQuery.error} retryIn={layoutRetryIn} onRetry={() => void layoutQuery.refetch()} />;
     if (!preview && results.isError && !results.data) return <LiveFailure event={event} message={t("live.resultsUnavailable")} error={results.error} retryIn={resultsRetryIn} onRetry={() => void results.refetch()} />;
     if (!base || !sceneState) return <LiveState event={event}><EventLoading event={event} label={t("live.loading")} /></LiveState>;
