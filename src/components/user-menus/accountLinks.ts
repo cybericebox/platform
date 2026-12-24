@@ -2,7 +2,7 @@
  * accountLinks.ts — the platform links of the account menu (AccountMenu.tsx draws it). Part of the shared user menus: the same bytes in every frontend (core.sha256.json).
  *
  * Every frontend shows the same entries in the same order, with the same labels and icons:
- * "Profile", "Platform panel" (admin-tier), "Exercise catalog" (admins and event staff), a
+ * "Profile", "Platform panel" (admin-tier), "Exercise catalog" (admins, event staff and whoever holds a module), a
  * divider, "Cookies", a divider, "Sign out". The link to the current app is hidden; the logo
  * leads to the landing, so there is no "Home". Profile and catalog links carry return_to.
  * Sign-out, the cookie panel and a site's own items are passed to AccountMenu by the site.
@@ -51,6 +51,6 @@ export function accountLinks(current: AccountApp, { adminTier, catalog, returnTo
 }
 
 /** Catalog visibility from GET /exercises/access — the same rule as the catalog's own gate. */
-export function catalogAllowed(access: { IsAdmin?: boolean; Events?: unknown[] | null } | null | undefined): boolean {
-  return Boolean(access?.IsAdmin) || (access?.Events?.length ?? 0) > 0
+export function catalogAllowed(access: { IsAdmin?: boolean; Events?: unknown[] | null; HasModuleGrants?: boolean } | null | undefined): boolean {
+  return Boolean(access?.IsAdmin) || (access?.Events?.length ?? 0) > 0 || Boolean(access?.HasModuleGrants)
 }

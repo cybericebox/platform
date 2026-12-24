@@ -30,10 +30,12 @@ describe("account menu", () => {
     expect(accountLinks("event", { ...everyone, returnTo: "" }, origins)[0].href).toBe("https://id.cybericebox.local/profile")
   })
 
-  it("opens the catalog to admins and event staff", () => {
+  it("opens the catalog to admins, event staff and module holders", () => {
     expect(catalogAllowed(null)).toBe(false)
     expect(catalogAllowed({ IsAdmin: false, Events: [] })).toBe(false)
     expect(catalogAllowed({ IsAdmin: true, Events: null })).toBe(true)
     expect(catalogAllowed({ IsAdmin: false, Events: [{ ID: "e" }] })).toBe(true)
+    expect(catalogAllowed({ IsAdmin: false, Events: [], HasModuleGrants: true })).toBe(true)
+    expect(catalogAllowed({ IsAdmin: false, Events: [], HasModuleGrants: false })).toBe(false)
   })
 })

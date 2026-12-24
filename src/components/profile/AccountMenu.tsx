@@ -19,7 +19,7 @@ import { useT } from "@/i18n/useT"
 export function AccountMenu({ account }: { account: Account }) {
   const t = useT()
   const adminTier = Boolean(account.Role) && account.Role !== "user"
-  // The catalog's own rule (GET /exercises/access): the right to read it, or staff of an event.
+  // The catalog's own rule (GET /exercises/access): the right to read it, staff of an event, or a module held.
   const [catalog, setCatalog] = useState(false)
   useEffect(() => {
     let cancelled = false
