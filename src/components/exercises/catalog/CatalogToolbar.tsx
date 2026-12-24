@@ -112,8 +112,10 @@ function DesktopToolbar({ filters, isAdmin, search, onSearch, onClearSearch, eve
     event.preventDefault()
     setOpenChip(key)
   }
-  const shown = EXTRA_FILTERS.filter((key) => added.includes(key) || extraActive(key, filters, isAdmin))
-  const addable = EXTRA_FILTERS.filter((key) => !shown.includes(key) && (key !== "events" || eventOptions.length > 0))
+  // Events filter the modules events own, so only the “event modules” storage offers it.
+  const offered = (key: ExtraFilter) => key !== "events" || filters.scope === "event"
+  const shown = EXTRA_FILTERS.filter((key) => offered(key) && (added.includes(key) || extraActive(key, filters, isAdmin)))
+  const addable = EXTRA_FILTERS.filter((key) => !shown.includes(key) && offered(key) && (key !== "events" || eventOptions.length > 0))
   const removeExtra = (key: ExtraFilter, patch: Partial<CatalogFilters>) => { setAdded((list) => list.filter((item) => item !== key)); onChange(patch) }
   const statuses = STATUS_FILTERS.filter((status) => status !== "archived" || isAdmin)
   const levelName = (level: number | null) => level === null ? t("exercises.filter.difficulty.any") : t(`admin.ex.difficulty.${DIFFICULTY_LEVELS[level - 1]}`)
@@ -134,7 +136,7 @@ function DesktopToolbar({ filters, isAdmin, search, onSearch, onClearSearch, eve
       <RadioList label={t("exercises.filter.suitability.label")} value={filters.suitability} onChange={(value) => onChange({ suitability: value as SuitabilityFilter })}
         options={SUITABILITY_OPTIONS.map(([value, label]) => ({ value, label: t(label) }))} />
     </FilterChip>
-    if (key === "events") return <FilterChip key={key} label={t(`exercises.filter.events.${filters.scope || "all"}`)} {...chipOpen(key)} contentClassName="w-80 p-1.5"
+    if (key === "events") return <FilterChip key={key} label={t("exercises.filter.events.event")} {...chipOpen(key)} contentClassName="w-80 p-1.5"
       value={filters.events.map((id) => eventName(id) ?? id).join(", ")} onClear={() => removeExtra(key, { events: [] })}>
       <EventOptions value={filters.events} options={eventOptions} onChange={(events) => onChange({ events })} />
     </FilterChip>
@@ -167,7 +169,7 @@ function DesktopToolbar({ filters, isAdmin, search, onSearch, onClearSearch, eve
         <p className="px-2 pb-1 pt-1 text-xs text-muted-foreground">{t("exercises.filter.addTitle")}</p>
         {addable.map((key) => <button key={key} type="button" className="catalog-opt w-full text-left"
           onClick={() => { addedChip.current = key; setAdded((list) => [...list, key]); setOpenChip(null) }}>
-          {key === "difficulty" ? t("exercises.filter.difficulty.label") : key === "infrastructure" ? t("exercises.filter.infra") : key === "suitability" ? t("exercises.filter.suitability.label") : key === "events" ? t(`exercises.filter.events.${filters.scope || "all"}`) : t("exercises.catalog.storage")}
+          {key === "difficulty" ? t("exercises.filter.difficulty.label") : key === "infrastructure" ? t("exercises.filter.infra") : key === "suitability" ? t("exercises.filter.suitability.label") : key === "events" ? t("exercises.filter.events.event") : t("exercises.catalog.storage")}
         </button>)}
       </PopoverContent>
     </Popover>}
@@ -239,7 +241,7 @@ function EventOptions({ value, options, onChange }: { value: string[]; options: 
     .filter((option) => value.includes(option.value) || !text || option.label.toLowerCase().includes(text) || option.meta?.toLowerCase().includes(text))
   return <div className="flex flex-col gap-1.5">
     <OptionSearch value={query} onChange={setQuery} placeholder={t("exercises.filter.events.placeholder")} />
-    <OptionsBlock loaded={{ query: text, items: list, failed: null }} emptyMessage={t("exercises.access.noEvents")} errorMessage="" onRetry={() => undefined}>
+    <OptionsBlock loaded={{ query: text, items: list, failed: null }} emptyMessage={t("exercises.filter.events.none")} errorMessage="" onRetry={() => undefined}>
       {(items) => <ChoiceList label={t("exercises.filter.event")} value={value} onChange={onChange} options={items} />}
     </OptionsBlock>
   </div>

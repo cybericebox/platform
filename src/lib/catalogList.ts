@@ -27,15 +27,14 @@ const TO_SERVER: Record<CatalogStatus, ExerciseStatus> = {
 }
 
 /**
- * A table row after a bulk action changed its task: the archive mark, the access and the update time come from the
+ * A table row after a bulk action changed its task: the archive mark and the update time come from the
  * changed card; the list-only fields (author, difficulty, the caller's rights) stay. An unarchived task gets its
- * status from the card; after an access change the row's status stays.
+ * status from the card.
  */
 export function mergeCardIntoRow(row: ExerciseListItem, card: Exercise): ExerciseListItem {
   const archiveChanged = Boolean(row.ArchivedAt) !== Boolean(card.ArchivedAt)
   return {
     ...row, ArchivedAt: card.ArchivedAt, UpdatedAt: card.UpdatedAt || row.UpdatedAt,
-    AccessLevel: card.AccessLevel, AccessEventIDs: card.AccessEventIDs, AccessEvents: card.AccessEvents,
     Status: card.ArchivedAt ? "archived" : archiveChanged || row.Status === "archived" ? TO_SERVER[headerStatus(card)] : row.Status,
   }
 }
@@ -45,18 +44,6 @@ export function headerStatus(exercise: { ArchivedAt: string | null; PublishedVer
   if (exercise.ArchivedAt) return "archived"
   if (exercise.PublishedVersionID) return exercise.HasChanges ? "changed" : "published"
   return exercise.DraftVersionID ? "draft" : "none"
-}
-
-export type AccessKind = "event" | "selected" | "own" | "none" | "unknown"
-export type AccessInfo = { kind: AccessKind; eventName: string; eventIds: string[] }
-
-/** Who can use the exercise: its owner event, or the catalog access level. */
-export function accessInfo(item: Pick<ExerciseListItem, "Scope" | "OwnerEventName" | "AccessLevel" | "AccessEventIDs" | "OriginEventID">): AccessInfo {
-  if (item.Scope === "event") return { kind: "event", eventName: item.OwnerEventName, eventIds: [] }
-  if (item.AccessLevel === "selected") return { kind: "selected", eventName: "", eventIds: item.AccessEventIDs }
-  if (item.AccessLevel === "own") return { kind: "own", eventName: "", eventIds: item.OriginEventID ? [item.OriginEventID] : [] }
-  if (item.AccessLevel === "none") return { kind: "none", eventName: "", eventIds: [] }
-  return { kind: "unknown", eventName: "", eventIds: [] }
 }
 
 /** A status the table filters by (several at once; none chosen = every active task). */
@@ -176,7 +163,7 @@ export function filtersFromSearch(search: string, isAdmin: boolean): CatalogFilt
     difficultyMin: min,
     difficultyMax: max,
     scope: scope === "catalog" || scope === "event" ? scope : scope === "all" && isAdmin ? "" : defaults.scope,
-    events: unique(params.getAll("event")),
+    events: (scope === "catalog" || scope === "all" ? false : scope === "event" || !isAdmin) ? unique(params.getAll("event")) : [],
     infrastructure: infra === "yes" || infra === "no" ? infra : "",
     suitability: suitability === "competition" || suitability === "mixed" || suitability === "not_for_events" ? suitability : "",
     sortBy: sortBy && (SORT_FIELDS as readonly string[]).includes(sortBy) ? sortBy : defaults.sortBy,
@@ -197,7 +184,7 @@ export function filtersToSearch(filters: CatalogFilters, isAdmin: boolean): stri
   if (filters.difficultyMin !== null) params.set("dmin", String(filters.difficultyMin))
   if (filters.difficultyMax !== null) params.set("dmax", String(filters.difficultyMax))
   if (filters.scope !== defaults.scope) params.set("scope", filters.scope || "all")
-  for (const event of filters.events) params.append("event", event)
+  if (filters.scope === "event") for (const event of filters.events) params.append("event", event)
   if (filters.infrastructure) params.set("infra", filters.infrastructure)
   if (filters.suitability) params.set("suitability", filters.suitability)
   if (filters.sortBy !== defaults.sortBy || filters.sortDir !== defaults.sortDir) {
@@ -224,7 +211,7 @@ export function loadCatalogPage(fetchPage: PageFetcher, filters: CatalogFilters,
     ...(filters.difficultyMin !== null ? { difficultyMin: filters.difficultyMin } : {}),
     ...(filters.difficultyMax !== null ? { difficultyMax: filters.difficultyMax } : {}),
     ...(filters.scope ? { scope: filters.scope } : {}),
-    ...(filters.events.length ? { events: filters.events.slice(0, MAX_EVENTS) } : {}),
+    ...(filters.scope === "event" && filters.events.length ? { events: filters.events.slice(0, MAX_EVENTS) } : {}),
     ...(filters.infrastructure ? { infrastructure: filters.infrastructure } : {}),
     ...(filters.suitability ? { suitability: filters.suitability } : {}),
     sortBy: filters.sortBy, sortDir: filters.sortDir, page, pageSize,

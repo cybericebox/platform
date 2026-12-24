@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), apiPost: vi.fn(), apiPut: vi.fn() }))
+vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), apiPost: vi.fn() }))
 
-import { ApiError, apiPost, apiPut } from "@/api/client"
-import { BULK_CHUNK, bulkArchive, bulkSetAccess, bulkUnarchive, runBulk } from "./bulk"
+import { ApiError, apiPost } from "@/api/client"
+import { BULK_CHUNK, bulkArchive, bulkUnarchive, runBulk } from "./bulk"
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `ex-${i + 1}`)
 
@@ -14,18 +14,10 @@ describe("bulk catalog actions", () => {
     vi.mocked(apiPost).mockResolvedValue({ Changed: 1, Skipped: 1, Items: [{ ID: "a", Exercise: { ID: "a", Name: "A", ArchivedAt: "2026-10-19T10:00:00Z" }, Code: 0 }, { ID: "b", Exercise: null, Code: 60957 }] })
     const result = await bulkArchive(["a", "b"])
     expect(apiPost).toHaveBeenCalledWith("/api/exercises/bulk/archive", { IDs: ["a", "b"] })
-    expect(result[0].Exercise).toMatchObject({ ID: "a", Tags: [], AccessEventIDs: [], ArchivedAt: "2026-10-19T10:00:00Z" })
+    expect(result[0].Exercise).toMatchObject({ ID: "a", Tags: [], ArchivedAt: "2026-10-19T10:00:00Z" })
     expect(result[1]).toEqual({ ID: "b", Exercise: null, Code: 60957 })
     await bulkUnarchive(["a"])
     expect(apiPost).toHaveBeenLastCalledWith("/api/exercises/bulk/unarchive", { IDs: ["a"] })
-  })
-
-  it("sends the access level, with events only for «selected»", async () => {
-    vi.mocked(apiPut).mockResolvedValue({ Changed: 0, Skipped: 0, Items: [] })
-    await bulkSetAccess(["a"], { AccessLevel: "none", EventIDs: ["e1"] })
-    expect(apiPut).toHaveBeenCalledWith("/api/exercises/bulk/access", { IDs: ["a"], AccessLevel: "none", EventIDs: [] })
-    await bulkSetAccess(["a"], { AccessLevel: "selected", EventIDs: ["e1"] })
-    expect(apiPut).toHaveBeenLastCalledWith("/api/exercises/bulk/access", { IDs: ["a"], AccessLevel: "selected", EventIDs: ["e1"] })
   })
 
   it("runs the selection in chunks and reports the progress after each", async () => {

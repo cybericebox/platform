@@ -11,7 +11,7 @@ import { InfrastructureIcon } from "@/components/exercises/OwnershipBadges"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Table, TableState } from "@/components/ui/table"
 import { COLUMN_SORT, COLUMN_WIDTH, MAX_WIDTH, MIN_WIDTH, NAME_COLUMN, NAME_MAX_WIDTH, NAME_MIN_WIDTH, NAME_WIDTH, clampWidth, type CatalogColumn, type ColumnSetting } from "@/lib/catalogColumns"
-import { AccessCell, AuthorCell, DifficultyCell, StatusCell, SubtaskCountCell, SuitabilityBadge, UpdatedCell } from "./CatalogCells"
+import { AuthorCell, DifficultyCell, StatusCell, SubtaskCountCell, SuitabilityBadge, UpdatedCell } from "./CatalogCells"
 import { columnLabel } from "./ColumnsMenu"
 import { cn } from "@/utils/cn"
 
@@ -107,9 +107,8 @@ function Tags({ tags }: { tags: string[] }) {
   return <HoverTooltip text={text} truncated><span className="catalog-tags">{tags.map((tag) => <span key={tag}>{tag}</span>)}</span></HoverTooltip>
 }
 
-function cell(key: CatalogColumn, item: ExerciseListItem, eventName: (id: string) => string | undefined): ReactNode {
+function cell(key: CatalogColumn, item: ExerciseListItem): ReactNode {
   switch (key) {
-    case "access": return <AccessCell item={item} eventName={eventName} />
     case "status": return <StatusCell item={item} compact />
     case "subtasks": return <SubtaskCountCell count={item.TaskCount} names={item.TaskNames} />
     case "variants": return <Count value={item.VariantCount} none={t("exercises.variants.none")} />
@@ -126,7 +125,7 @@ function cell(key: CatalogColumn, item: ExerciseListItem, eventName: (id: string
  * and order) scroll sideways. One line per row; long values are cut with an ellipsis and read in full in a tooltip.
  * Loading, empty and error fill the same block, centred.
  */
-export function CatalogTable({ rows, columns, nameWidth, onWidth, selected, selecting, selectable, atLimit, allOnPage, pageSelectable, onToggle, onToggleAll, duplicable, onDuplicate, sortProps, eventName, regionRef, busy, state, footer }: {
+export function CatalogTable({ rows, columns, nameWidth, onWidth, selected, selecting, selectable, atLimit, allOnPage, pageSelectable, onToggle, onToggleAll, duplicable, onDuplicate, sortProps, regionRef, busy, state, footer }: {
   rows: ExerciseListItem[]
   columns: ColumnSetting[]
   /** The user's width of “Name”; absent = default. */
@@ -144,7 +143,6 @@ export function CatalogTable({ rows, columns, nameWidth, onWidth, selected, sele
   duplicable?: (item: ExerciseListItem) => boolean
   onDuplicate?: (item: ExerciseListItem) => void
   sortProps: SortProps
-  eventName: (id: string) => string | undefined
   regionRef: RefObject<HTMLDivElement | null>
   busy: boolean
   state?: ReactNode
@@ -194,7 +192,7 @@ export function CatalogTable({ rows, columns, nameWidth, onWidth, selected, sele
             <SuitabilityBadge suitability={item.Suitability} />
             {duplicable?.(item) && <RowActions className="ml-auto" actions={[{ key: "duplicate", label: t("exercises.duplicate.actionNamed", { name: item.Name }), icon: <Copy aria-hidden="true" className="h-4 w-4" />, onSelect: () => onDuplicate?.(item) }]} />}
           </div></td>
-          {shown.map((key) => <td key={key}>{cell(key, item, eventName)}</td>)}
+          {shown.map((key) => <td key={key}>{cell(key, item)}</td>)}
           <td aria-hidden="true" className="catalog-filler" />
         </tr>
       })}</tbody>}

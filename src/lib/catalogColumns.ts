@@ -4,7 +4,7 @@
  * until then) never needs to know the columns. Nothing here mutates its input.
  */
 
-export const CATALOG_COLUMNS = ["access", "status", "subtasks", "variants", "author", "updated", "difficulty", "tags", "owner"] as const
+export const CATALOG_COLUMNS = ["status", "subtasks", "variants", "author", "updated", "difficulty", "tags", "owner"] as const
 export type CatalogColumn = (typeof CATALOG_COLUMNS)[number]
 
 /** A column: shown or hidden, in the list's order, and its own width in px (absent = the default width). */
@@ -20,9 +20,9 @@ export const NAME_COLUMN = "name"
  * Default widths in px. Every column has exactly its width (the user's or this one), so a narrower column always
  * stays narrower. “Name” is the one exception while the user has not set its width: it is at least NAME_WIDTH and
  * takes the space the other columns leave; once the user sets it, it is exact too and an empty filler takes the rest.
- * The shown-by-default columns with the selection box add up to 986px, so they fit the table block of a 1280px screen.
+ * The shown-by-default columns with the selection box add up to 862px, so they fit the table block of a 1280px screen.
  */
-export const COLUMN_WIDTH: Record<CatalogColumn, number> = { access: 124, status: 136, subtasks: 150, variants: 120, author: 120, updated: 124, difficulty: 150, tags: 180, owner: 160 }
+export const COLUMN_WIDTH: Record<CatalogColumn, number> = { status: 136, subtasks: 150, variants: 120, author: 120, updated: 124, difficulty: 150, tags: 180, owner: 160 }
 export const NAME_WIDTH = 200
 export const NAME_MIN_WIDTH = 200
 export const NAME_MAX_WIDTH = 900

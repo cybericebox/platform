@@ -72,12 +72,6 @@ describe('listExercisesPage', () => {
     expect(page.Items[0]).toMatchObject({ AuthorID: 'u1', AuthorName: 'Ада', AvgDifficulty: 3.5, TaskCount: 3 })
   })
 
-  it('keeps the server status, owner event and access event names', async () => {
-    mockApiGet.mockResolvedValueOnce({ Items: [{ ...rawListItem, Status: 'changed', AccessLevel: 'selected',
-      OwnerEvent: null, AccessEvents: [{ ID: 'ev1', Name: 'Winter CTF' }], AccessEventIDs: null }], Total: 1, Page: 1, PageSize: 50 })
-    const page = await listExercisesPage({ page: 1, pageSize: 50, sortBy: 'updated', sortDir: 'desc' })
-    expect(page.Items[0]).toMatchObject({ Status: 'changed', AccessEvents: [{ ID: 'ev1', Name: 'Winter CTF' }], AccessEventIDs: ['ev1'] })
-  })
 })
 
 describe('listExerciseTags', () => {

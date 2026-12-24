@@ -17,7 +17,7 @@ const item: ExerciseListItem = {
 
 function table(state?: React.ReactNode, rows = [item], onWidth = vi.fn(), columns = DEFAULT_COLUMNS, nameWidth?: number) {
   return render(<CatalogTable rows={rows} columns={columns} nameWidth={nameWidth} selected={new Map()} selecting selectable={() => true} atLimit={false} allOnPage={false} pageSelectable={1}
-    onToggle={vi.fn()} onToggleAll={vi.fn()} sortProps={{ activeField: "updated", direction: "desc", onSort: vi.fn() }} eventName={() => undefined}
+    onToggle={vi.fn()} onToggleAll={vi.fn()} sortProps={{ activeField: "updated", direction: "desc", onSort: vi.fn() }}
     regionRef={{ current: null }} busy={false} state={state} onWidth={onWidth} />)
 }
 
@@ -30,7 +30,7 @@ describe("CatalogTable", () => {
   it("gives every column but the unset name its own width; the name takes the rest, the filler none", () => {
     const { container } = table()
     const cols = [...container.querySelectorAll("col")]
-    expect(cols.slice(0, -1).map((col) => col.style.width)).toEqual(["44px", "", "124px", "136px", "150px", "120px", "120px", "124px"])
+    expect(cols.slice(0, -1).map((col) => col.style.width)).toEqual(["44px", "", "136px", "150px", "120px", "120px", "124px"])
     expect(cols.at(-1)).toHaveAttribute("data-catalog-filler")
     expect(cols.at(-1)!.style.width).toBe("0px")
     expect(container.querySelector("thead .catalog-filler")).toHaveAttribute("aria-hidden", "true")
@@ -38,16 +38,16 @@ describe("CatalogTable", () => {
     const data = container.querySelector("table")!
     expect(data).toHaveClass("catalog-data")
     // The sum of the columns with the name at its least (fits a 1280px screen's table block); the table scrolls sideways only below that.
-    expect(data.style.minWidth).toBe(`${44 + 200 + 124 + 136 + 150 + 120 + 120 + 124}px`)
+    expect(data.style.minWidth).toBe(`${44 + 200 + 136 + 150 + 120 + 120 + 124}px`)
     // Every column, the name included, has a resize handle.
-    expect(screen.getAllByRole("separator")).toHaveLength(7)
+    expect(screen.getAllByRole("separator")).toHaveLength(6)
     expect(screen.getByRole("link", { name: LONG })).toHaveClass("catalog-task-link")
   })
 
   it("keeps the same header and fills the block with a state, centred", () => {
     const { container } = table(<p>loading</p>, [])
     expect(container.querySelector("table")).toHaveClass("catalog-data-state")
-    expect(container.querySelectorAll("thead th")).toHaveLength(8)
+    expect(container.querySelectorAll("thead th")).toHaveLength(7)
     expect(container.querySelector("thead .catalog-filler")).toBeInTheDocument()
     expect(container.querySelector("tbody.ib-table__state")).toHaveTextContent("loading")
   })
@@ -58,7 +58,7 @@ describe("CatalogTable", () => {
     const author = screen.getAllByRole("separator").findLast((node) => node.getAttribute("aria-valuenow") === "120")!
     fireEvent.pointerDown(author, { pointerId: 1, button: 0, clientX: 500 })
     fireEvent.pointerMove(author, { pointerId: 1, clientX: 560 })
-    const authorCol = [...container.querySelectorAll("col")][6]
+    const authorCol = [...container.querySelectorAll("col")][5]
     expect(authorCol.style.width).toBe("180px")
     expect(onWidth).not.toHaveBeenCalled()
     fireEvent.pointerUp(author, { pointerId: 1, clientX: 560 })
@@ -115,7 +115,7 @@ describe("CatalogTable", () => {
     // The page saves them; the table then shows exactly those widths and every other column as it was.
     view.rerender(<CatalogTable rows={[item]} columns={columns.map((column) => column.key === "tags" ? { ...column, width: 330 } : column)} nameWidth={210}
       selected={new Map()} selecting selectable={() => true} atLimit={false} allOnPage={false} pageSelectable={1}
-      onToggle={vi.fn()} onToggleAll={vi.fn()} sortProps={{ activeField: "updated", direction: "desc", onSort: vi.fn() }} eventName={() => undefined}
+      onToggle={vi.fn()} onToggleAll={vi.fn()} sortProps={{ activeField: "updated", direction: "desc", onSort: vi.fn() }}
       regionRef={{ current: null }} busy={false} onWidth={onWidth} />)
     const after = widths(view.container)
     expect(after[1]).toBe("210px")
@@ -128,7 +128,7 @@ describe("CatalogTable", () => {
     const columns = DEFAULT_COLUMNS.map((column) => ({ ...column, visible: true }))
     const { container } = table(undefined, [item], onWidth, columns)
     const separators = screen.getAllByRole("separator")
-    expect(separators).toHaveLength(10)
+    expect(separators).toHaveLength(9)
     separators.forEach((handle) => {
       const start = Number(handle.getAttribute("aria-valuenow"))
       const min = Number(handle.getAttribute("aria-valuemin"))

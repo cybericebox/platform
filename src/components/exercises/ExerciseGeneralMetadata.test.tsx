@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import { useForm } from "react-hook-form"
 import { OWNERSHIP } from "@/test/exerciseFixtures"
 import type { Version, VersionResources } from "@/api/exercises/versions"
@@ -23,14 +23,14 @@ function draft(): DraftFormValues {
 
 function Card({ value = exercise, status = "changed", withResources = true, published = publication, usage = [] }: { value?: Exercise; status?: GeneralStatus; withResources?: boolean; published?: Version | null; usage?: string[] }) {
   const form = useForm<DraftFormValues>({ defaultValues: draft() })
-  return <ExerciseGeneralMetadata exercise={value} publishedVersion={published} publishedAt={published?.PublishedAt ?? null} eventName={() => undefined}
+  return <ExerciseGeneralMetadata exercise={value} publishedVersion={published} publishedAt={published?.PublishedAt ?? null}
     draftForm={form} status={status} resources={withResources ? resources : null} usageEvents={usage} />
 }
 
 const fact = (label: string) => screen.getByText(label, { selector: "dt, dt *" }).closest("div")!
 
 describe("General facts", () => {
-  it("lists status, publication, counts, the average difficulty of variant 1, the largest variant's resources, owner and author", () => {
+  it("lists status, publication, counts, the average difficulty of variant 1, the largest variant's resources and author", () => {
     render(<Card usage={["Winter CTF", "School CTF"]} />)
     expect(fact("admin.exGeneral.status")).toHaveTextContent("exercises.status.short.changed")
     expect(fact("admin.exGeneral.published")).toBeInTheDocument()
@@ -39,7 +39,8 @@ describe("General facts", () => {
     expect(fact("admin.exGeneral.difficulty")).toHaveTextContent("admin.ex.difficulty.medium")
     expect(fact("admin.exGeneral.resources")).toHaveTextContent("admin.exGeneral.resourcesValue")
     expect(fact("admin.exGeneral.status")).toHaveTextContent("exercises.res.heavy")
-    expect(fact("admin.exGeneral.owner")).toHaveTextContent("exercises.owner.catalog")
+    // A catalog module has an author, no separate owner.
+    expect(screen.queryByText("admin.exGeneral.owner")).toBeNull()
     expect(fact("admin.exGeneral.authorLabel")).toHaveTextContent("Creator Name")
     expect(fact("admin.exGeneral.usedIn")).toHaveTextContent("Winter CTF, School CTF")
   })
@@ -57,22 +58,4 @@ describe("General facts", () => {
     expect(averageDifficulty([{ Difficulty:"elementary" }, { Difficulty:"insane" }])).toBe(3.5)
   })
 
-  it("opens an availability-only dialog and keeps hidden names redacted", () => {
-    render(<Card value={{ ...exercise, AccessLevel:"selected", AccessEventIDs:["known", "hidden-secret-id"], AccessEvents:[{ ID:"known", Name:"Visible event" }] }} />)
-    fireEvent.click(screen.getByRole("button", { name:"exercises.access.level.selected" }))
-    const dialog = screen.getByRole("dialog", { name:"admin.exGeneral.access" })
-    expect(within(dialog).getByText("Visible event")).toBeInTheDocument()
-    expect(within(dialog).getByText("admin.exGeneral.redactedEvent")).toBeInTheDocument()
-    expect(within(dialog).queryByText("hidden-secret-id")).not.toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole("button", { name:"admin.exGeneral.close" }))
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
-  })
-
-  it("does not infer no access from an absent selected list", () => {
-    render(<Card value={{ ...exercise, AccessLevel:"selected", AccessEventIDs:[], AccessEvents:[] }} />)
-    fireEvent.click(screen.getByRole("button", { name:"exercises.access.level.selected" }))
-    expect(screen.getAllByText("exercises.access.level.selected").length).toBeGreaterThan(0)
-    expect(screen.getByText("admin.exGeneral.redactedEvents")).toBeInTheDocument()
-    expect(screen.queryByText("exercises.access.level.none")).not.toBeInTheDocument()
-  })
 })

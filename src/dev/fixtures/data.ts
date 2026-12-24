@@ -180,7 +180,7 @@ export function buildExercise() {
     ID: FIXTURE_EXERCISE_ID, Name: "Routing and service", Description: "Set up dynamic routing between two routers and find the hidden service behind them.",
     Tags: ["network", "academy"], DraftVersionID: FIXTURE_DRAFT_ID, PublishedVersionID: null, ArchivedAt: null, HasChanges: true,
     CreatedAt: NOW, CreatedBy: "u-fixture", AuthorName: "Test Author", UpdatedAt: NOW, UpdatedBy: "u-fixture", UpdatedByName: "Test Author",
-    Scope: "catalog", OwnerEventID: null, OwnerEventName: "", OwnerEvent: null, AccessLevel: "none", AccessEventIDs: [], AccessEvents: [],
+    Scope: "catalog", OwnerEventID: null, OwnerEventName: "", OwnerEvent: null,
     OriginEventID: null, ForkedFrom: null, Infrastructure: true, UsesConsole: true, ResourceHeavy: false, PendingProposalID: null,
     Permissions: { CanRead: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true },
   }

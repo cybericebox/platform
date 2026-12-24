@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 
-import { AccessCell, ResourceHeavyBadge, StatusCell, SubtaskCountCell, SuitabilityBadge, UpdatedCell } from "./CatalogCells"
+import { ResourceHeavyBadge, StatusCell, SubtaskCountCell, SuitabilityBadge, UpdatedCell } from "./CatalogCells"
 import { LIST_EXTRAS, OWNERSHIP } from "@/test/exerciseFixtures"
 import type { ExerciseListItem } from "@/api/exercises/catalog"
 
@@ -68,15 +68,5 @@ describe("compact cells", () => {
     expect(container).toHaveTextContent("—")
     rerender(<SubtaskCountCell count={0} />)
     expect(container).toHaveTextContent("0")
-  })
-})
-
-describe("AccessCell", () => {
-  it("keeps the number of events visible when the column is too narrow for the words", () => {
-    render(<AccessCell item={{ ...OWNERSHIP, ID: "e1", AccessLevel: "selected", AccessEventIDs: ["ev1", "ev2"] }} eventName={() => undefined} />)
-    // the words are cut with an ellipsis, the number is its own part that never shrinks
-    expect(screen.getByText("exercises.access.level.selected")).toHaveClass("truncate")
-    expect(screen.getByText("exercises.accessCol.count")).toHaveClass("shrink-0")
-    expect(screen.getByRole("button")).toHaveClass("max-w-full", "min-w-0")
   })
 })

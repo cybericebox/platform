@@ -6,7 +6,6 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { approveProposal, listProposals, rejectProposal, type Proposal, type ProposalStatus } from "@/api/exercises/proposals"
 import { GuideLink } from "@/components/exercises/GuideLink"
-import { AccessLevelFields, accessValueValid, type AccessValue } from "@/components/exercises/AccessLevelFields"
 import { useExerciseAccess } from "@/components/shell/AccessContext"
 import { NoAccessScreen } from "@/components/shell/NoAccessScreen"
 import { Button } from "@/components/ui/button"
@@ -32,26 +31,22 @@ const STATUSES: ProposalStatus[] = ["pending", "approved", "rejected"]
 function ApproveDialog({ proposal, onClose, onDone }: { proposal: Proposal; onClose: () => void; onDone: (proposal: Proposal) => void }) {
   const t = useT()
   const [name, setName] = useState(proposal.ExerciseName)
-  const [access, setAccess] = useState<AccessValue>({ level: "none", eventIds: [] })
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)
-  const [accessError, setAccessError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const [touched, setTouched] = useState(false)
   const nameValid = name.trim().length >= 3 && name.trim().length <= 50
 
   async function approve() {
     setNameError(null)
-    setAccessError(null)
     setBusy(true)
     try {
-      const approved = await approveProposal(proposal.ID, { Name: name, AccessLevel: access.level, EventIDs: access.eventIds, Note: note })
+      const approved = await approveProposal(proposal.ID, { Name: name, Note: note })
       onDone(approved)
     } catch (error) {
       // The name is taken in the catalog (a unique-name violation answers 40903).
       if (exerciseErrorCode(error) === ERR_EXERCISE_EXISTS) setNameError(t("exercises.err.nameExists"))
       else if (exerciseErrorCode(error) === 20908) setNameError(t("admin.ex.err.nameInvalid"))
-      else if (exerciseErrorCode(error) === 20953) setAccessError(exerciseErrorMessage(error))
       else toastApiError(error, () => void approve())
     } finally {
       setBusy(false)
@@ -69,7 +64,6 @@ function ApproveDialog({ proposal, onClose, onDone }: { proposal: Proposal; onCl
           <Field label={t("exercises.proposals.name")} required error={nameError ?? (touched && !nameValid ? t("admin.ex.err.nameInvalid") : undefined)}>
             {(control) => <Input {...control} value={name} onChange={(event) => { setName(event.target.value); setNameError(null) }} onBlur={() => setTouched(true)} disabled={busy} />}
           </Field>
-          <AccessLevelFields error={accessError} value={access} onChange={(value) => { setAccess(value); setAccessError(null) }} allowOwn originEventName={proposal.EventName} disabled={busy} />
           <div className="space-y-1.5">
             <Label htmlFor="approve-note">{t("exercises.proposals.decisionNote")}</Label>
             <Textarea id="approve-note" rows={2} value={note} onChange={(event) => setNote(event.target.value)} disabled={busy} />
@@ -77,7 +71,7 @@ function ApproveDialog({ proposal, onClose, onDone }: { proposal: Proposal; onCl
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("admin.exPage.dialog.cancel")}</Button>
-          <Button type="button" busy={busy} disabled={!nameValid || !accessValueValid(access)} onClick={() => void approve()}>{busy ? t("exercises.proposals.approving") : t("exercises.proposals.approve")}</Button>
+          <Button type="button" busy={busy} disabled={!nameValid} onClick={() => void approve()}>{busy ? t("exercises.proposals.approving") : t("exercises.proposals.approve")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

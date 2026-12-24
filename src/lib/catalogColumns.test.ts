@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 import { DEFAULT_COLUMNS, MAX_WIDTH, MIN_WIDTH, NAME_COLUMN, NAME_MIN_WIDTH, clampWidth, isDefaultColumns, isDefaultLayout, layoutToStored, moveColumn, normalizeColumns, normalizeLayout, toggleColumn, withLocalWidths, withWidth } from "./catalogColumns"
 
 describe("catalog columns", () => {
-  it("shows access, status, subtasks, variants, author and updated by default", () => {
-    expect(DEFAULT_COLUMNS.filter((column) => column.visible).map((column) => column.key)).toEqual(["access", "status", "subtasks", "variants", "author", "updated"])
+  it("shows status, subtasks, variants, author and updated by default", () => {
+    expect(DEFAULT_COLUMNS.filter((column) => column.visible).map((column) => column.key)).toEqual(["status", "subtasks", "variants", "author", "updated"])
     expect(isDefaultColumns(normalizeColumns(null))).toBe(true)
   })
 
@@ -18,7 +18,7 @@ describe("catalog columns", () => {
 
   it("moves within bounds and toggles one column without touching the input", () => {
     const moved = moveColumn(DEFAULT_COLUMNS, 0, 2)
-    expect(moved.map((column) => column.key).slice(0, 3)).toEqual(["status", "subtasks", "access"])
+    expect(moved.map((column) => column.key).slice(0, 3)).toEqual(["subtasks", "variants", "status"])
     expect(moveColumn(DEFAULT_COLUMNS, 0, -5)).toBe(DEFAULT_COLUMNS)
     expect(moveColumn(DEFAULT_COLUMNS, 8, 99)).toBe(DEFAULT_COLUMNS)
     const toggled = toggleColumn(DEFAULT_COLUMNS, "tags")
@@ -30,8 +30,8 @@ describe("catalog columns", () => {
 
 describe("column widths", () => {
   it("keeps a stored width inside the column's bounds and treats 0 or garbage as unset", () => {
-    const columns = normalizeColumns([{ key: "author", visible: true, width: 10 }, { key: "status", visible: true, width: 5000 }, { key: "access", visible: true, width: 0 }, { key: "tags", visible: false, width: "wide" }])
-    expect(columns.slice(0, 4)).toEqual([{ key: "author", visible: true, width: MIN_WIDTH }, { key: "status", visible: true, width: MAX_WIDTH }, { key: "access", visible: true }, { key: "tags", visible: false }])
+    const columns = normalizeColumns([{ key: "author", visible: true, width: 10 }, { key: "status", visible: true, width: 5000 }, { key: "variants", visible: true, width: 0 }, { key: "tags", visible: false, width: "wide" }])
+    expect(columns.slice(0, 4)).toEqual([{ key: "author", visible: true, width: MIN_WIDTH }, { key: "status", visible: true, width: MAX_WIDTH }, { key: "variants", visible: true }, { key: "tags", visible: false }])
   })
 
   it(`stores the "Name" width on a name entry and reads it back`, () => {

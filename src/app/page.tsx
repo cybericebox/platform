@@ -86,7 +86,7 @@ export default function Page() {
   // A row is exportable per the server (a moderator: their events' tasks); an older API falls back to the RBAC right.
   const exportable = (item: ExerciseListItem) => item.Permissions ? item.Permissions.CanExport : canExport
   // A row is selectable for export or a bulk action (archive, access) the server allows on it.
-  const selectable = (item: ExerciseListItem) => exportable(item) || Boolean(item.Permissions?.CanEdit || item.Permissions?.CanManageAccess)
+  const selectable = (item: ExerciseListItem) => exportable(item) || Boolean(item.Permissions?.CanEdit)
   const selecting = canExport || access.CanCreateCatalog || access.Events.some((event) => event.CanWrite)
   const pageRows = rows.filter(selectable)
   const allOnPage = pageRows.length > 0 && pageRows.every((row) => selected.has(row.ID))
@@ -238,7 +238,7 @@ export default function Page() {
             : loading && rows.length === 0 ? <LoadingArea label={t("admin.loading")} />
             : rows.length === 0 ? <EmptyFiltered filtered={filtered} canWrite={canWrite} picture="cards" onReset={() => { setSearch(""); update({ ...clearedFilters(filters, isAdmin), search: "" }) }} /> : undefined} />
         : <CatalogTable rows={rows} columns={columns} nameWidth={catalogColumns.layout.nameWidth} onWidth={catalogColumns.setWidth} selected={selected} selecting={selecting} selectable={selectable} atLimit={atLimit} allOnPage={allOnPage} pageSelectable={pageRows.length}
-          onToggle={toggle} onToggleAll={toggleAll} duplicable={duplicable} onDuplicate={setCopying} sortProps={sortProps} eventName={eventName} regionRef={tableScrollRef} busy={loading}
+          onToggle={toggle} onToggleAll={toggleAll} duplicable={duplicable} onDuplicate={setCopying} sortProps={sortProps} regionRef={tableScrollRef} busy={loading}
           state={error ? <LoadError message={t("admin.ex.loadError")} error={error.cause} onRetry={retry} />
             : loading && rows.length === 0 ? <LoadingArea label={t("admin.loading")} />
             : rows.length === 0 ? <EmptyFiltered filtered={filtered} canWrite={canWrite} picture="table" onReset={() => { setSearch(""); update({ ...clearedFilters(filters, isAdmin), search: "" }) }} /> : undefined}

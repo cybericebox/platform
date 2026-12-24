@@ -26,7 +26,6 @@ export type EditorPageData = {
   exercise: Exercise | null
   publishedVersion: Version | null
   publishedAt: string | null
-  eventName: (id: string) => string | undefined
   /** The status the facts panel shows (see lib/catalogList headerStatus). */
   status: GeneralStatus
   resources: VersionResources | null
