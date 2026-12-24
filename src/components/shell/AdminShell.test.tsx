@@ -12,7 +12,7 @@ vi.mock("@/api/client", () => ({ apiPost: vi.fn() }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/components/brand/Logo", () => ({ Logo: () => <span>crest</span>, CREST_SRC: "/crest.png" }))
 vi.mock("./TopBar", () => ({ TopBar: ({ crumbs = [], onMenuClick, menuOpen }: { crumbs?: { label: string }[]; onMenuClick?: () => void; menuOpen?: boolean }) => <><button onClick={onMenuClick} aria-expanded={!!menuOpen}>menu</button><p data-testid="bar-title">{crumbs.map((crumb) => crumb.label).join(" > ")}</p></> }))
-vi.mock("./Sidebar", () => ({ Sidebar: ({ onClose }: { onClose?: () => void }) => <aside aria-label="sidebar">{onClose && <button onClick={onClose}>admin.shell.closeMenu</button>}</aside> }))
+vi.mock("./Sidebar", async (importOriginal) => ({ navGroupLabel: (await importOriginal<typeof import("./Sidebar")>()).navGroupLabel, Sidebar: ({ onClose }: { onClose?: () => void }) => <aside aria-label="sidebar">{onClose && <button onClick={onClose}>admin.shell.closeMenu</button>}</aside> }))
 vi.mock("./SiteBanner", () => ({ SiteBannerBar: () => <div data-testid="site-banners" /> }))
 
 const replace = vi.fn()
@@ -84,6 +84,8 @@ describe("admin shell", () => {
     const backdrop = screen.getByTestId("menu-backdrop")
     fireEvent.pointerDown(backdrop, { button: 0 })
     fireEvent.click(backdrop)
+    // A modal layer acts on the press once its click is through.
+    await act(async () => {})
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
@@ -97,35 +99,42 @@ describe("admin shell", () => {
   })
 
   it("titles the top bar and the document by route, never 'Home' for other sections", () => {
+    media.matches = false
     path.value = "/resources/"
     render(<AdminShell><span>content</span></AdminShell>)
-    expect(screen.getByTestId("bar-title")).toHaveTextContent("admin.nav.resources")
+    expect(screen.getByTestId("bar-title")).toHaveTextContent("admin.nav.section.platform > admin.nav.resources")
     expect(document.title).toBe("admin.title.template")
   })
 
   it("shows the crumbs a page reports instead of the bare section, and no h1 of its own", () => {
+    media.matches = false
     function Page() {
       usePageMeta("Новий захід", [{ label: "Заходи", href: "/events" }, { label: "Новий захід" }])
       return <span>content</span>
     }
     path.value = "/events/new/"
     render(<AdminShell><Page /></AdminShell>)
-    expect(screen.getByTestId("bar-title")).toHaveTextContent("Заходи > Новий захід")
+    expect(screen.getByTestId("bar-title")).toHaveTextContent("admin.shell.title > Заходи > Новий захід")
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument()
   })
 
   it("uses the section-less title on an unknown route", () => {
+    media.matches = false
     path.value = "/somewhere-new/"
     render(<AdminShell><span>content</span></AdminShell>)
     expect(screen.getByTestId("bar-title")).toHaveTextContent("admin.shell.title")
     expect(document.title).toBe("meta.title")
   })
 
-  it("places site banners above both navigation areas", () => {
+  it("places site banners above the navigation: the side menu wide, the top bar narrow", () => {
+    const { unmount } = render(<AdminShell><span>content</span></AdminShell>)
+    expect(screen.getByTestId("site-banners").compareDocumentPosition(screen.getByRole("complementary", { name: "sidebar" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByTestId("bar-title")).not.toBeInTheDocument()
+    unmount()
+
+    media.matches = false
     render(<AdminShell><span>content</span></AdminShell>)
-    const banners = screen.getByTestId("site-banners")
-    expect(banners.compareDocumentPosition(screen.getByRole("complementary", { name: "sidebar" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(banners.compareDocumentPosition(screen.getByTestId("bar-title")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId("site-banners").compareDocumentPosition(screen.getByTestId("bar-title")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("has no compact sidebar mode", () => {

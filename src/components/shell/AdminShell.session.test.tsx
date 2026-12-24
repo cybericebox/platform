@@ -7,7 +7,7 @@ import { ApiError } from "@/api/client"
 vi.mock("@/lib/useRole", () => ({ useRole: vi.fn() }))
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard" }))
 vi.mock("./SignInRedirect", () => ({ SignInRedirect: () => <div>redirecting-to-sign-in</div> }))
-vi.mock("./Sidebar", () => ({ Sidebar: () => <aside>side menu</aside> }))
+vi.mock("./Sidebar", () => ({ navGroupLabel: () => null, Sidebar: () => <aside>side menu</aside> }))
 vi.mock("./TopBar", () => ({ TopBar: ({ brand }: { brand?: boolean }) => <header>{brand ? "bar with logo" : "top bar"}</header> }))
 vi.mock("./SiteBanner", () => ({ SiteBannerBar: () => null }))
 vi.mock("./MobileDrawer", () => ({ MobileDrawer: () => null }))
@@ -32,12 +32,14 @@ describe("AdminShell session gate", () => {
     expect(screen.getByText(/0a1b2c3d/)).toBeInTheDocument()
   })
 
-  it("a failed session check keeps the site frame: side menu and top bar stand around the error", () => {
+  it.each([
+    ["wide", true, "side menu"],
+    ["narrow", false, "top bar"],
+  ])("a failed session check keeps the site frame on a %s screen: the navigation stands around the error", (_, wide, navigation) => {
     vi.mocked(useRole).mockReturnValue({ ...base, role: null, isLoading: false, error: new Error("API 500") })
-    window.matchMedia = (() => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+    window.matchMedia = (() => ({ matches: wide, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
     render(<AdminShell><p>page content</p></AdminShell>)
-    expect(screen.getByText("side menu")).toBeInTheDocument()
-    expect(screen.getByText("top bar")).toBeInTheDocument()
+    expect(screen.getByText(navigation)).toBeInTheDocument()
     expect(screen.getByRole("main")).toContainElement(screen.getByRole("heading", { level: 1 }))
     expect(screen.queryByText("page content")).not.toBeInTheDocument()
   })

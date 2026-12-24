@@ -49,17 +49,16 @@ describe("top bar", () => {
 
   it("keeps theme choices behind one expandable account row on every screen and preserves view-only badges", async () => {
     role.value = "admin_viewer"
-    const { container } = render(<TopBar crumbs={[{ label: "Заходи" }]} />)
+    render(<TopBar crumbs={[{ label: "Заходи" }]} />)
     expect(screen.queryByRole("radiogroup", { name: "theme.label" })).not.toBeInTheDocument()
     expect(screen.queryByRole("radio")).not.toBeInTheDocument()
-    expect(container.querySelector("header span.max-md\\:hidden")).toHaveTextContent("admin.role.viewOnlyBadge")
     fireEvent.keyDown(screen.getByRole("button", { name: "accountMenu.label" }), { key: "ArrowDown" })
     const theme = screen.getByRole("menuitem", { name: /theme.label/ })
     expect(theme).toHaveTextContent("theme.system")
     expect(theme).toHaveAttribute("aria-expanded", "false")
     expect(theme.closest(".md\\:hidden")).toBeNull()
     expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument()
-    expect(screen.getAllByText("admin.role.viewOnlyBadge")).toHaveLength(2)
+    expect(screen.getByText("admin.role.viewOnlyBadge")).toBeInTheDocument()
     fireEvent.click(theme)
     const light = await screen.findByRole("menuitemradio", { name: "theme.light" })
     expect(theme).toHaveAttribute("aria-expanded", "true")
@@ -90,19 +89,21 @@ describe("top bar", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "accountMenu.label" })).toHaveFocus())
   })
 
-  it("keeps only the section link in the top bar, without duplicating the page heading", () => {
+  it("shows the path to the page: links up to it, the page itself as current text, never a heading", () => {
     role.value = "admin"
     render(<TopBar crumbs={[{ label: "Заходи", href: "/events" }, { label: "Новий захід" }]} />)
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Заходи" })).toHaveAttribute("href", "/events")
-    expect(screen.queryByText("Новий захід")).not.toBeInTheDocument()
+    expect(screen.getByText("Новий захід")).toHaveAttribute("aria-current", "page")
+    expect(screen.queryByRole("link", { name: "Новий захід" })).not.toBeInTheDocument()
   })
 
-  it("keeps a deep object's name and leaf title out of the top bar", () => {
+  it("links every step of a deep path except the page itself", () => {
     render(<TopBar crumbs={[{ label: "Помилки", href: "/errors" }, { label: "Назва обʼєкта", href: "/errors/object" }, { label: "Контрольна перевірка доставки CIB-NOTIFY-20261015-e8605811" }]} />)
     expect(screen.getByRole("link", { name: "Помилки" })).toHaveAttribute("href", "/errors")
-    expect(screen.queryByText("Назва обʼєкта")).not.toBeInTheDocument()
-    expect(screen.queryByText(/CIB-NOTIFY/)).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Назва обʼєкта" })).toHaveAttribute("href", "/errors/object")
+    expect(screen.getByText(/CIB-NOTIFY/)).toHaveAttribute("aria-current", "page")
+    expect(screen.queryByRole("link", { name: /CIB-NOTIFY/ })).not.toBeInTheDocument()
   })
 
   it("a top-level page shows its section as plain text, not a link to itself", () => {
