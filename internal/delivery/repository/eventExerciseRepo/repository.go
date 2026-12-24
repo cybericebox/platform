@@ -15,6 +15,7 @@ import (
 )
 
 type Queries interface {
+	EventPinsExerciseVersion(ctx context.Context, arg postgres.EventPinsExerciseVersionParams) (bool, error)
 	CreateEventExercise(ctx context.Context, arg postgres.CreateEventExerciseParams) (postgres.EventExercise, error)
 	GetEventExerciseByID(ctx context.Context, arg postgres.GetEventExerciseByIDParams) (postgres.EventExercise, error)
 	SupersedeEventExercise(ctx context.Context, arg postgres.SupersedeEventExerciseParams) (int64, error)
@@ -168,6 +169,10 @@ func (r *Repository) HasAttempts(ctx context.Context, id uuid.UUID) (bool, error
 
 // HasActiveFamily: an active attachment already uses the exercise, a fork of
 // it or its fork source.
+func (r *Repository) PinsVersion(ctx context.Context, eventID, exerciseID, versionID uuid.UUID) (bool, error) {
+	return r.q.EventPinsExerciseVersion(ctx, postgres.EventPinsExerciseVersionParams{EventID: eventID, ExerciseID: exerciseID, ExerciseVersionID: versionID})
+}
+
 func (r *Repository) HasActiveFamily(ctx context.Context, eventID, exerciseID uuid.UUID) (bool, error) {
 	return r.q.EventHasActiveExerciseFamily(ctx, postgres.EventHasActiveExerciseFamilyParams{EventID: eventID, ExerciseID: exerciseID})
 }

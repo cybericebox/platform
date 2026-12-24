@@ -73,6 +73,17 @@ SELECT EXISTS (SELECT 1
                    OR attached.forked_from_exercise_id = candidate.id
                    OR candidate.forked_from_exercise_id = attached.id))::boolean;
 
+-- name: EventPinsExerciseVersion :one
+-- Whether an attachment the event holds now pins exactly this version of exactly this exercise. No relative counts: a
+-- fork, a source or another version is another content.
+SELECT EXISTS (SELECT 1
+               FROM event_exercises ee
+               WHERE ee.event_id = sqlc.arg(event_id)
+                 AND ee.status = 0
+                 AND ee.detached_at IS NULL
+                 AND ee.exercise_id = sqlc.arg(exercise_id)
+                 AND ee.exercise_version_id = sqlc.arg(exercise_version_id))::boolean;
+
 -- name: FindEventFork :one
 -- The event's own, active fork of a source exercise (reused by "fork").
 SELECT *

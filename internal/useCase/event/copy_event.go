@@ -7,6 +7,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
@@ -378,7 +379,25 @@ func (u *EventUseCase) copiedExercise(
 			Err()
 	}
 	if !source.IsEventScoped() {
+		// Connecting a module to the new event is an add like any other: who copies the event needs the use of it.
+		usable, useErr := exercises.UsableBy(ctx, source.ID, by, newEventID)
+		if useErr != nil {
+			return uuid.Nil, uuid.Nil, nil, model.ErrPlatform.WithError(useErr).WithMessage("Failed to check exercise access").Err()
+		}
+		if !usable {
+			return uuid.Nil, uuid.Nil, nil, eventExerciseModel.ErrEventExerciseNotAvailable.Err()
+		}
 		return set.ExerciseID, set.ExerciseVersionID, nil, nil
+	}
+	// The event's own copy of a catalog module is copied again: that needs the right to copy the module.
+	if source.ForkedFromExerciseID.Valid {
+		held, heldErr := rights.Can(ctx, by, rights.ModuleCopy, rights.Module(source.ForkedFromExerciseID.UUID, uuid.Nil))
+		if heldErr != nil {
+			return uuid.Nil, uuid.Nil, nil, heldErr
+		}
+		if !held {
+			return uuid.Nil, uuid.Nil, nil, eventExerciseModel.ErrEventExerciseNotAvailable.Err()
+		}
 	}
 	pinned, err := exercises.GetVersion(ctx, set.ExerciseVersionID)
 	if err != nil {

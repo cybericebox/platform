@@ -23890,60 +23890,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/exercises/bulk/grants": {
-            "post": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "access"
-                ],
-                "summary": "Give one role to a person or a group on several modules",
-                "parameters": [
-                    {
-                        "description": "modules (1..200), who, which role, until when",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/accessRole.bulkGrantRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/accessRole.bulkGrantResponse"
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
         "/exercises/bulk/unarchive": {
             "post": {
                 "consumes": [
@@ -35882,57 +35828,6 @@ const docTemplate = `{
                 },
                 "UserID": {
                     "type": "string"
-                }
-            }
-        },
-        "accessRole.bulkGrantRequest": {
-            "type": "object",
-            "required": [
-                "IDs",
-                "Role",
-                "SubjectType"
-            ],
-            "properties": {
-                "Email": {
-                    "type": "string"
-                },
-                "ExpiresAt": {
-                    "type": "string"
-                },
-                "IDs": {
-                    "type": "array",
-                    "maxItems": 200,
-                    "minItems": 1,
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "Role": {
-                    "type": "string"
-                },
-                "SubjectID": {
-                    "type": "string"
-                },
-                "SubjectType": {
-                    "type": "string",
-                    "enum": [
-                        "user",
-                        "group"
-                    ]
-                }
-            }
-        },
-        "accessRole.bulkGrantResponse": {
-            "type": "object",
-            "properties": {
-                "Code": {
-                    "type": "integer"
-                },
-                "ID": {
-                    "type": "string"
-                },
-                "OK": {
-                    "type": "boolean"
                 }
             }
         },

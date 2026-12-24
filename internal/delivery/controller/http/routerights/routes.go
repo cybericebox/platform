@@ -26,7 +26,6 @@ var routes = map[string]Need{
 	"POST /exercises/:id/grants":                                            oneOf(rights.ModuleAccessGrant),
 	"DELETE /exercises/:id/grants/:grantID":                                 oneOf(rights.ModuleAccessGrant),
 	"PATCH /exercises/:id/grants/:grantID":                                  oneOf(rights.ModuleAccessGrant),
-	"POST /exercises/bulk/grants":                                           oneOf(rights.ModuleAccessGrant),
 	"PUT /exercises/:id/owner":                                              oneOf(rights.ModuleOwnerReplace),
 	"GET /access/groups":                                                    oneOf(rights.GroupsManage),
 	"POST /access/groups":                                                   oneOf(rights.GroupsManage),

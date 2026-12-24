@@ -135,7 +135,7 @@ func roleFits(role Role, o Object) error {
 	switch {
 	case role.Key == rights.RoleEventOwner || role.Key == rights.RoleModuleOwner:
 	case o.ModuleID != uuid.Nil:
-		fits = role.Kind == rights.KindModule
+		fits = moduleDialogRole(role.Key)
 	case o.EventID != uuid.Nil:
 		fits = role.Kind == rights.KindEvent && (role.EventID == nil || *role.EventID == o.EventID)
 	default:
@@ -145,6 +145,12 @@ func roleFits(role Role, o Object) error {
 		return accessRoleModel.ErrRoleNotForObject.Err()
 	}
 	return nil
+}
+
+// moduleDialogRole says whether the author of a module gives this role. Grants of other module roles that exist stay
+// valid; they are shown and can be taken back, no more.
+func moduleDialogRole(key string) bool {
+	return key == rights.RoleModuleUses || key == rights.RoleModuleReads || key == rights.RoleModuleEditor
 }
 
 // setElsewhere: the moderator and the observer of an event are given and taken on the staff page of the event, which also

@@ -13,7 +13,7 @@ import (
 	"github.com/cybericebox/backend/internal/testhelpers"
 )
 
-// Migration 0313 names the creator of a catalog module its owner and gives the owners of events the use of what their
+// Migration 0315 names the creator of a catalog module its owner and gives the owners of events the use of what their
 // events could use; going down takes exactly that back.
 func TestModuleAccessMigrationKeepsWhatEventsHad(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
@@ -25,7 +25,7 @@ func TestModuleAccessMigrationKeepsWhatEventsHad(t *testing.T) {
 	m, err := migrate.NewWithDatabaseInstance("file://migrations", "postgres", driver)
 	require.NoError(t, err)
 	defer func() { _, _ = m.Close() }()
-	require.NoError(t, m.Migrate(312))
+	require.NoError(t, m.Migrate(313))
 
 	author, organiser := mustSeedUser(t, db, "module-author@test.test"), mustSeedUser(t, db, "module-organiser@test.test")
 	event := mustSeedEventForParticipants(t, db, "modmig")

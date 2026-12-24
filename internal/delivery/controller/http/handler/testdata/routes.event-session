@@ -599,7 +599,6 @@ GET /api/exercises/access | refused
 POST /api/exercises/answer-check | refused
 GET /api/exercises/authors | refused
 POST /api/exercises/bulk/archive | refused
-POST /api/exercises/bulk/grants | refused
 POST /api/exercises/bulk/unarchive | refused
 GET /api/exercises/capabilities | refused
 GET /api/exercises/deploys | refused

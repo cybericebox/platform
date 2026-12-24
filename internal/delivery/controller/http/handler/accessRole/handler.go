@@ -38,7 +38,6 @@ type IUseCase interface {
 	GrantAccessRole(ctx context.Context, o accessUseCase.Object, in accessUseCase.GrantInput) (uuid.UUID, error)
 	RevokeAccessGrant(ctx context.Context, o accessUseCase.Object, id uuid.UUID) error
 	UpdateModuleGrant(ctx context.Context, moduleID, grantID uuid.UUID, in accessUseCase.GrantPatch) (uuid.UUID, error)
-	GrantOnModules(ctx context.Context, moduleIDs []uuid.UUID, in accessUseCase.GrantInput) ([]accessUseCase.ModuleGrantResult, error)
 	SetModuleAuthor(ctx context.Context, moduleID uuid.UUID, email string) error
 	RequireEventWritable(ctx context.Context, eventID uuid.UUID) error
 	RequireAccessRight(ctx context.Context, o accessUseCase.Object, right rights.Right) error
@@ -116,9 +115,7 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	modules.POST("", module, h.requireManage, byAddress, stepUp, h.grant)
 	modules.PATCH(":grantID", module, h.requireManage, stepUp, h.updateModuleGrant)
 	modules.DELETE(":grantID", module, h.requireManage, stepUp, h.revoke)
-	// No single module in the path: the right is held somewhere, and every module is checked by the rule of its own grant.
-	r.POST("exercises/bulk/grants", signedIn, module, byAddress, stepUp, h.grantOnModules)
-	r.PUT("exercises/:id/owner", signedIn, module, h.requireManage, stepUp, h.setModuleAuthor)
+	r.PUT("exercises/:id/owner", signedIn, module, h.requireManage, byAddress, stepUp, h.setModuleAuthor)
 }
 
 // requireRead and requireManage are the layer of a route that asks the right of its line in the table of rights, on

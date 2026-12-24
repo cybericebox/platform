@@ -24,7 +24,7 @@ EXECUTE FUNCTION exercise_author_owns();
 -- The catalog modules there are: the one who created each owns it, when the account is alive.
 WITH added AS (
     INSERT INTO module_access_grants (exercise_id, subject_id, role_key, reason)
-        SELECT e.id, u.id, 'module_owner', 'migration 0313'
+        SELECT e.id, u.id, 'module_owner', 'migration 0315'
         FROM exercises e
                  JOIN users u ON u.id = e.created_by AND u.deleted_at IS NULL
         WHERE e.scope = 0
@@ -32,7 +32,7 @@ WITH added AS (
         RETURNING exercise_id, subject_id, role_key)
 INSERT
 INTO access_grant_log (action, scope_type, module_id, subject_id, role_key, reason)
-SELECT 'grant', 'module', exercise_id, subject_id, role_key, 'migration 0313'
+SELECT 'grant', 'module', exercise_id, subject_id, role_key, 'migration 0315'
 FROM added;
 
 -- What events had, their owners get: the modules opened to an event, the ones limited to their event of origin and the
@@ -51,7 +51,7 @@ WITH had AS (SELECT a.exercise_id, a.event_id
              WHERE ee.status = 0 AND ee.detached_at IS NULL),
      added AS (
          INSERT INTO module_access_grants (exercise_id, subject_id, role_key, reason)
-             SELECT DISTINCT had.exercise_id, g.subject_id, 'module_uses', 'migration 0313'
+             SELECT DISTINCT had.exercise_id, g.subject_id, 'module_uses', 'migration 0315'
              FROM had
                       JOIN event_access_grants g
                            ON g.event_id = had.event_id AND g.subject_type = 'user' AND g.role_key = 'event_owner'
@@ -60,7 +60,7 @@ WITH had AS (SELECT a.exercise_id, a.event_id
              RETURNING exercise_id, subject_id, role_key)
 INSERT
 INTO access_grant_log (action, scope_type, module_id, subject_id, role_key, reason)
-SELECT 'grant', 'module', exercise_id, subject_id, role_key, 'migration 0313'
+SELECT 'grant', 'module', exercise_id, subject_id, role_key, 'migration 0315'
 FROM added;
 
 -- Giving access to a module and handing it over are the author's, no longer part of the administrator and catalog roles.

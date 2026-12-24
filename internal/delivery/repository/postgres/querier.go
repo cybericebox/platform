@@ -619,6 +619,9 @@ type Querier interface {
 	// not archived and has at least one active member. An empty group or a blocked person leaves nobody to decide, so the
 	// organisers keep deciding until there is somebody.
 	EventHasLiveJury(ctx context.Context, eventID uuid.UUID) (bool, error)
+	// Whether an attachment the event holds now pins exactly this version of exactly this exercise. No relative counts: a
+	// fork, a source or another version is another content.
+	EventPinsExerciseVersion(ctx context.Context, arg EventPinsExerciseVersionParams) (bool, error)
 	// Whether any event (archived included) carries the tag. Deleted events are gone
 	// from the table, so this is "the tag belongs to an event that still exists".
 	EventTagExists(ctx context.Context, tag string) (bool, error)

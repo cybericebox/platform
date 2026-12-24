@@ -93,16 +93,16 @@ func (u *EventUseCase) AttachExercise(ctx context.Context, eventID uuid.UUID, in
 // the lab (that kind belongs to the Academy: an attach, an update to a newer version and a revert all refuse it).
 func (u *EventUseCase) attachableVersion(ctx context.Context, eventID, versionID, by uuid.UUID, currentOnly bool) (exerciseModel.ExerciseVersion, exerciseModel.Exercise, error) {
 	// Who connects a module, or a version of it, uses it and so needs the use of it.
-	return u.loadVersion(ctx, eventID, versionID, currentOnly, true, func(exerciseID uuid.UUID) (bool, error) {
-		return u.exercises.UsableBy(ctx, exerciseID, by, eventID)
+	return u.loadVersion(ctx, eventID, versionID, currentOnly, true, func(entry exerciseModel.Exercise) (bool, error) {
+		return u.exercises.UsableBy(ctx, entry.ID, by, eventID)
 	})
 }
 
 // shownVersion is attachableVersion without the state-task rule, for what only shows a version (a preview of a catalog
 // module): the event uses the module already, or the caller may use it.
 func (u *EventUseCase) shownVersion(ctx context.Context, eventID, versionID uuid.UUID) (exerciseModel.ExerciseVersion, exerciseModel.Exercise, error) {
-	return u.loadVersion(ctx, eventID, versionID, false, false, func(exerciseID uuid.UUID) (bool, error) {
-		return u.connectedOrUsable(ctx, eventID, exerciseID)
+	return u.loadVersion(ctx, eventID, versionID, false, false, func(entry exerciseModel.Exercise) (bool, error) {
+		return u.pinnedOrUsable(ctx, eventID, entry, versionID)
 	})
 }
 
@@ -114,16 +114,20 @@ func viewerOf(ctx context.Context) uuid.UUID {
 	return uuid.Nil
 }
 
-// connectedOrUsable reports whether the event uses the module already or the caller may connect it.
-func (u *EventUseCase) connectedOrUsable(ctx context.Context, eventID, exerciseID uuid.UUID) (bool, error) {
-	connected, err := u.eventExercises.HasActiveFamily(ctx, eventID, exerciseID)
-	if err != nil || connected {
-		return connected, err
+// pinnedOrUsable reports whether the caller may be shown this version in the event: the event pins exactly it, or the
+// caller may connect the module. A module of another event is never shown.
+func (u *EventUseCase) pinnedOrUsable(ctx context.Context, eventID uuid.UUID, entry exerciseModel.Exercise, versionID uuid.UUID) (bool, error) {
+	if entry.IsEventScoped() && (!entry.OwnerEventID.Valid || entry.OwnerEventID.UUID != eventID) {
+		return false, nil
 	}
-	return u.exercises.UsableBy(ctx, exerciseID, viewerOf(ctx), eventID)
+	pinned, err := u.eventExercises.PinsVersion(ctx, eventID, entry.ID, versionID)
+	if err != nil || pinned {
+		return pinned, err
+	}
+	return u.exercises.UsableBy(ctx, entry.ID, viewerOf(ctx), eventID)
 }
 
-func (u *EventUseCase) loadVersion(ctx context.Context, eventID, versionID uuid.UUID, currentOnly, forbidStateTasks bool, allowed func(uuid.UUID) (bool, error)) (exerciseModel.ExerciseVersion, exerciseModel.Exercise, error) {
+func (u *EventUseCase) loadVersion(ctx context.Context, eventID, versionID uuid.UUID, currentOnly, forbidStateTasks bool, allowed func(exerciseModel.Exercise) (bool, error)) (exerciseModel.ExerciseVersion, exerciseModel.Exercise, error) {
 	version, err := u.exercises.GetVersion(ctx, versionID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -147,7 +151,7 @@ func (u *EventUseCase) loadVersion(ctx context.Context, eventID, versionID uuid.
 		return exerciseModel.ExerciseVersion{}, exerciseModel.Exercise{}, err
 	}
 	if allowed != nil {
-		ok, allowErr := allowed(entry.ID)
+		ok, allowErr := allowed(entry)
 		if allowErr != nil {
 			return exerciseModel.ExerciseVersion{}, exerciseModel.Exercise{}, model.ErrPlatform.WithError(allowErr).WithMessage("Failed to check exercise access").Err()
 		}

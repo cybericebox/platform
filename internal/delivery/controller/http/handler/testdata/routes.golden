@@ -571,7 +571,7 @@ GET    /api/exercises/:id/images/blobs/:digest | gate: self | layers: exercise.a
 POST   /api/exercises/:id/images/blobs/missing | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 POST   /api/exercises/:id/images/check | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 POST   /api/exercises/:id/images/service | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
-PUT    /api/exercises/:id/owner | gate: self | layers: accessRole.requireManage,stepUpLayer | keys: exercises.audiences.update @ object(exercise)
+PUT    /api/exercises/:id/owner | gate: self | layers: accessRole.requireManage,middleware.RateLimitPerUser.func,stepUpLayer | keys: exercises.audiences.update @ object(exercise)
 POST   /api/exercises/:id/proposals | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.publish,event.exercises.publish) @ object(exercise)
 POST   /api/exercises/:id/publish | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.publish,event.exercises.publish) @ object(exercise)
 GET    /api/exercises/:id/roles | gate: self | layers: accessRole.requireRead | keys: exercises.audiences.update @ object(exercise)
@@ -598,7 +598,6 @@ GET    /api/exercises/access | gate: self | layers: - | keys: (owner) @ object(r
 POST   /api/exercises/answer-check | gate: self | layers: exercise.requireAuthor | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
 GET    /api/exercises/authors | gate: self | layers: - | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog
 POST   /api/exercises/bulk/archive | gate: self | layers: - | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
-POST   /api/exercises/bulk/grants | gate: self | layers: middleware.RateLimitPerUser.func,stepUpLayer | keys: exercises.audiences.update @ object(exercise)
 POST   /api/exercises/bulk/unarchive | gate: self | layers: - | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 GET    /api/exercises/capabilities | gate: self | layers: exercise.requireAuthor | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
 GET    /api/exercises/deploys | gate: self | layers: - | keys: (owner) @ object(deploy)

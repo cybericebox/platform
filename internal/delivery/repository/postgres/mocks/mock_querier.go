@@ -5227,6 +5227,21 @@ func (mr *MockQuerierMockRecorder) EventHasLiveJury(ctx, eventID any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EventHasLiveJury", reflect.TypeOf((*MockQuerier)(nil).EventHasLiveJury), ctx, eventID)
 }
 
+// EventPinsExerciseVersion mocks base method.
+func (m *MockQuerier) EventPinsExerciseVersion(ctx context.Context, arg postgres.EventPinsExerciseVersionParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EventPinsExerciseVersion", ctx, arg)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EventPinsExerciseVersion indicates an expected call of EventPinsExerciseVersion.
+func (mr *MockQuerierMockRecorder) EventPinsExerciseVersion(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EventPinsExerciseVersion", reflect.TypeOf((*MockQuerier)(nil).EventPinsExerciseVersion), ctx, arg)
+}
+
 // EventTagExists mocks base method.
 func (m *MockQuerier) EventTagExists(ctx context.Context, tag string) (bool, error) {
 	m.ctrl.T.Helper()

@@ -33,7 +33,7 @@ DROP FUNCTION exercise_author_owns();
 
 DELETE
 FROM module_access_grants
-WHERE reason = 'migration 0313'
+WHERE reason = 'migration 0315'
    OR (reason = 'author' AND role_key = 'module_owner');
 
 INSERT INTO access_role_rights (role_key, right_key)

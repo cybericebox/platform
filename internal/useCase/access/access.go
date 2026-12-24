@@ -305,7 +305,7 @@ func (u *Roles) ListModuleRoles(ctx context.Context, moduleID uuid.UUID) ([]Role
 	}
 	var out []Role
 	for _, row := range rows {
-		if rights.Kind(row.Kind) != rights.KindModule || row.Key == rights.RoleModuleOwner {
+		if !moduleDialogRole(row.Key) {
 			continue
 		}
 		out = append(out, roleOf(row.Key, row.Name, row.Description, row.Kind, row.EventID, row.Builtin, row.System, row.Rights))

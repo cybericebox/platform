@@ -101,7 +101,8 @@ func (u *Roles) UpdateModuleGrant(ctx context.Context, moduleID, grantID uuid.UU
 		return uuid.Nil, accessRoleModel.ErrGrantNotFound.Err()
 	}
 	grant := rows[i]
-	if grant.RoleKey == rights.RoleModuleOwner {
+	// The owner row is not changed here, and neither is a role the author does not give (it can be taken back).
+	if !moduleDialogRole(grant.RoleKey) {
 		return uuid.Nil, accessRoleModel.ErrRoleNotForObject.Err()
 	}
 	old, err := u.loadRole(txCtx, repo, grant.RoleKey)
@@ -150,31 +151,6 @@ func (u *Roles) UpdateModuleGrant(ctx context.Context, moduleID, grantID uuid.UU
 		return uuid.Nil, platformErr(err, "Failed to save the change")
 	}
 	return id, nil
-}
-
-// ModuleGrantResult is the outcome of one module of a bulk grant.
-type ModuleGrantResult struct {
-	ModuleID uuid.UUID
-	Err      error
-}
-
-// GrantOnModules gives one role to one person or group on several modules, each by the rule of a single grant; a
-// refused module is reported and the rest go on.
-func (u *Roles) GrantOnModules(ctx context.Context, moduleIDs []uuid.UUID, in GrantInput) ([]ModuleGrantResult, error) {
-	if _, err := actorID(ctx); err != nil {
-		return nil, err
-	}
-	out := make([]ModuleGrantResult, 0, len(moduleIDs))
-	seen := make(map[uuid.UUID]bool, len(moduleIDs))
-	for _, id := range moduleIDs {
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
-		_, err := u.GrantAccessRole(ctx, Object{ModuleID: id}, in)
-		out = append(out, ModuleGrantResult{ModuleID: id, Err: err})
-	}
-	return out, nil
 }
 
 // SetModuleAuthor names the author of a catalog module by the address of their account. The author hands the module

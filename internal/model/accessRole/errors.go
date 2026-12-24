@@ -48,5 +48,5 @@ var (
 	ErrExpiryInvalid = err.ErrInvalidData.WithObjectCode(model.AccessRoleObjectCode).
 				WithMessage("The end of the grant must be in the future").WithDetailCode(17)
 	ErrNoAccountForEmail = err.ErrObjectNotFound.WithObjectCode(model.AccessRoleObjectCode).
-				WithMessage("There is no account with this email").WithDetailCode(18)
+				WithMessage("This address cannot be added").WithDetailCode(18)
 )

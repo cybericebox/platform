@@ -240,6 +240,31 @@ func (q *Queries) EventHasActiveExerciseFamily(ctx context.Context, arg EventHas
 	return column_1, err
 }
 
+const eventPinsExerciseVersion = `-- name: EventPinsExerciseVersion :one
+SELECT EXISTS (SELECT 1
+               FROM event_exercises ee
+               WHERE ee.event_id = $1
+                 AND ee.status = 0
+                 AND ee.detached_at IS NULL
+                 AND ee.exercise_id = $2
+                 AND ee.exercise_version_id = $3)::boolean
+`
+
+type EventPinsExerciseVersionParams struct {
+	EventID           uuid.UUID `json:"event_id"`
+	ExerciseID        uuid.UUID `json:"exercise_id"`
+	ExerciseVersionID uuid.UUID `json:"exercise_version_id"`
+}
+
+// Whether an attachment the event holds now pins exactly this version of exactly this exercise. No relative counts: a
+// fork, a source or another version is another content.
+func (q *Queries) EventPinsExerciseVersion(ctx context.Context, arg EventPinsExerciseVersionParams) (bool, error) {
+	row := q.db.QueryRow(ctx, eventPinsExerciseVersion, arg.EventID, arg.ExerciseID, arg.ExerciseVersionID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const findEventFork = `-- name: FindEventFork :one
 SELECT id, name, description, tags, created_at, created_by, updated_at, updated_by, draft_version_id, published_version_id, archived_at, scope, owner_event_id, access_level, origin_event_id, forked_from_exercise_id, forked_from_version_id
 FROM exercises

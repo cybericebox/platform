@@ -616,7 +616,6 @@ POST   /api/exercises/access-requests/:id/deny | keys: ? | data: - | A.3 #N23; s
 POST   /api/exercises/answer-check | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog | data: - | not in A.3; override: the editor tester of a short text answer, saves nothing
 GET    /api/exercises/authors | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog | data: - | A.3 #491; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
 POST   /api/exercises/bulk/archive | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #493
-POST   /api/exercises/bulk/grants | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: access to a module is given by its author to people and groups (owner decision 2026-12-24)
 POST   /api/exercises/bulk/unarchive | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #494
 GET    /api/exercises/capabilities | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog | data: - | A.3 #495; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
 GET    /api/exercises/deploys | keys: (owner) @ object(deploy) | data: - | A.3 #496; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open

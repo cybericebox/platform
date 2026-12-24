@@ -128,5 +128,4 @@ POST /api/access/grants | keys: access.grants.create @ platform | roles and gran
 -PUT /api/exercises/:id/access | events hold no access to modules any more: access to a module is given by its author to people and groups (owner decision 2026-12-24)
 -PUT /api/exercises/bulk/access | events hold no access to modules any more: access to a module is given by its author to people and groups (owner decision 2026-12-24)
 +PATCH /api/exercises/:id/grants/:grantID | keys: exercises.audiences.update @ object(exercise) | access to a module is given by its author to people and groups (owner decision 2026-12-24)
-+POST /api/exercises/bulk/grants | keys: exercises.audiences.update @ object(exercise) | access to a module is given by its author to people and groups (owner decision 2026-12-24)
 +PUT /api/exercises/:id/owner | keys: exercises.audiences.update @ object(exercise) | access to a module is given by its author to people and groups (owner decision 2026-12-24)

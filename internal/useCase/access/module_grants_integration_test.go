@@ -56,11 +56,16 @@ func TestAccessToAModuleIsGivenByItsAuthorAlone(t *testing.T) {
 	is(t, f.uc.RevokeAccessGrant(as(author), on, grants[0].ID), accessRoleModel.ErrRoleNotForObject.Err())
 	is(t, f.uc.LeaveAccessGrant(as(author), grants[0].ID), accessRoleModel.ErrRoleNotForObject.Err())
 
-	results, err := f.uc.GrantOnModules(as(author), []uuid.UUID{module, f.module(root)}, in)
+	// Neither is it changed, and the author gives three roles only.
+	_, err = f.uc.UpdateModuleGrant(as(author), module, grants[0].ID, access.GrantPatch{Role: rights.RoleModuleUses})
+	is(t, err, accessRoleModel.ErrRoleNotForObject.Err())
+	for _, role := range []string{rights.RoleModuleAuthor, rights.RoleModuleExport} {
+		_, err = f.uc.GrantAccessRole(as(author), on, access.GrantInput{SubjectType: "user", SubjectID: person, Role: role})
+		is(t, err, accessRoleModel.ErrRoleNotForObject.Err())
+	}
+	offered, err := f.uc.ListModuleRoles(as(author), module)
 	require.NoError(t, err)
-	require.Len(t, results, 2)
-	require.NoError(t, results[0].Err)
-	is(t, results[1].Err, accessRoleModel.ErrNotAllowed.Err())
+	require.Len(t, offered, 3)
 }
 
 // A module is handed over by its author; full access names an author only for a module left without one.
