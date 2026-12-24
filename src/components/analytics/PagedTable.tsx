@@ -24,7 +24,7 @@ export function PagedTable<Row>({ section, path, extra, columns, rowKey, title, 
   title: string
   hint?: string
   subtitle?: string
-  /** `params`: the chosen filters, for the export. */
+  /** `params`: the filters, the search and the sorting of the screen, for the export. */
   actions?: (state: { loading: boolean; error: unknown; empty: boolean; params: AnalyticsParams }) => ReactNode
   /** Filters the server applies; the key of a filter is its parameter. */
   filters?: readonly FilterDef[]
@@ -57,7 +57,7 @@ export function PagedTable<Row>({ section, path, extra, columns, rowKey, title, 
   const filtered = Object.keys(params).length > 0
   const { data, loading, error, reload } = useAnalyticsResource<{ Items: Row[]; Total: number }>(`${section}/${path}`, { ...extra, ...params, page, pageSize, search: query, sortBy: sort.field, sortDir: sort.direction }, { period })
   const rows = data?.Items
-  return <AnalyticsBlock title={title} hint={hint} subtitle={subtitle} actions={actions?.({ loading, error, empty: !rows?.length, params })}>
+  return <AnalyticsBlock title={title} hint={hint} subtitle={subtitle} actions={actions?.({ loading, error, empty: !rows?.length, params: { ...params, search: query, sortBy: sort.field, sortDir: sort.direction } })}>
     <DataTable columns={columns} rows={rows} rowKey={rowKey} loading={loading} error={error} onRetry={reload} ariaLabel={ariaLabel} emptyMessage={query || filtered ? notFoundMessage : emptyMessage} emptyPicture={query || filtered ? "search" : "table"} errorMessage={errorMessage}
       onReset={query || filtered ? () => { setSearch(""); change({}) } : undefined}
       toolbar={<><SearchInput value={search} onChange={setSearch} label={searchLabel} />{filters.length > 0 && <FilterBar defs={filters} bag={bag} onChange={change} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={filtered} onReset={() => change({})} /></>}

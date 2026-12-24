@@ -7,7 +7,7 @@ import { AnalyticsChart, KpiTile, barOption, hBarOption, useAnalyticsResource } 
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { formatCount, formatPercent } from "@/components/analytics/events/format"
 import type { TasksAnalytics as TasksReport } from "@/api/platformAnalyticsCatalog"
-import { TaskUsagePagedTable, TaskUsageTable, levelLabel } from "./TaskUsageTable"
+import { TaskUsageTable, levelLabel } from "./TaskUsageTable"
 
 
 /**
@@ -45,7 +45,7 @@ export function TasksAnalytics() {
           loading={loading} error={error} empty={byLevel.length === 0} onRetry={reload} ariaLabel={t("admin.platformAnalytics.tasks.byLevel.title")} />
       </AnalyticsBlock>
     </div>
-    <TaskUsagePagedTable tags={data?.Categories ?? []} levels={data?.Levels ?? []} />
-    <TaskUsageTable variant="unsolved" rows={data?.Unsolved} total={data?.UnsolvedTotal ?? 0} loading={loading} error={error} onRetry={reload} />
+    <TaskUsageTable variant="usage" tags={data?.Categories ?? []} levels={data?.Levels ?? []} />
+    <TaskUsageTable variant="unsolved" tags={data?.Categories ?? []} levels={data?.Levels ?? []} />
   </div>
 }

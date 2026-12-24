@@ -2,9 +2,8 @@
 
 import { useT } from "@/i18n/useT"
 import { exercisesOrigin } from "@/lib/origins"
-import { CsvExportButton, DataTable, type Column } from "@/components/analytics"
+import { CsvExportButton, type Column } from "@/components/analytics"
 import { PagedTable } from "@/components/analytics/PagedTable"
-import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { formatCount, formatDuration, formatPercent } from "@/components/analytics/events/format"
 import { t } from "@/i18n/t"
 import type { TaskUsageRow } from "@/api/platformAnalyticsCatalog"
@@ -51,41 +50,19 @@ function unsolvedColumns(): Column<TaskUsageRow>[] {
 }
 
 /**
- * A bounded table of catalog tasks (most used first): the usage and
- * calibration table, or the never-solved one. Sorted client-side.
+ * A table of the catalog tasks of the period, paged, searched, filtered and sorted on the server: the usage and
+ * calibration, or only the tasks nobody solved.
  */
-export function TaskUsageTable({ variant, rows, total, loading, error, onRetry }: {
-  variant: "usage" | "unsolved"
-  rows: TaskUsageRow[] | undefined
-  /** Full size of the result behind the bounded rows. */
-  total: number
-  loading: boolean
-  error: unknown
-  onRetry: () => void
-}) {
+export function TaskUsageTable({ variant, tags, levels }: { variant: "usage" | "unsolved"; tags: readonly string[]; levels: readonly string[] }) {
   const t = useT()
   const unsolved = variant === "unsolved"
-  const key = unsolved ? "unsolved" : "usage"
-  const truncated = !loading && !error && rows !== undefined && total > rows.length
-  return <AnalyticsBlock title={t(`admin.platformAnalytics.tasks.${key}.title`)} hint={t(`admin.platformAnalytics.tasks.${key}.hint`)}
-    subtitle={truncated ? t("admin.platformAnalytics.tasks.truncated", { shown: rows.length, total }) : undefined}
-    actions={<CsvExportButton section="tasks" table={unsolved ? "unsolved" : "tasks"} disabled={loading || !!error || !rows?.length} />}>
-    <DataTable columns={unsolved ? unsolvedColumns() : usageColumns()} rows={rows} rowKey={rowKey} loading={loading} error={error} onRetry={onRetry}
-      minHeight={unsolved ? 200 : 320} search={{ label: t("admin.platformAnalytics.tasks.search"), text: (row) => `${row.Exercise} ${row.Task} ${row.Categories.join(" ")}` }} emptyMessage={t(`admin.platformAnalytics.tasks.${key}.empty`)} errorMessage={t(`admin.platformAnalytics.tasks.${key}.error`)}
-      ariaLabel={t(`admin.platformAnalytics.tasks.${key}.title`)} defaultSort={{ field: "teamsTried", direction: "desc" }} />
-  </AnalyticsBlock>
-}
-
-/** The usage and calibration table: every catalog task of the period, paged, searched and sorted on the server. */
-export function TaskUsagePagedTable({ tags, levels }: { tags: readonly string[]; levels: readonly string[] }) {
-  const t = useT()
-  return <PagedTable<TaskUsageRow> section="tasks" path="table" columns={usageColumns()} rowKey={rowKey}
-    title={t("admin.platformAnalytics.tasks.usage.title")} hint={t("admin.platformAnalytics.tasks.usage.hint")}
+  return <PagedTable<TaskUsageRow> section="tasks" path={unsolved ? "unsolved" : "table"} columns={unsolved ? unsolvedColumns() : usageColumns()} rowKey={rowKey}
+    title={t(`admin.platformAnalytics.tasks.${variant}.title`)} hint={t(`admin.platformAnalytics.tasks.${variant}.hint`)}
     filters={[
       { key: "category", label: t("admin.platformAnalytics.tasks.col.categories"), type: "choice", ops: ["in"], options: tags.map((value) => ({ value, label: value })) },
       { key: "level", label: t("admin.platformAnalytics.tasks.col.level"), type: "choice", ops: ["in"], options: levels.map((value) => ({ value, label: levelLabel(value) })) },
     ]}
-    actions={({ loading, error, empty, params }) => <CsvExportButton section="tasks" table="tasks" params={params} disabled={loading || !!error || empty} />}
-    ariaLabel={t("admin.platformAnalytics.tasks.usage.title")} emptyMessage={t("admin.platformAnalytics.tasks.usage.empty")} notFoundMessage={t("admin.platformAnalytics.tasks.usage.notFound")} errorMessage={t("admin.platformAnalytics.tasks.usage.error")}
-    searchLabel={t("admin.platformAnalytics.tasks.search")} defaultSort={{ field: "eventsUsed", direction: "desc" }} />
+    actions={({ loading, error, empty, params }) => <CsvExportButton section="tasks" table={unsolved ? "unsolved" : "tasks"} params={params} disabled={loading || !!error || empty} />}
+    ariaLabel={t(`admin.platformAnalytics.tasks.${variant}.title`)} emptyMessage={t(`admin.platformAnalytics.tasks.${variant}.empty`)} notFoundMessage={t("admin.platformAnalytics.tasks.usage.notFound")} errorMessage={t(`admin.platformAnalytics.tasks.${variant}.error`)}
+    searchLabel={t("admin.platformAnalytics.tasks.search")} defaultSort={{ field: unsolved ? "teamsTried" : "eventsUsed", direction: "desc" }} />
 }

@@ -1486,7 +1486,6 @@
   "admin.platformAnalytics.tasks.unsolved.hint": "Завдання, використані щонайменше в одному заході, які не розвʼязала жодна команда. Варто перевірити, чи вони справні.",
   "admin.platformAnalytics.tasks.unsolved.empty": "Усі використані завдання хтось розвʼязав",
   "admin.platformAnalytics.tasks.unsolved.error": "Не вдалося завантажити нерозвʼязані завдання",
-  "admin.platformAnalytics.tasks.truncated": "Показано {shown} із {total} найчастіше використаних завдань.",
   "admin.platformAnalytics.tasks.col.exercise": "Завдання каталогу",
   "admin.platformAnalytics.tasks.col.task": "Завдання",
   "admin.platformAnalytics.tasks.col.level": "Рівень",

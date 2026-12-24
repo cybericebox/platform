@@ -18,7 +18,7 @@ export function EventAnalyticsLink({ tag }: { tag: string }) {
   return <EventSiteLink tag={tag} path="/manage/analytics" tooltip={t("admin.platformAnalytics.events.openAnalytics")} />
 }
 
-const STATUSES = ["not_available", "not_published", "published", "started", "finished", "withdrawn", "archived"]
+const STATUSES = ["not_published", "published", "started", "finished", "withdrawn"]
 const time = (iso: string | null) => (iso ? Date.parse(iso) : null)
 
 /** The per-event table: every event of the period with its aggregates, paged, searched and sorted on the server. */

@@ -1486,7 +1486,6 @@
   "admin.platformAnalytics.tasks.unsolved.hint": "Tasks used in at least one event that no team solved. Worth checking that they work.",
   "admin.platformAnalytics.tasks.unsolved.empty": "Every used task was solved by someone",
   "admin.platformAnalytics.tasks.unsolved.error": "Could not load the unsolved tasks",
-  "admin.platformAnalytics.tasks.truncated": "Showing {shown} of {total} most used tasks.",
   "admin.platformAnalytics.tasks.col.exercise": "Catalog task",
   "admin.platformAnalytics.tasks.col.task": "Task",
   "admin.platformAnalytics.tasks.col.level": "Level",
