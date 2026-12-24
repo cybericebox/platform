@@ -7,6 +7,8 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 vi.mock("@/utils/origins", () => ({showIntegrity: true, adminOrigin: "", idOrigin: "https://id.example.test", mainOrigin: "https://example.test", apiOrigin: "", eventOrigin: () => ""}));
 const nav = vi.hoisted(() => ({path: "/manage", replace: vi.fn()}));
 vi.mock("next/navigation", () => ({usePathname: () => nav.path, useRouter: () => ({replace: nav.replace})}));
+// the event's header around «no access» has its own tests
+vi.mock("../GuestShell", async importOriginal => ({...await importOriginal<object>(), GuestShell: ({event, children}: {event: {Name: string}; children: React.ReactNode}) => <><header data-testid="event-header">{event.Name}</header>{children}</>}));
 vi.mock("@/api/clientAuth", () => ({getCurrentUser: vi.fn(async () => ({ID: "u1", Email: "mod@b.test"}))}));
 vi.mock("@/api/authAPI", () => ({signOut: vi.fn()}));
 const getManageAccess = vi.fn();
@@ -63,7 +65,7 @@ describe("ManagerShell access errors", () => {
         expect(screen.queryByRole("link", {name: "Увійти"})).toBeNull();
     });
 
-    it("keeps the no-access screen of the manage feature for a 403 on a visible event, no redirect", async () => {
+    it("keeps the no-access screen of the manage feature for a 403 on a visible event, under the event's header, no redirect", async () => {
         getManageAccess.mockRejectedValue(new ManageApiError(403));
         renderShell();
         expect(await screen.findByRole("heading", {name: "Немає доступу до панелі заходу"})).toBeTruthy();

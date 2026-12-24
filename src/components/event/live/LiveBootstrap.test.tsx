@@ -86,7 +86,7 @@ describe("live screen links", () => {
         expect(screen.getByText("або його ще не опубліковано")).toBeTruthy();
         expect(screen.getByText("Посилання запрацює, щойно захід опублікують.")).toBeTruthy();
         // The platform's neutral page, not a half-themed live screen; no retry countdown or button.
-        expect(document.querySelector(".live-neutral .ib-error--page")).not.toBeNull();
+        expect(document.querySelector(".live-neutral header.ib-navbar")).not.toBeNull();
         expect(document.querySelector(".live-fullscreen")).toBeNull();
         expect(screen.queryByText(/Повторимо через/)).toBeNull();
         expect(screen.queryByRole("button", {name: "Спробувати ще раз"})).toBeNull();

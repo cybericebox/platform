@@ -88,7 +88,7 @@ function Ticket({value}: {value: string}) {
     </p>;
 }
 
-function ErrorFooter({platformBrand, homeHref, platformHome}: {platformBrand: boolean; homeHref?: string; platformHome: boolean}) {
+export function ErrorFooter({platformBrand, homeHref, platformHome}: {platformBrand: boolean; homeHref?: string; platformHome: boolean}) {
     const t = useT()
     const eventName = useEventBrandName();
     const event = !platformBrand && !!eventName;
