@@ -8,7 +8,8 @@ export function nextContentRefreshAt(values: Record<string, ContentValue>, now: 
     return upcoming.length ? Math.min(...upcoming) : null;
 }
 
-export function applyLifecycleBoundaries(values: Record<string, ContentValue>, now: number): Record<string, ContentValue> {
+// `serverNow` is the server's clock of the document: only it starts the event here. The browser clock (`now`) only closes.
+export function applyLifecycleBoundaries(values: Record<string, ContentValue>, now: number, serverNow: number = now): Record<string, ContentValue> {
     const start = typeof values["event.startAt"] === "string" ? Date.parse(values["event.startAt"]) : NaN;
     const finish = typeof values["event.effectiveFinishAt"] === "string" ? Date.parse(values["event.effectiveFinishAt"]) : NaN;
     const current = {...values};
@@ -19,7 +20,7 @@ export function applyLifecycleBoundaries(values: Record<string, ContentValue>, n
         if (current["event.phase"] === "started" || current["event.phase"] === "published") current["event.phase"] = "finished";
         if ("event.registrationOpen" in current) current["event.registrationOpen"] = false;
     } else if (Number.isFinite(start) && now >= start) {
-        if (current["event.phase"] !== "finished" && current["event.isFinished"] !== true) {
+        if (serverNow >= start && current["event.phase"] !== "finished" && current["event.isFinished"] !== true) {
             if (current["event.phase"] === "published") current["event.phase"] = "started";
             if ("event.isStarted" in current) current["event.isStarted"] = true;
         }
