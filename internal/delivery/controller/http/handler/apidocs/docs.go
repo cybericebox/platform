@@ -56773,8 +56773,52 @@ const docTemplate = `{
         "messaging.audienceDTO": {
             "type": "object",
             "properties": {
+                "ActiveDays": {
+                    "type": "integer"
+                },
+                "EventIDs": {
+                    "description": "The fields of Kind \"filter\": they narrow together, the values of one are alternatives, an empty one does nothing.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "EventNames": {
+                    "description": "The names of EventIDs, GroupIDs and Roles, each in the order of its list; only in answers.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "EventPart": {
+                    "description": "EventPart is required with EventIDs.",
+                    "type": "string",
+                    "enum": [
+                        "participants",
+                        "staff",
+                        "everyone"
+                    ]
+                },
+                "GroupIDs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "GroupNames": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "Kind": {
                     "type": "string"
+                },
+                "RoleNames": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "Roles": {
                     "type": "array",

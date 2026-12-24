@@ -14844,8 +14844,41 @@ definitions:
     type: object
   messaging.audienceDTO:
     properties:
+      ActiveDays:
+        type: integer
+      EventIDs:
+        description: 'The fields of Kind "filter": they narrow together, the values
+          of one are alternatives, an empty one does nothing.'
+        items:
+          type: string
+        type: array
+      EventNames:
+        description: The names of EventIDs, GroupIDs and Roles, each in the order
+          of its list; only in answers.
+        items:
+          type: string
+        type: array
+      EventPart:
+        description: EventPart is required with EventIDs.
+        enum:
+        - participants
+        - staff
+        - everyone
+        type: string
+      GroupIDs:
+        items:
+          type: string
+        type: array
+      GroupNames:
+        items:
+          type: string
+        type: array
       Kind:
         type: string
+      RoleNames:
+        items:
+          type: string
+        type: array
       Roles:
         items:
           type: string
