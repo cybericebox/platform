@@ -26,7 +26,7 @@ export function IdentityConfirmDialog() {
 
   const answer = useCallback((yes: boolean) => { settle.current?.(yes); settle.current = null }, [])
 
-  const { state, status, start, open: openWindow, stop } = useConfirmWindow({
+  const { state, status, link, start, openTab, stop } = useConfirmWindow({
     url: () => confirmWindowURL(stepUpPage(idOrigin), window.location.href),
     getStatus: getStepUpStatus,
     isFresh: stepUpFresh,
@@ -56,12 +56,13 @@ export function IdentityConfirmDialog() {
 
   return (
     <ConfirmDialog open={open} onCancel={cancel} title={t("stepUp.title")}
-      confirmLabel={t(state === "blocked" ? "stepUp.submit" : "stepUp.windowAgain")} busyLabel={t("stepUp.confirming")} busy={confirmed}
-      onConfirm={openWindow}>
+      confirmLabel={t("stepUp.windowFullScreen")} busyLabel={t("stepUp.confirming")} busy={confirmed}
+      onConfirm={openTab}>
       <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center">
         {kind && <ConfirmPicture kind={kind} ok={confirmed} />}
-        {state === "waiting" && <LoadingArea compact label={t("stepUp.windowWaiting")} />}
-        {(state === "blocked" || state === "closed") && <p role="status" className="text-sm text-muted-foreground">{t(state === "blocked" ? "stepUp.windowBlocked" : "stepUp.windowClosed")}</p>}
+        {state === "waiting" && <LoadingArea compact message={t("stepUp.windowWaiting")} />}
+        {state !== null && state !== "waiting" && <p role="status" className="text-sm text-muted-foreground">{t(state === "unseen" ? "stepUp.windowUnseen" : state === "closed" ? "stepUp.windowClosed" : "stepUp.windowBlocked")}</p>}
+        {state === "link" && <p><a href={link} target="_blank" rel="noopener" className="text-sm font-medium text-primary hover:underline">{t("stepUp.windowLink")}</a></p>}
       </div>
     </ConfirmDialog>
   )
