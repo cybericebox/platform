@@ -1,6 +1,6 @@
 "use client"
 
-import { profileKeepsState } from "@/lib/editor/schemas/infra"
+import { withProfile } from "@/lib/editor/schemas/infra"
 import { useEffect, useRef } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
@@ -8,7 +8,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { LoadingArea } from "@/components/ui/spinner"
 import type { SelectMenuOption } from "@/components/ui/select-menu"
 import { MAX_DEVICE_NAME_LEN, type DraftFormValues } from "@/lib/exerciseSchemas"
-import { selectedPreset } from "@/lib/deviceResources"
+import { resourcesFor, selectedPreset } from "@/lib/deviceResources"
 import { TOPOLOGY_ICONS, topologyIconFor, type TopologyIconKey } from "@/lib/topologyIcons"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { TopologyGlyph } from "../../../TopologyGlyph"
@@ -75,11 +75,20 @@ export function MainSection({ variantIndex, deviceIndex, disabled, linkedBaseInd
   const profile = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Profile` })
   const preset = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.ResourcePreset` })
 
+  const system = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.System` }) ?? "linux"
+  const vm = profile === "vm"
+  // What the new profile cannot have is dropped from the device at once.
+  function changeProfile(next: string) {
+    const device = getValues(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}`)
+    setValue(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}`, withProfile(device, next as DeviceProfile), { shouldDirty: true })
+  }
+  const sizes = config ? resourcesFor(profile, config) : null
+
   const profileOptions: SelectMenuOption[] = PROFILES.map((value) => {
     const lab = support({ profile: value })
-    // The virtual machine is announced, not offered yet (unless a draft already holds it).
-    const soon = value === "vm" && profile !== "vm"
-    const reason = soon ? t("ed.c.profile.soon") : lab.state === "disabled" ? lab.reason : ""
+    // A machine is offered where the platform has sizes for it and has not switched it off.
+    const off = value === "vm" && value !== profile && (!config?.VM || config.VM.Offered === false)
+    const reason = off ? t("ed.c.profile.notOffered") : lab.state === "disabled" ? (value === "vm" ? t("ed.c.profile.noKvm") : lab.reason) : ""
     const description = reason || (lab.state === "warn" ? `${t(`ed.c.profile.${value}Help`)} ${lab.reason}` : t(`ed.c.profile.${value}Help`))
     return { value, label: t(`ed.c.profile.${value}`), description, disabled: Boolean(reason) && value !== profile }
   })
@@ -93,25 +102,34 @@ export function MainSection({ variantIndex, deviceIndex, disabled, linkedBaseInd
         help={{ intro: [t("ed.c.h.name1"), t("ed.c.h.name2")] }} />
     </div>
     <SelectField name={`${dp}.Profile`} label={t("ed.c.main.profile")} disabled={disabled} options={profileOptions} menuClassName="w-[26rem] max-w-[90vw]"
-      onValue={(value) => { if (!profileKeepsState(value)) setValue(`${dp}.Persistence` as never, { Enabled: false, Debounce: "" } as never, { shouldDirty: true }) }}
+      onValue={changeProfile}
       help={{ intro: t("ed.c.h.profile"), items: PROFILES.map((value) => ({ term: t(`ed.c.profile.${value}`), text: t(`ed.c.h.profile${value === "microvm" ? "Microvm" : value === "vm" ? "Vm" : "Container"}`) })) }} />
+    {vm && <>
+      <SelectField name={`${dp}.System`} label={t("ed.c.vm.os")} disabled={disabled} options={(["linux", "windows"] as const).map((value) => ({ value, label: t(`ed.c.vm.os.${value}`) }))} help={{ intro: t("ed.c.vm.osHelp") }} />
+      <InputField name={`${dp}.VM.DiskSizeGiB`} label={t("ed.c.vm.disk")} type="number" inputMode="numeric" mono disabled={disabled} placeholder="20" help={{ intro: t("ed.c.vm.diskHelp") }} />
+      {system === "windows" && <p role="note" className="text-sm text-muted-foreground @md:col-span-2">{t("ed.c.vm.windowsNote")}</p>}
+    </>}
     <div className="min-w-0 @md:col-span-2">
       <DeviceImageField variantIndex={variantIndex} deviceIndex={deviceIndex} disabled={imageDisabled ?? disabled} compact baseVariantIndex={linkedBaseIndex} />
     </div>
     <div data-device-resources className="min-w-0 @md:col-span-2">
       <FieldLabel as="span" className="mb-1" text={t("ed.c.main.resources")} help={{ intro: [t("ed.c.h.resources1"), t("ed.c.h.resources2")] }} />
-      {config
-        ? <ResourceSelect config={config} disabled={disabled} ariaLabel={t("ed.c.main.resources")} value={selectedPreset({ ResourcePreset: preset }, config)}
+      {config && sizes
+        ? <ResourceSelect config={sizes} disabled={disabled} ariaLabel={t("ed.c.main.resources")} value={selectedPreset({ ResourcePreset: preset, Profile: profile }, config)}
           onChange={(next) => setValue(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}.ResourcePreset`, next, { shouldDirty: true })} />
         : loading ? <LoadingArea compact className="h-10" label={t("admin.loading")} />
           // No settings (an older server, a failed load): the stored size as text.
           : <p data-read-field className="flex h-9 items-center rounded-md border border-border bg-card px-3 text-sm text-muted-foreground">{preset ? t("admin.exTopo.resourcesPreset", { preset }) : t("admin.exTopo.resourcesDefault")}</p>}
     </div>
-    <SelectField name={`${dp}.SecurityPreset`} label={t("ed.c.main.security")} emptyAs="standard" disabled={disabled} options={securityOptions} menuClassName="w-[26rem] max-w-[90vw]"
-      help={{ intro: t("ed.c.h.security"), items: [{ term: t("admin.exTopo.security.standard"), text: t("ed.c.h.securityStandard") }, { term: t("admin.exTopo.security.extended"), text: t("ed.c.h.securityExtended") }] }} />
+    {!vm && <SelectField name={`${dp}.SecurityPreset`} label={t("ed.c.main.security")} emptyAs="standard" disabled={disabled} options={securityOptions} menuClassName="w-[26rem] max-w-[90vw]"
+      help={{ intro: t("ed.c.h.security"), items: [{ term: t("admin.exTopo.security.standard"), text: t("ed.c.h.securityStandard") }, { term: t("admin.exTopo.security.extended"), text: t("ed.c.h.securityExtended") }] }} />}
     <div className="min-w-0">
       <FieldLabel as="span" className="mb-1" text={t("ed.c.main.icon")} help={{ intro: t("ed.c.main.iconHelp"), default: t("ed.c.main.iconDefault") }} />
       <SelectMenu {...fieldProps(`${dp}.Icon`, undefined)} ariaLabel={t("ed.c.main.icon")} value={icon} disabled={disabled} options={iconOptions} onChange={setIcon} className="w-full" menuClassName="max-h-72 overflow-y-auto" />
     </div>
+    {vm && <details className="min-w-0 @md:col-span-2">
+      <summary className="w-fit cursor-pointer text-sm font-medium text-primary">{t("ed.c.vm.advanced")}</summary>
+      <SelectField name={`${dp}.VM.Firmware`} label={t("ed.c.vm.firmware")} disabled={disabled} className="mt-3 max-w-64" options={[{ value: "bios", label: "BIOS" }, { value: "uefi", label: "UEFI" }]} help={{ intro: t("ed.c.vm.firmwareHelp") }} />
+    </details>}
   </FieldGrid>
 }

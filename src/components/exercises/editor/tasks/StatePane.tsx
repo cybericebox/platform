@@ -115,7 +115,9 @@ function ConditionRow({ variantIndex, taskIndex, index, count, condition, open, 
 }) {
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}.Check.State.Conditions.${index}`
-  const devices = (useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices` }) ?? []).filter((device) => device.Type === "node")
+  const devices = (useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices` }) ?? [])
+    // Nothing is checked inside a virtual machine (one already chosen stays named, the server refuses it).
+    .filter((device) => device.Type === "node" && (device.Profile !== "vm" || device.ID === condition.DeviceID))
   const hasError = Boolean(get(useErrorsAt(base), base))
   const isOpen = open || hasError
   const deviceName = devices.find((device) => device.ID === condition.DeviceID)?.Name

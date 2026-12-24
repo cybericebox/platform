@@ -9,8 +9,8 @@ import { createCheckpoint, isStoredVersionId, publishDraft, restoreVersion } fro
 import { toast } from "@/components/ui/toast"
 import { t } from "@/i18n/t"
 import type { EditorPosition } from "@/lib/editorPosition"
-import { ERR_EXERCISE_IN_USE, deviceImageErrorTarget, exerciseErrorCode, exerciseErrorMessage } from "@/lib/exerciseErrors"
-import { positionForDraftIssue } from "@/lib/exerciseErrorNavigation"
+import { ERR_EXERCISE_IN_USE, deviceErrorTarget, exerciseErrorCode, exerciseErrorMessage } from "@/lib/exerciseErrors"
+import { deviceSectionOf, positionForDraftIssue } from "@/lib/exerciseErrorNavigation"
 import { forgetServerErrors, placeServerFieldError } from "@/lib/editor/serverErrorTarget"
 import { exerciseHref } from "@/lib/exerciseRoutes"
 import { richTextHasContent } from "@/lib/hintText"
@@ -134,7 +134,7 @@ export function useExerciseActions({
       try {
         warnings = (await publishDraft(exerciseId)).Warnings ?? []
       } catch (cause) {
-        if (showDeviceImageError(cause)) return false
+        if (showDeviceError(cause)) return false
         // A document error that names its field (23105, 23506, 23519 …) goes beside that field and into the problems list.
         const placed = placeServerFieldError(cause, editor.draftForm)
         if (!placed) throw cause
@@ -154,14 +154,15 @@ export function useExerciseActions({
    * 22831: a linked variant's own image is not a valid reference (context: the variant's 1-based position and the
    * device name). The error goes beside that device's image field, which opens.
    */
-  function showDeviceImageError(cause: unknown): boolean {
-    const target = deviceImageErrorTarget(cause, editor.draftForm.getValues("Variants"))
+  function showDeviceError(cause: unknown): boolean {
+    const target = deviceErrorTarget(cause, editor.draftForm.getValues("Variants"))
     if (!target) return false
-    const { variantIndex, deviceIndex } = target
+    const { variantIndex, deviceIndex, field } = target
+    const section = deviceSectionOf(field.split(".")[0], undefined, editor.draftForm.getValues(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Profile`))
     const devices = editor.draftForm.getValues(`Variants.${variantIndex}.Topology.Devices`)
-    editor.draftForm.setError(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Image`, { type: "server", message: exerciseErrorMessage(cause) })
+    editor.draftForm.setError(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}.${field}` as never, { type: "server", message: exerciseErrorMessage(cause) })
     if (canWrite) setMode("edit")
-    setPosition((current) => ({ ...current, tab: "infrastructure", variant: variantIndex, infraView: "diagram", openNode: devices[deviceIndex].ID, deviceSection: "main", topologySection: `device:${devices[deviceIndex].ID}`, devicePanel: "basic" }))
+    setPosition((current) => ({ ...current, tab: "infrastructure", variant: variantIndex, infraView: "diagram", openNode: devices[deviceIndex].ID, deviceSection: section, topologySection: `device:${devices[deviceIndex].ID}`, devicePanel: "basic" }))
     toast.error(exerciseErrorMessage(cause))
     return true
   }

@@ -22,6 +22,7 @@ import { RefField } from "../../kit"
 import { FieldError, fieldProps, useFieldError } from "../../fieldErrors"
 import { useLabSupport } from "../../labCapabilities"
 import { Block, FieldGrid, InputField, SelectField, devicePath } from "../fields"
+import { EnvBlock } from "./EnvBlock"
 import type { SectionProps } from "./MainSection"
 
 const textBytes = (value: string) => new TextEncoder().encode(value).length
@@ -29,8 +30,10 @@ const textBytes = (value: string) => new TextEncoder().encode(value).length
 type Expanded = { kind: "file"; index: number } | { kind: "script" } | null
 
 /** “Initialization”: what is written to the clean device before the service starts: files and a script. */
-export function InitSection({ variantIndex, deviceIndex, disabled, requestVariable }: SectionProps & {
+export function InitSection({ variantIndex, deviceIndex, disabled, requestVariable, onOpenVariables }: SectionProps & {
   requestVariable: (insert: (name: string) => void) => void
+  /** A virtual machine has no “Service” section: its environment variables are edited here. */
+  onOpenVariables?: () => void
 }) {
   const { control, getValues } = useFormContext<DraftFormValues>()
   const dp = devicePath(variantIndex, deviceIndex)
@@ -48,7 +51,9 @@ export function InitSection({ variantIndex, deviceIndex, disabled, requestVariab
   const pendingDrops = useRef<File[]>([])
   const profile = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Profile` })
   const lab = useLabSupport()("bootstrap")
-  const note = profile === "vm" ? t("ed.c.dev.vmNotYet") : lab.state === "ok" ? "" : lab.reason
+  const vm = profile === "vm"
+  const system = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.System` })
+  const note = vm && system === "windows" ? t("ed.c.vm.windowsNote") : lab.state === "ok" ? "" : lab.reason
   const full = files.length >= MAX_BOOTSTRAP_FILES
   const lineCount = script.replace(/\n$/, "") === "" ? 0 : script.replace(/\n$/, "").split("\n").length
   const total = textBytes(script) + files.reduce((sum, file) => sum + (file.From === "file" ? sizes[file.Source?.FileID ?? ""] ?? 0 : textBytes(file.Content)), 0)
@@ -71,6 +76,7 @@ export function InitSection({ variantIndex, deviceIndex, disabled, requestVariab
 
   return <div className="space-y-5">
     {note && <p role="note" className="text-sm text-muted-foreground">{note}</p>}
+    {vm && onOpenVariables && <div className="border-b border-border pb-5"><EnvBlock variantIndex={variantIndex} deviceIndex={deviceIndex} disabled={disabled} onOpenVariables={onOpenVariables} requestVariable={requestVariable} /></div>}
     <div onDragOver={(event) => { if (disabled || !hasFiles(event)) return; event.preventDefault(); setDragging(true) }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
       onDrop={(event) => { if (disabled || !hasFiles(event)) return; event.preventDefault(); setDragging(false); void addDropped(event.dataTransfer.files) }}

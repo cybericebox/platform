@@ -25,7 +25,7 @@ export function DeliveryBlock({ variantIndex, taskKey, randomFlag }: { variantIn
   const { goTo, goToField } = useEditor()
   const topology = useWatch({ control, name: `Variants.${variantIndex}.Topology` })
   const places = topology ? deliveryPlaces(topology, taskKey) : []
-  const nodes = (topology?.Devices ?? []).filter((device) => device.Type === "node")
+  const nodes = (topology?.Devices ?? []).filter((device) => device.Type === "node" && !(device.Profile === "vm" && device.System === "windows"))
   function open(place: { deviceId: string; section: DeliveryPlace["section"]; path?: string }) {
     // The path moves the editor to the row (the foundation maps it to the device section) and asks for its focus.
     if (place.path) goToField(["Variants", variantIndex, ...place.path.split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : part))])

@@ -26,7 +26,7 @@ import type { ResourceAmount } from "./capabilities"
 import { HINT_LEVELS, type HintLevel } from "@/lib/hintLevels"
 import { normalizeWeight } from "@/lib/variantWeights"
 import type {
-  AccessDTO, BootstrapDTO, BootstrapFileDTO, CheckDTO, ConditionDTO, DeviceHardware, DeviceProfile, DeviceSystem, EnvVarDTO, StateCheckDTO, VariableDTO, ContentDTO, TaskKind,
+  AccessDTO, BootstrapDTO, BootstrapFileDTO, CheckDTO, ConditionDTO, DeviceHardware, DeviceVMDTO, DeviceProfile, DeviceSystem, EnvVarDTO, StateCheckDTO, VariableDTO, ContentDTO, TaskKind,
 } from "./model"
 
 const BASE = "/api/exercises"
@@ -127,6 +127,7 @@ export type DeviceDTO = {
   Args?: string[]
   /** vm profile only. */
   System?: DeviceSystem
+  VM?: DeviceVMDTO
   Hardware?: DeviceHardware
   /** What happens to a clean device before its service starts; Env are the service's variables. */
   Bootstrap?: BootstrapDTO
@@ -332,6 +333,7 @@ export type NormalizedDevice = {
   Args: string[]
   System: DeviceSystem
   Hardware: DeviceHardware
+  VM?: DeviceVMDTO
   Bootstrap: NormalizedBootstrap
   Persistence?: PersistenceDTO | null
   WaitReadyFile?: boolean
@@ -499,6 +501,7 @@ function normalizeDevice(raw: DeviceDTO): NormalizedDevice {
     Args: raw.Args ?? [],
     System: raw.System ?? "linux",
     Hardware: raw.Hardware ?? "fast",
+    ...(raw.VM ? { VM: { ...raw.VM } } : {}),
     Bootstrap: {
       Timeout: raw.Bootstrap?.Timeout ?? "",
       Env: (raw.Bootstrap?.Env ?? []).map(normalizeEnvVar),

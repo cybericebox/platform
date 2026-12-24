@@ -15,6 +15,11 @@ export type ResourcesConfig = {
   CeilingBlocks: number
   Frame: ResourceAmount
   Ceiling: ResourceAmount
+  /** The sizes of a virtual machine, with their own frame and ceiling (older servers do not send them: no virtual machines). */
+  VM?: Pick<ResourcesConfig, "Presets" | "DefaultPreset" | "Frame" | "Ceiling" | "FrameBlocks" | "CeilingBlocks"> & {
+    /** false: the platform has switched virtual machines off (the editor's own mark, from PlatformProfiles). */
+    Offered?: boolean
+  }
   MaxDevicesPerLab: number
   MaxInterfacesPerDevice: number
   MaxPortsPerSwitch: number
@@ -50,6 +55,8 @@ export type LabCapabilities = {
 export type ExerciseCapabilities = {
   /** Older servers do not send it: then nothing is disabled. */
   LabCapabilities?: LabCapabilities
+  /** Which profiles the platform offers at all; absent: as the laboratories say. */
+  PlatformProfiles?: { vm?: boolean }
   Laboratories: boolean
   /** How many test labs one user may run at once (older servers: one). */
   MaxActiveTestDeploys?: number

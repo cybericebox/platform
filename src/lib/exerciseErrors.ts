@@ -131,6 +131,9 @@ export const ARCHIVE_CONTENT_ERROR_CODES: ReadonlySet<number> = new Set([
 /** Console ports, serial ports, console cables and the defender block (23701-23713; 73710: no laboratory offers them). */
 export const ERR_CONSOLE_UNAVAILABLE = 73710
 export const ERR_OPPONENT_INVALID = 23525
+/** A device's launch settings are refused at publication or start (context: variant, device, field, reason). */
+export const ERR_DEVICE_LAUNCH_INVALID = 23506
+const LAUNCH_REASONS = ["vm_web", "vm_terminal", "vm_only", "vm_service", "vm_unsupported", "vm_interfaces", "windows_no_delivery", "not_a_disk"]
 
 /** The reason-specific text of a console or defender error (its context `reason`, `kind`, `limit`), or null for the catalog text. */
 function consoleErrorText(code: number, context: Record<string, string>): string | null {
@@ -153,6 +156,7 @@ function consoleErrorText(code: number, context: Record<string, string>): string
       credential_unknown: "ed.c.def.err.credentialUnknown", credential_user: "ed.c.val.terminalUser", credential_value: "ed.c.def.err.credentialValue",
       credential_repeated: "ed.c.def.val.credentialRepeated", too_many: "ed.c.def.err.tooMany",
     })
+    case ERR_DEVICE_LAUNCH_INVALID: return by(Object.fromEntries(LAUNCH_REASONS.map((value) => [value, `ed.c.vm.err.${value}`])))
     case ERR_OPPONENT_INVALID: return reason.startsWith("seat_") && SEAT_REASONS.has(reason) ? t(`ed.c.def.seat.${reason}`) : null
     default: return null
   }
@@ -220,16 +224,25 @@ export function draftConflictOf(e: unknown): DraftConflict | null {
 }
 
 /**
- * Where a 22831 (an own device image that is not a valid reference) points in the form: its context names the
- * variant by 1-based position and the device by name. null for another error or an unknown place.
+ * Where a server error about one device points in the form: a 22831 (an own image that is not a valid reference) at the
+ * image, a 23506 (launch settings) at the field its context names. The context names the variant by 1-based position
+ * (absent: the first) and the device by name. null for another error or an unknown place.
  */
-export function deviceImageErrorTarget(e: unknown, variants: { Topology: { Devices: { Name: string }[] } }[]): { variantIndex: number; deviceIndex: number } | null {
-  if (exerciseErrorCode(e) !== ERR_DEVICE_IMAGE_INVALID) return null
+export function deviceErrorTarget(e: unknown, variants: { Topology: { Devices: { Name: string }[] } }[]): { variantIndex: number; deviceIndex: number; field: DeviceErrorField } | null {
+  const code = exerciseErrorCode(e)
+  if (code !== ERR_DEVICE_IMAGE_INVALID && code !== ERR_DEVICE_LAUNCH_INVALID) return null
   const context = errorContext(e)
-  const variantIndex = Number(context.variant) - 1
+  const variantIndex = context.variant ? Number(context.variant) - 1 : 0
   const deviceIndex = variants[variantIndex]?.Topology.Devices.findIndex((device) => device.Name === context.device) ?? -1
-  return deviceIndex >= 0 ? { variantIndex, deviceIndex } : null
+  if (deviceIndex < 0) return null
+  const named = code === ERR_DEVICE_IMAGE_INVALID ? "image" : (context.field ?? "").split(/[.[]/)[0].toLowerCase()
+  return { variantIndex, deviceIndex, field: DOCUMENT_FIELDS[named] ?? "Profile" }
 }
+
+export type DeviceErrorField = "Image" | "Access" | "Interfaces" | "Bootstrap.Script" | "System" | "VM.Firmware" | "Profile"
+
+// The document's name of a field to the form's.
+const DOCUMENT_FIELDS: Record<string, DeviceErrorField> = { image: "Image", access: "Access", interfaces: "Interfaces", bootstrap: "Bootstrap.Script", system: "System", vm: "VM.Firmware" }
 
 /** Why an image file was refused (22829) and why the registry did not give an image up (72830). */
 const IMAGE_FILE_REASONS = new Set(["gzip", "not_tar", "no_image", "multi_image", "no_amd64", "too_large", "digest_mismatch", "invalid_image", "upload_missing"])
