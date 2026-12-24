@@ -369,9 +369,10 @@ type Settings struct {
 
 // Booking limits of a test laboratory window.
 const (
-	MinBooking      = SlotDuration
-	MaxBooking      = 8 * time.Hour
-	MaxBookingAhead = 14 * 24 * time.Hour
+	MinBooking = SlotDuration
+	MaxBooking = 8 * time.Hour
+	// MaxBookingAhead keeps a booking to what it is for: a test today or tomorrow, not a plan weeks ahead.
+	MaxBookingAhead = 48 * time.Hour
 )
 
 // NewBookingWindow validates the window an author books.

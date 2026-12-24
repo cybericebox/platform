@@ -25848,7 +25848,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Reserves room in the calendar for the author's test laboratory (for example 2 hours from HH:MM, 15 minutes to 8 hours, at most 14 days ahead, 3 bookings at once). The laboratory started inside the window uses the booking. When the window does not fit, 409 with the nearest window that does (\"nearest_from\" in the error context).",
+                "description": "Reserves room in the calendar for the author's test laboratory (for example 2 hours from HH:MM, 15 minutes to 8 hours, at most 48 hours ahead, 3 bookings at once). The laboratory started inside the window uses the booking. When the window does not fit, 409 with the nearest window that does (\"nearest_from\" in the error context).",
                 "consumes": [
                     "application/json"
                 ],

@@ -238,7 +238,10 @@ func TestBookingWindowBounds(t *testing.T) {
 	assert.Error(t, err)
 	_, err = NewBookingWindow(t0, 9*time.Hour, t0)
 	assert.Error(t, err)
-	_, err = NewBookingWindow(t0.Add(30*24*time.Hour), time.Hour, t0)
+	// Two days ahead at most: a booking is for a test «now», not for a plan.
+	_, err = NewBookingWindow(t0.Add(48*time.Hour), time.Hour, t0)
+	require.NoError(t, err)
+	_, err = NewBookingWindow(t0.Add(48*time.Hour+SlotDuration), time.Hour, t0)
 	assert.Error(t, err)
 	w, err := NewBookingWindow(t0.Add(time.Hour), 2*time.Hour, t0)
 	require.NoError(t, err)
