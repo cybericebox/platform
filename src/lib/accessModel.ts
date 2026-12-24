@@ -72,5 +72,8 @@ export function mayGive(role: AccessRole, held: ReadonlySet<string>, catalogue: 
   return (role.Builtin ? catalogue.map((r) => r.Right) : role.Rights).every((right) => held.has(right))
 }
 
+/** Whether a role carries a right; full access carries every one. */
+export const carries = (role: AccessRole | undefined, right: string) => !!role && (role.Builtin || role.Rights.includes(right))
+
 /** Roles to offer on everything: the ones given to an owner are set on the event or the module itself. */
 export const givenOnEverything = (role: AccessRole) => role.Key !== "event_owner" && role.Key !== "module_owner" && !role.EventID

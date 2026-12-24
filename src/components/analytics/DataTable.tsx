@@ -4,6 +4,14 @@ import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { Fragment, useMemo, useState, type ReactNode } from "react"
 import { SortTh, TableState, TableWrap, Th } from "@/components/common/DsTable"
+import type { EmptyKind } from "@/components/state-pictures/StatePicture"
+import { SearchInput } from "@/components/ui/search-input"
+import { ColumnsMenu } from "@/components/table/ColumnsMenu"
+import { FilterBar } from "@/components/table/FilterBar"
+import { ResetFilters } from "@/components/table/ResetFilters"
+import type { FilterBag, FilterDef } from "@/components/table/filters"
+import { matchChoice, matchNumber } from "@/components/table/localList"
+import { useTableView } from "@/components/table/view"
 
 export type Column<Row> = {
   key: string
@@ -11,6 +19,8 @@ export type Column<Row> = {
   cell: (row: Row) => ReactNode
   /** Makes the header sortable; returns the comparable value of a row. */
   sortValue?: (row: Row) => string | number | null | undefined
+  /** The values a row can be filtered by in this column (a tag, a level): the filter offers the ones the rows have. */
+  filterValues?: (row: Row) => { value: string; label: string }[]
   // Numbers keep aligned digits; every cell stays left-aligned like its header.
   numeric?: boolean
   className?: string
@@ -20,9 +30,13 @@ export type Column<Row> = {
  * Table of a section (DS ib-table): typed columns, sortable headers (client-side, or controlled with
  * `sort` / `onSort`), optional whole-row link. The header stays in every state; loading (crest), error
  * (LoadError) and empty (EmptyState) are one centred body cell, and the block keeps `minHeight`, so it
- * does not jump. Wide tables scroll inside a focusable region.
+ * does not jump. Wide tables scroll inside a focusable region. The frame is the one of every table: search, filters and
+ * the columns menu on top, the count or the pages at the bottom.
+ *
+ * A list that grows with the data is a full table: give it `search` (or its own toolbar and footer). Without them it is a
+ * summary of a few fixed rows (a channel, a role): no tools, no count, no empty room, set into the card of its block.
  */
-export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail }: {
+export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, search, toolbar, footer, fill, rowActions, actionsLabel }: {
   columns: Column<Row>[]
   rows: Row[] | undefined
   rowKey: (row: Row) => string
@@ -32,15 +46,49 @@ export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false
   onRetry?: () => void
   emptyMessage?: string
   errorMessage?: string
+  /** "search" when a search or filter found nothing; the table picture otherwise. */
+  emptyPicture?: EmptyKind
+  onReset?: () => void
   minHeight?: number
   ariaLabel: string
   defaultSort?: { field: string; direction: "asc" | "desc" }
   sort?: { field: string; direction: "asc" | "desc" }
   onSort?: (field: string) => void
+  /** A search over the rows in hand: the name of the field and the text of a row it looks in. */
+  search?: { label: string; text: (row: Row) => string }
+  /** The buttons of a row, in a last column of their own that the columns menu does not list. */
+  rowActions?: (row: Row) => ReactNode
+  actionsLabel?: string
+  /** Takes the height of the page or the tab it stands in; the rows scroll inside. */
+  fill?: boolean
+  /** Search and filters, the top row inside the frame. */
+  toolbar?: ReactNode
+  /** The bottom row inside the frame. */
+  footer?: ReactNode
   /** A full-width row under a row (an opened detail); null renders nothing. */
   renderDetail?: (row: Row) => ReactNode
 }) {
   const t = useT()
+  const signature = all.map((column) => column.key).join(".")
+  const allKeys = useMemo(() => signature.split("."), [signature])
+  const { cols, update, reset, changed } = useTableView({ table: `data.${signature}`, allKeys, identity: allKeys[0], defaultCols: allKeys, remote: false })
+  const columns = cols.map((key) => all.find((column) => column.key === key)!)
+  // A table of two or three columns has nothing to choose from.
+  const [find, setFind] = useState("")
+  const needle = search ? find.trim().toLocaleLowerCase() : ""
+  const full = !!(search || toolbar || footer)
+  // The filters of a full table come from its columns: the values the rows have, and more or less than for a number.
+  const [bag, setBag] = useState<FilterBag>({})
+  const [pinned, setPinned] = useState<string[]>([])
+  const defs: FilterDef[] = !search ? [] : all.flatMap((column): FilterDef[] => {
+    if (column.filterValues) {
+      const options = new Map((given ?? []).flatMap(column.filterValues).map((option) => [option.value, option.label]))
+      return [{ key: column.key, label: column.header, type: "choice", ops: ["in", "not_in"], options: [...options].map(([value, label]) => ({ value, label })) }]
+    }
+    return column.numeric && column.sortValue ? [{ key: column.key, label: column.header, type: "number", ops: ["gt", "lt", "eq"] }] : []
+  })
+  const filtered = Object.keys(bag).length > 0
+  const menu = full && all.length > 2 && <span className="ml-auto"><ColumnsMenu cols={cols} allKeys={allKeys} identity={allKeys[0]} label={(key) => all.find((column) => column.key === key)?.header ?? key} onChange={(next) => update({ cols: next })} onReset={reset} resettable={changed} /></span>
   const [own, setOwn] = useState(defaultSort ?? { field: "", direction: "asc" as const })
   const active = sort ?? own
   const failed = error !== undefined && error !== null && error !== false
@@ -49,8 +97,12 @@ export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false
     setOwn((prev) => ({ field, direction: prev.field === field && prev.direction === "asc" ? "desc" : "asc" }))
   }
   const sorted = useMemo(() => {
-    if (!rows) return []
-    const column = columns.find((c) => c.key === active.field)
+    if (!given) return []
+    const rows = given.filter((row) => (!needle || !search || search.text(row).toLocaleLowerCase().includes(needle)) && Object.entries(bag).every(([key, cond]) => {
+      const column = all.find((c) => c.key === key)
+      return column?.filterValues ? matchChoice(column.filterValues(row).map((option) => option.value), cond) : matchNumber(Number(column?.sortValue?.(row) ?? 0), cond)
+    }))
+    const column = all.find((c) => c.key === active.field)
     if (!column?.sortValue || onSort) return rows
     const pick = column.sortValue
     const factor = active.direction === "asc" ? 1 : -1
@@ -61,19 +113,22 @@ export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false
       if (y == null) return -1
       return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * factor
     })
-  }, [rows, columns, active.field, active.direction, onSort])
+  }, [given, needle, bag, search, all, active.field, active.direction, onSort])
 
-  const state = loading ? "loading" : failed ? "error" : !rows || rows.length === 0 ? "empty" : "ready"
-  return <TableWrap label={ariaLabel} minHeight={minHeight}>
+  const span = columns.length + (rowActions ? 1 : 0)
+  const state = loading ? "loading" : failed ? "error" : sorted.length === 0 ? "empty" : "ready"
+  return <TableWrap label={ariaLabel} fill={fill} rows={fill ? 8 : undefined} minHeight={!fill && (full || state !== "ready") ? minHeight : undefined} className={fill ? "min-h-0" : full ? undefined : "ib-table-inset"}
+    toolbar={full ? <>{search && <SearchInput value={find} onChange={setFind} label={search.label} />}{defs.length > 0 && <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={filtered} onReset={() => setBag({})} />{toolbar}{menu}</> : undefined}
+    footer={full ? footer ?? <span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: sorted.length })}</span> : undefined}>
     <table aria-label={ariaLabel} aria-busy={loading} className="ib-table">
       <thead>
         <tr>{columns.map((column) => column.sortValue
           ? <SortTh key={column.key} label={column.header} field={column.key} activeField={active.field} direction={active.direction} onSort={toggle} num={column.numeric} />
-          : <Th key={column.key} num={column.numeric}>{column.header}</Th>)}</tr>
+          : <Th key={column.key} num={column.numeric}>{column.header}</Th>)}{rowActions && <Th className="ib-table__actions"><span className="sr-only">{actionsLabel}</span></Th>}</tr>
       </thead>
-      {state !== "ready" && <TableState colSpan={columns.length} kind={state}
-        message={state === "error" ? errorMessage ?? t("admin.platformAnalytics.table.error") : emptyMessage ?? t("admin.platformAnalytics.table.empty")}
-        error={error} onRetry={onRetry} />}
+      {state !== "ready" && <TableState colSpan={span} kind={state}
+        message={state === "error" ? errorMessage ?? t("admin.platformAnalytics.table.error") : needle || filtered ? t("admin.table.nothingFound") : emptyMessage ?? t("admin.platformAnalytics.table.empty")}
+        picture={needle || filtered ? "search" : emptyPicture} onReset={state !== "empty" ? undefined : needle || filtered ? () => { setFind(""); setBag({}) } : onReset} error={error} onRetry={onRetry} />}
       {state === "ready" && <tbody>
         {sorted.map((row) => {
           const href = rowHref?.(row)
@@ -85,8 +140,9 @@ export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false
                   ? <Link href={href} className="after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-primary">{column.cell(row)}</Link>
                   : column.cell(row)}
               </td>)}
+              {rowActions && <td className="ib-table__actions relative">{rowActions(row)}</td>}
             </tr>
-            {detail && <tr><td colSpan={columns.length} className="!h-auto !whitespace-normal !p-0">{detail}</td></tr>}
+            {detail && <tr><td colSpan={span} className="!h-auto !whitespace-normal !p-0">{detail}</td></tr>}
           </Fragment>
         })}
       </tbody>}

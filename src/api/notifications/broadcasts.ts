@@ -14,13 +14,25 @@ const BASE = '/api/notifications/broadcasts'
 
 export type BroadcastChannel = 'email' | 'in_app'
 export type BroadcastStatus = 'sending' | 'done' | 'failed' | 'canceled'
-export type PlatformAudienceKind = 'all' | 'roles' | 'users'
+export type PlatformAudienceKind = 'all' | 'filter' | 'users'
+/** Whom of the chosen events: the approved participants, the event's team, or both. */
+export type EventPart = 'participants' | 'staff' | 'everyone'
 
 export type BroadcastAudience = {
   Kind: PlatformAudienceKind | string
   Roles?: string[]
   UserIDs?: string[]
   TeamIDs?: string[]
+  /** Kind "filter": the fields narrow each other, the values of one field add up; an empty field does not narrow. */
+  EventIDs?: string[]
+  EventPart?: EventPart
+  GroupIDs?: string[]
+  /** Signed in within so many days; 0: whenever. */
+  ActiveDays?: number
+  /** Names of what the filter holds, in answers only. */
+  EventNames?: string[]
+  GroupNames?: string[]
+  RoleNames?: string[]
 }
 
 export type Broadcast = {
@@ -88,10 +100,10 @@ export function listBroadcasts(params: { limit: number; cursor?: string | null }
 }
 
 /** The offset mode: page, pageSize, search, status (sending|done|failed|canceled), sortBy (subject|channels|audience|recipients|delivered|failed|status|author|created), sortDir. */
-export function listBroadcastsPage(params: { page: number; pageSize: number; search: string; status: string; sortBy: string; sortDir: 'asc' | 'desc' }): Promise<{ Items?: Broadcast[] | null; Total?: number }> {
+export function listBroadcastsPage(params: { page: number; pageSize: number; search: string; statuses: string[]; sortBy: string; sortDir: 'asc' | 'desc' }): Promise<{ Items?: Broadcast[] | null; Total?: number }> {
   const query = new URLSearchParams({ page: String(params.page), pageSize: String(params.pageSize), sortBy: params.sortBy, sortDir: params.sortDir })
   if (params.search) query.set('search', params.search)
-  if (params.status) query.set('status', params.status)
+  for (const status of params.statuses) query.append('status', status)
   return apiGet(`${BASE}?${query.toString()}`)
 }
 

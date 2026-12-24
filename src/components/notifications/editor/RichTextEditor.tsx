@@ -878,7 +878,9 @@ function ExternalStateSync({ value, lastEmittedRef }: { value: LexicalState | nu
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
-    const serialized = value ? JSON.stringify(value) : null;
+    // A document with nothing in it is an empty editor: Lexical takes no state without a paragraph.
+    const empty = (value as { root?: { children?: unknown[] } } | null)?.root?.children?.length === 0;
+    const serialized = value && !empty ? JSON.stringify(value) : null;
     if (serialized === lastEmittedRef.current) return;
     lastEmittedRef.current = serialized;
     // Defer past the current React flush — Lexical's setEditorState calls

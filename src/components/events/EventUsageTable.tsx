@@ -2,20 +2,17 @@
 
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
-import { ChevronDown, ChevronRight, Download } from "lucide-react"
+import { ChevronDown, ChevronRight } from "lucide-react"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { KpiTile } from "@/components/analytics/KpiTile"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { EmptyState } from "@/components/ui/empty-state"
-import { LoadError } from "@/components/ui/load-error"
-import { LoadingArea } from "@/components/ui/spinner"
-import { toast } from "@/components/ui/toast"
+import { PageMenu } from "@/components/ui/page-menu"
+import { saveFile } from "@/lib/csv"
+import { SearchInput } from "@/components/ui/search-input"
 import { apiGetBlob } from "@/api/client"
 import { getEventAnalyticsUsage, isForbidden, usageExportPath, type UsageUser } from "@/api/events/analytics"
 import { t } from "@/i18n/t"
-import { errorOr } from "@/i18n/apiError"
 import { formatBytes, formatCount, formatDateTime, formatDuration } from "./eventAnalyticsFormat"
 import { useEventReport } from "./useEventReport"
 
@@ -74,33 +71,10 @@ function Detail({ user }: { user: UsageUser }) {
 }
 
 function ExportButton({ eventID, disabled }: { eventID: string; disabled: boolean }) {
-  const t = useT()
-  const [busy, setBusy] = useState(false)
-  async function download() {
-    setBusy(true)
-    try {
-      const { blob, filename } = await apiGetBlob(usageExportPath(eventID))
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement("a")
-      link.href = url
-      link.download = filename ?? "analytics-usage.csv"
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      toast.error(errorOr(err, t("admin.platformAnalytics.csv.failed")))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return <Button type="button" variant="outline" size="sm" disabled={disabled} busy={busy} busyLabel={t("busy.exporting")} onClick={() => void download()}>
-    {!busy && <Download aria-hidden="true" className="mr-2 h-4 w-4" />}{t("admin.platformAnalytics.csv.export")}
-  </Button>
-}
-
-function Block({ height, children }: { height: number; children: React.ReactNode }) {
-  return <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card" style={{ minHeight: height }}>{children}</div>
+  return <PageMenu disabled={disabled} onExport={async () => {
+    const { blob, filename } = await apiGetBlob(usageExportPath(eventID))
+    saveFile(blob, filename ?? "analytics-usage.csv")
+  }} />
 }
 
 /**
@@ -115,16 +89,11 @@ export function EventUsageTable({ eventID }: { eventID: string }) {
   const data = report.data
   const title = t(`${P}.title`)
 
-  let body
-  if (report.failed && !data) {
-    body = <Block height={BLOCK_HEIGHT}><div className="flex flex-1">{isForbidden(report.error)
-      ? <EmptyState className="flex-1" message={t("admin.events.analytics.noAccess")} />
-      : <LoadError className="flex-1" message={t(`${P}.loadFailed`)} error={report.error} onRetry={report.retry} />}</div></Block>
-  } else if (report.loading) {
-    body = <Block height={BLOCK_HEIGHT}><LoadingArea className="h-full min-h-[inherit] flex-1" label={t("admin.loading")} /></Block>
-  } else if (data && !data.Available) {
-    body = <Block height={BLOCK_HEIGHT}><div className="flex flex-1"><EmptyState className="flex-1" message={t(`${P}.unavailable`)} /></div></Block>
-  } else {
+  const forbidden = report.failed && isForbidden(report.error)
+  const available = data?.Available === true
+  const [search, setSearch] = useState("")
+  const needle = search.trim().toLocaleLowerCase()
+  const users = available ? (data.Users ?? []).filter((user) => `${userName(user)} ${user.TeamName}`.toLocaleLowerCase().includes(needle)) : []
     const s = data?.Summary
     const columns: Column<UsageUser>[] = [
       { key: "user", header: t(`${P}.col.participant`), sortValue: (user) => userName(user).toLowerCase(), cell: (user) => {
@@ -148,17 +117,19 @@ export function EventUsageTable({ eventID }: { eventID: string }) {
       { key: "proxyTraffic", header: t(`${P}.col.proxyTraffic`), numeric: true, sortValue: (user) => user.Proxy.BytesIn + user.Proxy.BytesOut, cell: (user) => <span className="whitespace-nowrap">{user.Proxy.Requests === 0 ? none : formatBytes(user.Proxy.BytesIn + user.Proxy.BytesOut)}</span> },
       { key: "proxyLast", header: t(`${P}.col.proxyLast`), sortValue: (user) => time(user.Proxy.LastAt), cell: (user) => <span className="whitespace-nowrap">{formatDateTime(user.Proxy.LastAt)}</span> },
     ]
-    body = <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+  const body = <div className="space-y-3">
+      {available && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <KpiTile label={t(`${P}.stat.online`)} hint={t(`${P}.stat.onlineHint`)} value={s && formatCount(s.OnlineNow)} sub={s ? t(`${P}.stat.onlineNote`, { users: s.Users }) : undefined} />
         <KpiTile label={t(`${P}.stat.connected`)} hint={t(`${P}.stat.connectedHint`)} value={s && formatCount(s.VPNUsers)} sub={s ? t(`${P}.stat.connectedNote`, { sessions: s.Sessions }) : undefined} />
         <KpiTile label={t(`${P}.stat.time`)} hint={t(`${P}.stat.timeHint`)} value={s && formatDuration(s.OnlineSeconds)} sub={s ? t(`${P}.stat.trafficNote`, { traffic: formatBytes(s.RxBytes + s.TxBytes) }) : undefined} />
         <KpiTile label={t(`${P}.stat.proxy`)} hint={t(`${P}.stat.proxyHint`)} value={s && formatCount(s.ProxyUsers)} sub={s ? t(`${P}.stat.proxyNote`, { requests: formatCount(s.ProxyRequests), traffic: formatBytes(s.ProxyBytes) }) : undefined} />
-      </div>
-      <DataTable columns={columns} rows={data?.Users} rowKey={(user) => user.UserID} loading={false} error={report.failed ? report.error : undefined} onRetry={report.retry}
-        errorMessage={t(`${P}.loadFailed`)} emptyMessage={t(`${P}.empty`)} minHeight={BLOCK_HEIGHT} ariaLabel={t(`${P}.tableLabel`)}
+      </div>}
+      <DataTable columns={columns} rows={users} rowKey={(user) => user.UserID} loading={report.loading} error={report.failed && !forbidden && !data ? report.error : undefined} onRetry={report.retry}
+        errorMessage={t(`${P}.loadFailed`)} emptyMessage={t(forbidden ? "admin.events.analytics.noAccess" : data && !available ? `${P}.unavailable` : needle ? "admin.table.nothingFound" : `${P}.empty`)}
+        emptyPicture={needle && available ? "search" : "table"} onReset={needle && available ? () => setSearch("") : undefined} minHeight={BLOCK_HEIGHT} ariaLabel={t(`${P}.tableLabel`)}
+        toolbar={available ? <SearchInput value={search} onChange={setSearch} label={t(`${P}.search`)} /> : undefined}
+        footer={<span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: users.length })}</span>}
         defaultSort={{ field: "state", direction: "asc" }} renderDetail={(user) => open === user.UserID ? <Detail user={user} /> : null} />
     </div>
-  }
-  return <AnalyticsBlock title={title} subtitle={t(`${P}.subtitle`)} actions={<ExportButton eventID={eventID} disabled={!data?.Available} />}>{body}</AnalyticsBlock>
+  return <AnalyticsBlock title={title} hint={t(`${P}.subtitle`)} actions={<ExportButton eventID={eventID} disabled={!data?.Available} />}>{body}</AnalyticsBlock>
 }

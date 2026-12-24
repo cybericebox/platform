@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useState } from "react"
 import Link from "next/link"
+import { errorTitle } from "@/components/errors/shared"
 import { ArrowUpRight } from "lucide-react"
 import { ATTENTION_HREF, getDashboardSummary, type DashboardSummary } from "@/api/dashboard"
 import { RefreshIndicator } from "@/components/infrastructure/RefreshIndicator"
@@ -57,28 +58,28 @@ export default function Page() {
   const canInvite = can("users.invite")
 
   return <div className="flex min-h-full flex-col gap-5">
-    <PageHeader title={t("admin.dashboard.title")} sub={t("admin.dashboard.subtitle")} actions={<>
+    <PageHeader title={t("admin.dashboard.title")} actions={<>
       <RefreshIndicator updatedAt={updatedAt} refreshing={refreshing} />
       {canInvite && <Button asChild variant="outline"><Link href="/users?invite=1">{t("admin.dashboard.action.invite")}</Link></Button>}
-      {canEvent && <Button asChild><Link href="/events/new">{t("admin.dashboard.action.createEvent")}</Link></Button>}
+      {canEvent && <Button asChild><Link href="/events?new=1">{t("admin.dashboard.action.createEvent")}</Link></Button>}
     </>} />
     {!summary && !error ? <LoadingArea className="flex-1" label={t("admin.loading")} />
       : !summary ? <LoadError message={t("admin.dashboard.loadError")} error={error?.cause} onRetry={() => void refresh(true)} className="flex-1" />
       : <>
         {error && <LoadError message={t("admin.dashboard.partialError")} error={error.cause} compact onRetry={() => void refresh(true)} />}
         <Section id="dash-attention" title={t("admin.dashboard.attention")}>
-          {attention.length === 0 ? <EmptyState compact message={t("admin.dashboard.attentionNone")} /> : <ul className="divide-y divide-border">{attention.map((item) => (
+          {attention.length === 0 ? <EmptyState picture="list" message={t("admin.dashboard.attentionNone")} /> : <ul className="divide-y divide-border">{attention.map((item) => (
             <li key={item.Kind} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
               <Link href={ATTENTION_HREF[item.Kind]} className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-foreground hover:underline">
                 {t(`admin.dashboard.attention.${item.Kind}`, { count: item.Count })}<ArrowUpRight aria-hidden="true" className="h-4 w-4 opacity-60" />
               </Link>
-              {item.Items && item.Items.length > 0 && <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm">{item.Items.map((entry) => <Link key={entry.Href + entry.Label} href={entry.Href} className="text-primary hover:underline">{entry.Label}</Link>)}</span>}
+              {item.Items && item.Items.length > 0 && <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm">{item.Items.map((entry) => <Link key={entry.Href + entry.Label} href={entry.Href} className="text-primary hover:underline">{[item.Kind === "open_errors" ? errorTitle(entry.Label) : entry.Label, entry.Same > 1 && `× ${entry.Same}`].filter(Boolean).join(" ")}</Link>)}</span>}
             </li>
           ))}</ul>}
         </Section>
 
         {summary.Events != null && <Section id="dash-events" title={t("admin.dashboard.nowSoon")}>
-          {events.length === 0 ? <EmptyState compact message={t("admin.dashboard.nowSoonNone")} /> : <ul className="divide-y divide-border">{events.map((event) => (
+          {events.length === 0 ? <EmptyState picture="list" message={t("admin.dashboard.nowSoonNone")} /> : <ul className="divide-y divide-border">{events.map((event) => (
             <li key={event.ID} className="grid grid-cols-1 gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <Link href={`/events/detail?id=${encodeURIComponent(event.ID)}`} className="min-w-0 truncate text-sm font-medium text-foreground hover:underline">{event.Name || event.Tag}</Link>

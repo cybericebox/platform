@@ -1,14 +1,15 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight, Pencil, RefreshCw, X } from "lucide-react"
 import { getTimeline, type Reservation } from "@/api/resourceCalendar"
+import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
+import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { AnalyticsChart } from "@/components/analytics/AnalyticsChart"
 import type { ChartTheme } from "@/components/analytics/chartTheme"
 import { Button, dangerIconClass } from "@/components/ui/button"
 import { cn } from "@/utils/cn"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { LoadError } from "@/components/ui/load-error"
@@ -19,8 +20,7 @@ import { formatBytes, formatCpu } from "@/lib/infrastructureMonitoring"
 import { formatDateTime } from "@/lib/locale"
 import { attentionIDs, buildMaintenanceTracks, buildTimelineModel, rangeFrom, type Bar, type MaintenanceBand, type Resource } from "@/lib/resourceCalendar"
 import { RefreshIndicator } from "@/components/infrastructure/RefreshIndicator"
-import { TableState, TableWrap } from "@/components/common/DsTable"
-import { Badge, BLOCK, Th, formatAmount, formatWindow, useCalendarResource } from "./resourceView"
+import { Badge, formatAmount, formatWindow, useCalendarResource } from "./resourceView"
 import { timelineOption } from "./timelineOption"
 
 const DAY_OPTIONS = [1, 3, 7, 14, 31]
@@ -86,7 +86,36 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
     if (bar.kind === "event" && bar.eventID) onEdit({ eventID: bar.eventID, name: bar.label })
   }
 
-  return <div className="space-y-4">
+  const nameOf = (reservation: Reservation) => reservation.Kind === "event" ? reservation.EventName || reservation.EventTag : t("admin.resources.timeline.kindBooking")
+  const statesOf = (reservation: Reservation) => [
+    ...(!reservation.Covered ? [{ value: "uncovered", label: t("admin.resources.uncovered"), tone: "warn" as const, text: t("admin.resources.uncovered") }] : []),
+    ...(reservation.Unplaced > 0 ? [{ value: "unplaced", label: t("admin.resources.unplacedState"), tone: "danger" as const, text: t("admin.resources.unplaced", { count: reservation.Unplaced }) }] : []),
+    ...(attention.has(reservation.ID) && reservation.Covered ? [{ value: "conflict", label: t("admin.resources.timeline.inConflict"), tone: "danger" as const, text: t("admin.resources.timeline.inConflict") }] : []),
+    ...((reservation.Alarms ?? []).length > 0 ? [{ value: "alarms", label: t("admin.resources.tabs.alarms"), tone: "warn" as const, text: t("admin.resources.alarmsCount", { count: (reservation.Alarms ?? []).length }) }] : []),
+  ]
+  const kindOf = (reservation: Reservation) => t(reservation.Kind === "event" ? "admin.resources.timeline.kindEvent" : "admin.resources.timeline.kindBooking")
+  const columns: Column<Reservation>[] = [
+    { key: "name", header: t("admin.resources.col.reservation"), sortValue: nameOf, cell: (reservation) => <span className="font-medium">{nameOf(reservation)}</span> },
+    { key: "kind", header: t("admin.resources.col.kind"), sortValue: kindOf, filterValues: (reservation) => [{ value: reservation.Kind, label: kindOf(reservation) }], cell: kindOf },
+    { key: "window", header: t("admin.resources.col.window"), sortValue: (reservation) => reservation.From, cell: (reservation) => <span className="text-muted-foreground tabular-nums">{formatWindow(reservation.From, reservation.To)}</span> },
+    { key: "size", header: t("admin.resources.col.size"), sortValue: (reservation) => reservation.Size.CPUMillicores, cell: (reservation) => formatAmount(reservation.Size) },
+    { key: "used", header: t("admin.resources.col.used"), sortValue: (reservation) => reservation.Used.CPUMillicores, cell: (reservation) => <span className="text-muted-foreground">{formatAmount(reservation.Used)}</span> },
+    { key: "placement", header: t("admin.resources.col.placement"), filterValues: (reservation) => (reservation.Placement ?? []).map((share) => ({ value: share.AgentName, label: share.AgentName })), cell: (reservation) => <span className="text-muted-foreground">{(reservation.Placement ?? []).map((share) => `${share.AgentName} ×${share.Units}`).join(", ") || "—"}</span> },
+    { key: "state", header: t("admin.resources.col.state"), filterValues: statesOf, cell: (reservation) => <span className="inline-flex flex-wrap gap-1.5">{statesOf(reservation).map((state) => <Badge key={state.value} tone={state.tone}>{state.text}</Badge>)}</span> },
+  ]
+  const rowActions = (reservation: Reservation) => {
+    if (reservation.Kind !== "event") return null
+    const name = nameOf(reservation)
+    const button = (action: string, icon: ReactNode, onClick: () => void, className?: string) => <HoverTooltip text={action}><Button type="button" variant="ghost" size="icon" className={cn("h-8 w-8", className)} aria-label={t("admin.resources.actionNamed", { action, name })} onClick={onClick}>{icon}</Button></HoverTooltip>
+    return <span className="inline-flex items-center gap-1">
+      {button(t(canWrite ? "admin.resources.edit" : "admin.resources.view"), <Pencil className="h-4 w-4" aria-hidden />, () => onEdit({ eventID: reservation.EventID, name }))}
+      {canWrite && button(t("admin.resources.replan.action"), <RefreshCw className="h-4 w-4" aria-hidden />, () => onReplan(reservation))}
+      {canWrite && button(t("admin.resources.cancel.action"), <X className="h-4 w-4" aria-hidden />, () => onCancel({ eventID: reservation.EventID, name }), dangerIconClass)}
+    </span>
+  }
+  const settled = data !== null && !empty
+
+  return <div className={settled ? "space-y-4" : "flex min-h-0 flex-1 flex-col gap-4"}>
     <div className="flex flex-wrap items-center gap-3">
       <Button type="button" variant="outline" size="icon" aria-label={t("admin.resources.timeline.prev")} onClick={() => shift(-1)}><ChevronLeft className="h-4 w-4" aria-hidden /></Button>
       <Button type="button" variant="outline" onClick={() => setStart(startOfToday())}>{t("admin.resources.timeline.today")}</Button>
@@ -100,9 +129,9 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
       </span>
     </div>
 
-    {error && data === null ? <LoadError className={BLOCK} message={t("admin.resources.timeline.loadError")} error={error} onRetry={() => void refresh(true)} />
-      : data === null ? <LoadingArea className={BLOCK} label={t("admin.loading")} />
-      : empty ? <EmptyState className={BLOCK} picture="area" message={t("admin.resources.timeline.empty")} />
+    {error && data === null ? <LoadError className="flex-1" message={t("admin.resources.timeline.loadError")} error={error} onRetry={() => void refresh(true)} />
+      : data === null ? <LoadingArea className="flex-1" label={t("admin.loading")} />
+      : empty ? <EmptyState className="flex-1" picture="area" message={t("admin.resources.timeline.empty")} />
       : <>
         <Legend items={[
           { label: t("admin.resources.timeline.kindEvent"), color: "var(--ib-s1)" },
@@ -112,19 +141,14 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
           { label: t("admin.resources.timeline.conflict"), color: "var(--ib-danger)", fill: 15 },
           ...(tracks.length > 0 ? [{ label: t("admin.resources.timeline.maintenanceLegend"), color: "var(--ib-warn)", fill: 30 }] : []),
         ]} />
-        {charts.map(({ resource, model }) => model && <Card key={resource}>
-          <CardHeader className="pb-0"><CardTitle className="text-base">{t(resource === "cpu" ? "admin.resources.cpu" : "admin.resources.memory")}</CardTitle></CardHeader>
-          <CardContent className="space-y-2 pt-3">
+        {charts.map(({ resource, model }) => model && <AnalyticsBlock key={resource} title={t(resource === "cpu" ? "admin.resources.cpu" : "admin.resources.memory")}><div className="space-y-2">
             <AnalyticsChart height={260} option={chartOption(resource, model)} ariaLabel={t("admin.resources.timeline.chartLabel", { resource: t(resource === "cpu" ? "admin.resources.cpu" : "admin.resources.memory") })}
               onEvents={{ click: (params: { data?: { bar?: Bar } }) => { if (params.data?.bar) openBar(params.data.bar) } }} />
             {model.capacity === null && <p className="text-sm text-muted-foreground">{t("admin.resources.timeline.noCapacity")}</p>}
             {model.unlimited && <p className="text-sm text-muted-foreground" data-testid={`unlimited-${resource}`}>{t("admin.resources.timeline.unlimited", { resource: t(resource === "cpu" ? "admin.resources.cpu" : "admin.resources.memory") })}</p>}
-          </CardContent>
-        </Card>)}
+          </div></AnalyticsBlock>)}
 
-        {(tracks.length > 0 || !data.MaintenanceReported) && <Card data-testid="timeline-maintenance">
-          <CardHeader className="pb-0"><CardTitle className="text-base">{t("admin.resources.timeline.maintenance")}</CardTitle></CardHeader>
-          <CardContent className="space-y-2 pt-3">
+        {(tracks.length > 0 || !data.MaintenanceReported) && <AnalyticsBlock title={t("admin.resources.timeline.maintenance")}><div className="space-y-2" data-testid="timeline-maintenance">
             {tracks.map((track) => <div key={track.agentID} className="flex items-center gap-3 text-sm">
               <span className="w-32 shrink-0 truncate font-medium" data-overflow-tip={track.agentName}>{track.agentName}</span>
               <div className="relative h-7 flex-1 rounded-sm bg-muted" role="group" aria-label={t("admin.resources.timeline.maintenanceTrack", { agent: track.agentName })}>
@@ -136,56 +160,22 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
               </div>
             </div>)}
             {!data.MaintenanceReported && <p className="text-sm text-muted-foreground" data-testid="maintenance-not-reported">{t("admin.resources.timeline.maintenanceNotReported")}</p>}
-          </CardContent>
-        </Card>}
+          </div></AnalyticsBlock>}
 
-        {(data.Conflicts ?? []).length > 0 && <Card data-testid="timeline-conflicts">
-          <CardHeader className="pb-0"><CardTitle className="text-base">{t("admin.resources.timeline.conflicts")}</CardTitle></CardHeader>
-          <CardContent className="space-y-1 pt-3 text-sm">
+        {(data.Conflicts ?? []).length > 0 && <AnalyticsBlock title={t("admin.resources.timeline.conflicts")}><div className="space-y-1 text-sm" data-testid="timeline-conflicts">
             {(data.Conflicts ?? []).map((conflict) => <div key={`${conflict.From}-${conflict.To}`} className="flex flex-wrap items-center gap-2">
               <Badge tone="danger">{t(conflict.PoolShort ? "admin.resources.conflict.pool" : "admin.resources.conflict.range")}</Badge>
               <span className="tabular-nums">{formatWindow(conflict.From, conflict.To)}</span>
               <span className="text-muted-foreground">{t("admin.resources.conflict.short", { amount: formatAmount(conflict.Short) })}</span>
               {conflict.Unplaced > 0 && <span className="text-muted-foreground">{t("admin.resources.conflict.unplaced", { count: conflict.Unplaced })}</span>}
             </div>)}
-          </CardContent>
-        </Card>}
+          </div></AnalyticsBlock>}
 
-        <Card>
-          <CardHeader className="pb-0"><CardTitle className="text-base">{t("admin.resources.timeline.reservations")}</CardTitle></CardHeader>
-          <CardContent className="pt-3">
-            <TableWrap label={t("admin.resources.timeline.reservations")} rows={4}>
-              <table aria-label={t("admin.resources.timeline.reservations")} className="ib-table">
-                <thead><tr>
-                  <Th>{t("admin.resources.col.reservation")}</Th><Th>{t("admin.resources.col.window")}</Th><Th>{t("admin.resources.col.size")}</Th><Th>{t("admin.resources.col.used")}</Th><Th>{t("admin.resources.col.placement")}</Th><Th>{t("admin.resources.col.state")}</Th><Th className="w-28"><span className="sr-only">{t("admin.resources.col.actions")}</span></Th>
-                </tr></thead>
-                {(data.Reservations ?? []).length === 0 ? <TableState colSpan={7} kind="empty" message={t("admin.resources.timeline.noReservations")} /> : <tbody>
-                  {(data.Reservations ?? []).map((reservation) => {
-                    const name = reservation.Kind === "event" ? reservation.EventName || reservation.EventTag : t("admin.resources.timeline.kindBooking")
-                    return <tr key={reservation.ID} data-testid={`reservation-${reservation.ID}`}>
-                      <td><span className="block font-medium leading-tight">{name}</span><span className="text-xs text-muted-foreground">{t(reservation.Kind === "event" ? "admin.resources.timeline.kindEvent" : "admin.resources.timeline.kindBooking")}</span></td>
-                      <td className="ib-table__dim">{formatWindow(reservation.From, reservation.To)}</td>
-                      <td>{formatAmount(reservation.Size)}</td>
-                      <td className="ib-table__dim">{formatAmount(reservation.Used)}</td>
-                      <td className="ib-table__dim">{(reservation.Placement ?? []).map((share) => `${share.AgentName} ×${share.Units}`).join(", ") || "—"}</td>
-                      <td><span className="inline-flex flex-wrap gap-1.5">
-                        {!reservation.Covered && <Badge tone="warn">{t("admin.resources.uncovered")}</Badge>}
-                        {reservation.Unplaced > 0 && <Badge tone="danger">{t("admin.resources.unplaced", { count: reservation.Unplaced })}</Badge>}
-                        {attention.has(reservation.ID) && reservation.Covered && <Badge tone="danger">{t("admin.resources.timeline.inConflict")}</Badge>}
-                        {(reservation.Alarms ?? []).length > 0 && <Badge tone="warn">{t("admin.resources.alarmsCount", { count: (reservation.Alarms ?? []).length })}</Badge>}
-                      </span></td>
-                      <td className="ib-table__actions">{reservation.Kind === "event" && <span className="inline-flex items-center gap-1">
-                        <HoverTooltip text={t(canWrite ? "admin.resources.edit" : "admin.resources.view")}><Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.resources.actionNamed", { action: t(canWrite ? "admin.resources.edit" : "admin.resources.view"), name })} onClick={() => onEdit({ eventID: reservation.EventID, name })}><Pencil className="h-4 w-4" aria-hidden /></Button></HoverTooltip>
-                        {canWrite && <HoverTooltip text={t("admin.resources.replan.action")}><Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.resources.actionNamed", { action: t("admin.resources.replan.action"), name })} onClick={() => onReplan(reservation)}><RefreshCw className="h-4 w-4" aria-hidden /></Button></HoverTooltip>}
-                        {canWrite && <HoverTooltip text={t("admin.resources.cancel.action")}><Button type="button" variant="ghost" size="icon" className={cn("h-8 w-8 text-[var(--ib-danger)]", dangerIconClass)} aria-label={t("admin.resources.actionNamed", { action: t("admin.resources.cancel.action"), name })} onClick={() => onCancel({ eventID: reservation.EventID, name })}><X className="h-4 w-4" aria-hidden /></Button></HoverTooltip>}
-                      </span>}</td>
-                    </tr>
-                  })}
-                </tbody>}
-              </table>
-            </TableWrap>
-          </CardContent>
-        </Card>
+        <AnalyticsBlock title={t("admin.resources.timeline.reservations")}>
+          <DataTable columns={columns} rows={data.Reservations ?? []} rowKey={(reservation) => reservation.ID} ariaLabel={t("admin.resources.timeline.reservations")} defaultSort={{ field: "window", direction: "asc" }}
+            emptyMessage={t("admin.resources.timeline.noReservations")} search={{ label: t("admin.resources.timeline.search"), text: nameOf }}
+            rowActions={rowActions} actionsLabel={t("admin.resources.col.actions")} />
+        </AnalyticsBlock>
       </>}
   </div>
 }

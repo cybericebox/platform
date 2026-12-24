@@ -1,8 +1,7 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { FieldHelp } from "@/components/ui/field-help"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import type { CapacityObservation, InfrastructureAgent } from "@/api/infrastructure"
@@ -28,10 +27,8 @@ function growable(m: CapacityMetrics): boolean {
 
 export function CapacityPanel({ rows, agents, loadError, errorCause, onRetry }: { rows: CapacityObservation[]; agents: InfrastructureAgent[]; loadError: string; errorCause?: unknown; onRetry: () => void }) {
   const t = useT()
-  return <Card id="capacity" className="scroll-mt-4">
-    <CardHeader><CardTitle className="flex items-center gap-1.5 text-base">{t("admin.labs.capacity.title")}<FieldHelp text={t("admin.labs.capacity.titleHelp")} /></CardTitle></CardHeader>
-    <CardContent className="space-y-5">
-      {loadError ? <LoadError message={loadError} error={errorCause} compact onRetry={onRetry} /> : rows.length === 0 ? <EmptyState message={t("admin.labs.capacity.empty")} compact /> : rows.map((row) => {
+  return <AnalyticsBlock title={t("admin.labs.capacity.title")} hint={t("admin.labs.capacity.titleHelp")}><div id="capacity" className="scroll-mt-4 space-y-5">
+      {loadError ? <LoadError message={loadError} error={errorCause} compact onRetry={onRetry} /> : rows.length === 0 ? <EmptyState picture="list" message={t("admin.labs.capacity.empty")} /> : rows.map((row) => {
         const agent = agents.find((item) => item.ID === row.AgentID || item.Key === row.AgentID)
         const name = agent ? agentDisplayName(agent) : row.AgentID
         const metrics = capacityMetrics(row.Payload)
@@ -46,6 +43,6 @@ export function CapacityPanel({ rows, agents, loadError, errorCause, onRetry }: 
           </> : <p className="text-sm text-muted-foreground">{t("admin.labs.capacity.pending")}</p>}
         </section>
       })}
-    </CardContent>
-  </Card>
+    </div>
+  </AnalyticsBlock>
 }

@@ -52,7 +52,7 @@ export type TaskUsageRow = {
   TaskID: string
   Exercise: string
   Task: string
-  /** Difficulty: trivial, easy, medium, hard, insane (empty when unknown). */
+  /** Difficulty: elementary, easy, medium, hard, expert (empty when unknown). */
   Level: string
   /** The exercise tags. */
   Categories: string[]

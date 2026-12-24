@@ -4,7 +4,7 @@
  * JSON PascalCase; payload objects (protojson) keep their inner camelCase keys.
  */
 import { apiGet, apiPost } from "@/api/client"
-import { isComplete, type FilterBag } from "@/components/table/filters"
+import { appendChosen, type FilterBag } from "@/components/table/filters"
 import type { OffsetPage } from "@/api/pagination"
 import { z } from "zod"
 import { ManagedGroupSchema, ManagedLabSchema, type ManagedGroupView, type ManagedLabView } from "@/api/labLifecycle"
@@ -234,10 +234,7 @@ export type InfraListQuery = { search: string; bag: FilterBag; page: number; pag
 function infraParams(query: InfraListQuery, keys: Record<string, string>): URLSearchParams {
   const p = new URLSearchParams()
   if (query.search) p.set("search", query.search)
-  for (const [filterKey, param] of Object.entries(keys)) {
-    const cond = query.bag[filterKey]
-    if (isComplete(cond) && cond.v[0]) p.set(param, cond.v[0])
-  }
+  for (const [filterKey, param] of Object.entries(keys)) appendChosen(p, param, query.bag, filterKey)
   p.set("page", String(query.page))
   p.set("pageSize", String(query.pageSize))
   p.set("sortBy", query.sortBy)
@@ -267,10 +264,7 @@ export async function bulkTerminateTestLabs(ids: string[]): Promise<BulkLabResul
 async function infraFacets(path: string, field: string, query: { search: string; bag: FilterBag }, keys: Record<string, string>): Promise<Record<string, number> | null> {
   const p = new URLSearchParams({ field })
   if (query.search) p.set("search", query.search)
-  for (const [filterKey, param] of Object.entries(keys)) {
-    const cond = query.bag[filterKey]
-    if (filterKey !== field && isComplete(cond) && cond.v[0]) p.set(param, cond.v[0])
-  }
+  for (const [filterKey, param] of Object.entries(keys)) if (filterKey !== field) appendChosen(p, param, query.bag, filterKey)
   try { return (await apiGet<{ Counts?: Record<string, number> } | null>(`${BASE}/${path}/facets?${p}`))?.Counts ?? null } catch { return null }
 }
 export const getStandFacets = (field: string, query: { search: string; bag: FilterBag }) => infraFacets("stands", field, query, { event: "eventId", status: "status", kind: "kind" })

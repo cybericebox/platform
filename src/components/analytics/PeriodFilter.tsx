@@ -18,7 +18,7 @@ export function PeriodFilter({ period }: { period: Pick<PlatformPeriod, "preset"
   const [open, setOpen] = useState(false)
   const valid = customRange(from, to) !== null
   const custom = period.preset === "custom"
-  const segment = (active: boolean) => `min-h-10 px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${active ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`
+  const segment = (active: boolean) => `min-h-8 px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${active ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`
   return <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
     <div role="group" aria-label={t("admin.platformAnalytics.period.label")} className={`inline-flex overflow-hidden ${CONTROL_SHAPE}`}>
       {PERIOD_PRESETS.map((value) => <button key={value} type="button" aria-pressed={value === period.preset} onClick={() => period.setPreset(value)} className={segment(value === period.preset)}>{t(`admin.platformAnalytics.period.${value}`)}</button>)}

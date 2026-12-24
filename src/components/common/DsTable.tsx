@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
+import { Button } from "@/components/ui/button"
 import type { EmptyKind } from "@/components/state-pictures/StatePicture"
 import { cn } from "@/utils/cn"
 
@@ -16,32 +17,57 @@ import { cn } from "@/utils/cn"
 const ROW_H = 40
 const HEAD_H = 36
 
+// The pinned column gets its edge only while other columns are scrolled under it.
+function markScrolled(event: React.UIEvent<HTMLDivElement>) {
+  event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollLeft > 0)
+}
+
 /** Focusable scroll region around a table. `rows` fixes the block height of the state row. `fill` makes it the one scroll container of an index page (UI-TABLES.md): it takes the page height from md up. */
-export function TableWrap({ label, rows = 6, minHeight, fill, scrollRef, className, children }: { label: string; rows?: number; minHeight?: number; fill?: boolean; scrollRef?: Ref<HTMLDivElement>; className?: string; children: ReactNode }) {
+export function TableWrap({ label, rows = 6, minHeight, fill, scrollRef, className, toolbar, footer, children }: {
+  label: string
+  rows?: number
+  minHeight?: number
+  fill?: boolean
+  scrollRef?: Ref<HTMLDivElement>
+  className?: string
+  /** Search, filters and the columns menu: the top row inside the table's frame, always visible while the rows scroll. */
+  toolbar?: ReactNode
+  /** The bottom row of the table (pages, "show more"): inside its frame, always visible while the rows scroll. */
+  footer?: ReactNode
+  children: ReactNode
+}) {
   // With `minHeight` the whole block (header + state) keeps that height, the state cell takes the rest.
   const style = { "--ib-state-h": minHeight ? `${Math.max(120, minHeight - HEAD_H)}px` : `${rows * ROW_H}px`, minHeight } as React.CSSProperties
-  return <div ref={scrollRef} data-scroll-memory role="region" tabIndex={0} aria-label={label} style={style} className={cn("ib-table-wrap [container-type:inline-size] rounded-lg border border-border bg-card", fill && "ib-table-wrap--fill", className)}>{children}</div>
+  if (footer !== undefined || toolbar !== undefined) return <div className={cn("ib-table-frame flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card", fill && "ib-table-frame--fill", className)}>
+    {toolbar && <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-3">{toolbar}</div>}
+    <div ref={scrollRef} data-scroll-memory onScroll={markScrolled} role="region" tabIndex={0} aria-label={label} style={style} className={cn("ib-table-wrap min-h-0 [container-type:inline-size]", fill && "ib-table-wrap--fill")}>{children}</div>
+    {footer && <div className="shrink-0 border-t border-border bg-[var(--ib-table-head)] px-3 py-2">{footer}</div>}
+  </div>
+  return <div ref={scrollRef} data-scroll-memory onScroll={markScrolled} role="region" tabIndex={0} aria-label={label} style={style} className={cn("ib-table-wrap [container-type:inline-size] rounded-lg border border-border bg-card", fill && "ib-table-wrap--fill", className)}>{children}</div>
 }
 
 export type TableStateKind = "loading" | "empty" | "error"
 
 /** The state body of a table: one full-width cell under the header, centred. */
-export function TableState({ colSpan, kind, message, picture, error, onRetry, loadingLabel }: {
+export function TableState({ colSpan, kind, message, picture = "table", onReset, error, onRetry, loadingLabel }: {
   colSpan: number
   kind: TableStateKind
   message?: string
-  /** A whole section with nothing in it yet; leave out for a search or filter without results. */
+  /** What an empty table draws: what is missing; "search" when a search or the person's own filters found nothing. */
   picture?: EmptyKind
+  /** Offered under an empty result of filters: puts them back to the defaults. */
+  onReset?: () => void
   error?: unknown
   onRetry?: () => void
   loadingLabel?: string
 }) {
   const t = useT()
-  const cls = "sticky left-0 flex w-[100cqw] max-w-full min-h-[var(--ib-state-h,240px)] items-center justify-center"
+  const cls = "ib-table__center sticky left-0 flex w-[100cqw] max-w-full min-h-[var(--ib-state-h,240px)] items-center justify-center"
   return <tbody className="ib-table__state"><tr><td colSpan={colSpan}><div className={cls}>
     {kind === "loading" && <LoadingArea label={loadingLabel ?? t("admin.loading")} />}
     {kind === "error" && <LoadError className="w-full" message={message} error={error} onRetry={onRetry} />}
-    {kind === "empty" && <EmptyState className="w-full" picture={picture} message={message ?? t("admin.platformAnalytics.table.empty")} />}
+    {kind === "empty" && <EmptyState className="w-full" picture={picture} message={message ?? t("admin.platformAnalytics.table.empty")}
+      action={onReset && <Button type="button" variant="outline" size="sm" onClick={onReset}>{t("admin.table.resetFilters")}</Button>} />}
   </div></td></tr></tbody>
 }
 

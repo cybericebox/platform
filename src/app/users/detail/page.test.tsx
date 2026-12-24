@@ -19,8 +19,18 @@ const user = {
   SignInMethods: ["email"], LastSeen: "", CreatedAt: "2026-09-01T00:00:00Z",
 }
 
+// The rare actions of the account stand in the page's «⋯»; the menu stays open after this.
+const openMenu = async () => {
+  if (!screen.queryByRole("menu")) fireEvent.keyDown(await screen.findByRole("button", { name: "ui.pageMenu" }), { key: "ArrowDown" })
+  return screen.findByRole("menu")
+}
+const item = (name: string) => screen.queryByRole("menuitem", { name })
+const choose = async (name: string) => { await openMenu(); fireEvent.click(screen.getByRole("menuitem", { name })) }
+
 describe("admin user detail", () => {
   beforeEach(() => {
+    window.history.replaceState(null, "", "/")
+    window.localStorage.clear()
     vi.clearAllMocks()
     mocks.get.mockReset()
     mocks.patch.mockReset()
@@ -40,7 +50,7 @@ describe("admin user detail", () => {
     render(<Page />)
     expect(await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })).toBeInTheDocument()
     expect(screen.getByText("olena@example.test")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.block" }))
+    await choose("admin.userDetail.block")
     const dialog = screen.getByRole("dialog")
     expect(within(dialog).getByText("admin.userDetail.blockConfirm.title")).toBeInTheDocument()
     expect(mocks.patch).not.toHaveBeenCalled()
@@ -53,19 +63,21 @@ describe("admin user detail", () => {
   it("does not block when the confirmation is cancelled", async () => {
     render(<Page />)
     await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
-    fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.block" }))
+    await choose("admin.userDetail.block")
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "admin.userDetail.cancel" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(mocks.patch).not.toHaveBeenCalled()
-    expect(screen.getByRole("button", { name: "admin.userDetail.block" })).toBeInTheDocument()
+    await openMenu()
+    expect(item("admin.userDetail.block")).toBeInTheDocument()
   })
 
   it("shows a read-only profile without mutation permissions", async () => {
     mocks.canWrite = false
     render(<Page />)
     expect(await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "admin.userDetail.block" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "admin.userDetail.delete" })).not.toBeInTheDocument()
+    await openMenu()
+    expect(item("admin.userDetail.block")).not.toBeInTheDocument()
+    expect(item("admin.userDetail.delete")).not.toBeInTheDocument()
   })
 
   it("shows a retry for a temporary detail request failure", async () => {
@@ -81,15 +93,16 @@ describe("admin user detail", () => {
     mocks.get.mockResolvedValue({ ...user, Status: "incomplete" })
     render(<Page />)
     expect(await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "admin.userDetail.block" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "admin.userDetail.unblock" })).not.toBeInTheDocument()
+    await openMenu()
+    expect(item("admin.userDetail.block")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "admin.userDetail.unblock", hidden: true })).not.toBeInTheDocument()
   })
 
   it("reports a failed deletion inside the dialog and keeps it open", async () => {
     mocks.del.mockRejectedValueOnce(new Error("delete failed"))
     render(<Page />)
     await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
-    fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.delete" }))
+    await choose("admin.userDetail.delete")
     const dialog = screen.getByRole("dialog")
     fireEvent.click(within(dialog).getByRole("button", { name: "admin.userDetail.deleteConfirm" }))
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("error.generic")
@@ -101,7 +114,7 @@ describe("admin user detail", () => {
     mocks.del.mockRejectedValueOnce(new ApiError(409, { Status: { Code: 74116, Context: { events: "Spring CTF" } } }, undefined, undefined, 74116))
     render(<Page />)
     await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
-    fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.delete" }))
+    await choose("admin.userDetail.delete")
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "admin.userDetail.deleteConfirm" }))
     expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent("Ця людина власник заходів: Spring CTF. Спершу призначте іншого власника.")
   })
@@ -110,7 +123,7 @@ describe("admin user detail", () => {
     mocks.patch.mockRejectedValueOnce(new ApiError(409, { Status: { Code: 74116, Context: { events: "Spring CTF" } } }, undefined, undefined, 74116))
     render(<Page />)
     await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
-    fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.block" }))
+    await choose("admin.userDetail.block")
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "admin.userDetail.block" }))
     expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent("Spring CTF")
   })
@@ -120,7 +133,7 @@ describe("admin user detail", () => {
     mocks.patch.mockReturnValueOnce(new Promise<void>((_, reject) => { fail = reject }))
     render(<Page />)
     await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
-    fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.block" }))
+    await choose("admin.userDetail.block")
     const dialog = screen.getByRole("dialog")
     fireEvent.click(within(dialog).getByRole("button", { name: "admin.userDetail.block" }))
     expect(await within(dialog).findByRole("button", { name: "busy.blocking" })).toBeDisabled()
@@ -132,7 +145,7 @@ describe("admin user detail", () => {
   it("deletes the account only after confirmation and returns to users", async () => {
     render(<Page />)
     await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
-    fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.delete" }))
+    await choose("admin.userDetail.delete")
     expect(mocks.del).not.toHaveBeenCalled()
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "admin.userDetail.deleteConfirm" }))
     await waitFor(() => expect(mocks.del).toHaveBeenCalledWith("/api/users/user-1"))
@@ -163,8 +176,9 @@ describe("admin user detail", () => {
       render(<Page />)
       expect(await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })).toBeInTheDocument()
       expect(screen.queryByRole("button", { name: "admin.userDetail.changeRole" })).not.toBeInTheDocument()
-      expect(screen.queryByRole("button", { name: "admin.userDetail.block" })).not.toBeInTheDocument()
-      expect(screen.queryByRole("button", { name: "admin.userDetail.delete" })).not.toBeInTheDocument()
+      await openMenu()
+      expect(item("admin.userDetail.block")).not.toBeInTheDocument()
+      expect(item("admin.userDetail.delete")).not.toBeInTheDocument()
       expect(screen.getByText("admin.userDetail.protectedAccount")).toBeInTheDocument()
     })
   }
@@ -173,8 +187,9 @@ describe("admin user detail", () => {
     mocks.permissions = ["users"]
     mocks.role = "admin"
     render(<Page />)
-    expect(await screen.findByRole("button", { name: "admin.userDetail.block" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "admin.userDetail.delete" })).toBeInTheDocument()
+    await openMenu()
+    expect(item("admin.userDetail.block")).toBeInTheDocument()
+    expect(item("admin.userDetail.delete")).toBeInTheDocument()
     expect(screen.queryByText("admin.userDetail.protectedAccount")).not.toBeInTheDocument()
   })
 
@@ -186,10 +201,12 @@ describe("admin user detail", () => {
     await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
     fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.unblock" }))
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
-    expect(await screen.findByRole("button", { name: "admin.userDetail.block" })).toBeEnabled()
+    expect(screen.queryByRole("button", { name: "admin.userDetail.unblock" })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "admin.userDetail.changeRole" })).toBeEnabled()
-    expect(screen.getByRole("button", { name: "admin.userDetail.delete" })).toBeEnabled()
     expect(screen.queryByText("admin.loading")).not.toBeInTheDocument()
+    await openMenu()
+    expect(item("admin.userDetail.block")).not.toHaveAttribute("aria-disabled")
+    expect(item("admin.userDetail.delete")).not.toHaveAttribute("aria-disabled")
     finish()
     await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(1))
   })
@@ -221,20 +238,25 @@ describe("admin user detail", () => {
   it("lists the person's events with team and event role, and links to the audit log filtered by them", async () => {
     mocks.participations = [{ EventID: "ev-1", EventName: "KhCTF", EventTag: "khctf", TeamID: "t-1", TeamName: "Лисиці", Role: "captain" }]
     render(<Page />)
-    expect(await screen.findByRole("link", { name: "KhCTF" })).toHaveAttribute("href", "/events/detail?id=ev-1")
-    expect(screen.getByText("Лисиці · admin.userDetail.participationRole.captain")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "admin.userDetail.auditLink" })).toHaveAttribute("href", expect.stringContaining("/audit?actor=user-1"))
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "admin.userDetail.participations" }))
+    const link = await screen.findByRole("link", { name: "KhCTF" })
+    expect(link).toHaveAttribute("href", "/events/detail?id=ev-1")
+    expect(within(link.closest("tr")!).getByText("Лисиці")).toBeInTheDocument()
+    expect(within(link.closest("tr")!).getByText("admin.userDetail.participationRole.captain")).toBeInTheDocument()
+    await choose("admin.userDetail.auditLink")
+    expect(mocks.push).toHaveBeenCalledWith("/audit?f.actor=in:user-1")
   })
 
   it("says so when the person takes part in no event", async () => {
     render(<Page />)
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "admin.userDetail.participations" }))
     expect(await screen.findByText("admin.userDetail.participationsEmpty")).toBeInTheDocument()
   })
 
   it("ends all sessions only after a danger confirmation", async () => {
     render(<Page />)
     await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
-    fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.endSessions" }))
+    await choose("admin.userDetail.endSessions")
     expect(mocks.post).not.toHaveBeenCalled()
     const dialog = screen.getByRole("dialog")
     expect(within(dialog).getByRole("button", { name: "admin.userDetail.endSessionsConfirm.confirm" })).toHaveClass("bg-destructive")
@@ -246,7 +268,7 @@ describe("admin user detail", () => {
     mocks.get.mockImplementation((path: string) => Promise.resolve(path.endsWith("/participations") ? [] : { ...user, Status: "incomplete" }))
     render(<Page />)
     await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
-    fireEvent.click(screen.getByRole("button", { name: "admin.userDetail.resendInvitation" }))
+    await choose("admin.userDetail.resendInvitation")
     await waitFor(() => expect(mocks.post).toHaveBeenCalledWith("/api/users/user-1/invitation/resend", {}))
   })
 })

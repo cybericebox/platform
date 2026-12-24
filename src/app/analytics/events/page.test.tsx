@@ -81,7 +81,7 @@ describe("platform analytics: events", () => {
     expect(within(upcoming).getByText("Autumn cup")).toBeInTheDocument()
     expect(within(upcoming).getByText("17")).toBeInTheDocument()
     expect((await screen.findAllByTestId("echart")).length).toBe(2)
-    expect(screen.getAllByRole("button", { name: "Експорт CSV" })).toHaveLength(3)
+    expect(screen.getAllByRole("button", { name: "Дії сторінки" })).toHaveLength(3)
   })
 
   it("sorts the table on the server and searches it, starting again from the first page", async () => {
@@ -90,7 +90,7 @@ describe("platform analytics: events", () => {
     const table = await screen.findByRole("table", { name: "Заходи періоду" })
     fireEvent.click(within(table).getByRole("button", { name: /Учасники/ }))
     await waitFor(() => expect(tableCalls().some((path) => path.includes("sortBy=participants") && path.includes("sortDir=asc"))).toBe(true))
-    fireEvent.change(screen.getByLabelText("Пошук за назвою або тегом заходу"), { target: { value: "spring" } })
+    fireEvent.change(screen.getAllByRole("searchbox", { name: "Пошук за назвою або тегом заходу" })[0], { target: { value: "spring" } })
     await waitFor(() => expect(tableCalls().some((path) => path.includes("search=spring") && path.includes("page=1"))).toBe(true))
   })
 

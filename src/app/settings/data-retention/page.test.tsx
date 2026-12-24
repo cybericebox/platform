@@ -13,7 +13,8 @@ import Page from "./page"
 describe("data retention page", () => {
   it("renders one retention card with the groups in the binding order", () => {
     render(<Page />)
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Зберігання даних")
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Налаштування")
+    expect(screen.getByRole("link", { name: "Зберігання даних" })).toHaveAttribute("aria-current", "page")
     const props = seen.props!
     expect(props.card).toBe("retention")
     expect(props.groups.map((g) => g.titleKey)).toEqual(["accounts", "sessions", "mail", "events", "files"].map((n) => `admin.limits.group.${n}`))

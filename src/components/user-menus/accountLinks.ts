@@ -51,6 +51,7 @@ export function accountLinks(current: AccountApp, { adminTier, catalog, returnTo
 }
 
 /** Catalog visibility from GET /exercises/access — the same rule as the catalog's own gate. */
-export function catalogAllowed(access: { IsAdmin?: boolean; Events?: unknown[] | null; HasModuleGrants?: boolean } | null | undefined): boolean {
-  return Boolean(access?.IsAdmin) || (access?.Events?.length ?? 0) > 0 || Boolean(access?.HasModuleGrants)
+export function catalogAllowed(access: { IsAdmin?: boolean; CanCreateCatalog?: boolean; CanPublish?: boolean; CanDelete?: boolean; CanExport?: boolean; CanImport?: boolean; Events?: unknown[] | null; HasModuleGrants?: boolean } | null | undefined): boolean {
+  if (!access) return false
+  return Boolean(access.IsAdmin || access.CanCreateCatalog || access.CanPublish || access.CanDelete || access.CanExport || access.CanImport || access.HasModuleGrants) || (access.Events?.length ?? 0) > 0
 }

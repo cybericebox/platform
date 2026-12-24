@@ -18,6 +18,7 @@ export function EventAnalyticsLink({ tag }: { tag: string }) {
   return <EventSiteLink tag={tag} path="/manage/analytics" tooltip={t("admin.platformAnalytics.events.openAnalytics")} />
 }
 
+const STATUSES = ["not_published", "published", "started", "finished", "withdrawn"]
 const time = (iso: string | null) => (iso ? Date.parse(iso) : null)
 
 /** The per-event table: every event of the period with its aggregates, paged, searched and sorted on the server. */
@@ -41,7 +42,8 @@ export function EventsTable() {
     { key: "analytics", header: t("admin.platformAnalytics.events.col.analytics"), cell: (row) => <EventAnalyticsLink tag={row.Tag} /> },
   ]
   return <PagedTable<EventAnalyticsRow> section="events" path="table" columns={columns} rowKey={(row) => row.ID} title={t("admin.platformAnalytics.events.table.title")} hint={t("admin.platformAnalytics.events.table.hint")}
-    actions={({ loading, error, empty }) => <CsvExportButton section="events" table="events" disabled={loading || !!error || empty} />}
-    ariaLabel={t("admin.platformAnalytics.events.table.title")} emptyMessage={t("admin.platformAnalytics.events.table.empty")} errorMessage={t("admin.platformAnalytics.events.table.error")}
+    filters={[{ key: "status", label: t("admin.platformAnalytics.events.col.status"), type: "choice", ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.events.lifecycle.${value}`) })) }]}
+    actions={({ loading, error, empty, params }) => <CsvExportButton section="events" table="events" params={params} disabled={loading || !!error || empty} />}
+    ariaLabel={t("admin.platformAnalytics.events.table.title")} emptyMessage={t("admin.platformAnalytics.events.table.empty")} notFoundMessage={t("admin.platformAnalytics.events.table.notFound")} errorMessage={t("admin.platformAnalytics.events.table.error")}
     searchLabel={t("admin.platformAnalytics.events.table.search")} defaultSort={{ field: "start", direction: "desc" }} />
 }

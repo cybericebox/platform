@@ -36,7 +36,7 @@ export function ErrorDeliveries({ groupID, initial, onNotified }: { groupID: str
     <p className="text-xs text-muted-foreground">{t("admin.errors.delivery.help")}</p>
     <div className="max-h-64 min-h-24 overflow-auto">
       {failure ? <LoadError compact message={t("admin.errors.delivery.loadError")} error={failure.cause} className="min-h-24" onRetry={() => setReload((value) => value + 1)} />
-        : rows.length === 0 ? <EmptyState compact className="min-h-24" message={t("admin.errors.delivery.empty")} />
+        : rows.length === 0 ? <EmptyState picture="table" className="min-h-24" message={t("admin.errors.delivery.empty")} />
           : <ul className="divide-y divide-border">
             {rows.map((row) => {
               const state = row.DeliveredAt ? "sent" : row.CancelledAt ? "cancelled" : row.Attempts > 0 ? "retrying" : "queued"

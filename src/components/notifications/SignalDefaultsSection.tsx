@@ -1,167 +1,60 @@
 "use client"
 
-/**
- * SignalDefaultsSection.tsx — platform default subscription for Event-scoped
- * signals (Task 13). One row per Event-scoped signal type, with an Email and
- * an In-app switch. Every Event inherits these defaults until it overrides a
- * (signal, channel) pair. Defaults are seeded disabled — this is how the
- * platform turns them on. Audience is shown read-only (not editable here).
- *
- * Rendered inside GlobalSettingsTab, below the global settings table.
- */
-
 import { useT } from "@/i18n/useT"
-import { hasCached, useCachedState } from "@/lib/pageCache"
-import { useEffect, useRef, useState } from "react"
-import { errorOr } from "@/i18n/apiError"
-import { Switch } from "@/components/ui/switch"
-import { notifTypeLabel, notifChannelLabel, notifAudienceLabel } from "@/utils/notifType"
-import { LoadingArea } from "@/components/ui/spinner"
-import { EmptyState } from "@/components/ui/empty-state"
-import { LoadError } from "@/components/ui/load-error"
-import { toast } from "@/components/ui/toast"
-import { useRole } from "@/lib/useRole"
+import { useMemo } from "react"
 import { listSignalDefaults, updateSignalDefault, type SignalDefault } from "@/api/notifications/signalDefaults"
+import { Switch } from "@/components/ui/switch"
+import { IndexTable } from "@/components/table/IndexTable"
+import type { FilterDef } from "@/components/table/filters"
+import { localFacets, localPage, matchChoice, type LocalSpec } from "@/components/table/localList"
+import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
+import { useRowSaves } from "@/components/table/useRowSaves"
+import { useRole } from "@/lib/useRole"
+import { notifAudienceLabel, notifChannelLabel, notifTypeLabel } from "@/utils/notifType"
 
-type Row = {
-  signalType: string
-  email?: SignalDefault
-  inApp?: SignalDefault
-}
+type Row = { signalType: string; email?: SignalDefault; inApp?: SignalDefault }
 
-// Groups the flat (SignalType, Channel) list into one row per SignalType,
-// preserving the order types first appear in, regardless of how the API
-// interleaves email/in_app entries.
-function groupBySignalType(items: SignalDefault[]): Row[] {
-  const order: string[] = []
-  const bySignal = new Map<string, Row>()
-  for (const item of items) {
-    let row = bySignal.get(item.SignalType)
-    if (!row) {
-      row = { signalType: item.SignalType }
-      bySignal.set(item.SignalType, row)
-      order.push(item.SignalType)
-    }
-    if (item.Channel === "email") row.email = item
-    else if (item.Channel === "in_app") row.inApp = item
+const COLUMNS = [{ key: "type", width: 340 }, { key: "email", width: 150 }, { key: "inApp", width: 170 }, { key: "audience", width: 240 }]
+const CHANNELS = [{ key: "email", channel: "email" }, { key: "inApp", channel: "in_app" }] as const
+
+const rowKey = (row: Row) => row.signalType
+const label = (row: Row) => notifTypeLabel(row.signalType)
+const audience = (row: Row) => { const kind = row.email?.Audience?.kind ?? row.inApp?.Audience?.kind; return kind ? notifAudienceLabel(kind) : "—" }
+const state = (item?: SignalDefault) => (item ? [item.Enabled ? "on" : "off"] : [])
+
+/** One row per message, whatever the order of its channels in the answer. */
+async function read(): Promise<Row[]> {
+  const rows = new Map<string, Row>()
+  for (const item of (await listSignalDefaults()) ?? []) {
+    const row = rows.get(item.SignalType) ?? { signalType: item.SignalType }
+    rows.set(item.SignalType, item.Channel === "email" ? { ...row, email: item } : item.Channel === "in_app" ? { ...row, inApp: item } : row)
   }
-  return order.map((signalType) => bySignal.get(signalType) as Row)
+  return [...rows.values()]
 }
 
-const rowKey = (d: SignalDefault) => `${d.SignalType}::${d.Channel}`
+const SPEC: LocalSpec<Row> = {
+  search: label,
+  sort: { type: label, email: (row) => Number(row.email?.Enabled ?? false), inApp: (row) => Number(row.inApp?.Enabled ?? false), audience },
+  match: { email: (row, cond) => matchChoice(state(row.email), cond), inApp: (row, cond) => matchChoice(state(row.inApp), cond) },
+}
 
+/** What a new event sends to its organisers until the event itself chooses otherwise. */
 export function SignalDefaultsSection() {
   const t = useT()
   const canWrite = useRole().can("notifications.settings.write")
-  const [items, setItems] = useCachedState<SignalDefault[]>("notifications:signals", [])
-  const [loading, setLoading] = useState(() => !hasCached("notifications:signals"))
-  const [error, setError] = useState<{ cause: unknown } | null>(null)
-  const [attempt, setAttempt] = useState(0)
-  // Saves run one after another; the switches react at once and are never disabled by a pending save.
-  // latest is set together with items, so a click right after the load never sees an empty list.
-  const latest = useRef<SignalDefault[]>(items)
-  const queue = useRef<Promise<void>>(Promise.resolve())
-
-  useEffect(() => {
-    let cancelled = false
-    listSignalDefaults()
-      .then((d) => {
-        if (cancelled) return
-        latest.current = d ?? []
-        setItems(latest.current)
-      })
-      .catch((cause) => { if (!cancelled) setError({ cause }) })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [attempt, setItems])
-
-  function setEnabled(key: string, enabled: boolean) {
-    const next = latest.current.map((i) => (rowKey(i) === key ? { ...i, Enabled: enabled } : i))
-    latest.current = next
-    setItems(next)
-  }
-
-  function toggle(current: SignalDefault, enabled: boolean) {
-    const key = rowKey(current)
-    const previous = latest.current.find((i) => rowKey(i) === key)?.Enabled ?? current.Enabled
-    setEnabled(key, enabled) // optimistic
-    queue.current = queue.current.then(async () => {
-      const wanted = latest.current.find((i) => rowKey(i) === key)
-      if (!wanted) return
-      try {
-        const saved = await updateSignalDefault(wanted)
-        // Apply the server answer only when no newer change is waiting and it differs from what is shown.
-        const shown = latest.current.find((i) => rowKey(i) === key)
-        if (shown === wanted && JSON.stringify(saved) !== JSON.stringify(shown)) {
-          const next = latest.current.map((i) => (rowKey(i) === key ? saved : i))
-          latest.current = next
-          setItems(next)
-        }
-        toast.success(t("admin.notif.signalDefaults.saved"))
-      } catch (err) {
-        toast.error(errorOr(err, t("admin.notif.settings.saveError")))
-        if (latest.current.find((i) => rowKey(i) === key)?.Enabled === enabled) setEnabled(key, previous)
-      }
-    })
-  }
-
-  if (error) return <LoadError message={t("admin.notif.loadError")} error={error.cause} onRetry={() => { setError(null); setLoading(true); setAttempt((key) => key + 1) }} />
-  if (loading) return <LoadingArea label={t("admin.loading")} />
-
-  const rows = groupBySignalType(items)
-  if (rows.length === 0) return <EmptyState message={t("admin.notif.settings.empty")} />
-
-  return (
-    <div className="space-y-3 pt-6">
-      <h3 className="text-sm font-semibold text-foreground">{t("admin.notif.signalDefaults.title")}</h3>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-              <th className="px-3 py-2 font-medium">{t("admin.notif.settings.type")}</th>
-              <th className="px-3 py-2 font-medium text-center">{t("admin.notif.channel.email")}</th>
-              <th className="px-3 py-2 font-medium text-center">{t("admin.notif.channel.in_app")}</th>
-              <th className="px-3 py-2 font-medium">{t("admin.notif.signalDefaults.colAudience")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const label = notifTypeLabel(row.signalType)
-              const emailItem = row.email
-              const inAppItem = row.inApp
-              const audienceKind = emailItem?.Audience?.kind ?? inAppItem?.Audience?.kind
-              return (
-                <tr key={row.signalType} className="border-b border-border/50">
-                  <td className="px-3 py-2 font-medium text-foreground">{label}</td>
-                  <td className="px-3 py-2 text-center">
-                    {emailItem && (
-                      <Switch
-                        checked={emailItem.Enabled}
-                        disabled={!canWrite}
-                        aria-label={`${label} — ${notifChannelLabel("email")}`}
-                        onCheckedChange={(v) => void toggle(emailItem, v)}
-                      />
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-center">
-                    {inAppItem && (
-                      <Switch
-                        checked={inAppItem.Enabled}
-                        disabled={!canWrite}
-                        aria-label={`${label} — ${notifChannelLabel("in_app")}`}
-                        onCheckedChange={(v) => void toggle(inAppItem, v)}
-                      />
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground">
-                    {audienceKind ? notifAudienceLabel(audienceKind) : "—"}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
+  const saves = useRowSaves<Row>(rowKey, (_row, patch) => updateSignalDefault((patch.email ?? patch.inApp)!))
+  const defs = useMemo<FilterDef[]>(() => CHANNELS.map(({ key, channel }) => ({ key, label: notifChannelLabel(channel), type: "choice", ops: ["in"], options: ["on", "off"].map((value) => ({ value, label: t(`admin.notif.settings.${value}`) })) })), [t])
+  const list = useIndexList<Row>({
+    table: "admin.notif.event-defaults", columns: COLUMNS, identity: "type", defs, defaultSort: { key: "type", dir: "asc" }, rowId: rowKey,
+    fetch: async (query) => { await saves.settled(); const all = await read(); saves.remember(all, rowKey); return localPage(all, query, SPEC) },
+  })
+  const columns: ColumnDef<Row>[] = [
+    { key: "type", label: t("admin.notif.settings.type"), sort: "type", width: 340, cell: label },
+    ...CHANNELS.map(({ key, channel }): ColumnDef<Row> => ({ key, label: notifChannelLabel(channel), sort: key, firstDesc: true, width: COLUMNS.find((c) => c.key === key)!.width,
+      cell: (row) => { const item = row[key]; return item && <Switch checked={item.Enabled} disabled={!canWrite} aria-label={`${label(row)} — ${notifChannelLabel(channel)}`} onCheckedChange={(v) => saves.change(list.patch, row, { [key]: { ...item, Enabled: v } })} /> } })),
+    { key: "audience", label: t("admin.notif.signalDefaults.colAudience"), sort: "audience", width: 240, dim: true, cell: audience },
+  ]
+  return <IndexTable<Row> bare list={list} columns={columns} identity="type" title={t("admin.notif.signalDefaults.title")} rowId={rowKey} rowLabel={label} defs={defs}
+    facets={async (def, others) => localFacets(await read(), def, others, SPEC)}
+    searchLabel={t("admin.notif.settings.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t("admin.notif.settings.empty")} errorLabel={t("admin.notif.loadError")} actionsLabel={t("admin.notif.logs.actions")} />
 }

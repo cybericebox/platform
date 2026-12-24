@@ -10,7 +10,7 @@ import { RoleBadge, StatusBadge } from "@/components/users/RoleStatusBadge"
 import { Badge } from "@/components/ui/badge"
 import { Avatar } from "@/components/ui/avatar"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { PageHeader } from "@/components/ui/page-header"
 import { SortTh, TableState, TableWrap, Th, TimeText } from "@/components/common/DsTable"
 import { ColumnsMenu } from "@/components/table/ColumnsMenu"
@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { useRole } from "@/lib/useRole"
 import { PLATFORM_ROLES, roleLabel } from "@/lib/roles"
+import { PEOPLE_FILTER_KEYS, usePeopleFilters, withEventPart } from "@/components/users/peopleFilters"
 import { useAccess, useManagesAccounts } from "@/lib/access"
 import { roleName } from "@/lib/accessModel"
 import InviteUsersDialog from "@/components/users/InviteUsersDialog"
@@ -65,7 +66,7 @@ const COLUMNS = [
 const ALL_KEYS = COLUMNS.map((c) => c.key)
 const IDENTITY = "user"
 const colOf = (key: string) => COLUMNS.find((c) => c.key === key)!
-const FILTER_KEYS = ["role", "status", "confirmed", "signIn", "inactive"]
+const FILTER_KEYS = ["role", "status", "confirmed", "signIn", "inactive", ...PEOPLE_FILTER_KEYS]
 
 // What a bulk action does: the permission it needs, the confirmation texts and the busy label (AGENTS.md: ConfirmDialog, busy buttons).
 const BULK: Record<BulkAction, { permission: string; danger: boolean; busy: string }> = {
@@ -106,14 +107,16 @@ function UsersList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
     : PLATFORM_ROLES.map((value) => ({ value, label: roleLabel(value) })), [byAccess, access.roles, t])
 
+  const people = usePeopleFilters(!!(query as Record<string, string>)[urlKey("event")])
   // The page declares its fields once; the operators are the ones the API understands.
   const defs = useMemo<FilterDef[]>(() => [
     { key: "role", label: roleHeader, type: "choice", ops: ["in"], options: roleOptions },
-    { key: "status", label: t("admin.users.col.status"), type: "choice", single: true, ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.status.${value}`) })) },
+    { key: "status", label: t("admin.users.col.status"), type: "choice", ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.status.${value}`) })) },
     { key: "confirmed", label: t("admin.users.filterConfirmed"), type: "boolean", ops: ["is"] },
-    { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", single: true, ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: t(`admin.method.${value === "password" ? "email" : value}`) })) },
+    { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: t(`admin.method.${value === "password" ? "email" : value}`) })) },
     { key: "inactive", label: t("admin.users.filterInactive"), type: "number", ops: ["gte"] },
-  ], [roleHeader, roleOptions, t])
+    ...people,
+  ], [roleHeader, roleOptions, people, t])
   const bag = bagFromUrl(query, defs)
 
   const [search, setSearch] = useState(query.q)
@@ -144,8 +147,9 @@ function UsersList() {
     setQuery(patch)
     if ("size" in patch) update({ size: patch.size })
   }
-  function setBag(next: FilterBag) {
-    change({ page: "1", ...Object.fromEntries(defs.map((def) => [urlKey(def.key), serializeCond(next[def.key])])) })
+  function setBag(chosen: FilterBag) {
+    const next = withEventPart(chosen)
+    change({ page: "1", ...Object.fromEntries(FILTER_KEYS.map((key) => [urlKey(key), serializeCond(next[key])])) })
   }
 
   // Debounce the search box into the URL; an unchanged query must not reset the page the user moved to.
@@ -298,9 +302,7 @@ function UsersList() {
       ))}
     </SelectionBar>
     : <>
-      <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-        placeholder={t("admin.users.search")} aria-label={t("admin.users.search")}
-        className="min-w-[min(100%,14rem)] flex-1 lg:max-w-sm" />
+      <SearchInput value={search} onChange={setSearch} label={t("admin.users.search")} />
       <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={view.pinned ?? []} onPinned={(pinned) => update({ pinned })} facets={facets} />
       <ResetFilters active={filtered} onReset={resetFilters} />
       <span className="ml-auto">
@@ -310,9 +312,8 @@ function UsersList() {
 
   return (
     <div className="ib-index">
-      <PageHeader title={t("admin.users.title")} count={loading && users.length === 0 ? undefined : total}
-        actions={can("users.invite") ? <Button className="h-10 shrink-0 text-sm" onClick={() => setInviteOpen(true)}>{t("admin.users.invite.button")}</Button> : undefined}
-        filters={toolbar} />
+      <PageHeader title={t("admin.users.title")} onTitleLine="always"
+        actions={can("users.invite") ? <Button className="shrink-0" onClick={() => setInviteOpen(true)}>{t("admin.users.invite.button")}</Button> : undefined} />
 
       <InviteUsersDialog
         open={inviteOpen}
@@ -320,7 +321,9 @@ function UsersList() {
         onClosed={() => { goToPage(1); setError(null); setReloadKey((k) => k + 1) }}
       />
 
-      <TableWrap fill scrollRef={tableScrollRef} label={t("admin.users.title")} rows={8} className="min-h-0">
+      <TableWrap fill scrollRef={tableScrollRef} label={t("admin.users.title")} rows={8} className="min-h-0" toolbar={toolbar}
+        footer={<TablePagination page={page} pageSize={pageSize} total={total} busy={loading}
+          onPage={goToPage} onPageSize={(size) => change({ size: String(size), page: "1" })} />}>
         <table aria-busy={loading} style={{ width: tableWidth, minWidth: "100%" }}
           className={`ib-table ib-table--cards ib-table--fixed${hasSelect ? " ib-table--selectable" : ""}${loading && !firstLoad ? " is-refreshing" : ""}`} aria-label={t("admin.users.title")}>
           <colgroup>
@@ -347,7 +350,7 @@ function UsersList() {
           {stateKind ? (
             <TableState colSpan={colCount} kind={stateKind}
               message={error ? t("admin.users.loadError") : t(filtered ? "admin.users.empty" : can("users.invite") ? "admin.users.emptyInitial" : "admin.users.emptyInitialReadonly")}
-              picture={filtered ? undefined : "table"}
+              picture={filtered ? "search" : "table"} onReset={filtered ? resetFilters : undefined}
               error={error?.cause} onRetry={retry} />
           ) : (
             <tbody className={loading ? "pointer-events-none" : undefined}>
@@ -372,8 +375,6 @@ function UsersList() {
           )}
         </table>
       </TableWrap>
-      <TablePagination page={page} pageSize={pageSize} total={total} busy={loading}
-        onPage={goToPage} onPageSize={(size) => change({ size: String(size), page: "1" })} />
 
       <ConfirmDialog open={bulk !== null} onCancel={() => { if (!bulkBusy) setBulk(null) }} tone={bulk && BULK[bulk].danger ? "danger" : "default"}
         busy={bulkBusy} busyLabel={t(bulk ? BULK[bulk].busy : "busy.applying")} error={bulkError}

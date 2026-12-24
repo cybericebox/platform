@@ -2,9 +2,9 @@
 
 import { useT } from "@/i18n/useT"
 import { useEffect } from "react"
-import { TriangleAlert } from "lucide-react"
+import { Lock, TriangleAlert } from "lucide-react"
 
-import { LoadErrorPicture } from "@/components/state-pictures/StatePicture"
+import { LoadErrorPicture, NoAccessPicture } from "@/components/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 import { t } from "@/i18n/t"
 import { idOrigin } from "@/lib/origins"
@@ -45,6 +45,16 @@ export function LoadError({ message = t("error.load.title"), onRetry, error, com
         <TriangleAlert size={compact ? 20 : 24} className="text-destructive" aria-hidden />
         <p className="text-sm font-medium text-foreground">{t("stepUp.factor.title")}</p>
         <Button variant="outline" size={compact ? "sm" : "default"} onClick={() => openSecurity(idOrigin)}>{t("stepUp.factor.open")}</Button>
+      </div>
+    )
+  }
+  // A refusal is not a failure of the connection, and trying again gives the same answer.
+  if (error && typeof error === "object" && "status" in error && error.status === 403) {
+    return (
+      <div data-no-access role="status" className={box}>
+        {compact ? <Lock size={20} className="text-muted-foreground" aria-hidden /> : <NoAccessPicture />}
+        <p className="text-sm font-medium text-foreground">{t("admin.noAccess.title")}</p>
+        {!compact && <p className="max-w-sm text-sm text-muted-foreground">{t("admin.noAccess.body")}</p>}
       </div>
     )
   }

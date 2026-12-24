@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import type { LimitField, LimitSettings } from "@/api/platformLimits"
 
+// A required field carries an aria-hidden star inside its label.
+const starred = (name: string) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\*?$`)
+
 const get = vi.fn()
 const save = vi.fn()
 const reset = vi.fn()
@@ -71,20 +74,20 @@ describe("LimitSettingsCard", () => {
 
   it("shows each value in the largest unit that divides it exactly", async () => {
     renderLeases()
-    expect(await screen.findByLabelText(label("Lease"))).toHaveValue("36")
+    expect(await screen.findByLabelText(starred(label("Lease")))).toHaveValue("36")
     expect(unitOf("Lease").value).toBe("hours")
-    expect(screen.getByLabelText(label("LeaseMax"))).toHaveValue("3")
+    expect(screen.getByLabelText(starred(label("LeaseMax")))).toHaveValue("3")
     expect(unitOf("LeaseMax").value).toBe("days")
     expect(get).toHaveBeenCalledWith("test-runs")
   })
 
   it("saves every field in seconds without rounding", async () => {
     renderLeases()
-    const lease = await screen.findByLabelText(label("Lease"))
+    const lease = await screen.findByLabelText(starred(label("Lease")))
     expect(saveButton()).toBeDisabled()
     fireEvent.change(lease, { target: { value: "2" } })
     fireEvent.change(unitOf("Lease"), { target: { value: "days" } })
-    fireEvent.change(screen.getByLabelText(label("LeaseMax")), { target: { value: "7" } })
+    fireEvent.change(screen.getByLabelText(starred(label("LeaseMax"))), { target: { value: "7" } })
     save.mockResolvedValue(leases)
     fireEvent.click(saveButton())
     await waitFor(() => expect(save).toHaveBeenCalledWith("test-runs", { Lease: 2 * DAY, LeaseMax: 7 * DAY }))
@@ -92,7 +95,7 @@ describe("LimitSettingsCard", () => {
 
   it("keeps 36 hours exact when only the other field changes", async () => {
     renderLeases()
-    fireEvent.change(await screen.findByLabelText(label("LeaseMax")), { target: { value: "4" } })
+    fireEvent.change(await screen.findByLabelText(starred(label("LeaseMax"))), { target: { value: "4" } })
     save.mockResolvedValue(leases)
     fireEvent.click(saveButton())
     await waitFor(() => expect(save).toHaveBeenCalledWith("test-runs", { Lease: 36 * HOUR, LeaseMax: 4 * DAY }))
@@ -100,7 +103,7 @@ describe("LimitSettingsCard", () => {
 
   it("shows a value below the minimum inline and sends nothing", async () => {
     renderRetention()
-    const inactive = await screen.findByLabelText(label("InactiveAccount"))
+    const inactive = await screen.findByLabelText(starred(label("InactiveAccount")))
     fireEvent.change(unitOf("InactiveAccount"), { target: { value: "days" } })
     fireEvent.change(inactive, { target: { value: "30" } })
     fireEvent.click(saveButton())
@@ -111,7 +114,7 @@ describe("LimitSettingsCard", () => {
 
   it("checks the cross-field rules before saving", async () => {
     renderLeases()
-    fireEvent.change(await screen.findByLabelText(label("LeaseMax")), { target: { value: "1" } })
+    fireEvent.change(await screen.findByLabelText(starred(label("LeaseMax"))), { target: { value: "1" } })
     fireEvent.change(unitOf("LeaseMax"), { target: { value: "hours" } })
     fireEvent.click(saveButton())
     const block = document.querySelector('[data-field="LeaseMax"]') as HTMLElement
@@ -121,7 +124,7 @@ describe("LimitSettingsCard", () => {
 
   it("shows a server error that names a field under that field", async () => {
     renderLeases()
-    fireEvent.change(await screen.findByLabelText(label("LeaseMax")), { target: { value: "5" } })
+    fireEvent.change(await screen.findByLabelText(starred(label("LeaseMax"))), { target: { value: "5" } })
     save.mockRejectedValue(new ApiError(400, { Status: { Code: 20107, Context: { field: "LeaseMax" } } }, "x", undefined, 20107))
     fireEvent.click(saveButton())
     const block = document.querySelector('[data-field="LeaseMax"]') as HTMLElement
@@ -133,7 +136,7 @@ describe("LimitSettingsCard", () => {
     get.mockResolvedValue(leases)
     render(<LimitSettingsCard card="test-runs" title="Тестові запуски" groups={[{ keys: ["Lease"] }]}
       units={{ Lease: ["hours", "days"] }} labelKey={(key) => `admin.limits.field.${key}`} />)
-    fireEvent.change(await screen.findByLabelText(label("Lease")), { target: { value: "5" } })
+    fireEvent.change(await screen.findByLabelText(starred(label("Lease"))), { target: { value: "5" } })
     save.mockRejectedValue(new ApiError(400, { Status: { Code: 20107, Context: { field: "LeaseMax" } } }, "x", undefined, 20107))
     fireEvent.click(saveButton())
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("Найдовший тестовий запуск не може бути коротшим за один строк дії"))
@@ -143,7 +146,7 @@ describe("LimitSettingsCard", () => {
     get.mockResolvedValue({ ...leases, Fields: [leases.Fields[0], { ...leases.Fields[1], Value: 0 }] })
     render(<LimitSettingsCard card="test-runs" title="Тестові запуски" groups={[{ keys: ["Lease"] }]}
       units={{ Lease: ["hours", "days"] }} labelKey={(key) => `admin.limits.field.${key}`} />)
-    fireEvent.change(await screen.findByLabelText(label("Lease")), { target: { value: "5" } })
+    fireEvent.change(await screen.findByLabelText(starred(label("Lease"))), { target: { value: "5" } })
     save.mockResolvedValue(leases)
     fireEvent.click(saveButton())
     await waitFor(() => expect(save).toHaveBeenCalled())
@@ -151,7 +154,7 @@ describe("LimitSettingsCard", () => {
 
   it("drops the answer of a save that a reset overtook", async () => {
     renderLeases()
-    fireEvent.change(await screen.findByLabelText(label("Lease")), { target: { value: "5" } })
+    fireEvent.change(await screen.findByLabelText(starred(label("Lease"))), { target: { value: "5" } })
     let finish!: (v: LimitSettings) => void
     save.mockReturnValue(new Promise<LimitSettings>((r) => { finish = r }))
     fireEvent.click(saveButton())
@@ -160,15 +163,15 @@ describe("LimitSettingsCard", () => {
     reset.mockResolvedValue(defaults)
     fireEvent.click(screen.getByRole("button", { name: t("admin.limits.reset") }))
     fireEvent.click(await screen.findByRole("button", { name: t("admin.limits.resetConfirm") }))
-    await waitFor(() => expect(screen.getByLabelText(label("Lease"))).toHaveValue("2"))
+    await waitFor(() => expect(screen.getByLabelText(starred(label("Lease")))).toHaveValue("2"))
     finish({ ...leases, Fields: [{ ...leases.Fields[0], Value: 5 * HOUR }, leases.Fields[1]] })
     await new Promise((r) => setTimeout(r, 0))
-    expect(screen.getByLabelText(label("Lease"))).toHaveValue("2")
+    expect(screen.getByLabelText(starred(label("Lease")))).toHaveValue("2")
   })
 
   it("does not show a server error on a field edited during the save", async () => {
     renderLeases()
-    const lease = await screen.findByLabelText(label("Lease"))
+    const lease = await screen.findByLabelText(starred(label("Lease")))
     fireEvent.change(lease, { target: { value: "5" } })
     let fail!: (e: unknown) => void
     save.mockReturnValue(new Promise<LimitSettings>((_, r) => { fail = r }))
@@ -182,7 +185,7 @@ describe("LimitSettingsCard", () => {
 
   it("renders a server range error with the field's units", async () => {
     renderLeases()
-    fireEvent.change(await screen.findByLabelText(label("Lease")), { target: { value: "5" } })
+    fireEvent.change(await screen.findByLabelText(starred(label("Lease"))), { target: { value: "5" } })
     save.mockRejectedValue(new ApiError(400, { Status: { Code: 20104, Context: { field: "Lease", min: HOUR, max: 7 * DAY } } }, "x", undefined, 20104))
     fireEvent.click(saveButton())
     const block = document.querySelector('[data-field="Lease"]') as HTMLElement
@@ -191,7 +194,7 @@ describe("LimitSettingsCard", () => {
 
   it("toasts when the server error field was edited during the save", async () => {
     renderLeases()
-    const lease = await screen.findByLabelText(label("Lease"))
+    const lease = await screen.findByLabelText(starred(label("Lease")))
     fireEvent.change(lease, { target: { value: "5" } })
     let fail!: (e: unknown) => void
     save.mockReturnValue(new Promise<LimitSettings>((_, r) => { fail = r }))
@@ -204,7 +207,7 @@ describe("LimitSettingsCard", () => {
 
   it("closes the reset dialog when a save overtakes the reset", async () => {
     renderLeases()
-    fireEvent.change(await screen.findByLabelText(label("Lease")), { target: { value: "5" } })
+    fireEvent.change(await screen.findByLabelText(starred(label("Lease"))), { target: { value: "5" } })
     let finish!: (v: LimitSettings) => void
     reset.mockReturnValue(new Promise<LimitSettings>((r) => { finish = r }))
     const saveBtn = saveButton()
@@ -219,7 +222,7 @@ describe("LimitSettingsCard", () => {
 
   it("toasts a server error without a field", async () => {
     renderLeases()
-    fireEvent.change(await screen.findByLabelText(label("Lease")), { target: { value: "5" } })
+    fireEvent.change(await screen.findByLabelText(starred(label("Lease"))), { target: { value: "5" } })
     save.mockRejectedValue(new ApiError(500, null, "x"))
     fireEvent.click(saveButton())
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(t("error.generic")))
@@ -227,7 +230,7 @@ describe("LimitSettingsCard", () => {
 
   it("keeps the inputs enabled during a save and busies only the save button", async () => {
     renderLeases()
-    const lease = await screen.findByLabelText(label("Lease"))
+    const lease = await screen.findByLabelText(starred(label("Lease")))
     fireEvent.change(lease, { target: { value: "5" } })
     let resolve!: (v: LimitSettings) => void
     save.mockReturnValue(new Promise<LimitSettings>((r) => { resolve = r }))
@@ -235,7 +238,7 @@ describe("LimitSettingsCard", () => {
     await waitFor(() => expect(saveButton()).toHaveAttribute("aria-busy", "true"))
     expect(lease).toBeEnabled()
     expect(unitOf("Lease")).toBeEnabled()
-    expect(screen.getByLabelText(label("LeaseMax"))).toBeEnabled()
+    expect(screen.getByLabelText(starred(label("LeaseMax")))).toBeEnabled()
     expect(screen.getByRole("button", { name: t("admin.limits.reset") })).toBeEnabled()
     resolve({ ...leases, Fields: [{ ...leases.Fields[0], Value: 5 * HOUR }, leases.Fields[1]] })
     await waitFor(() => expect(saveButton()).not.toHaveAttribute("aria-busy"))
@@ -244,7 +247,7 @@ describe("LimitSettingsCard", () => {
 
   it("keeps edits typed during a save", async () => {
     renderLeases()
-    const lease = await screen.findByLabelText(label("Lease"))
+    const lease = await screen.findByLabelText(starred(label("Lease")))
     fireEvent.change(lease, { target: { value: "5" } })
     let resolve!: (v: LimitSettings) => void
     save.mockReturnValue(new Promise<LimitSettings>((r) => { resolve = r }))
@@ -264,20 +267,20 @@ describe("LimitSettingsCard", () => {
     reset.mockResolvedValue({ ...leases, Custom: false, Fields: leases.Fields.map((f) => ({ ...f, Value: f.Default })) })
     fireEvent.click(screen.getByRole("button", { name: t("admin.limits.resetConfirm") }))
     await waitFor(() => expect(reset).toHaveBeenCalledWith("test-runs"))
-    await waitFor(() => expect(screen.getByLabelText(label("Lease"))).toHaveValue("2"))
+    await waitFor(() => expect(screen.getByLabelText(starred(label("Lease")))).toHaveValue("2"))
     expect(screen.queryByRole("button", { name: t("admin.limits.reset") })).toBeNull()
   })
 
   it("offers no reset when nothing is saved", async () => {
     renderRetention()
-    await screen.findByLabelText(label("InactiveAccount"))
+    await screen.findByLabelText(starred(label("InactiveAccount")))
     expect(screen.queryByRole("button", { name: t("admin.limits.reset") })).toBeNull()
   })
 
   it("shows no hint when the value matches the Policy", async () => {
     policyGet.mockResolvedValue({ InactiveAccount: { seconds: 3 * 365 * DAY, kind: "upTo" } })
     renderRetention()
-    await screen.findByLabelText(label("InactiveAccount"))
+    await screen.findByLabelText(starred(label("InactiveAccount")))
     await waitFor(() => expect(policyGet).toHaveBeenCalled())
     expect(screen.queryByText(/Політиці/)).toBeNull()
     expect(screen.getByText(t("admin.limits.group.accounts"))).toBeTruthy()
@@ -285,7 +288,7 @@ describe("LimitSettingsCard", () => {
 
   it("shows the coloured Policy line only when the value mismatches the Policy", async () => {
     renderRetention()
-    const input = await screen.findByLabelText(label("InactiveAccount"))
+    const input = await screen.findByLabelText(starred(label("InactiveAccount")))
     fireEvent.change(unitOf("InactiveAccount"), { target: { value: "days" } })
     fireEvent.change(input, { target: { value: String(3 * 365 + 1) } })
     const box = document.querySelector('[data-field="InactiveAccount"]') as HTMLElement
@@ -296,7 +299,7 @@ describe("LimitSettingsCard", () => {
 
   it("warns in danger color when longer, in warning color when shorter, nothing when equal, and still saves", async () => {
     renderRetention()
-    const input = await screen.findByLabelText(label("InactiveAccount"))
+    const input = await screen.findByLabelText(starred(label("InactiveAccount")))
     await waitFor(() => expect(policyGet).toHaveBeenCalled())
     fireEvent.change(unitOf("InactiveAccount"), { target: { value: "days" } })
     fireEvent.change(input, { target: { value: String(3 * 365 + 1) } })
@@ -320,7 +323,7 @@ describe("LimitSettingsCard", () => {
   ] as const)("reads the Policy's own wording for «%s» and treats any difference as danger", async (kind, phrase) => {
     policyGet.mockResolvedValue({ InactiveAccount: { seconds: 3 * 365 * DAY, kind } })
     renderRetention()
-    const input = await screen.findByLabelText(label("InactiveAccount"))
+    const input = await screen.findByLabelText(starred(label("InactiveAccount")))
     await waitFor(() => expect(policyGet).toHaveBeenCalled())
     expect(screen.queryByText(/Політиці/)).toBeNull()
     fireEvent.change(unitOf("InactiveAccount"), { target: { value: "days" } })
@@ -338,7 +341,7 @@ describe("LimitSettingsCard", () => {
   it("does not block saving when the Policy cannot be loaded", async () => {
     policyGet.mockRejectedValue(new Error("offline"))
     renderRetention()
-    const input = await screen.findByLabelText(label("InactiveAccount"))
+    const input = await screen.findByLabelText(starred(label("InactiveAccount")))
     expect(await screen.findByText(t("admin.limits.policyLoadError"))).toBeTruthy()
     expect(screen.queryByText(/Політиці: до/)).toBeNull()
     save.mockResolvedValue({ ...retention, Custom: true })
@@ -358,7 +361,7 @@ describe("LimitSettingsCard", () => {
 
   it("does not read the Policy for other cards", async () => {
     renderLeases()
-    await screen.findByLabelText(label("Lease"))
+    await screen.findByLabelText(starred(label("Lease")))
     expect(policyGet).not.toHaveBeenCalled()
   })
 
@@ -379,7 +382,7 @@ describe("LimitSettingsCard", () => {
 
   it("does not show the note when nothing is ignored", async () => {
     renderLeases()
-    await screen.findByLabelText(label("Lease"))
+    await screen.findByLabelText(starred(label("Lease")))
     expect(screen.queryByText(t("admin.limits.ignored"))).toBeNull()
   })
 
@@ -396,6 +399,6 @@ describe("LimitSettingsCard", () => {
     render(<LimitSettingsCard card="test-runs" title="Тестові запуски" groups={[{ keys: ["Lease", "LeaseMax"] }]}
       units={{ Lease: ["hours"], LeaseMax: ["hours"] }} labelKey={(key) => `admin.limits.field.${key}`} />)
     fireEvent.click(await screen.findByRole("button", { name: t("error.load.retry") }))
-    expect(await screen.findByLabelText(label("Lease"))).toHaveValue("36")
+    expect(await screen.findByLabelText(starred(label("Lease")))).toHaveValue("36")
   })
 })

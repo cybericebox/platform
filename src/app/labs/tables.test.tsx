@@ -8,7 +8,7 @@ let permissions = ["infrastructure.read", "infrastructure.write"]
 vi.mock("@/api/client", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/api/client")>()), apiGet: (...args: unknown[]) => apiGet(...args), apiPost: (...args: unknown[]) => apiPost(...args) }))
 vi.mock("@/api/tablePrefs", () => ({ getTablePrefs: () => Promise.resolve(null), putTablePrefs: () => Promise.resolve({}), deleteTablePrefs: () => Promise.resolve() }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: (perm: string) => permissions.includes(perm) }) }))
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }))
 
 const agent = { ID: "agent-1", Key: "primary", Name: "Primary", Configured: true, Healthy: true }
 const okStatus = { Available: true, Healthy: true, Mode: "available", Agents: [agent], Capabilities: { Laboratories: true } }
@@ -63,9 +63,9 @@ describe("stands tab", () => {
     render(<Page />)
     await screen.findByText("Червоні")
     // a removed stand has no "Recreate" and cannot be selected
-    expect(screen.getAllByRole("button", { name: "Перестворити стенд" })).toHaveLength(1)
+    expect(screen.getAllByRole("button", { name: /^Перестворити стенд:/ })).toHaveLength(1)
     expect(screen.getByRole("checkbox", { name: /Сірі/ })).toBeDisabled()
-    fireEvent.click(screen.getByRole("button", { name: "Перестворити стенд" }))
+    fireEvent.click(screen.getByRole("button", { name: /^Перестворити стенд:/ }))
     const dialog = await screen.findByRole("dialog")
     expect(apiPost).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole("button", { name: "Перестворити" }))
@@ -77,7 +77,7 @@ describe("stands tab", () => {
     serve([stand])
     render(<Page />)
     await screen.findByText("Червоні")
-    expect(screen.queryByRole("button", { name: "Перестворити стенд" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Перестворити стенд:/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("checkbox", { name: /Вибрати всі/ })).not.toBeInTheDocument()
   })
 })

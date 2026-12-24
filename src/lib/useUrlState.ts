@@ -22,6 +22,8 @@ export function useUrlState<K extends string>(defaults: Record<K, string>): [Rec
   useEffect(() => {
     const now = params?.toString()
     if (now === seen.current) return
+    // An older address still on its way through the router: a newer change is already in the bar.
+    if (seen.current !== undefined && new URLSearchParams(window.location.search).toString() === seen.current) return
     seen.current = now
     // eslint-disable-next-line react-hooks/set-state-in-effect -- mirrors an external value (the address)
     setState(read(params))
@@ -36,7 +38,8 @@ export function useUrlState<K extends string>(defaults: Record<K, string>): [Rec
     }
     seen.current = next.toString()
     const query = next.toString()
-    window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`)
+    // Null, not the current state: with its own state Next takes the change for its own and later puts the old address back.
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`)
   }, [fixed])
   return [state, set]
 }

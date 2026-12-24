@@ -39,7 +39,6 @@ export function OverviewAnalytics() {
 
   return <div className="space-y-6">
     <div className="space-y-3">
-      <div className="flex justify-end"><CsvExportButton section="overview" table="summary" label={t("admin.platformAnalytics.overview.csvSummary")} disabled={busy} /></div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {tile("users", "/analytics/users", data?.Users.Total, undefined, { sub: "" })}
         {tile("newUsers", "/analytics/users", data?.Users.New.Value, data?.Users.New)}
@@ -57,7 +56,7 @@ export function OverviewAnalytics() {
     </div>
     <div className="grid gap-4 xl:grid-cols-2">
       <AnalyticsBlock title={t("admin.platformAnalytics.overview.series.newUsersTitle")}
-        actions={<CsvExportButton section="overview" table="series" label={t("admin.platformAnalytics.overview.csvSeries")} disabled={busy} />}>
+        actions={<CsvExportButton section="overview" table="series" disabled={busy} />}>
         <AnalyticsChart option={usersOption} loading={loading} error={error} empty={usersEmpty} onRetry={reload} height={260}
           ariaLabel={t("admin.platformAnalytics.overview.series.newUsersTitle")} />
       </AnalyticsBlock>

@@ -12,6 +12,7 @@ import { IndexTable, TimeText } from "@/components/table/IndexTable"
 import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
 import type { FilterDef } from "@/components/table/filters"
 import { Button } from "@/components/ui/button"
+import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
 import { errorOr } from "@/i18n/apiError"
@@ -47,9 +48,9 @@ export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: bo
   ], [t])
 
   const defs = useMemo<FilterDef[]>(() => [
-    { key: "event", label: t("admin.labs.stands.col.event"), type: "choice", single: true, ops: ["in"], options: events.map((e) => ({ value: e.ID, label: e.Name || e.Tag })) },
-    { key: "status", label: t("admin.labs.stands.col.status"), type: "choice", single: true, ops: ["in"], options: STAND_STATUS_FILTERS.map((value) => ({ value, label: t(`admin.labs.stands.status.${value}`) })) },
-    { key: "kind", label: t("admin.labs.stands.filterKind"), type: "choice", single: true, ops: ["in"], options: STAND_KIND_FILTERS.map((value) => ({ value, label: t(`admin.labs.stands.kind.${value}`) })) },
+    { key: "event", label: t("admin.labs.stands.col.event"), type: "choice", ops: ["in"], options: events.map((e) => ({ value: e.ID, label: e.Name || e.Tag })) },
+    { key: "status", label: t("admin.labs.stands.col.status"), type: "choice", ops: ["in"], options: STAND_STATUS_FILTERS.map((value) => ({ value, label: t(`admin.labs.stands.status.${value}`) })) },
+    { key: "kind", label: t("admin.labs.stands.filterKind"), type: "choice", ops: ["in"], options: STAND_KIND_FILTERS.map((value) => ({ value, label: t(`admin.labs.stands.kind.${value}`) })) },
   ], [events, t])
 
   const list = useIndexList<Stand>({
@@ -83,13 +84,13 @@ export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: bo
 
   return <div className="ib-index">
     <IndexTable<Stand>
-      list={list} columns={columns} identity={IDENTITY} facets={(def) => getStandFacets(def.key, { search: list.request.search, bag: list.bag })} title={t("admin.labs.stands.title")} rowId={standId} rowLabel={standName}
+      bare list={list} columns={columns} identity={IDENTITY} facets={(def) => getStandFacets(def.key, { search: list.request.search, bag: list.bag })} title={t("admin.labs.stands.title")} rowId={standId} rowLabel={standName}
       defs={defs} searchLabel={t("admin.labs.stands.search")} emptyLabel={t("admin.labs.stands.emptyFiltered")} emptyInitialLabel={t("admin.labs.stands.empty")} errorLabel={t("admin.labs.error.stands")}
-      actionsLabel={t("admin.labs.stands.col.actions")} actionsWidth={canWrite ? 230 : 64} selectable={(s) => s.Status !== "removed"}
+      actionsLabel={t("admin.labs.stands.col.actions")} actionsWidth={canWrite ? 104 : 64} selectable={(s) => s.Status !== "removed"}
       bulk={canWrite ? <Button type="button" variant="outline" size="sm" onClick={() => { setError(null); setBulk(true) }}><RotateCw aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{t("admin.labs.stands.recreate")}</Button> : undefined}
       rowActions={(s) => <span className="flex items-center justify-end gap-1">
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.labs.actionOnPair", { action: t("admin.labs.detail.open"), name: s.EventName || s.EventTag, who: teamLabel(s) })} onClick={() => onDetails(s)}><Info aria-hidden="true" className="h-4 w-4" /></Button>
-        {canWrite && s.Status !== "removed" && <Button type="button" variant="outline" size="sm" className="min-w-max" onClick={() => { setError(null); setTarget(s) }}><RotateCw aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{t("admin.labs.stands.recreate")}</Button>}
+        {canWrite && s.Status !== "removed" && <HoverTooltip text={t("admin.labs.stands.recreate")}><Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.labs.actionOnPair", { action: t("admin.labs.stands.recreate"), name: s.EventName || s.EventTag, who: teamLabel(s) })} onClick={() => { setError(null); setTarget(s) }}><RotateCw aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>}
       </span>}
     />
     <ConfirmDialog open={target !== null || bulk} onCancel={() => { if (!busy) { setTarget(null); setBulk(false) } }} tone="danger" busy={busy} busyLabel={t("busy.recreating")} error={error}

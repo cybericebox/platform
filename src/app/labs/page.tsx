@@ -6,16 +6,15 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { RefreshCw } from "lucide-react"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { useRole } from "@/lib/useRole"
-import { Button } from "@/components/ui/button"
-import { FieldHelp } from "@/components/ui/field-help"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { HoverTooltip } from "@/components/ui/hover-tooltip"
+import { PageMenu } from "@/components/ui/page-menu"
+import { PageTabs, usePageTab } from "@/components/ui/page-tabs"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { Badge } from "@/components/ui/badge"
 import { NoAccess } from "@/components/rbac/NoAccess"
 import { PageHeader } from "@/components/ui/page-header"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   getCurrentCapacity, getCurrentLabs, getInfrastructureStatus, getInfrastructureSummary,
   type CapacityObservation, type CurrentLab, type InfrastructureStatus, type InfrastructureSummary, type Stand, type TestLab,
@@ -26,13 +25,12 @@ import { CurrentState } from "@/components/infrastructure/CurrentState"
 import { RefreshIndicator } from "@/components/infrastructure/RefreshIndicator"
 import { StandsTab } from "@/components/infrastructure/StandsTab"
 import { TestLabsTab } from "@/components/infrastructure/TestLabsTab"
-import { agentDisplayName } from "@/lib/infrastructureMonitoring"
 import { formatNumber } from "@/lib/locale"
 import { usePolling } from "@/lib/usePolling"
-import { useUrlState } from "@/lib/useUrlState"
 import { t } from "@/i18n/t"
 
-const TABS = ["stands", "testLabs", "current", "capacity"]
+const TABS = ["stands", "testLabs", "current", "capacity"] as const
+const NO_KEEP: string[] = []
 
 // One short reason under the chip, only when the chip alone does not say it.
 function warningLabel(status: InfrastructureStatus): string | null {
@@ -66,8 +64,7 @@ function LabsPage() {
   const { can } = useRole()
   const allowed = can("infrastructure.read")
   const canWrite = can("infrastructure.write")
-  const [url, setUrl] = useUrlState({ tab: "stands" })
-  const tab = TABS.includes(url.tab) ? url.tab : "stands"
+  const [tab, setTab] = usePageTab(TABS, NO_KEEP)
   // The dashboard links here with ?status=failed.
   const [initialStatus] = useState(() => typeof window === "undefined" ? undefined : new URLSearchParams(window.location.search).get("status") ?? undefined)
 
@@ -104,32 +101,20 @@ function LabsPage() {
   const retry = () => void refresh(true)
 
   return <RequirePermission perm="infrastructure.read" fallback={<NoAccess message={t("admin.labs.noAccess")} />}>
-    <div className="flex min-h-full min-w-0 flex-col gap-4 md:h-full md:min-h-0">
+    <div className="ib-index">
       {/* Nothing to refresh while the laboratory is not connected: the page keeps polling quietly and switches on its own. */}
-      <PageHeader title={t("admin.labs.title")} sub={t("admin.labs.subtitle")} actions={connected ? <>
-        <RefreshIndicator updatedAt={updatedAt} refreshing={refreshing} />
-        <Button variant="outline" onClick={retry} disabled={refreshing}><RefreshCw className="mr-2 h-4 w-4" />{t("admin.labs.refresh")}</Button>
-      </> : undefined} />
+      <PageHeader title={t("admin.labs.title")} help={t("admin.labs.subtitle")} onTitleLine="always"
+        badge={connected && status ? <HoverTooltip text={warningLabel(status) ?? t("admin.labs.connectionHelp")}><span tabIndex={0}><StateBadge good={status.Healthy}>{t(status.Healthy ? "admin.labs.state.available" : "admin.labs.state.attention")}</StateBadge></span></HoverTooltip> : undefined}
+        actions={connected ? <><RefreshIndicator updatedAt={updatedAt} refreshing={refreshing} /><PageMenu items={[{ label: t("admin.labs.refresh"), icon: RefreshCw, onSelect: retry }]} /></> : undefined} />
       {error && status && <LoadError message={t(error)} error={causes.status} compact onRetry={retry} />}
-      {loading ? <LoadingArea className="flex-1" label={t("admin.loading")} /> : !status ? error && <LoadError message={t(error)} error={causes.status} onRetry={retry} className="flex-1" /> : !connected ? <EmptyState className="flex-1" message={t("admin.labs.notConnected")} /> : <>
-        <Card className="shrink-0"><CardHeader><CardTitle className="flex items-center gap-1.5 text-base">{t("admin.labs.connection")}<FieldHelp text={t("admin.labs.connectionHelp")} /></CardTitle></CardHeader><CardContent className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3"><StateBadge good={status.Healthy}>{t(status.Healthy ? "admin.labs.state.available" : "admin.labs.state.attention")}</StateBadge></div>
-          {warningLabel(status) && <p role="alert" className="text-sm text-muted-foreground">{warningLabel(status)}</p>}
-          {status.Agents.length > 0 && <ul className="divide-y divide-border">{status.Agents.map((agent) => <li key={agent.ID} className="flex items-center justify-between gap-3 py-2 text-sm"><span className="min-w-0 break-words font-medium">{agentDisplayName(agent)}</span><span className="shrink-0"><StateBadge good={agent.Healthy}>{t(agent.Healthy ? "admin.labs.agent.up" : "admin.labs.agent.down")}</StateBadge></span></li>)}</ul>}
-        </CardContent></Card>
+      {loading ? <LoadingArea className="flex-1" label={t("admin.loading")} /> : !status ? error && <LoadError message={t(error)} error={causes.status} onRetry={retry} className="flex-1" /> : !connected ? <EmptyState picture="labs" className="flex-1" message={t("admin.labs.notConnected")} /> : <>
         <Kpis summary={summary} />
-        <Tabs value={tab} onValueChange={(value) => setUrl({ tab: value })} className="flex min-h-0 flex-1 flex-col">
-          <TabsList aria-label={t("admin.labs.tabsLabel")}>
-            <TabsTrigger value="stands">{t("admin.labs.tab.stands")}</TabsTrigger>
-            <TabsTrigger value="testLabs">{t("admin.labs.tab.testLabs")}</TabsTrigger>
-            <TabsTrigger value="current">{t("admin.labs.tab.current")}</TabsTrigger>
-            <TabsTrigger value="capacity">{t("admin.labs.tab.capacity")}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="stands" className="mt-4 min-h-0 flex-1"><StandsTab canWrite={canWrite} initialStatus={initialStatus} onDetails={setDetailStand} /></TabsContent>
-          <TabsContent value="testLabs" className="mt-4 min-h-0 flex-1"><TestLabsTab canWrite={canWrite} onDetails={setDetailLab} /></TabsContent>
-          <TabsContent value="current" className="mt-4 min-h-0 flex-1 overflow-auto"><CurrentState rows={current} includeRecent={includeRecent} onIncludeRecent={setIncludeRecent} loadError={labsError && t(labsError)} errorCause={causes.labs} onRetry={retry} /></TabsContent>
-          <TabsContent value="capacity" className="mt-4 min-h-0 flex-1 overflow-auto"><CapacityPanel rows={capacity} agents={status.Agents} loadError={capacityError && t(capacityError)} errorCause={causes.capacity} onRetry={retry} /></TabsContent>
-        </Tabs>
+        <PageTabs label={t("admin.labs.tabsLabel")} value={tab} onChange={setTab} tabs={[
+          { value: "stands", label: t("admin.labs.tab.stands"), content: <StandsTab canWrite={canWrite} initialStatus={initialStatus} onDetails={setDetailStand} /> },
+          { value: "testLabs", label: t("admin.labs.tab.testLabs"), content: <TestLabsTab canWrite={canWrite} onDetails={setDetailLab} /> },
+          { value: "current", label: t("admin.labs.tab.current"), content: <CurrentState rows={current} includeRecent={includeRecent} onIncludeRecent={setIncludeRecent} loadError={labsError && t(labsError)} errorCause={causes.labs} onRetry={retry} /> },
+          { value: "capacity", label: t("admin.labs.tab.capacity"), content: <CapacityPanel rows={capacity} agents={status.Agents} loadError={capacityError && t(capacityError)} errorCause={causes.capacity} onRetry={retry} /> },
+        ]} />
       </>}
       <StandDetailDialog stand={detailStand} canWrite={canWrite} onClose={() => setDetailStand(null)} />
       <TestLabDetailDialog lab={detailLab} canWrite={canWrite} onClose={() => setDetailLab(null)} />

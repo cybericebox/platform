@@ -1,6 +1,6 @@
 "use client"
 
-// The state pictures of every frontend (404, no access, server unavailable, load failed, mail sent, confirm it is you, empty section).
+// The state pictures of every frontend (404, no access, server unavailable, load failed, mail sent, confirm it is you, empty section, nothing found).
 // Decorative thin-line drawings: each moving part is its own <svg> layer and all motion is in state-pictures.css
 // (transform / opacity / stroke-dashoffset). No text, no dependencies, no inline styles.
 
@@ -304,7 +304,7 @@ export function ConfirmPicture({ kind, ok = false, className }: { kind: ConfirmK
 
 /* An empty section: dashed places for what will be there (a dashed outline drops into the first one and dissolves),
    or the axes of a chart with the outline of the missing data going back into them. Nothing here invites a click. */
-export type EmptyKind = "cards" | "table" | "list" | "columns" | "bars" | "line" | "area" | "donut"
+export type EmptyKind = "cards" | "table" | "list" | "columns" | "bars" | "line" | "area" | "donut" | "search" | "brain" | "labs" | "doc"
 
 const EMPTY = "0 0 340 165"
 const CURVE = "M30 108L84 66L132 92L190 40L246 74L318 52"
@@ -334,8 +334,93 @@ function Axes({ grid = true }: { grid?: boolean }) {
 
 const RING = "M180.5 12.8A70 70 0 0 1 240 80.5L216 80.9A46 46 0 0 0 176.9 36.5Z"
 
+/* Not connected: the plug of the platform reaches for the socket, what is behind it lights up for a moment, and it slips out. */
+function Unplugged({ children, lit }: { children: ReactNode; lit: ReactNode }) {
+  return (
+    <>
+      <Ly vb={EMPTY} className="plug">
+        {L(80, 82, 146, 82, "ln")}
+        {R(146, 73, 18, 18, 4, "body")}
+        {L(164, 78, 172, 78, "ln2")}{L(164, 86, 172, 86, "ln2")}
+      </Ly>
+      <Ly vb={EMPTY}>
+        {R(10, 40, 100, 84, 8, "body")}
+        {L(10, 56, 110, 56, "hair")}
+        {C(19, 48, 1.6, "offdot")}{C(26, 48, 1.6, "offdot")}{C(33, 48, 1.6, "offdot")}
+        {L(22, 72, 62, 72, "thick")}{L(22, 86, 88, 86, "hair")}{L(22, 96, 76, 96, "hair")}{L(22, 106, 82, 106, "hair")}
+        {R(200, 70, 14, 24, 4, "body")}{L(200, 78, 205, 78, "ln2")}{L(200, 86, 205, 86, "ln2")}
+        {L(214, 82, 230, 82, "ln")}
+        {children}
+      </Ly>
+      <Ly vb={EMPTY} className="wake">{lit}</Ly>
+    </>
+  )
+}
+
+const LOBES = "M280 42c-8-9-23-7-27 4c-13 0-20 12-15 23c-10 7-9 23 2 28c-1 13 12 21 23 16c5 8 13 8 17 2c4 6 12 6 17-2c11 5 24-3 23-16c11-5 12-21 2-28c5-11-2-23-15-23c-4-11-19-13-27-4Z"
+const NODES = [[300, 64], [310, 82], [298, 104]] as const
+
 function emptyDrawing(kind: EmptyKind) {
   switch (kind) {
+    case "brain":
+      return (
+        <Unplugged lit={<>{L(280, 64, 296, 64, "ln2")}{L(280, 82, 306, 82, "ln2")}{P("M280 94h8l8 7", "ln2")}{NODES.map(([x, y]) => <circle key={y} cx={x} cy={y} r={3.5} className="fill2" />)}</>}>
+          {P(LOBES, "body")}
+          {L(280, 42, 280, 115, "hair")}
+          {P("M264 56c7 0 9 4 9 9M246 72c8-2 13 1 14 8M252 98c3-7 9-9 15-6", "hair")}
+          {L(280, 64, 296, 64, "hair")}{L(280, 82, 306, 82, "hair")}{P("M280 94h8l8 7", "hair")}
+          {NODES.map(([x, y]) => <circle key={y} cx={x} cy={y} r={3.5} className="node" />)}
+        </Unplugged>
+      )
+    case "labs":
+      return (
+        <Unplugged lit={[0, 1, 2].map((i) => <circle key={i} cx={246} cy={49 + i * 33} r={3} className="fill2" />)}>
+          {[0, 1, 2].map((i) => (
+            <g key={i}>
+              {R(230, 35 + i * 33, 98, 28, 5, "body")}
+              {C(246, 49 + i * 33, 3, "offdot")}
+              {L(262, 49 + i * 33, 300, 49 + i * 33, "thick")}
+              {L(312, 45 + i * 33, 318, 45 + i * 33, "hair")}{L(312, 53 + i * 33, 318, 53 + i * 33, "hair")}
+            </g>
+          ))}
+        </Unplugged>
+      )
+    case "doc":
+      // What is said on the left becomes lines of the page on the right.
+      return (
+        <>
+          <Ly vb={EMPTY}>
+            {R(196, 12, 116, 142, 8, "sheet")}
+            {R(210, 28, 60, 10, 4, "plan")}
+            {[54, 70, 86, 110, 126].map((y, i) => <rect key={y} x={210} y={y} width={[88, 72, 80, 88, 56][i]} height={7} rx={3} className="plan" />)}
+            {P("M38 34h104a10 10 0 0 1 10 10v34a10 10 0 0 1-10 10H62l-14 13V88H38a10 10 0 0 1-10-10V44a10 10 0 0 1 10-10Z", "body")}
+            {L(44, 54, 126, 54, "thick")}{L(44, 68, 100, 68, "thick")}
+          </Ly>
+          {[0, 1, 2].map((i) => <Ly key={i} vb={EMPTY} className={`word w${i}`}>{L(214, 57.5 + i * 16, 214 + [80, 64, 72][i], 57.5 + i * 16, "ln2")}</Ly>)}
+        </>
+      )
+    case "search":
+      // Nothing found: a lens passes over rows with nothing in them and comes to rest.
+      return (
+        <>
+          <Ly vb={EMPTY}>
+            {[0, 1, 2].map((i) => (
+              <g key={i}>
+                {L(8, 56 + i * 40, 332, 56 + i * 40, "sheet")}
+                {R(18, 32 + i * 40, 110, 9, 4, "plan")}
+                {R(170, 32 + i * 40, 56, 9, 4, "plan")}
+                {R(262, 32 + i * 40, 50, 9, 4, "plan")}
+              </g>
+            ))}
+          </Ly>
+          <Ly vb={EMPTY} className="lens">
+            {C(196, 76, 34, "body")}
+            {C(196, 76, 27, "hair")}
+            {L(220, 101, 246, 128, "ln2")}
+            {L(182, 76, 210, 76, "ghost")}
+          </Ly>
+        </>
+      )
     case "cards":
       return (
         <>

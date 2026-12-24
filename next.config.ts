@@ -94,6 +94,11 @@ const nextConfig: NextConfig = {
   // Build version for the "Report details" mail of a frontend crash.
   env: { NEXT_PUBLIC_APP_VERSION: process.env.APP_VERSION || process.env.npm_package_version || "dev" },
   allowedDevOrigins: [...new Set(devOrigins)],
+  devIndicators: false,
+  // Dev in a container: file events of a mounted folder get lost there, so the files are polled (DEV_POLL_MS).
+  // DEV_ASSET_ID goes into the address of every file, so a cache on the way never serves files of an earlier start.
+  ...(process.env.DEV_ASSET_ID ? { deploymentId: process.env.DEV_ASSET_ID } : {}),
+  ...(process.env.DEV_POLL_MS ? { watchOptions: { pollIntervalMs: Number(process.env.DEV_POLL_MS) } } : {}),
 }
 
 export default nextConfig

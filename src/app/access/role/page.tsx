@@ -7,10 +7,8 @@ import { RoleEditor } from "@/components/access/RoleEditor"
 import { LoadingArea } from "@/components/ui/spinner"
 
 function Content() {
-  const params = useSearchParams()
-  const copy = params.get("copy")
-  const mode = copy ? "copy" : params.get("new") ? "new" : "edit"
-  return <AccessGate any={["roles.view"]}><RoleEditor mode={mode} roleKey={copy ?? params.get("key") ?? ""} /></AccessGate>
+  const key = useSearchParams().get("key") ?? ""
+  return <AccessGate any={["roles.view"]}><RoleEditor key={key} roleKey={key} /></AccessGate>
 }
 
 export default function Page() {

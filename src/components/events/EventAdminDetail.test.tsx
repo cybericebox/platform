@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 const mock = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn(), managers: vi.fn(), setInfra: vi.fn(), canWrite: true, canReserve: true, me: { ID: "user-1" } as { ID: string } | null }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
@@ -12,8 +12,6 @@ vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: mock.me, can: (permissio
 vi.mock("@/api/events/catalog", () => ({ getEventSchedule: vi.fn().mockResolvedValue({ Configured: false, StartAt: null, FinishAt: null }), getEvent: mock.get, updateEvent: mock.update, listEventManagers: mock.managers, setEventInfrastructure: mock.setInfra, archiveEvent: api.archive, restoreEvent: api.restore, deleteEvent: api.remove }))
 vi.mock("@/components/resources/ReservationEditor", () => ({ ReservationEditor: ({ target, onClose }: { target: { name: string } | null; onClose: () => void }) => target ? <div role="dialog">editor:{target.name}<button type="button" onClick={onClose}>close-editor</button></div> : null }))
 vi.mock("@/components/events/EventAnalyticsTab", () => ({ EventAnalyticsTab: ({ eventID, tag, canOpenJournal }: { eventID: string; tag: string; canOpenJournal: boolean }) => <div>analytics:{eventID}:{tag}:{String(canOpenJournal)}</div> }))
-vi.mock("@/components/events/EventParticipantsCard", () => ({ EventParticipantsCard: ({ editable }: { editable: boolean }) => <div data-testid="participants" data-editable={String(editable)}>participants</div> }))
-vi.mock("@/components/events/EventManagersCard", () => ({ EventManagersCard: ({ editable }: { editable: boolean }) => <div>access:{String(editable)}</div> }))
 vi.mock("@/components/ui/date-time-picker", () => ({ DateTimePicker: ({ value, onChange, "aria-label": label }: { value: string; onChange: (value: string) => void; "aria-label": string }) => <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} /> }))
 
 import { ApiError } from "@/api/client"
@@ -60,7 +58,7 @@ describe("EventAdminDetail", () => {
   it("says nothing about resources on an archived event", async () => {
     mock.get.mockResolvedValue({ ...infra, Status: "archived" })
     render(<EventAdminDetail id="event-1" />)
-    await screen.findByText("access:false")
+    await screen.findByDisplayValue("Spring CTF")
     expect(screen.queryByTestId("event-reservation")).not.toBeInTheDocument()
     expect(api.reservation).not.toHaveBeenCalled()
   })
@@ -84,11 +82,12 @@ describe("EventAdminDetail", () => {
     mock.canReserve = true
   })
 
-  it("keeps participants and organisers of an archived event read only", async () => {
+  it("keeps an archived event read only", async () => {
     mock.get.mockResolvedValue({ ...event, Status: "archived" })
     render(<EventAdminDetail id="event-1" />)
-    expect(await screen.findByText("access:false")).toBeInTheDocument()
-    expect(screen.getByTestId("participants")).toHaveAttribute("data-editable", "false")
+    expect(await screen.findByDisplayValue("Spring CTF")).toBeDisabled()
+    expect(screen.getByDisplayValue("spring")).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "admin.events.dialog.submit" })).not.toBeInTheDocument()
   })
 
   const openMenu = async () => fireEvent.keyDown(await screen.findByRole("button", { name: "admin.events.action.more" }), { key: "ArrowDown" })
@@ -101,7 +100,7 @@ describe("EventAdminDetail", () => {
     mock.get.mockResolvedValue({ ...event, Status: "archived" })
     fireEvent.click(screen.getByRole("button", { name: "admin.events.archive.confirm" }))
     await waitFor(() => expect(api.archive).toHaveBeenCalledWith("event-1"))
-    expect(await screen.findByText("access:false")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByDisplayValue("Spring CTF")).toBeDisabled())
   })
 
   it("restores an archived event from the card", async () => {
@@ -124,11 +123,10 @@ describe("EventAdminDetail", () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/events"))
   })
 
-  it("loads the event record and its separate access section", async () => {
+  it("loads the event record and the assignments the journal depends on", async () => {
     render(<EventAdminDetail id="event-1" />)
     expect(await screen.findByDisplayValue("Spring CTF")).toBeInTheDocument()
     expect(screen.getByDisplayValue("spring")).toBeInTheDocument()
-    expect(screen.getByText("access:true")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: /admin.events.action.openSite/ })).toHaveAttribute("href", "https://spring.cybericebox-dev.pp.ua")
     expect(screen.getByRole("button", { description: "admin.events.field.nameHelp" })).toBeInTheDocument()
     expect(screen.getByRole("button", { description: "admin.events.field.tagHelp" })).toBeInTheDocument()
@@ -196,17 +194,14 @@ describe("EventAdminDetail", () => {
     expect(await screen.findByRole("switch", { name: "admin.events.field.infrastructure" })).toBeDisabled()
   })
 
-  it("keeps the event editable when loading managers fails and lets the user retry access", async () => {
-    mock.managers.mockRejectedValueOnce(new Error("temporary failure")).mockResolvedValueOnce([])
+  it("keeps the event editable when loading the assignments fails", async () => {
+    mock.managers.mockRejectedValue(new Error("temporary failure"))
     render(<EventAdminDetail id="event-1" />)
-
-    expect(await screen.findByDisplayValue("Spring CTF")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "admin.events.dialog.submit" })).toBeDisabled()
-    expect(screen.getByRole("alert")).toHaveTextContent("admin.events.access.loadError")
-
-    fireEvent.click(screen.getByRole("button", { name: "error.load.retry" }))
-    await waitFor(() => expect(screen.queryByText("admin.events.access.loadError")).not.toBeInTheDocument())
-    expect(mock.managers).toHaveBeenCalledTimes(2)
+    expect(await screen.findByDisplayValue("Spring CTF")).toBeEnabled()
+    await act(async () => {})
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "admin.events.tabs.analytics" }))
+    expect(await screen.findByText("analytics:event-1:spring:false")).toBeInTheDocument()
   })
 
   it("shows the not-found screen without a retry for a missing event", async () => {
@@ -249,12 +244,11 @@ describe("EventAdminDetail", () => {
     expect(screen.queryByRole("button", { name: "admin.events.tagChange.confirm" })).not.toBeInTheDocument()
   })
 
-  it("shows the summary with the counts and the participants block", async () => {
+  it("shows the summary with the counts and the link to the panel", async () => {
     mock.get.mockResolvedValue({ ...event, ParticipantsCount: 40, TeamsCount: 10, StandsReady: 8, StandsTotal: 10 })
     render(<EventAdminDetail id="event-1" />)
     expect(await screen.findByText("8 / 10")).toBeInTheDocument()
     expect(screen.getByText("40")).toBeInTheDocument()
-    expect(screen.getByText("participants")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: /admin.events.summary.panel/ })).toHaveAttribute("href", expect.stringContaining("https://spring.cybericebox-dev.pp.ua/manage"))
   })
 
@@ -277,16 +271,15 @@ describe("EventAdminDetail", () => {
     expect(screen.getByRole("button", { name: "admin.events.dialog.submit" })).toBeDisabled()
   })
 
-  it("keeps platform fields and access read-only for admins without events.write", async () => {
+  it("keeps platform fields read-only for admins without events.write", async () => {
     mock.canWrite = false
     render(<EventAdminDetail id="event-1" />)
     expect(await screen.findByDisplayValue("Spring CTF")).toBeDisabled()
     expect(screen.getByDisplayValue("spring")).toBeDisabled()
     expect(screen.queryByRole("button", { name: "admin.events.dialog.submit" })).not.toBeInTheDocument()
-    expect(screen.getByText("access:false")).toBeInTheDocument()
   })
 
-  it("keeps the details and access under 'Overview' and opens 'Analytics' as a second tab", async () => {
+  it("keeps the details under 'Overview' and opens 'Analytics' as a second tab", async () => {
     render(<EventAdminDetail id="event-1" />)
     expect(await screen.findByDisplayValue("Spring CTF")).toBeInTheDocument()
     expect(screen.getByRole("tab", { name: "admin.events.tabs.overview" })).toHaveAttribute("aria-selected", "true")
@@ -313,7 +306,7 @@ describe("EventAdminDetail", () => {
       render(<EventAdminDetail id="event-1" />)
       await screen.findByDisplayValue("Spring CTF")
       await waitFor(() => expect(mock.managers).toHaveBeenCalled())
-      await screen.findByText("access:true")
+      await act(async () => {})
       fireEvent.mouseDown(screen.getByRole("tab", { name: "admin.events.tabs.analytics" }))
     }
     mock.managers.mockResolvedValue([{ UserID: "user-1", Role: 1, CreatedAt: "" }])
@@ -328,7 +321,8 @@ describe("EventAdminDetail", () => {
   ])("hides the journal for %s", async (_name, list) => {
     mock.managers.mockResolvedValue(list)
     render(<EventAdminDetail id="event-1" />)
-    await screen.findByText("access:true")
+    await screen.findByDisplayValue("Spring CTF")
+    await act(async () => {})
     fireEvent.mouseDown(screen.getByRole("tab", { name: "admin.events.tabs.analytics" }))
     expect(await screen.findByText("analytics:event-1:spring:false")).toBeInTheDocument()
   })

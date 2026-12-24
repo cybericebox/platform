@@ -8,7 +8,7 @@ let search = ""
 let permissions = ["infrastructure.read", "infrastructure.write"]
 vi.mock("@/api/client", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/api/client")>()), apiGet: (...args: unknown[]) => apiGet(...args), apiPost: (...args: unknown[]) => apiPost(...args) }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: (perm: string) => permissions.includes(perm) }) }))
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(search) }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(search) }))
 
 const agent = { ID: "agent-1", Key: "primary", Name: "Primary", Configured: true, Healthy: true }
 const okStatus = { Available: true, Healthy: true, Mode: "available", Agents: [agent], Capabilities: { Laboratories: true } }
@@ -39,16 +39,16 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 describe("infrastructure page", () => {
-  it("shows agent availability and current state with names instead of ids", async () => {
+  it("shows availability and current state with names instead of ids", async () => {
     search = "tab=current"
     serve({ current: [currentLab()], capacity: [capacityRow({ cpu: 4 })] })
     render(<Page />)
-    expect((await screen.findAllByText("Primary")).length).toBeGreaterThan(0)
-    expect(screen.getByText("Доступна")).toBeInTheDocument()
+    expect(await screen.findByText("Доступна")).toBeInTheDocument()
     expect(screen.queryByText(/Режим:/)).not.toBeInTheDocument()
     expect(screen.getByText("Поточний стан лабораторій")).toBeInTheDocument()
     expect(screen.getAllByText("Осінній CTF").length).toBeGreaterThan(0)
     expect(screen.getByText("Червоні")).toBeInTheDocument()
+    expect(screen.queryByText("agent-1")).not.toBeInTheDocument()
     expect(screen.queryByText("event-1")).not.toBeInTheDocument()
     expect(screen.queryByText("Часткове оновлення")).not.toBeInTheDocument()
     expect(apiGet).toHaveBeenCalledWith("/api/infrastructure/status")
@@ -57,7 +57,8 @@ describe("infrastructure page", () => {
   })
 
   it("shows the translated label for the configured primary agent, not the stored name", async () => {
-    serve({ status: { ...okStatus, Agents: [{ ...agent, Key: "configured-primary", Name: "" }] } })
+    search = "tab=capacity"
+    serve({ status: { ...okStatus, Agents: [{ ...agent, Key: "configured-primary", Name: "" }] }, capacity: [capacityRow({ cpu: 4 })] })
     render(<Page />)
     expect((await screen.findAllByText("Основний агент")).length).toBeGreaterThan(0)
   })
@@ -107,14 +108,15 @@ describe("infrastructure page", () => {
     expect(screen.getByText("Перевищено доступну ємність.")).toBeInTheDocument()
   })
 
-  it("says an unhealthy agent once: one chip, one reason line, the agent row keeps its own chip", async () => {
+  it("says an unhealthy agent once: one chip, with the reason behind it", async () => {
     serve({ status: { ...okStatus, Healthy: false, Mode: "unhealthy", Agents: [{ ...agent, Healthy: false }], Warning: { Code: "agent_unhealthy", Message: "x" } } })
     render(<Page />)
-    expect(await screen.findByText("Потребує уваги")).toBeInTheDocument()
+    const chip = await screen.findByText("Потребує уваги")
     expect(screen.queryByText(/Режим:/)).not.toBeInTheDocument()
     expect(screen.getAllByText(/потребує уваги/i)).toHaveLength(1)
-    expect(screen.getByRole("alert")).toHaveTextContent("Агент лабораторій не відповідає")
-    expect(screen.getByText("Недоступний")).toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    fireEvent.focus(chip.closest("[tabindex]")!)
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Агент лабораторій не відповідає")
   })
 
   it("keeps agent status visible when the current state fails to load", async () => {

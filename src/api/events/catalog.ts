@@ -7,9 +7,10 @@
  * response carries a NextCursor).
  */
 import { apiGet, apiPost, apiPut, apiDelete } from "@/api/client"
+import type { PersonPick } from "@/api/people"
 import type { CursorPage, OffsetPage } from "@/api/pagination"
 import { isUnsetEventDate } from "@/lib/eventDates"
-import { isComplete, withoutKey, type FilterBag } from "@/components/table/filters"
+import { appendChosen, isComplete, withoutKey, type FilterBag } from "@/components/table/filters"
 
 const BASE = "/api/events"
 
@@ -58,7 +59,9 @@ export type EventInput = {
 /** Creation-only fields: the infrastructure flag cannot change after creation. */
 export type EventCreateInput = EventInput & {
   /** The one head of the event: an account, or an invitation when there is none yet. */
-  HeadEmail: string
+  HeadEmail?: string
+  /** The account chosen from the search, instead of the address. */
+  HeadUserID?: string
   /** Copy the schedule, settings, moderators and observers of this event (name, tag and start come from the body). */
   CopyFromEventID?: string
   /** Omitted: the backend enables it when infrastructure is available. */
@@ -127,7 +130,7 @@ export async function getInfrastructureAvailable(): Promise<boolean> {
 }
 
 /** PUT /api/events/:id/manage/head: pass the event to another owner; Pending means an invitation waits. */
-export async function setEventHead(id: string, input: { Email: string; Reason: string }): Promise<{ Email: string; Pending: boolean }> {
+export async function setEventHead(id: string, input: PersonPick & { Reason: string }): Promise<{ Email: string; Pending: boolean }> {
   return apiPut<{ Email: string; Pending: boolean }>(`${BASE}/${id}/manage/head`, input)
 }
 
@@ -189,8 +192,7 @@ const value = (bag: FilterBag, key: string) => (isComplete(bag[key]) ? bag[key] 
 
 /** The filters of a bag as query parameters: status, start period (startFrom, startTo exclusive), organizer, infrastructure. */
 export function eventFilterParams(bag: FilterBag, p: URLSearchParams = new URLSearchParams()): URLSearchParams {
-  const status = value(bag, "status")?.v[0]
-  if (status) p.set("status", status)
+  appendChosen(p, "status", bag)
   const period = value(bag, "period")
   if (period) {
     const [a = "", b = ""] = period.v
@@ -201,8 +203,7 @@ export function eventFilterParams(bag: FilterBag, p: URLSearchParams = new URLSe
     // «to» is exclusive on the server: the chosen day itself belongs to the period.
     if (to) p.set("startTo", day(to, 1))
   }
-  const organizer = value(bag, "organizer")?.v[0]
-  if (organizer) p.set("organizer", organizer)
+  appendChosen(p, "organizer", bag)
   const infra = value(bag, "infrastructure")?.v[0]
   if (infra) p.set("infrastructure", infra)
   return p

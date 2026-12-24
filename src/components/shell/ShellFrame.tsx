@@ -21,9 +21,14 @@ export function ShellFrame({ children }: { children?: React.ReactNode }) {
             <small>{"\u00a0"}</small>
           </div>
         </div>
+        <div className="flex-1" />
+        <div data-placeholder className="ib-admin-side__foot">
+          <span className="ib-admin-side__item"><Bell /></span>
+          <span className="ib-admin-side__user"><span className="ib-admin-side__avatar"><UserIcon size={16} /></span></span>
+        </div>
       </div>
       <div className="flex min-w-0 flex-1 flex-col bg-[var(--ib-surface)]">
-        <header data-frame-bar className="ib-topbar sticky top-0 z-40 justify-between max-md:px-4!">
+        <header data-frame-bar className="ib-topbar sticky top-0 z-40 justify-between md:hidden! max-md:px-4!">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <span aria-hidden="true" className="shrink-0 rounded-md p-1.5 text-muted-foreground md:hidden"><Menu className="h-5 w-5" /></span>
           </div>

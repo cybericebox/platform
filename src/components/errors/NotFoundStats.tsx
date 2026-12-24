@@ -2,6 +2,7 @@
 import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { getNotFoundStats, type NotFoundStats as Stats } from "@/api/errorJournal"
+import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { AnalyticsChart } from "@/components/analytics/AnalyticsChart"
 import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { lineOption } from "@/components/analytics/chartOptions"
@@ -43,18 +44,18 @@ export function NotFoundStats() {
 
   return (
     <div className="flex flex-col gap-4" aria-busy={refreshing}>
-      <div className="flex flex-wrap items-center gap-3">
-        <SelectMenu value={days} onChange={(value) => setDays(value as (typeof PERIODS)[number])} ariaLabel={t("admin.errors.filter.period")} className="min-w-44"
-          options={PERIODS.map((value) => ({ value, label: t("admin.errors.notFound.period", { count: value }) }))} />
-        {stats && <span className="text-sm text-muted-foreground">{t("admin.errors.notFound.total", { count: formatNumber(stats.Total) })}</span>}
-      </div>
-      <p className="text-sm text-muted-foreground">{t("admin.errors.notFound.help")}</p>
-      <AnalyticsChart ariaLabel={t("admin.errors.notFound.chart")} loading={!data && !failed} error={failed ? failed.cause : undefined} onRetry={retry}
-        errorMessage={t("admin.errors.notFound.loadError")} emptyMessage={t("admin.errors.notFound.empty")} empty={perDay.length === 0}
-        option={(theme) => lineOption([{ name: t("admin.errors.notFound.hits"), data: perDay, area: true }], { theme, xType: "category", zoom: false, legend: false })} />
-      <DataTable<Row> ariaLabel={t("admin.errors.notFound.byRoute")} columns={columns} rows={stats?.Routes} rowKey={(row) => row.Route || "_unmatched"}
-        loading={!data && !failed} error={failed ? failed.cause : undefined} onRetry={retry} errorMessage={t("admin.errors.notFound.loadError")}
-        emptyMessage={t("admin.errors.notFound.empty")} minHeight={200} />
+      <AnalyticsBlock title={t("admin.errors.notFound.chart")} hint={t("admin.errors.notFound.help")} subtitle={stats ? t("admin.errors.notFound.total", { count: formatNumber(stats.Total) }) : undefined}
+        actions={<SelectMenu value={days} onChange={(value) => setDays(value as (typeof PERIODS)[number])} ariaLabel={t("admin.errors.filter.period")} className="min-w-44"
+          options={PERIODS.map((value) => ({ value, label: t("admin.errors.notFound.period", { count: value }) }))} />}>
+        <AnalyticsChart ariaLabel={t("admin.errors.notFound.chart")} loading={!data && !failed} error={failed ? failed.cause : undefined} onRetry={retry}
+          errorMessage={t("admin.errors.notFound.loadError")} emptyMessage={t("admin.errors.notFound.empty")} empty={perDay.length === 0}
+          option={(theme) => lineOption([{ name: t("admin.errors.notFound.hits"), data: perDay, area: true }], { theme, xType: "category", zoom: false, legend: false })} />
+      </AnalyticsBlock>
+      <AnalyticsBlock title={t("admin.errors.notFound.byRoute")}>
+        <DataTable<Row> ariaLabel={t("admin.errors.notFound.byRoute")} columns={columns} rows={stats?.Routes} rowKey={(row) => row.Route || "_unmatched"} defaultSort={{ field: "hits", direction: "desc" }}
+          loading={!data && !failed} error={failed ? failed.cause : undefined} onRetry={retry} errorMessage={t("admin.errors.notFound.loadError")}
+          emptyMessage={t("admin.errors.notFound.empty")} search={{ label: t("admin.errors.notFound.search"), text: (row) => row.Route || t("admin.errors.notFound.unmatched") }} />
+      </AnalyticsBlock>
     </div>
   )
 }

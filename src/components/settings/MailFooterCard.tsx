@@ -11,7 +11,7 @@ import { EmailHtmlFrame } from "@/components/notifications/editor/EmailPreview"
 import { RichTextEditor } from "@/components/notifications/editor/RichTextEditor"
 import type { VariableDef } from "@/components/notifications/editor/variableUtils"
 import { Button } from "@/components/ui/button"
-import { SaveButton } from "@/components/ui/save-button"
+import { CardActions } from "@/components/settings/CardActions"
 import { useSavedDraft } from "@/lib/useSavedDraft"
 import { sameTemplateValue } from "@/lib/templateEditorState"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -62,7 +62,7 @@ function byteLength(doc: LexicalState): number {
 
 export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFooter; canWrite: boolean; onSaved: (settings: MailSettings) => void }) {
   const t = useT()
-  const { draft, setDraft, dirty, accept } = useSavedDraft(footerDraft(footer), footerValue)
+  const { draft, setDraft, baseline, dirty, accept } = useSavedDraft(footerDraft(footer), footerValue)
   const [preview, setPreview] = useState<PreviewState>({ status: "loading" })
   const [busy, setBusy] = useState(false)
   const [fieldError, setFieldError] = useState("")
@@ -156,10 +156,9 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
         {notice && <p role="status" className="rounded-md bg-[var(--ib-ok-bg)] p-3 text-sm text-foreground">{notice}</p>}
 
         <RequirePermission perm="platform.settings.write">
-          <div className="flex flex-wrap gap-2">
-            <SaveButton dirty={dirty} onClick={() => void save()} busy={busy}>{t("admin.mail.save")}</SaveButton>
+          <CardActions dirty={dirty} busy={busy} saveLabel={t("admin.mail.save")} onSave={() => void save()} onCancel={() => change(baseline)}>
             <Button variant="outline" onClick={() => change(footer.DefaultContent)} disabled={isDefault}>{t("admin.mail.footer.resetDefault")}</Button>
-          </div>
+          </CardActions>
         </RequirePermission>
       </CardContent>
     </Card>

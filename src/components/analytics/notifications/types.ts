@@ -37,7 +37,7 @@ export type MailData = {
   Funnels?: MailFunnels
 }
 
-export type MailFilters = { channel: "" | MailChannel; transport: string; type: string; includeTests: boolean }
+export type MailFilters = { channel: MailChannel[]; transport: string[]; type: string[]; includeTests: boolean }
 
 /** What every block of the page receives from the single resource. */
 export type MailResource = {

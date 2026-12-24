@@ -22,7 +22,7 @@ import { tPlural } from "@/i18n/plural"
 import { formatListDateTime } from "@/lib/locale"
 import { IndexTable } from "@/components/table/IndexTable"
 import { useIndexList, type ColumnDef, type ListQuery } from "@/components/table/useIndexList"
-import { isComplete, type FilterDef } from "@/components/table/filters"
+import { appendChosen, chosen, isComplete, type FilterDef } from "@/components/table/filters"
 import { listEvents } from "@/api/events/catalog"
 import { useRole } from "@/lib/useRole"
 import { mailTransportLabel } from "@/utils/notifType"
@@ -156,9 +156,8 @@ const dayAfter = (date: string) => new Date(new Date(`${date}T00:00:00`).getTime
 /** The query of the list, minus paging and sort: the filters the facets are counted under (GET …/dispatches/facets, the field's own filter ignored by the server). */
 function dispatchFilters(query: { search: string; bag: ListQuery["bag"] }): URLSearchParams {
   const p = new URLSearchParams()
-  const value = (key: string) => (isComplete(query.bag[key]) ? query.bag[key].v[0] : "")
-  for (const key of ["type", "status", "event", "channel", "result", "transport", "user"]) if (value(key)) p.set(key, value(key))
-  const recipient = query.search || value("recipient")
+  for (const key of ["type", "status", "event", "channel", "result", "transport", "user"]) appendChosen(p, key, query.bag)
+  const recipient = query.search || chosen(query.bag, "recipient")[0]
   if (recipient) p.set("recipient", recipient)
   const period = query.bag.period
   if (isComplete(period)) {
@@ -196,18 +195,19 @@ export function LogsTab() {
   const { can } = useRole()
   const canResend = can("notifications.broadcast")
   const eventOptions = useEventOptions(can("events.read"))
+  const seesPeople = can("users.read")
   const types = useNotificationTypes()
   const defs = useMemo<FilterDef[]>(() => [
-    { key: "type", label: t("admin.notif.logs.type"), type: "choice", single: true, ops: ["in"], options: journalTypeValues(types.map((kind) => kind.Type)).map((kind) => ({ value: kind, label: notifTypeLabel(kind) })) },
-    { key: "status", label: t("admin.notif.logs.status"), type: "choice", single: true, ops: ["in"], options: STATUSES.map((s) => ({ value: s, label: t(statusLabelKey(s)) })) },
-    { key: "result", label: t("admin.notif.logs.result"), type: "choice", single: true, ops: ["in"], options: RESULTS.map((r) => ({ value: r.value, label: t(r.label) })) },
-    { key: "channel", label: t("admin.notif.logs.channel"), type: "choice", single: true, ops: ["in"], options: CHANNELS.map((c) => ({ value: c, label: notifChannelLabel(c) })) },
-    { key: "transport", label: t("admin.notif.logs.transport"), type: "choice", single: true, ops: ["in"], options: TRANSPORTS.map((tr) => ({ value: tr, label: mailTransportLabel(tr) ?? tr })) },
-    { key: "event", label: t("admin.notif.logs.event"), type: "choice", single: true, ops: ["in"], options: eventOptions },
+    { key: "type", label: t("admin.notif.logs.type"), type: "choice", ops: ["in"], options: journalTypeValues(types.map((kind) => kind.Type)).map((kind) => ({ value: kind, label: notifTypeLabel(kind) })) },
+    { key: "status", label: t("admin.notif.logs.status"), type: "choice", ops: ["in"], options: STATUSES.map((s) => ({ value: s, label: t(statusLabelKey(s)) })) },
+    { key: "result", label: t("admin.notif.logs.result"), type: "choice", ops: ["in"], options: RESULTS.map((r) => ({ value: r.value, label: t(r.label) })) },
+    { key: "channel", label: t("admin.notif.logs.channel"), type: "choice", ops: ["in"], options: CHANNELS.map((c) => ({ value: c, label: notifChannelLabel(c) })) },
+    { key: "transport", label: t("admin.notif.logs.transport"), type: "choice", ops: ["in"], options: TRANSPORTS.map((tr) => ({ value: tr, label: mailTransportLabel(tr) ?? tr })) },
+    { key: "event", label: t("admin.notif.logs.event"), type: "choice", ops: ["in"], options: eventOptions },
     { key: "recipient", label: t("admin.notif.logs.recipient"), type: "text", ops: ["contains"] },
     { key: "period", label: t("admin.notif.logs.created"), type: "date" },
-    { key: "user", label: t("admin.notif.logs.recipientUser"), type: "text", ops: ["is"] },
-  ], [types, eventOptions, t])
+    ...(seesPeople ? [{ key: "user", label: t("admin.notif.logs.recipientUser"), type: "person" } as const] : []),
+  ], [types, eventOptions, seesPeople, t])
 
   const list = useIndexList<Dispatch>({
     table: "admin.notif.logs", columns: COLUMNS, identity: "type", defs, defaultSort: { key: "created", dir: "desc" },
@@ -242,7 +242,7 @@ export function LogsTab() {
         {names[d.RecipientUserID]
           ? <Link href={names[d.RecipientUserID].href} className="truncate font-medium text-foreground hover:underline">{names[d.RecipientUserID].name}</Link>
           : d.RecipientName ? <span className="truncate font-medium text-foreground">{d.RecipientName}</span> : <span className="font-mono text-xs text-muted-foreground">{d.RecipientUserID.slice(0, 8)}</span>}
-        <HoverTooltip text={t("admin.notif.logs.filterByUser")}><button type="button" aria-label={t("admin.notif.logs.filterByUser")} onClick={() => list.setBag({ ...list.bag, user: { op: "is", v: [d.RecipientUserID] } })} className="admin-tap ml-0.5 inline-flex items-center rounded-sm text-muted-foreground hover:text-foreground"><ListFilter aria-hidden="true" className="h-3.5 w-3.5" /></button></HoverTooltip>
+        {seesPeople && <HoverTooltip text={t("admin.notif.logs.filterByUser")}><button type="button" aria-label={t("admin.notif.logs.filterByUser")} onClick={() => list.setBag({ ...list.bag, user: { op: "in", v: [d.RecipientUserID] } })} className="admin-tap ml-0.5 inline-flex items-center rounded-sm text-muted-foreground hover:text-foreground"><ListFilter aria-hidden="true" className="h-3.5 w-3.5" /></button></HoverTooltip>}
       </span>
       {d.RecipientEmail && <span className="block truncate text-xs text-muted-foreground">{d.RecipientEmail}</span>}
     </span> },

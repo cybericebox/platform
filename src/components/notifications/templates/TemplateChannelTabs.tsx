@@ -5,8 +5,8 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 
 const TABS = [
-  { href: "/notifications/templates/email", labelKey: "admin.nav.notif.tplEmail" },
-  { href: "/notifications/templates/in-app", labelKey: "admin.nav.notif.tplInApp" },
+  { href: "/notifications/templates/email", labelKey: "admin.notif.templates.tabEmail" },
+  { href: "/notifications/templates/in-app", labelKey: "admin.notif.templates.tabInApp" },
 ]
 
 /** E-mail and in-app templates are one place with two tabs: the same list, the other channel. */

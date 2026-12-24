@@ -20,6 +20,7 @@ export function StandHoursBlock({ res }: { res: InfrastructureResource }) {
     actions={<CsvExportButton section="infrastructure" table="stand_hours" disabled={!rows || rows.length === 0} />}>
     <DataTable ariaLabel={t(P + "standHours.title")} columns={columns} rows={rows} rowKey={(row) => row.EventID}
       loading={res.loading} error={res.error} onRetry={res.reload} errorMessage={t(P + "standHours.error")}
-      emptyMessage={t(P + "standHours.empty")} defaultSort={{ field: "hours", direction: "desc" }} minHeight={280} />
+      emptyMessage={t(P + "standHours.empty")} defaultSort={{ field: "hours", direction: "desc" }} minHeight={280}
+      search={{ label: t(P + "standHours.search"), text: (row) => row.EventName || row.EventID }} />
   </AnalyticsBlock>
 }

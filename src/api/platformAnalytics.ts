@@ -3,13 +3,15 @@ import { apiGet } from "@/api/client"
 // Platform-level analytics API. JSON is PascalCase like the rest of the API and
 // arrives through the usual apiGet envelope handling. Period params `from` / `to`
 // are RFC 3339 strings; absent means all time.
-export type AnalyticsParams = Record<string, string | number | boolean | null | undefined>
+/** A list goes as a repeated parameter: any of its values. */
+export type AnalyticsParams = Record<string, string | number | boolean | null | undefined | readonly string[]>
 
 export function analyticsQuery(params: AnalyticsParams = {}): string {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === null || value === "") continue
-    search.set(key, String(value))
+    if (Array.isArray(value)) for (const item of value) search.append(key, String(item))
+    else search.set(key, String(value))
   }
   const text = search.toString()
   return text ? `?${text}` : ""

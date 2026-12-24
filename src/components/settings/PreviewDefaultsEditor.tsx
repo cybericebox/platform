@@ -6,10 +6,11 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useS
 import { X } from "lucide-react"
 import { getPreviewCatalog, getPreviewSettings, previewSelectionIdentity, savePreviewSettings, type PreviewDefaultsDraft, type PreviewSettings, type PreviewCatalogItem } from "@/api/participantPreviewSettings"
 import { useRole } from "@/lib/useRole"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button, dangerIconClass } from "@/components/ui/button"
-import { SaveButton } from "@/components/ui/save-button"
+import { CardActions } from "@/components/settings/CardActions"
+import { FieldHelp } from "@/components/ui/field-help"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
@@ -90,12 +91,13 @@ export function PreviewDefaultsEditor() {
       toast.success(t("admin.previewSettings.saved"))
     } catch (err) { setSaveError(errorOr(err, t("admin.previewSettings.saveFailed"))) } finally { setSaving(false) }
   }
-  if (query.isPending) return <LoadingArea className="min-h-72" label={t("admin.loading")} />
-  if (query.error) return <LoadError className="min-h-72" message={t("admin.previewSettings.loadFailed")} error={query.error} onRetry={() => void load()} />
-  return <form onSubmit={save} className="space-y-5">
-    <Card><CardHeader><CardTitle className="text-base">{t("admin.previewSettings.title")}</CardTitle><CardDescription>{t("admin.previewSettings.description")}</CardDescription></CardHeader><CardContent className="space-y-5">
-      <p className="text-sm text-muted-foreground">{t("admin.previewSettings.inheritance")}</p>
-      <p className="text-sm text-muted-foreground">{t("admin.previewSettings.visibility")}</p>
+  const loaded = !query.isPending && !query.error
+  return <form onSubmit={save}>
+    <Card><CardHeader><CardTitle className="flex items-center gap-1.5 text-base">{t("admin.previewSettings.title")}<FieldHelp text={t("admin.previewSettings.help")} /></CardTitle></CardHeader><CardContent className="space-y-5">
+      {!loaded ? <div className="flex min-h-72 flex-col">
+        {query.isPending ? <LoadingArea className="flex-1" label={t("admin.loading")} />
+          : <LoadError className="flex-1" message={t("admin.previewSettings.loadFailed")} error={query.error} onRetry={() => void load()} />}
+      </div> : <>
       {canWrite && <div ref={boxRef} className="relative space-y-2" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false) }}>
         <label className="block text-sm font-medium" htmlFor="preview-catalog-search">{t("admin.previewSettings.catalog")}</label>
         <Input id="preview-catalog-search" role="combobox" aria-expanded={open} aria-controls="preview-catalog-list" aria-autocomplete="list" aria-activedescendant={open && active >= 0 ? `preview-option-${active}` : undefined} autoComplete="off" value={search} placeholder={t("admin.previewSettings.search")}
@@ -103,7 +105,7 @@ export function PreviewDefaultsEditor() {
           onChange={event => { setSearch(event.target.value); setActive(-1); setOpen(true) }}
           onKeyDown={onSearchKey} />
         {open && <div id="preview-catalog-list" role="listbox" aria-multiselectable="true" aria-label={t("admin.previewSettings.catalog")} className="absolute left-0 right-0 z-20 flex max-h-80 min-h-40 flex-col overflow-auto rounded-md border border-border bg-card" onMouseDown={event => { if (!(event.target instanceof HTMLSelectElement)) event.preventDefault() }}>
-          {catalog.isPending ? <LoadingArea className="min-h-40 flex-1" label={t("admin.loading")} /> : catalog.error ? <LoadError className="min-h-40 flex-1" message={t("admin.previewSettings.catalogFailed")} error={catalog.error} onRetry={() => setCatalogRevision(value => value + 1)} /> : options.length === 0 ? <EmptyState className="min-h-40 flex-1" message={t("admin.previewSettings.noMatches")} /> : options.map((item, index) => {
+          {catalog.isPending ? <LoadingArea className="min-h-40 flex-1" label={t("admin.loading")} /> : catalog.error ? <LoadError className="min-h-40 flex-1" message={t("admin.previewSettings.catalogFailed")} error={catalog.error} onRetry={() => setCatalogRevision(value => value + 1)} /> : options.length === 0 ? <EmptyState picture="list" className="min-h-40 flex-1" message={t("admin.previewSettings.noMatches")} /> : options.map((item, index) => {
             const chosen = selected.find(x => x.ExerciseVersionID === item.ExerciseVersionID)
             if (item.Eligible === false) return <div key={item.ID} role="option" aria-disabled="true" aria-selected="false" className="flex flex-col border-b border-border px-3 py-2 text-muted-foreground last:border-b-0"><span className="break-words">{item.Name}</span><span className="text-sm">{t(`admin.previewSettings.reason.${item.Reason}`)}</span></div>
             return <div key={item.ID} id={`preview-option-${index}`} role="option" aria-selected={!!chosen} className={cn("flex flex-wrap items-center gap-3 border-b border-border px-3 py-2 last:border-b-0", index === active && "bg-muted")}>
@@ -113,12 +115,13 @@ export function PreviewDefaultsEditor() {
           })}
         </div>}
       </div>}
-      {selected.length === 0 ? <EmptyState compact message={t("admin.previewSettings.empty")} /> : <ul className="min-h-24 divide-y divide-border">{selected.map(item => <li key={item.ExerciseVersionID} className="flex min-h-12 items-center justify-between gap-3 py-2">
+      {selected.length === 0 ? <EmptyState picture="list" message={t("admin.previewSettings.empty")} /> : <ul className="min-h-24 divide-y divide-border">{selected.map(item => <li key={item.ExerciseVersionID} className="flex min-h-12 items-center justify-between gap-3 py-2">
         <span className="min-w-0 break-words">{item.Name || item.ExerciseVersionID}</span>
         {canWrite && <Button type="button" size="icon" variant="ghost" className={dangerIconClass} aria-label={t("admin.previewSettings.remove", { name: item.Name || item.ExerciseVersionID })} onClick={() => updateSelection(selected.filter(x => x.ExerciseVersionID !== item.ExerciseVersionID))}><X className="h-4 w-4" aria-hidden="true" /></Button>}
       </li>)}</ul>}
+      {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
+      {canWrite && <CardActions submit dirty={dirty} busy={saving} onCancel={() => { setDraft(null); setSaveError("") }} />}
+      </>}
     </CardContent></Card>
-    {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
-    {canWrite && <SaveButton type="submit" dirty={dirty} busy={saving}>{t("admin.settings.save")}</SaveButton>}
   </form>
 }

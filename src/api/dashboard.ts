@@ -3,7 +3,7 @@
 import { apiGet } from "@/api/client"
 
 export type AttentionKind = "failed_stands" | "events_without_reservation" | "pending_elevations" | "open_errors" | "mail_errors" | "mail_not_set_up"
-export type AttentionItem = { Kind: AttentionKind; Count: number; Items?: { Label: string; Href: string }[] | null }
+export type AttentionItem = { Kind: AttentionKind; Count: number; Items?: { Label: string; Href: string; Same: number }[] | null }
 export type DashboardEvent = {
   ID: string
   Name: string
@@ -48,12 +48,27 @@ type WireDashboard = {
 
 const percent = (reserved: number, allocatable: number) => (allocatable > 0 ? (reserved / allocatable) * 100 : null)
 
+type WireItem = NonNullable<WireAttention["Items"]>[number]
+function itemHref(kind: AttentionKind, { ID, Label }: WireItem, same: number): string {
+  if (kind === "events_without_reservation") return `/events/detail?id=${encodeURIComponent(ID)}`
+  // Several errors with one text open the list found by it, a single one opens itself.
+  if (kind === "open_errors") return same > 1 ? `/errors?q=${encodeURIComponent(Label)}` : `/errors?group=${encodeURIComponent(ID)}`
+  return ATTENTION_HREF[kind]
+}
+
+/** Entries that read the same and are no places of their own stand once, with how many there are. */
+function sameTogether(kind: AttentionKind, items: WireItem[]) {
+  const groups = new Map<string, WireItem[]>()
+  for (const item of items) { const key = kind === "events_without_reservation" ? item.ID : item.Label; groups.set(key, [...(groups.get(key) ?? []), item]) }
+  return [...groups.values()].map((same) => ({ Label: same[0].Label, Href: itemHref(kind, same[0], same.length), Same: same.length }))
+}
+
 /** The wire answer as the page reads it: percentages from reserved / allocatable, links of the single items by kind. */
 export function mapDashboard(wire: WireDashboard): DashboardSummary {
   return {
     Attention: (wire.Attention ?? []).map((item) => ({
       Kind: item.Kind, Count: item.Count,
-      Items: (item.Items ?? []).map((entry) => ({ Label: entry.Label, Href: item.Kind === "events_without_reservation" ? `/events/detail?id=${encodeURIComponent(entry.ID)}` : ATTENTION_HREF[item.Kind] })),
+      Items: sameTogether(item.Kind, item.Items ?? []),
     })),
     // null when the caller may not see events (the block is hidden); the wire sends an empty list then, so an empty list stays «nothing now».
     Events: wire.CurrentAndUpcoming == null ? null : wire.CurrentAndUpcoming.map((event) => ({ ID: event.EventID, Name: event.Name, Tag: event.Tag, StartAt: event.StartAt, FinishAt: event.FinishAt, Running: event.Running, Participants: event.Participants, Teams: event.Teams, StandsReady: event.StandsReady, StandsTotal: event.StandsTotal })),

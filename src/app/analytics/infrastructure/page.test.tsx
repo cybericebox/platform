@@ -38,6 +38,13 @@ const empty = { ...report, Stands: { Active: 0, Creating: 0, Ready: 0, Failed: 0
 
 beforeEach(() => { mocks.apiGet.mockReset(); mocks.apiGetBlob.mockReset() })
 
+// Every block keeps its export in its own «⋯».
+const exportMenus = () => screen.getAllByRole("button", { name: "Дії сторінки" })
+async function exportFrom(menu: HTMLElement) {
+  fireEvent.keyDown(menu, { key: "ArrowDown" })
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Експорт CSV" }))
+}
+
 describe("infrastructure analytics page", () => {
   it("shows the crest inside every block while loading", () => {
     mocks.apiGet.mockReturnValue(new Promise(() => {}))
@@ -90,7 +97,7 @@ describe("infrastructure analytics page", () => {
     mocks.apiGet.mockResolvedValue(report)
     render(<Page />)
     const kinds = await screen.findByRole("table", { name: "Години за типом лабораторії" })
-    for (const name of ["Команди заходів", "Команда модераторів", "Тестові лабораторії модулів"]) expect(within(kinds).getByText(name)).toBeInTheDocument()
+    for (const name of ["Команди заходів", "Команда модераторів", "Тестові лабораторії завдань"]) expect(within(kinds).getByText(name)).toBeInTheDocument()
     expect(within(kinds).getAllByText("2,5 год", { selector: "td" })).toHaveLength(2)
   })
 
@@ -121,9 +128,9 @@ describe("infrastructure analytics page", () => {
     render(<Page />)
     await screen.findByText("Осінній CTF")
     expect(screen.getByRole("switch", { name: /Автооновлення/ })).toHaveAttribute("aria-checked", "false")
-    const buttons = screen.getAllByRole("button", { name: "Експорт CSV" })
+    const buttons = exportMenus()
     expect(buttons).toHaveLength(5)
-    fireEvent.click(buttons[2])
+    await exportFrom(buttons[2])
     await waitFor(() => expect(mocks.apiGetBlob).toHaveBeenCalled())
     expect(mocks.apiGetBlob.mock.calls[0][0]).toMatch(/^\/api\/analytics\/infrastructure\/export\.csv\?from=.+&to=.+&table=stand_hours$/)
   })

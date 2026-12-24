@@ -2,7 +2,7 @@
 import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
-import { Sidebar } from "./Sidebar"
+import { navGroupLabel, Sidebar } from "./Sidebar"
 import { TopBar } from "./TopBar"
 import { useRole } from "@/lib/useRole"
 import { useAccess } from "@/lib/access"
@@ -54,8 +54,10 @@ export function AdminShell({ children, failure }: { children?: React.ReactNode; 
     if (desktop) setMenuOpen(false)
   }, [desktop])
 
-  // Top bar trail: the page's own crumbs, else just the section as plain text (a top-level page never links to itself).
-  const crumbs: readonly Crumb[] = pageMeta?.crumbs ?? [{ label: sectionTitle ?? t("admin.shell.title") }]
+  // The path in the phone's bar: the panel, the sidebar group, then the page's own trail (else the section as plain text).
+  const groupKey = navGroupLabel(pathname)
+  const trail: readonly Crumb[] = pageMeta?.crumbs ?? (sectionTitle ? [{ label: sectionTitle }] : [])
+  const crumbs: readonly Crumb[] = groupKey ? [{ label: t(groupKey) }, ...trail] : [{ label: t("admin.shell.title"), href: "/dashboard" }, ...trail]
 
   // Until the session is known: the frame stands, only the content area waits.
   if (isLoading) {
@@ -83,11 +85,11 @@ export function AdminShell({ children, failure }: { children?: React.ReactNode; 
         <SiteBannerBar />
         <div className="flex min-h-0 flex-1">
           <a className="ib-skip" href="#main">{t("admin.shell.skip")}</a>
-          {desktop && <Sidebar />}
+          {desktop && <Sidebar account />}
           {!desktop && <MobileDrawer open={menuOpen} onOpenChange={setMenuOpen} top={menuTop} />}
           <div className="flex min-w-0 flex-1 flex-col bg-[var(--ib-surface)]">
-            <TopBar ref={topBarRef} crumbs={crumbs} menuOpen={menuOpen} onMenuClick={() => { measureMenuTop(); setMenuOpen((open) => !open) }} />
-            <main key={identity} id="main" tabIndex={-1} data-admin-scroll-root className="min-h-0 flex-1 overflow-auto bg-background p-4 md:p-6">{failure ?? sessionFailure ?? children}</main>
+            {!desktop && <TopBar ref={topBarRef} crumbs={crumbs} menuOpen={menuOpen} onMenuClick={() => { measureMenuTop(); setMenuOpen((open) => !open) }} />}
+            <main key={identity} id="main" tabIndex={-1} data-admin-scroll-root className="min-h-0 flex-1 overflow-auto bg-background p-4 md:px-6 md:py-4">{failure ?? sessionFailure ?? children}</main>
           </div>
         </div>
       </div>

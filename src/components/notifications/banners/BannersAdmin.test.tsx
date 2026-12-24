@@ -9,6 +9,8 @@ vi.mock("@/api/notifications/banners", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/notifications/banners")>()),
   listBanners: api.list, createBanner: api.create, updateBanner: api.update, deleteBanner: api.remove,
 }))
+const toastApi = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock("@/components/ui/toast", () => ({ toast: toastApi }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: () => true }) }))
 
 const banner = { ID: "b1", Text: "Планові роботи", LinkURL: "", LinkLabel: "", Level: "warning", ActiveFrom: null, ActiveTo: null, Dismissible: true, Audience: "everyone", IsActive: true }
@@ -145,7 +147,7 @@ describe("banners admin page", () => {
     }
     fireEvent.click(edit)
     fireEvent.click(screen.getByRole("radio", { name: "На обраних сайтах" }))
-    for (const name of ["Головний сайт", "Сайт облікового запису", "Панель платформи", "Каталог модулів", "Сайти заходів"]) expect(screen.getByRole("checkbox", { name })).toBeInTheDocument()
+    for (const name of ["Головний сайт", "Сайт облікового запису", "Панель платформи", "Каталог завдань", "Сайти заходів"]) expect(screen.getByRole("checkbox", { name })).toBeInTheDocument()
     expect(screen.queryByText("Окремі заходи", { exact: true })).not.toBeInTheDocument()
     expect(screen.getByRole("searchbox", { name: "Пошук заходів" })).toBeInTheDocument()
   })
@@ -177,7 +179,7 @@ describe("banners admin page", () => {
     await screen.findByText("Планові роботи")
     fireEvent.click(screen.getByRole("button", { name: "Вимкнути" }))
     expect(screen.getByRole("button", { name: "Увімкнути" })).toBeInTheDocument()
-    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    await waitFor(() => expect(toastApi.error).toHaveBeenCalled())
     await waitFor(() => expect(screen.getByRole("button", { name: "Вимкнути" })).toBeInTheDocument())
   })
 

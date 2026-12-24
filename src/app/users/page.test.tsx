@@ -15,7 +15,7 @@ const testUrl = () => window.location.search.replace(/^\?/, "")
 async function addStatusFilter(optionKey: string) {
   fireEvent.click(screen.getByRole("button", { name: /admin.table.addFilter/ }))
   fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /admin.users.col.status/ }))
-  fireEvent.click(await screen.findByRole("checkbox", { name: optionKey }))
+  fireEvent.click(await screen.findByRole("checkbox", { name: new RegExp(`^${optionKey}`) }))
 }
 
 describe("admin users page", () => {
@@ -67,8 +67,9 @@ describe("admin users page", () => {
     const before = (left: Node, right: Node) => !!(left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(before(search, add)).toBe(true)
     expect(before(add, columns)).toBe(true)
-    expect(search).toHaveClass("h-10")
-    expect(invite).toHaveClass("h-10")
+    // The compact controls of the toolbar and of the title row have one height.
+    expect(search).toHaveClass("h-8")
+    expect(invite).toHaveClass("h-8")
     expect(screen.queryByText("admin.users.endOfList")).not.toBeInTheDocument()
   })
 

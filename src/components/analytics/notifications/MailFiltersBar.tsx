@@ -1,10 +1,12 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { useId } from "react"
+import { useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { FieldHelp } from "@/components/ui/field-help"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { FilterBar } from "@/components/table/FilterBar"
+import { ResetFilters } from "@/components/table/ResetFilters"
+import { chosen, type FilterBag, type FilterDef } from "@/components/table/filters"
 import { Switch } from "@/components/ui/switch"
 import { notifChannelLabel } from "@/utils/notifType"
 import { transportLabel, typeLabel } from "./labels"
@@ -18,24 +20,21 @@ const P = "admin.platformAnalytics.mail."
 export function MailFiltersBar({ filters, options, onChange, onReload, busy }: { filters: MailFilters; options: MailOptions; onChange: (next: MailFilters) => void; onReload: () => void; busy: boolean }) {
   const t = useT()
   const testsId = useId()
-  const all = { value: "", label: t(P + "filters.all") }
+  const [pinned, setPinned] = useState<string[]>([])
+  const choice = (key: string, values: { value: string; label: string }[]): FilterDef => ({ key, label: t(P + `filters.${key}`), type: "choice", ops: ["in"], options: values })
+  const defs = [
+    choice("channel", CHANNELS.map((value) => ({ value, label: notifChannelLabel(value) }))),
+    // Only a letter has a transport.
+    ...(filters.channel.join() !== "in_app" ? [choice("transport", options.Transports.map((value) => ({ value, label: transportLabel(value) })))] : []),
+    choice("type", options.Types.map((value) => ({ value, label: typeLabel(value) }))),
+  ]
+  const bag: FilterBag = Object.fromEntries((["channel", "transport", "type"] as const).filter((key) => filters[key].length).map((key) => [key, { op: "in" as const, v: filters[key] }]))
+  function setBag(next: FilterBag) {
+    const channel = chosen(next, "channel") as MailChannel[]
+    onChange({ ...filters, channel, transport: channel.join() === "in_app" ? [] : chosen(next, "transport"), type: chosen(next, "type") })
+  }
   return <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-      <span className="text-sm text-muted-foreground">{t(P + "filters.channel")}</span>
-      <SelectMenu value={filters.channel} ariaLabel={t(P + "filters.channel")} className="min-w-40"
-        onChange={(channel) => onChange({ ...filters, channel: channel as MailFilters["channel"], transport: channel === "in_app" ? "" : filters.transport })}
-        options={[all, ...CHANNELS.map((value) => ({ value, label: notifChannelLabel(value) }))]} />
-    </div>
-    {filters.channel !== "in_app" && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-      <span className="text-sm text-muted-foreground">{t(P + "filters.transport")}</span>
-      <SelectMenu value={filters.transport} onChange={(transport) => onChange({ ...filters, transport })} ariaLabel={t(P + "filters.transport")} className="min-w-44"
-        options={[all, ...options.Transports.map((value) => ({ value, label: transportLabel(value) }))]} />
-    </div>}
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-      <span className="text-sm text-muted-foreground">{t(P + "filters.type")}</span>
-      <SelectMenu value={filters.type} onChange={(type) => onChange({ ...filters, type })} ariaLabel={t(P + "filters.type")} className="w-52 min-w-0 max-w-full"
-        options={[all, ...options.Types.map((value) => ({ value, label: typeLabel(value) }))]} />
-    </div>
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2"><FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} /><ResetFilters active={Object.keys(bag).length > 0} onReset={() => setBag({})} /></div>
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       <label htmlFor={testsId} className="inline-flex items-center gap-2 text-sm text-foreground">
         <Switch id={testsId} checked={filters.includeTests} onCheckedChange={(includeTests) => onChange({ ...filters, includeTests })} />

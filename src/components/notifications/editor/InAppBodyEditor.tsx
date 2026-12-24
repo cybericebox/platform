@@ -161,7 +161,7 @@ export function InAppBodyEditor({ value, onChange, variables, disabled = false, 
     emit()
   }
 
-  return <div className="rounded-md border border-border bg-background">
+  return <div className="rounded-md border border-border bg-card">
     <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-1.5">
       <HoverTooltip text={t("admin.notif.editor.bold")}><button type="button" aria-label={t("admin.notif.editor.bold")} disabled={disabled}
         onMouseDown={(event) => event.preventDefault()} onClick={() => format("strong")}

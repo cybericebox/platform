@@ -4,14 +4,17 @@ import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import { SortTh, TableState, TableWrap, Th, TimeText } from "@/components/common/DsTable"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { PageHeader } from "@/components/ui/page-header"
+import { PageMenu, type PageMenuItem } from "@/components/ui/page-menu"
 import { TablePagination } from "@/components/ui/table-pagination"
+import { saveCsv } from "@/lib/csv"
 import { ColumnsMenu } from "./ColumnsMenu"
 import { FilterBar, type FacetSource } from "./FilterBar"
 import { ResetFilters } from "./ResetFilters"
 import { ResizeHandle } from "./ResizeHandle"
 import { SelectionBar } from "./SelectionBar"
+import type { EmptyKind } from "@/components/state-pictures/StatePicture"
 import type { FilterDef } from "./filters"
 import type { ColumnDef, IndexList } from "./useIndexList"
 
@@ -23,7 +26,7 @@ const SELECT_W = 44
  * menu) that the selection bar replaces, one scroll container with pinned select and identity columns, sticky header,
  * resizable columns, pagination. The page gives the columns, the filter fields, the row actions and the bulk actions.
  */
-export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabel, defs, facets, searchLabel, emptyLabel, emptyInitialLabel, errorLabel, actions, rowActions, actionsWidth = 120, actionsLabel, selectable, bulk, selectAllError, pinnedKey = "ib-table__pin" }: {
+export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabel, defs, facets, searchLabel, emptyLabel, emptyInitialLabel, errorLabel, actions, rowActions, actionsWidth = 120, actionsLabel, selectable, bulk, selectAllError, pinnedKey = "ib-table__pin", exportName, bare, picture = "table", help, menuItems }: {
   list: IndexList<Row>
   columns: readonly ColumnDef<Row>[]
   identity: string
@@ -47,6 +50,15 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
   bulk?: ReactNode
   selectAllError?: (cause: unknown) => void
   pinnedKey?: string
+  /** File name of the export (without the extension): the shown columns of every row found. None = no export. */
+  exportName?: string
+  /** Inside a tab of an object page: no title of its own. */
+  bare?: boolean
+  picture?: EmptyKind
+  /** What the page is for, behind "?" of its title. */
+  help?: string
+  /** Rare actions of the whole page, in its "⋯" above the export. */
+  menuItems?: readonly (PageMenuItem | false)[]
 }) {
   const t = useT()
   const hasSelect = bulk !== undefined
@@ -59,11 +71,17 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
   const canSelect = selectable ?? (() => true)
   const count = list.selected.size
 
+  async function exportRows() {
+    const shown = cols.map((key) => byKey.get(key)!).filter((col) => col.text)
+    const rows = await list.allRows()
+    saveCsv([shown.map((col) => col.label), ...rows.map((row) => shown.map((col) => col.text!(row)))], `${exportName}.csv`)
+  }
+
   const toolbar = hasSelect && count > 0
     ? <SelectionBar count={count} onClear={() => list.setSelected(new Set())} selectAll={list.canSelectAll ? { total: list.total, busy: list.gathering, onSelect: () => void list.selectAllMatching(selectAllError ?? (() => undefined)) } : undefined}>{bulk}</SelectionBar>
     : <>
-      <Input type="search" value={list.search} onChange={(event) => list.setSearch(event.target.value)} placeholder={searchLabel} aria-label={searchLabel} className="min-w-[min(100%,14rem)] flex-1 lg:max-w-sm" />
-      <FilterBar defs={defs} bag={list.bag} onChange={list.setBag} pinned={list.view.pinned ?? []} onPinned={(pinned) => list.update({ pinned })} facets={facets} />
+      <SearchInput value={list.search} onChange={list.setSearch} label={searchLabel} />
+      {defs.length > 0 && <FilterBar defs={defs} bag={list.bag} onChange={list.setBag} pinned={list.view.pinned ?? []} onPinned={(pinned) => list.update({ pinned })} facets={facets} />}
       <ResetFilters active={list.filtered} onReset={list.resetFilters} />
       <span className="ml-auto">
         <ColumnsMenu cols={cols} allKeys={list.allKeys} identity={identity} label={(key) => byKey.get(key)?.label ?? key} onChange={(next) => list.update({ cols: next })} onReset={list.resetView} resettable={list.viewChanged} />
@@ -71,8 +89,9 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
     </>
 
   return <>
-    <PageHeader title={title} count={firstLoad ? undefined : list.total} actions={actions} filters={toolbar} />
-    <TableWrap fill scrollRef={list.scrollRef} label={title} rows={8} className="min-h-0">
+    {!bare && <PageHeader title={title} help={help} onTitleLine="always" actions={(actions || exportName || menuItems) && <>{(exportName || menuItems) && <PageMenu onExport={exportName ? exportRows : undefined} disabled={list.total === 0} items={menuItems} />}{actions}</>} />}
+    <TableWrap fill scrollRef={list.scrollRef} label={title} rows={8} className="min-h-0" toolbar={toolbar}
+      footer={<TablePagination page={list.page} pageSize={list.pageSize} total={list.total} busy={list.loading} onPage={list.goToPage} onPageSize={list.setPageSize} />}>
       <table aria-busy={list.loading} style={{ width: tableWidth, minWidth: "100%" }}
         className={`ib-table ib-table--cards ib-table--fixed${hasSelect ? " ib-table--selectable" : ""}${list.loading && !firstLoad ? " is-refreshing" : ""}`} aria-label={title}>
         <colgroup>
@@ -98,7 +117,7 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
           </tr>
         </thead>
         {stateKind ? (
-          <TableState colSpan={colCount} kind={stateKind} message={list.error ? errorLabel : list.filtered ? emptyLabel : emptyInitialLabel} picture={list.filtered ? undefined : "table"} error={list.error?.cause} onRetry={list.retry} />
+          <TableState colSpan={colCount} kind={stateKind} message={list.error ? errorLabel : list.filtered ? emptyLabel : emptyInitialLabel} picture={list.filtered ? "search" : picture} onReset={list.filtered ? list.resetFilters : undefined} error={list.error?.cause} onRetry={list.retry} />
         ) : (
           <tbody className={list.loading ? "pointer-events-none" : undefined}>
             {list.rows.map((row) => {
@@ -120,6 +139,5 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
         )}
       </table>
     </TableWrap>
-    <TablePagination page={list.page} pageSize={list.pageSize} total={list.total} busy={list.loading} onPage={list.goToPage} onPageSize={list.setPageSize} />
   </>
 }

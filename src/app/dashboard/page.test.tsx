@@ -49,7 +49,7 @@ describe("dashboard", () => {
     expect(screen.getAllByRole("img", { name: /admin.dashboard.trendLabel/ })).toHaveLength(3)
     expect(screen.getByText("41,5%")).toBeInTheDocument()
     expect(screen.getByText("60%")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "admin.dashboard.action.createEvent" })).toHaveAttribute("href", "/events/new")
+    expect(screen.getByRole("link", { name: "admin.dashboard.action.createEvent" })).toHaveAttribute("href", "/events?new=1")
     expect(screen.getByRole("link", { name: "admin.dashboard.action.invite" })).toHaveAttribute("href", "/users?invite=1")
   })
 

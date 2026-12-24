@@ -36,11 +36,10 @@ function Inner({ title, subtitle, showPeriod = true, autoRefresh, actions, child
   const value = useMemo<SectionContextValue>(() => ({ period, autoRefresh: auto, reportUpdated, reportBusy, reportForbidden: setForbidden }), [period, auto, reportUpdated, reportBusy])
   return <SectionContext.Provider value={value}>
     <div className="space-y-6">
-      <PageHeader title={title} sub={subtitle} actions={<>
-        {autoRefresh && <AutoRefresh enabled={auto} onChange={setAuto} updatedAt={updatedAt} refreshing={busy > 0} />}
-        {actions}
+      <PageHeader title={title} help={subtitle} actions={actions} filters={(showPeriod || autoRefresh) && <div className="flex w-full flex-wrap items-center gap-3">
         {showPeriod && <PeriodFilter period={period} />}
-      </>} />
+        {autoRefresh && <div className="ml-auto"><AutoRefresh enabled={auto} onChange={setAuto} updatedAt={updatedAt} refreshing={busy > 0} /></div>}
+      </div>} />
       {forbidden
         ? <ErrorPage mode="block" status={403} title={t("admin.platformAnalytics.forbidden")} text={t("error.page.body")} onRetry={() => { setForbidden(false); setAttempt((n) => n + 1) }} />
         : <div key={attempt}>{typeof children === "function" ? children(period) : children}</div>}

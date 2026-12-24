@@ -11,14 +11,16 @@ import Page from "./page"
 
 const ACTOR = "11111111-1111-4111-8111-111111111111"
 const EVENT = "22222222-2222-4222-8222-222222222222"
-const row = (over: object = {}) => ({ ID: "r1", ActorID: ACTOR, Permission: "events.write", Method: "PATCH", Route: "/api/events/:id", ResponseStatus: 200, CreatedAt: new Date().toISOString(), Target: `event:${EVENT}`, ...over })
+const row = (over: object = {}) => ({ ID: "r1", ActorID: ACTOR, Permission: "events.write", Method: "PATCH", Route: "/api/events/:id", ResponseStatus: 200, CreatedAt: new Date().toISOString(), Targets: [{ Kind: "event", ID: EVENT, Name: "Spring Cup", Exists: true }, { Kind: "team", ID: "t1", Name: "Red Foxes", Exists: false }], ...over })
 
+const FACETS = { Permissions: ["events.read", "users.view"], Routes: [{ Method: "PATCH", Route: "/api/events/:id" }], TargetKinds: ["event", "team"] }
 const pageOf = (rows: object[], next = "") => ({ Items: rows, NextCursor: next })
 
 function answer(rows: object[], next = "") {
   mocks.get.mockImplementation((path: string) => {
     if (path.startsWith("/api/users/")) return Promise.resolve({ ID: ACTOR, FirstName: "Олена", LastName: "Коваль", Email: "o@example.test" })
     if (path.startsWith("/api/users?")) return Promise.resolve({ Items: [{ ID: ACTOR, FirstName: "Олена", LastName: "Коваль", Email: "o@example.test" }], Total: 1 })
+    if (path.endsWith("/facets")) return Promise.resolve(FACETS)
     return Promise.resolve(pageOf(rows, next))
   })
 }
@@ -38,14 +40,14 @@ describe("admin audit log page", () => {
     render(<Page />)
     const actor = await screen.findByRole("link", { name: "Олена Коваль" })
     expect(actor).toHaveAttribute("href", `/users/detail?id=${ACTOR}`)
-    expect(screen.getByRole("link", { name: /admin.audit.target.event 22222222/ })).toHaveAttribute("href", `/events/detail?id=${EVENT}`)
-    expect(screen.getByText("events.write")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Spring Cup" })).toHaveAttribute("href", `/events/detail?id=${EVENT}`)
+    expect(screen.getByText("Red Foxes").closest("a")).toBeNull()
     expect(mocks.get).toHaveBeenCalledWith("/api/admin/audit-log")
   })
 
   it("keeps the filters in the address as chips and starts from them", async () => {
     render(<Page />)
-    await screen.findByText("events.write")
+    await screen.findByText("Spring Cup")
     await addChoice("admin.audit.filter.status", "admin.audit.filter.status_5xx")
     await waitFor(() => expect(window.location.search).toBe("?f.status=in%3A5xx"))
     cleanup()
@@ -61,20 +63,20 @@ describe("admin audit log page", () => {
     expect(mocks.get).not.toHaveBeenCalled()
   })
 
-  it("sends a text filter once it is applied and keeps the rows meanwhile", async () => {
+  it("takes several rights and searches by the name of an object", async () => {
     render(<Page />)
-    await screen.findByText("events.write")
-    fireEvent.click(screen.getByRole("button", { name: /admin.table.addFilter/ }))
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /admin.audit.col.permission/ }))
-    fireEvent.change(await screen.findByLabelText("admin.audit.col.permission"), { target: { value: "events.read" } })
-    fireEvent.click(await screen.findByRole("button", { name: "admin.table.apply" }))
-    await waitFor(() => expect(mocks.get).toHaveBeenCalledWith("/api/admin/audit-log?permission=events.read"))
-    expect(screen.getByText("events.write")).toBeInTheDocument()
+    await screen.findByText("Spring Cup")
+    await addChoice("admin.audit.col.permission", "events.read")
+    // A right the catalog knows is offered in words.
+    fireEvent.click(await screen.findByRole("checkbox", { name: "admin.access.right.users_view" }))
+    await waitFor(() => expect(mocks.get).toHaveBeenCalledWith("/api/admin/audit-log?permission=events.read&permission=users.view"))
+    fireEvent.change(screen.getByLabelText("admin.audit.search"), { target: { value: "spring" } })
+    await waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith("/api/admin/audit-log?permission=events.read&permission=users.view&targetName=spring"))
   })
 
   it("sends status, method and target filters to the server", async () => {
     render(<Page />)
-    await screen.findByText("events.write")
+    await screen.findByText("Spring Cup")
     await addChoice("admin.audit.filter.status", "admin.audit.filter.status_5xx")
     await waitFor(() => expect(mocks.get).toHaveBeenCalledWith("/api/admin/audit-log?status=5xx"))
     fireEvent.keyDown(document.body, { key: "Escape" })
@@ -87,7 +89,7 @@ describe("admin audit log page", () => {
 
   it("has quick filters: errors and today", async () => {
     render(<Page />)
-    await screen.findByText("events.write")
+    await screen.findByText("Spring Cup")
     fireEvent.click(screen.getByRole("button", { name: "admin.audit.preset.errors" }))
     await waitFor(() => expect(mocks.get).toHaveBeenCalledWith("/api/admin/audit-log?status=5xx"))
     expect(screen.getByRole("button", { name: "admin.audit.preset.errors" })).toHaveAttribute("aria-pressed", "true")
@@ -103,25 +105,24 @@ describe("admin audit log page", () => {
       return Promise.resolve(path.includes("cursor=c1") ? pageOf([row({ ID: "r2", Permission: "users.write" })]) : pageOf([row()], "c1"))
     })
     render(<Page />)
-    await screen.findByText("events.write")
-    fireEvent.click(screen.getByRole("button", { name: "admin.audit.showMore" }))
-    expect(await screen.findByText("users.write")).toBeInTheDocument()
-    expect(screen.getByText("events.write")).toBeInTheDocument()
+    await screen.findByText("Spring Cup")
+    fireEvent.click(screen.getByRole("button", { name: "admin.table.showMore" }))
+    await waitFor(() => expect(screen.getAllByRole("link", { name: "Spring Cup" })).toHaveLength(2))
     expect(mocks.get).toHaveBeenCalledWith("/api/admin/audit-log?cursor=c1")
-    expect(screen.queryByRole("button", { name: "admin.audit.showMore" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "admin.table.allShown" })).toBeDisabled()
   })
 
   it("keeps the rows while a changed filter loads and ignores the stale answer", async () => {
     render(<Page />)
-    await screen.findByText("events.write")
+    await screen.findByText("Spring Cup")
     let resolve: (value: unknown) => void = () => {}
     mocks.get.mockImplementationOnce(() => new Promise((done) => { resolve = done }))
     fireEvent.click(screen.getByRole("button", { name: "admin.audit.preset.errors" }))
     await waitFor(() => expect(mocks.get).toHaveBeenCalledWith("/api/admin/audit-log?status=5xx"))
-    expect(screen.getByText("events.write")).toBeInTheDocument()
+    expect(screen.getByText("Spring Cup")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "admin.audit.preset.errors" }))
     await waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith("/api/admin/audit-log"))
-    await screen.findByText("events.write")
+    await screen.findByText("Spring Cup")
     resolve(pageOf([row({ ID: "old", Permission: "stale.perm" })]))
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.queryByText("stale.perm")).not.toBeInTheDocument()
@@ -133,12 +134,17 @@ describe("admin audit log page", () => {
     expect(await screen.findByText("admin.audit.empty")).toBeInTheDocument()
     unmount()
     mocks.get.mockReset()
+    let fail = true
     answer([row()])
-    mocks.get.mockRejectedValueOnce(new Error("boom"))
+    const served = mocks.get.getMockImplementation()!
+    mocks.get.mockImplementation((path: string) => {
+      if (fail && path.startsWith("/api/admin/audit-log") && !path.endsWith("/facets")) { fail = false; return Promise.reject(new Error("boom")) }
+      return served(path)
+    })
     render(<Page />)
     expect(await screen.findByText("admin.audit.loadError")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "error.load.retry" }))
-    await waitFor(() => expect(screen.getByText("events.write")).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText("Spring Cup")).toBeInTheDocument())
   })
 
   it("shows the found count, what each request changed (a secret by its name only) and exports the CSV of the filter", async () => {
@@ -148,13 +154,15 @@ describe("admin audit log page", () => {
     mocks.blob.mockResolvedValue({ blob: new Blob(["x"]), filename: "audit.csv" })
     URL.createObjectURL = vi.fn(() => "blob:x"); URL.revokeObjectURL = vi.fn()
     render(<Page />)
-    expect(await screen.findByText("Role")).toBeInTheDocument()
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("137")
+    fireEvent.click(await screen.findByRole("button", { name: "admin.audit.detailsOf" }))
+    expect(screen.getByText("Role")).toBeInTheDocument()
+    expect(screen.getByText("admin.table.shownOf")).toBeInTheDocument()
     expect(screen.getByText("user")).toBeInTheDocument()
     expect(screen.getByText("admin")).toBeInTheDocument()
     expect(screen.getByText("Password")).toBeInTheDocument()
     expect(screen.getByText("admin.audit.changes.hidden")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: /admin.audit.exportCsv/ }))
+    fireEvent.keyDown(screen.getByRole("button", { name: "ui.pageMenu" }), { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("menuitem", { name: "ui.pageMenu.export" }))
     await waitFor(() => expect(mocks.blob).toHaveBeenCalledWith("/api/admin/audit-log/export"))
   })
 })

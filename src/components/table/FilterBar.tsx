@@ -1,20 +1,26 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { Pin, PinOff, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { CheckChoice, DotChoice } from "@/components/ui/dot-choice"
 import { Input } from "@/components/ui/input"
 import { CONTROL_SHAPE } from "@/components/ui/control"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { t } from "@/i18n/t"
+import { useUserNames } from "@/lib/userNames"
+import { PersonSearch } from "./PersonSearch"
 import { bagSignature, chipParts, defaultOp, isComplete, isValueless, opsOf, orderFacetOptions, withoutKey, type Cond, type FilterBag, type FilterDef, type Op } from "./filters"
 
 export type Facets = Record<string, number> | null
 /** Counts of a choice field's values under the other filters; null when they cannot be read (shown as «—»). */
 export type FacetSource = (def: FilterDef, others: FilterBag) => Promise<Facets>
+
+/** A list up to this long is shown whole; a longer one shows this many and gets a search. */
+const SHORT_LIST = 10
+const SEARCHED_LIST = 50
 
 const opText = (op: Op) => t(`admin.table.op.${op}`)
 const daysAgo = (days: number) => new Date(Date.now() - days * 86400e3).toISOString().slice(0, 10)
@@ -27,40 +33,52 @@ function useFacets(def: FilterDef, bag: FilterBag, source: FacetSource | undefin
   const latest = useRef({ others, def })
   useEffect(() => { latest.current = { others, def } })
   useEffect(() => {
-    if (!enabled || !source || def.type !== "choice") return
+    if (!enabled || !source || def.uncounted || def.type !== "choice") return
     let active = true
     source(latest.current.def, latest.current.others).then((counts) => { if (active) setState({ signature, counts }) }).catch(() => { if (active) setState({ signature, counts: null }) })
     return () => { active = false }
   }, [enabled, source, signature, def.type, def])
-  if (!source) return null
+  if (!source || def.uncounted) return null
   return state?.signature === signature ? state.counts : undefined
 }
 
 function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Cond | undefined; bag: FilterBag; facets?: FacetSource; onChange: (cond: Cond | undefined) => void }) {
   const t = useT()
+  const name = useId()
   const ops = opsOf(def)
   const op = cond?.op ?? defaultOp(def)
   const [draft, setDraft] = useState(cond?.v[0] ?? "")
   const [dates, setDates] = useState<string[]>(cond?.v ?? [])
   const setDate = (index: number, value: string) => { const next = [...dates]; next[index] = value; setDates(next); apply({ op, v: next }) }
   const counts = useFacets(def, bag, facets, true)
+  // A long list of values gets its own search.
+  const [find, setFind] = useState("")
+  const long = (def.options?.length ?? 0) > SHORT_LIST
   const values = cond?.v ?? []
+  // What was chosen before the list opened stands first, so it is seen without a search; a click never moves a row.
+  const [first] = useState(() => new Set(values))
+  const needle = find.trim().toLowerCase()
+  const fitting = orderFacetOptions(def.options ?? [], counts).filter((option) => option.label.toLowerCase().includes(needle)).sort((a, b) => Number(first.has(b.value)) - Number(first.has(a.value)))
+  const options = long ? fitting.slice(0, Math.max(SHORT_LIST, needle ? SEARCHED_LIST : first.size)) : fitting
   const apply = (next: Cond | undefined) => onChange(next && isComplete(next) ? next : undefined)
   return <div className="flex w-72 max-w-full flex-col gap-3">
     {ops.length > 1 && <SelectMenu value={op} onChange={(next) => { const o = next as Op; apply({ op: o, v: isValueless(o) ? [] : values }) }} ariaLabel={t("admin.table.filterOperator")}
       options={ops.map((o) => ({ value: o, label: opText(o) }))} className="text-sm" />}
-    {!isValueless(op) && def.type === "choice" && <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto">
-      {orderFacetOptions(def.options ?? [], counts).map((option) => <li key={option.value} className="flex items-center justify-between gap-3">
-        <Checkbox checked={values.includes(option.value)} label={option.label} onChange={() => {
-          const next = def.single ? (values.includes(option.value) ? [] : [option.value]) : values.includes(option.value) ? values.filter((x) => x !== option.value) : [...values, option.value]
-          apply({ op, v: next })
-        }} />
-        <span className={`text-xs tabular-nums text-muted-foreground ${option.count === 0 ? "opacity-50" : ""}`}>{countText(option.count)}</span>
-      </li>)}
+    {def.type === "person" && <PersonSearch values={values} label={def.label} onChange={(ids) => apply({ op: "in", v: ids })} />}
+    {!isValueless(op) && def.type === "choice" && long && <Input type="search" value={find} onChange={(event) => setFind(event.target.value)} placeholder={t("admin.table.valueSearch")} aria-label={t("admin.table.valueSearch")} />}
+    {!isValueless(op) && def.type === "choice" && <ul role={def.single ? "radiogroup" : undefined} aria-label={def.label} className="-mx-2 -my-1 flex max-h-64 flex-col overflow-y-auto px-0.5 py-0.5">
+      {options.length === 0 && <li className="py-3 text-sm text-muted-foreground">{t("admin.table.nothingFound")}</li>}
+      {options.map((option) => {
+        const picked = values.includes(option.value)
+        const trailing = facets && !def.uncounted && <span className={`text-xs leading-5 tabular-nums text-muted-foreground ${option.count === 0 ? "opacity-50" : ""}`}>{countText(option.count)}</span>
+        return <li key={option.value}>{def.single
+          ? <DotChoice name={name} checked={picked} label={option.label} trailing={trailing} onPick={() => apply({ op, v: [option.value] })} />
+          : <CheckChoice checked={picked} label={option.label} trailing={trailing} onPick={() => apply({ op, v: picked ? values.filter((x) => x !== option.value) : [...values, option.value] })} />}</li>
+      })}
     </ul>}
-    {!isValueless(op) && def.type === "boolean" && <div role="radiogroup" className="flex gap-2">
-      {["true", "false"].map((value) => <Button key={value} type="button" role="radio" aria-checked={values[0] === value} variant={values[0] === value ? "default" : "outline"} size="sm"
-        onClick={() => apply({ op: "is", v: [value] })}>{t(value === "true" ? "admin.table.yes" : "admin.table.no")}</Button>)}
+    {!isValueless(op) && def.type === "choice" && options.length < fitting.length && <p className="text-xs text-muted-foreground">{t("admin.table.valuesShown", { shown: options.length, total: fitting.length })}</p>}
+    {!isValueless(op) && def.type === "boolean" && <div role="radiogroup" aria-label={def.label} className="-mx-2 -my-1 flex flex-col">
+      {["true", "false"].map((value) => <DotChoice key={value} name={name} checked={values[0] === value} label={t(value === "true" ? "admin.table.yes" : "admin.table.no")} onPick={() => apply({ op: "is", v: [value] })} />)}
     </div>}
     {def.type === "date" && <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">{[7, 30, 90].map((days) => <Button key={days} type="button" variant="outline" size="sm" onClick={() => { setDates([daysAgo(days)]); apply({ op: "after", v: [daysAgo(days)] }) }}>{t("admin.table.lastDays", { count: days })}</Button>)}</div>
@@ -69,7 +87,7 @@ function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Co
     </div>}
     {!isValueless(op) && (def.type === "number" || def.type === "text") && <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); apply({ op, v: [draft.trim()] }) }}>
       <Input value={draft} inputMode={def.type === "number" ? "numeric" : undefined} onChange={(event) => setDraft(event.target.value)} aria-label={def.label} />
-      <Button type="submit" size="sm" className="h-10" disabled={draft.trim() === ""}>{t("admin.table.apply")}</Button>
+      <Button type="submit" className="shrink-0" disabled={draft.trim() === ""}>{t("admin.table.apply")}</Button>
     </form>}
   </div>
 }
@@ -93,6 +111,7 @@ export function FilterBar({ defs, bag, onChange, pinned, onPinned, facets }: {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState("")
   const byKey = useMemo(() => new Map(defs.map((d) => [d.key, d])), [defs])
+  const people = useUserNames(defs.filter((def) => def.type === "person").flatMap((def) => bag[def.key]?.v ?? []))
   const chipKeys = [...new Set([...pinned, ...Object.keys(bag), ...pending])].filter((key) => byKey.has(key))
   const addable = defs.filter((d) => !chipKeys.includes(d.key) && d.label.toLowerCase().includes(search.trim().toLowerCase()))
 
@@ -114,10 +133,10 @@ export function FilterBar({ defs, bag, onChange, pinned, onPinned, facets }: {
     {chipKeys.map((key) => {
       const def = byKey.get(key)!
       const cond = bag[key]
-      const parts = chipParts(def, cond, opText, t("admin.table.yes"), t("admin.table.no"), t("admin.table.any"))
+      const parts = chipParts(def.type === "person" ? { ...def, options: cond?.v.map((id) => ({ value: id, label: people[id]?.name ?? id.slice(0, 8) })) } : def, cond, opText, t("admin.table.yes"), t("admin.table.no"), t("admin.table.any"))
       const isPinned = pinned.includes(key)
       return <Popover.Root key={key} open={open === key} onOpenChange={(next) => setOpen(next ? key : null)}>
-        <span className={`inline-flex items-center overflow-hidden ${CONTROL_SHAPE}`} data-filter={key}>
+        <span className={`inline-flex items-center overflow-hidden ${CONTROL_SHAPE}${cond ? " !border-[var(--ib-action)] !bg-[var(--ib-soft)]" : ""}`} data-filter={key}>
           <Popover.Trigger asChild>
             <button type="button" className="inline-flex h-full max-w-64 items-center gap-1.5 truncate pl-3 pr-2 hover:bg-accent" aria-label={t("admin.table.filterEdit", { name: def.label })}>
               <span className="font-medium">{parts.key}</span>{parts.op && <span className="text-muted-foreground">{parts.op}</span>}<span className={cond ? "truncate" : "truncate text-muted-foreground"}>{parts.value}</span>
@@ -139,7 +158,7 @@ export function FilterBar({ defs, bag, onChange, pinned, onPinned, facets }: {
     })}
     <Popover.Root open={adding} onOpenChange={(next) => { setAdding(next); if (!next) setSearch("") }}>
       <Popover.Trigger asChild>
-        <Button type="button" variant="outline" className="text-sm" disabled={defs.every((d) => chipKeys.includes(d.key)) && !adding}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.table.addFilter")}</Button>
+        <Button type="button" variant="ghost" className="px-3 text-sm text-muted-foreground" disabled={defs.every((d) => chipKeys.includes(d.key)) && !adding}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.table.addFilter")}</Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="start" sideOffset={6} collisionPadding={12} onCloseAutoFocus={(event) => event.preventDefault()} className="z-50 flex max-h-[min(70dvh,26rem)] w-72 max-w-full flex-col gap-2 rounded-lg border border-border bg-popover p-3 text-popover-foreground outline-none">

@@ -7,7 +7,7 @@ describe("the shell before the session is known", () => {
     const html = renderToStaticMarkup(<ShellFrame />)
     expect(html).toContain("data-frame-side")
     expect(html).toContain("data-frame-bar")
-    expect(html.match(/data-placeholder/g)).toHaveLength(2)
+    expect(html.match(/data-placeholder/g)).toHaveLength(3) // the side menu foot, and the bell and the avatar of the phone bar
     expect(html).toContain("loading-area")
     expect(html).not.toContain("loading-area-page")
     expect(html).not.toContain("<button")
