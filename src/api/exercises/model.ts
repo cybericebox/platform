@@ -161,8 +161,9 @@ export const ACCESS_KINDS: readonly AccessKind[] = ["http", "terminal", "vnc", "
 /** What the editor offers. RDP is not a way in from outside (only through the VPN, straight to the host): it stays in the
  * stored model for documents that hold it. */
 export const ACCESS_KINDS_OFFERED: readonly AccessKind[] = ["http", "terminal", "vnc"]
-/** vnc and rdp are accepted and stored, but nothing serves them yet. */
-export const ACCESS_KINDS_SERVED: readonly AccessKind[] = ["http", "terminal"]
+/** rdp is accepted and stored, but nothing serves it. vnc (the screen of a VM) also depends on the platform and the
+ * laboratories: ask the lab capabilities before offering it. */
+export const ACCESS_KINDS_SERVED: readonly AccessKind[] = ["http", "terminal", "vnc"]
 export type AccessProtocol = "http" | "https"
 
 export type AccessDTO = {

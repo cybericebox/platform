@@ -14,6 +14,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { LINK_SCHEMES, MAX_LINK_PATH, ipExample, isValidLinkPath, isValidLinkPort } from "@/lib/placeholderLink"
 import type { GatewayKind, PlaceholderAccess, PlaceholderKind } from "@/api/exercises/versions"
 import { ACCESS_KINDS_OFFERED, ACCESS_KINDS_SERVED, type AccessKind } from "@/api/exercises/model"
+import { useLabSupport } from "@/components/exercises/editor/labCapabilities"
 
 /** A device that can be linked to: its name and the access kinds it has switched on. */
 export type ExternalDevice = { name: string; access: AccessKind[] }
@@ -57,7 +58,15 @@ function PlaceholderDialogContent({ value, topology, onSave, onOpenChange }: Omi
   const canExternal = externalNames.length > 0
   const externalDevice = topology.externalDevices.find((device) => device.name === draft?.DeviceName)
   const accessKind: AccessKind = draft?.Access ?? "http"
-  const accessOk = Boolean(externalDevice?.access.includes(accessKind) && ACCESS_KINDS_SERVED.includes(accessKind))
+  const support = useLabSupport()
+  // Why a kind cannot be linked, "" when it can. A VM's screen depends on what the platform and the laboratories serve.
+  function unserved(kind: AccessKind): string {
+    if (!ACCESS_KINDS_SERVED.includes(kind)) return t("ed.b.ph.accessSoon")
+    if (kind !== "vnc") return ""
+    const off = [support({ profile: "vm" }), support({ access: "vnc" })].find((lab) => lab.state === "disabled")
+    return off?.reason ?? ""
+  }
+  const accessOk = Boolean(externalDevice?.access.includes(accessKind)) && !unserved(accessKind)
   const options: { kind: PlaceholderKind; enabled: boolean; reason: string; label: string }[] = [
     { kind: "gateway.subnet", enabled: canGateway, reason: t("admin.exPh.unavailable.gateway"), label: t("admin.exPh.kind.gatewaySubnet") },
     { kind: "ip", enabled: canGateway, reason: t("admin.exPh.unavailable.ip"), label: t("admin.exPh.kind.ip") },
@@ -195,8 +204,8 @@ function PlaceholderDialogContent({ value, topology, onSave, onOpenChange }: Omi
             onChange={(Access) => setDraft({ ...draft, Access: Access as PlaceholderAccess })}
             options={ACCESS_KINDS_OFFERED.filter((kind) => externalDevice?.access.includes(kind) || (value !== null && kind === value.Access)).map((kind) => ({
               value: kind, label: t(`ed.b.ph.access.${kind}`),
-              disabled: !ACCESS_KINDS_SERVED.includes(kind),
-              description: !ACCESS_KINDS_SERVED.includes(kind) ? t("ed.b.ph.accessSoon") : !externalDevice?.access.includes(kind) ? t("ed.b.ph.accessOff") : undefined,
+              disabled: Boolean(unserved(kind)),
+              description: unserved(kind) || (!externalDevice?.access.includes(kind) ? t("ed.b.ph.accessOff") : undefined),
             }))} />
         </div>
       </div>}
