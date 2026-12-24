@@ -12,6 +12,7 @@ ${table(["What is checked", "What is required"], [
   ["Passing the answer", "several values, a pattern or a random flag must be passed into a device"],
   ["State conditions", "a port from 1 to 65535; a path with “/”; a command; user, path and action for “Permissions”; no unknown references; the device of a condition exists and is a node"],
   ["Devices", "an image is given; there is at least one connection; the web access port; no unknown reference in variables, files or the script; environment variable names"],
+  ["Virtual machine", "the image is a disk, not an application; no web access, terminal, command or state checks; up to 8 interfaces; Windows without variables or a script"],
   ["Resources", "no resource size above the limit without approval"],
   ["Variants", "weight from 1 to 100; the same number of tasks, their kind and kind of check"],
   ["Variables", "no diagram variable without a name"],

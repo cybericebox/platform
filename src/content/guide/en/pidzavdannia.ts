@@ -1,5 +1,5 @@
 // Long-form guide content (English): tasks of a variant.
-import { c, field, fieldTable, fileOnly, items, lines, note, pre, table } from "./_h"
+import { c, field, fieldTable, fileOnly, items, lines, note, pre, table, ul } from "./_h"
 
 export const html = `
 <p><strong>What it is.</strong> There are two kinds of task. <strong>Practice</strong> is a step with its own text, difficulty, files, check and hints. <strong>Theory</strong> is material that is only read. The number, order, kind, difficulty and kind of check are the same in all variants. Below are the fields of a practical task; theory is described <a href="/guide/pidzavdannia/#theory">further down</a>. A question without a laboratory is practice with an answer, not theory.</p>
@@ -41,30 +41,40 @@ ${fieldTable([
   [field("Show mask", "For “IP address”"), c("show_mask"), "Adds the mask length to the address.", "Not used together with “As a link”."],
   [field("As a link", "For “IP address”"), c("as_link"), `Inserts a clickable scheme://IP:port/path link instead of text. Fields: “Scheme” (${c("http")} or ${c("https")}), “Port” (empty means the default), “Path”.`, "Port 1–65535. The path starts with “/”, up to 200 characters, without spaces and quotes."],
   [field("Device", "For “External link to a device”"), c("device_name"), "The device the participant reaches through the link in the description.", "The name of a device of the variant."],
-  [field("Kind of access", "For “External link to a device”"), c("access"), "What the link opens.", items("Allowed values:", `“Web page”: ${c("http")} (default): the web page of the device behind the platform proxy`, `“Console”: ${c("terminal")}: the console of the device`, `${c("vnc")} and ${c("rdp")}: reserved: accepted, but the link is empty for now. Do not use them.`)],
+  [field("Kind of access", "For “External link to a device”"), c("access"), "What the link opens.", items("Allowed values:", `“Web page”: ${c("http")} (default): the web page of the device behind the platform proxy`, `“Console”: ${c("terminal")}: the console of the device`, `“Virtual machine screen”: ${c("vnc")}: the screen of a device with the “Virtual machine” profile`, `${c("rdp")}: reserved: accepted, but does not open. Do not use it.`)],
 ])}
-<p>A rule for “External link to a device”: the device must have an access entry of the chosen kind (web page or console). Otherwise the document is rejected with the name of the device and the kind. All links lead to a web address under the laboratories domain.</p>
+<p>A rule for “External link to a device”: the device must have an access entry of the chosen kind (web page, console or screen). Otherwise the document is rejected with the name of the device and the kind. All links lead to a web address under the laboratories domain.</p>
 ${note("note", "<strong>A flag in the description.</strong> Do not write the answer in the description in plain text. Answer values reach a device only through the device setup (see “<a href=\"/guide/prystroi/\">Device setup</a>”).")}
 <h2 id="theory">Theory</h2>
-<p>Theory is only read: it has no difficulty, description, check, hints or placeholders. Other tasks cannot wait for theory, while theory itself can open after others (“Opens after”). It does not count in the participant's progress. Instead of a description it has <strong>content</strong>: blocks in order, shared by all variants.</p>
+<p>Theory is only read: it has no difficulty, description, check, hints or placeholders. Other tasks cannot wait for theory, while theory itself can open after others (“Opens after”). It does not count in the participant's progress. Instead of a description it has <strong>content</strong>, shared by all variants.</p>
 ${fieldTable([
   [field("Kind", "Task strip: “Add: Theory”"), c("tasks[].kind"), "Practice or theory.", items("Allowed values:", `${c("practice")}: the default, the key may be omitted`, `${c("theory")}: only with ${c("cib-exercise/2.0")}`)],
   [field("Name", "Theory form"), c("tasks[].name"), "The name the participant sees.", "3–50 characters."],
-  [field("Content", "“+” or “/”; “Move up”, “Move down”, “Remove block”"), c("tasks[].content"), "Blocks in the order they are shown.", lines("Up to 30 blocks, at least one to publish.", "All the text of the blocks together is up to 200 KiB.")],
+  [field("Content", "Theory form"), c("tasks[].content"), "Text and inserts in the order they are shown. In the file it is a list of blocks.", lines("Up to 100 blocks, at least one to publish.", "All the text together is up to 200 KiB.")],
 ])}
-<h3>Blocks</h3>
-${table(["Block", "Keys in the file", "Values and limits"], [
+<h3>How to write in the editor</h3>
+${ul([
+  "The content is one text. Write it as in any editor.",
+  "To insert a picture, a video or a file, press “+” in the margin or type “/” at the start of a line.",
+  "You can also drag a file into the text or paste it from the clipboard.",
+  "An insert can be dragged, moved up or down (Alt+↑, Alt+↓) or removed.",
+])}
+<h3>Inserts</h3>
+${table(["Insert", "Keys in the file", "Values and limits"], [
   ["Text", c("type: text, doc"), "The same editor as in the description, without placeholders."],
-  ["Image", c("type: image, file, name, alt"), "PNG, JPEG or WebP up to 5 MB. The picture description is up to 200 characters in the editor and up to 300 in the file."],
-  ["Video file", c("type: video, file, name, title"), "MP4 or WebM up to 50 MB. The caption is up to 120 characters in the editor and up to 300 in the file. Insert a longer video by link."],
-  ["YouTube / Vimeo", c("type: embed, provider, video_id, title"), lines("YouTube or Vimeo. In the editor you paste a link; in the file you write only " + c("provider") + " (youtube or vimeo) and " + c("video_id") + ": addresses and HTML are not accepted.", "At an event the video loads only when the participant opens it; in a trial view it is a link to a new tab.")],
+  ["Image", c("type: image, file, name, alt, caption"), lines("PNG, JPEG or WebP up to 5 MB. GIF is not accepted.", "“Picture description” is read by a screen reader. It is not the caption.", "The description is up to 200 characters in the editor and up to 300 in the file.")],
+  ["Video file", c("type: video, file, name, title, caption, poster, subtitles"), lines("MP4 or WebM up to 50 MB. Insert a longer video by link.", "The video name is up to 120 characters in the editor and up to 300 in the file.", "The cover is a PNG, JPEG or WebP picture up to 5 MB. It is shown until the video is played.", "Subtitles are a WebVTT file (.vtt) up to 1 MB.")],
+  ["YouTube / Vimeo", c("type: embed, provider, video_id, title, caption, poster"), lines("In the editor you paste a link. In the file you write only " + c("provider") + " (youtube or vimeo) and " + c("video_id") + ": addresses and HTML are not accepted.", "The cover works as for a video file.", "The participant loads the video from the service only when they start it.")],
   ["File", c("type: file, file, name"), "A file to download."],
 ])}
+<p>The caption (${c("caption")}) is a line under a picture or a video, up to 300 characters. In the file, ${c("file")}, ${c("poster")} and ${c("subtitles")} are paths to files in the archive.</p>
 ${pre(`- key: intro
   name: How ARP works
   kind: theory
   content:
     - {type: text, doc: "ARP maps an IP address to a MAC address."}
+    - {type: image, file: files/arp.png, alt: "An ARP request diagram", caption: "Request and reply"}
+    - {type: video, file: files/demo.mp4, title: Demo, poster: files/demo.png, subtitles: files/demo.vtt}
     - {type: embed, provider: youtube, video_id: dQw4w9WgXcQ, title: Lecture}
     - {type: file, file: files/dump.pcap}`)}
 `

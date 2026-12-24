@@ -9,16 +9,42 @@ ${table(["Section", "What for"], [
   [field("Network"), "Interfaces: name, addressing, address, gateway, routes."],
   [field("Initialization"), "What is put on a clean device before the service starts: files, then a script."],
   [field("Service"), "Service command, environment variables, keeping state, own readiness signal."],
-  [field("Access"), "How the participant reaches the device in the browser without VPN: web access and terminal."],
+  [field("Access"), "How the participant reaches the device in the browser without VPN: web access and terminal, and the screen for a virtual machine."],
 ])}
 <h2>Basic</h2>
 ${fieldTable([
   [field("Device name", "Basic"), c("devices[].name"), "The name that is part of the laboratory address. The device is referred to by name (conditions, connections).", lines("Unique in the variant.", "For a node: lower case Latin letters, digits, hyphens; up to 35 characters.")],
   [field("Image", "Basic; one full-width field, upload by the icon inside it"), c("devices[].image"), "The image the device starts from: a registry reference or a file. Details: “<a href=\"/guide/obrazy/\">Images</a>”.", `A reference or ${c("{file: images/web.tar}")}.`],
-  [field("Launch profile", "Basic"), c("devices[].profile"), "How the device is run.", lines("“Container”: an ordinary application.", "“MicroVM (Kata Containers)”: a separate kernel, full isolation.", "The platform sets which profiles are available: unavailable ones are disabled.", "“Virtual machine” is reserved and does not start yet.")],
+  [field("Launch profile", "Basic"), c("devices[].profile"), "How the device is run.", lines("“Container”: an ordinary application.", "“MicroVM (Kata Containers)”: a separate kernel, full isolation.", "“Virtual machine”: its own system from a disk, Linux or Windows. See <a href=\"/guide/prystroi/#vm\">below</a>.", "The platform sets which profiles are available: unavailable ones are disabled.")],
   [field("Resource size", "Basic"), c("devices[].resource_preset"), lines("How many processors and how much memory the device gets.", "The panel shows what each size gives and marks those that need approval. The sum over all devices is shown above the diagram."), lines("The set of sizes and what each gives is defined by the platform; do not rely on fixed names or numbers.", "A size above the limit without approval can be saved, but the module cannot be published until the elevation is approved. The “Request elevation” button sends a request to the platform administrator.")],
   [field("Security profile", "Basic"), c("devices[].security_preset"), "The set of rights of the container.", items("Values:", "“Standard”: ordinary rights and process debugging", "“Extended”: adds network administration (NET_RAW, NET_ADMIN) and /dev/net/tun; routers need it")],
+  [field("Icon on the schema", "Basic"), c("visual_render"), "How the device looks on the schema. It does not affect the lab.", lines("Icons are grouped: network, servers, workplaces, security, industrial and IoT. There is a search by name.", "Default: server. It is saved in the module and travels with the archive; do not write it by hand.")],
 ])}
+<h2 id="vm">Virtual machine</h2>
+<p>It is a full machine with its own system. It works only where the platform supports it: if the profile is switched off, the reason is written next to it.</p>
+${fieldTable([
+  [field("Operating system", "Basic"), c("devices[].system"), "The system on the disk image.", `${c("linux")} (default) or ${c("windows")}.`],
+  [field("Image", "Basic"), c("devices[].image"), "The disk of the machine, packed into an image. An ordinary application image does not fit. See “<a href=\"/guide/obrazy/#vm-disk\">Images</a>”.", "Required."],
+  [field("Disk, GiB", "Basic"), c("devices[].vm.disk_size_gib"), "The size of the machine's disk.", "1–1024; empty means 20."],
+  [field("Firmware", "Basic → “Advanced”"), c("devices[].vm.firmware"), "Must match the image.", `${c("bios")} (default) or ${c("uefi")}.`],
+  [field("Resource size", "Basic"), c("devices[].resource_preset"), "Machines have their own sizes. The platform sets the list.", lines(`By default: “Small” 1 CPU and 2 GiB (${c("vm-small")}), “Medium” 2 and 4 (${c("vm-medium")}, the default), “Large” 4 and 8 (${c("vm-large")}).`, `“Maximum” 8 and 16 (${c("vm-max")}) needs an approved elevation.`)],
+  [field("Screen", "Access; switch"), c("access: {kind: vnc}"), "The participant sees the machine's screen in the browser and controls it.", "No port."],
+  [field("Clipboard", "Access; switch"), c("devices[].vm.clipboard_agent"), "Copying text between the browser and the machine. For this the platform installs a program in the guest system at the first start.", "Off by default. Do not switch it on if the task must not change the system."],
+])}
+<h3>What a machine does not have</h3>
+${ul([
+  "A terminal in the browser and web access. The participant reaches its services over VPN or from other devices of the lab.",
+  "A service command, a ready signal, kept state and a security profile.",
+  "State checks: in a task with such a machine check an answer.",
+  "More than 8 interfaces.",
+])}
+<h3>What the guest system needs</h3>
+${table(["System", "What is delivered", "What the image must have"], [
+  ["Linux", lines("The machine name and the interface addresses.", "Variables, into the file " + c("/etc/cybericebox/device.env") + ".", "Initialization files and the script; the script runs once."), lines("cloud-init with the NoCloud source.", "The platform's guest agent.")],
+  ["Windows", lines("The machine name and the interface addresses.", "Variables, files and the script are <strong>not delivered</strong>."), lines("cloudbase-init.", "The platform's guest agent.")],
+])}
+${note("warn", "&lt;strong&gt;A flag in Windows can only be static.&lt;/strong&gt; A random or team flag cannot be delivered there: write the flag into the image and give it as one value. Publishing refuses a Windows machine with variables or a script.")}
+<p>An image without cloud-init simply does not receive what the platform delivers: the machine starts as it was built. The platform administrator provides the guest agent files.</p>
 <h2>Network</h2>
 <p>Interfaces appear together with connections. A closed row is a summary: name, addressing in words with the address, gateway, number of routes and what it is connected to. To change it, expand the row; only one is open at a time. The “Add interface” button adds an interface without a connection.</p>
 ${fieldTable([
@@ -75,7 +101,8 @@ ${ol([
 ${fieldTable([
   [field("Web access", "Access; switch"), `${c("access: {kind: http, port, protocol}")}`, "Publishes the port of the device's web service as a laboratory link. The port is part of the readiness conditions.", lines("“Port” 1–65535.", `“Protocol”: ${c("http")} or ${c("https")}; ${c("http")} by default.`)],
   [field("Browser terminal", "Access; switch"), `${c("access: {kind: terminal, command, user}")}`, `The command line of the device on the laboratory page. Fields “Command” (${c("/bin/sh")} by default) and “User” (empty means the user of the image; if the image names none, root).`, "If the image has no shell, the terminal does not open and shows an error, so check it in a test."],
-  [field("VNC, RDP", "Access"), `${c("kind: vnc")}, ${c("kind: rdp")}`, "Reserved: saved but not started yet. Shown as unavailable in the editor.", "The port is required. Do not use them."],
+  [field("Screen", "Access; virtual machine only"), c("kind: vnc"), "The machine's screen in the browser. See <a href=\"/guide/prystroi/#vm\">Virtual machine</a>.", "No port. Other kinds of access are forbidden for a machine."],
+  [field("RDP", "Access"), c("kind: rdp"), "Reserved: saved, but not started.", "Do not use it."],
 ])}
 ${ul([
   "Everyone who has the right to use a laboratory can use every enabled kind of access of any of its devices. There are no separate rights per device.",

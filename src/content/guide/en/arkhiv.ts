@@ -1,5 +1,5 @@
 // Long-form guide content (English): the archive, export, import and the full example.
-import { BRAND, c, note, pre, table, ul } from "./_h"
+import { BRAND, c, note, ol, pre, table, ul } from "./_h"
 
 export const html = `
 <p><strong>What it is.</strong> An archive is a .zip file with a module. “Export” creates it, and “Import” accepts it in any ${BRAND} installation. The archive is also handy for an author without the editor: write the description in a text file and import it.</p>
@@ -32,7 +32,21 @@ ${table(["Option", "What it does"], [
 ${note("warn", `<strong>Export without a password.</strong> Answers, files for devices and the initialization script lie in the archive <strong>in the open</strong>. Secret variables do not get into such an archive: after import their values will be empty. A secret value is allowed only in a password-protected archive; in an unprotected one it is rejected.`)}
 <p>Export writes all versions with identifiers (so that a repeated import recognises the module), the files and ${c("manifest.json")} with checksums. Several modules go into one archive, each in its own folder.</p>
 <h2>Import</h2>
-<p>The “Import” button in the catalog opens a window. Choose a .zip (drag it or “Choose file”); if the archive is protected, type the password. “Check archive” checks all modules together without writing anything and shows a report. Then “Import”. The archive is applied in full or not at all.</p>
+${ol([
+  "Press “Import” in the catalog and drag the .zip into the window, or press “Choose file”. You can also download an example archive here.",
+  "The platform checks the archive at once and writes nothing. For a protected archive press “Password-protected archive?” and type the password.",
+  "Look through the table: “From the archive”, “Where”, “What changes”. The arrow in a row opens the report.",
+  "Press “Import”. The button shows how many modules will be created and updated. The archive is applied in full or not at all.",
+])}
+<p>New modules go to the platform catalog or to an event: that is the “New modules go to” field. A single new module without notes opens at once. A large archive is imported in the background: the window can be minimized. An existing module can also be updated from the module itself: “Import update” in the “…” menu; the archive must then hold one module.</p>
+${table(["Mark in the table", "What it means"], [
+  ["“Matched by ID”, “Chosen manually”", "The module of the archive will update an existing one."],
+  ["“Not in the catalog”, “New module”", "A new one will be created."],
+  ["“No changes”", "The archive brings nothing new."],
+  ["“Replaces the draft”", "The module has unpublished changes. The platform asks for confirmation before replacing them."],
+  ["“Another ID in the archive”", "The archive comes from another module, and you chose the target yourself."],
+  ["“Can be published” or the number of errors", "Whether the result will pass publishing. Errors do not stop the import."],
+])}
 <h3>A new module or an existing one</h3>
 ${table(["Rule", "What happens"], [
   ["Where to", "Every module of the archive has a target: create a new one or update a named existing one. The target can be changed; two modules of an archive cannot have the same target."],
