@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useId, useState, useRef, useLayoutEffect, type Ref } from "react"
 import { createPortal } from "react-dom"
 import { keepOwnScroll } from "@/components/ui/keep-own-scroll"
 import { X } from "lucide-react"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 
 /**
@@ -44,6 +44,7 @@ export function TagInput({
   /** The field gained or lost focus: the owner loads the list of existing tags on the first focus. */
   onFocusChange?: (focused: boolean) => void
 }) {
+  const t = useT()
   const [focused, setFocused] = useState(false)
   const [internalDraft, setInternalDraft] = useState("")
   const [activeSuggestion, setActiveSuggestion] = useState(-1)

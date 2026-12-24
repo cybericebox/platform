@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState, type Ref } from "react"
 
 import { createBooking, type Booking } from "@/api/exercises/testLabs"
@@ -32,6 +33,7 @@ export function useReservation({ target, minutes, nearest, bookings, onBooked }:
   bookings: Booking[]
   onBooked?: (booking: Booking) => void
 }) {
+  const t = useT()
   const [other, setOther] = useState<string | null>(null)
   const [refusedFrom, setRefusedFrom] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -76,6 +78,7 @@ export type Reservation = ReturnType<typeof useReservation>
 
 /** What is under the «no free resources» sentence: the own windows, the limit, another time, a refusal. */
 export function ReservationDetails({ reservation: r }: { reservation: Reservation }) {
+  const t = useT()
   if (r.reserved) return <p role="status">{t("exercises.start.reserved", { range: formatBookingRange(r.reserved.From, r.reserved.To) })}</p>
   return <>
     {r.bookings.map((booking) => <p key={booking.ID} className="text-muted-foreground">{t("exercises.start.own", { range: formatBookingRange(booking.From, booking.To) })}</p>)}
@@ -89,6 +92,7 @@ export function ReservationDetails({ reservation: r }: { reservation: Reservatio
 
 /** «Reserve at 14:30»; nothing once reserved or with no free start. */
 export function ReserveButton({ reservation: r, ref }: { reservation: Reservation; ref?: Ref<HTMLButtonElement> }) {
+  const t = useT()
   if (r.reserved || !r.suggested) return null
   return <Button ref={ref} type="button" disabled={r.full || !r.canReserve} busy={r.busy} busyLabel={t("exercises.start.reserving")} onClick={() => void r.reserve()}>
     {t("exercises.start.reserve", { time: startLabel(r.startAt ?? r.suggested) })}

@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -29,6 +29,7 @@ export function TopologyConnectionDialog({ variantIndex, pair, kind = "network",
   onAdd: (first: NormalizedEndpoint, second: NormalizedEndpoint) => void
   onClose: () => void
 }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const devices = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices` }) ?? []
   const connections = useWatch({ control, name: `Variants.${variantIndex}.Topology.Connections` }) ?? []
@@ -83,6 +84,7 @@ function ConsoleCableChoice({ firstLabel, secondLabel, first, second, connection
   onAdd: (first: NormalizedEndpoint, second: NormalizedEndpoint) => void
   onCancel: () => void
 }) {
+  const t = useT()
   const a = first ? freeLinePorts(connections, first) : { serial: [], console: [] }
   const b = second ? freeLinePorts(connections, second) : { serial: [], console: [] }
   const kindLabel = (port: string, kind: "serial" | "console") => `${port} · ${t(kind === "serial" ? "ed.c.cable.serialEnd" : "ed.c.cable.consoleEnd")}`
@@ -130,6 +132,7 @@ function CanvasConnectionChoice({ firstLabel, secondLabel, firstOptions, secondO
   onAdd: (first: string, second: string) => void
   onCancel: () => void
 }) {
+  const t = useT()
   const [first, setFirst] = useState(firstOptions[0]?.value ?? "")
   const [second, setSecond] = useState(secondOptions[0]?.value ?? "")
   if (firstOptions.length === 0 || secondOptions.length === 0) return <div className="flex items-center justify-between gap-3">

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react"
 import type { ImportDiffDevice, ImportDiffTask, ImportDiffVariant, ImportReport, ImportWarning } from "@/api/exercises/archiveImport"
 import type { PublishWarning } from "@/api/exercises/publishWarnings"
@@ -30,6 +31,7 @@ export function warningText(warning: ImportWarning): string {
 }
 
 function Names({ items, tone, label }: { items: (ImportDiffTask | ImportDiffDevice)[]; tone: "added" | "removed" | "kept"; label: string }) {
+  const t = useT()
   if (items.length === 0) return null
   return <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
     <span className={cn("rounded px-1.5 py-0.5 text-xs font-medium", STATUS_TONE[tone])}>{label}</span>
@@ -41,6 +43,7 @@ function Names({ items, tone, label }: { items: (ImportDiffTask | ImportDiffDevi
 }
 
 function VariantDiff({ variant }: { variant: ImportDiffVariant }) {
+  const t = useT()
   const title = variant.Status === "removed"
     ? t("ed.a.import.variantStored", { n: variant.StoredPosition })
     : t("ed.a.import.variantN", { n: variant.Position })
@@ -71,6 +74,7 @@ function VariantDiff({ variant }: { variant: ImportDiffVariant }) {
 
 /** The warnings of a finished publish or import: notes for the author, never errors. */
 export function PublishWarningList({ warnings }: { warnings: PublishWarning[] }) {
+  const t = useT()
   if (warnings.length === 0) return null
   return <ul aria-label={t("ed.a.import.warnings")} className="flex flex-col gap-1.5">
     {warnings.map((warning, index) => <li key={`${warning.Code}-${warning.Task}-${index}`} className="flex items-start gap-2 text-sm">
@@ -81,6 +85,7 @@ export function PublishWarningList({ warnings }: { warnings: PublishWarning[] })
 
 /** The one-line verdict of a report: publishable, or how many issues block publishing. */
 export function ReportVerdict({ report }: { report: ImportReport }) {
+  const t = useT()
   return report.Publishable
     ? <span className="inline-flex items-center gap-1 text-xs text-[var(--ib-ok)]"><CircleCheck aria-hidden="true" className="h-3.5 w-3.5" />{t("ed.a.import.publishable")}</span>
     : <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ib-warn)]"><TriangleAlert aria-hidden="true" className="h-3.5 w-3.5" />{t(pluralKey("ed.a.import.issuesCount", report.Issues.length), { count: report.Issues.length })}</span>
@@ -91,6 +96,7 @@ export function ReportVerdict({ report }: { report: ImportReport }) {
  * added or removed), the issues that block publishing, the warnings, and what the events that use the exercise lose.
  */
 export function ImportReportView({ report, showVerdict = true }: { report: ImportReport; showVerdict?: boolean }) {
+  const t = useT()
   const events = report.Usage?.Events ?? []
   return <div className="flex flex-col gap-3" data-import-report>
     <div className="flex flex-wrap items-center gap-3">{showVerdict && <ReportVerdict report={report} />}

@@ -1,48 +1,32 @@
-// Static-export-safe i18n wrapper.
-// Build-time JSON import — no runtime locale provider, no locale switching.
-//
-// Two catalogs are maintained: messages/en.json (source of truth for the key set)
-// and messages/uk.json (the ACTIVE language). The UI ships in Ukrainian; English
-// is kept in sync as the reference/fallback. To switch the active language, change
-// the `active` import below. Copy both catalogs to other apps per the DS sync
-// procedure (see README).
-import baseEn from "../../messages/en.json"
-import baseUk from "../../messages/uk.json"
+// Static-export-safe i18n. The export is built once per language (lib/language), and a page can switch to the other one in
+// place: the catalog of the build is bundled, the other is a chunk loaded on demand. Everything here reads the language of
+// the moment it is called, so t() stays synchronous. Components take t from useT() (useT.ts), which renders them again on
+// a switch. messages/en.json and messages/uk.json carry the same keys (exercisesI18n.test, editorMessages.test).
+import type en from "../../messages/en.json"
 import { keepBrand } from "./brand"
-// The editor's messages live in one file per package (prefix ed.<package>.), so parallel work never edits one big
-// file: shell and ui (foundation), a (general, variants, wizard), b (tasks), c (infrastructure), d (test lab).
-import shellEn from "../../messages/editor/shell.en.json"
-import shellUk from "../../messages/editor/shell.uk.json"
-import uiEn from "../../messages/editor/ui.en.json"
-import uiUk from "../../messages/editor/ui.uk.json"
-import aEn from "../../messages/editor/a.en.json"
-import aUk from "../../messages/editor/a.uk.json"
-import bEn from "../../messages/editor/b.en.json"
-import bUk from "../../messages/editor/b.uk.json"
-import cEn from "../../messages/editor/c.en.json"
-import cUk from "../../messages/editor/c.uk.json"
-import dEn from "../../messages/editor/d.en.json"
-import dUk from "../../messages/editor/d.uk.json"
-
-const en = { ...baseEn, ...shellEn, ...uiEn, ...aEn, ...bEn, ...cEn, ...dEn }
-const uk = { ...baseUk, ...shellUk, ...uiUk, ...aUk, ...bUk, ...cUk, ...dUk }
-
-// `en` defines the canonical key set; `uk` is what users see.
-const active = uk
-const fallback = en
+import { activeCatalog, loadedCatalogs } from "./catalogs"
 
 type MessageKey = keyof typeof en
 
 export type MessageVars = Record<string, string | number>
 
 /**
- * Translate a message key to the active-language (Ukrainian) string.
- * Falls back to English, then to the key itself (safe for static export).
- * `{name}` placeholders are filled from `vars`.
+ * Translate a key to the active language; the key itself if unknown. `{name}` placeholders are filled from `vars`.
  */
 export function t(key: MessageKey | string, vars?: MessageVars): string {
-  const a = (active as Record<string, string>)[key]
-  const text = a ?? (fallback as Record<string, string>)[key] ?? key
-  if (!vars) return keepBrand(text)
-  return keepBrand(text.replace(/\{(\w+)\}/g, (match, name: string) => name in vars ? String(vars[name]) : match))
+  const msg = activeCatalog().messages[key] ?? key
+  if (!vars) return keepBrand(msg)
+  return keepBrand(msg.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m)))
+}
+
+// The messages a page takes its <title> from (app/**: metadata).
+const isTitleKey = (key: string) => key === "exercises.meta.title" || key.startsWith("exercises.guide.title.")
+
+/** A tab title written by the build in either language, in the active one. Others stay. */
+export function retitle(title: string): string {
+  for (const catalog of loadedCatalogs()) {
+    const key = Object.keys(catalog.messages).find((name) => isTitleKey(name) && keepBrand(catalog.messages[name]!) === title)
+    if (key) return t(key)
+  }
+  return title
 }

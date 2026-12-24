@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useId, useState, type ReactNode } from "react"
 import { ChevronDown, Search, X } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -7,7 +8,6 @@ import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { LoadingArea } from "@/components/ui/spinner"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 
 /**
@@ -24,6 +24,7 @@ export function FilterChip({ label, value, onClear, children, open, onOpenChange
   onOpenChange?: (open: boolean) => void
   contentClassName?: string
 }) {
+  const t = useT()
   const clearLabel = t("exercises.filter.clearField", { name: label })
   return <Popover open={open} onOpenChange={onOpenChange}>
     <span className={cn("catalog-fchip", value && "catalog-fchip-on")}>
@@ -96,6 +97,7 @@ export function OptionSearch({ value, onChange, placeholder, autoFocus = true }:
 
 /** The list block of an async options popover: the crest, the empty mark or the error, each centred in it. */
 export function OptionsBlock({ loaded, emptyMessage, errorMessage, onRetry, children }: { loaded: Loaded | null; emptyMessage: string; errorMessage: string; onRetry: () => void; children: (items: ChoiceOption[]) => ReactNode }) {
+  const t = useT()
   return <div className="catalog-opt-block">
     {loaded === null ? <LoadingArea compact className="h-full" label={t("admin.loading")} />
       : loaded.failed ? <LoadError compact message={errorMessage} error={loaded.failed.cause} className="h-full min-h-0" onRetry={onRetry} />

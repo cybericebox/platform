@@ -1,13 +1,14 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { ExercisePage } from "@/components/exercises/ExercisePage"
 import { ErrorPage } from "@/components/ErrorPage"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 
 function DetailRoute() {
+  const t = useT()
   const params = useSearchParams()
   const id = params.get("id") ?? ""
   const version = params.get("version") || null
@@ -17,6 +18,7 @@ function DetailRoute() {
 }
 
 export default function Page() {
+  const t = useT()
   return <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}>
     <DetailRoute />
   </Suspense>

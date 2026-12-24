@@ -18,7 +18,7 @@ describe("TopBar cookie settings", () => {
     render(<TopBar />)
     fireEvent.keyDown(screen.getByRole("button", { name: "accountMenu.label" }), { key: "ArrowDown" })
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-      "accountMenu.profile", "theme.labeltheme.system", "feedback.link", "consent.menuLabel", "accountMenu.signOut",
+      "accountMenu.profile", "theme.labeltheme.system", "lang.labellang.uk", "feedback.link", "consent.menuLabel", "accountMenu.signOut",
     ])
   })
   it("is always in the account menu and opens the consent panel without navigating", async () => {

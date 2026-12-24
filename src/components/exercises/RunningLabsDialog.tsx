@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ExternalLink, LogOut, X } from "lucide-react"
@@ -10,7 +11,6 @@ import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import { t } from "@/i18n/t"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { testLabHref } from "@/lib/exerciseRoutes"
 import { useOtherLabsRunning } from "@/lib/useOtherLabsRunning"
@@ -43,6 +43,7 @@ export function RunningLabsDialog({ open, items, description, onClose, onEnded, 
   /** A lab's time ran out while the list was open: refetch the list once. */
   onExpired?: () => void
 }) {
+  const t = useT()
   const router = useRouter()
   const now = useLeaseClock(items.filter((item) => !item.Expired).map((item) => item.ExpiresAt), open, onExpired)
   const names = useExerciseNames(items.map((item) => item.ExerciseID))

@@ -1,12 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import { Eye } from "lucide-react"
 
 import type { NormalizedHint } from "@/api/exercises/versions"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import { t } from "@/i18n/t"
 
 /** Hints of a task in catalog order, each collapsed as "Hint N · level" with an eye button that shows it. */
 export function HintList({ hints, revealed, onReveal, render }: {
@@ -15,6 +15,7 @@ export function HintList({ hints, revealed, onReveal, render }: {
   onReveal: (id: string) => void
   render: (text: string) => ReactNode
 }) {
+  const t = useT()
   return <section>
     <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t("exercises.hints.title")}</h3>
     <ol className="mt-2 space-y-2">

@@ -1,13 +1,14 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState, type InputHTMLAttributes } from "react"
 import { Eye, EyeOff } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Input } from "@/components/ui/input"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { cn } from "@/utils/cn"
 
 function EyeButton({ shown, onToggle, className }: { shown: boolean; onToggle: () => void; className?: string }) {
+  const t = useT()
   const label = shown ? t("ed.ui.hideValue") : t("ed.ui.showValue")
   return <HoverTooltip text={label} className={className}>
     <button type="button" onClick={onToggle} aria-pressed={shown} aria-label={label}

@@ -1,3 +1,4 @@
+import { getLocale } from "@/lib/language"
 import type { Exercise } from "@/api/exercises/catalog"
 import { t } from "@/i18n/t"
 
@@ -19,12 +20,12 @@ function sameDay(a: Date, b: Date): boolean {
 }
 
 export function formatExerciseDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("uk-UA", { day: "2-digit", month: "2-digit", year: "numeric" })
+  return new Date(iso).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit", year: "numeric" })
 }
 
 /** The time of day (HH:MM). */
 export function formatExerciseTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })
+  return new Date(iso).toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" })
 }
 
 export function formatExerciseDateTime(iso: string, now: Date = new Date()): string {

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ApiError } from "@/api/client"
 import { bulkArchive, bulkSetAccess, bulkUnarchive, runBulk, type BulkItem } from "@/api/exercises/bulk"
@@ -68,6 +69,7 @@ export function BulkActions({ selected, canExport, atLimit, onExport, onClear, o
   /** The changed cards, to update their rows in place. */
   onChanged: (cards: Exercise[]) => void
 }) {
+  const t = useT()
   const [dialog, setDialog] = useState<Kind | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [summary, setSummary] = useState<Summary | null>(null)

@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { t } from "@/i18n/t"
 import { clearPendingChanges, hasDraftContent, pendingBufferKey, readPendingChanges } from "@/lib/exercisePendingBuffer"
 
 /** The title of the unsaved new-task draft kept on this device, or null when there is none. */
@@ -18,6 +18,7 @@ function readDraftTitle(userId: string | null): string | null {
  * with the warning colour, to continue or delete it. Re-read whenever the page is shown again.
  */
 export function BrowserDraftRow({ userId }: { userId: string | null }) {
+  const t = useT()
   const router = useRouter()
   const [title, setTitle] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)

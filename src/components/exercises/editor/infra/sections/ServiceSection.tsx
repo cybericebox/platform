@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { Controller, useFormContext, useWatch } from "react-hook-form"
 import { Lock } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Input } from "@/components/ui/input"
 import { FieldLabel } from "@/components/ui/field-label"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
@@ -64,6 +64,7 @@ export function ServiceSection({ variantIndex, deviceIndex, disabled, onOpenVari
   onOpenVariables: () => void
   requestVariable: (insert: (name: string) => void) => void
 }) {
+  const t = useT()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const dp = devicePath(variantIndex, deviceIndex)
   const base = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}` as const

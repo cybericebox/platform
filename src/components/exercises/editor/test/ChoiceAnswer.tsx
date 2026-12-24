@@ -1,11 +1,11 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 
 import type { DeployAnswer, DeployAnswerItem, DeployChoice } from "@/api/exercises/deploy"
 import { Checkbox } from "@/components/ui/checkbox"
 import { SelectMenu } from "@/components/ui/select-menu"
-import { t } from "@/i18n/t"
 
 /** What is chosen: option ids, or for a matching table the right item of each left one. */
 export type Choice = { options: string[]; matches: Record<string, string> }
@@ -27,6 +27,7 @@ export function ChoiceAnswer({ answer, value, onChange, name, describedBy }: {
   name: string
   describedBy?: string
 }) {
+  const t = useT()
   if (answer.Type === "match") return <MatchTable answer={answer} value={value} onChange={onChange} describedBy={describedBy} />
   const many = answer.Type === "many"
   return <fieldset className="mt-2 flex min-w-0 flex-col gap-1" aria-describedby={describedBy}>
@@ -54,6 +55,7 @@ function pairItem(matches: Record<string, string>, left: string, right: string):
 
 /** A real table, no dragging: each left item is a row header with one list of the right items beside it. */
 function MatchTable({ answer, value, onChange, describedBy }: { answer: DeployAnswer; value: Choice; onChange: (value: Choice) => void; describedBy?: string }) {
+  const t = useT()
   const textOf = (items: DeployAnswerItem[], id: string) => items.find((item) => item.ID === id)?.Text ?? ""
   // What a screen reader hears when a choice moved away from another row.
   const [moved, setMoved] = useState("")

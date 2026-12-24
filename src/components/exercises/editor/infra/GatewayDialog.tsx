@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { X } from "lucide-react"
 import { Controller, useFormContext, useWatch } from "react-hook-form"
@@ -44,6 +45,7 @@ export function GatewayDialog({ variantIndex, deviceIndex, disabled, onClose }: 
   disabled: boolean
   onClose: () => void
 }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { control, setValue } = form
   const base = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}` as const

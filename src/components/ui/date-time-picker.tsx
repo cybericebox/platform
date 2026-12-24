@@ -1,9 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { getLocale } from "@/lib/language"
 import * as React from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react"
-import { t } from "@/i18n/t"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 
 // Same picker as event-frontend's EventDateTimePicker (copied, not imported):
@@ -39,7 +40,7 @@ function selectedDate(value: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-function dateLabel(date: Date, locale = "uk-UA"): string {
+function dateLabel(date: Date, locale: string = getLocale()): string {
   return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(date).replace(/\s*р\.$/, "")
 }
 
@@ -75,7 +76,8 @@ function zoneLabel(at: Date = new Date()): { zone: string; offset: string } {
   return { zone, offset }
 }
 
-export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(function DateTimePicker({ value, onChange, allowClear, max, displayInstant, locale = "uk-UA", wrapValue, describeValue, onBlur, disabled, id, name, "aria-label": ariaLabel, "aria-describedby": describedBy, "aria-invalid": invalid, ...rest }, ref) {
+export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(function DateTimePicker({ value, onChange, allowClear, max, displayInstant, locale = getLocale(), wrapValue, describeValue, onBlur, disabled, id, name, "aria-label": ariaLabel, "aria-describedby": describedBy, "aria-invalid": invalid, ...rest }, ref) {
+  const t = useT()
   const chosen = selectedDate(value)
   const [open, setOpen] = React.useState(false)
   const [focused, setFocused] = React.useState<Date>(() => chosen ?? new Date())

@@ -1,13 +1,14 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { Check, Copy } from "lucide-react"
 
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import { t } from "@/i18n/t"
 
 /** A command in a block with a copy button (the event site's VpnCommand); `inline` makes the command itself the button. */
 export function VpnCommand({ value, inline = false }: { value: string; inline?: boolean }) {
+  const t = useT()
   const [feedback, setFeedback] = useState<"idle" | "copied" | "error">("idle")
   useEffect(() => {
     if (feedback === "idle") return

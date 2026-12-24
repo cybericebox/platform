@@ -1,5 +1,6 @@
 "use client"
 
+import { useLang } from "@/i18n/useT"
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react"
 import type { UseFormReturn } from "react-hook-form"
 import { uploadImage, type ImageUploadDetail, type ImageUploadStage } from "@/api/exercises/images"
@@ -216,6 +217,7 @@ export function ImageUploadsProvider({ canWrite, flush, onNeedName, children }: 
   onNeedName?: () => void
   children: React.ReactNode
 }) {
+  useLang()
   const [store] = useState(() => new ImageUploadStore())
   const exerciseId = useExerciseId()
   useEffect(() => () => store.abortAll(), [store])
@@ -230,6 +232,7 @@ export function ImageUploadsProvider({ canWrite, flush, onNeedName, children }: 
  * rendered on its own) the card keeps its own store, and its uploads stop when it unmounts.
  */
 export function useImageUploads(): ImageUploadsValue {
+  useLang()
   const shared = useContext(ImageUploadsContext)
   const [own] = useState(() => shared ? null : new ImageUploadStore())
   const exerciseId = useExerciseId()
@@ -240,5 +243,6 @@ export function useImageUploads(): ImageUploadsValue {
 
 /** The upload state of one device, re-rendered on every change. */
 export function useDeviceImageUpload(store: ImageUploadStore, deviceId: string): DeviceImageUpload {
+  useLang()
   return useSyncExternalStore(store.subscribe, () => store.get(deviceId), () => IDLE)
 }

@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { CheckCircle2, CircleAlert, TriangleAlert, X } from "lucide-react"
-import { t } from "@/i18n/t"
 
 type Tone = "success" | "warning" | "error"
 /** A button in the toast; clicking it closes the toast and runs `onClick`. */
@@ -35,6 +35,7 @@ const iconStyle: Record<Tone, string> = {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useT()
   const [items, setItems] = useState<Toast[]>([])
 
   const dismiss = useCallback((id: number) => {

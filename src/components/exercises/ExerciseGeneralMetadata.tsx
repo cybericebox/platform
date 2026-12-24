@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { useWatch, type UseFormReturn } from "react-hook-form"
 import { X } from "lucide-react"
@@ -12,7 +13,6 @@ import { accessInfo, DIFFICULTY_LEVELS, difficultyName } from "@/lib/catalogList
 import { formatCPU, formatMemory } from "@/lib/deviceResources"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { formatExerciseDate, formatExerciseDateTime } from "@/lib/exerciseStatus"
-import { t } from "@/i18n/t"
 
 export type GeneralStatus = "published" | "changed" | "draft" | "archived" | "none"
 
@@ -38,6 +38,7 @@ export function ExerciseGeneralMetadata({ exercise, publishedVersion, publishedA
   resources: VersionResources | null
   usageEvents?: string[]
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const counts = useWatch({ control: draftForm.control, name: "Variants", compute: (variants: DraftFormValues["Variants"]) => ({
     variants: variants.length,

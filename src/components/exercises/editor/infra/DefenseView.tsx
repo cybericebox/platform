@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { Controller, useFormContext, useWatch } from "react-hook-form"
 import { LockKeyhole, LockKeyholeOpen, Plus } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -32,6 +32,7 @@ const NONE = "-"
  * device a bot run takes the place of). In a linked variant both are its base's and only read here.
  */
 export function DefenseView({ variantIndex, readOnly }: { variantIndex: number; readOnly: boolean }) {
+  const t = useT()
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
   const base = `Variants.${variantIndex}` as const
   const defender = useWatch({ control, name: `${base}.Defender` }) ?? null
@@ -76,6 +77,7 @@ export function DefenseView({ variantIndex, readOnly }: { variantIndex: number; 
 }
 
 function DefenderFields({ variantIndex, readOnly }: { variantIndex: number; readOnly: boolean }) {
+  const t = useT()
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
   const path = `Variants.${variantIndex}.Defender` as const
   const defender = useWatch({ control, name: path })
@@ -131,6 +133,7 @@ function DefenderFields({ variantIndex, readOnly }: { variantIndex: number; read
 }
 
 function CredentialsBlock({ variantIndex, readOnly }: { variantIndex: number; readOnly: boolean }) {
+  const t = useT()
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
   const path = `Variants.${variantIndex}.Defender.Credentials` as const
   const credentials = useWatch({ control, name: path }) ?? []
@@ -157,6 +160,7 @@ function CredentialsBlock({ variantIndex, readOnly }: { variantIndex: number; re
 }
 
 function CredentialRow({ variantIndex, index, readOnly, onRemove }: { variantIndex: number; index: number; readOnly: boolean; onRemove: () => void }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const row = `Variants.${variantIndex}.Defender.Credentials.${index}` as const
   const credential = useWatch({ control, name: row })
@@ -222,6 +226,7 @@ function OpponentRow({ variantIndex, index, opponent, opponents, topology, readO
   topology: DraftFormValues["Variants"][number]["Topology"]
   readOnly: boolean
 }) {
+  const t = useT()
   const { setValue } = useFormContext<DraftFormValues>()
   const path = `Variants.${variantIndex}.Opponents.${index}.Seat`
   const error = useFieldError(path)

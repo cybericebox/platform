@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useRef, useState, type DragEvent, type KeyboardEvent } from "react"
 import { ChevronDown, ChevronUp, Columns3, GripVertical, Lock } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -22,6 +23,7 @@ export function ColumnsMenu({ columns, onChange, isDefault, onReset }: {
   /** “Reset”: default order, visibility and widths. */
   onReset: () => void
 }) {
+  const t = useT()
   const [announcement, setAnnouncement] = useState("")
   const [dragging, setDragging] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)

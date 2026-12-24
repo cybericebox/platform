@@ -1,4 +1,7 @@
 {
+  "lang.label": "Language",
+  "lang.uk": "Українська",
+  "lang.en": "English",
   "role.super_admin": "Super administrator",
   "role.admin": "Administrator",
   "role.admin_viewer": "Administrator (view-only)",

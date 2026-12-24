@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { BookOpen, Check, ChevronLeft, ChevronRight, Lock } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -24,6 +25,7 @@ export const INTRO = "intro"
 
 /** The list of tasks at the left (from the medium width up): number, name, kind of check or "after N"; scrolls on its own. */
 export function TaskRail({ tasks, intro, selectedId, onSelect }: { tasks: RailTask[]; intro?: boolean; selectedId: string | null; onSelect: (id: string) => void }) {
+  const t = useT()
   return <aside className="hidden w-60 shrink-0 flex-col overflow-y-auto border-r border-border p-3 md:flex">
     {intro && <button type="button" aria-current={selectedId === INTRO ? "true" : undefined} onClick={() => onSelect(INTRO)}
       className={cn("mb-3 flex w-full items-center gap-3 rounded-md p-2 text-left text-sm transition-colors hover:bg-muted", selectedId === INTRO ? "bg-muted font-medium text-foreground" : "text-muted-foreground")}>
@@ -54,6 +56,7 @@ export function TaskRail({ tasks, intro, selectedId, onSelect }: { tasks: RailTa
 
 /** Below the medium width the rail becomes "1 of 3 · Name" with arrows. */
 export function TaskSwitcher({ tasks, intro, selectedId, onSelect }: { tasks: RailTask[]; intro?: boolean; selectedId: string | null; onSelect: (id: string) => void }) {
+  const t = useT()
   const ids = [...(intro ? [INTRO] : []), ...tasks.map((task) => task.id)]
   const at = Math.max(0, ids.indexOf(selectedId ?? ""))
   const index = tasks.findIndex((task) => task.id === ids[at])

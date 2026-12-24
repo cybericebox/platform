@@ -1,12 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState } from "react"
 import { setExerciseAccess, type AccessInput, type Exercise, type ExerciseOwnership } from "@/api/exercises/catalog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { toast } from "@/components/ui/toast"
 import { toastApiError } from "@/components/ui/toastApiError"
-import { t } from "@/i18n/t"
 import { ERR_ACCESS_INVALID, exerciseErrorCode, exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { AccessLevelFields, accessValueValid, type AccessValue } from "./AccessLevelFields"
 
@@ -30,6 +30,7 @@ export function AccessDialog({ exercise, originEventName, onClose, onSaved }: {
   onClose: () => void
   onSaved: (exercise: Exercise) => void
 }) {
+  const t = useT()
   const allowOwn = Boolean(exercise.OriginEventID)
   const [value, setValue] = useState<AccessValue>(() => accessOf(exercise))
   const valueRef = useRef(value)
@@ -108,6 +109,7 @@ function AccessDialogFrame({ value, onChange, error, allowOwn, originEventName, 
   onSave: () => void
   onClose: () => void
 }) {
+  const t = useT()
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
       <DialogContent>
@@ -144,6 +146,7 @@ export function BulkAccessDialog({ items, progress, onApply, onClose }: {
   onApply: (input: AccessInput) => void
   onClose: () => void
 }) {
+  const t = useT()
   const [value, setValue] = useState<AccessValue>(() => bulkInitialAccess(items))
   const knownEvents = [...new Map(items.flatMap((item) => item.AccessEvents).map((event) => [event.ID, event])).values()]
   const busy = progress !== null

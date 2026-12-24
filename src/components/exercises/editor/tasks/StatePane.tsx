@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react"
 import { get, useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -28,6 +28,7 @@ import { firstNodeDeviceId, lowerFirst } from "./taskShared"
  * in one compact row; the conditions below, numbered, collapsed to one line each, open to edit (no pencil, H13).
  */
 export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex: number; taskIndex: number; disabled: boolean }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { control, getValues, setValue } = form
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}.Check.State`
@@ -113,6 +114,7 @@ function ConditionRow({ variantIndex, taskIndex, index, count, condition, open, 
   onMove: (from: number, to: number) => void
   onRemove: (index: number) => void
 }) {
+  const t = useT()
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}.Check.State.Conditions.${index}`
   const devices = (useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices` }) ?? [])

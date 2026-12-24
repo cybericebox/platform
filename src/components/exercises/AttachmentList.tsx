@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState, type DragEvent } from "react"
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { Download, Pencil, Upload } from "lucide-react"
@@ -53,6 +54,7 @@ function FileRow({ file, index, others, editing, onEdit, onRename, onRemove }: {
   onRename: (name: string) => void
   onRemove: () => void
 }) {
+  const t = useT()
   const { download, busy, error: downloadError } = useAttachmentDownload(file)
   const inputRef = useRef<HTMLInputElement>(null)
   const errorId = useId()
@@ -113,6 +115,7 @@ export const AttachmentList = forwardRef<AttachmentListHandle, AttachmentPlace &
   module,
   disabled,
 }, ref) {
+  const t = useT()
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
   const name = module ? "Narrative.Files" as const : `Variants.${variantIndex}.Tasks.${taskIndex}.Attachments` as const
   const { fields, remove } = useFieldArray({ control, name })

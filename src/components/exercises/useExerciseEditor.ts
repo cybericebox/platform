@@ -1,15 +1,16 @@
 "use client"
 
+import { useLang, useT } from "@/i18n/useT"
 import { forgetServerErrors, placeServerFieldError, registerServerErrorMemory, settleChangedServerErrors, withServerErrors, type ServerErrorMemory } from "@/lib/editor/serverErrorTarget"
 import type { EditorIssue } from "@/lib/editor/issues"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { retranslateErrors } from "@/lib/retranslateErrors"
 import { useForm, type Resolver, type UseFormReturn } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ApiError } from "@/api/client"
 import { createExercise, getExercise, updateExercise, updateExerciseKeepalive, type Exercise } from "@/api/exercises/catalog"
 import { getDraft, getVersion, isStoredVersionId, saveDraft, saveDraftKeepalive, type Version } from "@/api/exercises/versions"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import { ERR_EXERCISE_MODIFIED, draftConflictOf, exerciseErrorCode, exerciseErrorMessage, type DraftConflict } from "@/lib/exerciseErrors"
 import {
   draftSchema, emptyDraft, identitySchema, toDraftFormValues, toSaveDraftInput,
@@ -154,6 +155,7 @@ function workingCopyValues(version: Version): DraftFormValues {
 }
 
 export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEditor {
+  const t = useT()
   const { exerciseId, versionId, editable, canWrite, userId } = options
   const optionsRef = useRef(options)
   optionsRef.current = options
@@ -222,6 +224,12 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
   const draftForm = useForm<DraftFormValues>({ resolver: draftResolver, defaultValues: emptyDraft(), mode: "onBlur" })
   // The form's control finds its memory of server field errors (placeServerFieldError).
   registerServerErrorMemory(draftForm.control, serverErrors.current)
+  // A language switch: the errors on screen are made again, the values stay.
+  const lang = useLang()
+  useEffect(() => {
+    retranslateErrors(identityForm)
+    retranslateErrors(draftForm)
+  }, [lang, identityForm, draftForm])
 
   const signature = useCallback(() => JSON.stringify([identityForm.getValues(), draftForm.getValues()]), [identityForm, draftForm])
 

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import { Clock, Lock } from "lucide-react"
 
@@ -9,7 +10,6 @@ import { AttachmentDownload } from "@/components/exercises/AttachmentDownload"
 import { TaskRichTextView, richTextHasBlocks } from "@/components/exercises/TaskRichTextView"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
 import { hintTextHasContent, hintTextToState } from "@/lib/hintText"
 import type { TaskValues, ExternalTarget } from "@/lib/placeholderResolve"
 import type { StateTaskView } from "@/lib/testLab"
@@ -59,6 +59,7 @@ export function ParticipantTask({ task, number, locked, values, labReady, waitin
   prev?: { label: string; select: () => void }
   next?: { label: string; select: () => void }
 }) {
+  const t = useT()
   const kind = taskKindKey(task)
   const view = (value: unknown): ReactNode => <TaskRichTextView value={value} variables={values.variables} links={values.links}
     external={values.external} openingKey={openingKey} onOpenExternal={(target, _key, destination) => onOpenExternal(target, destination)} />

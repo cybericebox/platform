@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { BookOpen, Check, ChevronDown, Download, FileArchive, Lock, TriangleAlert, Upload, X } from "lucide-react"
 import { useEffect, useRef, useState, type DragEvent } from "react"
 import Link from "next/link"
@@ -52,6 +53,7 @@ export function ImportDialog(props: Props) {
 }
 
 function ArchiveImportDialog({ onClose, isOriginActive, onImported, jobId, targets = [], initialTarget = null, fixedExercise, prepareReplacement, cancelReplacement, recordDispatch, onReconcile }: Props) {
+  const t = useT()
   const router = useRouter()
   const { me } = useRole()
   const actorID = me?.ID ?? null
@@ -317,6 +319,7 @@ function changeChips(summary: ArchiveImportSummary): { key: string; text: string
 
 /** One task of the archive: its name and how it was matched, where it goes, what will change, and the details. */
 function ImportRow({ item, fixedExercise, error, onTarget }: { item: ArchivePreviewItem; fixedExercise?: { ID: string; Name: string }; error?: string; onTarget: (target: ImportTarget, exercise?: ImportTargetExercise) => void }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const update = item.Target.Mode === "update"
   const matched = update && item.SuggestedTarget.ExerciseID === item.Target.ExerciseID
@@ -345,6 +348,7 @@ function ImportRow({ item, fixedExercise, error, onTarget }: { item: ArchivePrev
 }
 
 function ImportSummary({ summary }: { summary: ArchiveImportSummary }) {
+  const t = useT()
   return <dl className="exercise-import-summary">
     <dt>{t("admin.exImport.update.variants")}</dt><dd>{t("admin.exImport.update.variantCounts", { added: summary.Variants.Added, removed: summary.Variants.Removed, changed: summary.Variants.Changed })}</dd>
     <dt>{t("admin.exImport.update.subtasks")}</dt><dd>{t("admin.exImport.update.subtaskCounts", { before: summary.Subtasks.Before, after: summary.Subtasks.After })}</dd>

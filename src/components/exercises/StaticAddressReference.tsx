@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import type { NetworkIPRefDTO, NetworkSubnetRefDTO } from "@/api/exercises/versions"
 import { Input } from "@/components/ui/input"
 import { SelectMenu } from "@/components/ui/select-menu"
-import { t } from "@/i18n/t"
 
 /** A gateway of the lab as a source of addresses: its name, and the DHCP ranges its hosts are served from. */
 export type GatewaySource = { Name: string; DHCP: boolean; DHCPRanges?: { Start: number; End: number }[] }
@@ -38,6 +38,7 @@ const prefix = "gateway:"
  * there stays in the list, marked, so it can be seen and replaced.
  */
 export function StaticAddressReference(props: Props) {
+  const t = useT()
   const { kind, reference, disabled, gateways } = props
   const hostReference = reference && "Host" in reference ? reference : null
   const selected = reference ? `${prefix}${reference.Gateway}` : MANUAL

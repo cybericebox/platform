@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { X } from "lucide-react"
 import { useWatch, useFormContext } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -45,6 +45,7 @@ export function DeviceDialog({ variantIndex, deviceIndex, section, onSection, on
   imageEditable: boolean
   onOpenVariables: () => void
 }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const name = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Name` })
   const newVariable = useNewVariable(variantIndex)

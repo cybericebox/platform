@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { ACCESS_KINDS, type AccessKind } from "@/api/exercises/model"
 import type { SelectMenuOption } from "@/components/ui/select-menu"
 import { emptyAccess } from "@/lib/editor/schemas/infra"
@@ -15,6 +15,7 @@ const PROTOCOLS: SelectMenuOption[] = [{ value: "http", label: "http" }, { value
 
 /** “Access”: one switch row per kind, at most one entry per kind in `Access`; a present entry is "on". */
 export function AccessSection({ variantIndex, deviceIndex, disabled }: SectionProps) {
+  const t = useT()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const dp = devicePath(variantIndex, deviceIndex)
   const access = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Access` }) ?? []

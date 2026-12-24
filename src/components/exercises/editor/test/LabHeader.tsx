@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { ArrowLeft, CircleAlert, CircleCheck, Clock, Eye, EyeOff, LogOut, MoreHorizontal, Network, Shield, ShieldCheck, ShieldEllipsis, TriangleAlert } from "lucide-react"
 
@@ -25,6 +26,7 @@ function chipText(chip: LabChip): { full: string; short: string } {
 
 /** The one status of the lab: icon, words, and the time left when the lab is up. On a phone only the icon and a short value. */
 export function LabStatusChip({ chip, left }: { chip: LabChip; left: number | null }) {
+  const t = useT()
   const { full, short } = chipText(chip)
   const tone = chip.kind === "ready" ? "ok" : chip.kind === "deviceFailed" || chip.kind === "expired" ? "warn" : chip.kind === "failed" ? "danger" : "busy"
   const icon = chip.kind === "ready" ? <CircleCheck aria-hidden="true" size={16} /> : chip.kind === "deviceFailed" ? <TriangleAlert aria-hidden="true" size={16} />
@@ -44,6 +46,7 @@ export function LabStatusChip({ chip, left }: { chip: LabChip; left: number | nu
 
 /** The VPN control: an icon button (no caption) with the state in the icon, as on the event site's header. */
 export function VpnButton({ vpn, checkFailed, onClick }: { vpn: VpnView; checkFailed?: boolean; onClick: () => void }) {
+  const t = useT()
   const label = t(checkFailed ? "ed.d.vpn.header.checkFailed" : vpn.ready && vpn.connected === null ? "ed.d.vpn.header.unknown" : `ed.d.vpn.header.${vpn.state}`)
   const icon = vpn.state === "connected" ? <ShieldCheck aria-hidden="true" size={20} className="text-[var(--ib-ok)]" /> : vpn.state === "available" ? <Shield aria-hidden="true" size={20} /> : <ShieldEllipsis aria-hidden="true" size={20} />
   return <HoverTooltip text={label}>
@@ -79,6 +82,7 @@ export type LabHeaderProps = {
 
 /** One line at every width: back, title, progress, lab status, VPN, author data, the panel, end, and the «…» menu. */
 export function LabHeader(props: LabHeaderProps) {
+  const t = useT()
   const { title, subtitle, backHref, progress, chip, isStatic, left, vpn, onVpn, authorShown, onToggleAuthor, dockShown, onToggleDock, canExtend, onExtend, canEnd, endBusy, onEnd, panel } = props
   const percent = progress.total ? Math.round(progress.done / progress.total * 100) : 0
   return <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-3 sm:px-4">

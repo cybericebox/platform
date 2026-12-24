@@ -1,11 +1,11 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { usePathname } from "next/navigation"
 import { AccountMenu } from "@/components/user-menus/AccountMenu"
 import { accountLinks } from "@/components/user-menus/accountLinks"
 import { InboxButton } from "@/components/user-menus/InboxButton"
 import { useRole } from "@/lib/useRole"
 import { apiPost, mediaUrl } from "@/api/client"
-import { t } from "@/i18n/t"
 import { RunningTestsMenu } from "./RunningTestsMenu"
 import type { Ref } from "react"
 import { FeedbackLink } from "@/components/FeedbackLink"
@@ -27,6 +27,7 @@ async function signOutAndRedirect(): Promise<void> {
 }
 
 export function TopBar({ onMenuClick, menuButtonRef }: { onMenuClick?: () => void; menuButtonRef?: Ref<HTMLButtonElement> }) {
+  const t = useT()
   const pathname = usePathname()
   const section = pathname.startsWith("/proposals") ? "exercises.nav.proposals" : pathname.startsWith("/guide") ? "exercises.guide.section" : "exercises.nav.catalog"
   const { me, role, can, identity } = useRole()

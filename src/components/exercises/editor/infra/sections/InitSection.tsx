@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState, type ReactElement } from "react"
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { FileText, Maximize2, Minimize2, Plus, RefreshCw, Upload, X } from "lucide-react"
-import { t } from "@/i18n/t"
 import { MAX_BOOTSTRAP_DEVICE_BYTES, MAX_BOOTSTRAP_FILE_BYTES, MAX_BOOTSTRAP_FILES } from "@/api/exercises/model"
 import { uploadExerciseAttachment } from "@/api/exercises/files"
 import { Button } from "@/components/ui/button"
@@ -35,6 +35,7 @@ export function InitSection({ variantIndex, deviceIndex, disabled, requestVariab
   /** A virtual machine has no “Service” section: its environment variables are edited here. */
   onOpenVariables?: () => void
 }) {
+  const t = useT()
   const { control, getValues } = useFormContext<DraftFormValues>()
   const dp = devicePath(variantIndex, deviceIndex)
   const base = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Bootstrap` as const
@@ -130,6 +131,7 @@ function BlockedTip({ reason, children }: { reason: string | null; children: Rea
 }
 
 function ExpandButton({ expanded, onClick }: { expanded: boolean; onClick: () => void }) {
+  const t = useT()
   const label = expanded ? t("ed.c.init.collapse") : t("ed.c.init.expand")
   return <HoverTooltip text={label}>
     <button type="button" aria-label={label} onClick={onClick}
@@ -148,6 +150,7 @@ function ExpandDialog({ expanded, base, files, disabled, requestVariable, onClos
   requestVariable: (insert: (name: string) => void) => void
   onClose: () => void
 }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const isFile = expanded?.kind === "file"
   const path = expanded === null ? null : expanded.kind === "file" ? `${base}.Files.${expanded.index}.Content` as const : `${base}.Script` as const
@@ -179,6 +182,7 @@ function FileRow({ base, dp, index, disabled, exerciseId, sizes, total, pendingD
   onRemove: () => void
   requestVariable: (insert: (name: string) => void) => void
 }) {
+  const t = useT()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const file = useWatch({ control, name: `${base}.Files.${index}` })
   const pathBase = `${dp}.Bootstrap.Files.${index}`

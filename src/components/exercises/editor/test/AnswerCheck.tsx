@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useId, useRef, useState } from "react"
 
 import { checkDeployChoice, checkDeployFlag, type DeployAnswer } from "@/api/exercises/deploy"
@@ -7,7 +8,6 @@ import type { AnswerCheckDTO } from "@/api/exercises/model"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import { t } from "@/i18n/t"
 import { clockTime } from "@/lib/testLab"
 import { ChoiceAnswer, NO_CHOICE, choiceInput, type Choice } from "./ChoiceAnswer"
 
@@ -30,6 +30,7 @@ export function AnswerCheck({ deployId, taskId, taskName, answer, runAnswer, sol
   randomFlag: boolean
   onResult: (correct: boolean) => void
 }) {
+  const t = useT()
   const errorId = useId()
   const inputId = useId()
   const [value, setValue] = useState("")

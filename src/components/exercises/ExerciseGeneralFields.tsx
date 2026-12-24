@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { useFormState, useWatch, type UseFormReturn } from "react-hook-form"
 import { listExerciseTags, type ExerciseTagSuggestion } from "@/api/exercises/catalog"
@@ -22,6 +23,7 @@ function helpOf(key: FieldKey): HelpContent {
 
 /** Read sections participate in heading navigation; edit fields use the one label rule. */
 function GeneralSectionHeading({ field }: { field: FieldKey }) {
+  const t = useT()
   return <FieldLabel as="h3" text={t(`ed.a.general.${field}.label`)} help={helpOf(field)} />
 }
 
@@ -39,6 +41,7 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
   showNotes?: boolean
   readOnly?: boolean
 }) {
+  const t = useT()
   const tags = useWatch({ control: identityForm.control, name: "Tags" })
   const name = useWatch({ control: identityForm.control, name: "Name" }) ?? ""
   const description = useWatch({ control: identityForm.control, name: "Description" })

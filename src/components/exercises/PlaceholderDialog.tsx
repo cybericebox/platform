@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
@@ -47,6 +47,7 @@ export function PlaceholderDialog({ open, onOpenChange, value, topology, onSave 
 }
 
 function PlaceholderDialogContent({ value, topology, onSave, onOpenChange }: Omit<PlaceholderDialogProps, "open">) {
+  const t = useT()
   const [draft, setDraft] = useState<PlaceholderFormValues | null>(value)
   const dirty = Boolean(draft && (!value || JSON.stringify(placeholderToDTO(draft)) !== JSON.stringify(placeholderToDTO(value))))
   const kind = draft?.Kind

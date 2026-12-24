@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { listVersions, type VersionListItem } from "@/api/exercises/versions"
 import { Button } from "@/components/ui/button"
@@ -7,7 +8,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { LoadingArea } from "@/components/ui/spinner"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
-import { t } from "@/i18n/t"
 import { formatExerciseDateTime } from "@/lib/exerciseStatus"
 import { cn } from "@/utils/cn"
 
@@ -38,6 +38,7 @@ export function HistoryDialog({ exerciseId, viewingVersionId, onClose, onView }:
   onClose: () => void
   onView: (versionId: string | null) => void
 }) {
+  const t = useT()
   const [versions, setVersions] = useState<VersionListItem[] | null>(null)
   const [failed, setFailed] = useState<{ cause: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)

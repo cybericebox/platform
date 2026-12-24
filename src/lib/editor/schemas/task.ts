@@ -142,7 +142,7 @@ export const placeholderSchema = z
     IPReference: z.string(),
     Gateway: z.string(),
     Octets1to3: z.string(),
-    LastOctet: z.number().int().min(0, t("admin.ex.val.lastOctet")).max(255, t("admin.ex.val.lastOctet")),
+    LastOctet: z.number().int().min(0, { error: () => t("admin.ex.val.lastOctet") }).max(255, { error: () => t("admin.ex.val.lastOctet") }),
     ShowMask: z.boolean(),
     DeviceName: z.string(),
     Access: z.enum(["http", "terminal", "vnc", "rdp"]).optional(),
@@ -181,8 +181,8 @@ export const placeholderSchema = z
 // mirrored by the server's 20951).
 const hintSchema = z.object({
   ID: z.string(),
-  Text: z.string().max(MAX_HINT_TEXT, t("exercises.hints.val.text")),
-  Level: z.enum(HINT_LEVELS, { error: t("exercises.hints.val.level") }),
+  Text: z.string().max(MAX_HINT_TEXT, { error: () => t("exercises.hints.val.text") }),
+  Level: z.enum(HINT_LEVELS, { error: () => t("exercises.hints.val.level") }),
 })
 
 /** Message for an answer value, or "" when valid. `type` text: free text; flag: ICE{…} or template:ICE{…}. */
@@ -207,9 +207,9 @@ const answerSchema = z.object({
   Mode: z.enum(["values", "accept"]),
   Accept: z.array(z.string()),
   Pattern: z.string(),
-  Options: z.array(z.object({ ID: z.string(), Text: z.string().max(MAX_OPTION_TEXT, t("ed.b.val.itemTooLong", { max: MAX_OPTION_TEXT })), Correct: z.boolean() })).max(MAX_OPTIONS, t("ed.b.val.optionsMax", { max: MAX_OPTIONS })),
-  Pairs: z.array(z.object({ LeftID: z.string(), Left: z.string().max(MAX_ITEM_TEXT, t("ed.b.val.itemTooLong", { max: MAX_ITEM_TEXT })), RightID: z.string(), Right: z.string().max(MAX_ITEM_TEXT, t("ed.b.val.itemTooLong", { max: MAX_ITEM_TEXT })) })).max(MAX_OPTIONS, t("ed.b.val.pairsMax", { max: MAX_OPTIONS })),
-  Distractors: z.array(z.object({ ID: z.string(), Text: z.string().max(MAX_ITEM_TEXT, t("ed.b.val.itemTooLong", { max: MAX_ITEM_TEXT })) })),
+  Options: z.array(z.object({ ID: z.string(), Text: z.string().max(MAX_OPTION_TEXT, { error: () => t("ed.b.val.itemTooLong", { max: MAX_OPTION_TEXT }) }), Correct: z.boolean() })).max(MAX_OPTIONS, { error: () => t("ed.b.val.optionsMax", { max: MAX_OPTIONS }) }),
+  Pairs: z.array(z.object({ LeftID: z.string(), Left: z.string().max(MAX_ITEM_TEXT, { error: () => t("ed.b.val.itemTooLong", { max: MAX_ITEM_TEXT }) }), RightID: z.string(), Right: z.string().max(MAX_ITEM_TEXT, { error: () => t("ed.b.val.itemTooLong", { max: MAX_ITEM_TEXT }) }) })).max(MAX_OPTIONS, { error: () => t("ed.b.val.pairsMax", { max: MAX_OPTIONS }) }),
+  Distractors: z.array(z.object({ ID: z.string(), Text: z.string().max(MAX_ITEM_TEXT, { error: () => t("ed.b.val.itemTooLong", { max: MAX_ITEM_TEXT }) }) })),
 }).superRefine((answer, ctx) => {
   if (answer.Accept.length > MAX_ACCEPT) ctx.addIssue({ code: "custom", path: ["Accept"], message: t("ed.b.val.answerMax", { max: MAX_ACCEPT }) })
   answer.Accept.forEach((value, index) => { if (value.length > MAX_ANSWER_VALUE_LEN) ctx.addIssue({ code: "custom", path: ["Accept", index], message: t("ed.b.val.answerTooLong", { max: MAX_ANSWER_VALUE_LEN }) }) })
@@ -326,7 +326,7 @@ const stateSchema = z.object({
   Mode: z.enum(["once", "continuous"]),
   Interval: z.string(),
   Manual: z.boolean(),
-  Conditions: z.array(conditionSchema).max(MAX_CONDITIONS, t("ed.b.val.conditionsMax", { max: MAX_CONDITIONS })),
+  Conditions: z.array(conditionSchema).max(MAX_CONDITIONS, { error: () => t("ed.b.val.conditionsMax", { max: MAX_CONDITIONS }) }),
 }).superRefine((state, ctx) => {
   if (state.Interval.trim() && state.Interval.trim() !== "0") {
     const seconds = durationSeconds(state.Interval)
@@ -344,18 +344,18 @@ export function kindKey(kind: ObservationKind): "File" | "Directory" | "Process"
 export const taskSchema = z.object({
   ID: z.string(),
   Key: z.string(),
-  Name: z.string().trim().min(3, t("admin.ex.val.taskName")).max(50, t("admin.ex.val.taskName")),
+  Name: z.string().trim().min(3, { error: () => t("admin.ex.val.taskName") }).max(50, { error: () => t("admin.ex.val.taskName") }),
   Description: z.custom<Record<string, unknown> | null>(
     (v) => v === null || (typeof v === "object" && v !== null && !Array.isArray(v)),
   ),
   Difficulty: z.enum(["elementary", "trivial", "easy", "medium", "hard", "insane"]),
-  Requires: z.array(z.string()).max(MAX_REQUIRES, t("ed.b.val.requiresMax", { max: MAX_REQUIRES })),
+  Requires: z.array(z.string()).max(MAX_REQUIRES, { error: () => t("ed.b.val.requiresMax", { max: MAX_REQUIRES }) }),
   Kind: z.enum(["practice", "theory"]),
-  Content: z.array(contentSchema).max(MAX_CONTENT_BLOCKS, t("ed.b.val.blocksMax", { max: MAX_CONTENT_BLOCKS })),
+  Content: z.array(contentSchema).max(MAX_CONTENT_BLOCKS, { error: () => t("ed.b.val.blocksMax", { max: MAX_CONTENT_BLOCKS }) }),
   Check: checkSchema,
   Attachments: z.array(z.object({ FileID: z.string(), Name: z.string(), ContentHash: z.string().optional() })),
   Placeholders: z.array(placeholderSchema),
-  Hints: z.array(hintSchema).max(MAX_HINTS, t("exercises.hints.val.max")),
+  Hints: z.array(hintSchema).max(MAX_HINTS, { error: () => t("exercises.hints.val.max") }),
 })
 
 /**

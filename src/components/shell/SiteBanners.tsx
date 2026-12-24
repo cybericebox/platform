@@ -1,11 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { getLocale } from "@/lib/language"
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { X } from "lucide-react"
 import { apiGet, apiPatch } from "@/api/client"
 import { hasBanners, pulseQuery, subscribePulse } from "@/lib/pulse"
-import { t } from "@/i18n/t"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { bannerHref, bannerLevel, dismissKey, isDismissed, parseBanners, rememberDismissed, type SiteBanner } from "@/lib/siteBanners"
 import "@/styles/site-banner.css"
@@ -14,6 +15,7 @@ import { keepBrand } from "@/i18n/brand"
 type BannerRowProps = { banner: SiteBanner; onDismiss?: (banner: SiteBanner) => void; children?: ReactNode }
 
 function BannerRow({ banner, onDismiss, children }: BannerRowProps) {
+  const t = useT()
   const href = bannerHref(banner.LinkURL)
   return (
     <div className={`ib-site-banner ib-site-banner--${bannerLevel(banner.Level)}`}>
@@ -31,11 +33,12 @@ function BannerRow({ banner, onDismiss, children }: BannerRowProps) {
 
 // The API order is authoritative. Only the first announcement occupies the page header.
 export function SiteBannerList({ banners, onDismiss }: { banners: SiteBanner[]; onDismiss?: (banner: SiteBanner) => void }) {
+  const t = useT()
   const titleId = useId()
   const titleRef = useRef<HTMLHeadingElement>(null)
   if (banners.length === 0) return null
   const [primary, ...others] = banners
-  const plural = new Intl.PluralRules("uk").select(others.length)
+  const plural = new Intl.PluralRules(getLocale()).select(others.length)
   return (
     <div role="status" aria-label={t("siteBanner.label")} className="ib-site-banners">
       <Popover.Root modal={false}>

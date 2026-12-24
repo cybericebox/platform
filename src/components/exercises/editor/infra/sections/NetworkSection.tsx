@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState } from "react"
 import { Controller, get, useFieldArray, useFormContext, useWatch, type Control } from "react-hook-form"
 import { Plus, Trash2 } from "lucide-react"
@@ -56,6 +57,7 @@ const GRID = "grid min-w-0 text-sm grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] ite
 
 /** “Network”: interfaces as rows. A closed row is a plain text summary, an open row is the form; one is open at a time. */
 export function NetworkSection({ variantIndex, deviceIndex, disabled }: SectionProps) {
+  const t = useT()
   const { control, getValues } = useFormContext<DraftFormValues>()
   const base = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}` as const
   const { fields, append, remove } = useFieldArray({ control, name: `${base}.Interfaces` })
@@ -173,6 +175,7 @@ function InterfaceForm({ base, index, deviceId, disabled, gateways, links, other
   links: string[]
   otherNames: string[]
 }) {
+  const t = useT()
   const { control, setValue, getValues } = useFormContext<DraftFormValues>()
   const variantIndex = Number(base.split(".")[1])
   const path = `${base}.Interfaces.${index}` as const
@@ -243,6 +246,7 @@ function firstOf(...messages: (string | undefined)[]): string | undefined {
 
 /** One static address, a gateway and explicit routes; each source is the app's own choice (typed or from a lab network). */
 function StaticFields({ path, disabled, gateways }: { path: `Variants.${number}.Topology.Devices.${number}.Interfaces.${number}`; disabled: boolean; gateways: GatewaySource[] }) {
+  const t = useT()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const addressRef = useWatch({ control, name: `${path}.IP.AddressRef` }) ?? null
   const overlap = addressRef && addressReferenceOverlapsDHCP(addressRef, gateways)
@@ -281,6 +285,7 @@ function StaticFields({ path, disabled, gateways }: { path: `Variants.${number}.
 }
 
 function RouteRow({ path, index, disabled, gateways, onRemove }: { path: string; index: number; disabled: boolean; gateways: GatewaySource[]; onRemove: () => void }) {
+  const t = useT()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const routePath = `${path}.IP.Routes.${index}`
   const dstError = firstOf(useFieldError(`${routePath}.Dst`), useFieldError(`${routePath}.DstRef`))

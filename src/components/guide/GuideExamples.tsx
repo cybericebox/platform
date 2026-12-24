@@ -1,11 +1,11 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { getImportExampleDocument, type ImportExampleDocument } from "@/api/exercises/archive"
 import { LoadError } from "@/components/ui/load-error"
 import { Segmented } from "@/components/ui/segmented"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import { exerciseErrorCode, exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { CopyButton } from "./CopyButton"
 
@@ -17,6 +17,7 @@ type State = { kind: "loading" } | { kind: "error"; cause: unknown } | { kind: "
  * and its JSON form), so the guide never carries a copy that could drift.
  */
 export function GuideExamples() {
+  const t = useT()
   const [format, setFormat] = useState<Format>("yaml")
   const [state, setState] = useState<State>({ kind: "loading" })
 

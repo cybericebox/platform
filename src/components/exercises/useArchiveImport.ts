@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ApiError } from "@/api/client"
 import { commitArchiveImport, prepareArchiveImport, previewArchiveImport, type ArchiveCommitInput, type ArchiveImportPreview, type ArchiveImportSource, type ImportTarget, type ImportTargetExercise } from "@/api/exercises/archiveImport"
@@ -34,6 +35,7 @@ export function isUnknownImportOutcome(cause: unknown) {
 
 type Options = { actorID?: string | null; ownerEventID?: string | null; fixedExerciseID?: string; prepareReplacement?: () => Promise<boolean> }
 export function useArchiveImport(options: Options = {}) {
+  const t = useT()
   const [file, setFile] = useState<File | null>(null)
   const [password, passwordState] = useState("")
   const [preview, setPreview] = useState<ArchiveImportPreview | null>(null)

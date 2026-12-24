@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { Pencil } from "lucide-react"
-import { t } from "@/i18n/t"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { MaskedInput } from "@/components/ui/masked-value"
 
@@ -33,6 +33,7 @@ export function SecretInput({
   "aria-describedby"?: string
   "aria-label"?: string
 }) {
+  const t = useT()
   const [replacing, setReplacing] = useState(false)
   const showStored = hasValue && !replacing && value === ""
 

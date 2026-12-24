@@ -1,11 +1,11 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import * as PopoverPrimitive from "@radix-ui/react-popover"
 import { Cable, ChevronDown, Globe, Maximize, Pencil, Settings2, Trash2, TriangleAlert, ZoomIn, ZoomOut } from "lucide-react"
 import { cn } from "@/utils/cn"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -232,6 +232,7 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
   /** Port labels are not drawn while the zoom is below this scale (the editor keeps its own dimming rule). */
   minPortLabelScale?: number
 }) {
+  const t = useT()
   const [drag, setDrag] = useState<
     | { kind: "node"; key: string; point: Point; start: Point; moved: boolean }
     | { kind: "label"; key: string; offset: Point; initial: Point; start: Point; moved: boolean }
@@ -357,7 +358,7 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
       if (count > 0) edge.bend = (count % 2 === 1 ? 1 : -1) * Math.ceil(count / 2) * 26 * (edge.a < edge.b ? 1 : -1)
     }
     return { nodes, edges }
-  }, [topology])
+  }, [topology, t])
 
   const H = Math.max(size.height, minimumCanvasHeight(nodes, W))
   const pos = useMemo(() => layout(nodes, topology.VisualRender, W, H), [nodes, topology.VisualRender, W, H])
@@ -940,6 +941,7 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
 
 /** A small mark at the node's corner: an icon per stage and a title, never colour alone. */
 function StatusMark({ status, x, y }: { status: TopologyNodeStatus; x: number; y: number }) {
+  const t = useT()
   const label = t(`ed.c.diagram.status.${status}`)
   const half = GLYPH_SIZE / 2
   const bar = (from: number, to: number, className: string) => <line x1={x + from} x2={x + to} y1={y + half + 3} y2={y + half + 3} strokeWidth={3} strokeLinecap="round" className={className} />

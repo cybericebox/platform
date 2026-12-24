@@ -2,13 +2,14 @@
 // The shell before the session and the rights are known: the column of the menu and the top bar stand where they will
 // be, in the static HTML too, and only the content area waits. No item, section name or account is drawn here. Its
 // boxes repeat Sidebar and TopBar; the columns switch in CSS, since the server cannot know the width.
+import { useT } from "@/i18n/useT"
 import { Bell, Menu, User as UserIcon } from "lucide-react"
 import { Logo } from "@/components/brand/Logo"
 import { LoadingArea } from "@/components/ui/spinner"
 import { BRAND_HEAD, BRAND_ICE, BRAND_TAIL } from "@/i18n/brand"
-import { t } from "@/i18n/t"
 
 export function ShellFrame() {
+  const t = useT()
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
       <div aria-hidden="true" data-frame-side className="ib-admin-side h-full w-[var(--ib-admin-side-w)] shrink-0 bg-[var(--ib-brand)] text-[var(--ib-on-brand)] max-md:hidden!">

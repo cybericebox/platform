@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import Link from "next/link"
 import { Check, Copy } from "lucide-react"
@@ -62,6 +63,7 @@ function reportHref(failure: ApiFailure | null, error: unknown): string {
 }
 
 function CopyRef({ value }: { value: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   return <>
     <HoverTooltip text={t("error.page.copy")}><button type="button" className="inline-flex size-6 items-center justify-center rounded-md text-[var(--ib-faint)] hover:text-[var(--ib-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ib-action)]"
@@ -93,6 +95,7 @@ export function ErrorPage({ mode, status, title, body, error, onRetry, home = st
   /** “Go home” as the primary action (default for 404). */
   home?: boolean
 }) {
+  const t = useT()
   const notFound = status === 404
   const failure = notFound ? null : apiFailure(error)
   const heading = title ?? (notFound ? t("error.notFound") : t("error.page.title"))

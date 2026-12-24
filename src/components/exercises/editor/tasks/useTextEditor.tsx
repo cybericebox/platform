@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useRef, useState, type ReactNode } from "react"
 import type { TextFormatType } from "lexical"
 import { get, useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { exampleLabLink } from "@/lib/labId"
 import { ipExample } from "@/lib/placeholderLink"
 import { isValidIPv4, type DraftFormValues, type PlaceholderFormValues } from "@/lib/exerciseSchemas"
@@ -35,6 +35,7 @@ export type PlaceholdersPath = `Variants.${number}.Tasks.${number}.Placeholders`
  * never belong in a text the participant reads (the daemon refuses them, error 23519).
  */
 export function useTextEditor(variantIndex: number, path: PlaceholdersPath): { config: DescriptionEditorConfig; dialog: ReactNode } {
+  const t = useT()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const devices = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices` }) ?? []
   const placeholders = useWatch({ control, name: path }) ?? []

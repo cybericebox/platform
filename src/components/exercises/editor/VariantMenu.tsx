@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { ChevronDown, Plus, Table2 } from "lucide-react"
 import { useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
@@ -35,6 +36,7 @@ function rowsOf(variants: { ID: string; LinkedTo: string; Weight: number }[]): R
  * reserved left column, the weight on the right), then “Add a variant” and “All variants”.
  */
 export function VariantMenu() {
+  const t = useT()
   const { form, variantIndex, selectVariant, goTo, openWizard, disabled } = useEditor()
   const [tab] = useEditorPosition("tab")
   // Only what the menu shows (a string, so a keystroke inside a variant does not re-render it).

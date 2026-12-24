@@ -1,6 +1,6 @@
 "use client"
 
-import { t } from "@/i18n/t"
+import { useT } from "@/i18n/useT"
 import { CopyBlock, copyBlockUrl } from "./CopyBlock"
 import type { CSSProperties, ReactNode } from "react"
 
@@ -76,6 +76,7 @@ export function TaskRichTextView({ value, variables = {}, links = {}, external =
   openingKey?: string | null
   className?: string
 }) {
+  const t = useT()
   const root = asNode(asNode(value)?.root)
   if (root?.type !== "root" || !Array.isArray(root.children) || !root.children.length) return null
 

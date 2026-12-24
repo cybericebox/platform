@@ -2,15 +2,14 @@
  * presetLabels.ts — the texts of device resource presets, shared by the resource select and the elevation dialog.
  * “Block” is spelled out and declined; the unit is explained once, in the select's help and menu header.
  */
+import { getLocale } from "@/lib/language"
 import type { ResourcesConfig } from "@/api/exercises/capabilities"
 import { t } from "@/i18n/t"
 import { formatCPU, formatMemory, type Preset } from "@/lib/deviceResources"
 
-const plurals = new Intl.PluralRules("uk")
-
-/** `prefix.one|few|many|other` by the Ukrainian plural rule. */
+/** `prefix.one|few|many|other` by the plural rule of the language shown. */
 export function pluralKey(prefix: string, count: number): string {
-  return `${prefix}.${plurals.select(count)}`
+  return `${prefix}.${new Intl.PluralRules(getLocale()).select(count)}`
 }
 
 /** "8 blocks". */

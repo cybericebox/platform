@@ -1,7 +1,10 @@
+"use client"
+
 /**
  * A test harness for the subtask views: the editor provider with a real form (draft schema as the resolver), a position
  * store, and handles on the form and on the `goTo` / `goToField` calls. Used by the tests of this directory only.
  */
+import { useLang } from "@/i18n/useT"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { FormProvider, useForm, type UseFormReturn } from "react-hook-form"
@@ -65,6 +68,7 @@ function Probe({ onReady }: { onReady: (form: UseFormReturn<DraftFormValues>, ap
 }
 
 function Providers({ options, handles, children }: { options: HarnessOptions; handles: Handles; children: ReactNode }) {
+  useLang()
   const form = useForm<DraftFormValues>({ defaultValues: draftOf(options), resolver: options.resolver === false ? undefined : zodResolver(draftSchema), mode: "onChange" })
   const [position, setPosition] = useState({ ...DEFAULT_EDITOR_POSITION, tab: "tasks" as const, variant: options.variantIndex ?? 0 })
   const apiRef = useRef<EditorApi | null>(null)

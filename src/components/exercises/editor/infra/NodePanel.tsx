@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useMemo, type ReactElement } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { Settings2, Trash2 } from "lucide-react"
@@ -38,6 +39,7 @@ export function NodePanel({ variantIndex, nodeKey, readOnly, readOnlyReason, onC
   onConfigure: (section?: DeviceSection) => void
   onDelete: () => void
 }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const { goTo } = useEditor()
   const topology = useWatch({ control, name: `Variants.${variantIndex}.Topology` })
@@ -56,7 +58,7 @@ export function NodePanel({ variantIndex, nodeKey, readOnly, readOnlyReason, onC
       const other = connection.Endpoints.find((endpoint) => endpoint !== own) ?? connection.Endpoints[0]
       return `${own.Interface ? `${shortForwardingPort(own.Interface)} → ` : ""}${nameOf(other)}`
     })
-  }, [topology, nodeKey])
+  }, [topology, nodeKey, t])
 
   if (!topology || !device) return null
   const isNode = device?.Type === "node"

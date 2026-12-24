@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { Switch } from "@/components/ui/switch"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Segmented } from "@/components/ui/segmented"
@@ -24,6 +24,7 @@ import { checkChoiceOf, setCheckChoice, variantsLinkedFirst, type CheckChoice } 
  * conditions. The kind of check is the same in every variant.
  */
 export function CheckSection({ variantIndex, taskIndex }: { variantIndex: number; taskIndex: number }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { disabled, baseIndex } = useEditor()
   const linked = baseIndex >= 0
@@ -57,6 +58,7 @@ export function CheckSection({ variantIndex, taskIndex }: { variantIndex: number
 }
 
 function AnswerPane({ variantIndex, taskIndex, choice, answer, taskKey }: { variantIndex: number; taskIndex: number; choice: "flag" | "text"; answer: DraftFormValues["Variants"][number]["Tasks"][number]["Check"]["Answer"]; taskKey: string }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { disabled, baseIndex } = useEditor()
   const linked = baseIndex >= 0

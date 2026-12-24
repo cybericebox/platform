@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { getCatalogColumns, saveCatalogColumns } from "@/api/exercises/catalog"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import {
   DEFAULT_LAYOUT, layoutToStored, normalizeLayout, withLocalWidths, withWidth,
   NAME_COLUMN, type CatalogColumn, type CatalogLayout, type ColumnSetting,
@@ -41,6 +41,7 @@ export type CatalogColumnsState = {
  * browser) and says so.
  */
 export function useCatalogColumns(): CatalogColumnsState {
+  const t = useT()
   const [layout, setLayout] = useState<CatalogLayout>(() => (typeof window === "undefined" ? DEFAULT_LAYOUT : readLocal() ?? DEFAULT_LAYOUT))
   const latest = useRef(layout)
   const changed = useRef(false)
@@ -65,7 +66,7 @@ export function useCatalogColumns(): CatalogColumnsState {
     writeLocal(next)
     const stored = layoutToStored(next)
     queue.current = queue.current.then(() => saveCatalogColumns(stored)).catch(() => { toast.error(t("exercises.catalog.columnsSaveError")) })
-  }, [])
+  }, [t])
 
   const setColumns = useCallback((columns: ColumnSetting[]) => commit({ ...latest.current, columns }), [commit])
   const setWidth = useCallback((key: CatalogColumn | typeof NAME_COLUMN, width: number | undefined) => commit(withWidth(latest.current, key, width)), [commit])

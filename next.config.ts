@@ -35,6 +35,10 @@ const settingProblems = ["NEXT_PUBLIC_MAIN_SITE_URL", "NEXT_PUBLIC_COOKIES_URL"]
 })
 if (settingProblems.length > 0) throw new Error(`Invalid optional settings: ${settingProblems.join("; ")}`)
 
+// The interface language of this build (src/lib/language.ts): the English one lives under /en.
+const LOCALE = process.env.NEXT_PUBLIC_LOCALE || "uk"
+if (LOCALE !== "uk" && LOCALE !== "en") throw new Error(`NEXT_PUBLIC_LOCALE must be uk or en, got: ${LOCALE}`)
+
 // Dev-only: `next dev` accepts the configured hosts (and event sites) behind a local proxy/tunnel.
 const devHosts = [
   ...PLATFORM_HOSTS,
@@ -90,6 +94,10 @@ const nextConfig: NextConfig = {
   // route (profile, profile/sessions) exported both profile.html and a profile/ directory, which nginx answered with 403.
   // nginx redirects a slashless page path once to the slashed one (deploy/nginx/server.conf).
   trailingSlash: true,
+  basePath: LOCALE === "en" ? "/en" : "",
+  // Each export bundles its own catalog and fetches the other only for a switch (src/i18n/own.ts): a constant condition
+  // does not drop an imported JSON module, so the English build resolves the module itself.
+  ...(LOCALE === "en" ? { turbopack: { resolveAlias: { "@/i18n/own": "./src/i18n/own.en.ts" } } } : {}),
   allowedDevOrigins: [...new Set(devHosts)],
 }
 

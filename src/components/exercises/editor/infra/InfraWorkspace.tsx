@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { ChevronDown, Maximize2, Minimize2, Plus, Trash2 } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -57,6 +57,7 @@ const PANEL_WIDTH = "xl:w-[23.75rem]"
  * transient actions live here (the opened node and its section are the editor's position, so “Go to” can open them).
  */
 export function InfraWorkspace() {
+  const t = useT()
   const { variantIndex, disabled, resources, goTo } = useEditor()
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
   const base = `Variants.${variantIndex}.Topology` as const

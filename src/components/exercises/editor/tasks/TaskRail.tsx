@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { Activity, ArrowDown, ArrowUp, BookOpen, ChevronDown, CircleDot, Ellipsis, FileText, Flag, Link2, ListChecks, Plus, Trash2 } from "lucide-react"
 import { useRef, useState } from "react"
 import { t } from "@/i18n/t"
@@ -20,6 +21,7 @@ const ADD_KINDS: TaskKind[] = ["practice", "theory"]
 
 /** Both kinds in sight, each saying what it is: a theory task must be as easy to find as a practice one. */
 export function AddButtons({ onAdd }: { onAdd: (kind: TaskKind) => void }) {
+  const t = useT()
   return <div role="group" aria-label={t("ed.b.rail.add")} className="rail-add-group">
     <p aria-hidden="true" className="rail-add-title">{t("ed.b.rail.add")}</p>
     {ADD_KINDS.map((kind) => {
@@ -55,6 +57,7 @@ export function TaskRail({ rows, selected, onSelect, editable, phone, onAdd, onM
   onMove: (from: number, to: number) => void
   onRemove: (index: number) => void
 }) {
+  const t = useT()
   const dragged = useRef<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
   if (phone) {

@@ -1,5 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { appPath } from "@/lib/language"
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -22,7 +24,6 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import { formatClock } from "@/lib/bookingFormat"
 import { failedDevices, imageWarningText } from "@/lib/deviceLive"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
@@ -80,6 +81,7 @@ function usePersistedFlag(key: string, initial: boolean): [boolean, (value: bool
 
 /** The images a test start could not pull, each with its reason. */
 function UnavailableImages({ images }: { images: ImageAvailability[] }) {
+  const t = useT()
   if (images.length === 0) return null
   return <ul aria-label={t("exercises.image.unavailableList")} className="w-full max-w-xl space-y-2 text-left">
     {images.map((item) => <li key={item.Image} className="min-w-0 rounded-md border border-border px-3 py-2">
@@ -105,6 +107,7 @@ export function TestLabView(props: { exerciseId: string; initial: TestLabInitial
 }
 
 function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial: TestLabInitial }) {
+  const t = useT()
   const router = useRouter()
   const support = useLabSupport()
   // What the page opened with; the address changes under it once the lab exists.
@@ -178,7 +181,7 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const deployId = deploy.deployId
   useEffect(() => {
     if (!deployId || initial.deploy) return
-    window.history.replaceState(null, "", testLabHref(exerciseId, deployId))
+    window.history.replaceState(null, "", appPath(testLabHref(exerciseId, deployId)))
     let cancelled = false
     listDeploys(exerciseId).then(
       (items) => { if (!cancelled) setItem(items.find((entry) => entry.DeployID === deployId) ?? null) },

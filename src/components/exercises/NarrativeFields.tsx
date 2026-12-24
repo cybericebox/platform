@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState, type ChangeEvent } from "react"
 import { Trash2, Upload } from "lucide-react"
 import { Controller, useFormState, useWatch, type UseFormReturn } from "react-hook-form"
@@ -33,6 +34,7 @@ const helpOf = (field: "cover" | "story") => ({
 
 /** The stored picture as an object URL. Fetched as a file: the inline route does not serve GIF. */
 export function CoverPicture({ fileId }: { fileId: string }) {
+  const t = useT()
   const [state, setState] = useState<{ id: string; url?: string; failed?: unknown }>({ id: fileId })
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -58,6 +60,7 @@ export function CoverPicture({ fileId }: { fileId: string }) {
 
 /** What the participant sees while no picture is uploaded. */
 export function DrawnCover({ name }: { name: string }) {
+  const t = useT()
   return <div className="w-full max-w-sm space-y-1" data-testid="auto-cover">
     <AutoCover name={name} />
     <p className="text-xs text-muted-foreground">{t("ed.a.general.cover.auto")}</p>
@@ -69,6 +72,7 @@ export function DrawnCover({ name }: { name: string }) {
  * they are saved with the draft.
  */
 export function NarrativeFields({ draftForm, disabled, readOnly, name }: { draftForm: UseFormReturn<DraftFormValues>; disabled: boolean; readOnly: boolean; name: string }) {
+  const t = useT()
   const cover = useWatch({ control: draftForm.control, name: "Narrative.Cover" }) ?? ""
   const story = useWatch({ control: draftForm.control, name: "Narrative.Story" }) ?? null
   const { errors } = useFormState({ control: draftForm.control, name: "Narrative" })

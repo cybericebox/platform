@@ -3,6 +3,7 @@
  * a device that did not start and the saved-state age. The backend sends reasons as
  * English codes; the UI never shows them raw.
  */
+import { getLocale } from "@/lib/language"
 import type { DeployDeviceStatus, DeployQueue } from "@/api/exercises/deploy"
 import { t } from "@/i18n/t"
 
@@ -42,7 +43,7 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [["day", 86400], ["hour",
 export function agoText(iso: string, now = Date.now()): string {
   const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000))
   const [unit, size] = UNITS.find(([, size]) => seconds >= size) ?? UNITS[UNITS.length - 1]
-  return new Intl.RelativeTimeFormat("uk", { numeric: "auto" }).format(-Math.floor(seconds / size), unit)
+  return new Intl.RelativeTimeFormat(getLocale(), { numeric: "auto" }).format(-Math.floor(seconds / size), unit)
 }
 
 export function sizeText(bytes: number): string {

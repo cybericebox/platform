@@ -1,17 +1,18 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ArrowLeft, BookOpen, ClipboardList, Puzzle, X } from "lucide-react"
 import { Logo } from "@/components/brand/Logo"
 import { BRAND_HEAD, BRAND_ICE, BRAND_TAIL } from "@/i18n/brand"
-import { t } from "@/i18n/t"
 import { BACK_LABELS } from "@/lib/backLink"
 import { useBackLink } from "@/lib/useBackLink"
 import { useExerciseAccess } from "./AccessContext"
 
 export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: () => void }) {
+  const t = useT()
   const pathname = usePathname()
   const { access } = useExerciseAccess()
   const [returnTo, setReturnTo] = useState<string | null>(null)

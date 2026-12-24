@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { createContext, useContext, type ReactNode } from "react"
 import { Info } from "lucide-react"
-import { t } from "@/i18n/t"
 import { MAX_CONSOLE_CABLES, MAX_CONSOLE_PORTS, MAX_SERIAL_PORTS } from "@/lib/editor/consolePorts"
 import { cn } from "@/utils/cn"
 import { useResourcesConfig } from "../ResourcesConfigContext"
@@ -44,6 +44,7 @@ export function useConsoleLimits(): { consolePorts: number; serialPorts: number;
  * laboratory in use serves them; or that only some laboratories do. Nothing when they are served or nothing is known.
  */
 export function ConsoleLinesNotice({ className }: { className?: string }) {
+  const t = useT()
   const available = useConsoleCablesAvailable()
   const support = useLabSupport()("consoleCables")
   const text = available === false ? t("ed.c.port.unavailable") : support.state === "warn" ? t("ed.c.port.someLabs") : null

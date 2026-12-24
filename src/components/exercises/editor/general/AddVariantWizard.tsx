@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { hasPinnedValues } from "@/lib/editor/schemas/task"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Check, ListPlus, RefreshCw, X } from "lucide-react"
@@ -38,6 +39,7 @@ const fieldHelp = (key: string): HelpContent => ({ intro: t(`ed.a.wizard.help.${
  * row, and the field for the new value (answer, image) appears in that same row; files expand directly under their row.
  */
 export function AddVariantWizard({ onClose }: { onClose: () => void }) {
+  const t = useT()
   const { form, exerciseId, variantIndex, selectVariant, goTo } = useEditor()
   const variants = useWatch({ control: form.control, name: "Variants" }) as DraftFormValues["Variants"]
   const candidates = useMemo(() => baseCandidates(variants), [variants])

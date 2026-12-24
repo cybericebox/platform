@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import type { ResourcesConfig } from "@/api/exercises/capabilities"
 import { requestElevation, type Elevation } from "@/api/exercises/elevation"
@@ -11,7 +12,6 @@ import { FieldHelp } from "@/components/ui/field-help"
 import { Label } from "@/components/ui/label"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { Textarea } from "@/components/ui/textarea"
-import { t } from "@/i18n/t"
 import { elevationPresets, formatCPU, formatMemory, type Preset, resourcesFor } from "@/lib/deviceResources"
 import { blockHint, presetOptionLabel } from "@/lib/presetLabels"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
@@ -39,6 +39,7 @@ function range(min: number, max: number, format: (value: number) => string): str
 }
 
 function TotalsLine({ resources }: { resources: VersionResources }) {
+  const t = useT()
   const { Min: min, Max: max } = resources
   const pair = (key: string, value: string) => <span key={key} className="whitespace-nowrap"><span className="text-muted-foreground">{t(`exercises.res.total.${key}`)}</span> <span className="font-medium">{value}</span></span>
   return <p data-resource-totals className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
@@ -69,6 +70,7 @@ export function ResourcesPanel({ exerciseId, resources, elevation, config, canRe
   /** A virtual machine asks for its blocks among its own sizes. */
   isVm?: (issue: DeviceOutside) => boolean
 }) {
+  const t = useT()
   const [dialog, setDialog] = useState(false)
   if (!resources) return null
   const issues = resources.Outside
@@ -116,6 +118,7 @@ export function ResourcesPanel({ exerciseId, resources, elevation, config, canRe
 
 function ElevationState({ elevation }: { elevation: Elevation | null }) {
   // The unit and the approval-free frame are in the help of the device's resource select.
+  const t = useT()
   if (!elevation) return null
   const when = (iso: string | null) => iso ? formatExerciseDateTime(iso) : ""
   return <div data-elevation-status={elevation.Status} className="space-y-1 text-xs">
@@ -145,6 +148,7 @@ function ElevationDialog({ exerciseId, issues, config, onPickBlock, isVm, flush,
   onClose: () => void
   onSent: (elevation: Elevation) => void
 }) {
+  const t = useT()
   const [reason, setReason] = useState("")
   // The block each device asks for; it starts at the device's own and is written to the working copy on change.
   const [picked, setPicked] = useState<Record<string, string>>({})

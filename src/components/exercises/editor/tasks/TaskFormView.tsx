@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useRef, type DragEvent } from "react"
 import { Controller, useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { Separator } from "./Separator"
 import RichTextEditor from "@/components/editor/RichTextEditor"
 import { richTextHasContent } from "@/lib/hintText"
@@ -34,6 +34,7 @@ export function TaskFormView({ variantIndex, taskIndex }: { variantIndex: number
 }
 
 function PracticeForm({ variantIndex, taskIndex }: { variantIndex: number; taskIndex: number }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { control, clearErrors } = form
   const { disabled, baseIndex } = useEditor()

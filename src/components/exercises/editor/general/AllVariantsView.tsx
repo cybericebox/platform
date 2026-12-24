@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { hasPinnedValues } from "@/lib/editor/schemas/task"
 import { checkChoiceOf } from "../tasks/taskShared"
 import { kindLabel } from "../tasks/TaskRail"
@@ -34,6 +35,7 @@ const help = (key: string, withDefault = true): HelpContent => ({ intro: t(`ed.a
  * error beside the field and the form keeps the last valid weight.
  */
 function WeightField({ index, value, share, disabled }: { index: number; value: number; share: number; disabled: boolean }) {
+  const t = useT()
   const { form } = useEditor()
   const path = `Variants.${index}.Weight`
   const formError = useFieldError(path)
@@ -66,6 +68,7 @@ function WeightField({ index, value, share, disabled }: { index: number; value: 
 
 /** The answer of a linked variant's task: its own only (the base's is never taken); a flag without one is generated. */
 function OwnAnswer({ variantIndex, position, base, disabled }: { variantIndex: number; position: number; base: VariantFormValues; disabled: boolean }) {
+  const t = useT()
   const { form } = useEditor()
   const path = `Variants.${variantIndex}.Tasks.${position}.Check.Answer.Values`
   const values = useWatch({ control: form.control, name: path as `Variants.${number}.Tasks.${number}.Check.Answer.Values` }) as string[] | undefined
@@ -102,6 +105,7 @@ function OwnAnswer({ variantIndex, position, base, disabled }: { variantIndex: n
 
 /** The own files of a linked variant's task: never taken from the base; where the base has files, these are required. */
 function OwnFiles({ variantIndex, position, base, disabled }: { variantIndex: number; position: number; base: VariantFormValues; disabled: boolean }) {
+  const t = useT()
   const { form, exerciseId } = useEditor()
   const path = `Variants.${variantIndex}.Tasks.${position}.Attachments` as `Variants.${number}.Tasks.${number}.Attachments`
   const files = (useWatch({ control: form.control, name: path }) ?? []) as VariantFormValues["Tasks"][number]["Attachments"]
@@ -145,6 +149,7 @@ function OwnFiles({ variantIndex, position, base, disabled }: { variantIndex: nu
 
 /** The image of a device in a linked variant: the base's until the variant has its own. */
 function OwnImage({ variantIndex, baseIndex, deviceId, disabled }: { variantIndex: number; baseIndex: number; deviceId: string; disabled: boolean }) {
+  const t = useT()
   const { form } = useEditor()
   const overrides = useWatch({ control: form.control, name: `Variants.${variantIndex}.ImageOverrides` })
   const baseImage = form.getValues(`Variants.${baseIndex}.Topology.Devices`).find((device) => device.ID === deviceId)?.Image ?? ""
@@ -176,6 +181,7 @@ function SectionTitle({ children }: { children: string }) {
 
 /** What a variant without a base has: every subtask with its answers and files, every device with its image. */
 function BaseDetails({ variant, index }: { variant: VariantFormValues; index: number }) {
+  const t = useT()
   const { goTo } = useEditor()
   const devices = nodeDevices(variant)
   return <div className="flex flex-col gap-3">
@@ -211,6 +217,7 @@ function BaseDetails({ variant, index }: { variant: VariantFormValues; index: nu
 
 /** What a linked variant differs by: the answer of every answer task, its files, the image of every device. */
 function LinkedDetails({ variant, index, baseIndex, disabled }: { variant: VariantFormValues; index: number; baseIndex: number; disabled: boolean }) {
+  const t = useT()
   const { form } = useEditor()
   const base = form.getValues(`Variants.${baseIndex}`)
   const devices = nodeDevices(base)
@@ -251,6 +258,7 @@ type Pending = { kind: "detach" | "delete"; index: number } | null
  * row's «…» menu. The only «add» action sits in the toolbar.
  */
 export function AllVariantsView() {
+  const t = useT()
   const { form, exerciseId, disabled, showNotes, selectVariant, variantIndex, goTo, openWizard } = useEditor()
   const variants = useWatch({ control: form.control, name: "Variants" }) as DraftFormValues["Variants"]
   const [open, setOpen] = useState<Record<string, boolean>>({})

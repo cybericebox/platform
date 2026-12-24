@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ChevronDown } from "lucide-react"
 
@@ -22,6 +23,7 @@ export function IconPicker({ value, onChange, disabled, ariaLabel, id }: {
   ariaLabel: string
   id?: string
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const wanted = query.trim().toLocaleLowerCase()

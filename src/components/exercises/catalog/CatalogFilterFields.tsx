@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useId } from "react"
 import type { ScopeFilter } from "@/api/exercises/catalog"
 import { FieldHelp } from "@/components/ui/field-help"
@@ -30,6 +31,7 @@ export function scopeTabs(isAdmin: boolean): ScopeFilter[] {
 
 /** Average difficulty range: two level menus, “Any” = no bound; a bound never passes the other one. */
 export function DifficultyRange({ min, max, onChange }: { min: number | null; max: number | null; onChange: (min: number | null, max: number | null) => void }) {
+  const t = useT()
   const fromId = useId()
   const toId = useId()
   const options = (disabled: (level: number) => boolean) => [

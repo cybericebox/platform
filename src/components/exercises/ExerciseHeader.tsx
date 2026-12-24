@@ -1,5 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { getLocale } from "@/lib/language"
 import Link from "next/link"
 import {
   Archive, ArchiveRestore, ArrowLeft, BookOpen, Camera, Copy, Check, CircleAlert, Download, Ellipsis, Eye, FileCode, History, Pencil, Play,
@@ -8,7 +10,6 @@ import { Button } from "@/components/ui/button"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { t } from "@/i18n/t"
 import { formatBookingRange } from "@/lib/bookingFormat"
 import { Spinner } from "@/components/ui/spinner"
 import type { AutosaveStatus } from "@/lib/autosaveQueue"
@@ -91,6 +92,7 @@ const BADGE_CLASS: Record<HeaderBadge["kind"], string> = {
 const ICON = "h-4 w-4"
 
 function StatusBadge({ badge }: { badge: HeaderBadge }) {
+  const t = useT()
   const label = badge.label ?? t(`admin.exPage.badge.${badge.kind}`)
   return (
     <span
@@ -106,6 +108,7 @@ function StatusBadge({ badge }: { badge: HeaderBadge }) {
 }
 
 function SaveIndicator({ status, onRetry, stored }: { status: AutosaveStatus; onRetry: () => void; stored: boolean }) {
+  const t = useT()
   if (status === "error") {
     return (
       <span role="status" className="inline-flex items-baseline gap-1.5 text-[13px] leading-[18px] text-destructive">
@@ -134,6 +137,7 @@ function SaveIndicator({ status, onRetry, stored }: { status: AutosaveStatus; on
 }
 
 function MoreMenu(props: ExerciseHeaderProps) {
+  const t = useT()
   const { permissions, archived, revertable, usageEvents, busy } = props
   const snapshot = permissions.write && !archived
   const revert = permissions.write && revertable && !archived
@@ -200,6 +204,7 @@ function MoreMenu(props: ExerciseHeaderProps) {
 }
 
 export function ExerciseHeader(props: ExerciseHeaderProps) {
+  const t = useT()
   const { mode, title, badge, saveStatus, permissions, archived, publishable, busy, testAvailable } = props
   const created = mode !== "new"
   return <header className="general-shared-header">
@@ -240,7 +245,7 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
       <Button type="button" variant="outline" size="sm" onClick={props.onCancelBooking}>{t("exercises.book.cancelShort")}</Button>
     </div>}
     {created && testAvailable && props.activeTestUntil && props.onOpenTest && <div className="general-running-test">
-      <span>{t("admin.exPage.test.running", { time: new Date(props.activeTestUntil).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }) })}</span>
+      <span>{t("admin.exPage.test.running", { time: new Date(props.activeTestUntil).toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" }) })}</span>
       <Button type="button" variant="outline" size="sm" onClick={props.onOpenTest}>{t("admin.exPage.test.open")}</Button>
     </div>}
   </header>

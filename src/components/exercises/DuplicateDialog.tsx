@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 
@@ -25,6 +26,7 @@ export function copyName(name: string): string {
 
 /** The question before a module is copied; the copy opens when it is made. */
 export function DuplicateDialog({ module, onClose }: { module: { ID: string; Name: string }; onClose: () => void }) {
+  const t = useT()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")

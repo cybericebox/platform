@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 import { FieldHelp } from "@/components/ui/field-help"
 import type { HelpContent } from "@/components/ui/help-content"
@@ -39,6 +39,7 @@ export function FieldLabel({ text, required = false, help, helpText, helpLines, 
   /** Extra inline content after the «?» (a badge). */
   children?: ReactNode
 }) {
+  const t = useT()
   const [lead, last] = splitLast(text)
   const hasHelp = Boolean(help || helpText || helpLines)
   const textProps = Tag === "label" && htmlFor ? { htmlFor } : {}

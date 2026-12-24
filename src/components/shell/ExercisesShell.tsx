@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 import { TopBar } from "./TopBar"
@@ -10,7 +11,6 @@ import { SiteBanners } from "./SiteBanners"
 import { ReturnContextProvider } from "./ReturnContext"
 import { useRole } from "@/lib/useRole"
 import { setImportActor } from "@/lib/importJobs"
-import { t } from "@/i18n/t"
 import { ErrorPage } from "@/components/ErrorPage"
 import { PageLoader } from "@/components/ui/spinner"
 import { ShellFrame } from "./ShellFrame"
@@ -42,11 +42,13 @@ export function ExercisesShell({ children }: { children: React.ReactNode }) {
 // The session and the rights are read one after the other: the same frame stands through both. The lab testing page
 // has no shell of its own, so it keeps the full loader.
 function Waiting({ pathname }: { pathname: string }) {
+  const t = useT()
   return pathname.startsWith("/test") ? <PageLoader label={t("admin.loading")} /> : <ShellFrame />
 }
 
 // First focusable element of every shell: jumps past the top bar to <main id="main">.
 function SkipLink() {
+  const t = useT()
   return <a className="ib-skip" href="#main">{t("exercises.shell.skipToContent")}</a>
 }
 

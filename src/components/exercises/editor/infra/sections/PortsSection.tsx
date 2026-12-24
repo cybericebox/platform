@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { Copy, Lock, Plus, Trash2 } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -38,6 +38,7 @@ const REVEAL = "opacity-0 transition-opacity group-hover:opacity-100 group-focus
  * takes its cable along; a credential that named it is left to be fixed (it shows its error).
  */
 export function PortsSection({ variantIndex, deviceIndex, disabled }: SectionProps) {
+  const t = useT()
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
   const dp = devicePath(variantIndex, deviceIndex)
   const base = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}` as const
@@ -208,6 +209,7 @@ export function PortsSection({ variantIndex, deviceIndex, disabled }: SectionPro
  * form value at once: the draft's save queue saves it like any other field.
  */
 function KernelLogField({ base, path, on, port, microvm, disabled }: { base: string; path: string; on: boolean; port: string; microvm: boolean; disabled: boolean }) {
+  const t = useT()
   const { setValue } = useFormContext<DraftFormValues>()
   const error = useFieldError(path)
   const available = useKernelLogAvailable()
@@ -229,6 +231,7 @@ function KernelLogField({ base, path, on, port, microvm, disabled }: { base: str
 
 /** A native line the platform set (vm-serial of a full VM): shown, never edited, kept as it is on save. */
 function PlatformMode({ mode }: { mode: string }) {
+  const t = useT()
   return <div className="min-w-0">
     <FieldLabel as="span" text={t("ed.c.port.mode")} className="mb-1" />
     <p data-platform-mode={mode} className="flex h-9 items-center gap-1.5 rounded-md border border-dashed border-border px-3 text-sm text-muted-foreground pointer-coarse:h-11">
@@ -253,6 +256,7 @@ function RemovePortButton({ label, disabled, onClick }: { label: string; disable
 
 /** Copies the character device of a serial port (what the task text names: picocom /dev/ttyCON0). */
 function CopyPathButton({ path }: { path: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   const label = copied ? t("ed.c.port.pathCopied") : t("ed.c.port.copyPath", { path })
   return <HoverTooltip text={label}>
