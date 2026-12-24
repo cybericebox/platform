@@ -35940,6 +35940,9 @@ const docTemplate = `{
                 "ModuleID": {
                     "type": "string"
                 },
+                "ObjectDeleted": {
+                    "type": "boolean"
+                },
                 "ObjectName": {
                     "type": "string"
                 },
@@ -35959,6 +35962,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Scope": {
+                    "type": "string"
+                },
+                "SubjectEmail": {
+                    "description": "SubjectEmail is the address of an invitation; empty without the right to personal data.",
                     "type": "string"
                 },
                 "SubjectID": {

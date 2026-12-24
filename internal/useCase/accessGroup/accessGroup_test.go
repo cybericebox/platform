@@ -419,3 +419,16 @@ func TestUpdateAndArchiveNeedEverythingTheGroupHolds(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, top.uc.ArchiveGroup(ctxAs(rbac.RoleSuperAdmin), g2))
 }
+
+// A reason of a grant of a group is shown to who reads personal data only.
+func TestGroupGrantReasonsArePersonalData(t *testing.T) {
+	for role, want := range map[string]string{rights.RoleFullAccess: "asked by Ann", rights.RoleInfrastructure: ""} {
+		h, ctx := setup(role, nil)
+		g := h.repo.addGroup(false)
+		h.repo.grants = []postgres.ListAccessGroupGrantsRow{{ID: id(), ScopeType: "platform", RoleKey: rights.RoleSupport, Reason: "asked by Ann"}}
+		grants, err := h.uc.ListGroupGrants(ctx, g)
+		require.NoError(t, err)
+		require.Len(t, grants, 1)
+		assert.Equal(t, want, grants[0].Reason, role)
+	}
+}

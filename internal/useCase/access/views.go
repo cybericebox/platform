@@ -79,14 +79,18 @@ type JournalEntry struct {
 	SubjectType string
 	SubjectID   *uuid.UUID
 	SubjectName string
-	GroupID     *uuid.UUID
-	GroupName   string
+	// SubjectEmail is the address an invitation was sent to, for who may read personal data.
+	SubjectEmail string
+	// ObjectDeleted reports that the event or module of the change is gone, so there is no name and nothing to open.
+	ObjectDeleted bool
+	GroupID       *uuid.UUID
+	GroupName     string
 	// AddedRights and RemovedRights are what a change of a role did to its rights.
 	AddedRights   []string
 	RemovedRights []string
 	Role          string
-	RoleName    string
-	Reason      string
+	RoleName      string
+	Reason        string
 }
 
 // Journal is a page of the changes of the grants, newest first; more reports that an older page follows.
@@ -121,9 +125,13 @@ func (u *Roles) AccessJournal(ctx context.Context, f JournalFilter) (Journal, er
 		e := JournalEntry{ID: r.ID, At: r.At, ActorID: ptr(r.ActorID), Action: r.Action, Scope: r.ScopeType, EventID: ptr(r.EventID),
 			ModuleID: ptr(r.ModuleID), ObjectName: r.ObjectName, SubjectType: r.SubjectType, SubjectID: ptr(r.SubjectID),
 			GroupID: ptr(r.GroupID), GroupName: r.GroupName, Role: r.RoleKey, RoleName: r.RoleName,
-			AddedRights: r.AddedRights, RemovedRights: r.RemovedRights}
+			AddedRights: r.AddedRights, RemovedRights: r.RemovedRights, ObjectDeleted: r.ObjectDeleted}
 		if personal {
-			e.ActorName, e.SubjectName, e.Reason = r.ActorName, r.SubjectName, r.Reason
+			e.ActorName, e.SubjectName, e.SubjectEmail, e.Reason = r.ActorName, r.SubjectName, r.InvitedEmail, r.Reason
+			// An invited person has no account to take a name from: the address names them.
+			if e.SubjectName == "" {
+				e.SubjectName = r.InvitedEmail
+			}
 		}
 		out.Entries = append(out.Entries, e)
 	}
