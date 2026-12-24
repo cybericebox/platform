@@ -1299,8 +1299,8 @@ type Querier interface {
 	ListDispatchTargets(ctx context.Context, dispatchID uuid.UUID) ([]NotificationDispatchTarget, error)
 	ListDispatchTargetsByDispatches(ctx context.Context, dispatchIds []uuid.UUID) ([]NotificationDispatchTarget, error)
 	// Journal page. channel/result/transport filter on the per-channel targets:
-	// a dispatch matches when one of its targets matches all of them. The
-	// transport filter is one value or a comma-separated list.
+	// a dispatch matches when one of its targets matches all of them. Several
+	// values of one filter are alternatives.
 	ListDispatches(ctx context.Context, arg ListDispatchesParams) ([]ListDispatchesRow, error)
 	ListDueStageRuntimeSelections(ctx context.Context, arg ListDueStageRuntimeSelectionsParams) ([]ListDueStageRuntimeSelectionsRow, error)
 	ListDueTimedEventFormAssignmentsForUpdate(ctx context.Context, arg ListDueTimedEventFormAssignmentsForUpdateParams) ([]EventFormAssignment, error)
@@ -2118,7 +2118,7 @@ type Querier interface {
 	// Platform analytics, "Notifications" (docs/EVENT-ANALYTICS.md §8): delivery health
 	// of the notification channels. One row of notification_dispatch_targets is one
 	// delivery: status 'done' is sent, 'error' is failed, 'deferred' is held back by
-	// the SMTP send limit. The channel filter ('' = all, 'email', 'in_app') narrows
+	// the SMTP send limit. The channel filter (empty = all; 'email', 'in_app') narrows
 	// the counts; the transport (event / platform / env) exists for email targets
 	// only, so the transport grouping, the transport filter and the failure reasons
 	// are email-scoped. Older email rows have no transport and read as 'unknown'. SMTP test sends are journaled as dispatches of kind
@@ -2142,8 +2142,8 @@ type Querier interface {
 	ListPlatformSettings(ctx context.Context) ([]AppSetting, error)
 	ListPlatformSignalNotificationDefaults(ctx context.Context) ([]PlatformSignalNotificationDefault, error)
 	ListPlatformStandEvents(ctx context.Context) ([]ListPlatformStandEventsRow, error)
-	// Stands of every event. statuses is NULL for all statuses; kind is '' for all
-	// kinds, 'event' for event teams or 'moderators' for the moderators team.
+	// Stands of every event. An empty filter keeps everything; several values of one filter are alternatives. kinds:
+	// 'event' for event teams or 'moderators' for the moderators team.
 	ListPlatformStands(ctx context.Context, arg ListPlatformStandsParams) ([]ListPlatformStandsRow, error)
 	// Catalog test labs (exercise test deploys) on the platform infrastructure, for
 	// the admin labs page, the dashboard and the infrastructure analytics. A row of

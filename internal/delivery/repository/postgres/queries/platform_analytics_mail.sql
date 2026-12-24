@@ -1,7 +1,7 @@
 -- Platform analytics, "Notifications" (docs/EVENT-ANALYTICS.md §8): delivery health
 -- of the notification channels. One row of notification_dispatch_targets is one
 -- delivery: status 'done' is sent, 'error' is failed, 'deferred' is held back by
--- the SMTP send limit. The channel filter ('' = all, 'email', 'in_app') narrows
+-- the SMTP send limit. The channel filter (empty = all; 'email', 'in_app') narrows
 -- the counts; the transport (event / platform / env) exists for email targets
 -- only, so the transport grouping, the transport filter and the failure reasons
 -- are email-scoped. Older email rows have no transport and read as 'unknown'. SMTP test sends are journaled as dispatches of kind
@@ -25,10 +25,10 @@ WITH tg AS (
     JOIN notification_dispatches d ON d.id = t.dispatch_id
     WHERE d.created_at >= sqlc.arg(from_at)::timestamptz
       AND d.created_at < sqlc.arg(to_at)::timestamptz
-      AND (sqlc.arg(channel)::text = '' OR t.channel = sqlc.arg(channel)::text)
+      AND (coalesce(cardinality(sqlc.arg(channels)::text[]), 0) = 0 OR t.channel = ANY (sqlc.arg(channels)::text[]))
       AND (sqlc.arg(include_tests)::boolean OR d.notification_type <> 'smtp_test')
-      AND (sqlc.arg(transport)::text = '' OR (t.channel = 'email' AND COALESCE(NULLIF(t.transport, ''), 'unknown') = sqlc.arg(transport)::text))
-      AND (sqlc.arg(notification_type)::text = '' OR d.notification_type = sqlc.arg(notification_type)::text)
+      AND (coalesce(cardinality(sqlc.arg(transports)::text[]), 0) = 0 OR (t.channel = 'email' AND COALESCE(NULLIF(t.transport, ''), 'unknown') = ANY (sqlc.arg(transports)::text[])))
+      AND (coalesce(cardinality(sqlc.arg(notification_types)::text[]), 0) = 0 OR d.notification_type = ANY (sqlc.arg(notification_types)::text[]))
 )
 SELECT (CASE WHEN GROUPING(day) = 0 THEN 'day' WHEN GROUPING(transport) = 0 THEN 'transport' WHEN GROUPING(channel) = 0 THEN 'channel' ELSE 'type' END)::text AS dimension,
        COALESCE(day AT TIME ZONE 'UTC', 'epoch'::timestamptz)::timestamptz AS day,
@@ -68,8 +68,8 @@ WITH e AS (
       AND d.created_at >= sqlc.arg(from_at)::timestamptz
       AND d.created_at < sqlc.arg(to_at)::timestamptz
       AND (sqlc.arg(include_tests)::boolean OR d.notification_type <> 'smtp_test')
-      AND (sqlc.arg(transport)::text = '' OR COALESCE(NULLIF(t.transport, ''), 'unknown') = sqlc.arg(transport)::text)
-      AND (sqlc.arg(notification_type)::text = '' OR d.notification_type = sqlc.arg(notification_type)::text)
+      AND (coalesce(cardinality(sqlc.arg(transports)::text[]), 0) = 0 OR COALESCE(NULLIF(t.transport, ''), 'unknown') = ANY (sqlc.arg(transports)::text[]))
+      AND (coalesce(cardinality(sqlc.arg(notification_types)::text[]), 0) = 0 OR d.notification_type = ANY (sqlc.arg(notification_types)::text[]))
 )
 SELECT e.code::text                 AS code,
        e.message::text              AS message,
@@ -91,7 +91,7 @@ WITH tg AS (
     JOIN notification_dispatches d ON d.id = t.dispatch_id
     WHERE d.created_at >= sqlc.arg(from_at)::timestamptz
       AND d.created_at < sqlc.arg(to_at)::timestamptz
-      AND (sqlc.arg(channel)::text = '' OR t.channel = sqlc.arg(channel)::text)
+      AND (coalesce(cardinality(sqlc.arg(channels)::text[]), 0) = 0 OR t.channel = ANY (sqlc.arg(channels)::text[]))
       AND (sqlc.arg(include_tests)::boolean OR d.notification_type <> 'smtp_test')
 )
 SELECT 'transport'::text AS kind, transport::text AS value FROM tg WHERE transport IS NOT NULL GROUP BY transport

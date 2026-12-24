@@ -19041,10 +19041,13 @@ paths:
           type: string
         name: kind
         type: array
-      - description: open, resolved or ignored
+      - collectionFormat: multi
+        description: 'open, resolved or ignored (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       - description: last seen at or after (RFC 3339)
         in: query
         name: from
@@ -19616,18 +19619,28 @@ paths:
         in: query
         name: to
         type: string
-      - description: email | in_app; absent = all
+      - collectionFormat: multi
+        description: 'email | in_app; absent = all (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: channel
-        type: string
-      - description: platform | event | env | unknown (email only)
+        type: array
+      - collectionFormat: multi
+        description: 'platform | event | env | unknown (email only) (repeat: any of
+          them)'
         in: query
+        items:
+          type: string
         name: transport
-        type: string
-      - description: notification type
+        type: array
+      - collectionFormat: multi
+        description: 'notification type (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: type
-        type: string
+        type: array
       - description: include SMTP test sends (default false)
         in: query
         name: includeTests
@@ -19663,18 +19676,28 @@ paths:
         in: query
         name: to
         type: string
-      - description: email | in_app; absent = all
+      - collectionFormat: multi
+        description: 'email | in_app; absent = all (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: channel
-        type: string
-      - description: platform | event | env | unknown (email only)
+        type: array
+      - collectionFormat: multi
+        description: 'platform | event | env | unknown (email only) (repeat: any of
+          them)'
         in: query
+        items:
+          type: string
         name: transport
-        type: string
-      - description: notification type
+        type: array
+      - collectionFormat: multi
+        description: 'notification type (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: type
-        type: string
+        type: array
       - description: include SMTP test sends (default false)
         in: query
         name: includeTests
@@ -21549,6 +21572,20 @@ paths:
         in: query
         name: copySource
         type: boolean
+      - collectionFormat: multi
+        description: lifecycle status, any of them (page-number mode)
+        in: query
+        items:
+          type: string
+        name: status
+        type: array
+      - collectionFormat: multi
+        description: user ids who manage the event, any of them (page-number mode)
+        in: query
+        items:
+          type: string
+        name: organizer
+        type: array
       produces:
       - application/json
       responses:
@@ -22099,10 +22136,13 @@ paths:
         in: query
         name: to
         type: string
-      - description: only solves with this signal
+      - collectionFormat: multi
+        description: 'only solves with this signal (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: signal
-        type: string
+        type: array
       - description: only this team
         in: query
         name: teamId
@@ -23331,10 +23371,14 @@ paths:
         in: query
         name: search
         type: string
-      - description: sending | done | failed | canceled (page-number mode)
+      - collectionFormat: multi
+        description: 'sending | done | failed | canceled (page-number mode) (repeat:
+          any of them)'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       - description: subject | channels | audience | recipients | delivered | failed
           | status | author | created (page-number mode)
         in: query
@@ -23450,10 +23494,13 @@ paths:
         name: broadcastID
         required: true
         type: string
-      - description: error | done | waiting
+      - collectionFormat: multi
+        description: 'error | done | waiting (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       - description: page number (default 1)
         in: query
         name: page
@@ -23485,10 +23532,13 @@ paths:
         name: broadcastID
         required: true
         type: string
-      - description: error | done | waiting
+      - collectionFormat: multi
+        description: 'error | done | waiting (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       produces:
       - text/csv
       responses:
@@ -26974,22 +27024,35 @@ paths:
         name: id
         required: true
         type: string
-      - description: notification type
+      - collectionFormat: multi
+        description: 'notification type (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: type
-        type: string
-      - description: target channel (email, in_app)
+        type: array
+      - collectionFormat: multi
+        description: 'target channel (email, in_app) (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: channel
-        type: string
-      - description: target status (done, skipped, deferred, error)
+        type: array
+      - collectionFormat: multi
+        description: 'target status (done, skipped, deferred, error) (repeat: any
+          of them)'
         in: query
+        items:
+          type: string
         name: result
-        type: string
-      - description: email route (event, platform, env)
+        type: array
+      - collectionFormat: multi
+        description: 'email route (event, platform, env) (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: transport
-        type: string
+        type: array
       - description: page size (default 50)
         in: query
         name: limit
@@ -31471,10 +31534,13 @@ paths:
         name: id
         required: true
         type: string
-      - description: participant status filter
+      - collectionFormat: multi
+        description: participant status filter, any of them
         in: query
+        items:
+          type: integer
         name: status
-        type: integer
+        type: array
       - description: name, email or pseudonym search
         in: query
         name: search
@@ -35407,11 +35473,14 @@ paths:
     get:
       description: Requires exercises.elevations.read (super_admin only).
       parameters:
-      - description: pending | decided (approved or rejected) | approved | rejected;
-          empty lists all
+      - collectionFormat: multi
+        description: 'pending | decided (approved or rejected) | approved | rejected
+          (repeat: any of them); empty lists all'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       - description: 'user ID: only the requests this person made (their history)'
         in: query
         name: author
@@ -36905,10 +36974,13 @@ paths:
         window, estimate for future dynamic tasks) with their reason, newest first,
         with what the reservation holds now. Requires infrastructure.read.
       parameters:
-      - description: pending, approved or rejected
+      - collectionFormat: multi
+        description: 'pending, approved or rejected (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       - description: only this event
         in: query
         name: eventID
@@ -37303,10 +37375,13 @@ paths:
         (snapshots and deltas), newest first, as a cursor page. Requires infrastructure.read
         (super_admin only).
       parameters:
-      - description: event ID
+      - collectionFormat: multi
+        description: 'event ID (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: eventId
-        type: string
+        type: array
       - description: event team ID
         in: query
         name: teamId
@@ -37348,18 +37423,28 @@ paths:
         creating, ready, failed, removed or active (creating + ready). Requires infrastructure.read
         (super_admin only).
       parameters:
-      - description: event ID
+      - collectionFormat: multi
+        description: 'event ID (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: eventId
-        type: string
-      - description: creating | ready | failed | removed | active
+        type: array
+      - collectionFormat: multi
+        description: 'creating | ready | failed | removed | active (repeat: any of
+          them)'
         in: query
+        items:
+          type: string
         name: status
-        type: string
-      - description: event | moderators
+        type: array
+      - collectionFormat: multi
+        description: 'event | moderators (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: kind
-        type: string
+        type: array
       - description: event name or tag, team name
         in: query
         name: search
@@ -37666,10 +37751,13 @@ paths:
         in: query
         name: search
         type: string
-      - description: active | expired
+      - collectionFormat: multi
+        description: 'active | expired (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       - description: author user ID
         in: query
         name: author
@@ -38285,10 +38373,14 @@ paths:
         in: query
         name: search
         type: string
-      - description: sending | done | failed | canceled (page-number mode)
+      - collectionFormat: multi
+        description: 'sending | done | failed | canceled (page-number mode) (repeat:
+          any of them)'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       - description: subject | channels | audience | recipients | delivered | failed
           | status | author | created (page-number mode)
         in: query
@@ -38404,10 +38496,13 @@ paths:
         name: broadcastID
         required: true
         type: string
-      - description: error | done | waiting
+      - collectionFormat: multi
+        description: 'error | done | waiting (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       - description: page number (default 1)
         in: query
         name: page
@@ -38439,10 +38534,13 @@ paths:
         name: broadcastID
         required: true
         type: string
-      - description: error | done | waiting
+      - collectionFormat: multi
+        description: 'error | done | waiting (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       produces:
       - text/csv
       responses:
@@ -38482,34 +38580,53 @@ paths:
   /notifications/dispatches:
     get:
       parameters:
-      - description: filter by notification type
+      - collectionFormat: multi
+        description: 'filter by notification type (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: type
-        type: string
-      - description: filter by dispatch status
+        type: array
+      - collectionFormat: multi
+        description: 'filter by dispatch status (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       - description: filter by recipient user id (must be a valid UUID)
         in: query
         name: user
         type: string
-      - description: filter by Event id
+      - collectionFormat: multi
+        description: 'filter by Event id (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: event
-        type: string
-      - description: target channel (email, in_app)
+        type: array
+      - collectionFormat: multi
+        description: 'target channel (email, in_app) (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: channel
-        type: string
-      - description: target status (done, skipped, deferred, error)
+        type: array
+      - collectionFormat: multi
+        description: 'target status (done, skipped, deferred, error) (repeat: any
+          of them)'
         in: query
+        items:
+          type: string
         name: result
-        type: string
-      - description: email route (event, platform, env)
+        type: array
+      - collectionFormat: multi
+        description: 'email route (event, platform, env) (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: transport
-        type: string
+        type: array
       - description: part of the recipient email or name
         in: query
         name: recipient
@@ -40646,6 +40763,20 @@ paths:
         in: query
         name: cursor
         type: string
+      - collectionFormat: multi
+        description: account status, any of them
+        in: query
+        items:
+          type: string
+        name: status
+        type: array
+      - collectionFormat: multi
+        description: password | google | passkey, any of them (page-number mode)
+        in: query
+        items:
+          type: string
+        name: signIn
+        type: array
       - description: page size (default 20)
         in: query
         name: pageSize

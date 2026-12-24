@@ -9,6 +9,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	calendarUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
 )
@@ -71,7 +72,7 @@ func (h *Handler) exerciseElevation(ctx *gin.Context) {
 // @Description  Requires exercises.elevations.read (super_admin only).
 // @Tags     exercises
 // @Produce  json
-// @Param    status  query  string  false  "pending | decided (approved or rejected) | approved | rejected; empty lists all"
+// @Param    status  query  []string  false  "pending | decided (approved or rejected) | approved | rejected (repeat: any of them); empty lists all"  collectionFormat(multi)
 // @Param    author  query  string  false  "user ID: only the requests this person made (their history)"
 // @Success  200  {object}  response.Response{data=[]elevationResponse}
 // @Router   /exercises/elevations [get]
@@ -85,7 +86,7 @@ func (h *Handler) listElevations(ctx *gin.Context) {
 		}
 		author = parsed
 	}
-	items, err := h.useCase.ListElevations(ctx, ctx.Query("status"), author)
+	items, err := h.useCase.ListElevations(ctx, utils.QueryValues(ctx, "status"), author)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

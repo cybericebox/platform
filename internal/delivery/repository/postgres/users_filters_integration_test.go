@@ -72,16 +72,18 @@ func TestUsersPage_FiltersBySignInConfirmationAndInactivity(t *testing.T) {
 		return ids
 	}
 	require.ElementsMatch(t, []uuid.UUID{pw, both, gg}, page(userRepo.PageParams{}))
-	require.ElementsMatch(t, []uuid.UUID{pw, both}, page(userRepo.PageParams{SignIn: "password"}))
-	require.ElementsMatch(t, []uuid.UUID{both, gg}, page(userRepo.PageParams{SignIn: "google"}))
-	require.Empty(t, page(userRepo.PageParams{SignIn: "passkey"}), "no passkey is stored yet")
+	require.ElementsMatch(t, []uuid.UUID{pw, both}, page(userRepo.PageParams{SignIns: []string{"password"}}))
+	require.ElementsMatch(t, []uuid.UUID{both, gg}, page(userRepo.PageParams{SignIns: []string{"google"}}))
+	require.Empty(t, page(userRepo.PageParams{SignIns: []string{"passkey"}}), "no passkey is stored yet")
+	require.ElementsMatch(t, []uuid.UUID{pw, both, gg}, page(userRepo.PageParams{SignIns: []string{"password", "google"}}), "any of the methods")
+	require.ElementsMatch(t, []uuid.UUID{pw, both, gg}, page(userRepo.PageParams{Statuses: []string{"active", "blocked", "incomplete"}}), "any of the statuses")
 	require.ElementsMatch(t, []uuid.UUID{pw, gg}, page(userRepo.PageParams{EmailConfirmed: "true"}))
 	require.ElementsMatch(t, []uuid.UUID{both}, page(userRepo.PageParams{EmailConfirmed: "false"}))
 	require.ElementsMatch(t, []uuid.UUID{both, gg}, page(userRepo.PageParams{InactiveDays: 30}))
 	require.ElementsMatch(
 		t,
 		[]uuid.UUID{gg},
-		page(userRepo.PageParams{InactiveDays: 60, SignIn: "google"}),
+		page(userRepo.PageParams{InactiveDays: 60, SignIns: []string{"google"}}),
 	)
 	require.Equal(t, []uuid.UUID{both, gg, pw}, page(userRepo.PageParams{}), "sorted by email")
 

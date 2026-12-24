@@ -34,11 +34,11 @@ func TestManageListsKeepEmailsOutOfObserverQueries(t *testing.T) {
 
 	count := func(search string, hide bool) int64 {
 		t.Helper()
-		n, err := repo.CountMatching(ctx, event.ID, -1, participantRepo.KindAll, search, nil, hide)
+		n, err := repo.CountMatching(ctx, event.ID, nil, participantRepo.KindAll, search, nil, hide)
 		if err != nil {
 			t.Fatalf("CountMatching: %v", err)
 		}
-		rows, err := repo.List(ctx, event.ID, -1, participantRepo.KindAll, search, nil, epCursorSentinelTime, epMaxUUID, 10, hide)
+		rows, err := repo.List(ctx, event.ID, nil, participantRepo.KindAll, search, nil, epCursorSentinelTime, epMaxUUID, 10, hide)
 		if err != nil || int64(len(rows)) != n {
 			t.Fatalf("List = %d rows err=%v, count %d", len(rows), err, n)
 		}
@@ -56,7 +56,7 @@ func TestManageListsKeepEmailsOutOfObserverQueries(t *testing.T) {
 
 	table := func(filters, sortKey string, hide bool) int64 {
 		t.Helper()
-		query := participantRepo.TableQuery{EventID: event.ID, StatusFilter: -1, Kind: participantRepo.KindAll, Filters: []byte(filters), SortKey: sortKey, Limit: 10, HideEmails: hide}
+		query := participantRepo.TableQuery{EventID: event.ID, Kind: participantRepo.KindAll, Filters: []byte(filters), SortKey: sortKey, Limit: 10, HideEmails: hide}
 		rows, err := repo.ListTable(ctx, query)
 		if err != nil {
 			t.Fatalf("ListTable: %v", err)
@@ -87,7 +87,7 @@ func TestManageListsKeepEmailsOutOfObserverQueries(t *testing.T) {
 			}
 		})
 	}
-	searched := participantRepo.TableQuery{EventID: event.ID, StatusFilter: -1, Kind: participantRepo.KindAll, Search: "hidden-taras", Filters: []byte("[]"), SortKey: "@date", Limit: 10, HideEmails: true}
+	searched := participantRepo.TableQuery{EventID: event.ID, Kind: participantRepo.KindAll, Search: "hidden-taras", Filters: []byte("[]"), SortKey: "@date", Limit: 10, HideEmails: true}
 	if n, err := repo.CountTable(ctx, searched); err != nil || n != 0 {
 		t.Fatalf("observer table search by address = %d err=%v", n, err)
 	}
@@ -159,7 +159,7 @@ func TestObserverSortsByTheMaskedAddress(t *testing.T) {
 	}
 	participants := func(hide bool) string {
 		t.Helper()
-		rows, err := repo.ListTable(ctx, participantRepo.TableQuery{EventID: event.ID, StatusFilter: -1, Kind: participantRepo.KindAll, Filters: []byte("[]"), SortKey: "@email", Limit: 10, HideEmails: hide})
+		rows, err := repo.ListTable(ctx, participantRepo.TableQuery{EventID: event.ID, Kind: participantRepo.KindAll, Filters: []byte("[]"), SortKey: "@email", Limit: 10, HideEmails: hide})
 		if err != nil {
 			t.Fatalf("ListTable: %v", err)
 		}

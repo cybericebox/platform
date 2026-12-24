@@ -3,6 +3,7 @@ package eventAnalytics
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -67,7 +68,8 @@ const (
 // IntegrityFilter narrows the list of flagged solves. A nil ID or an empty
 // value means no filter.
 type IntegrityFilter struct {
-	Signal      eventAnalyticsModel.IntegrityKind
+	// Signals keeps the solves with any of them.
+	Signals     []eventAnalyticsModel.IntegrityKind
 	TeamID      uuid.UUID
 	ChallengeID uuid.UUID
 	Reviewed    ReviewedFilter
@@ -263,7 +265,7 @@ func (u *EventAnalyticsUseCase) GetEventAnalyticsIntegrity(ctx context.Context, 
 		for _, s := range f.Signals {
 			view.Counts[s.Kind]++
 		}
-		if filter.Signal != "" && !hasSignal(f, filter.Signal) {
+		if len(filter.Signals) > 0 && !slices.ContainsFunc(filter.Signals, func(k eventAnalyticsModel.IntegrityKind) bool { return hasSignal(f, k) }) {
 			continue
 		}
 		view.Total++

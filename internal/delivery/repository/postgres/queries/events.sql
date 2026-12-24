@@ -229,7 +229,7 @@ FROM events
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
     OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (NOT sqlc.arg(narrowed)::boolean OR id = ANY (sqlc.arg(only_ids)::uuid[]))
-  AND (sqlc.arg(status)::text = '' OR
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= sqlc.arg(now)::timestamptz THEN 'archived'
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
@@ -237,10 +237,10 @@ WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text ||
          WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
-         ELSE 'started' END = sqlc.arg(status)::text)
+         ELSE 'started' END = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.narg(start_from)::timestamptz IS NULL OR start_at >= sqlc.narg(start_from)::timestamptz)
   AND (sqlc.narg(start_to)::timestamptz IS NULL OR start_at < sqlc.narg(start_to)::timestamptz)
-  AND (sqlc.narg(organizer_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = sqlc.narg(organizer_id)::uuid))
+  AND (coalesce(cardinality(sqlc.arg(organizer_ids)::uuid[]), 0) = 0 OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = ANY (sqlc.arg(organizer_ids)::uuid[])))
   AND (sqlc.arg(infrastructure)::text = '' OR infrastructure_allowed = (sqlc.arg(infrastructure)::text = 'true'))
   AND (sqlc.arg(needs_reservation)::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > sqlc.arg(now)::timestamptz)
@@ -293,7 +293,7 @@ FROM events
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
     OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (NOT sqlc.arg(narrowed)::boolean OR id = ANY (sqlc.arg(only_ids)::uuid[]))
-  AND (sqlc.arg(status)::text = '' OR
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= sqlc.arg(now)::timestamptz THEN 'archived'
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
@@ -301,10 +301,10 @@ WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text ||
          WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
-         ELSE 'started' END = sqlc.arg(status)::text)
+         ELSE 'started' END = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.narg(start_from)::timestamptz IS NULL OR start_at >= sqlc.narg(start_from)::timestamptz)
   AND (sqlc.narg(start_to)::timestamptz IS NULL OR start_at < sqlc.narg(start_to)::timestamptz)
-  AND (sqlc.narg(organizer_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = sqlc.narg(organizer_id)::uuid))
+  AND (coalesce(cardinality(sqlc.arg(organizer_ids)::uuid[]), 0) = 0 OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = ANY (sqlc.arg(organizer_ids)::uuid[])))
   AND (sqlc.arg(infrastructure)::text = '' OR infrastructure_allowed = (sqlc.arg(infrastructure)::text = 'true'))
   AND (sqlc.arg(needs_reservation)::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > sqlc.arg(now)::timestamptz)
@@ -408,7 +408,7 @@ CROSS JOIN LATERAL (
         ELSE ARRAY[]::text[] END) AS value) v
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
     OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (sqlc.arg(status)::text = '' OR
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= sqlc.arg(now)::timestamptz THEN 'archived'
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
@@ -416,10 +416,10 @@ WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text ||
          WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
-         ELSE 'started' END = sqlc.arg(status)::text)
+         ELSE 'started' END = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.narg(start_from)::timestamptz IS NULL OR start_at >= sqlc.narg(start_from)::timestamptz)
   AND (sqlc.narg(start_to)::timestamptz IS NULL OR start_at < sqlc.narg(start_to)::timestamptz)
-  AND (sqlc.narg(organizer_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = sqlc.narg(organizer_id)::uuid))
+  AND (coalesce(cardinality(sqlc.arg(organizer_ids)::uuid[]), 0) = 0 OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = ANY (sqlc.arg(organizer_ids)::uuid[])))
   AND (sqlc.arg(infrastructure)::text = '' OR infrastructure_allowed = (sqlc.arg(infrastructure)::text = 'true'))
   AND (sqlc.arg(needs_reservation)::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > sqlc.arg(now)::timestamptz)

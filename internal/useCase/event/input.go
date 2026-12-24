@@ -119,17 +119,18 @@ type BulkUpdateChallengeScoringInput struct {
 }
 
 type ListEventsFilter struct {
-	Search   string
-	Status   string
+	Search string
+	// Statuses, OrganizerIDs: any of them; empty does not filter.
+	Statuses []string
 	Cursor   uuid.UUID
 	Page     int
 	PageSize int
 	SortBy   string
 	SortDir  string
-	// StartFrom / StartTo bound the event start (to is exclusive); OrganizerID keeps the events the user manages;
+	// StartFrom / StartTo bound the event start (to is exclusive); OrganizerIDs keeps the events these users manage;
 	// Infrastructure is "", "true" or "false".
 	StartFrom, StartTo *time.Time
-	OrganizerID        uuid.UUID
+	OrganizerIDs       []uuid.UUID
 	Infrastructure     string
 	// NeedsReservation "true": only the stand events that have not finished and have no reservation.
 	NeedsReservation string
@@ -218,11 +219,11 @@ func (in UpdateConfigInput) toConfigInput(current eventConfigModel.EventConfig) 
 }
 
 // ListParticipantsFilter pages an event's participants, optionally narrowed
-// to one status (nil means any status), a name/email/pseudonym search and
+// to any of the statuses (empty means any status), a name/email/pseudonym search and
 // registration answer filters.
 type ListParticipantsFilter struct {
 	EventID  uuid.UUID
-	Status   *participantModel.Status
+	Statuses []participantModel.Status
 	Kind     participantRepo.Kind
 	Search   string
 	Fields   []AnswerFilter

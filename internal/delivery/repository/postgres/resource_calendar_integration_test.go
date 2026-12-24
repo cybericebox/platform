@@ -86,7 +86,7 @@ func TestResourceCalendarChangeRequests(t *testing.T) {
 	require.NoError(t, repo.CreateChangeRequest(ctx, c))
 
 	pending := calModel.ChangePending
-	list, err := repo.ListChangeRequests(ctx, &pending, nil)
+	list, err := repo.ListChangeRequests(ctx, []calModel.ChangeStatus{pending}, nil)
 	require.NoError(t, err)
 	require.Len(t, list, 1)
 	assert.Equal(t, e.Name, list[0].EventName)
@@ -108,8 +108,10 @@ func TestResourceCalendarChangeRequests(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, ok, "decided meanwhile")
 
-	list, _ = repo.ListChangeRequests(ctx, &pending, nil)
+	list, _ = repo.ListChangeRequests(ctx, []calModel.ChangeStatus{pending}, nil)
 	assert.Empty(t, list)
+	list, _ = repo.ListChangeRequests(ctx, []calModel.ChangeStatus{pending, calModel.ChangeApproved}, nil)
+	assert.Len(t, list, 1, "two statuses give their union")
 	other := uuid.Must(uuid.NewV7())
 	list, _ = repo.ListChangeRequests(ctx, nil, &other)
 	assert.Empty(t, list)

@@ -25,3 +25,19 @@ func GetOffsetPaginationParams(ctx *gin.Context) (pagination.OffsetParams, error
 	}
 	return p, nil
 }
+
+// QueryValues are the values of a repeated query parameter (?x=a&x=b), the empty ones left out: ?x= filters nothing.
+func QueryValues(ctx *gin.Context, name string) []string {
+	return NonEmpty(ctx.QueryArray(name))
+}
+
+// NonEmpty leaves the empty values out.
+func NonEmpty(values []string) []string {
+	var out []string
+	for _, v := range values {
+		if v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
+}

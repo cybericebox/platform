@@ -125,7 +125,7 @@ func TestGetEventAnalyticsIntegrity_ListsFlaggedSolves(t *testing.T) {
 
 	t.Run("filters", func(t *testing.T) {
 		got, err := f.uc.GetEventAnalyticsIntegrity(ctx, f.eventID, nil, nil, eventAnalyticsModel.DefaultIntegrityThresholds(),
-			eventAnalytics.IntegrityFilter{Signal: eventAnalyticsModel.IntegrityNoAccess})
+			eventAnalytics.IntegrityFilter{Signals: []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityNoAccess}})
 		require.NoError(t, err)
 		require.Len(t, got.Items, 1)
 		require.Equal(t, 1, got.Counts[eventAnalyticsModel.IntegrityTooFast], "chips keep counting the other signals")

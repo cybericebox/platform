@@ -430,19 +430,19 @@ func TestListEventMailJournal_EnvDeliveriesCountAsPlatform(t *testing.T) {
 
 	// The platform filter of an Event also matches the server-config route.
 	repo.EXPECT().ListDispatches(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.ListDispatchesParams) ([]postgres.ListDispatchesRow, error) {
-		require.Equal(t, "platform,env", p.TransportFilter)
-		require.Equal(t, eventID.String(), p.EventFilter)
+		require.Equal(t, []string{"platform", "platform", "env"}, p.TransportFilters)
+		require.Equal(t, []uuid.UUID{eventID}, p.EventFilters)
 		return []postgres.ListDispatchesRow{{ID: dispatchID}}, nil
 	})
 	repo.EXPECT().CountDispatches(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CountDispatchesParams) (int64, error) {
-		require.Equal(t, "platform,env", p.TransportFilter)
+		require.Equal(t, []string{"platform", "platform", "env"}, p.TransportFilters)
 		return 1, nil
 	})
 	repo.EXPECT().ListDispatchTargetsByDispatches(gomock.Any(), gomock.Any()).Return([]postgres.NotificationDispatchTarget{
 		{DispatchID: dispatchID, Channel: "email", Status: "done", Transport: "env"},
 	}, nil)
 
-	rows, total, err := uc.ListEventMailJournal(context.Background(), eventID, dispatchModel.ListDispatchesFilter{Transport: "platform"})
+	rows, total, err := uc.ListEventMailJournal(context.Background(), eventID, dispatchModel.ListDispatchesFilter{Transports: []string{"platform"}})
 	require.NoError(t, err)
 	require.EqualValues(t, 1, total)
 	require.Equal(t, "platform", rows[0].Targets[0].Transport, "an Event never sees the env route")
@@ -451,11 +451,11 @@ func TestListEventMailJournal_EnvDeliveriesCountAsPlatform(t *testing.T) {
 func TestListEventMailJournal_EventTransportFilterIsUntouched(t *testing.T) {
 	uc, repo, _ := newTestUseCase(t, config.SMTPConfig{}, nil)
 	repo.EXPECT().ListDispatches(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.ListDispatchesParams) ([]postgres.ListDispatchesRow, error) {
-		require.Equal(t, "event", p.TransportFilter)
+		require.Equal(t, []string{"event"}, p.TransportFilters)
 		return nil, nil
 	})
 	repo.EXPECT().CountDispatches(gomock.Any(), gomock.Any()).Return(int64(0), nil)
-	_, _, err := uc.ListEventMailJournal(context.Background(), uuid.Must(uuid.NewV7()), dispatchModel.ListDispatchesFilter{Transport: "event"})
+	_, _, err := uc.ListEventMailJournal(context.Background(), uuid.Must(uuid.NewV7()), dispatchModel.ListDispatchesFilter{Transports: []string{"event"}})
 	require.NoError(t, err)
 }
 

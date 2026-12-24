@@ -146,7 +146,7 @@ SELECT count(*)
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
 WHERE participant.event_id = $1::uuid
-  AND ($2::int < 0 OR participant.status = $2::int)
+  AND (coalesce(cardinality($2::int[]), 0) = 0 OR participant.status = ANY ($2::int[]))
   AND ($3::text = ''
     OR ($3::text = 'participants' AND participant.status = 2)
     OR ($3::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
@@ -162,19 +162,19 @@ WHERE participant.event_id = $1::uuid
 `
 
 type CountEventParticipantsParams struct {
-	EventID      uuid.UUID `json:"event_id"`
-	StatusFilter int32     `json:"status_filter"`
-	Kind         string    `json:"kind"`
-	Search       string    `json:"search"`
-	HideEmails   bool      `json:"hide_emails"`
-	FieldFilters []byte    `json:"field_filters"`
+	EventID       uuid.UUID `json:"event_id"`
+	StatusFilters []int32   `json:"status_filters"`
+	Kind          string    `json:"kind"`
+	Search        string    `json:"search"`
+	HideEmails    bool      `json:"hide_emails"`
+	FieldFilters  []byte    `json:"field_filters"`
 }
 
 // Mirrors ListEventParticipantsDetailed's status, kind, search and field filters.
 func (q *Queries) CountEventParticipants(ctx context.Context, arg CountEventParticipantsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countEventParticipants,
 		arg.EventID,
-		arg.StatusFilter,
+		arg.StatusFilters,
 		arg.Kind,
 		arg.Search,
 		arg.HideEmails,
@@ -226,7 +226,7 @@ FROM event_participants participant
                                         '@lastSeen', presence.last_seen_at,
                                         '@lastLab', lab.at) AS doc) listed
 WHERE participant.event_id = $3::uuid
-  AND ($4::int < 0 OR participant.status = $4::int)
+  AND (coalesce(cardinality($4::int[]), 0) = 0 OR participant.status = ANY ($4::int[]))
   AND ($5::text = ''
     OR ($5::text = 'participants' AND participant.status = 2)
     OR ($5::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
@@ -241,13 +241,13 @@ WHERE participant.event_id = $3::uuid
 `
 
 type CountEventParticipantsTableParams struct {
-	HideEmails   bool      `json:"hide_emails"`
-	WithAnswers  bool      `json:"with_answers"`
-	EventID      uuid.UUID `json:"event_id"`
-	StatusFilter int32     `json:"status_filter"`
-	Kind         string    `json:"kind"`
-	Search       string    `json:"search"`
-	Filters      []byte    `json:"filters"`
+	HideEmails    bool      `json:"hide_emails"`
+	WithAnswers   bool      `json:"with_answers"`
+	EventID       uuid.UUID `json:"event_id"`
+	StatusFilters []int32   `json:"status_filters"`
+	Kind          string    `json:"kind"`
+	Search        string    `json:"search"`
+	Filters       []byte    `json:"filters"`
 }
 
 // Mirrors ListEventParticipantsTable's filters.
@@ -256,7 +256,7 @@ func (q *Queries) CountEventParticipantsTable(ctx context.Context, arg CountEven
 		arg.HideEmails,
 		arg.WithAnswers,
 		arg.EventID,
-		arg.StatusFilter,
+		arg.StatusFilters,
 		arg.Kind,
 		arg.Search,
 		arg.Filters,
@@ -468,7 +468,7 @@ FROM event_participants participant
                                      LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
                    ON participant.invited AND participant.status = 1
 WHERE participant.event_id = $1::uuid
-  AND ($2::int < 0 OR participant.status = $2::int)
+  AND (coalesce(cardinality($2::int[]), 0) = 0 OR participant.status = ANY ($2::int[]))
   AND ($3::text = ''
     OR ($3::text = 'participants' AND participant.status = 2)
     OR ($3::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
@@ -489,7 +489,7 @@ LIMIT $9
 
 type ListEventParticipantsDetailedParams struct {
 	EventID         uuid.UUID `json:"event_id"`
-	StatusFilter    int32     `json:"status_filter"`
+	StatusFilters   []int32   `json:"status_filters"`
 	Kind            string    `json:"kind"`
 	Search          string    `json:"search"`
 	HideEmails      bool      `json:"hide_emails"`
@@ -536,7 +536,7 @@ type ListEventParticipantsDetailedRow struct {
 func (q *Queries) ListEventParticipantsDetailed(ctx context.Context, arg ListEventParticipantsDetailedParams) ([]ListEventParticipantsDetailedRow, error) {
 	rows, err := q.db.Query(ctx, listEventParticipantsDetailed,
 		arg.EventID,
-		arg.StatusFilter,
+		arg.StatusFilters,
 		arg.Kind,
 		arg.Search,
 		arg.HideEmails,
@@ -663,7 +663,7 @@ FROM event_participants participant
                                         '@lastSeen', presence.last_seen_at,
                                         '@lastLab', lab.at) AS doc) listed
 WHERE participant.event_id = $3::uuid
-  AND ($4::int < 0 OR participant.status = $4::int)
+  AND (coalesce(cardinality($4::int[]), 0) = 0 OR participant.status = ANY ($4::int[]))
   AND ($5::text = ''
     OR ($5::text = 'participants' AND participant.status = 2)
     OR ($5::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
@@ -682,17 +682,17 @@ LIMIT $11 OFFSET $10
 `
 
 type ListEventParticipantsTableParams struct {
-	HideEmails   bool      `json:"hide_emails"`
-	WithAnswers  bool      `json:"with_answers"`
-	EventID      uuid.UUID `json:"event_id"`
-	StatusFilter int32     `json:"status_filter"`
-	Kind         string    `json:"kind"`
-	Search       string    `json:"search"`
-	Filters      []byte    `json:"filters"`
-	SortDir      string    `json:"sort_dir"`
-	SortKey      string    `json:"sort_key"`
-	OffsetVal    int32     `json:"offset_val"`
-	LimitVal     int32     `json:"limit_val"`
+	HideEmails    bool      `json:"hide_emails"`
+	WithAnswers   bool      `json:"with_answers"`
+	EventID       uuid.UUID `json:"event_id"`
+	StatusFilters []int32   `json:"status_filters"`
+	Kind          string    `json:"kind"`
+	Search        string    `json:"search"`
+	Filters       []byte    `json:"filters"`
+	SortDir       string    `json:"sort_dir"`
+	SortKey       string    `json:"sort_key"`
+	OffsetVal     int32     `json:"offset_val"`
+	LimitVal      int32     `json:"limit_val"`
 }
 
 type ListEventParticipantsTableRow struct {
@@ -734,7 +734,7 @@ func (q *Queries) ListEventParticipantsTable(ctx context.Context, arg ListEventP
 		arg.HideEmails,
 		arg.WithAnswers,
 		arg.EventID,
-		arg.StatusFilter,
+		arg.StatusFilters,
 		arg.Kind,
 		arg.Search,
 		arg.Filters,

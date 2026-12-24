@@ -76,7 +76,7 @@ WHERE (sqlc.arg(scope_filter)::text = ''
     OR strpos(lower(b.subject), lower(sqlc.arg(search)::text)) > 0
     OR strpos(lower(b.inapp_title), lower(sqlc.arg(search)::text)) > 0
     OR strpos(lower(COALESCE(e.name, '')), lower(sqlc.arg(search)::text)) > 0)
-  AND (sqlc.arg(status_filter)::text = '' OR b.status = sqlc.arg(status_filter)::text)
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::text[]), 0) = 0 OR b.status = ANY (sqlc.arg(status_filters)::text[]))
 ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'subject' AND sqlc.arg(sort_dir)::text = 'asc' THEN lower(b.subject) END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'subject' AND sqlc.arg(sort_dir)::text = 'desc' THEN lower(b.subject) END DESC,
@@ -109,7 +109,7 @@ WHERE (sqlc.arg(scope_filter)::text = ''
     OR strpos(lower(b.subject), lower(sqlc.arg(search)::text)) > 0
     OR strpos(lower(b.inapp_title), lower(sqlc.arg(search)::text)) > 0
     OR strpos(lower(COALESCE(e.name, '')), lower(sqlc.arg(search)::text)) > 0)
-  AND (sqlc.arg(status_filter)::text = '' OR b.status = sqlc.arg(status_filter)::text);
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::text[]), 0) = 0 OR b.status = ANY (sqlc.arg(status_filters)::text[]));
 
 -- name: FinishNotificationBroadcast :exec
 UPDATE notification_broadcasts
@@ -147,8 +147,8 @@ FROM notification_dispatches d
 LEFT JOIN users u ON u.id = d.recipient_user_id
 LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id
 WHERE d.broadcast_id = sqlc.arg(broadcast_id)
-  AND (sqlc.arg(status_filter)::text = ''
-       OR COALESCE(NULLIF(t.status, ''), 'waiting') = sqlc.arg(status_filter)::text)
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::text[]), 0) = 0
+       OR COALESCE(NULLIF(t.status, ''), 'waiting') = ANY (sqlc.arg(status_filters)::text[]))
 ORDER BY (t.status = 'error') DESC NULLS LAST, d.created_at, d.id, t.channel
 LIMIT sqlc.arg(limit_val) OFFSET sqlc.arg(offset_val);
 
@@ -157,8 +157,8 @@ SELECT count(*)
 FROM notification_dispatches d
 LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id
 WHERE d.broadcast_id = sqlc.arg(broadcast_id)
-  AND (sqlc.arg(status_filter)::text = ''
-       OR COALESCE(NULLIF(t.status, ''), 'waiting') = sqlc.arg(status_filter)::text);
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::text[]), 0) = 0
+       OR COALESCE(NULLIF(t.status, ''), 'waiting') = ANY (sqlc.arg(status_filters)::text[]));
 
 -- name: ListPlatformBroadcastAudience :many
 -- kind: all | roles | users | filter. Only active, non-deleted accounts with an email. A filter narrows by every field

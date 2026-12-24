@@ -226,9 +226,14 @@ func TestEventJournal_ForcesEventAndKeepsFilters(t *testing.T) {
 	w := serve(uc, http.MethodGet, "/api/events/"+eventID.String()+"/manage/mail/journal?channel=email&result=error&transport=event", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Equal(t, eventID, uc.journalEvent)
-	require.Equal(t, "email", uc.journalF.Channel)
-	require.Equal(t, "error", uc.journalF.Result)
-	require.Equal(t, "event", uc.journalF.Transport)
+	require.Equal(t, []string{"email"}, uc.journalF.Channels)
+	require.Equal(t, []string{"error"}, uc.journalF.Results)
+	require.Equal(t, []string{"event"}, uc.journalF.Transports)
+
+	w = serve(uc, http.MethodGet, "/api/events/"+eventID.String()+"/manage/mail/journal?channel=email&channel=in_app&result=error&result=done", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, []string{"email", "in_app"}, uc.journalF.Channels)
+	require.Equal(t, []string{"error", "done"}, uc.journalF.Results)
 }
 
 func TestEventJournal_SortsByTheListedColumnsOnly(t *testing.T) {

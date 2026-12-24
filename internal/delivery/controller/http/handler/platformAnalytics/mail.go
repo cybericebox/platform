@@ -10,6 +10,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	platformAnalyticsModel "github.com/cybericebox/backend/internal/model/platformAnalytics"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -19,7 +20,7 @@ import (
 
 // MailUseCase is the port of the mail section.
 type MailUseCase interface {
-	GetMail(ctx context.Context, from, to *time.Time, channel, transport, notificationType string, includeTests bool) (platformAnalyticsUseCase.MailView, error)
+	GetMail(ctx context.Context, from, to *time.Time, channels, transports, notificationTypes []string, includeTests bool) (platformAnalyticsUseCase.MailView, error)
 }
 
 func (h *Handler) initMail(router *gin.RouterGroup) {
@@ -120,24 +121,24 @@ func toMailKeys(rows []platformAnalyticsUseCase.MailKeyView) []mailKeyResponse {
 	return out
 }
 
-// parseMailFilters reads channel, transport, type and includeTests.
-func parseMailFilters(ctx *gin.Context) (channel, transport, notificationType string, includeTests, ok bool) {
-	channel = ctx.Query("channel")
-	switch channel {
-	case "", platformAnalyticsUseCase.ChannelEmail, platformAnalyticsUseCase.ChannelInApp:
-	default:
-		response.AbortWithBadRequest(ctx, fmt.Errorf("unknown channel %q", channel))
-		return "", "", "", false, false
+// parseMailFilters reads channel, transport and type (each repeatable) and includeTests.
+func parseMailFilters(ctx *gin.Context) (channels, transports, types []string, includeTests, ok bool) {
+	channels = utils.QueryValues(ctx, "channel")
+	for _, channel := range channels {
+		if channel != platformAnalyticsUseCase.ChannelEmail && channel != platformAnalyticsUseCase.ChannelInApp {
+			response.AbortWithBadRequest(ctx, fmt.Errorf("unknown channel %q", channel))
+			return nil, nil, nil, false, false
+		}
 	}
 	if raw := ctx.Query("includeTests"); raw != "" {
 		parsed, err := strconv.ParseBool(raw)
 		if err != nil {
 			response.AbortWithBadRequest(ctx, err)
-			return "", "", "", false, false
+			return nil, nil, nil, false, false
 		}
 		includeTests = parsed
 	}
-	return channel, ctx.Query("transport"), ctx.Query("type"), includeTests, true
+	return channels, utils.QueryValues(ctx, "transport"), utils.QueryValues(ctx, "type"), includeTests, true
 }
 
 // mail godoc
@@ -147,9 +148,9 @@ func parseMailFilters(ctx *gin.Context) (channel, transport, notificationType st
 // @Produce  json
 // @Param    from          query  string  false  "period start (RFC 3339); absent = all time"
 // @Param    to            query  string  false  "period end, exclusive (RFC 3339); absent = now"
-// @Param    channel       query  string  false  "email | in_app; absent = all"
-// @Param    transport     query  string  false  "platform | event | env | unknown (email only)"
-// @Param    type          query  string  false  "notification type"
+// @Param    channel       query  []string  false  "email | in_app; absent = all (repeat: any of them)"  collectionFormat(multi)
+// @Param    transport     query  []string  false  "platform | event | env | unknown (email only) (repeat: any of them)"  collectionFormat(multi)
+// @Param    type          query  []string  false  "notification type (repeat: any of them)"  collectionFormat(multi)
 // @Param    includeTests  query  bool    false  "include SMTP test sends (default false)"
 // @Success  200   {object}  response.Response{data=mailResponse}
 // @Router   /analytics/mail [get]
@@ -158,7 +159,7 @@ func (h *Handler) mail(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	channel, transport, kind, includeTests, ok := parseMailFilters(ctx)
+	channels, transports, kinds, includeTests, ok := parseMailFilters(ctx)
 	if !ok {
 		return
 	}
@@ -167,9 +168,9 @@ func (h *Handler) mail(ctx *gin.Context) {
 			ctx.Request.Context(),
 			from,
 			to,
-			channel,
-			transport,
-			kind,
+			channels,
+			transports,
+			kinds,
 			includeTests,
 		)
 		return toMailResponse(view), err
@@ -183,9 +184,9 @@ func (h *Handler) mail(ctx *gin.Context) {
 // @Param    table         query  string  true   "daily | by_channel | by_transport | by_type | errors"
 // @Param    from          query  string  false  "period start (RFC 3339)"
 // @Param    to            query  string  false  "period end, exclusive (RFC 3339)"
-// @Param    channel       query  string  false  "email | in_app; absent = all"
-// @Param    transport     query  string  false  "platform | event | env | unknown (email only)"
-// @Param    type          query  string  false  "notification type"
+// @Param    channel       query  []string  false  "email | in_app; absent = all (repeat: any of them)"  collectionFormat(multi)
+// @Param    transport     query  []string  false  "platform | event | env | unknown (email only) (repeat: any of them)"  collectionFormat(multi)
+// @Param    type          query  []string  false  "notification type (repeat: any of them)"  collectionFormat(multi)
 // @Param    includeTests  query  bool    false  "include SMTP test sends (default false)"
 // @Success  200    {string}  string  "CSV"
 // @Router   /analytics/mail/export.csv [get]
@@ -201,11 +202,11 @@ func (h *Handler) exportMail(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	channel, transport, kind, includeTests, ok := parseMailFilters(ctx)
+	channels, transports, kinds, includeTests, ok := parseMailFilters(ctx)
 	if !ok {
 		return
 	}
-	view, err := h.useCase.GetMail(ctx.Request.Context(), from, to, channel, transport, kind, includeTests)
+	view, err := h.useCase.GetMail(ctx.Request.Context(), from, to, channels, transports, kinds, includeTests)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

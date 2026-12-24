@@ -9,6 +9,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -50,7 +51,7 @@ type fakeUC struct {
 	elevationReason       string
 	elevationAuthor       uuid.UUID
 	freeCapacity          calendarUseCase.FreeCapacityView
-	elevationStatus       string
+	elevationStatuses     []string
 	elevationDecision     exerciseUseCase.DecideElevationInput
 	deviceCall            string
 	flagPolicy            exerciseUseCase.FlagPolicy
@@ -2020,10 +2021,10 @@ func (f *fakeUC) GetElevation(_ context.Context, _ uuid.UUID) (exerciseUseCase.E
 
 func (f *fakeUC) ListElevations(
 	_ context.Context,
-	status string,
+	statuses []string,
 	author uuid.UUID,
 ) ([]exerciseUseCase.ElevationView, error) {
-	f.elevationStatus = status
+	f.elevationStatuses = statuses
 	f.elevationAuthor = author
 	return []exerciseUseCase.ElevationView{f.elevation}, f.err
 }
@@ -2234,8 +2235,11 @@ func TestResourceElevationRoutes(t *testing.T) {
 	}
 
 	super := build(rbac.RoleSuperAdmin, uc)
-	if w := do(super, http.MethodGet, "/api/exercises/elevations?status=pending", ""); w.Code != http.StatusOK || uc.elevationStatus != "pending" {
-		t.Fatalf("list: %d status=%q %s", w.Code, uc.elevationStatus, w.Body.String())
+	if w := do(super, http.MethodGet, "/api/exercises/elevations?status=pending", ""); w.Code != http.StatusOK || !slices.Equal(uc.elevationStatuses, []string{"pending"}) {
+		t.Fatalf("list: %d status=%q %s", w.Code, uc.elevationStatuses, w.Body.String())
+	}
+	if w := do(super, http.MethodGet, "/api/exercises/elevations?status=approved&status=rejected", ""); w.Code != http.StatusOK || !slices.Equal(uc.elevationStatuses, []string{"approved", "rejected"}) {
+		t.Fatalf("list of two statuses: %d status=%q", w.Code, uc.elevationStatuses)
 	}
 	w := do(super, http.MethodPost, "/api/exercises/elevations/"+elevationID.String()+"/approve",
 		`{"Note":"ok","Devices":[{"DeviceID":"`+uc.elevation.Requested[0].DeviceID.String()+`","Blocks":64}]}`)

@@ -83,16 +83,19 @@ func TestPlatformTestLabs_ListsEveryAuthorWithExerciseVariantAndCounts(t *testin
 		return rows, count
 	}
 	if rows, count := filtered(
-		platformStandRepo.TestLabFilter{Status: "active"},
+		platformStandRepo.TestLabFilter{Statuses: []string{"active"}},
 	); count != 1 || len(rows) != 1 ||
 		rows[0].ID != active.ID {
 		t.Fatalf("active filter: %d %+v", count, rows)
 	}
 	if rows, count := filtered(
-		platformStandRepo.TestLabFilter{Status: "expired"},
+		platformStandRepo.TestLabFilter{Statuses: []string{"expired"}},
 	); count != 1 || len(rows) != 1 ||
 		rows[0].AuthorID != second {
 		t.Fatalf("expired filter: %d %+v", count, rows)
+	}
+	if _, count := filtered(platformStandRepo.TestLabFilter{Statuses: []string{"active", "expired"}}); count != 2 {
+		t.Fatalf("two statuses give their union: %d", count)
 	}
 	if rows, count := filtered(
 		platformStandRepo.TestLabFilter{AuthorID: uuid.NullUUID{UUID: first, Valid: true}},
@@ -132,13 +135,13 @@ func TestPlatformTestLabs_ListsEveryAuthorWithExerciseVariantAndCounts(t *testin
 		}
 		return counts
 	}
-	if got := facet("status", platformStandRepo.TestLabFilter{Status: "active"}); got["active"] != 1 || got["expired"] != 1 {
+	if got := facet("status", platformStandRepo.TestLabFilter{Statuses: []string{"active"}}); got["active"] != 1 || got["expired"] != 1 {
 		t.Fatalf("status facet ignores the status filter: %v", got)
 	}
 	if got := facet("status", platformStandRepo.TestLabFilter{AuthorID: uuid.NullUUID{UUID: first, Valid: true}}); got["active"] != 1 || got["expired"] != 0 {
 		t.Fatalf("status facet follows the author filter: %v", got)
 	}
-	if got := facet("author", platformStandRepo.TestLabFilter{Status: "expired"}); got[second.String()] != 1 || got[first.String()] != 0 {
+	if got := facet("author", platformStandRepo.TestLabFilter{Statuses: []string{"expired"}}); got[second.String()] != 1 || got[first.String()] != 0 {
 		t.Fatalf("author facet follows the status filter: %v", got)
 	}
 	if got := facet("exercise", platformStandRepo.TestLabFilter{}); got[ex.ID.String()] != 2 || len(got) != 1 {

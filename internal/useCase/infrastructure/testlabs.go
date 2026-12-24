@@ -122,8 +122,8 @@ func NewTestLabsUseCase(deps TestLabsDependencies) *TestLabsUseCase {
 // TestLabsFilter narrows and orders the test labs of the admin table.
 type TestLabsFilter struct {
 	Search string
-	// Status is "", "active" (the lease runs) or "expired" (waits for the cleanup).
-	Status               string
+	// Statuses are "active" (the lease runs) or "expired" (waits for the cleanup); empty = all.
+	Statuses             []string
 	AuthorID, ExerciseID uuid.NullUUID
 	// SortBy is exercise, author, createdAt or expiresAt; SortDir asc or desc.
 	SortBy, SortDir string
@@ -154,7 +154,7 @@ func (u *TestLabsUseCase) TestLabFacets(ctx context.Context, field string, f Tes
 		return nil, model.ErrPlatform.WithMessage("Test laboratory facets are not available").Err()
 	}
 	counts, err := source.TestLabFacet(ctx, field, platformStandRepo.TestLabFilter{
-		Search: f.Search, Status: f.Status, AuthorID: f.AuthorID, ExerciseID: f.ExerciseID, Now: u.now(),
+		Search: f.Search, Statuses: f.Statuses, AuthorID: f.AuthorID, ExerciseID: f.ExerciseID, Now: u.now(),
 	})
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to count the test laboratories").Err()
@@ -180,7 +180,7 @@ func (u *TestLabsUseCase) ListTestLabsFiltered(
 	if source, ok := u.source.(filteredTestLabSource); ok {
 		filter := platformStandRepo.TestLabFilter{
 			Search:     f.Search,
-			Status:     f.Status,
+			Statuses:   f.Statuses,
 			AuthorID:   f.AuthorID,
 			ExerciseID: f.ExerciseID,
 			SortBy:     f.SortBy,
@@ -188,7 +188,7 @@ func (u *TestLabsUseCase) ListTestLabsFiltered(
 			Limit:      int32(pageSize),
 			Offset:     int32((page - 1) * pageSize),
 		}
-		if f.Status != "" || f.SortBy == "status" {
+		if len(f.Statuses) > 0 || f.SortBy == "status" {
 			filter.Now = u.now() // the lease state is read against the clock
 		}
 		items, total, err = source.ListTestLabsFiltered(ctx, filter)

@@ -238,7 +238,7 @@ func TestParticipantList_StatusFilterAndCount(t *testing.T) {
 		t.Fatalf("Update B: %v", err)
 	}
 
-	pendingOnly, err := repo.List(ctx, event.ID, int32(participantModel.StatusPending), participantRepo.KindAll, "", nil, epCursorSentinelTime, epMaxUUID, 10, false)
+	pendingOnly, err := repo.List(ctx, event.ID, []int32{int32(participantModel.StatusPending)}, participantRepo.KindAll, "", nil, epCursorSentinelTime, epMaxUUID, 10, false)
 	if err != nil {
 		t.Fatalf("List (pending only): %v", err)
 	}
@@ -246,7 +246,12 @@ func TestParticipantList_StatusFilterAndCount(t *testing.T) {
 		t.Fatalf("List (pending only) = %+v, want exactly [userA]", pendingOnly)
 	}
 
-	all, err := repo.List(ctx, event.ID, -1, participantRepo.KindAll, "", nil, epCursorSentinelTime, epMaxUUID, 10, false)
+	both, err := repo.List(ctx, event.ID, []int32{int32(participantModel.StatusPending), int32(participantModel.StatusApproved)}, participantRepo.KindAll, "", nil, epCursorSentinelTime, epMaxUUID, 10, false)
+	if err != nil || len(both) != 2 {
+		t.Fatalf("two statuses give their union: %+v err=%v", both, err)
+	}
+
+	all, err := repo.List(ctx, event.ID, nil, participantRepo.KindAll, "", nil, epCursorSentinelTime, epMaxUUID, 10, false)
 	if err != nil {
 		t.Fatalf("List (all): %v", err)
 	}
@@ -254,28 +259,28 @@ func TestParticipantList_StatusFilterAndCount(t *testing.T) {
 		t.Fatalf("List (all) = %+v, want 2 rows", all)
 	}
 
-	pendingCount, err := repo.Count(ctx, event.ID, int32(participantModel.StatusPending), participantRepo.KindAll)
+	pendingCount, err := repo.Count(ctx, event.ID, []int32{int32(participantModel.StatusPending)}, participantRepo.KindAll)
 	if err != nil || pendingCount != 1 {
 		t.Fatalf("Count (pending): count=%d err=%v", pendingCount, err)
 	}
 
-	allCount, err := repo.Count(ctx, event.ID, -1, participantRepo.KindAll)
+	allCount, err := repo.Count(ctx, event.ID, nil, participantRepo.KindAll)
 	if err != nil || allCount != 2 {
 		t.Fatalf("Count (all): count=%d err=%v", allCount, err)
 	}
 
-	searched, err := repo.List(ctx, event.ID, -1, participantRepo.KindAll, "PLIST-B@", nil, epCursorSentinelTime, epMaxUUID, 10, false)
+	searched, err := repo.List(ctx, event.ID, nil, participantRepo.KindAll, "PLIST-B@", nil, epCursorSentinelTime, epMaxUUID, 10, false)
 	if err != nil {
 		t.Fatalf("List (search): %v", err)
 	}
 	if len(searched) != 1 || searched[0].Participant.UserID != userB {
 		t.Fatalf("List (search) = %+v, want exactly [userB]", searched)
 	}
-	searchCount, err := repo.CountMatching(ctx, event.ID, -1, participantRepo.KindAll, "PLIST-B@", nil, false)
+	searchCount, err := repo.CountMatching(ctx, event.ID, nil, participantRepo.KindAll, "PLIST-B@", nil, false)
 	if err != nil || searchCount != 1 {
 		t.Fatalf("CountMatching (search): count=%d err=%v", searchCount, err)
 	}
-	missCount, err := repo.CountMatching(ctx, event.ID, -1, participantRepo.KindAll, "nobody-here", nil, false)
+	missCount, err := repo.CountMatching(ctx, event.ID, nil, participantRepo.KindAll, "nobody-here", nil, false)
 	if err != nil || missCount != 0 {
 		t.Fatalf("CountMatching (miss): count=%d err=%v", missCount, err)
 	}
@@ -306,7 +311,7 @@ func TestParticipant_EventDeleteCascades(t *testing.T) {
 		t.Fatalf("Get after parent delete must be not-found, got %v", err)
 	}
 
-	count, err := repo.Count(ctx, event.ID, -1, participantRepo.KindAll)
+	count, err := repo.Count(ctx, event.ID, nil, participantRepo.KindAll)
 	if err != nil || count != 0 {
 		t.Fatalf("Count after parent delete: count=%d err=%v", count, err)
 	}

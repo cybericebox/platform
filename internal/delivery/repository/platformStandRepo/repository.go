@@ -85,11 +85,11 @@ type (
 	}
 
 	Filter struct {
-		EventID  uuid.NullUUID
+		// EventIDs, Statuses, Kinds: any of them; empty does not filter. Kinds are KindEvent or KindModerators.
+		EventIDs []uuid.UUID
 		Statuses []eventStandModel.Status
-		// Kind is "" for every stand, KindEvent or KindModerators.
-		Kind   string
-		Search string
+		Kinds    []string
+		Search   string
 		// SortBy is event, team, status, updatedAt, statusChangedAt or generation ("": the newest change first).
 		SortBy, SortDir string
 		Limit           int32
@@ -115,7 +115,7 @@ func (r *Repository) List(ctx context.Context, filter Filter) ([]Stand, int64, e
 		}
 	}
 	rows, err := r.q.ListPlatformStands(ctx, postgres.ListPlatformStandsParams{
-		EventID: filter.EventID, Statuses: statuses, Kind: filter.Kind, Search: filter.Search, LimitVal: filter.Limit, OffsetVal: filter.Offset,
+		EventIds: filter.EventIDs, Statuses: statuses, Kinds: filter.Kinds, Search: filter.Search, LimitVal: filter.Limit, OffsetVal: filter.Offset,
 		SortBy: filter.SortBy, SortDir: filter.SortDir,
 	})
 	if err != nil {
@@ -182,11 +182,11 @@ func (r *Repository) ListTestLabs(ctx context.Context, search string, limit, off
 	return r.ListTestLabsFiltered(ctx, TestLabFilter{Search: search, Limit: limit, Offset: offset})
 }
 
-// TestLabFilter narrows and orders the test labs. Status is "", "active" (the lease runs) or "expired"; SortBy is
+// TestLabFilter narrows and orders the test labs. Statuses are "active" (the lease runs) or "expired"; SortBy is
 // exercise, author, createdAt or expiresAt ("": the newest first).
 type TestLabFilter struct {
 	Search               string
-	Status               string
+	Statuses             []string
 	AuthorID, ExerciseID uuid.NullUUID
 	SortBy, SortDir      string
 	Now                  time.Time
@@ -200,7 +200,7 @@ func (r *Repository) ListTestLabsFiltered(
 ) ([]TestLab, int64, error) {
 	rows, err := r.q.ListPlatformTestLabs(ctx, postgres.ListPlatformTestLabsParams{
 		Search:     f.Search,
-		Status:     f.Status,
+		Statuses:   f.Statuses,
 		Now:        f.Now,
 		AuthorID:   f.AuthorID,
 		ExerciseID: f.ExerciseID,
@@ -259,7 +259,7 @@ func (r *Repository) StandFacet(ctx context.Context, field string, filter Filter
 		statuses = append(statuses, int16(status))
 	}
 	rows, err := r.q.FacetPlatformStands(ctx, postgres.FacetPlatformStandsParams{
-		Field: field, EventID: filter.EventID, Statuses: statuses, Kind: filter.Kind, Search: filter.Search,
+		Field: field, EventIds: filter.EventIDs, Statuses: statuses, Kinds: filter.Kinds, Search: filter.Search,
 	})
 	if err != nil {
 		return nil, err
@@ -291,7 +291,7 @@ func TestLabFacetFields() []string { return []string{"status", "author", "exerci
 // the table; the field's own filter is ignored.
 func (r *Repository) TestLabFacet(ctx context.Context, field string, f TestLabFilter) (map[string]int64, error) {
 	rows, err := r.q.FacetPlatformTestLabs(ctx, postgres.FacetPlatformTestLabsParams{
-		Field: field, Now: f.Now, Search: f.Search, Status: f.Status, AuthorID: f.AuthorID, ExerciseID: f.ExerciseID,
+		Field: field, Now: f.Now, Search: f.Search, Statuses: f.Statuses, AuthorID: f.AuthorID, ExerciseID: f.ExerciseID,
 	})
 	if err != nil {
 		return nil, err

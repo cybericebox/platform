@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -753,9 +754,9 @@ func (u *MailUseCase) ListEventMailJournalSorted(ctx context.Context, eventID uu
 // eventJournalFilter forces the event. An Event knows two routes, its own SMTP and the platform: a delivery through
 // the server-config fallback counts as the platform, in the filter and in the rows (showPlatformRoute).
 func eventJournalFilter(eventID uuid.UUID, f dispatchModel.ListDispatchesFilter) dispatchModel.ListDispatchesFilter {
-	f.Event = eventID.String()
-	if f.Transport == dispatchModel.TransportPlatform || f.Transport == dispatchModel.TransportEnv {
-		f.Transport = dispatchModel.TransportPlatform + "," + dispatchModel.TransportEnv
+	f.EventIDs = []uuid.UUID{eventID}
+	if slices.Contains(f.Transports, dispatchModel.TransportPlatform) || slices.Contains(f.Transports, dispatchModel.TransportEnv) {
+		f.Transports = append(slices.Clone(f.Transports), dispatchModel.TransportPlatform, dispatchModel.TransportEnv)
 	}
 	return f
 }

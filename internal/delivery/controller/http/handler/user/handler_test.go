@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -66,7 +67,7 @@ func TestListUsers_OffsetPageContract(t *testing.T) {
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/users?page=3&pageSize=25&sortBy=name&sortDir=asc&status=active", nil))
 	if w.Code != http.StatusOK || uc.listFilter.Page != 3 || uc.listFilter.PageSize != 25 ||
-		uc.listFilter.SortBy != "name" || uc.listFilter.SortDir != "asc" || uc.listFilter.Status != userModel.UserStatusActive {
+		uc.listFilter.SortBy != "name" || uc.listFilter.SortDir != "asc" || !slices.Equal(uc.listFilter.Statuses, []userModel.UserStatus{userModel.UserStatusActive}) {
 		t.Fatalf("offset list: status=%d filter=%+v body=%s", w.Code, uc.listFilter, w.Body.String())
 	}
 	if !bytes.Contains(w.Body.Bytes(), []byte(`"Page":3`)) || !bytes.Contains(w.Body.Bytes(), []byte(`"Total":0`)) {
@@ -558,7 +559,7 @@ func TestUserFacetsReadTheFieldAndTheOtherFilters(t *testing.T) {
 		),
 	)
 
-	if w.Code != http.StatusOK || uc.facetField != "signIn" || uc.facetFilter.Status != "active" ||
+	if w.Code != http.StatusOK || uc.facetField != "signIn" || !slices.Equal(uc.facetFilter.Statuses, []userModel.UserStatus{"active"}) ||
 		uc.facetFilter.EmailConfirmed != "true" ||
 		uc.facetFilter.InactiveDays != 30 ||
 		len(uc.facetFilter.Roles) != 1 ||
@@ -571,7 +572,19 @@ func TestUserFacetsReadTheFieldAndTheOtherFilters(t *testing.T) {
 			w.Body.String(),
 		)
 	}
-	for _, target := range []string{"/api/users/facets", "/api/users/facets?field=picture", "/api/users/facets?field=role&signIn=sms"} {
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/users/facets?field=role&status=active&status=blocked&signIn=google&signIn=password", nil))
+	if w.Code != http.StatusOK || !slices.Equal(uc.facetFilter.Statuses, []userModel.UserStatus{"active", "blocked"}) ||
+		!slices.Equal(uc.facetFilter.SignIns, []string{"google", "password"}) {
+		t.Fatalf("several values: %d %+v", w.Code, uc.facetFilter)
+	}
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/users?page=1&pageSize=10&status=active&status=blocked&signIn=google&signIn=passkey", nil))
+	if w.Code != http.StatusOK || !slices.Equal(uc.listFilter.Statuses, []userModel.UserStatus{"active", "blocked"}) ||
+		!slices.Equal(uc.listFilter.SignIns, []string{"google", "passkey"}) {
+		t.Fatalf("several values of the list: %d %+v", w.Code, uc.listFilter)
+	}
+	for _, target := range []string{"/api/users/facets", "/api/users/facets?field=picture", "/api/users/facets?field=role&signIn=sms", "/api/users/facets?field=role&signIn=google&signIn=sms"} {
 		w = httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, target, nil))
 		if w.Code != http.StatusBadRequest {

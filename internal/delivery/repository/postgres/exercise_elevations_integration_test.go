@@ -69,9 +69,12 @@ func TestResourceElevationLifecycleInTheDatabase(t *testing.T) {
 	require.Equal(t, resourcesModel.ElevationPending, latest.Status, "the open request comes first")
 
 	pending := resourcesModel.ElevationPending
-	list, err := repo.ListElevations(ctx, resourcesModel.ElevationFilter{Status: &pending})
+	list, err := repo.ListElevations(ctx, resourcesModel.ElevationFilter{Statuses: []resourcesModel.ElevationStatus{pending}})
 	require.NoError(t, err)
 	require.Len(t, list, 2)
+	union, err := repo.ListElevations(ctx, resourcesModel.ElevationFilter{Statuses: []resourcesModel.ElevationStatus{pending, resourcesModel.ElevationApproved}})
+	require.NoError(t, err)
+	require.Greater(t, len(union), len(list), "two statuses give their union")
 	byExercise, err := repo.ListElevations(
 		ctx,
 		resourcesModel.ElevationFilter{ExerciseID: uuid.NullUUID{UUID: ex.ID, Valid: true}},

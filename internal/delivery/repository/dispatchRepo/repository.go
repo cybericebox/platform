@@ -165,8 +165,8 @@ func (r *Repository) Get(ctx context.Context, id uuid.UUID) (dispatchModel.Dispa
 func (r *Repository) SortKeys(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter, sort dispatchModel.EventSort, after *pagination.SortCursor, limit int32) ([]dispatchModel.SortKey, error) {
 	params := postgres.ListDispatchSortKeysParams{
 		SortBy: sort.By, WithAddress: sort.WithAddress, ShownChannel: sort.Channel, EventID: eventID,
-		TypeFilter: f.Type, StatusFilter: f.Status, UserFilter: f.User, FromFilter: f.From, ToFilter: f.To, RecipientFilter: f.Recipient,
-		ChannelFilter: f.Channel, ResultFilter: f.Result, TransportFilter: f.Transport,
+		TypeFilters: f.Types, StatusFilters: f.Statuses, UserFilter: f.User, FromFilter: f.From, ToFilter: f.To, RecipientFilter: f.Recipient,
+		ChannelFilters: f.Channels, ResultFilters: f.Results, TransportFilters: f.Transports,
 		Descending: sort.Desc, FirstPage: after == nil, LimitVal: limit,
 	}
 	if after != nil {
@@ -186,30 +186,30 @@ func (r *Repository) SortKeys(ctx context.Context, eventID uuid.UUID, f dispatch
 // List returns one journal page with every dispatch's targets.
 func (r *Repository) List(ctx context.Context, f dispatchModel.ListDispatchesFilter) ([]dispatchModel.DispatchDetail, int64, error) {
 	rows, err := r.q.ListDispatches(ctx, postgres.ListDispatchesParams{
-		TypeFilter:      f.Type,
-		StatusFilter:    f.Status,
-		UserFilter:      f.User,
-		EventFilter:     f.Event,
-		RecipientFilter: f.Recipient,
-		FromFilter:      f.From,
-		ToFilter:        f.To,
-		ChannelFilter:   f.Channel,
-		ResultFilter:    f.Result,
-		TransportFilter: f.Transport,
-		CursorFilter:    f.Cursor,
-		LimitVal:        f.Limit,
-		OffsetVal:       f.Offset,
-		SortBy:          f.SortBy,
-		SortDir:         f.SortDir,
-		Ids:             f.IDs,
+		TypeFilters:      f.Types,
+		StatusFilters:    f.Statuses,
+		UserFilter:       f.User,
+		EventFilters:     f.EventIDs,
+		RecipientFilter:  f.Recipient,
+		FromFilter:       f.From,
+		ToFilter:         f.To,
+		ChannelFilters:   f.Channels,
+		ResultFilters:    f.Results,
+		TransportFilters: f.Transports,
+		CursorFilter:     f.Cursor,
+		LimitVal:         f.Limit,
+		OffsetVal:        f.Offset,
+		SortBy:           f.SortBy,
+		SortDir:          f.SortDir,
+		Ids:              f.IDs,
 	})
 	if err != nil {
 		return nil, 0, err
 	}
 	total, err := r.q.CountDispatches(ctx, postgres.CountDispatchesParams{
-		TypeFilter: f.Type, StatusFilter: f.Status, UserFilter: f.User, EventFilter: f.Event,
+		TypeFilters: f.Types, StatusFilters: f.Statuses, UserFilter: f.User, EventFilters: f.EventIDs,
 		RecipientFilter: f.Recipient, FromFilter: f.From, ToFilter: f.To,
-		ChannelFilter: f.Channel, ResultFilter: f.Result, TransportFilter: f.Transport,
+		ChannelFilters: f.Channels, ResultFilters: f.Results, TransportFilters: f.Transports,
 	})
 	if err != nil {
 		return nil, 0, err
@@ -362,17 +362,17 @@ func (r *Repository) Facet(
 	f dispatchModel.ListDispatchesFilter,
 ) (map[string]int64, error) {
 	rows, err := r.q.FacetDispatches(ctx, postgres.FacetDispatchesParams{
-		Field:           field,
-		TypeFilter:      f.Type,
-		StatusFilter:    f.Status,
-		UserFilter:      f.User,
-		EventFilter:     f.Event,
-		RecipientFilter: f.Recipient,
-		FromFilter:      f.From,
-		ToFilter:        f.To,
-		ChannelFilter:   f.Channel,
-		ResultFilter:    f.Result,
-		TransportFilter: f.Transport,
+		Field:            field,
+		TypeFilters:      f.Types,
+		StatusFilters:    f.Statuses,
+		UserFilter:       f.User,
+		EventFilters:     f.EventIDs,
+		RecipientFilter:  f.Recipient,
+		FromFilter:       f.From,
+		ToFilter:         f.To,
+		ChannelFilters:   f.Channels,
+		ResultFilters:    f.Results,
+		TransportFilters: f.Transports,
 	})
 	if err != nil {
 		return nil, err

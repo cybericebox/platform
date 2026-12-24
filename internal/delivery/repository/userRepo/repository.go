@@ -92,7 +92,7 @@ type ListParams struct {
 	PeopleFilter
 	Search          string
 	Roles           []string
-	Status          string
+	Statuses        []string
 	CursorCreatedAt time.Time
 	CursorID        uuid.UUID
 	Limit           int32
@@ -100,17 +100,18 @@ type ListParams struct {
 
 type PageParams struct {
 	PeopleFilter
-	Search  string
-	Roles   []string
-	Status  string
-	SortBy  string
-	SortDir string
-	Limit   int32
-	Offset  int32
-	// EmailConfirmed is "", "true" or "false"; SignIn is "", "password", "google" or "passkey" (passkey
+	Search string
+	Roles  []string
+	// Statuses and SignIns: any of them; empty does not filter.
+	Statuses []string
+	SortBy   string
+	SortDir  string
+	Limit    int32
+	Offset   int32
+	// EmailConfirmed is "", "true" or "false"; SignIns are "password", "google" or "passkey" (passkey
 	// matches nobody until passkeys are stored); InactiveDays 0 means any.
 	EmailConfirmed string
-	SignIn         string
+	SignIns        []string
 	InactiveDays   int32
 }
 
@@ -140,7 +141,7 @@ func New(q Queries) *Repository {
 func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]userModel.User, error) {
 	rows, err := r.q.ListUsersCursor(ctx, postgres.ListUsersCursorParams{
 		GroupIds: p.GroupIDs, EventIds: p.EventIDs, EventPart: p.EventPart, ActiveDays: p.ActiveDays,
-		Search: p.Search, Roles: p.Roles, Status: p.Status, CursorCreatedAt: p.CursorCreatedAt, CursorID: p.CursorID, LimitVal: p.Limit,
+		Search: p.Search, Roles: p.Roles, Statuses: p.Statuses, CursorCreatedAt: p.CursorCreatedAt, CursorID: p.CursorID, LimitVal: p.Limit,
 	})
 	if err != nil {
 		return nil, err
@@ -154,9 +155,9 @@ func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]userModel.
 
 func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]userModel.User, error) {
 	rows, err := r.q.ListUsersPage(ctx, postgres.ListUsersPageParams{
-		Search: p.Search, Roles: p.Roles, Status: p.Status, SortBy: p.SortBy,
+		Search: p.Search, Roles: p.Roles, Statuses: p.Statuses, SortBy: p.SortBy,
 		SortDir: p.SortDir, LimitVal: p.Limit, OffsetVal: p.Offset,
-		EmailConfirmed: p.EmailConfirmed, SignIn: p.SignIn, InactiveDays: p.InactiveDays,
+		EmailConfirmed: p.EmailConfirmed, SignIns: p.SignIns, InactiveDays: p.InactiveDays,
 		GroupIds: p.GroupIDs, EventIds: p.EventIDs, EventPart: p.EventPart, ActiveDays: p.ActiveDays,
 	})
 	if err != nil {
@@ -190,15 +191,15 @@ func (r *Repository) Choosable(ctx context.Context, eventIDs, groupIDs []uuid.UU
 }
 
 // Count returns the number of users matching the search/roles filter.
-func (r *Repository) Count(ctx context.Context, search string, roles []string, status string) (int64, error) {
-	return r.q.CountUsers(ctx, postgres.CountUsersParams{Search: search, Roles: roles, Status: status})
+func (r *Repository) Count(ctx context.Context, search string, roles, statuses []string) (int64, error) {
+	return r.q.CountUsers(ctx, postgres.CountUsersParams{Search: search, Roles: roles, Statuses: statuses})
 }
 
 // CountFiltered counts the users of an offset-mode list with all its filters.
 func (r *Repository) CountFiltered(ctx context.Context, p PageParams) (int64, error) {
 	return r.q.CountUsers(ctx, postgres.CountUsersParams{
-		Search: p.Search, Roles: p.Roles, Status: p.Status,
-		EmailConfirmed: p.EmailConfirmed, SignIn: p.SignIn, InactiveDays: p.InactiveDays,
+		Search: p.Search, Roles: p.Roles, Statuses: p.Statuses,
+		EmailConfirmed: p.EmailConfirmed, SignIns: p.SignIns, InactiveDays: p.InactiveDays,
 		GroupIds: p.GroupIDs, EventIds: p.EventIDs, EventPart: p.EventPart, ActiveDays: p.ActiveDays,
 	})
 }
@@ -571,8 +572,8 @@ func (r *Repository) Facet(
 	p PageParams,
 ) (map[string]int64, error) {
 	rows, err := r.q.CountUsersFacet(ctx, postgres.CountUsersFacetParams{
-		Field: field, Search: p.Search, Roles: p.Roles, Status: p.Status,
-		EmailConfirmed: p.EmailConfirmed, SignIn: p.SignIn, InactiveDays: p.InactiveDays,
+		Field: field, Search: p.Search, Roles: p.Roles, Statuses: p.Statuses,
+		EmailConfirmed: p.EmailConfirmed, SignIns: p.SignIns, InactiveDays: p.InactiveDays,
 		GroupIds: p.GroupIDs, EventIds: p.EventIDs, EventPart: p.EventPart, ActiveDays: p.ActiveDays,
 	})
 	if err != nil {

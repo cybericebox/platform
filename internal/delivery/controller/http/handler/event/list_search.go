@@ -64,7 +64,7 @@ type participantsTablePageResponse struct {
 // listParticipantsTable is the offset mode of listParticipants (`page` set):
 // filters and sorting over every column.
 // private: the caller sees the addresses in full (seesPersonalData).
-func (h *Handler) listParticipantsTable(ctx *gin.Context, id uuid.UUID, status *participantModel.Status, kind participantRepo.Kind, search string, fields []eventUseCase.AnswerFilter, private bool) {
+func (h *Handler) listParticipantsTable(ctx *gin.Context, id uuid.UUID, statuses []participantModel.Status, kind participantRepo.Kind, search string, fields []eventUseCase.AnswerFilter, private bool) {
 	page, err := utils.GetOffsetPaginationParams(ctx)
 	if err != nil {
 		response.AbortWithBadRequest(ctx, err)
@@ -79,7 +79,7 @@ func (h *Handler) listParticipantsTable(ctx *gin.Context, id uuid.UUID, status *
 		return
 	}
 	res, err := h.useCase.ListParticipantsTable(ctx, eventUseCase.ParticipantsTableQuery{
-		EventID: id, Status: status, Kind: kind, Search: search, Filters: fields, Sort: sort, Page: page.Page, PageSize: page.PageSize,
+		EventID: id, Statuses: statuses, Kind: kind, Search: search, Filters: fields, Sort: sort, Page: page.Page, PageSize: page.PageSize,
 		HideEmails: !private,
 	})
 	if err != nil {

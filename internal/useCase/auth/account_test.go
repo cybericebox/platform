@@ -129,7 +129,7 @@ func TestDeleteAccount_LastSuperAdmin_Blocked(t *testing.T) {
 	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).
 		Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "active", HashedPassword: hashedPassword(t, "Correct!1")}, nil).Times(2)
-	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Status: "active"}).Return(int64(1), nil)
+	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Statuses: []string{"active"}}).Return(int64(1), nil)
 	// no UpdateUser / RevokeUserSessions expectations: the cascade must not run
 
 	err := uc.DeleteAccount(context.Background(), uid, "Correct!1")
@@ -146,7 +146,7 @@ func TestDeleteAccount_SuperAdminWithPeer_Allowed(t *testing.T) {
 	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).
 		Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "active", HashedPassword: hashedPassword(t, "Correct!1")}, nil).Times(2)
-	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Status: "active"}).Return(int64(2), nil)
+	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Statuses: []string{"active"}}).Return(int64(2), nil)
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	repo.EXPECT().RevokeUserSessions(gomock.Any(), gomock.Any()).Return(revokedRows(1), nil)
 	repo.EXPECT().DeleteUserProviders(gomock.Any(), uid).Return(int64(0), nil)

@@ -348,10 +348,7 @@ func (u *EventUseCase) ListParticipants(ctx context.Context, f ListParticipantsF
 	if !f.Kind.Valid() {
 		return ParticipantsListResult{}, participantModel.ErrParticipantKindInvalid.Err()
 	}
-	statusFilter := int32(-1)
-	if f.Status != nil {
-		statusFilter = int32(*f.Status)
-	}
+	statusFilter := statusCodes(f.Statuses)
 	curTs, curID := cursorSentinelTime, maxUUID
 	if f.Cursor != uuid.Nil {
 		if row, err := u.participants.Get(ctx, f.EventID, f.Cursor); err == nil {
@@ -643,4 +640,13 @@ func (u *EventUseCase) participantViews(ctx context.Context, eventID uuid.UUID, 
 		items = append(items, participant)
 	}
 	return items, nil
+}
+
+// statusCodes are the statuses as the queries filter by them; nil filters nothing.
+func statusCodes(statuses []participantModel.Status) []int32 {
+	var out []int32
+	for _, s := range statuses {
+		out = append(out, int32(s))
+	}
+	return out
 }

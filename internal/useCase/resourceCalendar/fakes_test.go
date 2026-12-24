@@ -2,6 +2,7 @@ package resourceCalendarUseCase
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -123,10 +124,10 @@ func (m *memStore) DecideChangeRequest(_ context.Context, c *calModel.ChangeRequ
 	m.changes[c.ID] = &cp
 	return true, nil
 }
-func (m *memStore) ListChangeRequests(_ context.Context, status *calModel.ChangeStatus, eventID *uuid.UUID) ([]calModel.NamedChangeRequest, error) {
+func (m *memStore) ListChangeRequests(_ context.Context, statuses []calModel.ChangeStatus, eventID *uuid.UUID) ([]calModel.NamedChangeRequest, error) {
 	var out []calModel.NamedChangeRequest
 	for _, c := range m.changes {
-		if (status == nil || c.Status == *status) && (eventID == nil || c.EventID == *eventID) {
+		if (len(statuses) == 0 || slices.Contains(statuses, c.Status)) && (eventID == nil || c.EventID == *eventID) {
 			out = append(out, calModel.NamedChangeRequest{ChangeRequest: *c, EventName: "Event", EventTag: "ev"})
 		}
 	}

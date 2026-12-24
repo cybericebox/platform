@@ -127,7 +127,8 @@ func TestListGroupsFilters(t *testing.T) {
 	}
 	assert.Equal(t, []string{"b", "a"}, list(errorJournalUseCase.GroupFilter{}), "newest first")
 	assert.Equal(t, []string{"b"}, list(errorJournalUseCase.GroupFilter{Kinds: []errorJournal.Kind{errorJournal.KindPanic}}))
-	assert.Equal(t, []string{"a"}, list(errorJournalUseCase.GroupFilter{Status: errorJournal.StatusResolved}))
+	assert.Equal(t, []string{"a"}, list(errorJournalUseCase.GroupFilter{Statuses: []errorJournal.Status{errorJournal.StatusResolved}}))
+	assert.Equal(t, []string{"b", "a"}, list(errorJournalUseCase.GroupFilter{Statuses: []errorJournal.Status{errorJournal.StatusOpen, errorJournal.StatusResolved}}), "two statuses give their union")
 	from := t0.Add(12 * time.Hour)
 	assert.Equal(t, []string{"b"}, list(errorJournalUseCase.GroupFilter{From: &from}))
 	to := t0.Add(12 * time.Hour)

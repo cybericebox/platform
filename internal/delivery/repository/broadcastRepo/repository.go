@@ -103,7 +103,7 @@ func (r *Repository) Content(ctx context.Context, id uuid.UUID) (dispatchModel.B
 func (r *Repository) List(ctx context.Context, f broadcastModel.ListFilter) ([]broadcastModel.Broadcast, error) {
 	rows, err := r.q.ListNotificationBroadcasts(ctx, postgres.ListNotificationBroadcastsParams{
 		ScopeFilter: f.Scope, CursorFilter: f.Cursor, LimitVal: f.Limit, OffsetVal: f.Offset,
-		Search: f.Search, StatusFilter: f.Status, SortBy: f.SortBy, SortDir: f.SortDir,
+		Search: f.Search, StatusFilters: f.Statuses, SortBy: f.SortBy, SortDir: f.SortDir,
 	})
 	if err != nil {
 		return nil, err
@@ -150,18 +150,18 @@ func (r *Repository) Cancel(ctx context.Context, id uuid.UUID) (bool, error) {
 func (r *Repository) CountDeliveries(
 	ctx context.Context,
 	id uuid.UUID,
-	status string,
+	statuses []string,
 ) (int64, error) {
 	return r.q.CountBroadcastDeliveries(ctx, postgres.CountBroadcastDeliveriesParams{
-		BroadcastID: uuid.NullUUID{UUID: id, Valid: true}, StatusFilter: status,
+		BroadcastID: uuid.NullUUID{UUID: id, Valid: true}, StatusFilters: statuses,
 	})
 }
 
-// Deliveries lists the recipients' outcomes, failures first. status is "", "error", "done" or "waiting".
+// Deliveries lists the recipients' outcomes, failures first. statuses are "error", "done" or "waiting"; empty lists all.
 func (r *Repository) Deliveries(
 	ctx context.Context,
 	id uuid.UUID,
-	status string,
+	statuses []string,
 	limit, offset int32,
 ) ([]broadcastModel.Delivery, error) {
 	rows, err := r.q.ListBroadcastDeliveries(ctx, postgres.ListBroadcastDeliveriesParams{
@@ -169,9 +169,9 @@ func (r *Repository) Deliveries(
 			UUID:  id,
 			Valid: true,
 		},
-		StatusFilter: status,
-		LimitVal:     limit,
-		OffsetVal:    offset,
+		StatusFilters: statuses,
+		LimitVal:      limit,
+		OffsetVal:     offset,
 	})
 	if err != nil {
 		return nil, err
@@ -314,6 +314,6 @@ func nonNilIDs(v []uuid.UUID) []uuid.UUID {
 // Count is how many broadcasts the filter (scope, search, status) matches.
 func (r *Repository) Count(ctx context.Context, f broadcastModel.ListFilter) (int64, error) {
 	return r.q.CountNotificationBroadcasts(ctx, postgres.CountNotificationBroadcastsParams{
-		ScopeFilter: f.Scope, Search: f.Search, StatusFilter: f.Status,
+		ScopeFilter: f.Scope, Search: f.Search, StatusFilters: f.Statuses,
 	})
 }

@@ -12,7 +12,7 @@ type (
 	// send is one target (email or in-app) of a notification dispatch.
 	MailView struct {
 		Period platformAnalyticsModel.Period
-		// The filters the report was built with.
+		// The filters the report was built with; several values of one are joined by commas.
 		Channel      string
 		Transport    string
 		Type         string

@@ -160,7 +160,7 @@ type (
 		GetElevation(ctx context.Context, id uuid.UUID) (exerciseUseCase.ElevationView, error)
 		ListElevations(
 			ctx context.Context,
-			status string,
+			statuses []string,
 			author uuid.UUID,
 		) ([]exerciseUseCase.ElevationView, error)
 		CountPendingElevations(ctx context.Context) (int64, error)

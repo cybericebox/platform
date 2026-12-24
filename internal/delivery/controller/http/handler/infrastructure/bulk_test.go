@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -146,7 +147,7 @@ func TestListFiltersAndSortingAreValidated(t *testing.T) {
 			nil,
 		),
 	)
-	if w.Code != http.StatusOK || uc.testLabsFilter.Status != "expired" ||
+	if w.Code != http.StatusOK || !slices.Equal(uc.testLabsFilter.Statuses, []string{"expired"}) ||
 		uc.testLabsFilter.SortBy != "author" ||
 		uc.testLabsFilter.AuthorID.UUID != author {
 		t.Fatalf("status = %d filter = %+v", w.Code, uc.testLabsFilter)
@@ -199,6 +200,16 @@ func TestFacetsReadTheListFilters(t *testing.T) {
 	if w.Code != http.StatusOK || uc.facetField != "status" || uc.testLabsFilter.AuthorID.UUID != author ||
 		uc.testLabsFilter.SortBy != "" || !strings.Contains(w.Body.String(), `"Counts":{"active":3}`) {
 		t.Fatalf("test lab facets: %d %s %+v", w.Code, w.Body.String(), uc.testLabsFilter)
+	}
+	first, second := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	w = get("/api/infrastructure/stands/facets?field=kind&eventId=" + first.String() + "&eventId=" + second.String() + "&status=failed&status=removed&kind=event&kind=moderators")
+	if w.Code != http.StatusOK || !slices.Equal(uc.standsFilter.EventIDs, []uuid.UUID{first, second}) || len(uc.standsFilter.Statuses) != 2 ||
+		!slices.Equal(uc.standsFilter.Kinds, []string{"event", "moderators"}) {
+		t.Fatalf("several values: %d %+v", w.Code, uc.standsFilter)
+	}
+	w = get("/api/infrastructure/test-labs/facets?field=author&status=active&status=expired")
+	if w.Code != http.StatusOK || !slices.Equal(uc.testLabsFilter.Statuses, []string{"active", "expired"}) {
+		t.Fatalf("several test lab statuses: %d %+v", w.Code, uc.testLabsFilter)
 	}
 	for _, path := range []string{
 		"/api/infrastructure/stands/facets?field=bogus",

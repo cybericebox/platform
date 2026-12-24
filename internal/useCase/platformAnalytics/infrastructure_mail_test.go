@@ -3,6 +3,7 @@ package platformAnalytics
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -17,15 +18,15 @@ import (
 type infraMailStore struct {
 	Store
 
-	calls      int
-	bucket     string
-	step       float64
-	limit      int32
-	filter     platformAnalyticsRepo.MailFilter
-	options    bool
-	optChannel string
-	errCalls   int
-	err        error
+	calls       int
+	bucket      string
+	step        float64
+	limit       int32
+	filter      platformAnalyticsRepo.MailFilter
+	options     bool
+	optChannels []string
+	errCalls    int
+	err         error
 
 	counts   platformAnalyticsRepo.InfraStandCounts
 	kinds    platformAnalyticsRepo.InfraKindCounts
@@ -96,8 +97,8 @@ func (s *infraMailStore) MailErrors(_ context.Context, _, _ time.Time, _ platfor
 	return s.errs, s.err
 }
 
-func (s *infraMailStore) MailOptions(_ context.Context, _, _ time.Time, channel string, includeTests bool) (platformAnalyticsRepo.MailOptions, error) {
-	s.optChannel = channel
+func (s *infraMailStore) MailOptions(_ context.Context, _, _ time.Time, channels []string, includeTests bool) (platformAnalyticsRepo.MailOptions, error) {
+	s.optChannels = channels
 	s.options = includeTests
 	return s.opts, s.err
 }
@@ -273,7 +274,7 @@ func TestMailReportTotalsRatesAndDenseDays(t *testing.T) {
 	}
 	from := day(28)
 	to := day(31)
-	got, err := imUseCase(store).GetMail(context.Background(), &from, &to, "", " platform ", "", false)
+	got, err := imUseCase(store).GetMail(context.Background(), &from, &to, nil, []string{" platform "}, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +287,7 @@ func TestMailReportTotalsRatesAndDenseDays(t *testing.T) {
 	if got.ByTransport[0].Key != "platform" || got.ByTransport[0].Total != 18 || got.ByTransport[1].Key != "event" {
 		t.Fatalf("transports must be ordered by volume: %+v", got.ByTransport)
 	}
-	if store.filter.Transport != "platform" || store.filter.IncludeTests || store.limit != mailErrorsTop {
+	if !slices.Equal(store.filter.Transports, []string{"platform"}) || store.filter.IncludeTests || store.limit != mailErrorsTop {
 		t.Fatalf("filter = %+v limit=%d", store.filter, store.limit)
 	}
 	if len(got.Errors) != 1 || got.Errors[0].Code != "550 5.1.1" {
@@ -300,7 +301,7 @@ func TestMailReportTotalsRatesAndDenseDays(t *testing.T) {
 func TestMailEmptyPeriodHasNoRateAndKeepsTheSelectedFilterOption(t *testing.T) {
 	store := &infraMailStore{}
 	from, to := imDays(7)
-	got, err := imUseCase(store).GetMail(context.Background(), from, to, "", "env", "smtp_test", true)
+	got, err := imUseCase(store).GetMail(context.Background(), from, to, nil, []string{"env"}, []string{"smtp_test"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +324,7 @@ func TestMailFiltersAreCachedSeparately(t *testing.T) {
 		channel, transport, kind string
 		tests                    bool
 	}{{"", "", "", false}, {"", "", "", false}, {"", "event", "", false}, {"", "", "x", false}, {"", "", "", true}, {"in_app", "", "", false}, {"email", "", "", false}} {
-		if _, err := uc.GetMail(context.Background(), from, to, tc.channel, tc.transport, tc.kind, tc.tests); err != nil {
+		if _, err := uc.GetMail(context.Background(), from, to, []string{tc.channel}, []string{tc.transport}, []string{tc.kind}, tc.tests); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -341,11 +342,11 @@ func TestMailChannelFilterReachesTheStoreAndSkipsSMTPErrorsForInApp(t *testing.T
 		Days: []platformAnalyticsRepo.MailDay{{Day: time.Date(2026, 9, 29, 0, 0, 0, 0, time.UTC), MailCount: platformAnalyticsRepo.MailCount{Deferred: 3}}},
 	}}
 	from, to := imDays(7)
-	view, err := imUseCase(store).GetMail(context.Background(), from, to, "", "", "", false)
+	view, err := imUseCase(store).GetMail(context.Background(), from, to, nil, nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store.filter.Channel != "" || store.errCalls != 1 || store.optChannel != "" {
+	if store.filter.Channels != nil || store.errCalls != 1 || store.optChannels != nil {
 		t.Fatalf("all: filter = %+v errCalls = %d", store.filter, store.errCalls)
 	}
 	if len(view.ByChannel) != 2 || view.ByChannel[0].Key != "email" || view.ByChannel[0].Total != 10 || view.ByChannel[0].Deferred != 3 || view.ByChannel[1].Key != "in_app" {
@@ -356,23 +357,23 @@ func TestMailChannelFilterReachesTheStoreAndSkipsSMTPErrorsForInApp(t *testing.T
 	}
 
 	store.errCalls = 0
-	view, err = imUseCase(store).GetMail(context.Background(), from, to, "in_app", "", "", false)
+	view, err = imUseCase(store).GetMail(context.Background(), from, to, []string{"in_app"}, nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store.filter.Channel != "in_app" || store.optChannel != "in_app" || store.errCalls != 0 || view.Channel != "in_app" || view.Errors == nil || len(view.Errors) != 0 {
-		t.Fatalf("in_app: filter = %+v optChannel = %q errCalls = %d errors = %#v", store.filter, store.optChannel, store.errCalls, view.Errors)
+	if !slices.Equal(store.filter.Channels, []string{"in_app"}) || !slices.Equal(store.optChannels, []string{"in_app"}) || store.errCalls != 0 || view.Channel != "in_app" || view.Errors == nil || len(view.Errors) != 0 {
+		t.Fatalf("in_app: filter = %+v optChannels = %q errCalls = %d errors = %#v", store.filter, store.optChannels, store.errCalls, view.Errors)
 	}
 
 	// An unknown channel reads as all.
-	if _, err = imUseCase(store).GetMail(context.Background(), from, to, "sms", "", "", false); err != nil || store.filter.Channel != "" {
+	if _, err = imUseCase(store).GetMail(context.Background(), from, to, []string{"sms"}, nil, nil, false); err != nil || store.filter.Channels != nil {
 		t.Fatalf("unknown channel: filter = %+v err = %v", store.filter, err)
 	}
 }
 
 func TestMailRejectsAnInvalidPeriod(t *testing.T) {
 	from := imNow
-	if _, err := imUseCase(&infraMailStore{}).GetMail(context.Background(), &from, &from, "", "", "", false); err == nil {
+	if _, err := imUseCase(&infraMailStore{}).GetMail(context.Background(), &from, &from, nil, nil, nil, false); err == nil {
 		t.Fatal("expected an invalid period error")
 	}
 }
@@ -384,7 +385,7 @@ func TestGetMailIncludesTheOutcomeFunnels(t *testing.T) {
 		ApplicationsSubmitted: 4, ApplicationsApproved: 1, ApplicationsRejected: 1, ApplicationDecisionSamples: 2, ApplicationDecisionMedianSeconds: 120,
 	}}
 	from, to := imDays(7)
-	view, err := imUseCase(store).GetMail(context.Background(), from, to, "", "", "", false)
+	view, err := imUseCase(store).GetMail(context.Background(), from, to, nil, nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,7 +395,7 @@ func TestGetMailIncludesTheOutcomeFunnels(t *testing.T) {
 		t.Fatalf("funnels: %+v", f)
 	}
 	store.err = errors.New("boom")
-	if _, err = imUseCase(&infraMailStore{err: store.err}).GetMail(context.Background(), from, to, "", "", "", false); err == nil {
+	if _, err = imUseCase(&infraMailStore{err: store.err}).GetMail(context.Background(), from, to, nil, nil, nil, false); err == nil {
 		t.Fatal("a failing store fails the report")
 	}
 }

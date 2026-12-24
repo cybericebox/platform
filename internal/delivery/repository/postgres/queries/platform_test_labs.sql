@@ -23,9 +23,9 @@ WHERE NOT (d.group_name = '' AND d.lab_name = '' AND d.event_id IS NULL)
     OR v.name ILIKE '%' || sqlc.arg(search)::text || '%'
     OR u.email ILIKE '%' || sqlc.arg(search)::text || '%'
     OR (u.first_name || ' ' || u.last_name) ILIKE '%' || sqlc.arg(search)::text || '%')
-  AND (sqlc.arg(status)::text = ''
-    OR (sqlc.arg(status)::text = 'active' AND d.expires_at > sqlc.arg(now)::timestamptz)
-    OR (sqlc.arg(status)::text = 'expired' AND d.expires_at <= sqlc.arg(now)::timestamptz))
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0
+    OR ('active' = ANY (sqlc.arg(statuses)::text[]) AND d.expires_at > sqlc.arg(now)::timestamptz)
+    OR ('expired' = ANY (sqlc.arg(statuses)::text[]) AND d.expires_at <= sqlc.arg(now)::timestamptz))
   AND (sqlc.narg(author_id)::uuid IS NULL OR d.created_by = sqlc.narg(author_id)::uuid)
   AND (sqlc.narg(exercise_id)::uuid IS NULL OR v.exercise_id = sqlc.narg(exercise_id)::uuid)
 ORDER BY
@@ -79,9 +79,9 @@ FROM (SELECT CASE sqlc.arg(field)::text
           OR v.name ILIKE '%' || sqlc.arg(search)::text || '%'
           OR u.email ILIKE '%' || sqlc.arg(search)::text || '%'
           OR (u.first_name || ' ' || u.last_name) ILIKE '%' || sqlc.arg(search)::text || '%')
-        AND (sqlc.arg(field)::text = 'status' OR sqlc.arg(status)::text = ''
-          OR (sqlc.arg(status)::text = 'active' AND d.expires_at > sqlc.arg(now)::timestamptz)
-          OR (sqlc.arg(status)::text = 'expired' AND d.expires_at <= sqlc.arg(now)::timestamptz))
+        AND (sqlc.arg(field)::text = 'status' OR coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0
+          OR ('active' = ANY (sqlc.arg(statuses)::text[]) AND d.expires_at > sqlc.arg(now)::timestamptz)
+          OR ('expired' = ANY (sqlc.arg(statuses)::text[]) AND d.expires_at <= sqlc.arg(now)::timestamptz))
         AND (sqlc.arg(field)::text = 'author' OR sqlc.narg(author_id)::uuid IS NULL OR d.created_by = sqlc.narg(author_id)::uuid)
         AND (sqlc.arg(field)::text = 'exercise' OR sqlc.narg(exercise_id)::uuid IS NULL OR v.exercise_id = sqlc.narg(exercise_id)::uuid)) x
 WHERE x.key IS NOT NULL

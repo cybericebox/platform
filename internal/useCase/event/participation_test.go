@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/stretchr/testify/require"
+	"slices"
 	"testing"
 	"time"
 
@@ -610,8 +611,8 @@ func TestListParticipants_FirstPage_FiltersByStatus(t *testing.T) {
 			if arg.EventID != eventID {
 				t.Fatalf("want EventID = %v, got %v", eventID, arg.EventID)
 			}
-			if arg.StatusFilter != int32(participantModel.StatusPending) || arg.Kind != "applications" {
-				t.Fatalf("want StatusFilter = Pending and applications kind, got %d %q", arg.StatusFilter, arg.Kind)
+			if !slices.Equal(arg.StatusFilters, []int32{int32(participantModel.StatusPending)}) || arg.Kind != "applications" {
+				t.Fatalf("want StatusFilters = Pending and applications kind, got %v %q", arg.StatusFilters, arg.Kind)
 			}
 			return []postgres.ListEventParticipantsDetailedRow{
 				{EventID: eventID, UserID: participantID, Status: int16(participantModel.StatusPending), CreatedAt: t0, FirstName: "Olena", LastName: "Koval", Email: "olena@example.test", DisplayName: "Olena Koval"},
@@ -621,7 +622,7 @@ func TestListParticipants_FirstPage_FiltersByStatus(t *testing.T) {
 	expectParticipantListSides(q, 3)
 
 	res, err := uc.ListParticipants(context.Background(), event.ListParticipantsFilter{
-		EventID: eventID, Status: &status, Kind: participantRepo.KindApplications,
+		EventID: eventID, Statuses: []participantModel.Status{status}, Kind: participantRepo.KindApplications,
 	})
 	if err != nil {
 		t.Fatalf("ListParticipants: %v", err)
@@ -652,7 +653,7 @@ func TestListParticipants_PassesSearchToListAndCount(t *testing.T) {
 		})
 	q.EXPECT().ListLatestRegistrationAnswersForUsers(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetEventByID(gomock.Any(), gomock.Any()).Return(postgres.Event{}, pgx.ErrNoRows).AnyTimes()
-	q.EXPECT().CountEventParticipants(gomock.Any(), postgres.CountEventParticipantsParams{EventID: eventID, StatusFilter: -1, Kind: "participants", Search: "olena", FieldFilters: []byte(`[{"key":"city","op":"contains","value":"Kyiv"}]`)}).Return(int64(1), nil)
+	q.EXPECT().CountEventParticipants(gomock.Any(), postgres.CountEventParticipantsParams{EventID: eventID, Kind: "participants", Search: "olena", FieldFilters: []byte(`[{"key":"city","op":"contains","value":"Kyiv"}]`)}).Return(int64(1), nil)
 	q.EXPECT().CountEventParticipantKinds(gomock.Any(), gomock.Any()).Return(postgres.CountEventParticipantKindsRow{}, nil)
 
 	res, err := uc.ListParticipants(context.Background(), event.ListParticipantsFilter{EventID: eventID, Kind: participantRepo.KindParticipants, Search: "olena", Fields: []event.AnswerFilter{{Key: "city", Op: event.AnswerFilterContains, Value: "Kyiv"}}})
@@ -682,8 +683,8 @@ func TestListParticipants_NoFilter_UsesSentinel(t *testing.T) {
 
 	q.EXPECT().ListEventParticipantsDetailed(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.ListEventParticipantsDetailedParams) ([]postgres.ListEventParticipantsDetailedRow, error) {
-			if arg.StatusFilter != -1 || arg.Kind != "" {
-				t.Fatalf("want StatusFilter = -1 (any) and no kind, got %d %q", arg.StatusFilter, arg.Kind)
+			if arg.StatusFilters != nil || arg.Kind != "" {
+				t.Fatalf("want no status filter and no kind, got %v %q", arg.StatusFilters, arg.Kind)
 			}
 			return nil, nil
 		})

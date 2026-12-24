@@ -31,7 +31,7 @@ type TableSort struct {
 // ParticipantsTableQuery is one page of the manage participants table.
 type ParticipantsTableQuery struct {
 	EventID  uuid.UUID
-	Status   *participantModel.Status
+	Statuses []participantModel.Status
 	Kind     participantRepo.Kind
 	Search   string
 	Filters  []AnswerFilter
@@ -128,12 +128,8 @@ func (u *EventUseCase) ListParticipantsTable(ctx context.Context, q Participants
 		sortKey = alias
 	}
 	page, pageSize := tablePage(q.Page, q.PageSize)
-	statusFilter := int32(-1)
-	if q.Status != nil {
-		statusFilter = int32(*q.Status)
-	}
 	query := participantRepo.TableQuery{
-		EventID: q.EventID, StatusFilter: statusFilter, Kind: q.Kind, Search: q.Search,
+		EventID: q.EventID, StatusFilters: statusCodes(q.Statuses), Kind: q.Kind, Search: q.Search,
 		Filters: answerFiltersJSON(q.Filters), WithAnswers: withAnswers, SortKey: sortKey, SortDesc: q.Sort.Desc,
 		Limit: int32(pageSize), Offset: int32((page - 1) * pageSize), HideEmails: q.HideEmails,
 	}

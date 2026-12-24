@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -357,7 +358,7 @@ func TestStandsFiltersAndPaging(t *testing.T) {
 		t.Fatalf("status %d: %s", recorder.Code, recorder.Body)
 	}
 	f := uc.standsFilter
-	if f.EventID.UUID != eventID || !f.EventID.Valid || f.Search != "red" || f.Page != 2 || f.PageSize != 25 ||
+	if !slices.Equal(f.EventIDs, []uuid.UUID{eventID}) || f.Search != "red" || f.Page != 2 || f.PageSize != 25 ||
 		len(f.Statuses) != 2 || f.Statuses[0] != eventStandModel.StatusCreating || f.Statuses[1] != eventStandModel.StatusReady {
 		t.Fatalf("filter = %+v", f)
 	}
@@ -373,8 +374,8 @@ func TestStandsFiltersAndPaging(t *testing.T) {
 		t.Fatalf("defaults = %+v", uc.standsFilter)
 	}
 	do(router, http.MethodGet, "/api/infrastructure/stands?kind=moderators")
-	if uc.standsFilter.Kind != "moderators" {
-		t.Fatalf("kind = %q, want moderators", uc.standsFilter.Kind)
+	if !slices.Equal(uc.standsFilter.Kinds, []string{"moderators"}) {
+		t.Fatalf("kinds = %q, want moderators", uc.standsFilter.Kinds)
 	}
 	for _, bad := range []string{"kind=other", "status=broken", "eventId=nope", "page=-1", "pageSize=100000"} {
 		if code := do(router, http.MethodGet, "/api/infrastructure/stands?"+bad).Code; code != http.StatusBadRequest {

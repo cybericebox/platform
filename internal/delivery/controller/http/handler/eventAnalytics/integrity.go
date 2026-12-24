@@ -12,6 +12,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/internal/model/usertext"
@@ -187,7 +188,7 @@ type (
 // @Param id path string true "event ID"
 // @Param from query string false "period start (RFC 3339)"
 // @Param to query string false "period end, exclusive (RFC 3339)"
-// @Param signal query string false "only solves with this signal"
+// @Param signal query []string false "only solves with this signal (repeat: any of them)"  collectionFormat(multi)
 // @Param teamId query string false "only this team"
 // @Param challengeId query string false "only this task"
 // @Param reviewed query string false "yes or no; default both"
@@ -333,12 +334,12 @@ func parseThresholds(ctx *gin.Context) (eventAnalyticsModel.IntegrityThresholds,
 
 func parseIntegrityFilter(ctx *gin.Context) (eventAnalyticsUseCase.IntegrityFilter, bool) {
 	var filter eventAnalyticsUseCase.IntegrityFilter
-	if raw := ctx.Query("signal"); raw != "" {
+	for _, raw := range utils.QueryValues(ctx, "signal") {
 		if !eventAnalyticsModel.ValidIntegrityKind(raw) {
 			response.AbortWithBadRequest(ctx)
 			return filter, false
 		}
-		filter.Signal = eventAnalyticsModel.IntegrityKind(raw)
+		filter.Signals = append(filter.Signals, eventAnalyticsModel.IntegrityKind(raw))
 	}
 	for name, target := range map[string]*uuid.UUID{"teamId": &filter.TeamID, "challengeId": &filter.ChallengeID} {
 		if raw := ctx.Query(name); raw != "" {

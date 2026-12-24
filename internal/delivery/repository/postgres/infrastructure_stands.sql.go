@@ -87,9 +87,9 @@ FROM (SELECT CASE $1::text
       FROM event_team_stands s
                JOIN events e ON e.id = s.event_id
                JOIN event_teams t ON t.id = s.event_team_id
-      WHERE ($1::text = 'event' OR $2::uuid IS NULL OR s.event_id = $2::uuid)
+      WHERE ($1::text = 'event' OR coalesce(cardinality($2::uuid[]), 0) = 0 OR s.event_id = ANY ($2::uuid[]))
         AND ($1::text = 'status' OR $3::smallint[] IS NULL OR s.status = ANY($3::smallint[]))
-        AND ($1::text = 'kind' OR $4::text = '' OR ($4::text = 'moderators') = t.moderators)
+        AND ($1::text = 'kind' OR coalesce(cardinality($4::text[]), 0) = 0 OR (CASE WHEN t.moderators THEN 'moderators' ELSE 'event' END) = ANY ($4::text[]))
         AND ($5::text = ''
           OR e.name ILIKE '%' || $5::text || '%'
           OR e.tag ILIKE '%' || $5::text || '%'
@@ -99,11 +99,11 @@ GROUP BY x.key
 `
 
 type FacetPlatformStandsParams struct {
-	Field    string        `json:"field"`
-	EventID  uuid.NullUUID `json:"event_id"`
-	Statuses []int16       `json:"statuses"`
-	Kind     string        `json:"kind"`
-	Search   string        `json:"search"`
+	Field    string      `json:"field"`
+	EventIds []uuid.UUID `json:"event_ids"`
+	Statuses []int16     `json:"statuses"`
+	Kinds    []string    `json:"kinds"`
+	Search   string      `json:"search"`
 }
 
 type FacetPlatformStandsRow struct {
@@ -116,9 +116,9 @@ type FacetPlatformStandsRow struct {
 func (q *Queries) FacetPlatformStands(ctx context.Context, arg FacetPlatformStandsParams) ([]FacetPlatformStandsRow, error) {
 	rows, err := q.db.Query(ctx, facetPlatformStands,
 		arg.Field,
-		arg.EventID,
+		arg.EventIds,
 		arg.Statuses,
-		arg.Kind,
+		arg.Kinds,
 		arg.Search,
 	)
 	if err != nil {
@@ -180,9 +180,9 @@ SELECT s.event_id, e.name AS event_name, e.tag AS event_tag, s.event_team_id, t.
 FROM event_team_stands s
 JOIN events e ON e.id = s.event_id
 JOIN event_teams t ON t.id = s.event_team_id
-WHERE ($1::uuid IS NULL OR s.event_id = $1::uuid)
+WHERE (coalesce(cardinality($1::uuid[]), 0) = 0 OR s.event_id = ANY ($1::uuid[]))
   AND ($2::smallint[] IS NULL OR s.status = ANY($2::smallint[]))
-  AND ($3::text = '' OR ($3::text = 'moderators') = t.moderators)
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR (CASE WHEN t.moderators THEN 'moderators' ELSE 'event' END) = ANY ($3::text[]))
   AND ($4::text = ''
     OR e.name ILIKE '%' || $4::text || '%'
     OR e.tag ILIKE '%' || $4::text || '%'
@@ -207,14 +207,14 @@ LIMIT $8 OFFSET $7
 `
 
 type ListPlatformStandsParams struct {
-	EventID   uuid.NullUUID `json:"event_id"`
-	Statuses  []int16       `json:"statuses"`
-	Kind      string        `json:"kind"`
-	Search    string        `json:"search"`
-	SortBy    string        `json:"sort_by"`
-	SortDir   string        `json:"sort_dir"`
-	OffsetVal int32         `json:"offset_val"`
-	LimitVal  int32         `json:"limit_val"`
+	EventIds  []uuid.UUID `json:"event_ids"`
+	Statuses  []int16     `json:"statuses"`
+	Kinds     []string    `json:"kinds"`
+	Search    string      `json:"search"`
+	SortBy    string      `json:"sort_by"`
+	SortDir   string      `json:"sort_dir"`
+	OffsetVal int32       `json:"offset_val"`
+	LimitVal  int32       `json:"limit_val"`
 }
 
 type ListPlatformStandsRow struct {
@@ -232,13 +232,13 @@ type ListPlatformStandsRow struct {
 	Total           int64     `json:"total"`
 }
 
-// Stands of every event. statuses is NULL for all statuses; kind is ” for all
-// kinds, 'event' for event teams or 'moderators' for the moderators team.
+// Stands of every event. An empty filter keeps everything; several values of one filter are alternatives. kinds:
+// 'event' for event teams or 'moderators' for the moderators team.
 func (q *Queries) ListPlatformStands(ctx context.Context, arg ListPlatformStandsParams) ([]ListPlatformStandsRow, error) {
 	rows, err := q.db.Query(ctx, listPlatformStands,
-		arg.EventID,
+		arg.EventIds,
 		arg.Statuses,
-		arg.Kind,
+		arg.Kinds,
 		arg.Search,
 		arg.SortBy,
 		arg.SortDir,

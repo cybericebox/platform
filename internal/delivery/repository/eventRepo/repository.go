@@ -85,17 +85,18 @@ type ListParams struct {
 }
 
 type PageParams struct {
-	Search  string
-	Status  string
-	SortBy  string
-	SortDir string
-	Now     time.Time
-	Limit   int32
-	Offset  int32
-	// StartFrom / StartTo bound the event start (to is exclusive); OrganizerID keeps the events the user manages;
+	Search string
+	// Statuses and OrganizerIDs: any of them; empty does not filter.
+	Statuses []string
+	SortBy   string
+	SortDir  string
+	Now      time.Time
+	Limit    int32
+	Offset   int32
+	// StartFrom / StartTo bound the event start (to is exclusive); OrganizerIDs keeps the events these users manage;
 	// Infrastructure is "", "true" or "false".
 	StartFrom, StartTo *time.Time
-	OrganizerID        uuid.NullUUID
+	OrganizerIDs       []uuid.UUID
 	Infrastructure     string
 	// NeedsReservation "true" keeps the events that run stands, have not finished and have no active reservation.
 	NeedsReservation string
@@ -140,7 +141,7 @@ func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]eventModel
 func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]eventModel.Event, error) {
 	rows, err := r.q.ListEventsPage(ctx, postgres.ListEventsPageParams{
 		Search:           p.Search,
-		Status:           p.Status,
+		Statuses:         p.Statuses,
 		SortBy:           p.SortBy,
 		SortDir:          p.SortDir,
 		Now:              p.Now,
@@ -148,7 +149,7 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]eventModel.E
 		OffsetVal:        p.Offset,
 		StartFrom:        optionalTimestamptz(p.StartFrom),
 		StartTo:          optionalTimestamptz(p.StartTo),
-		OrganizerID:      p.OrganizerID,
+		OrganizerIds:     p.OrganizerIDs,
 		Infrastructure:   p.Infrastructure,
 		NeedsReservation: p.NeedsReservation,
 		Narrowed:         p.Only != nil,
@@ -169,11 +170,11 @@ func (r *Repository) CountPage(ctx context.Context, p PageParams) (int64, error)
 		Narrowed:         p.Only != nil,
 		OnlyIds:          p.Only,
 		Search:           p.Search,
-		Status:           p.Status,
+		Statuses:         p.Statuses,
 		Now:              p.Now,
 		StartFrom:        optionalTimestamptz(p.StartFrom),
 		StartTo:          optionalTimestamptz(p.StartTo),
-		OrganizerID:      p.OrganizerID,
+		OrganizerIds:     p.OrganizerIDs,
 		Infrastructure:   p.Infrastructure,
 		NeedsReservation: p.NeedsReservation,
 	})
@@ -634,10 +635,10 @@ func (r *Repository) Facet(
 		Field:            field,
 		Now:              p.Now,
 		Search:           p.Search,
-		Status:           p.Status,
+		Statuses:         p.Statuses,
 		StartFrom:        optionalTimestamptz(p.StartFrom),
 		StartTo:          optionalTimestamptz(p.StartTo),
-		OrganizerID:      p.OrganizerID,
+		OrganizerIds:     p.OrganizerIDs,
 		Infrastructure:   p.Infrastructure,
 		NeedsReservation: p.NeedsReservation,
 	})

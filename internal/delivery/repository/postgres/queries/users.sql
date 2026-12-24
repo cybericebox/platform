@@ -90,7 +90,7 @@ WHERE deleted_at IS NULL
                SELECT 1 FROM access_holdings h
                WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
   AND (sqlc.arg(active_days)::int = 0 OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR status = ANY (sqlc.arg(statuses)::text[]))
   AND (created_at, id) < (sqlc.arg(cursor_created_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
 ORDER BY created_at DESC, id DESC LIMIT sqlc.arg(limit_val);
 
@@ -114,11 +114,11 @@ WHERE deleted_at IS NULL
                SELECT 1 FROM access_holdings h
                WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
   AND (sqlc.arg(active_days)::int = 0 OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR status = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.arg(email_confirmed)::text = '' OR email_confirmed = (sqlc.arg(email_confirmed)::text = 'true'))
-  AND (sqlc.arg(sign_in)::text = ''
-       OR (sqlc.arg(sign_in)::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
-       OR (sqlc.arg(sign_in)::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
+  AND (coalesce(cardinality(sqlc.arg(sign_ins)::text[]), 0) = 0
+       OR ('password' = ANY (sqlc.arg(sign_ins)::text[]) AND hashed_password IS NOT NULL AND hashed_password <> '')
+       OR ('google' = ANY (sqlc.arg(sign_ins)::text[]) AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
   AND (sqlc.arg(inactive_days)::int = 0 OR last_seen < now() - make_interval(days => sqlc.arg(inactive_days)::int));
 
 -- name: ListUsersPage :many
@@ -143,11 +143,11 @@ WHERE deleted_at IS NULL
                SELECT 1 FROM access_holdings h
                WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
   AND (sqlc.arg(active_days)::int = 0 OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR status = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.arg(email_confirmed)::text = '' OR email_confirmed = (sqlc.arg(email_confirmed)::text = 'true'))
-  AND (sqlc.arg(sign_in)::text = ''
-       OR (sqlc.arg(sign_in)::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
-       OR (sqlc.arg(sign_in)::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
+  AND (coalesce(cardinality(sqlc.arg(sign_ins)::text[]), 0) = 0
+       OR ('password' = ANY (sqlc.arg(sign_ins)::text[]) AND hashed_password IS NOT NULL AND hashed_password <> '')
+       OR ('google' = ANY (sqlc.arg(sign_ins)::text[]) AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
   AND (sqlc.arg(inactive_days)::int = 0 OR last_seen < now() - make_interval(days => sqlc.arg(inactive_days)::int))
 ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'name' AND sqlc.arg(sort_dir)::text = 'asc' THEN lower(coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email)) END ASC,
@@ -319,11 +319,11 @@ WHERE deleted_at IS NULL
                SELECT 1 FROM access_holdings h
                WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
   AND (sqlc.arg(active_days)::int = 0 OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR status = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.arg(email_confirmed)::text = '' OR email_confirmed = (sqlc.arg(email_confirmed)::text = 'true'))
-  AND (sqlc.arg(sign_in)::text = ''
-       OR (sqlc.arg(sign_in)::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
-       OR (sqlc.arg(sign_in)::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
+  AND (coalesce(cardinality(sqlc.arg(sign_ins)::text[]), 0) = 0
+       OR ('password' = ANY (sqlc.arg(sign_ins)::text[]) AND hashed_password IS NOT NULL AND hashed_password <> '')
+       OR ('google' = ANY (sqlc.arg(sign_ins)::text[]) AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
   AND (sqlc.arg(inactive_days)::int = 0 OR last_seen < now() - make_interval(days => sqlc.arg(inactive_days)::int))
 GROUP BY v.value
 ORDER BY v.value;

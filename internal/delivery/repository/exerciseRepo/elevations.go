@@ -90,8 +90,8 @@ func (r *Repository) ListElevations(
 		ExerciseID:  f.ExerciseID,
 		RequestedBy: f.RequestedBy,
 	}
-	if f.Status != nil {
-		params.Status = pgtype.Int2{Int16: int16(*f.Status), Valid: true}
+	for _, status := range f.Statuses {
+		params.Statuses = append(params.Statuses, int16(status))
 	}
 	rows, err := r.q.ListExerciseResourceElevations(ctx, params)
 	if err != nil {
