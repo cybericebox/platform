@@ -14,7 +14,7 @@
 .state-pic--confirm{max-width:112px;aspect-ratio:96/64;--pic-bg:var(--ib-surface)}
 
 .state-pic .ly,.state-pic .zfit,.state-pic .half,.state-pic .ask,.state-pic .fly,.state-pic .ltr{position:absolute;inset:0;width:100%;height:100%}
-.state-pic .ly{overflow:visible}
+.state-pic .ly{overflow:visible;stroke:none;flex:none}
 .state-pic line,.state-pic path,.state-pic rect,.state-pic circle{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .state-pic .ln{stroke:var(--pic-ink);stroke-width:1.25}
 .state-pic .ln2{stroke:var(--pic-ice);stroke-width:1.5}
