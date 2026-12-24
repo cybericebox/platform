@@ -3033,7 +3033,7 @@
   "admin.events.bulk.error": "Could not archive the events. Try again.",
   "admin.events.create.copyFrom": "Copy from an event",
   "admin.events.create.copyNone": "Do not copy",
-  "admin.events.create.copyModulesRefused": "You have no access to these modules of the event: {modules}. Ask their authors or an administrator for access, or choose another event.",
+  "admin.events.create.copyModulesRefused": "You have no access to these modules of the event: {modules}. Ask their authors for access or choose another event.",
   "admin.events.create.copyHelp": "Copied: the name, schedule, settings, pages and branding, moderators and observers and module sets (unpublished). Not copied: participants, teams, invitations, results, stands, reservation, analytics. Dates in the past are not copied. The site address and dates stay yours: you can change them.",
   "admin.events.create.copyName": "{name} (copy)",
   "admin.events.summary.start": "Start",
