@@ -1,4 +1,6 @@
 {
-  "StatePicture.tsx": "873e147d691e07a2786639101070c0b8121cdea205b2b3c40fea1929535f9daa",
-  "state-pictures.css": "1ce83b0f95dec2ef00ad1e723f814da151e64c8e6a83dc4e14958d78dd56bac5"
+  "GatePicture.tsx": "91223090fcdb52a7b59bb1e1165ec013347633a7b40558c5c4e5ad3f628064b1",
+  "StatePicture.tsx": "8a1b6eea9227dcf0f9ee0647a26c9975daf8a9d9556fb81568f256f7cf95f535",
+  "gate-picture.css": "6d45cd46240212932aae9ae2b2e9720ebcfe15bae76876c8707ec5e80334b6e5",
+  "state-pictures.css": "16460d77f50ae098b94e48e6f83bc698ece4e465c488a995ca2689a69ab28a12"
 }
