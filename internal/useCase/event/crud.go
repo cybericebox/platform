@@ -20,6 +20,7 @@ import (
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/pkg/pagination"
 )
 
@@ -122,11 +123,22 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 	}
 	// After the copy: the head named here wins over a moderator of the same name among the copied ones.
 	var appointed AfterCommit
-	if in.HeadEmail != "" {
+	head := in.HeadEmail
+	if !in.HeadUserID.IsNil() {
+		account, userErr := txRepo.GetUserByID(txCtx, in.HeadUserID)
+		if repositoryTools.IsObjectNotFoundError(userErr) {
+			return EventView{}, userModel.ErrUserNotFound.Err()
+		}
+		if userErr != nil {
+			return EventView{}, model.ErrPlatform.WithError(userErr).WithMessage("Failed to read the chosen account").Err()
+		}
+		head = account.Email
+	}
+	if head != "" {
 		if u.headAppointer == nil {
 			return EventView{}, model.ErrPlatform.WithMessage("The appointment of the head is not configured").Err()
 		}
-		if appointed, err = u.headAppointer(txCtx, txRepo, created.ID, in.CreatedBy, in.HeadEmail); err != nil {
+		if appointed, err = u.headAppointer(txCtx, txRepo, created.ID, in.CreatedBy, head); err != nil {
 			return EventView{}, err
 		}
 	}

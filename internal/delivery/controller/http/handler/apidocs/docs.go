@@ -27876,7 +27876,7 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "exact address of the account",
+                        "description": "exact address of the account, or its id",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -34189,6 +34189,65 @@ const docTemplate = `{
                 }
             }
         },
+        "/people/lookup": {
+            "get": {
+                "description": "At most 10 active accounts, names that start with the text first. A name matches by a part of it, an address only when it is exactly the text. Requires, anywhere (platform, an event or a module), one of roles.grant, groups.manage, event.staff.grant, event.owner.replace, event.create, module.access.grant or module.owner.replace. 60 requests a minute per person.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Search the people of the platform, to add or replace a person",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "2 to 100 characters",
+                        "name": "q",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/user.peopleLookupResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/render/events/{tag}/manifest": {
             "get": {
                 "produces": [
@@ -36486,11 +36545,12 @@ const docTemplate = `{
         },
         "accessRole.moduleOwnerRequest": {
             "type": "object",
-            "required": [
-                "Email"
-            ],
             "properties": {
                 "Email": {
+                    "description": "Email (the exact address of the account) or UserID (the account chosen from the search), exactly one.",
+                    "type": "string"
+                },
+                "UserID": {
                     "type": "string"
                 }
             }
@@ -39583,9 +39643,6 @@ const docTemplate = `{
         },
         "event.createEventRequest": {
             "type": "object",
-            "required": [
-                "HeadEmail"
-            ],
             "properties": {
                 "ArchiveAt": {
                     "type": "string"
@@ -39598,7 +39655,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "HeadEmail": {
-                    "description": "HeadEmail names the one head of the event (an account, or an invitation when there is none yet); the creator gets\nno role unless they name themself.",
+                    "description": "HeadEmail names the one head of the event (an account, or an invitation when there is none yet); the creator gets\nno role unless they name themself.\nHeadUserID (the account chosen from the search) instead of HeadEmail: exactly one.",
+                    "type": "string"
+                },
+                "HeadUserID": {
                     "type": "string"
                 },
                 "InfrastructureAllowed": {
@@ -47776,17 +47836,20 @@ const docTemplate = `{
         "eventStaff.grantRequest": {
             "type": "object",
             "required": [
-                "Email",
                 "Role"
             ],
             "properties": {
                 "Email": {
+                    "description": "Email or UserID (the account chosen from the search), exactly one. With UserID the answer carries no address.",
                     "type": "string"
                 },
                 "Role": {
                     "type": "string"
                 },
                 "Until": {
+                    "type": "string"
+                },
+                "UserID": {
                     "type": "string"
                 }
             }
@@ -47807,15 +47870,16 @@ const docTemplate = `{
         },
         "eventStaff.headRequest": {
             "type": "object",
-            "required": [
-                "Email"
-            ],
             "properties": {
                 "Email": {
+                    "description": "Email or UserID (the account chosen from the search), exactly one. With UserID the answer carries no address.",
                     "type": "string"
                 },
                 "Reason": {
                     "description": "Reason is required when somebody else than the head changes it.",
+                    "type": "string"
+                },
+                "UserID": {
                     "type": "string"
                 }
             }
@@ -61311,6 +61375,38 @@ const docTemplate = `{
                             "$ref": "#/definitions/rbac.Role"
                         }
                     ]
+                }
+            }
+        },
+        "user.peopleLookupResponse": {
+            "type": "object",
+            "properties": {
+                "Items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/user.personHintResponse"
+                    }
+                }
+            }
+        },
+        "user.personHintResponse": {
+            "type": "object",
+            "properties": {
+                "EmailHint": {
+                    "description": "EmailHint is the address partly hidden; in full for who may see addresses and for who typed it exactly.",
+                    "type": "string"
+                },
+                "FirstName": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "LastName": {
+                    "type": "string"
+                },
+                "Picture": {
+                    "type": "string"
                 }
             }
         },

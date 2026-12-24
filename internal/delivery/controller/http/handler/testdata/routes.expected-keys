@@ -786,6 +786,7 @@ GET    /api/notifications/templates/inapp/latest | keys: notifications.templates
 POST   /api/notifications/test | keys: notifications.test @ platform | data: - | A.3 #682
 GET    /api/notifications/types | keys: notifications.templates.read @ platform | data: - | A.3 #683
 GET    /api/notifications/types/:type | keys: notifications.templates.read @ platform | data: - | A.3 #684
+GET    /api/people/lookup | keys: anyOf(access.grants.create,access.groups.manage,events.staff.update,events.create,exercises.audiences.update) @ catalog | data: - | not in A.3; override: every field where a person is added, replaced or given access searches the users of the platform; whoever holds a right that names a person anywhere (owner decision 2026-12-24)
 GET    /api/render/events/:tag/manifest | keys: - @ service(render) | data: - | A.3 #119
 GET    /api/render/events/:tag/page | keys: - @ service(render) | data: - | A.3 #120
 GET    /api/render/key | keys: - @ service(render) | data: - | A.3 #121

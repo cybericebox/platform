@@ -327,3 +327,22 @@ WHERE deleted_at IS NULL
   AND (sqlc.arg(inactive_days)::int = 0 OR last_seen < now() - make_interval(days => sqlc.arg(inactive_days)::int))
 GROUP BY v.value
 ORDER BY v.value;
+
+-- name: LookupPeople :many
+-- The people a form offers when somebody is added: active accounts whose first name, last name or "first last" holds
+-- the text, or whose address is exactly the text (never a part of an address, which could then be guessed letter by
+-- letter). Those whose name starts with it come first. pattern and prefix are escaped by the caller.
+SELECT id, first_name, last_name, email, picture
+FROM users
+WHERE deleted_at IS NULL
+  AND status = 'active'
+  AND (first_name ILIKE sqlc.arg(pattern)::text
+    OR last_name ILIKE sqlc.arg(pattern)::text
+    OR btrim(first_name || ' ' || last_name) ILIKE sqlc.arg(pattern)::text
+    OR lower(email) = lower(sqlc.arg(address)::text))
+ORDER BY (lower(email) = lower(sqlc.arg(address)::text)
+    OR first_name ILIKE sqlc.arg(prefix)::text
+    OR last_name ILIKE sqlc.arg(prefix)::text
+    OR btrim(first_name || ' ' || last_name) ILIKE sqlc.arg(prefix)::text) DESC,
+  lower(btrim(first_name || ' ' || last_name)), id
+LIMIT 10;

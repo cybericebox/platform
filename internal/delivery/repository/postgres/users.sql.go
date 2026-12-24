@@ -795,6 +795,66 @@ func (q *Queries) ListUsersPage(ctx context.Context, arg ListUsersPageParams) ([
 	return items, nil
 }
 
+const lookupPeople = `-- name: LookupPeople :many
+SELECT id, first_name, last_name, email, picture
+FROM users
+WHERE deleted_at IS NULL
+  AND status = 'active'
+  AND (first_name ILIKE $1::text
+    OR last_name ILIKE $1::text
+    OR btrim(first_name || ' ' || last_name) ILIKE $1::text
+    OR lower(email) = lower($2::text))
+ORDER BY (lower(email) = lower($2::text)
+    OR first_name ILIKE $3::text
+    OR last_name ILIKE $3::text
+    OR btrim(first_name || ' ' || last_name) ILIKE $3::text) DESC,
+  lower(btrim(first_name || ' ' || last_name)), id
+LIMIT 10
+`
+
+type LookupPeopleParams struct {
+	Pattern string `json:"pattern"`
+	Address string `json:"address"`
+	Prefix  string `json:"prefix"`
+}
+
+type LookupPeopleRow struct {
+	ID        uuid.UUID `json:"id"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Email     string    `json:"email"`
+	Picture   string    `json:"picture"`
+}
+
+// The people a form offers when somebody is added: active accounts whose first name, last name or "first last" holds
+// the text, or whose address is exactly the text (never a part of an address, which could then be guessed letter by
+// letter). Those whose name starts with it come first. pattern and prefix are escaped by the caller.
+func (q *Queries) LookupPeople(ctx context.Context, arg LookupPeopleParams) ([]LookupPeopleRow, error) {
+	rows, err := q.db.Query(ctx, lookupPeople, arg.Pattern, arg.Address, arg.Prefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LookupPeopleRow{}
+	for rows.Next() {
+		var i LookupPeopleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FirstName,
+			&i.LastName,
+			&i.Email,
+			&i.Picture,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markUserInvitationSent = `-- name: MarkUserInvitationSent :execrows
 UPDATE users
 SET invitation_sent_at = $1::timestamptz

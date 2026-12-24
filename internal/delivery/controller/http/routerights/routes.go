@@ -655,4 +655,7 @@ var routes = map[string]Need{
 	"GET /users/facets":                                                                                      oneOf(rights.UsersView),
 	"POST /users/invite":                                                                                     oneOf(rights.UsersInvite),
 	"GET /users/stats":                                                                                       oneOf(rights.UsersView),
+
+	// Whoever may name a person somewhere searches people for it.
+	"GET /people/lookup": oneOf(rights.RolesGrant, rights.GroupsManage, rights.EventStaffGrant, rights.EventOwnerReplace, rights.EventCreate, rights.ModuleAccessGrant, rights.ModuleOwnerReplace),
 }

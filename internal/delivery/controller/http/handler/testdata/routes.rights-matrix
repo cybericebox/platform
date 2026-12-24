@@ -607,6 +607,7 @@ GET /notifications/templates/inapp/latest | templates.view or broadcast.send | a
 POST /notifications/test | templates.edit | all: super_admin
 GET /notifications/types | templates.view | all: admin_viewer,super_admin
 GET /notifications/types/:type | templates.view | all: admin_viewer,super_admin
+GET /people/lookup | roles.grant or groups.manage or event.staff.grant or event.owner.replace or event.create or module.access.grant or module.owner.replace | all: admin,super_admin | event: event_manager,event_owner | module: module_owner
 GET /settings | settings.view | all: admin_viewer,super_admin,sysadmin
 GET /settings/:key | settings.view | all: admin_viewer,super_admin,sysadmin
 PUT /settings/:key | settings.edit | all: super_admin,sysadmin | 2fa

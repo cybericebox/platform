@@ -28,7 +28,9 @@ const MaxHeadReasonLength = 500
 
 // HeadInput names the new head of an event.
 type HeadInput struct {
-	Email string
+	// Email or UserID names the person, never both.
+	Email  string
+	UserID uuid.UUID
 	// Reason is required when somebody else than the head changes it.
 	Reason string
 }
@@ -67,15 +69,15 @@ func (u *Staff) SetHead(ctx context.Context, eventID uuid.UUID, in HeadInput) (H
 	if err != nil {
 		return HeadResult{}, err
 	}
-	addr, err := cleanEmail(in.Email)
-	if err != nil {
-		return HeadResult{}, err
-	}
 	in.Reason = strings.TrimSpace(in.Reason)
 	if utf8.RuneCountInString(in.Reason) > MaxHeadReasonLength {
 		return HeadResult{}, eventStaffModel.ErrHeadReasonTooLong.Err()
 	}
 	if err = u.requireAppoint(ctx, s, eventID); err != nil {
+		return HeadResult{}, err
+	}
+	addr, err := addressOf(ctx, u.repo, in.Email, in.UserID)
+	if err != nil {
 		return HeadResult{}, err
 	}
 	txCtx, repo, unit, err := u.uow.UnitOfWork(ctx)

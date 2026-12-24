@@ -9,6 +9,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -20,6 +21,7 @@ import (
 
 type (
 	IUseCase interface {
+		LookupPeople(ctx context.Context, text string) ([]authUseCase.PersonHint, error)
 		ListUsers(ctx context.Context, f authUseCase.UsersFilter) (authUseCase.UsersListResult, error)
 		GetUserStats(ctx context.Context) (authUseCase.UserStats, error)
 		GetUser(ctx context.Context, userID uuid.UUID) (*authUseCase.UserDetail, error)
@@ -155,6 +157,9 @@ func NewUserAPIHandler(useCase IUseCase, prot IProtection) *Handler {
 // Init mounts the user administration routes. Each declares its keys at platform scope (Appendix A.3.13 of the
 // access spec); the targets of status changes and deletion must rank lower (§6.4), which the use case checks.
 func (h *Handler) Init(router *gin.RouterGroup) {
+	// Whoever adds a person somewhere picks them by this search; the rights that admit are in routerights.
+	router.GET("people/lookup", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.AccessGrantsCreate, authz.AccessGroupsManage, authz.EventsStaffUpdate, authz.EventsCreate, authz.ExercisesAudiencesUpdate), h.prot.RequirePermission(rbac.PermSelf)),
+		middleware.RateLimitPerUser(lookupsPerMinute, lookupWindow), h.lookupPeople)
 	usersAPI := router.Group("users")
 	usersAPI.GET("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersList), h.prot.RequirePermission(rbac.PermUsersRead)), h.listUsers)
 	usersAPI.GET("facets", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersList), h.prot.RequirePermission(rbac.PermUsersRead)), h.facets)

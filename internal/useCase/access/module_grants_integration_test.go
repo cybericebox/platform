@@ -2,6 +2,7 @@ package access_test
 
 import (
 	"context"
+	userModel "github.com/cybericebox/backend/internal/model/user"
 	"testing"
 
 	"github.com/gofrs/uuid"
@@ -88,7 +89,7 @@ func TestModuleStaysWhenTheAccountOfItsAuthorIsDeleted(t *testing.T) {
 	grants, err := f.uc.ListAccessGrants(as(root), access.Object{ModuleID: module})
 	require.NoError(t, err)
 	require.Len(t, grants, 1)
-	require.NoError(t, f.uc.SetModuleAuthor(as(root), module, "next@test.test"))
+	require.NoError(t, f.uc.SetModuleAuthor(as(root), module, "next@test.test", uuid.Nil))
 }
 
 // A module is handed over by its author; full access names an author only for a module left without one.
@@ -98,12 +99,18 @@ func TestModuleLeftWithoutAnAuthorGetsOne(t *testing.T) {
 	author, next := f.user("author@test.test"), f.user("next@test.test")
 	module, event := f.module(author), f.event()
 
-	is(t, f.uc.SetModuleAuthor(as(root), module, "next@test.test"), accessRoleModel.ErrNotAllowed.Err())
+	is(t, f.uc.SetModuleAuthor(as(root), module, "next@test.test", uuid.Nil), accessRoleModel.ErrNotAllowed.Err())
 	f.exec(`UPDATE users SET status = 'blocked' WHERE id = $1`, author)
-	require.NoError(t, f.uc.SetModuleAuthor(as(root), module, "next@test.test"))
+	require.NoError(t, f.uc.SetModuleAuthor(as(root), module, "next@test.test", uuid.Nil))
 	require.True(t, f.usable(module, next, event))
-	require.NoError(t, f.uc.SetModuleAuthor(as(next), module, "root@test.test"))
+	require.NoError(t, f.uc.SetModuleAuthor(as(next), module, "root@test.test", uuid.Nil))
 	require.False(t, f.usable(module, next, event), "the module was handed over")
+
+	// The new author may be named by the account chosen from the search, under the same rules.
+	is(t, f.uc.SetModuleAuthor(as(root), module, "", uuid.Must(uuid.NewV7())), userModel.ErrUserNotFound.Err())
+	is(t, f.uc.SetModuleAuthor(as(next), module, "", next), accessRoleModel.ErrNotAllowed.Err())
+	require.NoError(t, f.uc.SetModuleAuthor(as(root), module, "", next))
+	require.True(t, f.usable(module, next, event))
 }
 
 // Giving or taking a module for viewing or using is routine; anything more asks a fresh confirmation.

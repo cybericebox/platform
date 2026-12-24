@@ -131,3 +131,4 @@ POST /api/access/grants | keys: access.grants.create @ platform | roles and gran
 -PUT /api/exercises/bulk/access | events hold no access to modules any more: access to a module is given by its author to people and groups (owner decision 2026-12-24)
 +PATCH /api/exercises/:id/grants/:grantID | keys: exercises.audiences.update @ object(exercise) | access to a module is given by its author to people and groups (owner decision 2026-12-24)
 +PUT /api/exercises/:id/owner | keys: exercises.audiences.update @ object(exercise) | access to a module is given by its author to people and groups (owner decision 2026-12-24)
++GET /api/people/lookup | keys: anyOf(access.grants.create,access.groups.manage,events.staff.update,events.create,exercises.audiences.update) @ catalog | every field where a person is added, replaced or given access searches the users of the platform; whoever holds a right that names a person anywhere (owner decision 2026-12-24)

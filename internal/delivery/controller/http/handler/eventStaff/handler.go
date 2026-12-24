@@ -14,6 +14,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	eventStaffUseCase "github.com/cybericebox/backend/internal/useCase/eventStaff"
 )
@@ -137,9 +138,11 @@ type listResponse struct {
 }
 
 type grantRequest struct {
-	Email string     `json:"Email" binding:"required"`
-	Role  string     `json:"Role" binding:"required"`
-	Until *time.Time `json:"Until"`
+	// Email or UserID (the account chosen from the search), exactly one. With UserID the answer carries no address.
+	Email  string     `json:"Email"`
+	UserID uuid.UUID  `json:"UserID"`
+	Role   string     `json:"Role" binding:"required"`
+	Until  *time.Time `json:"Until"`
 }
 
 type grantResponse struct {
@@ -162,7 +165,9 @@ func param(c *gin.Context, name string) (uuid.UUID, bool) {
 }
 
 type headRequest struct {
-	Email string `json:"Email" binding:"required"`
+	// Email or UserID (the account chosen from the search), exactly one. With UserID the answer carries no address.
+	Email  string    `json:"Email"`
+	UserID uuid.UUID `json:"UserID"`
 	// Reason is required when somebody else than the head changes it.
 	Reason string `json:"Reason"`
 }
@@ -195,10 +200,19 @@ func (h *Handler) setHead(c *gin.Context) {
 		response.AbortWithBadRequest(c, err)
 		return
 	}
-	res, err := h.useCase.SetHead(c.Request.Context(), eventID, eventStaffUseCase.HeadInput{Email: req.Email, Reason: req.Reason})
+	if err := utils.OnePerson(req.Email, req.UserID); err != nil {
+		response.AbortWithBadRequest(c, err)
+		return
+	}
+	res, err := h.useCase.SetHead(c.Request.Context(), eventID, eventStaffUseCase.HeadInput{Email: req.Email, UserID: req.UserID, Reason: req.Reason})
 	if err != nil {
 		response.AbortWithError(c, err)
 		return
+	}
+	// A chosen account is named by its id; its address is not the caller's to learn.
+	if !req.UserID.IsNil() {
+		audit.AddCreated(c, "user", req.UserID.String())
+		res.Email = ""
 	}
 	response.AbortWithData(c, headResponse{Email: res.Email, Pending: res.Pending})
 }
@@ -258,13 +272,22 @@ func (h *Handler) grant(c *gin.Context) {
 		response.AbortWithBadRequest(c, err)
 		return
 	}
-	res, err := h.useCase.GrantStaff(c.Request.Context(), eventID, eventStaffUseCase.GrantInput{Email: req.Email, Role: req.Role, Until: req.Until})
+	if err := utils.OnePerson(req.Email, req.UserID); err != nil {
+		response.AbortWithBadRequest(c, err)
+		return
+	}
+	res, err := h.useCase.GrantStaff(c.Request.Context(), eventID, eventStaffUseCase.GrantInput{Email: req.Email, UserID: req.UserID, Role: req.Role, Until: req.Until})
 	if err != nil {
 		response.AbortWithError(c, err)
 		return
 	}
 	// Given by address: the person is not named, only the role.
 	audit.AddCreated(c, "role", string(res.Role))
+	// A chosen account is named by its id; its address is not the caller's to learn.
+	if !req.UserID.IsNil() {
+		audit.AddCreated(c, "user", req.UserID.String())
+		res.Email = ""
+	}
 	response.AbortWithData(c, grantResponse{Email: res.Email, Role: string(res.Role), Until: res.Until})
 }
 

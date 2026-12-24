@@ -16,6 +16,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
 	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
+	userModel "github.com/cybericebox/backend/internal/model/user"
 )
 
 // Access to a catalog module is given by its author alone: the holder of module_owner. Full access does not give it;
@@ -159,7 +160,7 @@ func (u *Roles) UpdateModuleGrant(ctx context.Context, moduleID, grantID uuid.UU
 
 // SetModuleAuthor names the author of a catalog module by the address of their account. The author hands the module
 // over; full access does it only for a module whose author has no account in use any more.
-func (u *Roles) SetModuleAuthor(ctx context.Context, moduleID uuid.UUID, email string) error {
+func (u *Roles) SetModuleAuthor(ctx context.Context, moduleID uuid.UUID, email string, userID uuid.UUID) error {
 	actor, err := actorID(ctx)
 	if err != nil {
 		return err
@@ -207,6 +208,17 @@ func (u *Roles) SetModuleAuthor(ctx context.Context, moduleID uuid.UUID, email s
 				return platformErr(err, "Failed to read the author of the module")
 			}
 		}
+	}
+	// A chosen account is taken by its address, so the rules are the same as for a typed one.
+	if !userID.IsNil() {
+		user, userErr := repo.GetUserByID(txCtx, userID)
+		if errors.Is(userErr, pgx.ErrNoRows) {
+			return userModel.ErrUserNotFound.Err()
+		}
+		if userErr != nil {
+			return platformErr(userErr, "Failed to read the chosen account")
+		}
+		email = user.Email
 	}
 	account, err := accountByEmail(txCtx, repo, GrantInput{SubjectType: subjectUser, Email: strings.TrimSpace(email)})
 	if err != nil {
