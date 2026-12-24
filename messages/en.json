@@ -6837,8 +6837,9 @@
   "stepUp.windowWaiting": "Confirm in the window that opened.",
   "stepUp.windowBlocked": "The browser did not open the window.",
   "stepUp.windowClosed": "The window was closed without a confirmation.",
-  "stepUp.windowAgain": "Open the window again",
+  "stepUp.windowFullScreen": "Open full screen",
+  "stepUp.windowUnseen": "The window did not appear. Press “Open full screen”.",
+  "stepUp.windowLink": "Open the confirmation page",
   "stepUp.title": "Confirm it is you",
-  "stepUp.submit": "Confirm",
   "stepUp.confirming": "Confirming…"
 }
