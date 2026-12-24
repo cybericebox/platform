@@ -42,6 +42,7 @@ import type { LabCapabilities, ResourcesConfig } from "@/api/exercises/capabilit
 import { RunningLabsDialog } from "@/components/exercises/RunningLabsDialog"
 import { ExportDialog } from "@/components/exercises/ExportDialog"
 import { HistoryDialog } from "@/components/exercises/HistoryDialog"
+import { needSecondFactor } from "@/lib/secondFactorNeeded"
 import { ModuleReadsContext } from "@/components/exercises/ModuleReadsContext"
 import { SnapshotDialog } from "@/components/exercises/SnapshotDialog"
 import { useExerciseActions } from "@/components/exercises/useExerciseActions"
@@ -360,7 +361,11 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   // for other readers, so the fields are left out instead of showing empty.
   const showNotes = Boolean(access?.IsAdmin) || permissions.write
   // The author gives access; full access sees the list and names an author for a module left without one.
-  const canManageAccess = Boolean(exercise && exercise.Scope === "catalog" && (rights.manageAccess || access?.IsAdmin) && !archived && !isVersion)
+  // Held but asleep until the person adds a second factor: the control stays and says so.
+  const waits = (name: string) => exercise?.Permissions?.Inactive?.includes(name) ?? false
+  const deleteWaits = waits("CanDelete")
+  const accessWaits = waits("CanManageAccess")
+  const canManageAccess = Boolean(exercise && exercise.Scope === "catalog" && (rights.manageAccess || accessWaits || access?.IsAdmin) && !archived && !isVersion)
   const canPropose = Boolean(exercise && exercise.Scope === "event" && rights.propose && exercise.PublishedVersionID && !archived && !isVersion)
   const version = editor.version
   // One selected-version context; published-only readers never see working-copy state.
@@ -393,7 +398,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         badge={badge}
         meta={!isVersion && <SuitabilityBadge suitability={exercise?.Suitability} />}
         saveStatus={saveStatus}
-        permissions={permissions}
+        permissions={{ ...permissions, delete: permissions.delete || deleteWaits }}
         archived={archived}
         publishable={exercise ? canPublishExercise({ ...exercise, HasChanges: unpublishedWork }) : false}
         publishBlockedReason={resourceBlocked ? t("exercises.res.publishBlockedShort") : undefined}
@@ -424,8 +429,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         onExport={() => setDialog("export")}
         onArchive={() => { actions.clearConfirmError(); setDialog("archive") }}
         onUnarchive={() => void actions.unarchive()}
-        onDelete={() => { actions.clearConfirmError(); setDialog("delete") }}
-        onAccess={canManageAccess ? () => setDialog("access") : undefined}
+        onDelete={deleteWaits ? needSecondFactor : () => { actions.clearConfirmError(); setDialog("delete") }}
+        onAccess={canManageAccess ? accessWaits ? needSecondFactor : () => setDialog("access") : undefined}
         onPropose={canPropose ? () => setDialog("propose") : undefined}
         proposalPending={Boolean(exercise?.PendingProposalID)}
         onPreview={permissions.write && !archived && !isVersion && !readOnly && exercise ? () => void actions.test(position.variant).then((target) => {

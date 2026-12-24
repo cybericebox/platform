@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { registerSecondFactorNeeded } from "@/lib/secondFactorNeeded"
 import { getExerciseCapabilities } from "@/api/exercises/capabilities"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import type { ExerciseAccess } from "@/api/exercises/access"
@@ -242,6 +243,19 @@ describe("exercise editor — W4 rights", () => {
     expect(Boolean(screen.queryByRole("menuitem", { name: "admin.exPage.action.archive" }))).toBe(shown.archive)
     expect(Boolean(screen.queryByRole("menuitem", { name: "admin.exPage.action.export" }))).toBe(shown.export)
     expect(Boolean(screen.queryByRole("menuitem", { name: "exercises.grants.menu" }))).toBe(shown.access)
+  })
+
+  it.each(["admin.exPage.action.delete", "exercises.grants.menu"])("keeps %s while it waits for a second factor, and says that one is needed", async (item) => {
+    h.access = { ...adminAccess, IsAdmin: false, HasModuleGrants: true, Events: [] }
+    vi.mocked(getExercise).mockResolvedValue({ ...base, Permissions: { ...MODULE_ROLE_PERMISSIONS.module_owner, CanDelete: false, CanManageAccess: false, Inactive: ["CanDelete", "CanManageAccess"] } })
+    const asked = vi.fn()
+    registerSecondFactorNeeded(asked)
+    render(<ExercisePage exerciseId="ex-1" versionId={null} />)
+    fireEvent.keyDown(await screen.findByRole("button", { name: "admin.exPage.action.more" }), { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("menuitem", { name: item }))
+    expect(asked).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
   })
 
   it("lets full access open the access list of a catalog module it did not write", async () => {

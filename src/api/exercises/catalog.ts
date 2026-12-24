@@ -33,6 +33,8 @@ export type ExercisePermissions = {
   CanUse: boolean
   CanRequestResources: boolean
   CanDownloadFiles: boolean
+  /** Names of the permissions above that are held and wait for a second factor: their own flag is false. */
+  Inactive?: string[] | null
   CanPropose: boolean
   CanExport: boolean
 }
