@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import type { ImageRegistrySettings, RegistryCheck } from "@/api/imageRegistry/settings"
 
 const save = vi.fn()
@@ -18,6 +18,13 @@ vi.mock("@/components/ui/toast", () => ({ toast: { error: vi.fn(), success: vi.f
 import { ApiError } from "@/api/client"
 import { ImageRegistryCard } from "./ImageRegistryCard"
 
+// A required field carries an aria-hidden star inside its label.
+const starred = (name: string) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\*?$`)
+const account = () => screen.getByLabelText(starred("Обліковий запис"))
+const pushToken = () => screen.getByLabelText(starred("Токен для запису"))
+const pullToken = () => screen.getByLabelText("Токен лише для читання")
+const checkLines = () => within(screen.getByRole("group", { name: "Перевірка токенів" }))
+
 const never: RegistryCheck = { State: "", CheckedAt: null, Reason: "", AttemptedAt: null, Failure: "" }
 const empty: ImageRegistrySettings = {
   Configured: false, Provider: "", Account: "", Repository: "", PushTokenSet: false, PullTokenSet: false, SecretsKeyMissing: false, UpdatedAt: null,
@@ -35,24 +42,23 @@ describe("ImageRegistryCard", () => {
 
   it("never pre-fills a token and shows the saved placeholder", () => {
     renderCard({ ...saved, PullTokenSet: true })
-    const push = screen.getByLabelText("Токен для завантаження образів") as HTMLInputElement
+    const push = pushToken() as HTMLInputElement
     expect(push.value).toBe("")
     expect(push.placeholder).toBe("збережено")
-    expect((screen.getByLabelText("Токен для отримання образів") as HTMLInputElement).placeholder).toBe("збережено")
+    expect((pullToken() as HTMLInputElement).placeholder).toBe("збережено")
   })
 
   it("warns that the push token pulls when no pull token is saved", () => {
     const { unmount } = render(<ImageRegistryCard settings={saved} canWrite onChange={vi.fn()} />)
-    expect(screen.getByText(/заходи отримуватимуть образи/)).toBeTruthy()
+    expect(screen.getByText(/стенди беруть образи токеном для запису/)).toBeTruthy()
     unmount()
     render(<ImageRegistryCard settings={{ ...saved, PullTokenSet: true }} canWrite onChange={vi.fn()} />)
-    expect(screen.queryByText(/заходи отримуватимуть образи/)).toBeNull()
+    expect(screen.queryByText(/стенди беруть образи токеном для запису/)).toBeNull()
   })
 
   it("keeps password managers off the account and the tokens", () => {
     renderCard(saved)
-    for (const label of ["Обліковий запис", "Токен для завантаження образів", "Токен для отримання образів"]) {
-      const field = screen.getByLabelText(label)
+    for (const field of [account(), pushToken(), pullToken()]) {
       expect(field).toHaveAttribute("autocomplete", "off")
       expect(field).toHaveAttribute("data-1p-ignore")
       expect(field).toHaveAttribute("data-lpignore", "true")
@@ -66,8 +72,8 @@ describe("ImageRegistryCard", () => {
 
   it("keeps the repository dropdown disabled until the repositories are listed", async () => {
     renderCard(empty)
-    fireEvent.change(screen.getByLabelText("Обліковий запис"), { target: { value: "icebox" } })
-    fireEvent.change(screen.getByLabelText("Токен для завантаження образів"), { target: { value: "tok" } })
+    fireEvent.change(account(), { target: { value: "icebox" } })
+    fireEvent.change(pushToken(), { target: { value: "tok" } })
     const dropdown = screen.getByRole("button", { name: "Репозиторій" })
     expect(dropdown).toBeDisabled()
     list.mockResolvedValue(["icebox/a", "icebox/b"])
@@ -79,7 +85,7 @@ describe("ImageRegistryCard", () => {
   it("sends empty tokens when nothing was typed", async () => {
     const onChange = renderCard({ ...saved, PullTokenSet: true })
     expect(screen.getByRole("button", { name: "Зберегти" })).toBeDisabled()
-    fireEvent.click(screen.getByLabelText("Прибрати токен для отримання образів"))
+    fireEvent.click(screen.getByLabelText("Прибрати токен для читання"))
     save.mockResolvedValue(saved)
     fireEvent.click(screen.getByRole("button", { name: "Зберегти" }))
     await waitFor(() => expect(save).toHaveBeenCalledWith({ Provider: "ghcr", Account: "icebox", Repository: "icebox/images", PushToken: "", PullToken: "", ClearPullToken: true }))
@@ -88,7 +94,7 @@ describe("ImageRegistryCard", () => {
 
   it("shows the translated registry failure reason inline", async () => {
     renderCard(saved)
-    fireEvent.change(screen.getByLabelText("Токен для завантаження образів"), { target: { value: "bad" } })
+    fireEvent.change(pushToken(), { target: { value: "bad" } })
     const body = { Status: { Code: 72802, Context: { reason: "unauthorized", token: "push" } } }
     save.mockRejectedValue(new ApiError(409, body, "x", undefined, 72802))
     fireEvent.click(screen.getByRole("button", { name: "Зберегти" }))
@@ -112,17 +118,17 @@ describe("ImageRegistryCard", () => {
 
   it("is read-only without the write permission", () => {
     renderCard(saved, false)
-    expect(screen.getByLabelText("Обліковий запис")).toBeDisabled()
+    expect(account()).toBeDisabled()
     expect(screen.queryByRole("button", { name: "Зберегти" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Відʼєднати реєстр" })).toBeNull()
   })
 
   it("drops the clear-pull flag when the account changes", async () => {
     renderCard({ ...saved, PullTokenSet: true })
-    fireEvent.click(screen.getByLabelText("Прибрати токен для отримання образів"))
-    fireEvent.change(screen.getByLabelText("Обліковий запис"), { target: { value: "other" } })
-    expect(screen.getByLabelText("Токен для отримання образів")).toBeEnabled()
-    fireEvent.change(screen.getByLabelText("Токен для завантаження образів"), { target: { value: "tok" } })
+    fireEvent.click(screen.getByLabelText("Прибрати токен для читання"))
+    fireEvent.change(account(), { target: { value: "other" } })
+    expect(pullToken()).toBeEnabled()
+    fireEvent.change(pushToken(), { target: { value: "tok" } })
     list.mockResolvedValue(["other/a"])
     fireEvent.click(screen.getByRole("button", { name: "Показати репозиторії" }))
     await waitFor(() => expect(screen.getByRole("button", { name: "Репозиторій" })).toBeEnabled())
@@ -136,17 +142,17 @@ describe("ImageRegistryCard", () => {
   it("saves with a typed push token when the same account has none stored", async () => {
     renderCard({ ...saved, PushTokenSet: false })
     expect(screen.getByRole("button", { name: "Зберегти" })).toBeDisabled()
-    fireEvent.change(screen.getByLabelText("Токен для завантаження образів"), { target: { value: "tok" } })
+    fireEvent.change(pushToken(), { target: { value: "tok" } })
     expect(screen.getByRole("button", { name: "Зберегти" })).toBeEnabled()
   })
 
   it("ignores a repository list that arrives after the account changed", async () => {
     renderCard(empty)
-    fireEvent.change(screen.getByLabelText("Обліковий запис"), { target: { value: "first" } })
+    fireEvent.change(account(), { target: { value: "first" } })
     let resolve!: (v: string[]) => void
     list.mockReturnValue(new Promise<string[]>((r) => { resolve = r }))
     fireEvent.click(screen.getByRole("button", { name: "Показати репозиторії" }))
-    fireEvent.change(screen.getByLabelText("Обліковий запис"), { target: { value: "second" } })
+    fireEvent.change(account(), { target: { value: "second" } })
     resolve(["first/a"])
     await waitFor(() => expect(screen.getByRole("button", { name: "Показати репозиторії" })).toBeEnabled())
     expect(screen.getByRole("button", { name: "Репозиторій" })).toBeDisabled()
@@ -154,7 +160,7 @@ describe("ImageRegistryCard", () => {
 
   it("shows an empty repository list as information, not an error", async () => {
     renderCard(empty)
-    fireEvent.change(screen.getByLabelText("Обліковий запис"), { target: { value: "icebox" } })
+    fireEvent.change(account(), { target: { value: "icebox" } })
     list.mockResolvedValue([])
     fireEvent.click(screen.getByRole("button", { name: "Показати репозиторії" }))
     const note = await screen.findByText("Токен не бачить жодного репозиторію.")
@@ -164,7 +170,7 @@ describe("ImageRegistryCard", () => {
 
   it("disables Save while the secrets key is missing", () => {
     renderCard({ ...saved, SecretsKeyMissing: true })
-    fireEvent.change(screen.getByLabelText("Токен для завантаження образів"), { target: { value: "tok" } })
+    fireEvent.change(pushToken(), { target: { value: "tok" } })
     expect(screen.getByRole("button", { name: "Зберегти" })).toBeDisabled()
   })
 
@@ -181,8 +187,8 @@ describe("ImageRegistryCard", () => {
       renderCard({ ...saved, PullTokenSet: true, PushCheck: ok, PullCheck: broken })
       expect(screen.getByText(/Перевірено: .+ — працює/)).toBeTruthy()
       expect(screen.getByText(/Перевірено: .+ — не працює: реєстр відхилив токен/)).toBeTruthy()
-      expect(screen.getByText("Токен для завантаження").closest("[data-state]")?.getAttribute("data-state")).toBe("ok")
-      expect(screen.getByText("Токен для отримання").closest("[data-state]")?.getAttribute("data-state")).toBe("broken")
+      expect(checkLines().getByText("Токен для запису").closest("[data-state]")?.getAttribute("data-state")).toBe("ok")
+      expect(checkLines().getByText("Токен для читання").closest("[data-state]")?.getAttribute("data-state")).toBe("broken")
     })
 
     it("names a missing repository as the reason", () => {
@@ -193,7 +199,7 @@ describe("ImageRegistryCard", () => {
     it("says so when never checked and hides the pull line without a pull token", () => {
       renderCard(saved)
       expect(screen.getByText(/ще не перевірено/)).toBeTruthy()
-      expect(screen.queryByText("Токен для отримання")).toBeNull()
+      expect(checkLines().queryByText("Токен для читання")).toBeNull()
     })
 
     it("tells a failed attempt will be retried while keeping the previous state", () => {
@@ -204,19 +210,19 @@ describe("ImageRegistryCard", () => {
 
     it("checks now, busies only its own button and hands the result up", async () => {
       const onChange = renderCard({ ...saved, PushCheck: ok })
-      fireEvent.change(screen.getByLabelText("Обліковий запис"), { target: { value: "typed" } })
+      fireEvent.change(account(), { target: { value: "typed" } })
       let resolve!: (v: ImageRegistrySettings) => void
       check.mockReturnValue(new Promise<ImageRegistrySettings>((r) => { resolve = r }))
       fireEvent.click(screen.getByRole("button", { name: "Перевірити зараз" }))
       // the busy button also carries the crest loader's label
       expect(screen.getByRole("button", { name: "Перевіряємо…" })).toBeDisabled()
-      expect(screen.getByLabelText("Обліковий запис")).toBeEnabled()
-      expect(screen.getByLabelText("Токен для завантаження образів")).toBeEnabled()
+      expect(account()).toBeEnabled()
+      expect(pushToken()).toBeEnabled()
       const next = { ...saved, PushCheck: broken }
       resolve(next)
       await waitFor(() => expect(onChange).toHaveBeenCalledWith(next))
       await waitFor(() => expect(screen.getByRole("button", { name: "Перевірити зараз" })).toBeEnabled())
-      expect((screen.getByLabelText("Обліковий запис") as HTMLInputElement).value).toBe("typed")
+      expect((account() as HTMLInputElement).value).toBe("typed")
     })
 
     it("shows a failed check call inline", async () => {

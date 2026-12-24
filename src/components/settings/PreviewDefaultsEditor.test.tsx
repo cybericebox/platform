@@ -26,7 +26,7 @@ beforeEach(() => {
 
 it("loads platform defaults and saves an explicit empty selection", async () => {
   render(<PreviewDefaultsEditor />)
-  expect(await screen.findByRole("heading", {name: /^Модулі для тестування заходу/})).toBeInTheDocument()
+  expect(await screen.findByRole("heading", {name: /^Завдання для тестування заходу/})).toBeInTheDocument()
   fireEvent.click(await screen.findByRole("button", {name: "Прибрати «Файл»"}))
   fireEvent.click(screen.getByRole("button", {name: "Зберегти"}))
   await waitFor(() => expect(api.save).toHaveBeenCalledWith({Selections: []}))
@@ -138,5 +138,5 @@ it("shows the empty state inside the dropdown only when nothing matches", async 
   api.catalog.mockResolvedValue([])
   render(<PreviewDefaultsEditor />)
   await openList()
-  expect(await within(screen.getByRole("listbox")).findByText("Модулів не знайдено.")).toBeInTheDocument()
+  expect(await within(screen.getByRole("listbox")).findByText("Завдань не знайдено.")).toBeInTheDocument()
 })
