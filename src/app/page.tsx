@@ -2,7 +2,6 @@
 import { useT } from "@/i18n/useT"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { Copy, Upload } from "lucide-react"
 import { useCachedState } from "@/lib/pageCache"
 import { useRole } from "@/lib/useRole"
@@ -19,6 +18,7 @@ import { BrowserDraftRow } from "@/components/exercises/catalog/BrowserDraftRow"
 import { useBulkActions } from "@/components/exercises/catalog/BulkActions"
 import { AuthorCell, DifficultyCell, StatusCell, SubtaskCountCell, SuitabilityBadge, UpdatedCell } from "@/components/exercises/catalog/CatalogCells"
 import { ImportRows } from "@/components/exercises/catalog/ImportRows"
+import { ModuleWizard } from "@/components/exercises/ModuleWizard"
 import { DuplicateDialog } from "@/components/exercises/DuplicateDialog"
 import { ExportDialog } from "@/components/exercises/ExportDialog"
 import { ImportDialog } from "@/components/exercises/ImportDialog"
@@ -40,7 +40,6 @@ const SUITABILITY = [["competition", "exercises.suitability.competition"], ["mix
 
 function Catalog() {
   const t = useT()
-  const router = useRouter()
   const { can, me } = useRole()
   const { access: loadedAccess } = useExerciseAccess()
   const access = loadedAccess ?? accessFromRbac(can)
@@ -114,6 +113,7 @@ function Catalog() {
   const [chosenRows, setChosenRows] = useState<ExerciseListItem[]>([])
   useEffect(() => { queueMicrotask(() => setChosenRows([...list.selected].flatMap((id) => seen.current.get(id) ?? []))) }, [list.selected])
 
+  const [making, setMaking] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [copying, setCopying] = useState<ExerciseListItem | null>(null)
   // Set when the import is opened again from its row; "" is a new one.
@@ -138,7 +138,7 @@ function Catalog() {
   return <div className="ib-index">
     <PageHeader title={t("exercises.nav.catalog")} onTitleLine="always" actions={<>
       <PageMenu items={[canImport && { label: t("exercises.catalog.importTip"), icon: Upload, onSelect: () => setImporting("") }]} />
-      {canWrite && <Button type="button" onClick={() => router.push(target ? `/new?event=${encodeURIComponent(target)}` : "/new")}>{t("exercises.catalog.create")}</Button>}
+      {canWrite && <Button type="button" onClick={() => setMaking(true)}>{t("exercises.catalog.create")}</Button>}
     </>} />
     {canWrite && <BrowserDraftRow userId={me?.ID ?? null} />}
     {canImport && <ImportRows onDetails={(jobId) => setImporting(jobId || "")} />}
@@ -147,6 +147,7 @@ function Catalog() {
       selectable={selectable} bulk={selecting ? bulk.buttons : undefined} actionsLabel={t("exercises.catalog.moreActions")} actionsWidth={56}
       rowActions={(item) => canDuplicate(item, access) && <HoverTooltip text={t("exercises.duplicate.action")}><Button type="button" variant="ghost" size="icon" aria-label={t("exercises.duplicate.actionNamed", { name: item.Name })} onClick={() => setCopying(item)}><Copy aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>} />
     {bulk.dialogs}
+    {making && <ModuleWizard access={access} eventId={target} userId={me?.ID ?? null} brain={false} canImport={canImport} onImport={() => { setMaking(false); setImporting("") }} onClose={() => setMaking(false)} />}
     {copying && <DuplicateDialog module={copying} onClose={() => setCopying(null)} />}
     {exporting && <ExportDialog exerciseIds={[...list.selected]} onClose={() => setExporting(false)} onExported={() => list.setSelected(new Set())} />}
     {importing !== null && <ImportDialog key={importing || "new"} jobId={importing || undefined} isOriginActive={() => shown.current} targets={ownerOptions(access, t("exercises.owner.catalog"))} initialTarget={target}

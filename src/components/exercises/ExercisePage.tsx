@@ -111,7 +111,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   const [justDone, setJustDone] = useState<"created" | "published" | null>(null)
   const isVersion = versionId !== null
   const userId = me?.ID ?? null
-  const [mode, setMode] = useState<"view" | "edit">(exerciseId ? "view" : "edit")
+  const [mode, setMode] = useState<"view" | "edit">(() => exerciseId && new URLSearchParams(window.location.search).get("edit") !== "1" ? "view" : "edit")
   const [dialog, setDialog] = useState<DialogName | null>(null)
   const router = useRouter()
   // The user's running test labs, offered instead of a start once the limit of running labs is reached.
