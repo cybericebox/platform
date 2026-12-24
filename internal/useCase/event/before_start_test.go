@@ -21,6 +21,7 @@ import (
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	"github.com/cybericebox/backend/internal/model/eventContent/testutil"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
+	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	event "github.com/cybericebox/backend/internal/useCase/event"
 )
@@ -99,8 +100,13 @@ func TestTaskFactsBeforeTheStartOnlyWhereAWidgetShowsThem(t *testing.T) {
 
 // A block shown by the start, with a picture only it uses: neither is sent before the start.
 func TestBlocksAndPicturesAwaitTheirTime(t *testing.T) {
-	for _, started := range []bool{false, true} {
-		t.Run(map[bool]string{false: "before the start", true: "after the start"}[started], func(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		started     bool
+		participant bool
+	}{{name: "before the start"}, {name: "after the start", started: true}, {name: "participant before the start", participant: true}} {
+		started := tc.started
+		t.Run(tc.name, func(t *testing.T) {
 			q := newFormGateMock(gomock.NewController(t))
 			eventID, fileID, plainID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			media := &brandMediaFake{file: mediaModel.File{ContentType: "image/png"}, contentRefs: map[uuid.UUID][]uuid.UUID{eventID: {fileID, plainID}}}
@@ -123,6 +129,15 @@ func TestBlocksAndPicturesAwaitTheirTime(t *testing.T) {
 			require.NoError(t, err)
 			page := postgres.EventPage{ID: uuid.Must(uuid.NewV7()), EventID: eventID, Slug: "about", Title: "About", Visibility: int16(eventContentModel.PageVisibilityPublic),
 				Document: raw, PublishedAt: pgtype.Timestamptz{Time: now.Add(-time.Hour), Valid: true}}
+			access := event.ContentAccess{Role: rbac.RolePublic}
+			if tc.participant {
+				userID := uuid.Must(uuid.NewV7())
+				access = event.ContentAccess{UserID: &userID, Role: rbac.RoleUser}
+				page.Visibility = int16(eventContentModel.PageVisibilityParticipant)
+				q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{EventID: eventID, UserID: userID,
+					Status: int16(participantModel.StatusApproved)}, nil).AnyTimes()
+				q.EXPECT().ListUnconfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+			}
 			q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(row, nil).AnyTimes()
 			q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID}, nil).AnyTimes()
 			q.EXPECT().CountEventTeams(gomock.Any(), gomock.Any()).Return(int64(0), nil).AnyTimes()
@@ -133,7 +148,7 @@ func TestBlocksAndPicturesAwaitTheirTime(t *testing.T) {
 			q.EXPECT().GetEventPageBySlug(gomock.Any(), gomock.Any()).Return(page, nil).AnyTimes()
 			q.EXPECT().ListEventPages(gomock.Any(), eventID).Return([]postgres.EventPage{page}, nil).AnyTimes()
 
-			got, err := uc.GetPublicEventPage(context.Background(), eventID, "about", event.ContentAccess{Role: rbac.RolePublic})
+			got, err := uc.GetPublicEventPage(context.Background(), eventID, "about", access)
 			require.NoError(t, err)
 			sent, err := json.Marshal(got.Page.Document)
 			require.NoError(t, err)

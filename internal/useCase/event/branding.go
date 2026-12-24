@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	"io"
 	"net/http"
 	"net/url"
@@ -19,6 +18,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -308,7 +308,7 @@ func (u *EventUseCase) imageAwaitsItsTime(ctx context.Context, eventID, fileID u
 	if err != nil {
 		return false, err
 	}
-	return !slices.ContainsFunc(shownBy, func(block eventContentModel.Block) bool { return blockDue(block, content.Variables) }), nil
+	return !slices.ContainsFunc(shownBy, func(block eventContentModel.Block) bool { return blockDue(block, content.Variables, time.Now()) }), nil
 }
 
 // OpenEventMedia opens the bytes of a file CheckEventMedia let through.

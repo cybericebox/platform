@@ -116,17 +116,17 @@ func (h *Handler) liveScreen(ctx *gin.Context) {
 		response.AbortWithNotFound(ctx)
 		return
 	}
-	// The link is checked before the wait and again by the read after it.
-	if at := ctx.Query("at"); at != "" {
-		if err := h.useCase.ResolveLiveScreenToken(ctx, tenant.EventID, liveScreenToken(ctx)); err != nil {
-			response.AbortWithError(ctx, err)
+	// The read checks the link; the one after a wait checks it again.
+	v, err := h.useCase.GetLiveScreen(ctx, tenant.EventID, liveScreenToken(ctx))
+	if at := ctx.Query("at"); err == nil && at != "" {
+		waited, alive := holdUntil(ctx, at, v.NextChangeAt)
+		if !alive {
 			return
 		}
-		if !holdUntil(ctx, at) {
-			return
+		if waited {
+			v, err = h.useCase.GetLiveScreen(ctx, tenant.EventID, liveScreenToken(ctx))
 		}
 	}
-	v, err := h.useCase.GetLiveScreen(ctx, tenant.EventID, liveScreenToken(ctx))
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

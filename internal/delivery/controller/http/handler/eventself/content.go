@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -64,10 +65,13 @@ func (h *Handler) publicPage(ctx *gin.Context) {
 	if err == nil {
 		// The caller was checked above; nothing of the moment leaves before it: the page is read again after the wait.
 		if at := ctx.Query("at"); at != "" {
-			if !holdUntil(ctx, at) {
+			waited, alive := holdUntil(ctx, at, page.NextChangeAt)
+			if !alive {
 				return
 			}
-			page, err = h.readPublicPage(ctx, eventID, at)
+			if waited {
+				page, err = h.readPublicPage(ctx, eventID, at)
+			}
 		}
 	}
 	if err != nil {
@@ -89,10 +93,11 @@ const MaxContentHold = 8 * time.Second
 // holdMargin puts the read just past the moment, so the event clock has reached it.
 const holdMargin = 20 * time.Millisecond
 
-// holdFor is how long a read asked for the moment at waits; a moment passed, too far or unreadable is not waited for.
-func holdFor(at string, now time.Time) (time.Duration, bool) {
+// holdFor is how long a read asked for the moment at waits; a moment passed, too far, unreadable or not the one the
+// read changes at is not waited for.
+func holdFor(at string, next *time.Time, now time.Time) (time.Duration, bool) {
 	moment, err := time.Parse(time.RFC3339Nano, at)
-	if err != nil {
+	if err != nil || next == nil || !next.Equal(moment) {
 		return 0, false
 	}
 	wait := moment.Sub(now)
@@ -102,21 +107,24 @@ func holdFor(at string, now time.Time) (time.Duration, bool) {
 	return wait + holdMargin, true
 }
 
-// holdUntil waits for the moment at when it is close enough to wait for; false when the reader has gone meanwhile.
-func holdUntil(ctx *gin.Context, at string) bool {
-	wait, held := holdFor(at, time.Now())
+// holdUntil waits for the moment at when next, the moment this very read has a change at, is that one and close enough:
+// any other request is answered at once, so nobody can park requests here. waited tells that the answer has to be read
+// again, now; alive is false when the reader has gone meanwhile. A server that shuts down ends the wait at once.
+func holdUntil(ctx *gin.Context, at string, next *time.Time) (waited, alive bool) {
+	wait, held := holdFor(at, next, time.Now())
 	if !held {
-		return true
+		return false, true
 	}
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	select {
 	case <-ctx.Request.Context().Done():
 		ctx.Abort()
-		return false
+		return false, false
+	case <-middleware.Stopping(ctx.Request.Context()):
 	case <-timer.C:
-		return true
 	}
+	return true, true
 }
 
 // readPublicPage reads a page for the caller. Guests are all answered alike, so many of them asking at one moment share
@@ -157,10 +165,13 @@ func (h *Handler) resultsBlock(ctx *gin.Context) {
 	}
 	view, err := read()
 	if at := ctx.Query("at"); err == nil && at != "" {
-		if !holdUntil(ctx, at) {
+		waited, alive := holdUntil(ctx, at, view.NextChangeAt)
+		if !alive {
 			return
 		}
-		view, err = read()
+		if waited {
+			view, err = read()
+		}
 	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
@@ -190,10 +201,13 @@ func (h *Handler) resultsScreen(ctx *gin.Context) {
 	}
 	view, err := h.useCase.ResultsPageScreen(ctx, eventID, resultsAccess(ctx, eventID))
 	if at := ctx.Query("at"); err == nil && at != "" {
-		if !holdUntil(ctx, at) {
+		waited, alive := holdUntil(ctx, at, view.NextChangeAt)
+		if !alive {
 			return
 		}
-		view, err = h.useCase.ResultsPageScreen(ctx, eventID, resultsAccess(ctx, eventID))
+		if waited {
+			view, err = h.useCase.ResultsPageScreen(ctx, eventID, resultsAccess(ctx, eventID))
+		}
 	}
 	if err != nil {
 		response.AbortWithError(ctx, err)

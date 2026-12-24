@@ -21,6 +21,11 @@ const (
 	// inflightBufferMax is the most of its body a general request reads before it takes a slot.
 	inflightBufferMax = 1 << 20
 	percent           = 100
+	// Held reads sleep, so many fit; one session may wait on a few, and the callers without a session on half
+	// of them. A refused one reads at its moment instead.
+	inflightHoldsMax        = 1000
+	inflightHoldsPerSession = 4
+	inflightHoldsAnonymous  = inflightHoldsMax / 2
 )
 
 // TransferRoutes are the route templates of uploads (a per-route LimitBody), downloads, exports and the
@@ -146,6 +151,9 @@ type InflightLimiter struct {
 
 	mu       sync.Mutex
 	sessions map[string]*sessionSlots
+	// held are the holds of each session; anonHeld those of the callers without one.
+	held     map[string]*sessionSlots
+	anonHeld chan struct{}
 
 	inflight        [inflightClasses]atomic.Int64
 	peak            [inflightClasses]atomic.Int64
@@ -169,6 +177,8 @@ func NewInflightLimiter(
 		perSession: cfg.PerSession,
 		sessionKey: sessionKey,
 		sessions:   map[string]*sessionSlots{},
+		held:       map[string]*sessionSlots{},
+		anonHeld:   make(chan struct{}, inflightHoldsAnonymous),
 		transfers:  map[string]bool{},
 	}
 	for _, route := range TransferRoutes() {
@@ -179,7 +189,7 @@ func NewInflightLimiter(
 		inflightStreams:   cfg.StreamsMax,
 		inflightTransfers: cfg.TransfersMax,
 		inflightMedia:     cfg.MediaMax,
-		inflightHolds:     cfg.HoldsMax,
+		inflightHolds:     inflightHoldsMax,
 	}
 	for class, size := range sizes {
 		if size > 0 {
@@ -226,6 +236,16 @@ func (l *InflightLimiter) Handle(ctx *gin.Context) {
 	}
 	w := &waiter{done: ctx.Request.Context().Done(), wait: wait}
 	defer w.stop()
+	if class == inflightHolds {
+		sub, leave := l.holdCap(ctx)
+		if leave != nil {
+			defer leave()
+		}
+		if !l.admit(ctx, w, sub, class, nil) {
+			return
+		}
+		defer func() { <-sub }()
+	}
 	if class == inflightGeneral && !OnInternalListener(ctx.Request.Context()) {
 		sub, counter, leave := l.subCap(ctx)
 		if leave != nil {
@@ -270,23 +290,42 @@ func (l *InflightLimiter) subCap(ctx *gin.Context) (chan struct{}, *atomic.Int64
 	return l.anon, &l.rejectedAnon, nil
 }
 
+// holdCap is the holds this caller is counted in: its session's few, or the share of the callers without one.
+func (l *InflightLimiter) holdCap(ctx *gin.Context) (chan struct{}, func()) {
+	if l.sessionKey != nil {
+		if key, ok := l.sessionKey(ctx); ok {
+			entry := l.enter(l.held, key, inflightHoldsPerSession)
+			return entry.slots, func() { l.leave(l.held, key, entry) }
+		}
+	}
+	return l.anonHeld, nil
+}
+
 func (l *InflightLimiter) enterSession(key string) *sessionSlots {
+	return l.enter(l.sessions, key, l.perSession)
+}
+
+func (l *InflightLimiter) leaveSession(key string, entry *sessionSlots) {
+	l.leave(l.sessions, key, entry)
+}
+
+func (l *InflightLimiter) enter(entries map[string]*sessionSlots, key string, size int) *sessionSlots {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	entry := l.sessions[key]
+	entry := entries[key]
 	if entry == nil {
-		entry = &sessionSlots{slots: make(chan struct{}, l.perSession)}
-		l.sessions[key] = entry
+		entry = &sessionSlots{slots: make(chan struct{}, size)}
+		entries[key] = entry
 	}
 	entry.users++
 	return entry
 }
 
-func (l *InflightLimiter) leaveSession(key string, entry *sessionSlots) {
+func (l *InflightLimiter) leave(entries map[string]*sessionSlots, key string, entry *sessionSlots) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if entry.users--; entry.users == 0 {
-		delete(l.sessions, key)
+		delete(entries, key)
 	}
 }
 
