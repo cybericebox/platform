@@ -43,6 +43,5 @@ DELETE /api/exercises/uploads/:uploadID | Q3 2026-11-28: aborts the caller's own
 DELETE /api/access/groups/:id | A.3.14 #N12: archives the group (access.groups.manage); there is no group delete key, the group stays in the journal
 DELETE /api/access/groups/:id/members/:userID | A.3.14 #N14: removes a member (access.groups.manage); a relation, not a deletion of data
 DELETE /api/events/:id/manage/forms/:formID/assignments/:assignmentID | requirements step 5: a delivery rule is part of the settings of the form (event.forms.update); the catalogue has no forms delete key and the spec row comes with the next edit
-DELETE /api/access/me/grants/:grantID | roles and grants (2026-12-23): the caller gives up their own role (own data, checked by the use case)
 DELETE /api/access/roles/:key | roles and grants (2026-12-23): deletes a role nobody holds (roles.manage); there is no role delete key
 DELETE /api/exercises/:id/grants/:grantID | roles and grants (2026-12-23): takes a role on a module back (module.access.grant)

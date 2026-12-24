@@ -153,15 +153,11 @@ func TestAnOwnerComposesRolesOfTheirEventOnly(t *testing.T) {
 	_, err = f.uc.GrantAccessRole(as(owner), access.Object{EventID: event}, access.GrantInput{SubjectType: "user", SubjectID: person, Role: rights.RoleEventTeams, ExpiresAt: &past})
 	is(t, err, accessRoleModel.ErrExpiryInvalid.Err())
 
-	// The person gives up a role they hold; the owner never does.
+	// Nobody gives up their own role: it is taken back by another.
 	mine, err := f.uc.MyRights(as(person))
 	require.NoError(t, err)
 	require.Len(t, mine.Own, 2)
 	require.Contains(t, mine.Events[event].Active, rights.EventOpen)
-	require.NoError(t, f.uc.LeaveAccessGrant(as(person), mine.Own[0].ID))
-	ownerMine, err := f.uc.MyRights(as(owner))
-	require.NoError(t, err)
-	is(t, f.uc.LeaveAccessGrant(as(owner), ownerMine.Own[0].ID), accessRoleModel.ErrRoleNotForObject.Err())
 }
 
 func TestSomebodyAlwaysHoldsFullAccess(t *testing.T) {
@@ -174,12 +170,11 @@ func TestSomebodyAlwaysHoldsFullAccess(t *testing.T) {
 
 	mine, err := f.uc.MyRights(as(first))
 	require.NoError(t, err)
-	is(t, f.uc.LeaveAccessGrant(as(first), mine.Own[0].ID), accessRoleModel.ErrLastFullAccess.Err())
 
 	id, err := f.uc.GrantAccessRole(as(first), access.Object{}, access.GrantInput{SubjectType: "group", SubjectID: group, Role: rights.RoleFullAccess})
 	require.NoError(t, err)
-	// Two holders: one may leave; then the group is the last one and stays.
-	require.NoError(t, f.uc.LeaveAccessGrant(as(first), mine.Own[0].ID))
+	// Two holders: the member of the group takes the other's own role; then the group is the last one and stays.
+	require.NoError(t, f.uc.RevokeAccessGrant(as(second), access.Object{}, mine.Own[0].ID))
 	_, err = f.uc.ListAccessGrants(as(first), access.Object{})
 	is(t, err, accessRoleModel.ErrNotAllowed.Err())
 	// The member cannot touch the grant of their own group.

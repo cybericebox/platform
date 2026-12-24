@@ -1,8 +1,7 @@
 package protection
 
 import (
-	"net/http"
-	"slices"
+	"context"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
@@ -62,9 +61,9 @@ func (p *Protection) admit(ctx *gin.Context, decl authz.Decl) bool {
 		response.AbortWithError(ctx, err)
 		return false
 	case verdict == routerights.Admitted:
-		return p.confirmed(ctx, need)
+		return p.confirmed(ctx)
 	case decl.Relation != "":
-		return true
+		return p.confirmed(ctx)
 	}
 	// The journal records which right refused: refusals point at wrong rights.
 	for _, r := range need.Rights() {
@@ -79,23 +78,16 @@ func (p *Protection) admit(ctx *gin.Context, decl authz.Decl) bool {
 	return false
 }
 
-// confirmed asks a fresh confirmation (step-up) of a change that takes a right which needs a second factor: the same
-// mark of the right decides both. Reading asks none, and with AUTHZ_STEP_UP_REQUIRED off nothing does.
-func (p *Protection) confirmed(ctx *gin.Context, need routerights.Need) bool {
-	if ctx.Request.Method == http.MethodGet || ctx.Request.Method == http.MethodHead || !takesConfirmation(need) {
-		return true
+// confirmed asks the fresh confirmation (step-up) the table of confirmations names for the route: at once, or by
+// handing it to the use case, which knows what is changed. With AUTHZ_STEP_UP_REQUIRED off nothing is asked.
+func (p *Protection) confirmed(ctx *gin.Context) bool {
+	switch routerights.ConfirmationOf(ctx.Request.Method, ctx.FullPath()) {
+	case routerights.ConfirmAlways:
+		return p.stepUp(ctx, secondFactorModel.StepUpWindow, false)
+	case routerights.ConfirmByCase:
+		ctx.Request = ctx.Request.WithContext(secondFactorModel.WithConfirmation(ctx.Request.Context(), func(c context.Context) error {
+			return p.checkStepUp(c, secondFactorModel.StepUpWindow, false)
+		}))
 	}
-	return p.stepUp(ctx, secondFactorModel.StepUpWindow, false)
-}
-
-// takesConfirmation: every right the route asks for needs a second factor, or one of those it asks all together does.
-func takesConfirmation(need routerights.Need) bool {
-	needs := func(r rights.Right) bool {
-		spec, _ := rights.Lookup(r)
-		return spec.RequiresSecondFactor
-	}
-	if slices.ContainsFunc(need.All, needs) {
-		return true
-	}
-	return len(need.Any) > 0 && !slices.ContainsFunc(need.Any, func(r rights.Right) bool { return !needs(r) })
+	return true
 }

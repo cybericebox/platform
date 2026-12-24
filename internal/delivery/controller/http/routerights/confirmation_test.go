@@ -2,6 +2,7 @@ package routerights_test
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,29 +10,29 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
 )
 
-// A change that takes a right with a second factor asks a fresh confirmation, and the middleware reads that off the line
-// of the route. A line with alternatives of both kinds would not say which one opened it, so there is none: split such a
-// route, or give it alternatives of one kind.
-func TestNoChangingRouteMixesRightsWithAndWithoutASecondFactor(t *testing.T) {
-	for route, need := range routerights.Table() {
+// Every change that takes a right with a second factor says whether it asks a confirmation: a new one cannot be left
+// out by accident. The list names no route that is not there.
+func TestEveryChangeOfASecondFactorRightSaysWhetherItIsConfirmed(t *testing.T) {
+	table, confirmations := routerights.Table(), routerights.Confirmations()
+	for route, need := range table {
 		method, _, _ := strings.Cut(route, " ")
 		if method == http.MethodGet || method == http.MethodHead {
 			continue
 		}
-		with, without := 0, 0
-		for _, right := range need.Any {
-			spec, ok := rights.Lookup(right)
+		flagged := slices.ContainsFunc(need.Rights(), func(r rights.Right) bool {
+			spec, ok := rights.Lookup(r)
 			if !ok {
-				t.Fatalf("%s: unknown right %s", route, right)
+				t.Fatalf("%s: unknown right %s", route, r)
 			}
-			if spec.RequiresSecondFactor {
-				with++
-			} else {
-				without++
-			}
+			return spec.RequiresSecondFactor
+		})
+		if _, listed := confirmations[route]; flagged && !listed {
+			t.Errorf("%s: not in the table of confirmations", route)
 		}
-		if with > 0 && without > 0 {
-			t.Errorf("%s: its alternatives %v are of both kinds, so a change could pass without the confirmation", route, need.Any)
+	}
+	for route := range confirmations {
+		if _, listed := table[route]; !listed {
+			t.Errorf("%s: a confirmation for a route that is not in the table of rights", route)
 		}
 	}
 }

@@ -79,7 +79,7 @@ func (h *Handler) export(ctx *gin.Context) {
 		return
 	}
 	if req.IncludeSecrets {
-		if err := h.useCase.AuthorizeExportSecrets(ctx, exerciseUseCase.Actor{UserID: claims.UserID}, req.IDs); err != nil {
+		if err := h.useCase.AuthorizeExportSecrets(ctx.Request.Context(), exerciseUseCase.Actor{UserID: claims.UserID}, req.IDs); err != nil {
 			response.AbortWithError(ctx, err)
 			return
 		}
