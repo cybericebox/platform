@@ -20,6 +20,10 @@ import (
 // seekMedia is the storage of the test: every file is there.
 type seekMedia struct{ event.BrandMedia }
 
+func (seekMedia) StreamFile(_ context.Context, id uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
+	return io.NopCloser(bytes.NewReader([]byte("x"))), mediaModel.File{ID: id}, nil
+}
+
 func (seekMedia) OpenFileSeek(_ context.Context, id uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error) {
 	return struct {
 		io.ReadSeeker
@@ -88,9 +92,38 @@ func TestTheoryMediaFollowsTheAccessRuleOfTheTask(t *testing.T) {
 		require.ErrorIs(t, show(f.eventID, f.staticChallenge, id), notFound)
 	}
 
+	// The moderators' board serves the same pictures to show them inside the page; a downloadable block stays a download.
+	exec(`UPDATE event_exercises SET stage_id = NULL WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1)`, f.staticChallenge)
+	moderators := func(fileID uuid.UUID) (bool, error) {
+		content, _, err := uc.StreamModeratorsChallengeAttachment(ctx, f.eventID, f.staticChallenge, fileID)
+		if err != nil {
+			return false, err
+		}
+		require.NoError(t, content.Close())
+		_, shown := content.(mediaModel.Shown)
+		return shown, nil
+	}
+	_, _ = moderators(image) // the first read creates the moderators' team
+	exec(`INSERT INTO team_challenges SELECT (jsonb_populate_record(c, jsonb_build_object('id', $3::uuid,
+		'event_team_id', (SELECT id FROM event_teams WHERE event_id = $4 AND moderators)))).*
+		FROM team_challenges c WHERE c.event_team_id = $1 AND c.event_challenge_id = $2
+		ON CONFLICT (event_team_id, event_challenge_id) DO UPDATE SET snapshot = EXCLUDED.snapshot, readiness = EXCLUDED.readiness`, f.blueID, f.staticChallenge, uuid.Must(uuid.NewV7()), f.eventID)
+	var err error
+	for _, id := range []uuid.UUID{image, film, poster, subtitles} {
+		var shown bool
+		shown, err = moderators(id)
+		require.NoError(t, err)
+		require.True(t, shown)
+	}
+	shown, err := moderators(attached)
+	require.NoError(t, err)
+	require.False(t, shown, "an attachment is saved, not shown")
+	_, err = moderators(uuid.Must(uuid.NewV7()))
+	require.ErrorIs(t, err, notFound)
+
 	// The board names the files of the file blocks with their sizes.
 	exec(`UPDATE event_exercises SET stage_id = NULL WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1)`, f.staticChallenge)
-	_, err := f.db.Queries.CreateFile(ctx, postgres.CreateFileParams{ID: file, Name: "a.pcap", ContentType: "application/octet-stream", SizeBytes: 4096,
+	_, err = f.db.Queries.CreateFile(ctx, postgres.CreateFileParams{ID: file, Name: "a.pcap", ContentType: "application/octet-stream", SizeBytes: 4096,
 		ContentHash: strings.Repeat("a", 64), ObjectKey: "a", CreatedAt: time.Now()})
 	require.NoError(t, err)
 	board, err := uc.ListOwnBoard(ctx, f.eventID, captain)

@@ -1,6 +1,13 @@
 package mediaModel
 
-import "bytes"
+import (
+	"bytes"
+	"io"
+)
+
+// Shown is a stored file opened to be shown inside a page rather than saved (a picture or film of a theory task): a
+// route that both saves and shows files answers it with byte ranges.
+type Shown struct{ io.ReadSeekCloser }
 
 // InlineHeadBytes is how much of a file InlineType looks at.
 const InlineHeadBytes = 64

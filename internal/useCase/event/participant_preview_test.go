@@ -13,6 +13,7 @@ import (
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	preview "github.com/cybericebox/backend/internal/model/participantPreview"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	event "github.com/cybericebox/backend/internal/useCase/event"
@@ -224,6 +225,39 @@ func TestPreviewRejectsUnselectedTaskHintAndFile(t *testing.T) {
 		t.Fatal("foreign hint accepted")
 	}
 	if _, _, err := f.uc.StreamPreviewFile(ctx, f.event, f.user, f.selection, f.task, other); err == nil {
+		t.Fatal("foreign file accepted")
+	}
+}
+
+// The preview shows the pictures and films of a theory task inside the page, as the participant's board does.
+func TestPreviewShowsTheoryMedia(t *testing.T) {
+	f := newPreviewFixture(t, false)
+	ctx := f.ctx()
+	image, film, poster, subtitles, file := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	f.variants, _ = json.Marshal([]exerciseModel.Variant{{ID: f.variant, Tasks: []exerciseModel.Task{{ID: f.task, Name: "Theory", Kind: exerciseModel.TaskKindTheory, Content: []exerciseModel.ContentBlock{
+		{Type: exerciseModel.ContentImage, FileID: image},
+		{Type: exerciseModel.ContentVideo, FileID: film, Poster: &exerciseModel.AttachmentRef{FileID: poster, Name: "p.png"}, Subtitles: &exerciseModel.AttachmentRef{FileID: subtitles, Name: "s.vtt"}},
+		{Type: exerciseModel.ContentFile, FileID: file, Name: "a.pcap"},
+	}}}}})
+	uc := event.NewEventUseCase(event.Dependencies{Repo: f.q, UoW: testUnitOfWorker{repo: f.q, unit: &testUoW{}}, PreviewLabs: f.labs, BrandMedia: seekMedia{}})
+	open := func(fileID uuid.UUID) bool {
+		t.Helper()
+		content, _, err := uc.StreamPreviewFile(ctx, f.event, f.user, f.selection, f.task, fileID)
+		if err != nil {
+			t.Fatalf("%v: %v", fileID, err)
+		}
+		_, shown := content.(mediaModel.Shown)
+		return shown
+	}
+	for _, id := range []uuid.UUID{image, film, poster, subtitles} {
+		if !open(id) {
+			t.Fatal("theory media not shown inside the page")
+		}
+	}
+	if open(file) {
+		t.Fatal("a file block is a download")
+	}
+	if _, _, err := uc.StreamPreviewFile(ctx, f.event, f.user, f.selection, f.task, uuid.Must(uuid.NewV7())); err == nil {
 		t.Fatal("foreign file accepted")
 	}
 }
