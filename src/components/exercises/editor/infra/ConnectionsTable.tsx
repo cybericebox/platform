@@ -110,7 +110,7 @@ export function ConnectionsTable({ variantIndex, readOnly, expandedIndex, onExpa
     {/* Column headers are not fields: what the columns mean is said once, in one line above the table. */}
     <p id="connections-description" className="text-sm text-muted-foreground">{t("ed.c.desc.connections")}</p>
     {fields.length === 0
-      ? <div className="flex min-h-48 flex-1 items-center justify-center rounded-md border border-border"><EmptyState message={t("admin.exTopo.noConnections")} /></div>
+      ? <div className="flex min-h-48 flex-1 items-center justify-center rounded-md border border-border"><EmptyState picture="table" message={t(readOnly ? "admin.exTopo.noConnections" : "admin.exTopo.noConnectionsEditable")} /></div>
       : <Table label={t("admin.exTopo.connections")} className="min-w-[36rem] table-fixed" regionClassName="rounded-md border border-border">
         <thead>
           <tr className={TABLE_HEAD_ROW}>

@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ApiError } from "@/api/client"
 import { confirmMethods, getStepUpStatus, loadStepUp, passkeyPage, recoveryPage, stepUp, stepUpFresh, type ConfirmMethod } from "@/api/stepUp"
+import { ConfirmPicture } from "@/components/state-pictures/StatePicture"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { LoadError } from "@/components/ui/load-error"
@@ -20,6 +21,9 @@ const FIELD_ERRORS = [20410, 23802, 23808, 23811]
 
 type Loaded = Awaited<ReturnType<typeof loadStepUp>>
 
+/** How long the confirmed picture stays before the dialog closes; the held request goes on at once. */
+export const CONFIRMED_MS = 700
+
 /**
  * "Confirm it is you", over whatever the person was doing: a request answered with STEP_UP_REQUIRED opens it
  * (lib/identityConfirm) and goes on by itself after the confirmation. Mounted once, in the root layout.
@@ -34,6 +38,8 @@ export function IdentityConfirmDialog() {
   const [error, setError] = useState<{ text: string; field: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const settle = useRef<((confirmed: boolean) => void) | null>(null)
+  const [confirmed, setConfirmed] = useState(false)
+  const closingRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   // closing forgets what was typed
   const close = useCallback((confirmed: boolean) => {
@@ -43,6 +49,15 @@ export function IdentityConfirmDialog() {
     settle.current?.(confirmed)
     settle.current = null
   }, [])
+
+  // The request that was waiting goes on; the dialog stays for a moment to show that it is done.
+  const done = useCallback(() => {
+    settle.current?.(true)
+    settle.current = null
+    setBusy(true)
+    setConfirmed(true)
+    closingRef.current = setTimeout(() => { setBusy(false); close(true) }, CONFIRMED_MS)
+  }, [close])
 
   const load = useCallback(async () => {
     setLoadError(null)
@@ -57,19 +72,22 @@ export function IdentityConfirmDialog() {
       setChosen(null)
       setValue("")
       setError(null)
+      clearTimeout(closingRef.current)
+      setConfirmed(false)
+      setBusy(false)
       setOpen(true)
       void load()
     }))
-    return () => { unregister(); settle.current?.(false); settle.current = null }
+    return () => { unregister(); clearTimeout(closingRef.current); settle.current?.(false); settle.current = null }
   }, [load])
 
   // Confirmed in another tab (the passkey): back here, go on by itself.
   useEffect(() => {
     if (!open) return
-    const check = () => { getStepUpStatus().then((status) => { if (settle.current && stepUpFresh(status)) close(true) }, () => undefined) }
+    const check = () => { getStepUpStatus().then((status) => { if (settle.current && stepUpFresh(status)) done() }, () => undefined) }
     window.addEventListener("focus", check)
     return () => window.removeEventListener("focus", check)
-  }, [open, close])
+  }, [open, done])
 
   const methods = data ? confirmMethods(data.status) : []
   const method = chosen && methods.includes(chosen) ? chosen : methods[0] ?? null
@@ -86,14 +104,13 @@ export function IdentityConfirmDialog() {
     setError(null)
     try {
       await stepUp(method, value)
-      close(true)
+      done()
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === REAUTH_REQUIRED) {
         window.location.assign(recoveryPage(idOrigin, window.location.href))
         return
       }
       setError({ text: localizedError(cause), field: cause instanceof ApiError && FIELD_ERRORS.includes(cause.code ?? 0) })
-    } finally {
       setBusy(false)
     }
   }
@@ -109,7 +126,8 @@ export function IdentityConfirmDialog() {
     <ConfirmDialog open={open} onCancel={() => close(false)} title={t("stepUp.title")}
       confirmLabel={t(method === "passkey" ? "stepUp.submitPasskey" : "stepUp.submit")} busyLabel={t("stepUp.confirming")} busy={busy}
       disabled={!data || !ready} error={error && !error.field ? error.text : null} onConfirm={() => { void submit() }}>
-      <div className="flex min-h-28 flex-col justify-center gap-3">
+      <div className="flex min-h-48 flex-col justify-center gap-3">
+        {data && method && <ConfirmPicture kind={method} ok={confirmed} />}
         {loadError ? <LoadError compact message={t("stepUp.loadError")} error={loadError} onRetry={() => { void load() }} />
           : !data ? <LoadingArea compact />
           : <>

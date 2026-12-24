@@ -95,7 +95,7 @@ describe("TasksView: the rail", () => {
 
   it("shows an empty state when the variant has no tasks", () => {
     renderInEditor(<TasksView />, { variants: [{ tasks: [] }], resolver: false })
-    expect(screen.getByText("ed.b.rail.empty")).toBeInTheDocument()
+    expect(screen.getByText("ed.b.rail.emptyEditable")).toBeInTheDocument()
     expect(document.querySelector("[data-empty-state]")).not.toBeNull()
   })
 })

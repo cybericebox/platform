@@ -382,7 +382,7 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
           <Button type="button" variant="destructive" onClick={askEnd}>{t("ed.d.header.end")}</Button>
         </div>
       ) : tasks.length === 0 ? (
-        <EmptyState className="min-h-0 flex-1" message={t("ed.d.noTasks")} />
+        <EmptyState picture="list" className="min-h-0 flex-1" message={t("ed.d.noTasks")} />
       ) : (
         <div className="flex min-h-0 flex-1">
           <TaskRail tasks={railTasks} intro={withIntro} selectedId={intro ? INTRO : task?.ID ?? null} onSelect={setSelected} />

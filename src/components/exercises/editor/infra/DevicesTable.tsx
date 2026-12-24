@@ -74,7 +74,7 @@ export function DevicesTable({ variantIndex, readOnly, selectedKey, onShow, onCo
       </tr>
     </thead>
     {rows.length === 0
-      ? <TableState colSpan={7}><EmptyState message={t("ed.c.devices.empty")} /></TableState>
+      ? <TableState colSpan={7}><EmptyState picture="table" message={t(readOnly ? "ed.c.devices.empty" : "ed.c.devices.emptyEditable")} /></TableState>
       : <tbody>{rows.map((row) => <tr key={row.key} data-selected={selectedKey === row.key || undefined} className="group h-[49px] transition-colors hover:bg-[var(--ib-hover)] data-[selected]:bg-accent/60">
         <td className={cn(TABLE_CELL, "min-w-0")}>
           <button type="button" aria-label={t("ed.c.devices.showN", { name: row.name })} onClick={() => onShow(row.key)}

@@ -7,6 +7,7 @@ import { Check, Copy } from "lucide-react"
 
 import { CREST_SRC } from "@/components/brand/Logo"
 import { FeedbackLink } from "@/components/FeedbackLink"
+import { LoadErrorPicture, NotFoundPicture } from "@/components/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { t } from "@/i18n/t"
@@ -76,7 +77,7 @@ function CopyRef({ value }: { value: string }) {
 }
 
 /**
- * The one screen for every error and not-found state (DS patterns/error-page): big muted status code, title,
+ * The one screen for every error and not-found state (DS patterns/error-page): the state picture of the status, title,
  * one line, actions and, for an error that carries a platform code, the faint "Error code" line.
  * `page`: the shell could not render (global error, a page outside the shell), centred in the viewport with
  * the thin footer. `block`: the shell is already there and only the page failed; the same column fills the
@@ -84,7 +85,7 @@ function CopyRef({ value }: { value: string }) {
  */
 export function ErrorPage({ mode, status, title, body, error, onRetry, home = status === 404 }: {
   mode: "page" | "block"
-  /** HTTP-like status shown as the big code. */
+  /** HTTP-like status: it picks the picture. */
   status: 404 | 500
   title?: string
   body?: string
@@ -104,7 +105,7 @@ export function ErrorPage({ mode, status, title, body, error, onRetry, home = st
   const code = failure ? failure.code || failure.status : undefined
   const Title = mode === "page" ? "h1" : "h2"
   const main = <>
-    <p className="ib-error__code" aria-hidden="true">{status}</p>
+    {notFound ? <NotFoundPicture /> : <LoadErrorPicture />}
     <Title className="ib-error__title">{heading}</Title>
     <p className="ib-error__text">{text}</p>
     <div className="ib-error__actions">

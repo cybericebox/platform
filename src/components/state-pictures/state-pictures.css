@@ -1,0 +1,174 @@
+/* Ink and motion of the state pictures (StatePicture.tsx). Colours come from the design-system tokens of the site.
+   The base style of every part is its final frame: keyframes only say where it comes from, so reduced motion shows
+   the finished picture. Set --pic-bg to the colour behind a picture that does not stand on the page background. */
+.state-pic{--pic-ink:var(--ib-action);--pic-ice:#1070A0;--pic-bg:var(--ib-paper);position:relative;width:100%;margin-inline:auto;aspect-ratio:360/230;flex:none;overflow:clip}
+[data-theme="dark"] .state-pic{--pic-ice:#7FD0FA}
+.state-pic--notfound,.state-pic--noaccess,.state-pic--torn{max-width:360px}
+.state-pic--server,.state-pic--server-tall{--pic-bg:var(--ib-surface)}
+.state-pic--server{max-width:292px}
+.state-pic--server-tall{display:none;max-width:200px;aspect-ratio:260/340}
+@media(max-width:560px) and (min-height:640px){.state-pic--server{display:none}.state-pic--server-tall{display:block}}
+.state-pic--empty{max-width:260px;aspect-ratio:340/165}
+.state-pic--mail{max-width:300px}
+.state-pic--torn-small{max-width:96px;aspect-ratio:96/72}
+.state-pic--confirm{max-width:112px;aspect-ratio:96/64;--pic-bg:var(--ib-surface)}
+
+.state-pic .ly,.state-pic .zfit,.state-pic .half,.state-pic .ask,.state-pic .fly,.state-pic .ltr{position:absolute;inset:0;width:100%;height:100%}
+.state-pic .ly{overflow:visible}
+.state-pic line,.state-pic path,.state-pic rect,.state-pic circle{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.state-pic .ln{stroke:var(--pic-ink);stroke-width:1.25}
+.state-pic .ln2{stroke:var(--pic-ice);stroke-width:1.5}
+.state-pic .hair{stroke:var(--pic-ink);stroke-width:1;stroke-opacity:.34}
+.state-pic .thick{stroke:var(--pic-ink);stroke-width:2.5;stroke-opacity:.35}
+.state-pic .body,.state-pic .node,.state-pic .paper{fill:var(--pic-bg);stroke:var(--pic-ink);stroke-width:1.25}
+.state-pic .axis{stroke:var(--pic-ink);stroke-width:1;stroke-opacity:.16;stroke-dasharray:14 4 2 4}
+.state-pic .guide{stroke:var(--pic-ink);stroke-width:1;stroke-opacity:.26;stroke-dasharray:2 4}
+.state-pic .red{stroke:var(--ib-danger);stroke-width:1.25}
+.state-pic .red2{stroke:var(--ib-danger);stroke-width:2}
+.state-pic .faint{stroke-opacity:.35}
+.state-pic .fill{fill:var(--pic-ink)}
+.state-pic .fill2{fill:var(--pic-ice)}
+.state-pic .dot{fill:var(--pic-ink);fill-opacity:.17}
+.state-pic .offdot{fill:var(--pic-ink);fill-opacity:.25}
+.state-pic .redfill{fill:var(--ib-danger)}
+.state-pic .sheet{stroke:var(--ib-line);stroke-width:1}
+.state-pic .plan{stroke:var(--pic-ink);stroke-opacity:.28;stroke-width:1;stroke-dasharray:3 4}
+.state-pic .mover-box{fill:var(--pic-bg);stroke:var(--pic-ice);stroke-width:1.5;stroke-dasharray:5 4}
+.state-pic .areafill{fill:var(--pic-ice);fill-opacity:.08;stroke:none}
+.state-pic .dashring{stroke:var(--pic-ink);stroke-opacity:.28;stroke-width:1;stroke-dasharray:3 5}
+.state-pic .ghost{stroke:var(--pic-ice);stroke-width:1.25;stroke-dasharray:5 5}
+.state-pic .cell{fill:var(--pic-ink);fill-opacity:.11}
+.state-pic .headcell{fill:var(--pic-ink);fill-opacity:.22}
+.state-pic .gotbar{fill:color-mix(in srgb,var(--pic-ink) 26%,var(--pic-bg));stroke:color-mix(in srgb,var(--pic-ink) 36%,var(--pic-bg));stroke-width:2}
+.state-pic .dashbar{stroke:var(--pic-ink);stroke-opacity:.35;stroke-width:1;stroke-dasharray:3 4}
+.state-pic .dimline{stroke-opacity:.4}
+.state-pic .light{stroke:var(--pic-ice);stroke-width:1.5;stroke-dasharray:.34 .66;stroke-dashoffset:.34;opacity:0}
+.state-pic .row{stroke:var(--ib-line);stroke-width:1}
+.state-pic .rownew{fill:var(--pic-bg);stroke:var(--pic-ice);stroke-width:1.25}
+.state-pic .fp{stroke:var(--pic-ink);stroke-width:1.5;stroke-opacity:.4}
+.state-pic .fp.on{stroke:var(--pic-ice);stroke-width:2;stroke-opacity:1}
+.state-pic .okline0{stroke:var(--ib-ok);stroke-width:1.5}
+.state-pic .okline{stroke:var(--ib-ok);stroke-width:3;stroke-dasharray:1;stroke-dashoffset:1}
+
+/* ---- entrance, once ---- */
+.state-pic .in{animation:sp-appear .3s ease-out backwards}
+.state-pic .late{animation:sp-appear .25s .7s backwards}
+@keyframes sp-appear{from{opacity:0}}
+.state-pic .drw{stroke-dasharray:1;animation:sp-draw .65s ease-out backwards}
+@keyframes sp-draw{from{stroke-dashoffset:1}}
+
+/* ---- the periodic event: 1-2 s every 6-8 s, then rest ---- */
+
+/* 404 (7 s): the zero is drawn 0-14%, tries to fit 14-24%, falls apart 24-34% */
+.state-pic .zseg{stroke-width:2.5;stroke-dasharray:1;animation:sp-zdraw 7s .2s ease-in-out infinite backwards}
+@keyframes sp-zdraw{0%{stroke-dashoffset:1}14%,100%{stroke-dashoffset:0}}
+.state-pic .zfit{animation:sp-zfit 7s .2s ease-in-out infinite}
+@keyframes sp-zfit{0%,13%,26%,100%{transform:translateX(0)}16%{transform:translateX(-2.4%)}19%{transform:translateX(2.4%)}22%{transform:translateX(-1.4%)}}
+.state-pic .bit{opacity:0;animation:sp-fall 7s .2s ease-in infinite backwards}
+@keyframes sp-fall{0%{opacity:0;transform:none}2%{opacity:1}24%{opacity:1;transform:none}34%,100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+.state-pic .b0{--dx:7%;--dy:-9%}.state-pic .b1{--dx:9.8%;--dy:0%}.state-pic .b2{--dx:7%;--dy:9%}
+.state-pic .b3{--dx:-7%;--dy:9%}.state-pic .b4{--dx:-9.8%;--dy:0%}.state-pic .b5{--dx:-7%;--dy:-9%}
+.state-pic .cross{animation:sp-cross 7s .2s ease-out infinite}
+@keyframes sp-cross{0%{opacity:1}2%,26%{opacity:0}36%,100%{opacity:1}}
+
+/* no access (6 s): two tugs at the shackle, a shake of refusal, a light round the body */
+.state-pic--noaccess{animation:sp-refuse 6s .8s ease-in-out infinite}
+@keyframes sp-refuse{0%,18%,100%{transform:translateX(0)}3%{transform:translateX(-4%)}6%{transform:translateX(4%)}9%{transform:translateX(-3%)}12%{transform:translateX(2%)}15%{transform:translateX(0)}}
+.state-pic--noaccess .shk{animation:sp-appear .3s ease-out backwards,sp-drop .2s .55s ease-in backwards,sp-tug 6s .8s ease-in-out infinite}
+@keyframes sp-drop{from{transform:translateY(-6.1%)}}
+@keyframes sp-tug{0%,18%,100%{transform:translateY(0)}4%{transform:translateY(-5.2%)}8%{transform:translateY(0)}12%{transform:translateY(-5.2%)}16%{transform:translateY(0)}}
+.state-pic .l1{animation:sp-light 6s 1.4s linear infinite}
+.state-pic .l2{animation:sp-light 6s 3.4s linear infinite}
+@keyframes sp-light{0%{opacity:0;stroke-dashoffset:.34;animation-timing-function:steps(48)}10%,28%{opacity:.55}40%,100%{opacity:0;stroke-dashoffset:-.66}}
+
+/* server (5.5 s): at once a request with a short tail leaves the window, hits the break, the cross flinches,
+   one light of the server tries and slowly goes out */
+.state-pic .req,.state-pic .burst,.state-pic .lamp{opacity:0}
+.state-pic .trail{stroke:var(--pic-ice);stroke-width:5;stroke-opacity:.45}
+.state-pic .trail.far{stroke-width:3;stroke-opacity:.22}
+.state-pic--server .req{animation:sp-req 5.5s .1s infinite}
+.state-pic--server-tall .req{animation:sp-req-tall 5.5s .1s infinite}
+@keyframes sp-req{0%{opacity:0;transform:translateX(-13.9%)}2%{opacity:1;transform:translateX(-13.9%);animation-timing-function:cubic-bezier(.45,0,.8,.6)}17%{opacity:1;transform:translateX(13.3%)}20%,100%{opacity:0;transform:translateX(13.3%)}}
+@keyframes sp-req-tall{0%{opacity:0;transform:translateY(-12.4%)}2%{opacity:1;transform:translateY(-12.4%);animation-timing-function:cubic-bezier(.45,0,.8,.6)}17%{opacity:1;transform:translateY(9.4%)}20%,100%{opacity:0;transform:translateY(9.4%)}}
+.state-pic--server .burst,.state-pic--server .hitx{transform-origin:48.9% 48.7%}
+.state-pic--server-tall .burst,.state-pic--server-tall .hitx{transform-origin:50% 38.8%}
+.state-pic .burst{animation:sp-burst 5.5s .1s ease-out infinite}
+@keyframes sp-burst{0%,16%{opacity:0;transform:scale(.4)}18%{opacity:1}24%{opacity:.8}34%,100%{opacity:0;transform:scale(1.45)}}
+.state-pic .hitx{animation:sp-hitx 5.5s .1s infinite}
+@keyframes sp-hitx{0%,16%,40%,100%{transform:none}18%{transform:scale(1.55)}21%{transform:translateX(-2.6%) scale(1.35)}24%{transform:translateX(2.4%) scale(1.25)}27%{transform:translateX(-1.8%) scale(1.15)}30%{transform:translateX(1.2%)}34%{transform:translateX(-.6%)}}
+.state-pic .lamp{animation:sp-lamp 5.5s .1s infinite}
+@keyframes sp-lamp{0%,24%{opacity:0}27%{opacity:1}31%{opacity:.2}35%,48%{opacity:1}72%,100%{opacity:0}}
+
+/* load failed (6 s): the lower half comes up, sticks for a moment and drops off */
+.state-pic--torn .half{animation:sp-pull 6s .3s infinite}
+@keyframes sp-pull{0%{transform:translateY(0);animation-timing-function:cubic-bezier(.5,0,.8,.4)}9%{transform:translateY(-5%);animation-timing-function:linear}12%{transform:translateY(-4%)}14%{transform:translateY(-5.2%);animation-timing-function:cubic-bezier(.3,.8,.5,1)}20%{transform:translateY(3.4%)}24%{transform:translateY(-1%)}28%,100%{transform:translateY(0)}}
+.state-pic--torn .tearline{animation:sp-hit 6s .3s infinite}
+@keyframes sp-hit{0%,13%,28%,100%{transform:translateX(0);opacity:1}16%{transform:translateX(-1.6%)}19%{transform:translateX(1.6%);opacity:.5}22%{transform:translateX(-.8%)}}
+.state-pic .got{opacity:0;animation:sp-got 6s .3s infinite}
+@keyframes sp-got{0%,5%{opacity:0}9%,14%{opacity:1}17%,100%{opacity:0}}
+/* the small one moves more, so it is seen */
+.state-pic--torn-small .half{animation:sp-pull-small 8s .3s infinite}
+@keyframes sp-pull-small{0%{transform:translateY(0)}8%,11%{transform:translateY(-9%)}17%{transform:translateY(5%)}22%{transform:translateY(-3%)}26%,100%{transform:translateY(0)}}
+.state-pic--torn-small .tearline{animation:sp-hit 8s .3s infinite}
+
+/* mail: the letter folds (0.5-1.35 s), goes into the envelope (1.45-2.35 s) and arrives in the inbox */
+.state-pic--mail .f1,.state-pic--mail .f2{transform-origin:50% 57.4%}
+.state-pic--mail .f2{transform-origin:50% 36.5%}
+.state-pic--mail .b1{transform-origin:50% 57.4%}
+.state-pic--mail .b2{transform-origin:50% 36.5%}
+.state-pic--mail .open,.state-pic--mail .closed{transform-origin:50% 43.5%}
+.state-pic--mail .sh.f1{transform:scaleY(0);animation:sp-flat .2s .55s ease-in backwards}
+.state-pic--mail .b1{animation:sp-unflat .2s .75s ease-out backwards}
+.state-pic--mail .sh.f2{transform:scaleY(0);animation:sp-flat .2s 1.05s ease-in backwards}
+.state-pic--mail .b2{animation:sp-unflat .2s 1.25s ease-out backwards}
+@keyframes sp-flat{from{transform:scaleY(1)}}
+@keyframes sp-unflat{from{transform:scaleY(0)}}
+.state-pic--mail .env{animation:sp-appear .25s 1.45s ease-out backwards}
+.state-pic--mail .ltr{transform:translateY(17.4%);animation:sp-slide .4s 1.7s ease-in-out backwards}
+@keyframes sp-slide{from{transform:translateY(0)}}
+.state-pic--mail .open{transform:scaleY(0);animation:sp-flat .16s 2.15s ease-in backwards,sp-appear .25s 1.45s backwards}
+.state-pic--mail .closed{animation:sp-unflat .18s 2.31s ease-out backwards}
+.state-pic--mail .fly{transform-origin:50% 64%;transform:translate(-26.9%,-29.6%) scale(.18);opacity:0;animation:sp-fly .7s 2.6s cubic-bezier(.5,0,.2,1) backwards}
+@keyframes sp-fly{from{transform:translate(0,0) scale(1);opacity:1}80%{opacity:1}}
+.state-pic--mail .list{animation:sp-appear .35s 2.6s backwards}
+.state-pic--mail .arrived{animation:sp-arrive .35s 3.2s ease-out backwards}
+@keyframes sp-arrive{from{opacity:0;transform:translateY(-4%)}}
+/* reminder (7 s): the envelope lifts, the "new" mark swells */
+.state-pic--mail .letter{transform-origin:23% 34%;animation:sp-appear .3s 3.4s backwards,sp-lift 7s 5s ease-in-out infinite}
+@keyframes sp-lift{0%,16%,100%{transform:none}4%{transform:translateY(-3%) scale(1.08)}8%{transform:none}11%{transform:translateY(-2%)}}
+.state-pic--mail .newmark{transform-origin:27.2% 29%;animation:sp-appear .3s 3.4s backwards,sp-mark 7s 5s ease-out infinite}
+@keyframes sp-mark{0%,20%,100%{transform:scale(1)}6%{transform:scale(2)}12%{transform:scale(1)}}
+
+/* empty section (7 s): one outline drops into the first place, sways and dissolves */
+.state-pic .mover{opacity:0;animation:sp-drop-in 7s .1s infinite}
+@keyframes sp-drop-in{0%{opacity:0;transform:translateY(-20%);animation-timing-function:cubic-bezier(.5,0,.8,.6)}2%{opacity:1}10%{transform:translateY(5%)}13%{transform:translateY(-4%) rotate(-1.6deg)}17%{transform:rotate(1.4deg)}21%{transform:rotate(-.8deg)}25%{opacity:1;transform:none}34%{opacity:0;transform:scale(1.08)}100%{opacity:0;transform:scale(1.08)}}
+/* empty chart: the outline of what is missing shows, goes back into the axis and melts */
+.state-pic .gone-down,.state-pic .gone-left,.state-pic .settle,.state-pic .leave{opacity:0}
+.state-pic .gone-down{transform-origin:50% 91%;animation:sp-down 7s .1s ease-in-out infinite}
+@keyframes sp-down{0%{opacity:0;transform:none}6%,22%{opacity:1;transform:none}40%,100%{opacity:0;transform:scaleY(.03)}}
+.state-pic .gone-left{transform-origin:20.6% 50%;animation:sp-left 7s .1s ease-in-out infinite}
+@keyframes sp-left{0%{opacity:0;transform:none}6%,22%{opacity:1;transform:none}40%,100%{opacity:0;transform:scaleX(.02)}}
+.state-pic .settle{transform-origin:50% 91%;animation:sp-settle 7s .1s ease-in-out infinite}
+@keyframes sp-settle{0%{opacity:0;transform:none}6%,24%{opacity:1;transform:none}44%,100%{opacity:0;transform:scaleY(.03)}}
+.state-pic .leave{animation:sp-leave 7s .1s ease-in-out infinite}
+@keyframes sp-leave{0%{opacity:0;transform:none}6%,22%{opacity:1;transform:none}40%,100%{opacity:0;transform:translate(4%,-9%)}}
+
+/* confirm: waiting */
+.state-pic .digit{animation:sp-digit 7s infinite backwards}
+@keyframes sp-digit{0%{opacity:0}3%,60%{opacity:1}66%,100%{opacity:.25}}
+.state-pic .d1{animation-delay:.16s}.state-pic .d2{animation-delay:.32s}.state-pic .d3{animation-delay:.48s}.state-pic .d4{animation-delay:.64s}.state-pic .d5{animation-delay:.8s}
+.state-pic .scan{opacity:0;animation:sp-scan 6s .2s ease-out infinite}
+.state-pic .s1{animation-delay:.45s}.state-pic .s2{animation-delay:.7s}
+@keyframes sp-scan{0%{opacity:0}6%,16%{opacity:1}28%,100%{opacity:0}}
+/* the password lock: the keyhole turns like a key, the light runs along the shackle */
+.state-pic .keyhole{transform-origin:50% 72%;animation:sp-turn 6s .2s ease-in-out infinite}
+@keyframes sp-turn{0%,22%,100%{transform:rotate(0)}6%,14%{transform:rotate(90deg)}}
+/* confirmed: the same end for every method */
+.state-pic .ask{transition:opacity .2s}
+.state-pic .fin{opacity:0;transform:scale(.7);transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+.state-pic.is-ok .ask{opacity:0}
+.state-pic.is-ok .fin{opacity:1;transform:none}
+.state-pic.is-ok .okline{stroke-dashoffset:0;transition:stroke-dashoffset .3s .15s}
+
+.state-pic.is-paused,.state-pic.is-paused *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.state-pic,.state-pic *{animation:none!important;transition:none!important}}

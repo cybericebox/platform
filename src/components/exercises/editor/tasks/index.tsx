@@ -36,7 +36,7 @@ export function TasksView() {
 
   if (fields.length === 0) {
     return <div className="flex flex-1 flex-col items-center justify-center gap-2">
-      <EmptyState message={t("ed.b.rail.empty")} />
+      <EmptyState picture="list" message={t(editable ? "ed.b.rail.emptyEditable" : "ed.b.rail.empty")} />
       {editable && <AddButtons onAdd={(kind) => setSelected(add(kind))} />}
     </div>
   }

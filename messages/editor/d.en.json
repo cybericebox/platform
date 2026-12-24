@@ -196,7 +196,7 @@
   "ed.d.kind.state": "Laboratory state",
   "ed.d.kind.text": "Answer",
   "ed.d.loadFailed": "Could not open the test: {reason}",
-  "ed.d.noTasks": "This variant has no tasks",
+  "ed.d.noTasks": "This variant has no tasks. Add them in the module editor.",
   "ed.d.notFound": "Test not found",
   "ed.d.rail.after": "after {numbers}",
   "ed.d.rail.nav": "Tasks",

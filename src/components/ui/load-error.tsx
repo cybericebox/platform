@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { useEffect } from "react"
 import { TriangleAlert } from "lucide-react"
 
+import { LoadErrorPicture } from "@/components/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 import { t } from "@/i18n/t"
 import { onServiceRestored } from "@/lib/serviceStatus"
@@ -18,8 +19,8 @@ export function errorCode(error: unknown): number | undefined {
 }
 
 /**
- * The only load-error state inside a page or block: the ErrorScreen warning mark at block
- * scale, a title (the context message), one line of help and “Try again” (compact too). Same
+ * The only load-error state inside a page or block: the torn-page picture at block
+ * scale (the warning mark when compact), a title (the context message), one line of help and “Try again” (compact too). Same
  * size and centering as EmptyState / LoadingArea, so loading → error never jumps. The
  * error code shows when `error` carries one. A dead route uses ErrorScreen instead.
  */
@@ -44,7 +45,8 @@ export function LoadError({ message = t("error.load.title"), help, onRetry, erro
   useEffect(() => (onRetry ? onServiceRestored(onRetry) : undefined), [onRetry])
   return (
     <div data-load-error role="alert" className={cn("flex w-full flex-col items-center justify-center px-4 text-center", compact ? "min-h-24 gap-2 py-4" : "min-h-40 gap-3 py-8", className)}>
-      <TriangleAlert size={compact ? 20 : 24} className="text-destructive" aria-hidden />
+      {/* a narrow block keeps the small mark: the picture needs room */}
+      {compact ? <TriangleAlert size={20} className="text-destructive" aria-hidden /> : <LoadErrorPicture small />}
       <p className="text-sm font-medium text-foreground">{message}</p>
       {details}
       <p className={cn("max-w-sm text-muted-foreground", compact ? "text-xs" : "text-sm")}>{help || t("error.load.body")}</p>
