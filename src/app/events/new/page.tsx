@@ -15,7 +15,7 @@ import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { FieldValidation } from "@/components/ui/field-validation"
-import { eventErrorField, eventErrorMessage } from "@/lib/eventErrors"
+import { eventErrorField, eventErrorMessage, refusedModules } from "@/lib/eventErrors"
 import { eventFormSchema, isoToLocal, localToIso, type EventFormValues } from "@/lib/eventSchemas"
 import { eventDomain } from "@/lib/origins"
 import { EMAIL_RE } from "@/lib/emailParse"
@@ -38,6 +38,7 @@ export default function NewEventPage() {
   const [source, setSource] = useState<EventRow | null>(null)
   function chooseSource(next: EventRow | null) {
     setSource(next)
+    setFields((current) => ({ ...current, CopyFrom: "" }))
     if (!next) return
     // A date that has passed is not copied: the field stays empty.
     const ahead = (iso: string | null) => iso && Date.parse(iso) > Date.now() ? isoToLocal(iso) : ""
@@ -89,7 +90,10 @@ export default function NewEventPage() {
       router.push(`/events/detail?id=${encodeURIComponent(saved.ID)}${reserve}`)
     } catch (cause) {
       const field = eventErrorField(cause)
-      if (field) setFields({ [field]: eventErrorMessage(cause) })
+      // A copy refused for its modules is about the event chosen to copy from: the names stand beside it.
+      const modules = source ? refusedModules(cause) : []
+      if (modules.length) setFields({ CopyFrom: t("admin.events.create.copyModulesRefused", { modules: modules.map((name) => `«${name}»`).join(", ") }) })
+      else if (field) setFields({ [field]: eventErrorMessage(cause) })
       else toast.error(eventErrorMessage(cause))
     } finally {
       setBusy(false)
@@ -103,7 +107,7 @@ export default function NewEventPage() {
       crumbs={[{ label: t("admin.nav.events"), href: "/events" }, { label: t("admin.events.create.title") }]} />
     <Card><CardContent className="pt-5">
       <form onSubmit={(event) => void submit(event)} className="space-y-4">
-        <EventSourcePicker value={source} onChange={chooseSource} help={<FieldHelp text={t("admin.events.create.copyHelp")} />} />
+        <FieldValidation label={t("admin.events.create.copyFrom")} error={fields.CopyFrom}><EventSourcePicker value={source} onChange={chooseSource} help={<FieldHelp text={t("admin.events.create.copyHelp")} />} /></FieldValidation>
         <div className="space-y-1.5"><div className="flex items-center gap-1.5"><label htmlFor="new-event-name" className="text-sm font-medium">{t("admin.events.field.name")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.field.nameHelp")} /></div><FieldValidation label={t("admin.events.field.name")} error={fields.Name}><Input id="new-event-name" value={draft.Name} onChange={(event) => { setFields((current) => ({ ...current, Name: "" })); setDraft({ ...draft, Name: event.target.value }) }} required /></FieldValidation></div>
         <div className="space-y-1.5"><div className="flex items-center gap-1.5"><label htmlFor="new-event-tag" className="text-sm font-medium">{t("admin.events.field.tag")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.field.tagHelp")} /></div><FieldValidation label={t("admin.events.field.tag")} error={fields.Tag}><div className="flex h-10 min-w-0 items-center overflow-hidden rounded-md border border-border bg-card text-sm text-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40"><span className="shrink-0 pl-3 text-muted-foreground">https://</span><Input id="new-event-tag" value={draft.Tag} onChange={(event) => { setFields((current) => ({ ...current, Tag: "" })); setDraft({ ...draft, Tag: event.target.value }) }} autoComplete="off" spellCheck={false} placeholder={t("admin.events.field.tagPlaceholder")} required className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-1 font-mono shadow-none focus-visible:border-0 focus-visible:ring-0" />{domain && <span className="shrink-0 pr-3 font-mono text-muted-foreground">.{domain}</span>}</div></FieldValidation></div>
         <div className="space-y-1.5"><div className="flex items-center gap-1.5"><label htmlFor="new-event-head" className="text-sm font-medium">{t("admin.events.head.title")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.head.help")} /></div><FieldValidation label={t("admin.events.head.title")} error={fields.HeadEmail}><Input id="new-event-head" type="email" autoComplete="off" value={head} onChange={(event) => { setFields((current) => ({ ...current, HeadEmail: "" })); setHead(event.target.value) }} required /></FieldValidation></div>

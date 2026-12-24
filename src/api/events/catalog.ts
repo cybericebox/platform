@@ -183,7 +183,7 @@ export function getEventSchedule(id: string): Promise<EventSchedule> {
 }
 
 // ---- The admin list (docs/specs/ADMIN.md §2) ----
-export type EventListQuery = { search: string; bag: FilterBag; page: number; pageSize: number; sortBy: string; sortDir: "asc" | "desc"; /** Only events with labs and no reservation (the resources page). */ needsReservation?: boolean }
+export type EventListQuery = { search: string; bag: FilterBag; page: number; pageSize: number; sortBy: string; sortDir: "asc" | "desc"; /** Only events with labs and no reservation (the resources page). */ needsReservation?: boolean; /** Only events the person may copy (the source of a new event). */ copySource?: boolean }
 
 const value = (bag: FilterBag, key: string) => (isComplete(bag[key]) ? bag[key] : undefined)
 
@@ -213,6 +213,7 @@ export async function listEventsIndex(query: EventListQuery): Promise<OffsetPage
   if (query.search) params.set("search", query.search)
   eventFilterParams(query.bag, params)
   if (query.needsReservation) params.set("needsReservation", "true")
+  if (query.copySource) params.set("copySource", "true")
   params.set("page", String(query.page))
   params.set("pageSize", String(query.pageSize))
   params.set("sortBy", query.sortBy)
