@@ -36,6 +36,8 @@ const eventScopedSignals = [
     "participant.open_registration.completed", "participant.invitation.sent", "participant.team_invitation.sent",
     "participant.invitation.accepted", "participant.invitation.revoked", "participant.invitation.expired",
     "participant.event.start_reminder", "participant.event.finished", "participant.event.results_published",
+    "participant.fair_play.decision", "participant.fair_play.answer",
+    "participant.requirement.reminder", "participant.requirement.deadline_near", "participant.requirement.overdue",
 ];
 
 describe("every event-scoped signal is translated", () => {

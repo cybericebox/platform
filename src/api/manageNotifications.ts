@@ -23,6 +23,11 @@ export const signalLabels = (): Record<string, {title: string; description: stri
     "participant.event.start_reminder": signal("participant.event.start_reminder", "event"),
     "participant.event.finished": signal("participant.event.finished", "event"),
     "participant.event.results_published": signal("participant.event.results_published", "event"),
+    "participant.fair_play.decision": signal("participant.fair_play.decision", "fairplay"),
+    "participant.fair_play.answer": signal("participant.fair_play.answer", "fairplay"),
+    "participant.requirement.reminder": signal("participant.requirement.reminder", "requirements"),
+    "participant.requirement.deadline_near": signal("participant.requirement.deadline_near", "requirements"),
+    "participant.requirement.overdue": signal("participant.requirement.overdue", "requirements"),
 });
 
 const otherGroup = () => t("manage.notifications.group.other");
