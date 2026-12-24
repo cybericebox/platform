@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { Fragment, type MouseEvent } from "react"
+import { guideTypography } from "@/lib/guideTypography"
 import { GuideExamples } from "./GuideExamples"
 
 /** In arkhiv.ts: where the full YAML/JSON example sits. */
@@ -24,7 +25,7 @@ export function GuideProse({ html }: { html: string }) {
     router.push(href)
   }
 
-  const parts = html.split(EXAMPLES_MARKER)
+  const parts = guideTypography(html).split(EXAMPLES_MARKER)
   return <>
     {parts.map((part, index) => <Fragment key={index}>
       {index > 0 && <div className="g-slot"><GuideExamples /></div>}

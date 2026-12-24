@@ -7,6 +7,7 @@ import { CopyButton } from "./CopyButton"
 import { GuideNav } from "./GuideNav"
 import { GuidePager } from "./GuidePager"
 import { GuideProse } from "./GuideProse"
+import { guideTypography } from "@/lib/guideTypography"
 import { useGuideText } from "./useGuideText"
 import "@/styles/guide.css"
 
@@ -24,7 +25,7 @@ export function GuidePage({ slug, html, lead, llmText }: { slug: GuidePageSlug; 
           <h1 className="min-w-0 break-words text-xl sm:text-2xl font-semibold text-foreground">{t(`exercises.guide.title.${slug}`)}</h1>
           {overview && digest.value && <CopyButton text={digest.value} label={t("exercises.guide.copyLlm")} icon={<Sparkles aria-hidden="true" />} />}
         </div>
-        {page.value.lead && <p className="g-lead">{page.value.lead}</p>}
+        {page.value.lead && <p className="g-lead">{guideTypography(page.value.lead)}</p>}
         <GuideProse html={page.value.html} />
         {!overview && <GuidePager slug={slug} />}
       </article>

@@ -81,7 +81,7 @@ function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Co
       {["true", "false"].map((value) => <DotChoice key={value} name={name} checked={values[0] === value} label={t(value === "true" ? "admin.table.yes" : "admin.table.no")} onPick={() => apply({ op: "is", v: [value] })} />)}
     </div>}
     {def.type === "date" && <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">{[7, 30, 90].map((days) => <Button key={days} type="button" variant="outline" size="sm" onClick={() => { setDates([daysAgo(days)]); apply({ op: "after", v: [daysAgo(days)] }) }}>{t("admin.table.lastDays", { count: days })}</Button>)}</div>
+      <div className="flex flex-wrap gap-2">{[7, 30, 90].map((days) => <Button key={days} type="button" variant="outline" onClick={() => { setDates([daysAgo(days)]); apply({ op: "after", v: [daysAgo(days)] }) }}>{t("admin.table.lastDays", { count: days })}</Button>)}</div>
       <Input type="date" value={dates[0] ?? ""} aria-label={t(op === "between" ? "admin.table.dateFrom" : "admin.table.date")} onChange={(event) => setDate(0, event.target.value)} />
       {op === "between" && <Input type="date" value={dates[1] ?? ""} aria-label={t("admin.table.dateTo")} onChange={(event) => setDate(1, event.target.value)} />}
     </div>}

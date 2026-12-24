@@ -9,7 +9,7 @@ export const html = `
 <p>These errors stop the import at once.</p>
 ${doc([
   ["“invalid YAML at line N”", items("A YAML syntax error:", "double quotes around a “\\” character", "“#” in an unquoted value", "a tab"), items("Make it valid YAML:", "quote a value with “#”", "write patterns with “\\” in single quotes", "replace tabs with spaces")],
-  ["unknown key", lines("A key is written wrongly (case, snake_case).", "Or the key is not allowed in this place, in a linked variant for example.", "Or this version of the format has no such key."), lines("Check the spelling against the “Key in the file” tables.", "Remove the extra keys.")],
+  ["unknown key", lines("A key is written wrongly (case, snake_case).", "Or the key is not allowed in this place, in a linked variant for example.", "Or this version of the format has no such key."), lines("Check the spelling against the field tables.", "Remove the extra keys.")],
   ["20990: unsupported schema", `${c("schema")} is neither ${c("cib-exercise/2.0")} nor ${c("cib-exercise/1.0")}, or a 1.0 document has theory or the new kinds of answer.`, `Write exactly ${c("cib-exercise/2.0")}.`],
   ["a file is not referenced or is missing", lines("The folder has a file the document does not name.", "Or the document refers to a missing file."), lines("Name the file in attachments, device files or an image, or delete it.", "Fix the path.")],
   ["a secret value needs a password", "A secret variable has a value and the archive is not protected with a password.", "Protect the archive with a password or remove the value."],
@@ -34,7 +34,7 @@ ${doc([
   ["23202: “:” in a name", `The name of a device or an initialization variable contains “:”. The error names the device (${c("device")}) and the field: ${c("device")} or ${c("env[2].name")}.`, "Remove “:” from the name: a device name is a label of lower case Latin letters, digits and “-”, a variable name is Latin letters, digits and “_”."],
   ["23508: placeholder", `The reference ${c("{{task.<key>}}")} or ${c("{{var.<name>}}")} is not found.`, "Fix the name or create the variable."],
   ["23510: initialization", "The deployed initialization names a device that does not exist.", "Fix the device name."],
-  ["23513: state at an event", "A task with a state is being connected to an event.", "Use an answer; state checks are for the Academy only."],
+  ["23513: state at an event", "A task with a state is being connected to an event.", "Use an answer; state checks do not work at events."],
   ["23519: placeholder in a text", `A description or a hint has ${c("{{task.<key>}}")} or ${c("{{var.<name>}}")}. The error names the task and the field: ${c("description")} or ${c("hints[2].text")} (hints are counted from one).`, "Remove the placeholder: the participant reads these texts, and answer or variable values are not shown there. Keep only the task placeholders."],
   ["23520: reverse connections", `The ${c("reverse_connections")} key is on an Internet gateway.`, "Keep the key on a VPN gateway only, or remove it."],
   ["23522: too many gateways", `The laboratory has more gateways than the platform allows. The error names the first extra gateway (${c("device")}) and the limit (${c("limit")}).`, "Remove the extra gateways."],

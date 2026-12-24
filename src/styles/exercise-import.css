@@ -38,7 +38,7 @@
 .exercise-import-chip-same{background:var(--ib-surface);border:1px solid var(--ib-line);color:var(--ib-dim)}
 .exercise-import-chip-warn{background:var(--ib-warn-bg);color:var(--ib-warn)}
 .exercise-import-chip-quiet{background:transparent;color:var(--ib-dim);padding:0}
-.exercise-import-toggle{visibility:hidden;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:var(--ib-dim)}
+.exercise-import-toggle{visibility:hidden;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:var(--ib-dim)}
 .exercise-import-toggle[aria-expanded=true]{visibility:visible}
 .exercise-import-toggle:hover{background:var(--ib-hover);color:var(--ib-ink)}.exercise-import-toggle:focus-visible{visibility:visible;outline:2px solid var(--ib-action);outline-offset:2px}
 @media(pointer:coarse){.exercise-import-toggle{visibility:visible;width:44px;height:44px}}

@@ -140,16 +140,16 @@ function CredentialsBlock({ variantIndex, readOnly }: { variantIndex: number; re
   const full = credentials.length >= MAX_DEFENDER_CREDENTIALS
   const add = () => setValue(path, [...(getValues(path) ?? []), emptyCredential()], { shouldDirty: true, shouldValidate: false })
   const remove = (index: number) => setValue(path, (getValues(path) ?? []).filter((_, candidate) => candidate !== index), { shouldDirty: true, shouldValidate: true })
-  const button = <Button type="button" variant="outline" aria-disabled={full || undefined} className="h-9 gap-1.5 px-3 text-[13px] aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:h-11"
+  const button = <Button type="button" variant="outline" aria-disabled={full || undefined} className="h-8 gap-1.5 px-3 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:h-11"
     onClick={() => { if (!full) add() }}><Plus aria-hidden="true" className="h-4 w-4" />{t("ed.c.def.addCredential")}</Button>
   return <Block id="defense-credentials" title={t("ed.c.def.credentials")} count={credentials.length}
     description={t("ed.c.desc.credentials")}
     actions={!readOnly && (full ? <HoverTooltip text={t("ed.c.def.val.credentialsMax", { max: MAX_DEFENDER_CREDENTIALS })} describe="always">{button}</HoverTooltip> : button)}>
     <FieldError path={path} />
     {credentials.length === 0
-      ? <EmptyState compact message={t("ed.c.def.noCredentials")} />
+      ? <EmptyState picture="list" message={t("ed.c.def.noCredentials")} />
       : <div className="min-w-0 space-y-2.5">
-        <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,9rem)_minmax(0,9rem)_minmax(0,1fr)_36px_36px] items-center gap-2 px-3 text-[13px] text-muted-foreground max-sm:hidden">
+        <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,9rem)_minmax(0,9rem)_minmax(0,1fr)_32px_32px] items-center gap-2 px-3 text-[13px] text-muted-foreground max-sm:hidden">
           <span>{t("ed.c.def.device")}</span><span>{t("ed.c.def.port")}</span><span>{t("ed.c.def.user")}</span>
           <FieldLabel as="span" text={t("ed.c.def.value")} help={{ intro: [t("ed.c.h.credentials1"), t("ed.c.h.credentials2")], items: [{ term: t("ed.c.h.credSecretTerm"), text: t("ed.c.h.credentialSecret") }, { term: t("ed.c.h.credStoredTerm"), text: t("ed.c.h.credStoredText") }] }}
             className="min-h-0 text-[13px]" labelClassName="font-normal text-muted-foreground" /><span /><span />
@@ -182,7 +182,7 @@ function CredentialRow({ variantIndex, index, readOnly, onRemove }: { variantInd
   const stored = credential.Secret && credential.HasValue && credential.Value === ""
   const lockTip = readOnly ? t("ed.c.env.secretReadOnly") : stored ? t("ed.c.env.secretLocked") : credential.Secret ? t("ed.c.def.secretOn") : t("ed.c.def.secretOff")
   const valueProps = fieldProps(`${row}.Value`, valueError)
-  return <div role="group" aria-label={t("ed.c.def.credentialN", { n })} data-credential-row className="group grid min-w-0 grid-cols-1 items-start gap-2 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,9rem)_minmax(0,9rem)_minmax(0,1fr)_36px_36px]">
+  return <div role="group" aria-label={t("ed.c.def.credentialN", { n })} data-credential-row className="group grid min-w-0 grid-cols-1 items-start gap-2 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,9rem)_minmax(0,9rem)_minmax(0,1fr)_32px_32px]">
     <div className="min-w-0">
       <Controller control={control} name={`${row}.Device`} render={({ field }) => <SelectMenu {...fieldProps(`${row}.Device`, deviceError)} ariaLabel={t("ed.c.def.deviceN", { n })}
         value={field.value ?? ""} options={deviceOptions} disabled={readOnly} placeholder={t("ed.c.def.device")} className="w-full"
@@ -208,12 +208,12 @@ function CredentialRow({ variantIndex, index, readOnly, onRemove }: { variantInd
     <Controller control={control} name={`${row}.Secret`} render={({ field }) => <HoverTooltip text={lockTip}>
       <button type="button" aria-label={t("ed.c.def.secretN", { n })} aria-pressed={Boolean(field.value)} aria-disabled={readOnly || stored || undefined}
         onClick={() => { if (!readOnly && !stored) field.onChange(!field.value) }}
-        className="inline-flex h-9 w-9 items-center justify-center justify-self-center rounded-md border border-border bg-card text-muted-foreground hover:bg-[var(--ib-hover)] hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-pressed:text-primary pointer-coarse:h-11 pointer-coarse:w-11">
+        className="inline-flex h-8 w-8 items-center justify-center justify-self-center rounded-md border border-border bg-card text-muted-foreground hover:bg-[var(--ib-hover)] hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-pressed:text-primary pointer-coarse:h-11 pointer-coarse:w-11">
         {field.value ? <LockKeyhole aria-hidden="true" className="h-4 w-4" /> : <LockKeyholeOpen aria-hidden="true" className="h-4 w-4" />}
       </button>
     </HoverTooltip>} />
     {!readOnly
-      ? <ConfirmRemoveAction ariaLabel={t("ed.c.def.removeCredentialN", { n })} onClick={onRemove} className="h-9 w-9" wrapperClassName="justify-self-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100" />
+      ? <ConfirmRemoveAction ariaLabel={t("ed.c.def.removeCredentialN", { n })} onClick={onRemove} className="h-8 w-8" wrapperClassName="justify-self-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100" />
       : <span />}
   </div>
 }

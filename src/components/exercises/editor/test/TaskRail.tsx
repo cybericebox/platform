@@ -42,7 +42,7 @@ export function TaskRail({ tasks, intro, selectedId, onSelect, compact = false, 
         return <HoverTooltip key={task.id} text={task.name}>
           <button type="button" aria-current={current ? "true" : undefined} aria-label={task.name} onClick={() => onSelect(task.id)}
             data-state={task.solved ? "solved" : current ? "current" : locked ? "locked" : "todo"}
-            className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary",
+            className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary",
               task.solved ? "bg-[var(--ib-ok-bg)] text-[var(--ib-ok)]" : "text-foreground", current && (task.solved ? "ring-2 ring-[var(--ib-brand)]" : "bg-[var(--ib-brand)] text-white hover:bg-[var(--ib-brand)]"))}>
             {task.id === INTRO ? <BookOpen aria-hidden="true" size={16} /> : task.solved ? <Check aria-hidden="true" size={16} /> : locked ? <Lock aria-hidden="true" size={14} /> : tasks.indexOf(task) + 1}
           </button>

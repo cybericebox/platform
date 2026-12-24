@@ -33,7 +33,7 @@ export function LabStatusChip({ chip, left }: { chip: LabChip; left: number | nu
     : chip.kind === "failed" ? <CircleAlert aria-hidden="true" size={16} /> : chip.kind === "expired" ? <Clock aria-hidden="true" size={16} /> : <Spinner size="sm" label={t("admin.loading")} />
   const showTime = left !== null && (chip.kind === "ready" || chip.kind === "deviceFailed" || chip.kind === "starting")
   return <span role="status" aria-label={full} data-lab-chip={chip.kind}
-    className={cn("inline-flex h-9 min-w-0 shrink items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-sm font-medium sm:px-3",
+    className={cn("inline-flex h-8 min-w-0 shrink items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-sm font-medium sm:px-3",
       tone === "ok" && "bg-[var(--ib-ok-bg)] text-[var(--ib-ok)]", tone === "warn" && "bg-[var(--ib-warn-bg)] text-[var(--ib-warn)]",
       tone === "danger" && "bg-destructive/10 text-destructive", tone === "busy" && "bg-secondary/60 text-foreground")}>
     <span className="flex shrink-0 items-center">{icon}</span>
@@ -102,7 +102,7 @@ export function LabHeader(props: LabHeaderProps) {
     </div>
     <div className="flex shrink-0 items-center gap-2">
       {chip && !isStatic && <LabStatusChip chip={chip} left={left} />}
-      {isStatic && <span className="hidden h-9 items-center rounded-md bg-secondary/60 px-3 text-sm font-medium sm:inline-flex">{t("ed.d.chip.static")}{left !== null && <span className="ml-2 tabular-nums">· {formatCountdown(left)}</span>}</span>}
+      {isStatic && <span className="hidden h-8 items-center rounded-md bg-secondary/60 px-3 text-sm font-medium sm:inline-flex">{t("ed.d.chip.static")}{left !== null && <span className="ml-2 tabular-nums">· {formatCountdown(left)}</span>}</span>}
       {vpn && !isStatic && panel && <VpnButton vpn={vpn} onClick={onVpn} />}
       {!isStatic && panel && <HoverTooltip text={t(authorShown ? "ed.d.header.authorHide" : "ed.d.header.authorShow")}>
         <Button type="button" variant="outline" size="icon" className="max-md:hidden" aria-pressed={authorShown} aria-label={t("ed.d.header.author")} onClick={onToggleAuthor}>

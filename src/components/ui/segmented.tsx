@@ -40,7 +40,7 @@ export function Segmented({ value, onChange, options, ariaLabel, className }: {
       const on = index === checked
       return <button key={option.value} ref={(node) => { refs.current[index] = node }} type="button" role="radio" aria-checked={on}
         tabIndex={on ? 0 : -1} onClick={() => onChange(option.value)} onKeyDown={(event) => onKeyDown(event, index)}
-        className={cn("inline-flex h-7 shrink-0 items-center rounded-sm border pointer-coarse:h-9 border-transparent px-3 text-sm transition-colors",
+        className={cn("inline-flex h-6 shrink-0 items-center rounded-sm border pointer-coarse:h-9 border-transparent px-3 text-sm transition-colors",
           "focus-visible:outline-2 focus-visible:outline-[var(--ib-action)]",
           on ? "border-[var(--ib-line)] bg-[var(--ib-raised)] font-semibold text-[var(--ib-ink)]" : "text-[var(--ib-dim)] hover:text-[var(--ib-ink)]")}>
         {option.label}

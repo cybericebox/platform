@@ -85,7 +85,7 @@ export function ParticipantTask({ task, number, locked, values, labReady, waitin
         <span>{t("ed.d.task.locked", { names: locked.map((entry) => `«${entry.name}»`).join(", ") })}</span>
       </div>
       <div className="flex flex-wrap gap-2">
-        {locked.map((entry) => <Button key={entry.key} type="button" variant="outline" size="sm" onClick={() => onGoTo(entry.key)}>{t("ed.d.task.goTo", { name: entry.name })}</Button>)}
+        {locked.map((entry) => <Button key={entry.key} type="button" variant="outline" onClick={() => onGoTo(entry.key)}>{t("ed.d.task.goTo", { name: entry.name })}</Button>)}
       </div>
       {steps}
     </article>

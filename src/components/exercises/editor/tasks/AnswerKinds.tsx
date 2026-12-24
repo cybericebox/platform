@@ -49,7 +49,7 @@ function BackToBase({ base, filled, onReturn }: { base: number; filled: boolean;
   const t = useT()
   const [ask, setAsk] = useState(false)
   return <>
-    <Button type="button" size="sm" variant="outline" onClick={() => (filled ? setAsk(true) : onReturn())}>{t("ed.b.answer.inherited", { n: base })}</Button>
+    <Button type="button" variant="outline" onClick={() => (filled ? setAsk(true) : onReturn())}>{t("ed.b.answer.inherited", { n: base })}</Button>
     <ConfirmDialog open={ask} tone="danger" title={t("ed.b.answer.back.title", { n: base })} description={t("ed.b.answer.back.description", { n: base })}
       cancelLabel={t("confirm.cancel")} confirmLabel={t("ed.b.answer.back.confirm")} onCancel={() => setAsk(false)} onConfirm={() => { setAsk(false); onReturn() }} />
   </>
@@ -60,7 +60,7 @@ function Inherited({ base, readOnly, onSetOwn }: { base: number; readOnly: boole
   const t = useT()
   return <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
     <span>{t("ed.b.answer.inherited", { n: base })}</span>
-    {!readOnly && <Button type="button" size="sm" variant="outline" onClick={onSetOwn}>{t("ed.b.answer.setOwn")}</Button>}
+    {!readOnly && <Button type="button" variant="outline" onClick={onSetOwn}>{t("ed.b.answer.setOwn")}</Button>}
   </div>
 }
 
@@ -196,7 +196,7 @@ function SpellingTester({ answer }: { answer: AnswerFormValues }) {
     <div className="flex flex-wrap items-center gap-2">
       <Input id={id} className="min-w-0 flex-1" value={value} autoComplete="off" spellCheck={false} aria-describedby={shown ? `${id}-result` : undefined} aria-invalid={shown?.error ? true : undefined}
         onChange={(event) => setValue(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void check() } }} />
-      <Button type="button" variant="outline" size="sm" busy={busy} busyLabel={t("ed.b.tester.checking")} disabled={!value || busy} onClick={() => void check()}>{t("ed.b.tester.check")}</Button>
+      <Button type="button" variant="outline" busy={busy} busyLabel={t("ed.b.tester.checking")} disabled={!value || busy} onClick={() => void check()}>{t("ed.b.tester.check")}</Button>
     </div>
     {shown && <p id={`${id}-result`} role="status" className={shown.error ? "text-xs font-medium text-destructive" : "text-xs font-medium"}>{shown.error ?? t(shown.match ? "ed.b.tester.match" : "ed.b.tester.noMatch")}</p>}
   </div>

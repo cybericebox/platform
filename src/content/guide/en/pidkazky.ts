@@ -2,7 +2,7 @@
 import { c, field, fieldTable, items, lines, ul } from "./_h"
 
 export const html = `
-<p><strong>What it is.</strong> Hints belong to a practical task; theory has none. The participant opens them when stuck. The editor and the file describe the same fields: the table gives the label in the editor and the key in ${c("exercise.yaml")} or ${c("exercise.json")}.</p>
+<p>Only practical tasks have hints: theory has none. The participant opens them when stuck.</p>
 ${fieldTable([
   [field("Hints", "The “Hints” section; “Add hint”, “Move up”, “Move down”, “Remove hint”"), c("tasks[].hints"), lines("The list of hints of a task.", "The number, order and levels are shared by all variants; the text is set in every variant."), lines("Up to 10 per task.", "At 10 the editor says this is the largest number.")],
   [field("Hint text", "The text field of the hint"), c("tasks[].hints[].text"), "The text the participant sees after opening the hint. The same editor as in the task description.", "Required to publish. Text only."],

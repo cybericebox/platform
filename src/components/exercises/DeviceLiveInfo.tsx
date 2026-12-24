@@ -101,7 +101,7 @@ export function DeviceLiveInfo({ deployId, device }: { deployId: string; device:
         <FieldHelp text={t("admin.exLive.rescueHelp")} />
       </div>
       {rescue && <div role="status" className="rounded-md bg-[var(--ib-warn-bg)] p-3 text-xs text-foreground">{t("admin.exLive.rescueBanner")}</div>}
-      <Button type="button" variant="outline" size="sm" onClick={() => { setResetError(""); setResetOpen(true) }}>
+      <Button type="button" variant="outline" onClick={() => { setResetError(""); setResetOpen(true) }}>
         <RotateCw aria-hidden="true" size={14} />{t("admin.exLive.reset")}
       </Button>
       <ConfirmDialog open={resetOpen} tone="danger" busy={resetting} error={resetError} title={t("admin.exLive.resetTitle")}

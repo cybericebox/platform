@@ -14,18 +14,12 @@ const SPEC = { name: "Notes", story: "A story", kind: "dynamic", category: "web"
 const NOOP = { onStart: () => {}, onStop: () => {}, onDownload: () => {}, onSave: () => {}, starting: false, stopping: false, downloading: false, saving: false }
 
 describe("WorkPane", () => {
-  it("is an empty state until the task is described", () => {
-    render(<WorkPane state={EMPTY_SESSION} {...NOOP} />)
-    expect(screen.getByText("exercises.assistant.work.empty")).toBeInTheDocument()
-    expect(screen.queryByRole("button")).toBeNull()
-  })
-
   it("offers to start once the description is ready, and to stop while working", () => {
     const ready = session([{ type: "spec", spec: SPEC }, { type: "status", status: "ready" }])
-    const { rerender } = render(<WorkPane state={ready} {...NOOP} />)
+    const { rerender } = render(<WorkPane view="steps" state={ready} {...NOOP} />)
     expect(screen.getByRole("button", { name: "exercises.assistant.start" })).toBeEnabled()
     const working = session([{ type: "spec", spec: SPEC }, { type: "status", status: "working" }, { type: "plan", steps: ["solve"] }])
-    rerender(<WorkPane state={working} {...NOOP} />)
+    rerender(<WorkPane view="steps" state={working} {...NOOP} />)
     expect(screen.getByRole("button", { name: "exercises.assistant.stop" })).toBeEnabled()
     expect(screen.queryByRole("button", { name: "exercises.assistant.start" })).toBeNull()
   })
@@ -36,7 +30,7 @@ describe("WorkPane", () => {
       { type: "step", key: "environment", status: "running", at: 1 }, { type: "log", key: "environment", line: "boom" },
       { type: "step", key: "environment", status: "failed", at: 2, error: "image did not build" }, { type: "status", status: "failed" },
     ])
-    render(<WorkPane state={state} {...NOOP} />)
+    render(<WorkPane view="steps" state={state} {...NOOP} />)
     expect(screen.getByRole("alert")).toHaveTextContent("image did not build")
     expect(screen.getByText("boom")).toBeVisible()
     expect(screen.getByRole("button", { name: "exercises.assistant.startAgain" })).toBeEnabled()
@@ -44,7 +38,7 @@ describe("WorkPane", () => {
 
   it("draws only the stages the plan names", () => {
     const state = session([{ type: "spec", spec: SPEC }, { type: "plan", steps: ["solve"] }])
-    render(<WorkPane state={state} {...NOOP} />)
+    render(<WorkPane view="steps" state={state} {...NOOP} />)
     expect(screen.getAllByRole("listitem")).toHaveLength(1)
     expect(screen.getByText("exercises.assistant.step.solve")).toBeInTheDocument()
   })
@@ -55,7 +49,7 @@ describe("WorkPane", () => {
       { type: "run", run: 1, total: 2 }, { type: "action", run: 1, n: 1, summary: "GET /", deadEnd: false },
       { type: "run", run: 1, total: 2, verdict: "excluded" },
     ])
-    render(<WorkPane state={state} {...NOOP} />)
+    render(<WorkPane view="steps" state={state} {...NOOP} />)
     expect(screen.getByText(/exercises\.assistant\.verdict\.excluded/)).toBeInTheDocument()
     expect(screen.queryByText(/verdict\.(stalled|gave_up|out_of_budget)/)).toBeNull()
   })
@@ -68,7 +62,7 @@ describe("WorkPane", () => {
   ])
 
   it("opens the measurement at the solve stage when the level is in doubt, with the runs under it", () => {
-    render(<WorkPane state={measured(true)} {...NOOP} />)
+    render(<WorkPane view="steps" state={measured(true)} {...NOOP} />)
     expect(screen.getByText("foundation")).toBeVisible()
     expect(screen.getByText("v7")).toBeVisible()
     expect(screen.getByText("exercises.assistant.measure.provisional")).toBeVisible()
@@ -77,7 +71,7 @@ describe("WorkPane", () => {
   })
 
   it("keeps a measurement without doubt one click away", () => {
-    render(<WorkPane state={measured(false)} {...NOOP} />)
+    render(<WorkPane view="steps" state={measured(false)} {...NOOP} />)
     expect(screen.queryByText("foundation")).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: /exercises\.assistant\.step\.solve/ }))
     expect(screen.getByText("foundation")).toBeVisible()
@@ -85,7 +79,7 @@ describe("WorkPane", () => {
 
   it("offers the archive when there is one", () => {
     const state = session([{ type: "spec", spec: SPEC }, { type: "archive", name: "notes.zip", size: 151_300_000 }, { type: "status", status: "done" }])
-    render(<WorkPane state={state} {...NOOP} />)
+    render(<WorkPane view="module" state={state} {...NOOP} />)
     expect(screen.getByText("notes.zip")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "exercises.assistant.download" })).toBeEnabled()
     expect(screen.getByRole("button", { name: "exercises.assistant.save" })).toBeEnabled()
@@ -96,14 +90,14 @@ describe("WorkPane", () => {
       { type: "spec", spec: SPEC }, { type: "archive", name: "notes.zip", size: 1 }, { type: "status", status: "done" },
       { type: "saved", exerciseId: "abc" },
     ])
-    render(<WorkPane state={state} {...NOOP} />)
+    render(<WorkPane view="module" state={state} {...NOOP} />)
     expect(screen.queryByRole("button", { name: "exercises.assistant.save" })).toBeNull()
     expect(screen.getByRole("link", { name: "exercises.assistant.saved.open" })).toHaveAttribute("href", "/detail?id=abc")
   })
 
   it("shows a stage it has no name for by its key", () => {
     const state = session([{ type: "spec", spec: SPEC }, { type: "plan", steps: ["solve", "lab_check"] }])
-    render(<WorkPane state={state} {...NOOP} />)
+    render(<WorkPane view="steps" state={state} {...NOOP} />)
     expect(screen.getByText("lab_check")).toBeInTheDocument()
   })
 })

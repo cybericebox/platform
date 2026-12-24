@@ -22,7 +22,7 @@ export function GuideLink({ topic, variant = "inline", iconOnly = false }: { top
   </HoverTooltip>
   return <HoverTooltip text={label} describe>
     <Link href={guideHref(topic)} aria-label={label} className={cn("inline-flex shrink-0 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-      tool ? "h-9 w-9 rounded-md border border-border bg-card hover:bg-accent pointer-coarse:h-11 pointer-coarse:w-11" : "h-7 w-7 rounded-sm hover:bg-accent pointer-coarse:h-11 pointer-coarse:w-11")}>
+      tool ? "h-8 w-8 rounded-md border border-border bg-card hover:bg-accent pointer-coarse:h-11 pointer-coarse:w-11" : "h-7 w-7 rounded-sm hover:bg-accent pointer-coarse:h-11 pointer-coarse:w-11")}>
       <BookOpen aria-hidden="true" className="h-4 w-4" />
     </Link>
   </HoverTooltip>

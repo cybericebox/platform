@@ -96,7 +96,7 @@ export function TagInput({
 
   return (
     <div ref={anchor} className="relative min-w-0">
-    <div className={cn("flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 pointer-coarse:min-h-11 focus-within:border-[var(--ib-action)] focus-within:outline focus-within:outline-2 focus-within:outline-[var(--ib-action)]", className)}>
+    <div className={cn("flex min-h-8 flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-[3px] pointer-coarse:min-h-11 focus-within:border-[var(--ib-action)] focus-within:outline focus-within:outline-2 focus-within:outline-[var(--ib-action)]", className)}>
       {value.map((tag) => (
         <span
           key={tag}

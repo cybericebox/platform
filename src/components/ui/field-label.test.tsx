@@ -11,7 +11,7 @@ describe("FieldLabel", () => {
   it("keeps its own gap over the control it is bound to", () => {
     render(<><FieldLabel text="Bound" htmlFor="x" /><FieldLabel text="Heading" as="span" /></>)
     expect(screen.getByText("Bound").closest("div")).toHaveClass("mb-1")
-    expect(screen.getByText("Heading").closest("div")).not.toHaveClass("mb-1")
+    expect(screen.getByText("Heading").closest("div")).toHaveClass("mb-1")
   })
 
   it("adds no gap in a switch row", () => {

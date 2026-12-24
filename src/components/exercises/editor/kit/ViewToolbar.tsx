@@ -7,7 +7,7 @@ import { cn } from "@/utils/cn"
  * Devices, Connections and Variables.
  */
 export function ViewToolbar({ children, add, className }: { children?: ReactNode; add?: ReactNode; className?: string }) {
-  return <div data-view-toolbar className={cn("flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2", className)}>
+  return <div data-view-toolbar className={cn("flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2", className)}>
     <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
     {add && <div className="flex shrink-0 items-center gap-2">{add}</div>}
   </div>

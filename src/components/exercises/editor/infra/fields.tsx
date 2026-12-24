@@ -96,7 +96,7 @@ export function TextAreaField({ name, label, required, help, helpText, placehold
 export function Block({ title, count, actions, children, id, description }: { title: string; count?: number | string; actions?: ReactNode; children: ReactNode; id?: string; description?: string }) {
   const descriptionId = id && description ? `${id}-description` : undefined
   return <section id={id} aria-label={title} aria-describedby={descriptionId} className="min-w-0 space-y-2">
-    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", actions && "min-h-9")}>
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", actions && "min-h-8")}>
       <h4 className="flex min-h-0 items-center text-sm font-semibold text-foreground">
         {title}{count !== undefined && count !== 0 && count !== "" && <span className="ml-1.5 text-sm font-normal text-muted-foreground">· {count}</span>}
       </h4>

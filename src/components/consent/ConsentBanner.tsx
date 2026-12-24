@@ -164,8 +164,8 @@ export function ConsentBanner({ gaId }: { gaId?: string }) {
       </ul>
       <p className="cfg-cookies border-t border-border pt-3 text-xs">{withLink("consent.policy", policyLink)}</p>
       <div className="mt-4 flex items-center justify-end gap-2">
-        <Button size="sm" variant="outline" className="flex-1 sm:flex-none" onClick={() => choose({ analytics: Boolean(gaId) && analytics, functional })}>{t("consent.saveChoice")}</Button>
-        <Button size="sm" className="flex-1 sm:flex-none" onClick={() => choose(ACCEPT_ALL)}>{t("consent.acceptAll")}</Button>
+        <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => choose({ analytics: Boolean(gaId) && analytics, functional })}>{t("consent.saveChoice")}</Button>
+        <Button className="flex-1 sm:flex-none" onClick={() => choose(ACCEPT_ALL)}>{t("consent.acceptAll")}</Button>
       </div>
     </div>
   )

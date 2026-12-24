@@ -114,7 +114,7 @@ export function MainSection({ variantIndex, deviceIndex, disabled, linkedBaseInd
           onChange={(next) => setValue(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}.ResourcePreset`, next, { shouldDirty: true })} />
         : loading ? <LoadingArea compact className="h-10" label={t("admin.loading")} />
           // No settings (an older server, a failed load): the stored size as text.
-          : <p data-read-field className="flex h-9 items-center rounded-md border border-border bg-card px-3 text-sm text-muted-foreground">{preset ? t("admin.exTopo.resourcesPreset", { preset }) : t("admin.exTopo.resourcesDefault")}</p>}
+          : <p data-read-field className="flex h-8 items-center rounded-md border border-border bg-card px-3 text-sm text-muted-foreground">{preset ? t("admin.exTopo.resourcesPreset", { preset }) : t("admin.exTopo.resourcesDefault")}</p>}
     </div>
     {!vm && <SelectField name={`${dp}.SecurityPreset`} label={t("ed.c.main.security")} emptyAs="standard" disabled={disabled} options={securityOptions} menuClassName="w-[26rem] max-w-[90vw]"
       help={{ intro: t("ed.c.h.security"), items: [{ term: t("admin.exTopo.security.standard"), text: t("ed.c.h.securityStandard") }, { term: t("admin.exTopo.security.extended"), text: t("ed.c.h.securityExtended") }] }} />}

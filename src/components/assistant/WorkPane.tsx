@@ -5,13 +5,12 @@ import { Check, ChevronDown, Minus, TriangleAlert, X } from "lucide-react"
 import Link from "next/link"
 import type { Measure } from "@/api/assistant/types"
 import { Button } from "@/components/ui/button"
-import { EmptyState } from "@/components/ui/empty-state"
 import { Spinner } from "@/components/ui/spinner"
 import { useT } from "@/i18n/useT"
 import { hasMessage } from "@/i18n/hasMessage"
 import { categoryName, levelName } from "@/lib/assistant/category"
 import { FailureNote } from "./FailureNote"
-import { stepDuration, type SessionState, type StepState, type TestRun } from "@/lib/assistant/session"
+import { stepDuration, type SessionState, type StageAction, type StepState, type TestRun } from "@/lib/assistant/session"
 import { exerciseHref } from "@/lib/exerciseRoutes"
 import { cn } from "@/utils/cn"
 
@@ -81,6 +80,20 @@ function RunList({ runs }: { runs: TestRun[] }) {
   </ol>
 }
 
+/** The calls of tools within a stage, as they happen. */
+function ActList({ acts, now }: { acts: StageAction[]; now: number }) {
+  const t = useT()
+  return <ol className="flex flex-col">
+    {acts.map((act) => <li key={`${act.run ?? 0}-${act.n}`} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-1.5 py-0.5 text-xs leading-5">
+      <span className="flex h-5 items-center">{act.status === "running" ? <Spinner size="sm" label={t("exercises.assistant.running")} />
+        : act.status === "failed" ? <X className="h-3.5 w-3.5 text-destructive" aria-label={t("exercises.assistant.stepStatus.failed")} />
+        : <Check className="h-3.5 w-3.5 text-[var(--ib-ok)]" aria-hidden="true" />}</span>
+      <span className="min-w-0 break-words text-foreground">{act.summary || act.tool}</span>
+      <span className="font-mono tabular-nums text-muted-foreground">{clock(Math.max(0, (act.endedAt ?? now) - act.startedAt))}</span>
+    </li>)}
+  </ol>
+}
+
 function MeasureView({ measure }: { measure: Measure }) {
   const t = useT()
   const rows: [string, string][] = [
@@ -114,8 +127,10 @@ function StepMark({ step, index }: { step: StepState; index: number }) {
 function StepRow({ step, index, state, now }: { step: StepState; index: number; state: SessionState; now: number }) {
   const t = useT()
   const lines = state.logs[step.key] ?? []
-  const detail: "runs" | "measure" | "log" | null = step.key === "solve" && state.runs.length > 0 ? "runs"
+  const acts = state.acts[step.key] ?? []
+  const detail: "runs" | "measure" | "acts" | "log" | null = step.key === "solve" && state.runs.length > 0 ? "runs"
     : step.key === "solve" && state.measure ? "measure"
+    : acts.length > 0 ? "acts"
     : lines.length > 0 ? "log" : null
   // What the author came for is open without a click: the stage that is running, a failed one, and a doubt about the level.
   const measured = step.key === "solve" ? state.measure : null
@@ -129,7 +144,7 @@ function StepRow({ step, index, state, now }: { step: StepState; index: number; 
   return <li className="border-b border-border last:border-b-0">
     <button type="button" disabled={detail === null} aria-expanded={detail === null ? undefined : open} aria-controls={detail === null ? undefined : panel}
       onClick={() => setChosen(!open)}
-      className="flex min-h-9 w-full items-center gap-2 py-1.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
+      className="flex min-h-8 w-full items-center gap-2 py-1.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
       <StepMark step={step} index={index} />
       <span className={cn("min-w-0 flex-1 truncate", step.status === "pending" || step.status === "queued" || step.status === "skipped" ? "text-muted-foreground" : "text-foreground")}>{label}</span>
       <span className="sr-only">{t(`exercises.assistant.stepStatus.${step.status}`)}</span>
@@ -142,6 +157,8 @@ function StepRow({ step, index, state, now }: { step: StepState; index: number; 
     {step.error && <div className="pb-2 pl-7"><FailureNote text={step.error} /></div>}
     {open && <div id={panel} className="pb-3 pl-7">
       {detail === "log" ? <LogView lines={lines} label={label} /> : <div className="flex flex-col gap-3">
+        {acts.length > 0 && <ActList acts={acts} now={now} />}
+        {detail === "acts" && lines.length > 0 && <LogView lines={lines} label={label} />}
         {measured && <MeasureView measure={measured} />}
         {state.runs.length > 0 && <RunList runs={state.runs} />}
       </div>}
@@ -149,8 +166,12 @@ function StepRow({ step, index, state, now }: { step: StepState; index: number; 
   </li>
 }
 
-export function WorkPane({ state, onStart, onStop, onDownload, onSave, starting, stopping, downloading, saving, className }: {
+/** What the pane beside the conversation shows: the module (its description and the result) or how the work goes. */
+export type WorkView = "module" | "steps"
+
+export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, starting, stopping, downloading, saving, className }: {
   state: SessionState
+  view: WorkView
   onStart: () => void
   onStop: () => void
   onDownload: () => void
@@ -176,26 +197,21 @@ export function WorkPane({ state, onStart, onStop, onDownload, onSave, starting,
   useEffect(() => {
     const node = body.current
     if (node && working && pinned.current) node.scrollTop = node.scrollHeight
-  }, [working, state.seq])
+  }, [working, view, state.seq])
   // When the work ends well the result is at the top: bring it into view.
   const finished = state.status === "done"
   useEffect(() => {
     if (finished && body.current) body.current.scrollTop = 0
   }, [finished])
 
-  if (!state.spec) {
-    return <aside aria-label={t("exercises.assistant.work")} className={cn("flex min-h-0 flex-col justify-center rounded-lg border border-border bg-card", className)}>
-      <EmptyState picture="doc" message={t("exercises.assistant.work.empty")} />
-    </aside>
-  }
   const again = state.status === "failed" || state.status === "stopped" || state.status === "done"
   const canStart = state.status === "ready" || again
   // The stages scroll; the action that starts or stops the work stays in view under them.
-  return <aside aria-label={t("exercises.assistant.work")} className={cn("flex min-h-0 min-w-0 flex-col gap-3", className)}>
+  return <aside aria-label={t(view === "module" ? "exercises.assistant.work" : "exercises.assistant.steps")} className={cn("flex min-h-0 min-w-0 flex-col gap-3", className)}>
     <div ref={body} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto"
       onScroll={(event) => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48 }}>
-    <SpecCard state={state} />
-    {state.archive && <section aria-label={t("exercises.assistant.result")} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
+    {view === "module" && <SpecCard state={state} />}
+    {view === "module" && state.archive && <section aria-label={t("exercises.assistant.result")} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
       <div className="flex items-baseline justify-between gap-2">
         <span className="min-w-0 truncate font-mono text-sm text-foreground" data-overflow-tip={state.archive.name}>{state.archive.name}</span>
         <span className="shrink-0 text-xs text-muted-foreground">{size(state.archive.size, t)}</span>
@@ -210,14 +226,14 @@ export function WorkPane({ state, onStart, onStop, onDownload, onSave, starting,
       <Button variant="outline" onClick={onDownload} busy={downloading} busyLabel={t("exercises.assistant.downloading")}>{t("exercises.assistant.download")}</Button>
       <p className="text-xs text-muted-foreground">{t("exercises.assistant.result.hint")}</p>
     </section>}
-    {state.steps.length > 0 && <section aria-label={t("exercises.assistant.steps")} className="rounded-lg border border-border bg-card px-3">
+    {view === "steps" && state.steps.length > 0 && <section aria-label={t("exercises.assistant.steps")} className="rounded-lg border border-border bg-card px-3">
       <p className="flex items-center justify-between gap-2 border-b border-border py-2 text-xs text-muted-foreground">
         <span>{t("exercises.assistant.progress", { done: state.steps.filter((step) => step.status === "done" || step.status === "skipped").length, total: state.steps.length })}</span>
         <span className="font-mono tabular-nums">{clock(state.steps.reduce((sum, step) => sum + (stepDuration(step, now) ?? 0), 0))}</span>
       </p>
       <ol>{state.steps.map((step, index) => <StepRow key={step.key} step={step} index={index} state={state} now={now} />)}</ol>
     </section>}
-    {state.status === "stopped" && <p role="status" className="text-sm text-muted-foreground">{t("exercises.assistant.stopped")}</p>}
+    {view === "steps" && state.status === "stopped" && <p role="status" className="text-sm text-muted-foreground">{t("exercises.assistant.stopped")}</p>}
     </div>
     {working
       ? <Button variant="outline" onClick={onStop} busy={stopping} busyLabel={t("exercises.assistant.stopping")}>{t("exercises.assistant.stop")}</Button>

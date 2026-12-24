@@ -91,11 +91,11 @@ export function useBulkActions({ selected, canExport, onExport, onClear, onChang
   }
 
   const busyLabel = (kind: Kind) => progress?.kind === kind ? t(`exercises.bulk.${kind}.busy`, { done: progress.done, total: progress.total }) : undefined
-  const barButton = (kind: Kind) => <Button type="button" size="sm" variant="outline" busy={progress?.kind === kind} disabled={progress !== null}
+  const barButton = (kind: Kind) => <Button type="button" variant="outline" busy={progress?.kind === kind} disabled={progress !== null}
     onClick={() => setDialog(kind)}>{busyLabel(kind) ?? t(`exercises.bulk.${kind}.action`)}</Button>
 
   const buttons = <>
-    {showExport && <Button type="button" size="sm" variant="outline" disabled={atLimit} onClick={onExport}><Download aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.ex.selection.export")}</Button>}
+    {showExport && <Button type="button" variant="outline" disabled={atLimit} onClick={onExport}><Download aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.ex.selection.export")}</Button>}
     {toArchive.length > 0 && barButton("archive")}
     {toUnarchive.length > 0 && barButton("unarchive")}
     {atLimit && <span className="text-xs text-muted-foreground">{t("admin.ex.selection.limit")}</span>}

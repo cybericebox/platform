@@ -18,8 +18,8 @@ export function VersionBanner({ label, canRestore, busy, restoring = false, onBa
   return <div role="note" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-primary/10 px-3.5 py-2.5 text-sm text-primary">
     <span>{label}</span>
     <span className="flex flex-wrap gap-2">
-      <Button type="button" size="sm" variant="outline" onClick={onBack}>{t("admin.exPage.version.back")}</Button>
-      {canRestore && <Button type="button" size="sm" busy={restoring} disabled={busy} onClick={onRestore}>{t(restoring ? "admin.exPage.version.restoring" : "admin.exPage.version.restore")}</Button>}
+      <Button type="button" variant="outline" onClick={onBack}>{t("admin.exPage.version.back")}</Button>
+      {canRestore && <Button type="button" busy={restoring} disabled={busy} onClick={onRestore}>{t(restoring ? "admin.exPage.version.restoring" : "admin.exPage.version.restore")}</Button>}
     </span>
   </div>
 }
@@ -33,7 +33,7 @@ export function DraftConflictBanner({ conflict, onReload }: { conflict: DraftCon
       : date ? t("admin.exPage.conflict.at", { date }) : t("admin.exPage.conflict.unknown")
   return <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-destructive/10 px-3.5 py-2.5 text-sm text-foreground">
     <span className="min-w-0"><span className="block font-medium">{what}</span><span className="block text-muted-foreground">{t("admin.exPage.conflict.hint")}</span></span>
-    <Button type="button" size="sm" variant="outline" onClick={onReload}>{t("admin.exPage.conflict.reload")}</Button>
+    <Button type="button" variant="outline" onClick={onReload}>{t("admin.exPage.conflict.reload")}</Button>
   </div>
 }
 
@@ -41,7 +41,7 @@ export function ArchivedBanner({ canUnarchive, busy, unarchiving = false, onUnar
   const t = useT()
   return <div role="note" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-muted px-3.5 py-2.5 text-sm text-muted-foreground">
     <span>{t("admin.exPage.archived.banner")}</span>
-    {canUnarchive && <Button type="button" size="sm" variant="outline" busy={unarchiving} disabled={busy} onClick={onUnarchive}>
+    {canUnarchive && <Button type="button" variant="outline" busy={unarchiving} disabled={busy} onClick={onUnarchive}>
       {t(unarchiving ? "admin.exPage.action.unarchiving" : "admin.exPage.action.unarchive")}
     </Button>}
   </div>

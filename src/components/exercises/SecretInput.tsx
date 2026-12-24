@@ -39,7 +39,7 @@ export function SecretInput({
 
   if (showStored) {
     return (
-      <div id={id} className="flex h-9 items-center justify-between gap-2 rounded-md border border-border bg-card px-3 text-sm pointer-coarse:h-11">
+      <div id={id} className="flex h-8 items-center justify-between gap-2 rounded-md border border-border bg-card px-3 text-sm pointer-coarse:h-11">
         <span className="text-muted-foreground">{t("ed.c.env.stored")}</span>
         {!disabled && (
           <HoverTooltip text={t("ed.c.env.replace")}>

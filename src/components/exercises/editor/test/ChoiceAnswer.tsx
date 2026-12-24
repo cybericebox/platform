@@ -37,7 +37,7 @@ export function ChoiceAnswer({ answer, value, onChange, name, describedBy }: {
         <Checkbox label={option.Text} checked={value.options.includes(option.ID)}
           onChange={(event) => onChange({ ...value, options: event.target.checked ? [...value.options, option.ID] : value.options.filter((id) => id !== option.ID) })} />
       </div>
-      : <label key={option.ID} className="relative flex min-h-9 cursor-pointer items-start gap-2 rounded-md border border-border px-3 py-2 text-sm leading-5 text-foreground hover:bg-muted/40 [overflow-wrap:anywhere]">
+      : <label key={option.ID} className="relative flex min-h-8 cursor-pointer items-start gap-2 rounded-md border border-border px-3 py-2 text-sm leading-5 text-foreground hover:bg-muted/40 [overflow-wrap:anywhere]">
         <input type="radio" name={name} className="peer absolute mt-0.5 h-4 w-4 opacity-0" checked={value.options[0] === option.ID} onChange={() => onChange({ ...value, options: [option.ID] })} />
         <span aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 rounded-full border border-input bg-background peer-checked:border-4 peer-checked:border-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2" />
         <span className="min-w-0">{option.Text}</span>

@@ -21,6 +21,17 @@ export interface StepState {
   attempt: { n: number; of: number; reason: string | null } | null
 }
 
+/** One call of a tool within a stage. */
+export interface StageAction {
+  n: number
+  run: number | null
+  tool: string
+  summary: string
+  status: "running" | "done" | "failed"
+  startedAt: number
+  endedAt: number | null
+}
+
 export interface TestAction {
   n: number
   summary: string
@@ -46,6 +57,8 @@ export interface SessionState {
   spec: TaskSpec | null
   steps: StepState[]
   logs: Partial<Record<StepKey, string[]>>
+  /** What was done within each stage, in order. */
+  acts: Partial<Record<StepKey, StageAction[]>>
   runs: TestRun[]
   measure: Measure | null
   archive: { name: string; size: number } | null
@@ -60,7 +73,7 @@ export interface SessionState {
 export const LOG_LIMIT = 2000
 
 export const EMPTY_SESSION: SessionState = {
-  seq: 0, status: "talking", expiresAt: null, messages: [], spec: null, steps: [], logs: {}, runs: [],
+  seq: 0, status: "talking", expiresAt: null, messages: [], spec: null, steps: [], logs: {}, acts: {}, runs: [],
   measure: null, archive: null, attachments: [], savedExerciseId: null, error: null,
 }
 
@@ -93,7 +106,7 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
     case "plan":
       // A new plan is a new attempt: what the previous one produced no longer describes the task.
       return {
-        ...next, logs: {}, runs: [], measure: null, archive: null, savedExerciseId: null,
+        ...next, logs: {}, acts: {}, runs: [], measure: null, archive: null, savedExerciseId: null,
         steps: event.steps.map((key) => ({ key, status: "pending" as const, startedAt: null, endedAt: null, error: null, attempt: null })),
       }
     case "step": {
@@ -103,9 +116,12 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
       // A stage that starts again makes what the stages after it produced out of date.
       const restarts = (event.status === "running" || event.status === "queued") && next.steps[place].endedAt !== null
       const solve = next.steps.findIndex((step) => step.key === "solve")
+      // The actions of the stage and of those after it belong to the attempt before.
+      const later = new Set(next.steps.slice(place).map((step) => step.key))
+      const acts = restarts ? { acts: Object.fromEntries(Object.entries(next.acts).filter(([key]) => !later.has(key))) } : {}
       const measured = restarts && solve >= place ? { runs: [], measure: null } : {}
       return {
-        ...next, ...measured,
+        ...next, ...measured, ...acts,
         steps: next.steps.map((step, index) => {
           if (restarts && index > place) return { ...step, status: "pending" as const, startedAt: null, endedAt: null, error: null, attempt: null }
           if (index !== place) return step
@@ -124,6 +140,17 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
     }
     case "run":
       return { ...next, runs: upsertRun(next.runs, event.run, event.total, (run) => ({ ...run, verdict: event.verdict ?? run.verdict, count: event.actions ?? run.count })) }
+    case "act": {
+      const list = next.acts[event.key] ?? []
+      const same = (item: StageAction) => item.n === event.n && item.run === (event.run ?? null)
+      const known = list.find(same)
+      const item: StageAction = {
+        n: event.n, run: event.run ?? null, tool: event.tool || known?.tool || "", summary: event.summary || known?.summary || "", status: event.status,
+        startedAt: known?.startedAt ?? event.at, endedAt: event.status === "running" ? null : event.at,
+      }
+      const changed = known ? list.map((old) => same(old) ? item : old) : [...list, item]
+      return { ...next, acts: { ...next.acts, [event.key]: changed.slice(-LOG_LIMIT) } }
+    }
     case "action":
       return {
         ...next,

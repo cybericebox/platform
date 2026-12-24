@@ -35,7 +35,7 @@ export function ImportRows({ onDetails }: { onDetails: (jobID: string) => void }
   return <div className="catalog-strips">
     {recovery && !jobs.some(job => job.jobID === recovery.jobID) && <div className="catalog-strip" data-import-recovery>
       <span className="min-w-0 flex-1 truncate">{t(recovery.state === "unknown" ? "admin.exImport.update.unknown" : "admin.exImport.resultTitle")}</span>
-      <Button type="button" size="sm" variant="outline" onClick={() => onDetails(recovery.jobID ?? "")}>{t("admin.exImport.details")}</Button>
+      <Button type="button" variant="outline" onClick={() => onDetails(recovery.jobID ?? "")}>{t("admin.exImport.details")}</Button>
       <DismissButton onClick={() => { if (me?.ID) clearImportReplacement(me.ID, "__catalog__"); setRecovery(null) }} />
     </div>}
     {jobs.map((job) => {
@@ -57,7 +57,7 @@ export function ImportRows({ onDetails }: { onDetails: (jobID: string) => void }
         {!failed && job.stage === "images" && job.bytesTotal > 0
           ? <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("admin.exImport.bytes", { done: formatBytes(job.bytesPushed), total: formatBytes(job.bytesTotal) })}</span>
           : !failed && percent !== null ? <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{percent}%</span> : null}
-        <Button type="button" size="sm" variant="outline" onClick={() => onDetails(job.jobID)}>{t("admin.exImport.details")}</Button>
+        <Button type="button" variant="outline" onClick={() => onDetails(job.jobID)}>{t("admin.exImport.details")}</Button>
         {(done || failed) && <DismissButton onClick={() => dismissImportJob(job.jobID)} />}
       </div>
     })}

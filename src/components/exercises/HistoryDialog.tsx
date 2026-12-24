@@ -81,7 +81,7 @@ export function HistoryDialog({ exerciseId, viewingVersionId, onClose, onView }:
                       {version.Status === "checkpoint" && version.Label && <p className="truncate text-sm">«{version.Label}»</p>}
                       {author && <p className="text-xs text-muted-foreground">{author}</p>}
                     </div>
-                    <Button type="button" size="sm" variant="outline" disabled={opened}
+                    <Button type="button" variant="outline" disabled={opened}
                       onClick={() => onView(isCurrent ? null : version.ID)}>
                       {t(opened ? "admin.exHistory.opened" : "admin.exHistory.view")}
                     </Button>

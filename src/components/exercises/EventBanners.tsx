@@ -20,7 +20,7 @@ export function EventReturnCallout({ returnUrl, kind }: { returnUrl: string; kin
   return (
     <div role="status" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-primary/10 px-3.5 py-3 text-sm text-foreground">
       <span>{t(`exercises.return.${kind}`)}</span>
-      <a href={returnUrl} className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+      <a href={returnUrl} className="inline-flex h-8 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
         <ArrowLeft size={16} aria-hidden="true" />{t("exercises.returnToEvent")}
       </a>
     </div>

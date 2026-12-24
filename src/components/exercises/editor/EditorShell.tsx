@@ -142,7 +142,7 @@ function LinkedBar() {
     <div role="note" className="editor-linked-bar">
       <GitBranch aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
       <span className="grow">{t("ed.shell.linked.note", { n, base })}</span>
-      {!disabled && <Button type="button" variant="link" size="sm" className="h-auto p-0 text-[13px]" onClick={() => setAsk(true)}>{t("ed.shell.linked.detach")}</Button>}
+      {!disabled && <Button type="button" variant="link" className="h-auto p-0 text-[13px]" onClick={() => setAsk(true)}>{t("ed.shell.linked.detach")}</Button>}
     </div>
     <ConfirmDialog open={ask} tone="danger" onCancel={() => setAsk(false)}
       title={t("ed.shell.linked.title")} description={t("ed.shell.linked.description", { n, base })}

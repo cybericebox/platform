@@ -96,9 +96,9 @@ export function EnvBlock({ variantIndex, deviceIndex, disabled, onOpenVariables,
       </p>}
       <FieldError path={name} />
       {fields.length === 0
-        ? <EmptyState compact message={t("ed.c.env.empty")} />
+        ? <EmptyState picture="list" message={t("ed.c.env.empty")} />
         : <div className="min-w-0 space-y-2.5">
-          <div className="grid grid-cols-[minmax(140px,240px)_minmax(0,1fr)_36px_36px] gap-2 text-[13px] text-muted-foreground max-sm:hidden">
+          <div className="grid grid-cols-[minmax(140px,240px)_minmax(0,1fr)_32px_32px] gap-2 text-[13px] text-muted-foreground max-sm:hidden">
             <FieldLabel as="span" text={t("ed.c.env.name")} help={{ intro: t("ed.c.h.envName") }} className="min-h-0 text-[13px]" labelClassName="font-normal text-muted-foreground" /><FieldLabel as="span" text={t("ed.c.env.value")} help={{ intro: [t("ed.c.h.envValue1"), t("ed.c.h.envValue2"), t("ed.c.h.env3")], items: [{ term: t("ed.c.h.envSecret"), text: t("ed.c.h.envSecretText") }, { term: t("ed.c.h.envStored"), text: t("ed.c.h.envStoredText") }] }} className="min-h-0 text-[13px]" labelClassName="font-normal text-muted-foreground" /><span /><span />
           </div>
           {fields.map((field, index) => <EnvRow key={field.id} base={name} variantIndex={variantIndex} index={index} disabled={disabled} onRemove={() => remove(index)} requestVariable={requestVariable} />)}
@@ -106,10 +106,10 @@ export function EnvBlock({ variantIndex, deviceIndex, disabled, onOpenVariables,
       {!disabled && <div className="flex flex-wrap gap-2">
         <input ref={inputRef} type="file" accept=".env,text/plain" aria-hidden="true" tabIndex={-1} className="hidden" onChange={(event) => void importFile(event.target.files?.[0])} />
         <BlockedTip reason={full ? t("admin.ex.val.envVarsMax", { max: MAX_ENV_VARS }) : null}>
-          <Button type="button" variant="outline" aria-disabled={full || undefined} className="h-7 gap-1.5 px-2.5 text-[13px] aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          <Button type="button" variant="outline" aria-disabled={full || undefined} className="gap-1.5 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             onClick={() => { if (!full) append({ Name: "", Value: "", Secret: false, HasValue: false }) }}><Plus aria-hidden="true" className="h-3.5 w-3.5" />{t("ed.c.env.add")}</Button>
         </BlockedTip>
-        <Button type="button" variant="outline" className="h-7 gap-1.5 px-2.5 text-[13px]" onClick={() => inputRef.current?.click()}><Upload aria-hidden="true" className="h-3.5 w-3.5" />{t("ed.c.env.import")}</Button>
+        <Button type="button" variant="outline" className="gap-1.5" onClick={() => inputRef.current?.click()}><Upload aria-hidden="true" className="h-3.5 w-3.5" />{t("ed.c.env.import")}</Button>
       </div>}
     </Block>
     <ConfirmDialog open={pending !== null} onCancel={() => setPending(null)} title={t("ed.c.env.updateTitle")}
@@ -150,7 +150,7 @@ function EnvRow({ base, variantIndex, index, disabled, onRemove, requestVariable
   const keyNote = keyState === "waiting" ? t("ed.c.env.keptLater") : keyState === "unsupported" && !online ? t("ed.c.env.notKept") : null
 
   return <div data-env-row role="group" aria-label={t("ed.c.env.rowN", { n })} className="group min-w-0">
-    <div className="grid grid-cols-[minmax(0,1fr)_36px_36px] items-start gap-2 sm:grid-cols-[minmax(140px,240px)_minmax(0,1fr)_36px_36px]">
+    <div className="grid grid-cols-[minmax(0,1fr)_32px_32px] items-start gap-2 sm:grid-cols-[minmax(140px,240px)_minmax(0,1fr)_32px_32px]">
       <div className="min-w-0">
         <Controller control={control} name={`${base}.${index}.Name`} render={({ field }) => <Input {...fieldProps(`${base}.${index}.Name`, nameError)} ref={field.ref} value={field.value} onChange={field.onChange} onBlur={field.onBlur}
           disabled={disabled} aria-label={t("ed.c.env.nameN", { n })} placeholder={t("ed.c.ph.envName")} autoComplete="off" spellCheck={false} className="font-mono text-[13px]" />} />

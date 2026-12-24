@@ -112,7 +112,7 @@ export function NetworkSection({ variantIndex, deviceIndex, disabled }: SectionP
     {/* Column headers are not fields: the columns are said in one line, and each field of an open interface has its own help. */}
     <p className="text-sm text-muted-foreground">{t("ed.c.desc.interfaces")}</p>
     {fields.length === 0
-      ? <EmptyState compact message={t("ed.c.net.empty")} />
+      ? <EmptyState picture="list" message={t("ed.c.net.empty")} />
       : <div role="group" aria-label={t("ed.c.net.title")} className="min-w-0 rounded-lg border border-border bg-background">
         <div data-table-head className="flex bg-background text-[13px] font-semibold text-muted-foreground @max-lg:hidden">
           <span className="w-8 shrink-0" />
@@ -279,7 +279,7 @@ function StaticFields({ path, disabled, gateways }: { path: `Variants.${number}.
     <div className="min-w-0 space-y-2">
       <FieldLabel as="span" text={t("admin.exTopo.routes")} help={{ intro: t("ed.c.h.routes"), default: t("ed.c.h.optional") }} className="min-h-0" labelClassName="font-semibold" />
       {fields.map((route, index) => <RouteRow key={route.id} path={path} index={index} disabled={disabled} gateways={gateways} onRemove={() => remove(index)} />)}
-      {!disabled && <div><Button type="button" variant="outline" size="sm" onClick={() => append({ Dst: "", Via: "" })}><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("admin.exTopo.addRoute")}</Button></div>}
+      {!disabled && <div><Button type="button" variant="outline" onClick={() => append({ Dst: "", Via: "" })}><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("admin.exTopo.addRoute")}</Button></div>}
     </div>
   </div>
 }
@@ -313,6 +313,6 @@ function RouteRow({ path, index, disabled, gateways, onRemove }: { path: string;
       </div>
     </div>
     {!disabled && <HoverTooltip text={t("admin.exTopo.removeRoute")}><Button type="button" variant="ghost" size="icon" aria-label={t("admin.exTopo.removeRoute")} onClick={onRemove}
-      className="mt-6 h-9 w-8 text-destructive opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>}
+      className="mt-6 h-8 w-8 text-destructive opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>}
   </div>
 }

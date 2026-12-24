@@ -44,8 +44,8 @@ export function BrowserDraftRow({ userId }: { userId: string | null }) {
     <div data-unsaved-draft className="catalog-strip catalog-strip-warn">
       <span className="shrink-0 rounded-[4px] bg-[var(--ib-warn)] px-2 py-0.5 text-xs font-medium text-[var(--ib-warn-bg)]">{t("admin.ex.localDraft.badge")}</span>
       <span className="min-w-0 flex-1 truncate font-medium">{title || t("admin.ex.localDraft.untitled")}</span>
-      <Button type="button" size="sm" onClick={() => router.push("/new?draft=continue")}>{t("admin.ex.localDraft.continue")}</Button>
-      <Button type="button" size="sm" variant="outline" onClick={() => setConfirming(true)}>{t("admin.ex.localDraft.delete")}</Button>
+      <Button type="button" onClick={() => router.push("/new?draft=continue")}>{t("admin.ex.localDraft.continue")}</Button>
+      <Button type="button" variant="outline" onClick={() => setConfirming(true)}>{t("admin.ex.localDraft.delete")}</Button>
     </div>
     <ConfirmDialog open={confirming} tone="danger" onCancel={() => setConfirming(false)}
       title={t("admin.ex.localDraft.deleteTitle")} description={t("admin.ex.localDraft.deleteDescription")}

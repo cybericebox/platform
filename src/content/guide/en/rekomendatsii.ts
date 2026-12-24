@@ -1,11 +1,13 @@
 // Long-form guide content (English): recommendations for a good module.
-import { ul } from "./_h"
+import { terms, ul } from "./_h"
 
 export const html = `
 <h2>Three rules of a good module</h2>
-<p><strong>A story with a twist.</strong> Build the task text as a short story with characters and an unexpected turn: it raises engagement and motivates people to reach the end.</p>
-<p><strong>Solvable by a person.</strong> At every step there must be noticeable clues pointing to the next one (a name, an unusual detail, a recurring motif). The solution must rest on analysis, not on brute force.</p>
-<p><strong>Testing one's own skills in the presence of AI tools.</strong> Using such tools is acceptable. The techniques below guarantee nothing, but they raise the chance that the solution needs one's own skills and independent analysis.</p>
+${terms([
+  ["A story with a twist", "A short story with characters and an unexpected turn: it raises engagement and motivates people to reach the end."],
+  ["Solvable by a person", "At every step there are noticeable clues pointing to the next one (a name, an unusual detail, a recurring motif). The solution rests on analysis, not on brute force."],
+  ["Own skills in the presence of AI", "Using AI tools is acceptable. The techniques below guarantee nothing, but they raise the chance that one's own skills and independent analysis are needed."],
+])}
 <h3>What makes automatic solving harder</h3>
 ${ul([
   "Ukrainian speech and text (dialects, mixed speech, pronunciation, cultural references) are harder to parse automatically than English-language templates.",
@@ -35,7 +37,7 @@ ${ul([
   "Do not write answers, flags or secrets in “Command”: a participant with root rights can read the script while it runs. Put values to compare against into expectations with a placeholder.",
   "Do not give “Command” a user with higher rights without need: such a command may execute a file the participant has changed.",
   "Do not rely on any condition against a participant with root rights in the device: they can create the state by hand. Let creating the state be the solution, or accept that it can be bypassed.",
-  "Meant for the Academy: modules with a state cannot be connected to events.",
+  "A module with a state cannot be added to an event.",
 ])}
 <h2>Laboratory</h2>
 ${ul([
