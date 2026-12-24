@@ -155,7 +155,8 @@ WHERE d.broadcast_id = sqlc.arg(broadcast_id)
        OR COALESCE(NULLIF(t.status, ''), 'waiting') = sqlc.arg(status_filter)::text);
 
 -- name: ListPlatformBroadcastAudience :many
--- kind: all | roles | users. Only active, non-deleted accounts with an email.
+-- kind: all | roles | users | filter. Only active, non-deleted accounts with an email. A filter narrows by every field
+-- that is set; the values of one field are alternatives.
 SELECT id, email, first_name, last_name
 FROM users
 WHERE status = 'active'
@@ -168,8 +169,41 @@ WHERE status = 'active'
                 WHERE h.user_id = users.id AND h.event_id IS NULL AND h.role_key = ANY(sqlc.arg(roles)::text[]))
         OR ('user' = ANY(sqlc.arg(roles)::text[])
             AND NOT EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = users.id AND h.event_id IS NULL))))
-    OR (sqlc.arg(kind)::text = 'users' AND id = ANY(sqlc.arg(user_ids)::uuid[])))
+    OR (sqlc.arg(kind)::text = 'users' AND id = ANY(sqlc.arg(user_ids)::uuid[]))
+    OR (sqlc.arg(kind)::text = 'filter'
+        AND (cardinality(sqlc.arg(event_ids)::uuid[]) = 0
+            OR (sqlc.arg(event_part)::text IN ('participants', 'everyone') AND EXISTS (
+                SELECT 1 FROM event_participants p
+                WHERE p.user_id = users.id AND p.event_id = ANY(sqlc.arg(event_ids)::uuid[]) AND p.status = 2))
+            OR (sqlc.arg(event_part)::text IN ('staff', 'everyone') AND EXISTS (
+                SELECT 1 FROM access_holdings h
+                WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
+        AND (cardinality(sqlc.arg(roles)::text[]) = 0
+            OR EXISTS (SELECT 1 FROM access_holdings h
+                       WHERE h.user_id = users.id AND h.event_id IS NULL AND h.role_key = ANY(sqlc.arg(roles)::text[]))
+            OR ('user' = ANY(sqlc.arg(roles)::text[])
+                AND NOT EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = users.id AND h.event_id IS NULL)))
+        AND (cardinality(sqlc.arg(group_ids)::uuid[]) = 0
+            OR EXISTS (SELECT 1 FROM access_group_members m
+                                JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                       WHERE m.user_id = users.id AND m.group_id = ANY(sqlc.arg(group_ids)::uuid[])))
+        AND (sqlc.arg(active_days)::int = 0
+            OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))))
 ORDER BY id;
+
+-- name: ListBroadcastAudienceNames :many
+-- The names of the events, groups and platform roles an audience points at. live = it can still be chosen.
+SELECT 'event'::text AS kind, e.id::text AS key, e.name::text AS name, true AS live
+FROM events e
+WHERE e.id = ANY(sqlc.arg(event_ids)::uuid[])
+UNION ALL
+SELECT 'group', g.id::text, g.name::text, g.archived_at IS NULL
+FROM access_groups g
+WHERE g.id = ANY(sqlc.arg(group_ids)::uuid[])
+UNION ALL
+SELECT 'role', r.key, r.name::text, true
+FROM access_roles r
+WHERE r.event_id IS NULL AND r.key = ANY(sqlc.arg(roles)::text[]);
 
 -- name: ListEventBroadcastAudience :many
 -- kind: all_participants (approved and pending) | approved | pending |

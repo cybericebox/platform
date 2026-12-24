@@ -1256,6 +1256,8 @@ type Querier interface {
 	ListAssistantStatsTeamFacts(ctx context.Context, arg ListAssistantStatsTeamFactsParams) ([]ListAssistantStatsTeamFactsRow, error)
 	// The random ids teams already have in the statistics of these events.
 	ListAssistantStatsTeamRefs(ctx context.Context, eventIds []uuid.UUID) ([]ListAssistantStatsTeamRefsRow, error)
+	// The names of the events, groups and platform roles an audience points at. live = it can still be chosen.
+	ListBroadcastAudienceNames(ctx context.Context, arg ListBroadcastAudienceNamesParams) ([]ListBroadcastAudienceNamesRow, error)
 	// One row per recipient and channel target of the broadcast (recipients still
 	// waiting for their first attempt have a NULL channel). status_filter is
 	// '' (all), 'error', 'done' or 'waiting' (no attempt yet).
@@ -2031,7 +2033,8 @@ type Querier interface {
 	// The next events by start date (scheduled, not started and not withdrawn),
 	// with the registrations so far. Not bound to the period.
 	ListPlatformAnalyticsUpcomingEvents(ctx context.Context, arg ListPlatformAnalyticsUpcomingEventsParams) ([]ListPlatformAnalyticsUpcomingEventsRow, error)
-	// kind: all | roles | users. Only active, non-deleted accounts with an email.
+	// kind: all | roles | users | filter. Only active, non-deleted accounts with an email. A filter narrows by every field
+	// that is set; the values of one field are alternatives.
 	ListPlatformBroadcastAudience(ctx context.Context, arg ListPlatformBroadcastAudienceParams) ([]ListPlatformBroadcastAudienceRow, error)
 	ListPlatformGroupAllocations(ctx context.Context) ([]EventTeamGroupAllocation, error)
 	// Capacity over time from the agents' capacity observations, downsampled to buckets of

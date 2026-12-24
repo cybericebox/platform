@@ -95,6 +95,16 @@ type (
 		Roles   []string    `json:"Roles"`
 		UserIDs []uuid.UUID `json:"UserIDs"`
 		TeamIDs []uuid.UUID `json:"TeamIDs"`
+		// The fields of Kind "filter": they narrow together, the values of one are alternatives, an empty one does nothing.
+		EventIDs []uuid.UUID `json:"EventIDs"`
+		// EventPart is required with EventIDs.
+		EventPart  string      `json:"EventPart" enums:"participants,staff,everyone"`
+		GroupIDs   []uuid.UUID `json:"GroupIDs"`
+		ActiveDays int         `json:"ActiveDays"`
+		// The names of EventIDs, GroupIDs and Roles, each in the order of its list; only in answers.
+		EventNames []string `json:"EventNames,omitempty"`
+		GroupNames []string `json:"GroupNames,omitempty"`
+		RoleNames  []string `json:"RoleNames,omitempty"`
 	}
 
 	// contentDTO is the authored message of a broadcast. EmailBody is the block
@@ -270,11 +280,19 @@ func (h *Handler) writable(ctx *gin.Context) {
 }
 
 func (a audienceDTO) toModel() broadcastModel.Audience {
-	return broadcastModel.Audience{Kind: broadcastModel.AudienceKind(a.Kind), Roles: a.Roles, UserIDs: a.UserIDs, TeamIDs: a.TeamIDs}
+	return broadcastModel.Audience{Kind: broadcastModel.AudienceKind(a.Kind), Roles: a.Roles, UserIDs: a.UserIDs, TeamIDs: a.TeamIDs,
+		EventIDs: a.EventIDs, EventPart: broadcastModel.EventPart(a.EventPart), GroupIDs: a.GroupIDs, ActiveDays: a.ActiveDays}
 }
 
 func audienceToDTO(a broadcastModel.Audience) audienceDTO {
-	out := audienceDTO{Kind: string(a.Kind), Roles: a.Roles, UserIDs: a.UserIDs, TeamIDs: a.TeamIDs}
+	out := audienceDTO{Kind: string(a.Kind), Roles: a.Roles, UserIDs: a.UserIDs, TeamIDs: a.TeamIDs,
+		EventIDs: a.EventIDs, EventPart: string(a.EventPart), GroupIDs: a.GroupIDs, ActiveDays: a.ActiveDays}
+	if out.EventIDs == nil {
+		out.EventIDs = []uuid.UUID{}
+	}
+	if out.GroupIDs == nil {
+		out.GroupIDs = []uuid.UUID{}
+	}
 	if out.Roles == nil {
 		out.Roles = []string{}
 	}
@@ -311,7 +329,7 @@ func toBroadcastResponse(b broadcastModel.Broadcast) broadcastResponse {
 	for _, ch := range b.Content.Channels {
 		channels = append(channels, string(ch))
 	}
-	return broadcastResponse{
+	out := broadcastResponse{
 		ID: b.ID, ScopeEventID: b.ScopeEventID, EventName: b.EventName, CreatedBy: b.CreatedBy, CreatedByName: b.CreatedByName,
 		Channels: channels, Subject: b.Content.Subject, Preheader: b.Content.Preheader,
 		EmailBody: rawOrNil(b.Content.EmailBody), EmailStyling: rawOrNil(b.Content.EmailStyling),
@@ -319,6 +337,8 @@ func toBroadcastResponse(b broadcastModel.Broadcast) broadcastResponse {
 		Audience: audienceToDTO(b.Audience), RecipientCount: b.RecipientCount, SentCount: b.SentCount, FailedCount: b.FailedCount, SkippedCount: b.SkippedCount,
 		Status: string(b.Status), CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt,
 	}
+	out.Audience.EventNames, out.Audience.GroupNames, out.Audience.RoleNames = b.AudienceNames.Events, b.AudienceNames.Groups, b.AudienceNames.Roles
+	return out
 }
 
 func toBannerResponse(b siteBannerModel.Banner) bannerResponse {

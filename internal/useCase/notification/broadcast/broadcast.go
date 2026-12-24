@@ -107,6 +107,9 @@ func (u *NotificationBroadcastUseCase) CountBroadcastAudience(ctx context.Contex
 	if err := a.Validate(scopeEventID != nil); err != nil {
 		return 0, err
 	}
+	if err := u.checkFilter(ctx, a); err != nil {
+		return 0, err
+	}
 	recipients, err := u.broadcasts.Audience(ctx, scopeEventID, a)
 	if err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to resolve the audience").Err()
@@ -121,6 +124,9 @@ func (u *NotificationBroadcastUseCase) SendBroadcast(ctx context.Context, in Sen
 		return broadcastModel.Broadcast{}, err
 	}
 	if err := in.Audience.Validate(in.ScopeEventID != nil); err != nil {
+		return broadcastModel.Broadcast{}, err
+	}
+	if err := u.checkFilter(ctx, in.Audience); err != nil {
 		return broadcastModel.Broadcast{}, err
 	}
 	if err := u.checkImages(ctx, in); err != nil {
@@ -168,7 +174,52 @@ func (u *NotificationBroadcastUseCase) SendBroadcast(ctx context.Context, in Sen
 		return broadcastModel.Broadcast{}, err
 	}
 
-	return b, nil
+	return b, u.nameAudiences(ctx, &b)
+}
+
+// checkFilter refuses a filter that names an event, a group or a platform role that is not there.
+func (u *NotificationBroadcastUseCase) checkFilter(ctx context.Context, a broadcastModel.Audience) error {
+	if a.Kind != broadcastModel.KindFilter {
+		return nil
+	}
+	live, err := u.broadcasts.NameAudiences(ctx, []*broadcastModel.Broadcast{{Audience: a}})
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to check the audience").Err()
+	}
+	missing := func(field, msg string) error {
+		return notificationModel.ErrBroadcastInvalid.WithMessage(msg).WithPublicContext("field", field).Err()
+	}
+	for _, id := range a.EventIDs {
+		if !live["event:"+id.String()] {
+			return missing("EventIDs", "Event not found")
+		}
+	}
+	for _, id := range a.GroupIDs {
+		if !live["group:"+id.String()] {
+			return missing("GroupIDs", "Group not found")
+		}
+	}
+	for _, key := range a.Roles {
+		if key != broadcastModel.RoleNone && !live["role:"+key] {
+			return missing("Roles", "Unknown role")
+		}
+	}
+	return nil
+}
+
+func (u *NotificationBroadcastUseCase) nameAudiences(ctx context.Context, items ...*broadcastModel.Broadcast) error {
+	if _, err := u.broadcasts.NameAudiences(ctx, items); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to name the audience").Err()
+	}
+	return nil
+}
+
+func (u *NotificationBroadcastUseCase) named(ctx context.Context, items []broadcastModel.Broadcast) ([]broadcastModel.Broadcast, error) {
+	refs := make([]*broadcastModel.Broadcast, len(items))
+	for i := range items {
+		refs[i] = &items[i]
+	}
+	return items, u.nameAudiences(ctx, refs...)
 }
 
 // checkImages requires the files of the email body to belong to the broadcast's scope.
@@ -305,7 +356,7 @@ func (u *NotificationBroadcastUseCase) ListBroadcasts(ctx context.Context, f bro
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list broadcasts").Err()
 	}
-	return items, nil
+	return u.named(ctx, items)
 }
 
 // ListBroadcastsPage is the history in the page-number mode: one page behind the filter and the total.
@@ -326,7 +377,8 @@ func (u *NotificationBroadcastUseCase) ListBroadcastsPage(
 			WithMessage("Failed to count broadcasts").
 			Err()
 	}
-	return items, total, nil
+	items, err = u.named(ctx, items)
+	return items, total, err
 }
 
 // GetBroadcast loads one broadcast; expectedEventID (when not nil) hides a
@@ -342,7 +394,7 @@ func (u *NotificationBroadcastUseCase) GetBroadcast(ctx context.Context, id uuid
 	if scopeEventID != nil && (b.ScopeEventID == nil || *b.ScopeEventID != *scopeEventID) {
 		return broadcastModel.Broadcast{}, notificationModel.ErrBroadcastNotFound.Err()
 	}
-	return b, nil
+	return b, u.nameAudiences(ctx, &b)
 }
 
 // ListBroadcastDeliveries lists the recipients' outcomes, failures first, with the total
