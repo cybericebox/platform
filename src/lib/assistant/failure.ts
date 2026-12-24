@@ -4,6 +4,7 @@ const KNOWN: [RegExp, string][] = [
   [/^the assistant (is unavailable|hit an internal)/, "unavailable"],
   [/stage is not available|pipeline is not available|^offload/, "stage"],
   [/did not validate/, "exploit"],
+  [/cannot be exported to the import format/, "export"],
   [/^agree on a task/, "noSpec"],
   [/^wait for the current/, "busy"],
   [/^editing existing tasks|^could not load the task|archive could not be read|original task's identity/, "source"],

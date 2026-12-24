@@ -2281,5 +2281,6 @@
   "exercises.assistant.step.provision": "Запуск машин",
   "exercises.assistant.step.configure": "Налаштування наживо",
   "exercises.assistant.step.snapshot": "Збереження стану",
-  "exercises.assistant.specReady": "Опис модуля готовий. Перевірте його й натисніть «Створити модуль» або напишіть, що змінити."
+  "exercises.assistant.specReady": "Опис модуля готовий. Перевірте його й натисніть «Створити модуль» або напишіть, що змінити.",
+  "exercises.assistant.failure.export": "Cyber Brain ще не вміє додавати в каталог модулі з машинами."
 }
