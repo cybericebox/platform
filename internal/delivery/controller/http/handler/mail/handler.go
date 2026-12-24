@@ -15,6 +15,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/notification/stats"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
@@ -263,6 +264,10 @@ func (h *Handler) createProvider(ctx *gin.Context) {
 		return
 	}
 	view, err := h.useCase.CreatePlatformProvider(ctx.Request.Context(), req.input(), userID)
+	if err == nil && len(view.Providers) > 0 {
+		// A new provider goes to the end of the priority order.
+		audit.AddCreated(ctx, "mail-provider", view.Providers[len(view.Providers)-1].ID.String())
+	}
 	respond(ctx, view, err)
 }
 

@@ -1224,7 +1224,9 @@ type Querier interface {
 	// One page of the journal, newest first, keyset-paged by (created_at, id).
 	// Every filter is optional. route and target_id are "contains" matches
 	// (strpos, so no LIKE escaping); target_kind matches the "kind:" token of the
-	// space-separated target ("event:<id> team:<id>"); a status class is
+	// space-separated target ("event:<id> team:<id>"); target_name is a
+	// case-insensitive "contains" match on the stored names and on the current
+	// names of the people the entry refers to; a status class is
 	// status_min..status_max; cursor_created_at/cursor_id continue after the
 	// last row of the previous page.
 	ListAdminAuditLog(ctx context.Context, arg ListAdminAuditLogParams) ([]AdminAuditLog, error)
@@ -2810,6 +2812,11 @@ type Querier interface {
 	// already published ones stay on the team's board (the ACL still requires a
 	// ready Lab, so access returns only once the new Lab is ready).
 	ResetUnpublishedTeamChallengesForRecreate(ctx context.Context, eventTeamID uuid.UUID) error
+	// The objects behind the ids of a page of the journal (or of one new entry), in one query: ids are unique across the
+	// tables, so every table is asked for all of them. ref is the id as the entry holds it, object_id the one to open.
+	// person_id and person_name are the person an object stands for (a one-person team, the holder of a grant).
+	// Never selects an address, a token or a login.
+	ResolveAuditTargets(ctx context.Context, arg ResolveAuditTargetsParams) ([]ResolveAuditTargetsRow, error)
 	ResolveErrorGroupByFingerprint(ctx context.Context, arg ResolveErrorGroupByFingerprintParams) error
 	// System resolution of every open request whose subject matches the LIKE
 	// pattern (an Event's applications, a user's applications); each resolved

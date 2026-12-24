@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -418,6 +419,41 @@ func TestRequirePermission_RecordsTheAuditTargetSetByTheHandler(t *testing.T) {
 	r.ServeHTTP(httptest.NewRecorder(), req)
 	if len(uc.auditEntries) != 1 || uc.auditEntries[0].Target != "event:abc" {
 		t.Fatalf("audit entries = %+v, want the handler target", uc.auditEntries)
+	}
+}
+
+// The names are read before the handler runs, a created object joins the target of the route, and a request the
+// handler marks as changing nothing leaves no entry.
+func TestAudit_SnapshotsBeforeTheHandlerAndAddsWhatWasCreated(t *testing.T) {
+	id, created := uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String()
+	gin.SetMode(gin.TestMode)
+	uc := &fakeUseCase{sessionResult: &authUseCase.SessionAuthResult{Claims: authModel.AuthClaims{
+		SessionID: uuid.Must(uuid.NewV7()), UserID: uuid.Must(uuid.NewV7()), Role: rbac.RoleSuperAdmin,
+	}}}
+	p := newProt(uc)
+	r := gin.New()
+	var readBefore bool
+	r.POST("/events/:id/teams", p.RequirePermission(rbac.PermEventsWrite), func(c *gin.Context) {
+		readBefore = slices.Contains(uc.calls, "snapshot id:"+id)
+		if c.Query("dry") != "" {
+			audit.Skip(c)
+			return
+		}
+		audit.AddCreated(c, "team", created)
+	})
+	for _, query := range []string{"", "?dry=1"} {
+		req := httptest.NewRequest(http.MethodPost, "/events/"+id+"/teams"+query, nil)
+		req.AddCookie(&http.Cookie{Name: authModel.SessionCookie, Value: "session"})
+		r.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	if !readBefore {
+		t.Fatalf("the names were not read before the handler: %v", uc.calls)
+	}
+	if len(uc.auditEntries) != 1 {
+		t.Fatalf("want one entry, got %+v", uc.auditEntries)
+	}
+	if got := uc.auditEntries[0]; got.Target != "id:"+id+" team:"+created || len(got.Known) != 1 {
+		t.Fatalf("entry %+v", got)
 	}
 }
 
@@ -1073,4 +1109,13 @@ func TestSignedInHint_NeedsFunctionalConsent(t *testing.T) {
 			}
 		})
 	}
+}
+
+func (f *fakeUseCase) SnapshotTargets(_ context.Context, _, target string) []adminAuditUseCase.StoredTarget {
+	f.calls = append(f.calls, "snapshot "+target)
+	return []adminAuditUseCase.StoredTarget{{Ref: target}}
+}
+
+func (authNoDB) SnapshotTargets(context.Context, string, string) []adminAuditUseCase.StoredTarget {
+	return nil
 }

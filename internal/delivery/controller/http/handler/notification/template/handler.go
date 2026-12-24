@@ -10,6 +10,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
@@ -544,6 +545,7 @@ func (h *Handler) createInApp(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "inapp-template", t.ID.String())
 	response.AbortWithData(ctx, inAppToResponse(t))
 }
 
@@ -791,6 +793,7 @@ func (h *Handler) createEmail(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "email-template", t.ID.String())
 	response.AbortWithData(ctx, emailToResponse(t))
 }
 
@@ -958,6 +961,7 @@ func (h *Handler) createPreset(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "block-preset", p.ID.String())
 	response.AbortWithData(ctx, presetToResponse(p))
 }
 

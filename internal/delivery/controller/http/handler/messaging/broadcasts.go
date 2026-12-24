@@ -12,6 +12,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
@@ -111,6 +112,7 @@ func (h *Handler) send(scope scopeFn) gin.HandlerFunc {
 			response.AbortWithError(ctx, err)
 			return
 		}
+		audit.AddCreated(ctx, "broadcast", b.ID.String())
 		response.AbortWithData(ctx, toBroadcastResponse(b))
 	}
 }

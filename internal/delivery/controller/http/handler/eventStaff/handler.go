@@ -11,6 +11,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -262,6 +263,8 @@ func (h *Handler) grant(c *gin.Context) {
 		response.AbortWithError(c, err)
 		return
 	}
+	// Given by address: the person is not named, only the role.
+	audit.AddCreated(c, "role", string(res.Role))
 	response.AbortWithData(c, grantResponse{Email: res.Email, Role: string(res.Role), Until: res.Until})
 }
 

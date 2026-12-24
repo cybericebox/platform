@@ -5,6 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
@@ -92,6 +93,7 @@ func (h *Handler) createManagedTeam(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "team", team.ID.String())
 	response.AbortWithData(ctx, toTeamResponse(team))
 }
 

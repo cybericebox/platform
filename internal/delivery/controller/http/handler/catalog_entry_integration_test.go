@@ -26,6 +26,7 @@ import (
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
+	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	imageUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
@@ -511,4 +512,8 @@ func TestCatalogStaysClosedWithoutAGrant(t *testing.T) {
 			require.Equal(t, http.StatusForbidden, code, "%s: %s", path, body)
 		}
 	}
+}
+
+func (personSession) SnapshotTargets(context.Context, string, string) []adminAuditUseCase.StoredTarget {
+	return nil
 }

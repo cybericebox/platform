@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	notificationModel "github.com/cybericebox/backend/internal/model/notification"
@@ -194,6 +195,7 @@ func (h *Handler) createEventEmailTemplate(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "email-template", t.ID.String())
 	response.AbortWithData(ctx, ownedEventEmailTemplateResponse(t))
 }
 
@@ -354,6 +356,7 @@ func (h *Handler) customizeEventEmailTemplate(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "email-template", t.ID.String())
 	response.AbortWithData(ctx, ownedEventEmailTemplateResponse(t))
 }
 
@@ -435,6 +438,7 @@ func (h *Handler) createEventInAppTemplate(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "inapp-template", t.ID.String())
 	response.AbortWithData(ctx, ownedEventInAppTemplateResponse(t))
 }
 
@@ -595,6 +599,7 @@ func (h *Handler) customizeEventInAppTemplate(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "inapp-template", t.ID.String())
 	response.AbortWithData(ctx, ownedEventInAppTemplateResponse(t))
 }
 

@@ -154,3 +154,7 @@ func TestCopiesOfAModuleForEventsNeedTheRightOnThatModule(t *testing.T) {
 		require.Equal(t, http.StatusOK, code, body)
 	}
 }
+
+func (session) SnapshotTargets(context.Context, string, string) []adminAuditUseCase.StoredTarget {
+	return nil
+}

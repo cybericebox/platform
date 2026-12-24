@@ -39,6 +39,8 @@ type IUseCase interface {
 	ReissueCookie(pass authUseCase.SessionPass) (string, bool)
 	SignOut(ctx context.Context, sessionID uuid.UUID) error
 	RecordAdminAction(ctx context.Context, entry adminAuditUseCase.Entry) error
+	// SnapshotTargets reads the names of what an audited request is about to change.
+	SnapshotTargets(ctx context.Context, route, target string) []adminAuditUseCase.StoredTarget
 	// StepUpState is the last step-up of a session (RequireStepUp); read only on the routes that need one.
 	StepUpState(ctx context.Context, sessionID uuid.UUID) (secondFactorModel.StepUp, error)
 }
@@ -145,13 +147,18 @@ func (p *Protection) RequirePermission(required rbac.Permission) gin.HandlerFunc
 		if decl, ok := DeclFromContext(ctx); ok && !p.admit(ctx, decl) {
 			// A refused administrative action by a signed-in user is worth a line too (probing shows up as a run
 			// of 403s).
-			p.recordAudit(ctx, required, http.StatusForbidden)
+			p.recordAudit(ctx, required, http.StatusForbidden, nil)
 			return
+		}
+		// Read before the handler: a delete leaves nothing to name afterwards.
+		var known []adminAuditUseCase.StoredTarget
+		if ctx.Request.Method != http.MethodGet && ctx.Request.Method != http.MethodHead && isAuditedAction(required, ctx) {
+			known = p.useCase.SnapshotTargets(ctx.Request.Context(), ctx.FullPath(), routeTarget(ctx))
 		}
 		stop := p.guardEventStream(ctx)
 		defer stop()
 		ctx.Next()
-		p.recordAudit(ctx, required, response.FinalStatus(ctx))
+		p.recordAudit(ctx, required, response.FinalStatus(ctx), known)
 	}
 }
 
@@ -204,8 +211,13 @@ const auditRecordTimeout = 10 * time.Second
 // recordAudit writes the audit entry of an administrative action with the
 // status the client actually gets (a handler's error is only written by the
 // outer error handler, after this middleware returns).
-func (p *Protection) recordAudit(ctx *gin.Context, required rbac.Permission, status int) {
-	if !isAuditedAction(required, ctx) {
+func (p *Protection) recordAudit(
+	ctx *gin.Context,
+	required rbac.Permission,
+	status int,
+	known []adminAuditUseCase.StoredTarget,
+) {
+	if !isAuditedAction(required, ctx) || audit.Skipped(ctx) {
 		return
 	}
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -216,16 +228,25 @@ func (p *Protection) recordAudit(ctx *gin.Context, required rbac.Permission, sta
 	if target == "" {
 		target = routeTarget(ctx)
 	}
+	target = strings.TrimSpace(strings.Join(append([]string{target}, audit.Created(ctx)...), " "))
 	// The record must outlive a client that went away (or a deadline that cut the request): the action happened.
 	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx.Request.Context()), auditRecordTimeout)
 	defer cancel()
 	if err := p.useCase.RecordAdminAction(auditCtx, adminAuditUseCase.Entry{
 		ActorID: claims.UserID, Permission: string(required), Method: ctx.Request.Method,
-		Route: ctx.FullPath(), ResponseStatus: status, Target: target, Changes: audit.Changes(ctx),
+		Route: ctx.FullPath(), ResponseStatus: status, Target: target, Known: known, Changes: audit.Changes(ctx),
 		IP: clientip.Public(clientaddr.FromRequest(ctx.Request)),
 	}); err != nil {
 		log.Warn().Err(err).Str("route", ctx.FullPath()).Msg("Failed to record admin audit action")
 	}
+}
+
+// readOnlyActions are the last segments of POST routes that change nothing (previews, counting an audience,
+// checks, lookups): they are POST only because their input does not fit in a URL. A new route of this sort uses one
+// of these names.
+var readOnlyActions = map[string]bool{
+	"preview": true, "audience-count": true, "check": true, "answer-check": true, "run-checks": true,
+	"lookup": true, "missing": true, "repositories": true,
 }
 
 // isAuditedAction decides what the admin audit log records:
@@ -236,6 +257,8 @@ func (p *Protection) recordAudit(ctx *gin.Context, required rbac.Permission, sta
 //     profile, sessions, flag submissions — are not administration), plus a user's own passkeys, authenticator
 //     app and recovery codes: adding and removing a sign-in method or a factor is an account-security event worth a line;
 //   - GET exports (CSV/ZIP of people and results), which move PII out.
+//
+// A POST that only reads (readOnlyActions) is never an entry, whatever its permission.
 func isAuditedAction(required rbac.Permission, ctx *gin.Context) bool {
 	path := ctx.FullPath()
 	switch ctx.Request.Method {
@@ -243,6 +266,10 @@ func isAuditedAction(required rbac.Permission, ctx *gin.Context) bool {
 		return strings.Contains(path, "/export")
 	case http.MethodOptions:
 		return false
+	case http.MethodPost:
+		if readOnlyActions[path[strings.LastIndex(path, "/")+1:]] {
+			return false
+		}
 	}
 	if required == rbac.PermNotificationsSelf {
 		return false
@@ -261,6 +288,11 @@ func isAuditedAction(required rbac.Permission, ctx *gin.Context) bool {
 func routeTarget(ctx *gin.Context) string {
 	var parts []string
 	for _, param := range ctx.Params {
+		// A role is addressed by its key, not by an id.
+		if param.Key == "key" && strings.Contains(ctx.FullPath(), "/roles/:key") {
+			parts = append(parts, "role:"+param.Value)
+			continue
+		}
 		if !strings.HasSuffix(strings.ToLower(param.Key), "id") {
 			continue
 		}

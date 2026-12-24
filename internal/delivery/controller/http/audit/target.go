@@ -34,3 +34,21 @@ func Changes(ctx *gin.Context) []adminAuditUseCase.Change {
 	out, _ := changes.([]adminAuditUseCase.Change)
 	return out
 }
+
+const createdKey = "adminAuditCreated"
+
+// AddCreated records an object the request made: it joins the target the route already names.
+func AddCreated(ctx *gin.Context, kind, id string) {
+	ctx.Set(createdKey, append(Created(ctx), kind+":"+id))
+}
+
+// Created returns the objects added by AddCreated.
+func Created(ctx *gin.Context) []string { return ctx.GetStringSlice(createdKey) }
+
+const skipKey = "adminAuditSkip"
+
+// Skip marks a request of a changing route that changed nothing (a dry run): no entry is written.
+func Skip(ctx *gin.Context) { ctx.Set(skipKey, true) }
+
+// Skipped reports whether Skip was called.
+func Skipped(ctx *gin.Context) bool { return ctx.GetBool(skipKey) }

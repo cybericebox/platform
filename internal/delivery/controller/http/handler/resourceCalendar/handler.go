@@ -423,6 +423,9 @@ func (h *Handler) setEventReservation(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	if req.DryRun {
+		audit.Skip(ctx)
+	}
 	audit.SetTarget(ctx, "event:"+eventID.String())
 	v, err := h.useCase.SetEventResourceReservation(ctx, eventID, req.model(), by)
 	if err != nil {

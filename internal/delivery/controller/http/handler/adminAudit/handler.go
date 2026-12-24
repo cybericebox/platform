@@ -32,8 +32,9 @@ type IUseCase interface {
 	ExportAdminActions(
 		context.Context,
 		adminAuditUseCase.Filter,
-		func(postgres.AdminAuditLog) error,
+		func(postgres.AdminAuditLog, []adminAuditUseCase.Target) error,
 	) (bool, error)
+	TargetsOf(context.Context, []postgres.AdminAuditLog) ([][]adminAuditUseCase.Target, error)
 }
 
 type IProtection interface {
@@ -64,6 +65,8 @@ type auditItem struct {
 	ResponseStatus int32     `json:"ResponseStatus"`
 	CreatedAt      time.Time `json:"CreatedAt"`
 	Target         string    `json:"Target"`
+	// Targets are the objects named by Target, with their names; link only to those that exist.
+	Targets []adminAuditUseCase.Target `json:"Targets"`
 	// Changes are the fields the action changed, before and after; secrets carry Redacted and no value.
 	Changes []adminAuditUseCase.Change `json:"Changes"`
 	// IP is the client's public address, erased after 90 days; empty when none was kept. Platform admins only.
@@ -98,6 +101,7 @@ var (
 // @Param    to          query  string  false  "not after (RFC3339)"
 // @Param    targetKind  query  string  false  "kind token of the target: event, team, agent, test-lab, exercise, userID, id..."
 // @Param    targetID    query  string  false  "an id contained in the target"
+// @Param    targetName  query  string  false  "the name of an object of the entry contains this text"
 // @Param    cursor      query  string  false  "NextCursor of the previous page"
 // @Param    limit       query  int     false  "page size 1-200 (default 50)"
 // @Success  200  {object}  response.Response{data=auditPage}
@@ -118,10 +122,15 @@ func (h *Handler) list(c *gin.Context) {
 		response.AbortWithError(c, err)
 		return
 	}
+	targets, err := h.useCase.TargetsOf(c.Request.Context(), page.Items)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
 	addresses := seesAddresses(c.Request.Context())
 	out := auditPage{Items: make([]auditItem, 0, len(page.Items)), NextCursor: page.NextCursor}
-	for _, x := range page.Items {
-		out.Items = append(out.Items, toItem(x, addresses))
+	for i, x := range page.Items {
+		out.Items = append(out.Items, toItem(x, targets[i], addresses))
 	}
 	if filter.Cursor == "" {
 		total, countErr := h.useCase.CountAdminActions(c.Request.Context(), filter)
@@ -144,7 +153,7 @@ func seesAddresses(ctx context.Context) bool {
 	return err == nil && held
 }
 
-func toItem(x postgres.AdminAuditLog, addresses bool) auditItem {
+func toItem(x postgres.AdminAuditLog, targets []adminAuditUseCase.Target, addresses bool) auditItem {
 	ip := ""
 	if addresses {
 		ip = x.Ip.String
@@ -162,6 +171,7 @@ func toItem(x postgres.AdminAuditLog, addresses bool) auditItem {
 		x.ResponseStatus,
 		x.CreatedAt,
 		x.Target,
+		targets,
 		changes,
 		ip,
 	}
@@ -182,6 +192,7 @@ func toItem(x postgres.AdminAuditLog, addresses bool) auditItem {
 // @Param    to          query  string  false  "not after (RFC3339)"
 // @Param    targetKind  query  string  false  "kind token of the target"
 // @Param    targetID    query  string  false  "an id contained in the target"
+// @Param    targetName  query  string  false  "the name of an object of the entry contains this text"
 // @Success  200  {file}  file
 // @Failure  400  {object}  response.Response
 // @Router   /admin/audit-log/export [get]
@@ -206,13 +217,13 @@ func (h *Handler) export(c *gin.Context) {
 	_, _ = c.Writer.Write([]byte{0xEF, 0xBB, 0xBF})
 	w := csv.NewWriter(c.Writer)
 	_ = w.Write(
-		[]string{"Time", "ActorID", "Permission", "Method", "Route", "Status", "Target", "Changes", "IP"},
+		[]string{"Time", "ActorID", "Permission", "Method", "Route", "Status", "Target", "Names", "Changes", "IP"},
 	)
 	truncated, err := h.useCase.ExportAdminActions(
 		c.Request.Context(),
 		filter,
-		func(x postgres.AdminAuditLog) error {
-			item := toItem(x, addresses)
+		func(x postgres.AdminAuditLog, targets []adminAuditUseCase.Target) error {
+			item := toItem(x, targets, addresses)
 			return w.Write([]string{
 				item.CreatedAt.UTC().
 					Format(time.RFC3339),
@@ -224,6 +235,7 @@ func (h *Handler) export(c *gin.Context) {
 				),
 				strconv.Itoa(int(item.ResponseStatus)),
 				tools.CSVText(item.Target),
+				tools.CSVText(namesText(item.Targets)),
 				tools.CSVText(changesText(item.Changes)),
 				item.IP,
 			})
@@ -232,6 +244,7 @@ func (h *Handler) export(c *gin.Context) {
 	if truncated {
 		_ = w.Write(
 			[]string{
+				"",
 				"",
 				"",
 				"",
@@ -248,6 +261,17 @@ func (h *Handler) export(c *gin.Context) {
 	if err != nil {
 		log.Error().Err(err).Msg("audit export interrupted")
 	}
+}
+
+// namesText renders the named objects of one entry as "kind: name; ...".
+func namesText(targets []adminAuditUseCase.Target) string {
+	parts := make([]string, 0, len(targets))
+	for _, t := range targets {
+		if t.Name != "" {
+			parts = append(parts, t.Kind+": "+t.Name)
+		}
+	}
+	return strings.Join(parts, "; ")
 }
 
 // changesText renders the changes of one entry as "Field: before -> after; ...", a redacted field without values.
@@ -291,7 +315,7 @@ func parseFilter(c *gin.Context) (adminAuditUseCase.Filter, error) {
 func parseFilterFields(c *gin.Context) (adminAuditUseCase.Filter, error) {
 	f := adminAuditUseCase.Filter{
 		Permission: c.Query("permission"), Route: c.Query("route"),
-		TargetKind: c.Query("targetKind"), TargetID: c.Query("targetID"), Cursor: c.Query("cursor"),
+		TargetKind: c.Query("targetKind"), TargetID: c.Query("targetID"), TargetName: c.Query("targetName"), Cursor: c.Query("cursor"),
 	}
 	if raw := c.Query("actorID"); raw != "" {
 		id, err := uuid.FromString(raw)

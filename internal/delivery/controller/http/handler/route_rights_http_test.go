@@ -130,3 +130,7 @@ func TestEveryReadyRoleOnTheRealRouter(t *testing.T) {
 		}
 	}
 }
+
+func (signedIn) SnapshotTargets(context.Context, string, string) []adminAuditUseCase.StoredTarget {
+	return nil
+}

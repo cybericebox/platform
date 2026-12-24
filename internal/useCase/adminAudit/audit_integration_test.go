@@ -126,7 +126,7 @@ func TestListAdminActionsFiltersAndPages(t *testing.T) {
 	truncated, err := uc.ExportAdminActions(
 		ctx,
 		adminAudit.Filter{Limit: 1, Cursor: "ignored"},
-		func(postgres.AdminAuditLog) error { exported++; return nil },
+		func(postgres.AdminAuditLog, []adminAudit.Target) error { exported++; return nil },
 	)
 	if err != nil || truncated || exported != 5 {
 		t.Fatalf("export: %d rows truncated=%v err=%v", exported, truncated, err)

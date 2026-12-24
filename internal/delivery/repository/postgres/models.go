@@ -22,6 +22,7 @@ type AdminAuditLog struct {
 	Target         string      `json:"target"`
 	Changes        []byte      `json:"changes"`
 	Ip             pgtype.Text `json:"ip"`
+	TargetNames    []byte      `json:"target_names"`
 }
 
 type AppSetting struct {

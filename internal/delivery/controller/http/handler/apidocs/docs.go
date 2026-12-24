@@ -886,6 +886,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "the name of an object of the entry contains this text",
+                        "name": "targetName",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "NextCursor of the previous page",
                         "name": "cursor",
                         "in": "query"
@@ -994,6 +1000,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "an id contained in the target",
                         "name": "targetID",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "the name of an object of the entry contains this text",
+                        "name": "targetName",
                         "in": "query"
                     }
                 ],
@@ -36446,6 +36458,25 @@ const docTemplate = `{
                 }
             }
         },
+        "adminAudit.Target": {
+            "type": "object",
+            "properties": {
+                "Exists": {
+                    "description": "Exists: the object is still there and can be opened.",
+                    "type": "boolean"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string"
+                },
+                "Name": {
+                    "description": "Name is what a person reads; empty when the kind has none or the person's account is gone.",
+                    "type": "string"
+                }
+            }
+        },
         "adminAudit.auditItem": {
             "type": "object",
             "properties": {
@@ -36483,6 +36514,13 @@ const docTemplate = `{
                 },
                 "Target": {
                     "type": "string"
+                },
+                "Targets": {
+                    "description": "Targets are the objects named by Target, with their names; link only to those that exist.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/adminAudit.Target"
+                    }
                 }
             }
         },

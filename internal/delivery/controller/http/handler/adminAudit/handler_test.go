@@ -24,6 +24,14 @@ type fakeUC struct {
 	got  adminAuditUseCase.Filter
 	page adminAuditUseCase.Page
 	err  error
+	// targets are the objects of the rows of page, in order.
+	targets [][]adminAuditUseCase.Target
+}
+
+func (f *fakeUC) TargetsOf(_ context.Context, rows []postgres.AdminAuditLog) ([][]adminAuditUseCase.Target, error) {
+	out := make([][]adminAuditUseCase.Target, len(rows))
+	copy(out, f.targets)
+	return out, f.err
 }
 
 func (f *fakeUC) ListAdminActions(_ context.Context, filter adminAuditUseCase.Filter) (adminAuditUseCase.Page, error) {
@@ -38,11 +46,12 @@ func (f *fakeUC) CountAdminActions(context.Context, adminAuditUseCase.Filter) (i
 func (f *fakeUC) ExportAdminActions(
 	_ context.Context,
 	filter adminAuditUseCase.Filter,
-	emit func(postgres.AdminAuditLog) error,
+	emit func(postgres.AdminAuditLog, []adminAuditUseCase.Target) error,
 ) (bool, error) {
 	f.got = filter
-	for _, row := range f.page.Items {
-		if err := emit(row); err != nil {
+	targets, _ := f.TargetsOf(context.Background(), f.page.Items)
+	for i, row := range f.page.Items {
+		if err := emit(row, targets[i]); err != nil {
 			return false, err
 		}
 	}
@@ -66,13 +75,13 @@ func serve(uc *fakeUC, query string) *httptest.ResponseRecorder {
 func TestAuditLogParsesEveryFilter(t *testing.T) {
 	uc := &fakeUC{}
 	actor := uuid.Must(uuid.NewV7())
-	w := serve(uc, "?actorID="+actor.String()+"&permission=users.delete&route=/users&method=delete&status=4xx&from=2026-10-01T00:00:00Z&to=2026-10-02T00:00:00%2B03:00&targetKind=event&targetID=abc&cursor=c&limit=25")
+	w := serve(uc, "?actorID="+actor.String()+"&permission=users.delete&route=/users&method=delete&status=4xx&from=2026-10-01T00:00:00Z&to=2026-10-02T00:00:00%2B03:00&targetKind=event&targetID=abc&targetName=Spring&cursor=c&limit=25")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
 	f := uc.got
 	if f.ActorID.UUID != actor || f.Permission != "users.delete" || f.Route != "/users" || f.Method != "DELETE" ||
-		f.StatusMin != 400 || f.StatusMax != 499 || f.TargetKind != "event" || f.TargetID != "abc" || f.Cursor != "c" || f.Limit != 25 {
+		f.StatusMin != 400 || f.StatusMax != 499 || f.TargetKind != "event" || f.TargetID != "abc" || f.TargetName != "Spring" || f.Cursor != "c" || f.Limit != 25 {
 		t.Fatalf("filter = %+v", f)
 	}
 	if f.From == nil || f.To == nil || !f.From.Equal(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)) {
@@ -262,5 +271,28 @@ func (openProt) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc {
 		if legacy != nil {
 			legacy(c)
 		}
+	}
+}
+
+func TestAuditLogNamesTheTargetsInTheListAndTheExport(t *testing.T) {
+	uc := &fakeUC{
+		page: adminAuditUseCase.Page{Items: []postgres.AdminAuditLog{{ID: uuid.Must(uuid.NewV7()), Target: "team:t1"}}},
+		targets: [][]adminAuditUseCase.Target{{
+			{Kind: "team", ID: "t1", Name: "Red Foxes", Exists: true},
+		}},
+	}
+	w := serve(uc, "")
+	want := `"Targets":[{"Kind":"team","ID":"t1","Name":"Red Foxes","Exists":true}]`
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
+		t.Fatalf("list: %d %s", w.Code, w.Body.String())
+	}
+
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	adminAuditHandler.New(uc, openProt{}).Init(r.Group("api"))
+	out := httptest.NewRecorder()
+	r.ServeHTTP(out, httptest.NewRequest(http.MethodGet, "/api/admin/audit-log/export", nil))
+	if !strings.Contains(out.Body.String(), "team: Red Foxes") {
+		t.Fatalf("export: %s", out.Body.String())
 	}
 }

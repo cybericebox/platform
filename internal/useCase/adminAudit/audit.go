@@ -18,6 +18,7 @@ type IRepository interface {
 	CreateAdminAuditLog(context.Context, postgres.CreateAdminAuditLogParams) error
 	ListAdminAuditLog(context.Context, postgres.ListAdminAuditLogParams) ([]postgres.AdminAuditLog, error)
 	CountAdminAuditLog(context.Context, postgres.CountAdminAuditLogParams) (int64, error)
+	ResolveAuditTargets(context.Context, postgres.ResolveAuditTargetsParams) ([]postgres.ResolveAuditTargetsRow, error)
 }
 
 type Entry struct {
@@ -29,6 +30,8 @@ type Entry struct {
 	// Target names the object the action addressed (route ids); empty when the
 	// route template already says everything.
 	Target string
+	// Known are the names read before the action (SnapshotTargets), used for objects it removed.
+	Known []StoredTarget
 	// Changes are the fields the action changed (before and after); secrets lose their values here, at the
 	// point of writing, whatever the caller passed.
 	Changes []Change
@@ -47,6 +50,10 @@ func (u *UseCase) RecordAdminAction(ctx context.Context, entry Entry) error {
 	if err != nil {
 		return err
 	}
+	names, err := json.Marshal(u.storedNames(ctx, entry))
+	if err != nil {
+		return err
+	}
 	return u.repo.CreateAdminAuditLog(ctx, postgres.CreateAdminAuditLogParams{
 		ID:             uuid.Must(uuid.NewV7()),
 		ActorID:        entry.ActorID,
@@ -58,6 +65,7 @@ func (u *UseCase) RecordAdminAction(ctx context.Context, entry Entry) error {
 		Target:         entry.Target,
 		Changes:        changes,
 		Ip:             text(entry.IP),
+		TargetNames:    names,
 	})
 }
 
@@ -86,6 +94,8 @@ type Filter struct {
 	// TargetKind matches the "kind:" token of the target ("event", "team", "agent"...), TargetID a
 	// contains match on an id inside the target.
 	TargetKind, TargetID string
+	// TargetName is a case-insensitive "contains" match on the name of an object of the entry.
+	TargetName string
 	// Cursor continues after the last row of the previous page.
 	Cursor string
 	// Limit is the page size, 1..MaxPageSize (0 = DefaultPageSize).
@@ -142,18 +152,20 @@ func (u *UseCase) CountAdminActions(ctx context.Context, f Filter) (int64, error
 		ToAt:       params.ToAt,
 		TargetKind: params.TargetKind,
 		TargetID:   params.TargetID,
+		TargetName: params.TargetName,
 	})
 }
 
 // MaxExportRows bounds one CSV export of the journal.
 const MaxExportRows = 100000
 
-// ExportAdminActions hands every journal row matching the filter (newest first, at most MaxExportRows) to emit.
+// ExportAdminActions hands every journal row matching the filter (newest first, at most MaxExportRows) with its
+// objects to emit.
 // The cursor and limit of the filter are ignored. truncated is true when more rows matched than were emitted.
 func (u *UseCase) ExportAdminActions(
 	ctx context.Context,
 	f Filter,
-	emit func(postgres.AdminAuditLog) error,
+	emit func(postgres.AdminAuditLog, []Target) error,
 ) (bool, error) {
 	f.Cursor, f.Limit = "", MaxPageSize
 	emitted := 0
@@ -162,11 +174,15 @@ func (u *UseCase) ExportAdminActions(
 		if listErr != nil {
 			return false, listErr
 		}
-		for _, row := range page.Items {
+		targets, targetsErr := u.TargetsOf(ctx, page.Items)
+		if targetsErr != nil {
+			return false, targetsErr
+		}
+		for i, row := range page.Items {
 			if emitted == MaxExportRows {
 				return true, nil
 			}
-			if err := emit(row); err != nil {
+			if err := emit(row, targets[i]); err != nil {
 				return false, err
 			}
 			emitted++
@@ -187,6 +203,7 @@ func listParams(f Filter) (postgres.ListAdminAuditLogParams, error) {
 		Method:     text(strings.ToUpper(f.Method)),
 		TargetKind: text(f.TargetKind),
 		TargetID:   text(f.TargetID),
+		TargetName: text(f.TargetName),
 		StatusMin:  pgtype.Int4{Int32: f.StatusMin, Valid: f.StatusMin > 0},
 		StatusMax:  pgtype.Int4{Int32: f.StatusMax, Valid: f.StatusMax > 0},
 	}

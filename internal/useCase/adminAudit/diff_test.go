@@ -6,6 +6,17 @@ import (
 	"testing"
 )
 
+// A delete passes a typed nil for "after": the fields are listed as they were, and no made-up "Value" field.
+func TestDiffOfADeletedValue(t *testing.T) {
+	type named struct{ Tag, Name string }
+	for name, after := range map[string]any{"nil": nil, "nil pointer": (*named)(nil), "nil map": map[string]any(nil)} {
+		got := Diff(named{"cup", "Cup"}, after, "Tag", "Name")
+		if len(got) != 2 || got[0] != (Change{Field: "Name", Before: "Cup"}) || got[1] != (Change{Field: "Tag", Before: "cup"}) {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
 type sampleSettings struct {
 	Days         int
 	Host         string

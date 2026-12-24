@@ -817,6 +817,7 @@ func (h *Handler) attachExercise(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "exercise", value.ExerciseID.String())
 	response.AbortWithData(ctx, toEventExerciseResponse(value))
 }
 
@@ -1962,6 +1963,7 @@ func (h *Handler) create(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "event", v.ID.String())
 	response.AbortWithData(ctx, toResponse(v))
 }
 
@@ -2576,6 +2578,7 @@ func (h *Handler) forkEventExercise(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.AddCreated(ctx, "exercise", value.ExerciseID.String())
 	response.AbortWithData(ctx, toEventExerciseResponse(value))
 }
 

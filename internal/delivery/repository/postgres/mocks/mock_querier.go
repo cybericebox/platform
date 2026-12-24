@@ -18910,6 +18910,21 @@ func (mr *MockQuerierMockRecorder) ResetUnpublishedTeamChallengesForRecreate(ctx
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResetUnpublishedTeamChallengesForRecreate", reflect.TypeOf((*MockQuerier)(nil).ResetUnpublishedTeamChallengesForRecreate), ctx, eventTeamID)
 }
 
+// ResolveAuditTargets mocks base method.
+func (m *MockQuerier) ResolveAuditTargets(ctx context.Context, arg postgres.ResolveAuditTargetsParams) ([]postgres.ResolveAuditTargetsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ResolveAuditTargets", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ResolveAuditTargetsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ResolveAuditTargets indicates an expected call of ResolveAuditTargets.
+func (mr *MockQuerierMockRecorder) ResolveAuditTargets(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResolveAuditTargets", reflect.TypeOf((*MockQuerier)(nil).ResolveAuditTargets), ctx, arg)
+}
+
 // ResolveErrorGroupByFingerprint mocks base method.
 func (m *MockQuerier) ResolveErrorGroupByFingerprint(ctx context.Context, arg postgres.ResolveErrorGroupByFingerprintParams) error {
 	m.ctrl.T.Helper()

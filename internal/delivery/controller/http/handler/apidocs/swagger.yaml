@@ -382,6 +382,20 @@ definitions:
       Redacted:
         type: boolean
     type: object
+  adminAudit.Target:
+    properties:
+      Exists:
+        description: 'Exists: the object is still there and can be opened.'
+        type: boolean
+      ID:
+        type: string
+      Kind:
+        type: string
+      Name:
+        description: Name is what a person reads; empty when the kind has none or
+          the person's account is gone.
+        type: string
+    type: object
   adminAudit.auditItem:
     properties:
       ActorID:
@@ -410,6 +424,12 @@ definitions:
         type: string
       Target:
         type: string
+      Targets:
+        description: Targets are the objects named by Target, with their names; link
+          only to those that exist.
+        items:
+          $ref: '#/definitions/adminAudit.Target'
+        type: array
     type: object
   adminAudit.auditPage:
     properties:
@@ -18668,6 +18688,10 @@ paths:
         in: query
         name: targetID
         type: string
+      - description: the name of an object of the entry contains this text
+        in: query
+        name: targetName
+        type: string
       - description: NextCursor of the previous page
         in: query
         name: cursor
@@ -18739,6 +18763,10 @@ paths:
       - description: an id contained in the target
         in: query
         name: targetID
+        type: string
+      - description: the name of an object of the entry contains this text
+        in: query
+        name: targetName
         type: string
       produces:
       - text/csv

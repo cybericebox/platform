@@ -10,6 +10,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	accessGroupUseCase "github.com/cybericebox/backend/internal/useCase/accessGroup"
@@ -197,6 +198,7 @@ func (h *Handler) create(c *gin.Context) {
 		response.AbortWithError(c, err)
 		return
 	}
+	audit.AddCreated(c, "group", g.ID.String())
 	response.AbortWithData(c, toGroupItem(g))
 }
 
