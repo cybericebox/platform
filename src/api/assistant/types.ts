@@ -12,14 +12,16 @@ export type StepKey = string
 /** The stages the page has a name for. */
 export const KNOWN_STEPS = ["author", "build", "provision", "configure", "snapshot", "exploit", "solve", "grade", "archive"] as const
 
-export type StepStatus = "pending" | "running" | "done" | "failed" | "skipped"
+/** queued: the stage waits for its turn, because the service builds only a few environments at once. */
+export type StepStatus = "pending" | "queued" | "running" | "done" | "failed" | "skipped"
 
 /**
+ * loading: the sources of an existing task are on their way; no message is taken yet.
  * talking: the conversation is shaping the task. ready: the task description is complete and the
  * work can start. working: the stages are running. done / failed / stopped: the work has ended.
  * closed: the session is gone and nothing more can be done with it.
  */
-export type SessionStatus = "talking" | "ready" | "working" | "done" | "failed" | "stopped" | "closed"
+export type SessionStatus = "loading" | "talking" | "ready" | "working" | "done" | "failed" | "stopped" | "closed"
 
 export interface TaskSpec {
   name: string
@@ -86,7 +88,7 @@ export type AssistantEvent = { seq: number } & (
   | { type: "message_end"; id: string }
   | { type: "spec"; spec: TaskSpec }
   | { type: "plan"; steps: StepKey[] }
-  | { type: "step"; key: StepKey; status: StepStatus; at: number; error?: string }
+  | { type: "step"; key: StepKey; status: StepStatus; at: number; error?: string; attempt?: number; attempts?: number }
   | { type: "log"; key: StepKey; line: string }
   | { type: "run"; run: number; total: number; verdict?: RunVerdict; actions?: number }
   | { type: "action"; run: number; n: number; summary: string; deadEnd: boolean; thought?: string }

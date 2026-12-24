@@ -55,6 +55,17 @@ describe("ChatPane", () => {
     expect(screen.getByRole("status")).toBeInTheDocument()
   })
 
+  it("shows that a module is being opened, or why it was not, instead of the ideas", () => {
+    const ideas = { items: [{ id: "i1", title: "Notes", text: "A notes app", kind: "web" }], error: null }
+    const { unmount } = setup({ ideas, opening: true, canSend: false })
+    expect(screen.getAllByText("exercises.assistant.seed.loading")).not.toHaveLength(0)
+    expect(screen.queryByRole("button", { name: /Notes/ })).toBeNull()
+    unmount()
+    setup({ ideas, opening: true, failure: "the task archive could not be read" })
+    expect(screen.getByRole("alert")).toHaveTextContent("exercises.assistant.failure.source")
+    expect(screen.queryByRole("button", { name: /Notes/ })).toBeNull()
+  })
+
   it("puts an idea into the field instead of sending it", () => {
     const { props, field } = setup({ ideas: { items: [{ id: "i1", title: "Notes", text: "A notes app", kind: "web" }], error: null } })
     fireEvent.click(screen.getByRole("button", { name: /Notes/ }))
