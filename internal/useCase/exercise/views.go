@@ -134,6 +134,8 @@ type ExercisePermissions struct {
 	CanUse              bool
 	CanRequestResources bool
 	CanDownloadFiles    bool
+	// Inactive names the permissions above that are held and wait for a second factor.
+	Inactive []string
 }
 
 // ProposalView is one proposal of an event exercise to the catalog.

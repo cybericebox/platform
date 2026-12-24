@@ -65,6 +65,8 @@ type catalogEntry struct {
 	mine, foreign  uuid.UUID
 	author, theirs uuid.UUID
 	version        uuid.UUID
+	// noFactor: the person has added no second factor.
+	noFactor bool
 }
 
 func newCatalogEntry(t *testing.T) *catalogEntry {
@@ -115,10 +117,14 @@ func (f *catalogEntry) call(person uuid.UUID, method, path string) (int, string)
 	hosts := config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"}
 	auth := config.AuthConfig{SessionEncryptionKey: "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", Hosts: hosts}
 	store := rightsRepo.New(f.db.Queries)
-	prot := protection.New(protection.Dependencies{UseCase: personSession{id: person}, Config: auth, Rights: store, Factors: rights.FactorsOff})
+	var factors rights.Factors = rights.FactorsOff
+	if f.noFactor {
+		factors = noFactors{}
+	}
+	prot := protection.New(protection.Dependencies{UseCase: personSession{id: person}, Config: auth, Rights: store, Factors: factors})
 	router := gin.New()
 	router.Use(gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, _ any) { c.AbortWithStatus(http.StatusTeapot) }), response.WithErrorHandler)
-	uc := exerciseUseCase.NewExerciseUseCase(exerciseUseCase.Dependencies{Rights: rights.NewChecker(store, rights.FactorsOff, nil), Repo: f.db.Queries})
+	uc := exerciseUseCase.NewExerciseUseCase(exerciseUseCase.Dependencies{Rights: rights.NewChecker(store, factors, nil), Repo: f.db.Queries})
 	exerciseHandler.NewExerciseAPIHandler(catalogUseCase{ExerciseUseCase: uc, MediaUseCase: mediaUseCase.NewMediaUseCase(mediaUseCase.Dependencies{Repo: f.db.Queries, Storage: testhelpers.NewMemoryStorage(), FilesSealer: testhelpers.FilesSealer()})}, prot).Init(router.Group("api"))
 	req := httptest.NewRequest(method, path, strings.NewReader("{}"))
 	req.Host = hosts.API
@@ -242,6 +248,32 @@ func TestCatalogOpensByAGrantOnOneModule(t *testing.T) {
 			}
 		})
 	}
+}
+
+type noFactors struct{}
+
+func (noFactors) HasSecondFactor(context.Context, uuid.UUID) (bool, error) { return false, nil }
+
+// A right that waits for a second factor is told apart from one that is not held.
+func TestModulePermissionsSayWhatWaitsForASecondFactor(t *testing.T) {
+	f := newCatalogEntry(t)
+	reader := f.person("reader@factor.test", "Reader")
+	f.exec(`INSERT INTO module_access_grants (exercise_id, subject_id, role_key) VALUES ($1, $2, 'catalog_reader')`, f.mine, reader)
+	f.noFactor = true
+	type card struct {
+		Permissions struct {
+			CanEdit, CanDelete, CanManageAccess bool
+			Inactive                            []string
+		}
+	}
+	var author card
+	f.data(f.author, "/api/exercises/"+f.mine.String(), &author)
+	require.True(t, author.Permissions.CanEdit)
+	require.False(t, author.Permissions.CanDelete || author.Permissions.CanManageAccess)
+	require.ElementsMatch(t, []string{"CanDelete", "CanManageAccess"}, author.Permissions.Inactive)
+	var other card
+	f.data(reader, "/api/exercises/"+f.mine.String(), &other)
+	require.Empty(t, other.Permissions.Inactive, "nothing is held that could wait")
 }
 
 // Without a grant that is in force there is no catalog.

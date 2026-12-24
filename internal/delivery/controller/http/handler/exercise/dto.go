@@ -97,6 +97,8 @@ type exercisePermissionsResponse struct {
 	CanUse              bool `json:"CanUse"`
 	CanRequestResources bool `json:"CanRequestResources"`
 	CanDownloadFiles    bool `json:"CanDownloadFiles"`
+	// Inactive names the permissions above that are held and wait for a second factor: the control stays and says so.
+	Inactive []string `json:"Inactive"`
 }
 
 func scopeToResponse(v exerciseUseCase.ExerciseScopeView) exerciseScopeResponse {

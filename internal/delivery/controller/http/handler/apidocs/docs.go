@@ -51646,6 +51646,13 @@ const docTemplate = `{
                 },
                 "CanViewUsage": {
                     "type": "boolean"
+                },
+                "Inactive": {
+                    "description": "Inactive names the permissions above that are held and wait for a second factor: the control stays and says so.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
