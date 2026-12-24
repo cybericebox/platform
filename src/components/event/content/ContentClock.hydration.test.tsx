@@ -5,6 +5,9 @@ import {hydrateRoot, type Root} from "react-dom/client";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {afterEach, expect, it, vi} from "vitest";
 import {LiveContentBlocks} from "./LiveContentBlocks";
+
+const router = vi.hoisted(() => ({refresh: vi.fn()}));
+vi.mock("next/navigation", () => ({useRouter: () => router}));
 import type {ContentDocument} from "@/types/eventContent";
 
 const initialNow = Date.parse("2026-10-16T10:00:00Z");
@@ -53,7 +56,7 @@ it.each(["segments", "compact"] as const)("renders %s digits in server HTML and 
     expect(container.querySelector('[role="timer"]')).toBe(timer);
 });
 
-it("keeps lifecycle visibility on the server clock through hydration before applying a crossed boundary", async () => {
+it("keeps the server phase past the start by the browser clock, which only drives the timers", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(initialNow + 5000);
     const frames: FrameRequestCallback[] = [];
@@ -75,6 +78,6 @@ it("keeps lifecycle visibility on the server clock through hydration before appl
     expect(container.textContent).toBe("published");
     expect(recovery).not.toHaveBeenCalled();
     await act(async () => { frames.splice(0).forEach(callback => callback(0)); });
-    expect(container.textContent).toContain("started");
+    expect(container.textContent).toContain("published");
     expect(container.querySelector('[role="timer"]')).not.toBeNull();
 });

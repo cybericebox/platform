@@ -14,6 +14,7 @@ import {liveResultsForScene, useLiveSceneState} from "@/components/event/live/Li
 import {liveSceneLayout} from "@/components/event/live/liveScenes";
 import {livePhoneWidth} from "@/components/event/live/liveText";
 import {useElementSize} from "@/components/event/live/LiveParts";
+import {usePartNamesAtTheirTime} from "@/components/event/live/usePartNamesAtTheirTime";
 import {t} from "@/i18n/t";
 import "./resultsBlock.css";
 
@@ -36,6 +37,12 @@ export function ResultsBlock({eventID, page, blockID, preview, builtin}: {eventI
     const screen = useQuery({
         queryKey: ["event-results-block", eventID, page, blockID], queryFn: () => ref ? getResultsBlockScreen(eventID, ref) : getResultsPageScreen(eventID),
         enabled: readable && !preview, retry: false, refetchInterval: 60_000, refetchOnWindowFocus: false,
+    });
+    usePartNamesAtTheirTime({
+        queryKey: ["event-results-block", eventID, page, blockID], screen: screen.data, readAt: screen.dataUpdatedAt,
+        read: (at, signal) => ref ? getResultsBlockScreen(eventID, ref, at, signal) : getResultsPageScreen(eventID, at, signal),
+        lostOn: error => error instanceof ManageApiError && [403, 404].includes(error.status),
+        onLost: () => void screen.refetch(),
     });
     const refreshSeconds = screen.data?.Layout.refreshSeconds ?? 10;
     const {results} = useLiveResults(eventID, !!screen.data, {block: ref, reader: true, refreshSeconds});

@@ -15,7 +15,7 @@ vi.mock("@/utils/origins", async importOriginal => ({...await importOriginal<typ
 vi.mock("@/api/taskOpenedBeacon", () => ({reportTaskOpened: () => {}}));
 vi.mock("@/components/event/EventCountdown", () => ({EventCountdown: () => null, CountdownClock: () => null}));
 vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => ({
-    event: {EventID: "e", Name: "Захід", Participation: 1, StartTime: "2026-01-01T00:00:00Z", FinishTime: null},
+    event: {EventID: "e", Name: "Захід", Participation: 1, StartTime: "2026-01-01T00:00:00Z", FinishTime: null, Status: 2},
     participantInfo: {BoardView: "tiles"}, ownTeam: {ID: "t", Admitted: true, Formed: true, MemberCount: 2},
 })}));
 vi.mock("@/components/event/GuestShell", () => ({useGuestEvent: () => null}));

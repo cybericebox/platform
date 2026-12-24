@@ -3,10 +3,13 @@
 import type {ContentImageDimensions} from "@/types/contentImages";
 import {useEffect, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
+import {useRouter} from "next/navigation";
 import {z} from "zod";
 import {ContentValueSchema, type ContentDocument, type ContentValue} from "@/types/eventContent";
 import {ContentBlocks} from "./ContentBlocks";
 import {applyLifecycleBoundaries, nextContentRefreshAt} from "./contentRefresh";
+import {LANDING_SLUG, useContentAtItsTime} from "./useContentAtItsTime";
+import {BlocksAnnouncement} from "./BlocksAnnouncement";
 
 const valuesSchema = z.object({Revision:z.string(),Variables: z.record(z.string(), ContentValueSchema)});
 
@@ -17,11 +20,12 @@ const liveVariableNames = new Set([
     "event.challengeCount", "event.availableChallengeCount", "event.solvedChallengeCount", "event.solveCount", "event.registrationUnitCount",
 ]);
 
-export function LiveContentBlocks({eventID, document, initialVariables, initialNow, coverImage, title, page, revision, imageDimensions}: {
+export function LiveContentBlocks({eventID, document: readDocument, initialVariables: readVariables, initialNow, nextChangeAt = null, coverImage, title, page, revision, imageDimensions}: {
     eventID: string;
     document: ContentDocument;
     initialVariables: Record<string, ContentValue>;
     initialNow: number;
+    nextChangeAt?: string | null;
     coverImage?: string;
     title?: string;
     page?: string;
@@ -31,6 +35,14 @@ export function LiveContentBlocks({eventID, document, initialVariables, initialN
     // The server serializes this clock with the admitted document. Hydration
     // starts from the same instant, even when a lifecycle boundary just passed.
     const [now, setNow] = useState(initialNow);
+    const router = useRouter();
+    const timed = useContentAtItsTime({
+        eventID, slug: page ?? LANDING_SLUG, source: `${revision}|${JSON.stringify(readDocument)}`,
+        initial: {document: readDocument, variables: readVariables, serverNow: initialNow, nextChangeAt},
+        onLost: () => router.refresh(),
+    });
+    // Always set: the content of the server render is there from the start.
+    const {document, variables: initialVariables, serverNow} = timed.content!;
     const serializedDocument = JSON.stringify(document);
     const hasLiveValues = [...liveVariableNames].some(name => serializedDocument.includes(name));
     const values = useQuery({
@@ -73,6 +85,9 @@ export function LiveContentBlocks({eventID, document, initialVariables, initialN
         return () => { if (timer !== undefined) window.clearTimeout(timer); };
     }, [initialVariables, now]);
     // A failed refresh keeps the last good values: one missed poll must not hide “Join”.
-    const currentValues = applyLifecycleBoundaries({...initialVariables, ...values.data}, Math.max(initialNow, now));
-    return <ContentBlocks initialNow={initialNow} imageDimensions={imageDimensions} document={document} variables={currentValues} coverImage={coverImage} title={title} eventID={eventID} page={page} />;
+    const currentValues = applyLifecycleBoundaries({...initialVariables, ...values.data}, Math.max(serverNow, now), serverNow);
+    return <>
+        <ContentBlocks initialNow={initialNow} imageDimensions={imageDimensions} document={document} variables={currentValues} coverImage={coverImage} title={title} eventID={eventID} page={page} />
+        <BlocksAnnouncement announced={timed.announced} />
+    </>;
 }

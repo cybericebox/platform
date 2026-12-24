@@ -18,7 +18,9 @@ export const BlockSpacingValuesSchema = z.object({
 export const BlockSpacingSchema = z.object({desktop: BlockSpacingValuesSchema.optional(), mobile: BlockSpacingValuesSchema.optional()});
 export const ContentBlockSchema = z.object({
     id: z.string(),
-    type: z.enum(PageBlockTypes),
+    // "pending" keeps the place of a block whose time has not come: the server sends nothing else of it.
+    type: z.enum([...PageBlockTypes, "pending"]),
+    showAt: z.string().optional(),
     // Readable element id for links (#anchor, /slug#anchor).
     anchor: z.string().optional(),
     label: z.string().optional(),
@@ -102,6 +104,9 @@ export const EventPageContentSchema = z.object({
     Variables: z.record(z.string(), ContentValueSchema),
     // Only for the person who reads it: the page blocks something until this person confirms it.
     AwaitsConfirmation: z.boolean().optional(),
+    // The server's clock, and the next moment it has other blocks for this page.
+    ServerNow: z.string().optional(),
+    NextChangeAt: z.string().nullable().optional(),
 });
 export type ContentDocument = z.infer<typeof ContentDocumentSchema>;
 export type ContentBlock = ContentDocument["blocks"][number];

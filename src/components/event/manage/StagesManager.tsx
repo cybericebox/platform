@@ -20,6 +20,7 @@ import {StageExtend} from "@/components/event/manage/StageExtend";
 import {countdownValid, StageStartField, START_BY_BUTTON, START_BY_SCHEDULE} from "@/components/event/manage/StageStartField";
 import {StageTeamsLine} from "@/components/event/manage/StageTeams";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
+import {PartNamesSetting} from "@/components/event/manage/PartNamesSetting";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
@@ -256,6 +257,7 @@ export function StagesManager({eventID, lifecycle, canManage}: {eventID: string;
     const breaks = shortBreaks(items);
     return <section className="event-manage-section event-stages" aria-labelledby="stages-title">
         <div className="event-manage-section__head"><h2 id="stages-title">{t("manage.stages.title")}</h2><p>{t("manage.stages.help")}</p></div>
+        {items.length > 0 && <PartNamesSetting eventID={eventID} disabled={!canManage} />}
         {!hasSchedule && <p className="event-manage-feedback" role="status">{t("manage.stages.needsSchedule")}</p>}
         {items.length === 0 ? <EmptyState compact message={t("manage.stages.empty")} /> : <ol className="event-stage-list">
             {items.map(stage => <StageRow key={stage.ID} eventID={eventID} stage={stage} stages={items} lifecycle={lifecycle} canManage={canManage} />)}

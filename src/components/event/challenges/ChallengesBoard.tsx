@@ -7,7 +7,7 @@ import Link from "next/link";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {getPreviewBoard, previewBoardKey} from "@/api/participantPreview";
-import {getOwnBoard, blockingOf, BLOCKS_VIEW, type BoardBlocking, type BigTaskInfo, type BoardStage, type OwnBoard, type OwnChallenge, type ChallengeSubmission} from "@/api/participantChallenges";
+import {getOwnBoard, blockingOf, BLOCKS_VIEW, type BoardBlocking, type BigTaskInfo, type BoardStage, type OwnBoard, type OwnChallenge, type ChallengeSubmission, ParticipantChallengeError} from "@/api/participantChallenges";
 import {getModeratorsBoard, type ModeratorSubmission} from "@/api/moderatorsBoard";
 import {applySubmission, applyModeratorSubmission, reconcileBoard, reconcileChallenges} from "./labLifecycleCache";
 import {getManageAccess, getManageConfig} from "@/api/manage";
@@ -44,20 +44,40 @@ import {
     parseBoardFilters, type BoardFilters, isTheory,
 } from "./challengeBoardModel";
 
+// The browser clock never starts the event: `due` only says it is time to ask the server, and the tasks show by its
+// answer. A browser clock behind the server is corrected by the server's status.
 function useClock(event: PublicEventInfo | null) {
     const [now, setNow] = useState(() => Date.now());
-    // The server's word wins over a browser clock that is behind.
-    const started = !!event && (Date.parse(event.StartTime) <= now || eventStarted(event));
+    const due = !!event && (Date.parse(event.StartTime) <= now || eventStarted(event));
     const finished = !!event?.FinishTime && Date.parse(event.FinishTime) <= now;
     // Tick until the finish so flag submission closes on time (U2).
-    const ticking = !!event && (!started || (!!event.FinishTime && !finished));
+    const ticking = !!event && (!due || (!!event.FinishTime && !finished));
     useEffect(() => {
         if (!ticking) return;
         const timer = setInterval(() => setNow(Date.now()), 1000);
         return () => clearInterval(timer);
     }, [ticking]);
-    return {started, finished};
+    return {due, finished};
 }
+
+export const startBoardSpreadMs = 2_000;
+
+// Every waiting page reaches the start in the same second: each holds its first read back by a random moment. A page
+// opened after the start reads at once.
+function useSpreadStart(waiting: boolean, due: boolean): boolean {
+    const [held, setHeld] = useState(false);
+    if (waiting && !held) setHeld(true);
+    useEffect(() => {
+        if (!held || !due) return;
+        const timer = setTimeout(() => setHeld(false), Math.random() * startBoardSpreadMs);
+        return () => clearTimeout(timer);
+    }, [held, due]);
+    return due && !held;
+}
+
+// The server's "not yet": the event has not started for it, whatever the browser clock says.
+const notOpenCode = 71108;
+const notOpen = (error: unknown) => error instanceof ParticipantChallengeError && error.code === notOpenCode;
 
 // The stage, status and group filters live in the URL (?stage=…&status=…&group=…), so a reload or a link keeps them.
 function useBoardFilters(): [BoardFilters, (next: BoardFilters) => void] {
@@ -242,7 +262,8 @@ export function ChallengesBoard() {
     const privateEvent = usePrivateEvent();
     const event = participant?.event ?? guestEvent ?? privateEvent;
     const preview = useParticipantPreview(event?.EventID);
-    const {started, finished} = useClock(event);
+    const {due, finished} = useClock(event);
+    const mayAsk = useSpreadStart(!!event && !due, due);
     const info = participant?.participantInfo;
     const ownTeam = participant?.ownTeam ?? null;
     const teamMode = event?.Participation === 1;
@@ -257,14 +278,17 @@ export function ChallengesBoard() {
             signal.throwIfAborted();
             return reconcileBoard(queryClient, "participant", event!.EventID, response);
         },
-        enabled: !preview.active && !!participant && !!event && started && !!ownTeam && admitted && !!ownTeam.Formed,
+        enabled: !preview.active && !!participant && !!event && mayAsk && !!ownTeam && admitted && !!ownTeam.Formed,
         retry: false,
-        refetchInterval: query => spread * boardPollMs(query.state.data, event ? Date.now() - Date.parse(event.StartTime) : 0),
+        refetchInterval: query => spread * (notOpen(query.state.error) ? 10_000 : boardPollMs(query.state.data, event ? Date.now() - Date.parse(event.StartTime) : 0)),
         // A tab in the background is not polled: it reads the board again as soon as it is looked at.
         refetchOnWindowFocus: "always",
     });
     // The stage clocks count against the server's time; the board is refetched at the next stage boundary, so it never polls for it.
-    const board: OwnBoard | undefined = challenges.data;
+    // A start the organizer moved later closes a board already read.
+    const closed = notOpen(challenges.error);
+    const board: OwnBoard | undefined = closed ? undefined : challenges.data;
+    const started = (!!event && eventStarted(event)) || !!board;
     const offset = board ? Date.parse(board.ServerNow) - challenges.dataUpdatedAt : 0;
     const nextChangeAt = board?.NextChangeAt ?? null;
     const refetchBoard = challenges.refetch;
@@ -283,7 +307,7 @@ export function ChallengesBoard() {
     }, [refetchBoard]);
     useEffect(() => () => clearTimeout(clockTimer.current), []);
 
-    useRefreshFailedToast(challenges.isError && !!challenges.data, challenges.errorUpdatedAt);
+    useRefreshFailedToast(challenges.isError && !closed && !!challenges.data, challenges.errorUpdatedAt);
     if (!event) return <EventLoading label={t("challenges.loading")} />;
     if (preview.active) {
         // The test tasks are staff's own: unless “Show tasks” is off they show whatever the simulated registration, team and event phase say.
@@ -317,15 +341,17 @@ export function ChallengesBoard() {
     if (!ownTeam.Formed) return needsConfirmation
         ? <Page banners={<TeamConfirmPrompt eventID={event.EventID} />} countdown={countdown} />
         : <Page countdown={countdown}><EmptyState message={t("challenges.preparing")} /></Page>;
-    if (!challenges.data) {
+    // Not open for the server although the event reads as started: keep waiting; after the finish there is nothing to read.
+    if (closed) return finished ? <Page banners={finishedBanner || undefined} /> : <Page><WaitingPage event={event} /></Page>;
+    if (!board) {
         return <Page banners={finishedBanner || undefined} countdown={countdown}>{challenges.isPending
             ? <EventLoading label={t("challenges.loading")} />
             : <EventLoadError message={t("challenges.loadFailed.title")} error={challenges.error} onRetry={() => void challenges.refetch()} />}</Page>;
     }
 
-    return <Board eventID={event.EventID} mode="participant" challenges={challenges.data.Challenges} stages={challenges.data.Stages} nextOpensAt={challenges.data.NextOpensAt} teamMode={teamMode} finished={finished}
+    return <Board eventID={event.EventID} mode="participant" challenges={board.Challenges} stages={board.Stages} nextOpensAt={board.NextOpensAt} teamMode={teamMode} finished={finished}
         showDifficulty={info?.ShowDifficulty ?? true} showHints hintChargeMode={info?.HintChargeMode}
-        view={info?.BoardView ?? "list"} eventFinish={event.FinishTime} bigTasks={challenges.data.BigTasks} blocking={challenges.data.Blocking} partCountdown={challenges.data.Countdown?.StartsAt ?? null} waiting={challenges.data.Waiting}
+        view={info?.BoardView ?? "list"} eventFinish={event.FinishTime} bigTasks={board.BigTasks} blocking={board.Blocking} partCountdown={board.Countdown?.StartsAt ?? null} waiting={board.Waiting}
         onRefresh={() => void challenges.refetch()} onClockZero={refetchAtZero} banners={finishedBanner || ownTeam.Notice ? <>{finishedBanner}<TeamNotice notice={ownTeam.Notice} /></> : undefined} countdown={countdown}
         onSolved={(id, result) => applySubmission(queryClient, event.EventID, id, result, new Date().toISOString())} />;
 }

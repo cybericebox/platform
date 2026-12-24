@@ -54,7 +54,8 @@ export function useLiveSchedule(event: PublicEventInfo | null, enabled: boolean)
         const [initialStart, initialFinish, initialStatus] = rendered.split("|");
         let start = moment(initialStart);
         let finish = moment(initialFinish);
-        let running = eventStarted({Status: Number(initialStatus)});
+        let status = Number(initialStatus);
+        let running = eventStarted({Status: status});
         let tries = 0;
         let timer: ReturnType<typeof setTimeout> | undefined;
         let asking = false;
@@ -81,8 +82,11 @@ export function useLiveSchedule(event: PublicEventInfo | null, enabled: boolean)
                 const opened = !running && eventStarted(next);
                 const closed = running && !eventStarted(next);
                 running = eventStarted(next);
+                // The finish changes what pages may show too, with neither time moved.
+                const advanced = Number(next.Status) !== status;
+                status = Number(next.Status);
                 setSeen({rendered, schedule: {EventID: next.EventID, StartTime: next.StartTime, FinishTime: next.FinishTime, Status: next.Status}});
-                if (moved || opened || closed) reread(["event-participant-info", "event-own-team", "event-participation", "event-own-challenges", "event-client-page"]);
+                if (moved || opened || closed || advanced) reread(["event-participant-info", "event-own-team", "event-participation", "event-own-challenges", "event-client-page"]);
                 if (moved) router.refresh();
             } catch {
                 // The schedule is unreadable: past the known start the team is read again anyway.

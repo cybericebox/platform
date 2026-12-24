@@ -46,6 +46,8 @@ export const ManageConfigSchema = z.object({
     // all_ready (competition): a task shows once ready for every team; as_ready (training): per team. Locked after the start.
     TaskRevealMode: z.enum(["all_ready", "as_ready"]).catch("all_ready"),
     // Participant countdown to the start, and to the finish during its last N minutes.
+    // Off (default): a part is named to participants, guests and hall screens only once it opens.
+    ShowPartNamesBeforeOpen: z.boolean().optional(),
     ShowStartCountdown: z.boolean().nullish().transform(value => value ?? true),
     ShowFinishCountdown: z.boolean().nullish().transform(value => value ?? true),
     FinishCountdownMinutes: z.number().int().min(1).max(1440).nullish().transform(value => value ?? 10),
@@ -60,7 +62,7 @@ export const ManageConfigSchema = z.object({
 export type ManageConfig = z.infer<typeof ManageConfigSchema>;
 type CountdownKey = "ShowStartCountdown" | "ShowFinishCountdown" | "FinishCountdownMinutes" | "FinishCountdownMode";
 // The countdown fields are optional: a PUT without them keeps the saved values.
-export type ManageConfigInput = Omit<ManageConfig, "EventID" | "Theme" | "UpdatedAt" | "InfrastructureAllowed" | "LabPolicy" | "FooterSignature" | "BoardView" | CountdownKey> & Partial<Pick<ManageConfig, CountdownKey | "BoardView">> & {LabPolicy?: LabPolicy};
+export type ManageConfigInput = Omit<ManageConfig, "EventID" | "Theme" | "UpdatedAt" | "InfrastructureAllowed" | "LabPolicy" | "FooterSignature" | "BoardView" | "ShowPartNamesBeforeOpen" | CountdownKey> & Partial<Pick<ManageConfig, CountdownKey | "BoardView" | "ShowPartNamesBeforeOpen">> & {LabPolicy?: LabPolicy};
 
 // Every config PUT sends the full input so no setting is silently reset.
 export function manageConfigInput(config: ManageConfig): ManageConfigInput {

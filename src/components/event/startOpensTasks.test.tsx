@@ -7,7 +7,7 @@ import {AppShell} from "./AppShell";
 import {ChallengesBoard} from "./challenges/ChallengesBoard";
 
 // The site of a participant who waits for the start, against a server with its own schedule.
-const server = vi.hoisted(() => ({startAt: 0, finishAt: 0, pressed: true, offline: false, ownTeam: 0, info: 0, refreshed: 0, approved: true, shown: null as {StartTime: string; FinishTime: string | null} | null}));
+const server = vi.hoisted(() => ({asked: [] as number[], startAt: 0, finishAt: 0, pressed: true, offline: false, ownTeam: 0, info: 0, refreshed: 0, approved: true, shown: null as {StartTime: string; FinishTime: string | null} | null}));
 const started = () => server.pressed && Date.now() >= server.startAt;
 const eventInfo = () => ({EventID: "e", Name: "Захід", Participation: 1, StartTime: new Date(server.startAt).toISOString(), FinishTime: server.finishAt ? new Date(server.finishAt).toISOString() : null, Status: started() ? 2 : 1});
 
@@ -19,10 +19,15 @@ vi.mock("@/api/clientAuth", () => ({
 }));
 vi.mock("@/api/clientEventInfo", () => ({getClientEventInfo: async () => { server.info += 1; if (server.offline) throw new Error("down"); return eventInfo(); }}));
 vi.mock("@/api/participantEventInfo", () => ({getParticipantEventInfo: async () => ({EventID: "e", BoardView: "tiles"})}));
-vi.mock("@/api/participantChallenges", async importOriginal => ({...await importOriginal<typeof import("@/api/participantChallenges")>(), getOwnBoard: async () => ({
-    Challenges: started() ? [challengeSchema.parse({ID: "00000000-0000-4000-8000-000000000901", EventChallengeID: "00000000-0000-4000-8000-000000000001", Snapshot: {name: "Завдання 1", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: 1, ModuleName: "Група"})] : [],
+// The original is read once, with the mock: a read inside a request would wait in real time, which the fake clock does not see.
+vi.mock("@/api/participantChallenges", async importOriginal => { const original = await importOriginal<typeof import("@/api/participantChallenges")>(); return {...original, getOwnBoard: async () => {
+    server.asked.push(Date.now());
+    const {ParticipantChallengeError} = original;
+    if (!started()) throw new ParticipantChallengeError(403, 71108);
+    return {
+    Challenges: [challengeSchema.parse({ID: "00000000-0000-4000-8000-000000000901", EventChallengeID: "00000000-0000-4000-8000-000000000001", Snapshot: {name: "Завдання 1", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: 1, ModuleName: "Група"})],
     Stages: [], ServerNow: new Date().toISOString(), CurrentStage: null, NextOpensAt: null, NextChangeAt: null,
-})}));
+};}}; });
 vi.mock("./GuestShell", async () => {
     const {ParticipantContext} = await import("./ParticipantShell");
     return {useGuestEvent: () => null, GuestShell: ({event, participant, children}: {event: never; participant?: never; children: React.ReactNode}) => { server.shown = event; return <ParticipantContext.Provider value={participant ?? null}>{children}</ParticipantContext.Provider>; }};
@@ -34,7 +39,7 @@ vi.mock("@/api/taskOpenedBeacon", () => ({reportTaskOpened: () => {}}));
 vi.mock("@/components/event/EventCountdown", () => ({EventCountdown: () => null, CountdownClock: () => null}));
 vi.mock("./EventLoading", () => ({EventLoading: () => <div>loading</div>}));
 
-beforeEach(() => { vi.useFakeTimers(); server.pressed = true; server.offline = false; server.ownTeam = 0; server.info = 0; server.refreshed = 0; server.approved = true; server.shown = null; server.finishAt = 0; server.startAt = Date.now() + 60_000; });
+beforeEach(() => { vi.useFakeTimers(); server.asked = []; server.pressed = true; server.offline = false; server.ownTeam = 0; server.info = 0; server.refreshed = 0; server.approved = true; server.shown = null; server.finishAt = 0; server.startAt = Date.now() + 60_000; });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const task = () => screen.queryByText("Завдання 1", {selector: ".ib-tile__name"});
@@ -78,6 +83,30 @@ it("opens them when the schedule could not be read", async () => {
     await open();
     await pass(75_000);
     expect(task()).toBeTruthy();
+});
+
+const failure = () => screen.queryByRole("button", {name: "Спробувати ще раз"});
+
+it("keeps waiting while the server has not started, whatever the browser clock says", async () => {
+    server.pressed = false;
+    server.startAt = Date.now() - 600_000;
+    await open();
+    await pass(60_000);
+    expect(task()).toBeNull();
+    expect(failure()).toBeNull();
+    expect(document.querySelector(".event-waiting")).toBeTruthy();
+    expect(server.asked.length).toBeLessThanOrEqual(8);
+});
+
+it("does not ask for the tasks in the very second of the start", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.75);
+    await open();
+    await pass(60_000);
+    expect(server.asked).toEqual([]);
+    await pass(2_000);
+    expect(server.asked.length).toBeGreaterThan(0);
+    expect(server.asked[0] - server.startAt).toBeGreaterThanOrEqual(1_000);
+    vi.restoreAllMocks();
 });
 
 it("asks little while the start is far away", async () => {
