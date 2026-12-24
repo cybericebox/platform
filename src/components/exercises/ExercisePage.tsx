@@ -42,6 +42,7 @@ import type { LabCapabilities, ResourcesConfig } from "@/api/exercises/capabilit
 import { RunningLabsDialog } from "@/components/exercises/RunningLabsDialog"
 import { ExportDialog } from "@/components/exercises/ExportDialog"
 import { HistoryDialog } from "@/components/exercises/HistoryDialog"
+import type { ExercisePermissions } from "@/api/exercises/catalog"
 import { needSecondFactor } from "@/lib/secondFactorNeeded"
 import { ModuleReadsContext } from "@/components/exercises/ModuleReadsContext"
 import { SnapshotDialog } from "@/components/exercises/SnapshotDialog"
@@ -79,6 +80,9 @@ import { functionalAllowed } from "@/lib/consent"
 // eventId: owner event of a new exercise (from /new?event=…), used from Phase 2 on.
 type Props = { exerciseId: string | null; versionId: string | null; eventId?: string | null }
 type DialogName = "history" | "snapshot" | "revert" | "restore" | "archive" | "delete" | "export" | "access" | "propose" | "duplicate" | "import" | "test" | "reload"
+
+/** A backend that does not say who reads the working copy leaves it to who edits it. */
+const mayViewDraft = ({ Permissions }: { Permissions?: ExercisePermissions | null }) => Permissions?.CanViewDraft ?? Permissions?.CanEdit ?? false
 
 export function ExercisePage(props: Props) {
   const t = useT()
@@ -147,6 +151,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     userId,
     ownerEventId: owner || null,
     publishedOnly: access && !access.IsAdmin ? (loaded) => isReadOnlyCatalogView(access, loaded) : undefined,
+    readsDraft: mayViewDraft,
     onCreated: (createdExercise) => {
       // Not router.replace: /new → /detail is another route segment and would remount the editor.
       window.history.replaceState(null, "", appPath(exerciseHref(createdExercise.ID)))
@@ -160,6 +165,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   // Rights follow the loaded card (server Permissions); synced from the editor state.
   if (exercise !== loadedExercise) setLoadedExercise(exercise)
   const readOnly = editor.readOnly
+  // Read-only, and what is on screen is the working copy rather than the published version.
+  const showsDraft = readOnly && !isVersion && editor.exercise !== null && mayViewDraft(editor.exercise)
   const ownerEventId = exercise ? exercise.OwnerEventID : owner || null
   const infraAllowed = infrastructureAllowed(access, ownerEventId)
   const publishedIdRef = useRef<string | null | undefined>(undefined)
@@ -372,7 +379,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   const unpublishedWork = Boolean(exercise?.HasChanges || (editing && (saveStatus === "pending" || saveStatus === "saving" || saveStatus === "error")))
   const badge: HeaderBadge | null = isVersion && version
     ? { kind: "version", label: t("admin.exPage.badge.version", { date: formatExerciseDate(version.PublishedAt ?? version.CreatedAt) }) }
-    : exercise ? { kind: exerciseBadgeKind({ ...exercise, HasChanges: !readOnly && unpublishedWork }) } : null
+    : exercise ? { kind: exerciseBadgeKind({ ...exercise, HasChanges: (!readOnly || showsDraft) && unpublishedWork }) } : null
 
   const resourcesButton = infraAllowed ? <TopologyResourcesButton form={editor.draftForm} exerciseId={exercise?.ID ?? null} resources={editor.version?.Resources ?? null} elevation={editor.version?.Elevation ?? null}
     config={resourcesConfig} canRequest={editing && rights.requestResources} canPublish={permissions.publish}
@@ -380,7 +387,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     isVm={(issue) => editor.draftForm.getValues("Variants").some((variant) => variant.Topology.Devices.some((device) => device.ID === issue.DeviceID && device.Profile === "vm"))} /> : undefined
   const pageData = {
     identityForm: editor.identityForm, exercise, publishedVersion, publishedAt,
-    status: exercise ? headerStatus({ ...exercise, HasChanges: !readOnly && unpublishedWork }) : "none",
+    status: exercise ? headerStatus({ ...exercise, HasChanges: (!readOnly || showsDraft) && unpublishedWork }) : "none",
     resources: editor.version?.Resources ?? null,
     usageEvents: actions.usageEvents.map((event) => event.Name),
     autoFocusName: !exerciseId,
@@ -452,7 +459,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         </div>
       )}
       {editor.replacementActive && <div className="exercise-import-strip" role="status"><span><Spinner size="sm" />{replacementError ? t(replacementError) : (editor.replacementRecovery?.state === "unknown" || editor.replacementRecovery?.jobID && !replacementJob ? t("admin.exImport.update.unknown") : replacementJob?.state === "running" ? importStageText(replacementJob) : t("admin.exImport.update.fenced"))}</span><Button type="button" variant="outline" size="sm" onClick={() => { setReplacementError(null); setDialog("import") }}>{t("admin.exImport.update.reopen")}</Button></div>}
-      {readOnly && <ReadOnlyBanner returnUrl={returnUrl} hasEvents={access === null || access.Events.length > 0} />}
+      {readOnly && (!showsDraft || returnUrl) && <ReadOnlyBanner returnUrl={returnUrl} draft={showsDraft} hasEvents={access === null || access.Events.length > 0} />}
       {returnUrl && justDone && <EventReturnCallout returnUrl={returnUrl} kind={justDone} />}
       {!infraAllowed && !readOnly && <InfrastructureBlockedNote />}
       {isVersion && version && exercise && <VersionBanner

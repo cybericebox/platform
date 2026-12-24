@@ -227,15 +227,18 @@ describe("exercise editor — W4 rights", () => {
     expect(Boolean(screen.queryByRole("button", { name: "admin.exPage.action.test" }))).toBe(shown.test)
     // What the backend refuses to this role is not asked for.
     expect(vi.mocked(getExerciseUsage).mock.calls.length > 0).toBe(shown.usage)
+    // Who may not edit reads the working copy if the role shows it, else the published version.
+    const readsDraft = role !== "module_uses"
+    expect(vi.mocked(getDraft).mock.calls.length > 0).toBe(readsDraft)
     if (!shown.edit) {
-      expect(getDraft).not.toHaveBeenCalled()
       expect(listVersions).not.toHaveBeenCalled()
       expect(getExerciseCapabilities).not.toHaveBeenCalled()
     }
     const more = screen.queryByRole("button", { name: "admin.exPage.action.more" })
     expect(Boolean(more)).toBe(shown.edit)
     if (!more) {
-      expect(screen.getByText("exercises.readOnly.published")).toBeInTheDocument()
+      if (readsDraft) expect(screen.queryByText(/exercises\.readOnly\./)).not.toBeInTheDocument()
+      else expect(screen.getByText("exercises.readOnly.published")).toBeInTheDocument()
       return
     }
     fireEvent.keyDown(more, { key: "ArrowDown" })

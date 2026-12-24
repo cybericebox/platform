@@ -33,6 +33,8 @@ export type ExercisePermissions = {
   CanUse: boolean
   CanRequestResources: boolean
   CanDownloadFiles: boolean
+  /** May read the working copy; a backend that does not say leaves it to CanEdit. */
+  CanViewDraft?: boolean
   /** Names of the permissions above that are held and wait for a second factor: their own flag is false. */
   Inactive?: string[] | null
   CanPropose: boolean

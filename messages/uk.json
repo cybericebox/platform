@@ -1081,6 +1081,7 @@
   "exercises.propose.submit": "Надіслати",
   "exercises.propose.sent": "Пропозицію надіслано",
   "exercises.readOnly.published": "Модуль з каталогу, опублікована версія.",
+  "exercises.readOnly.draft": "Модуль з каталогу, робоча копія, лише читання.",
   "exercises.readOnly.banner": "Модуль з каталогу, опублікована версія. Щоб змінити його, скористайтеся «Створити копію для заходу» на сторінці «Модулі» заходу.",
   "exercises.readOnly.toEvent": "До модулів заходу",
   "exercises.return.created": "Модуль створено. Опублікуйте його, щоб додати до заходу.",
