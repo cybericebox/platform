@@ -98,6 +98,7 @@ const nextConfig: NextConfig = {
   // Each export bundles its own catalog and fetches the other only for a switch (src/i18n/own.ts): a constant condition
   // does not drop an imported JSON module, so the English build resolves the module itself.
   ...(LOCALE === "en" ? { turbopack: { resolveAlias: { "@/i18n/own": "./src/i18n/own.en.ts" } } } : {}),
+  devIndicators: false,
   allowedDevOrigins: [...new Set(devHosts)],
 }
 

@@ -2,6 +2,7 @@
 // Keys with a scope are built by a function; the scope goes in after an underscore.
 
 export const STORAGE_INBOX_READ = "cib_inbox_read"
+export const STORAGE_SIDE_COLLAPSED = "cib_side_collapsed"
 export const STORAGE_BACK = "cib_back"
 export const STORAGE_EXERCISES_RETURN = "cib_exercises_return"
 export const STORAGE_CATALOG_COLUMNS = "cib_catalog_columns"
@@ -37,7 +38,7 @@ export const COOKIE_LANGUAGE = "cib_lang"
 // Functional category (conveniences): written only with functional consent, removed when it is withdrawn. Unsaved work
 // (the pending buffer, uploads, import jobs) is not here: it carries out the user's own action.
 export const FUNCTIONAL_STORAGE = {
-  local: [STORAGE_INBOX_READ, STORAGE_CATALOG_COLUMNS, STORAGE_LAB_LAYOUTS, STORAGE_LAB_DOCK_SHOWN],
+  local: [STORAGE_INBOX_READ, STORAGE_SIDE_COLLAPSED, STORAGE_CATALOG_COLUMNS, STORAGE_LAB_LAYOUTS, STORAGE_LAB_DOCK_SHOWN],
   localPrefixes: [EXERCISE_POSITION] as string[],
   session: [STORAGE_EXERCISES_RETURN, STORAGE_BACK],
   sessionPrefixes: [] as string[],

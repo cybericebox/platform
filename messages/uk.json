@@ -2046,5 +2046,8 @@
   "stepUp.windowUnseen": "Вікно не зʼявилося. Натисніть «Відкрити на весь екран».",
   "stepUp.windowLink": "Відкрити сторінку підтвердження",
   "stepUp.title": "Підтвердьте, що це ви",
-  "stepUp.confirming": "Підтверджуємо…"
+  "stepUp.confirming": "Підтверджуємо…",
+  "exercises.shell.fold": "Згорнути меню",
+  "exercises.shell.unfold": "Розгорнути меню",
+  "exercises.shell.inbox": "Сповіщення"
 }

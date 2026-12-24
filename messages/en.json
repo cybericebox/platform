@@ -2046,5 +2046,8 @@
   "stepUp.windowUnseen": "The window did not appear. Press “Open full screen”.",
   "stepUp.windowLink": "Open the confirmation page",
   "stepUp.title": "Confirm it is you",
-  "stepUp.confirming": "Confirming…"
+  "stepUp.confirming": "Confirming…",
+  "exercises.shell.fold": "Collapse menu",
+  "exercises.shell.unfold": "Expand menu",
+  "exercises.shell.inbox": "Notifications"
 }

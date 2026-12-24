@@ -97,12 +97,12 @@ function CatalogLayout({ owner, bare, children }: { owner: string; bare?: boolea
   return <>
     <SkipLink />
     <div className="flex h-dvh overflow-hidden bg-background">
-      {!bare && desktop && <Sidebar />}
+      {!bare && desktop && <Sidebar account />}
       {!bare && !desktop && <MobileDrawer open={menuOpen} onOpenChange={setMenuOpen} anchor={menuButton} onReturnFocus={() => menuButton.current?.focus()} />}
       <div className="flex min-w-0 flex-1 flex-col bg-[var(--ib-surface)]">
         <SiteBanners />
-        <TopBar bare={bare} onMenuClick={() => setMenuOpen(true)} menuButtonRef={menuButton} />
-        <main key={owner} id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-auto bg-[var(--ib-surface)] p-4 md:p-6 [&>*]:shrink-0">{children}</main>
+        {(bare || !desktop) && <TopBar bare={bare} onMenuClick={() => setMenuOpen(true)} menuButtonRef={menuButton} />}
+        <main key={owner} id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-auto bg-background p-4 md:px-6 md:py-4 [&>*]:shrink-0">{children}</main>
       </div>
     </div>
   </>

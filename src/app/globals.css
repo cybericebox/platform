@@ -9,6 +9,7 @@
 @import '../styles/touch.css';
 @import '../styles/cfg.css';
 @import '../styles/module-cover.css';
+@import '../styles/panel.css';
 
 /* Viewing an exercise (no edit mode, a version, a read-only catalog task): the values are read, not typed, so a
    disabled field shows them in full ink, without the dimming that makes them look empty or like placeholders. */
@@ -83,9 +84,9 @@
 	/* Type scale 12/13/14/15/16 (DS --ib-fs-*): nothing in the product is set under 12px. */
 	--text-2xs: 12px;
 	--text-2xs--line-height: 16px;
-	--text-xs: 13px;
-	--text-xs--line-height: 18px;
-	--text-sm: 14px;
+	--text-xs: 12px;
+	--text-xs--line-height: 16px;
+	--text-sm: 13px;
 	--text-sm--line-height: 20px;
 	--text-base: 15px;
 	--text-base--line-height: 1.6;
