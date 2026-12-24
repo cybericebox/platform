@@ -124,8 +124,9 @@ func (f *catalogEntry) call(person uuid.UUID, method, path string) (int, string)
 	prot := protection.New(protection.Dependencies{UseCase: personSession{id: person}, Config: auth, Rights: store, Factors: factors})
 	router := gin.New()
 	router.Use(gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, _ any) { c.AbortWithStatus(http.StatusTeapot) }), response.WithErrorHandler)
-	uc := exerciseUseCase.NewExerciseUseCase(exerciseUseCase.Dependencies{Rights: rights.NewChecker(store, factors, nil), Repo: f.db.Queries})
-	exerciseHandler.NewExerciseAPIHandler(catalogUseCase{ExerciseUseCase: uc, MediaUseCase: mediaUseCase.NewMediaUseCase(mediaUseCase.Dependencies{Repo: f.db.Queries, Storage: testhelpers.NewMemoryStorage(), FilesSealer: testhelpers.FilesSealer()})}, prot).Init(router.Group("api"))
+	media := mediaUseCase.NewMediaUseCase(mediaUseCase.Dependencies{Repo: f.db.Queries, Storage: testhelpers.NewMemoryStorage(), FilesSealer: testhelpers.FilesSealer()})
+	uc := exerciseUseCase.NewExerciseUseCase(exerciseUseCase.Dependencies{Rights: rights.NewChecker(store, factors, nil), Repo: f.db.Queries, Media: media})
+	exerciseHandler.NewExerciseAPIHandler(catalogUseCase{ExerciseUseCase: uc, MediaUseCase: media}, prot).Init(router.Group("api"))
 	req := httptest.NewRequest(method, path, strings.NewReader("{}"))
 	req.Host = hosts.API
 	req.AddCookie(&http.Cookie{Name: authModel.SessionCookie, Value: "session"})
@@ -344,6 +345,46 @@ func TestCatalogListShowsTheWorkingCopyToWhoReadsItByAGrant(t *testing.T) {
 				require.Empty(t, reworked.Items)
 			}
 		})
+	}
+}
+
+// An administrator and the owner of the catalog copy no module they were not given; its author and full access do.
+func TestCopyingAModuleNeedsTheRightOnThatModule(t *testing.T) {
+	f := newCatalogEntry(t)
+	person := func(email string, roles ...string) uuid.UUID {
+		id := f.person(email, "Copier")
+		for _, role := range roles {
+			testhelpers.GiveRole(t, f.db, id, role)
+		}
+		return id
+	}
+	duplicate := func(id, module uuid.UUID) (int, string) {
+		return f.call(id, http.MethodPost, "/api/exercises/"+module.String()+"/duplicate")
+	}
+	admin, manager := person("admin@copy.test", "admin"), person("catalog@copy.test", "catalog_manager")
+	for _, id := range []uuid.UUID{admin, manager} {
+		for _, module := range []uuid.UUID{f.mine, f.foreign} {
+			code, body := duplicate(id, module)
+			require.Equal(t, http.StatusForbidden, code, body)
+		}
+		var card struct {
+			Permissions struct{ CanCopy, CanRead bool }
+		}
+		f.data(id, "/api/exercises/"+f.mine.String(), &card)
+		require.True(t, card.Permissions.CanRead)
+		require.False(t, card.Permissions.CanCopy)
+	}
+	// Given the module, an administrator copies it, and that one only.
+	// A module has one owner: it passes to the administrator.
+	f.exec(`DELETE FROM module_access_grants WHERE exercise_id = $1 AND role_key = 'module_owner'`, f.foreign)
+	f.exec(`INSERT INTO module_access_grants (exercise_id, subject_id, role_key) VALUES ($1, $2, 'module_owner')`, f.foreign, admin)
+	code, body := duplicate(admin, f.mine)
+	require.Equal(t, http.StatusForbidden, code, body)
+	// The author needs the right to create in the catalog too, as an administrator has it.
+	testhelpers.GiveRole(t, f.db, f.author, "admin")
+	for _, c := range []struct{ person, module uuid.UUID }{{admin, f.foreign}, {f.author, f.mine}, {person("root@copy.test", "super_admin"), f.mine}} {
+		code, body := duplicate(c.person, c.module)
+		require.Equal(t, http.StatusOK, code, body)
 	}
 }
 
