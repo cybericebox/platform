@@ -1,12 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ArrowUpRight, ChevronDown, Download, Shield, ShieldCheck, ShieldEllipsis, X } from "lucide-react"
 
 import { VpnCommand } from "./VpnCommand"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog"
-import { t } from "@/i18n/t"
 import { tRich } from "@/i18n/tRich"
 import { downloadBlob } from "@/lib/downloadBlob"
 import { TEST_VPN_FILE } from "@/lib/wireguard"
@@ -33,6 +33,7 @@ export function VpnDialog({ open, ready, config, connected, probeUrl, onClose }:
   probeUrl?: string
   onClose: () => void
 }) {
+  const t = useT()
   const [issuing, setIssuing] = useState(false)
   const [error, setError] = useState("")
   const gateway = probeUrl && URL.canParse(probeUrl) ? new URL(probeUrl).hostname : ""

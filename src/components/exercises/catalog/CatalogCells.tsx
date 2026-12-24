@@ -1,5 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { getLocale } from "@/lib/language"
 import { useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { getExercise, type ExerciseListItem, type ExerciseOwnership, type Suitability } from "@/api/exercises/catalog"
@@ -10,7 +12,6 @@ import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { accessInfo, catalogStatus, difficultyName, type CatalogStatus } from "@/lib/catalogList"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
-import { t } from "@/i18n/t"
 import { formatExerciseDate, formatExerciseTime } from "@/lib/exerciseStatus"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 
@@ -24,6 +25,7 @@ const STATUS_BADGES: Record<CatalogStatus, { key: string; tone: BadgeTone }[]> =
 
 /** Status as badges: published is green, draft changes add a yellow badge next to it. */
 export function StatusBadges({ status }: { status: CatalogStatus }) {
+  const t = useT()
   return <span data-status={status} className="inline-flex flex-wrap items-center gap-1">
     {STATUS_BADGES[status].map(({ key, tone }) => <Badge key={key} tone={tone} data-badge={tone}>{t(key)}</Badge>)}
   </span>
@@ -31,17 +33,20 @@ export function StatusBadges({ status }: { status: CatalogStatus }) {
 
 /** Tasks with an approved resource elevation are marked in lists. */
 export function ResourceHeavyBadge({ show }: { show: boolean }) {
+  const t = useT()
   return show ? <Badge tone="info" data-badge="resource-heavy">{t("exercises.res.heavy")}</Badge> : null
 }
 
 /** Whether the published version fits a competition; a mixed one carries no mark. */
 export function SuitabilityBadge({ suitability }: { suitability?: Suitability }) {
+  const t = useT()
   if (suitability !== "competition" && suitability !== "not_for_events") return null
   return <Badge tone={suitability === "competition" ? "info" : "warn"} data-badge={suitability}>{t(`exercises.suitability.${suitability}`)}</Badge>
 }
 
 /** One status per row. */
 export function StatusCell({ item, compact = false }: { item: ExerciseListItem; compact?: boolean }) {
+  const t = useT()
   if (compact) {
     const status = catalogStatus(item)
     const badge = STATUS_BADGES[status].at(-1)!
@@ -58,6 +63,7 @@ export function StatusCell({ item, compact = false }: { item: ExerciseListItem; 
  * API does not return AccessEventIDs, so the card is fetched on first open.
  */
 export function AccessCell({ item, eventName }: { item: ExerciseOwnership & { ID: string }; eventName: (id: string) => string | undefined }) {
+  const t = useT()
   const info = accessInfo(item)
   const [ids, setIds] = useState<string[] | null>(info.eventIds.length ? info.eventIds : null)
   const [failed, setFailed] = useState<{ cause: unknown } | null>(null)
@@ -119,13 +125,14 @@ export function AccessCell({ item, eventName }: { item: ExerciseOwnership & { ID
   )
 }
 
-const ONE_DECIMAL = new Intl.NumberFormat("uk", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const oneDecimal = () => new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 /** Average difficulty: the level it rounds to and the number (one decimal); «—» when the task has none. */
 export function DifficultyCell({ average }: { average: number | null }) {
+  const t = useT()
   if (average === null) return <span aria-label={t("exercises.difficulty.none")} className="text-muted-foreground">—</span>
   const level = t(`admin.ex.difficulty.${difficultyName(average)}`)
-  const value = ONE_DECIMAL.format(average)
+  const value = oneDecimal().format(average)
   return <span aria-label={t("exercises.difficulty.value", { level, value })} className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
     <span aria-hidden="true">{level}</span>
     <span aria-hidden="true" className="tabular-nums text-xs text-muted-foreground">{value}</span>
@@ -134,6 +141,7 @@ export function DifficultyCell({ average }: { average: number | null }) {
 
 /** The author's name; «—» when unknown. */
 export function AuthorCell({ name, wrap = false }: { name: string; wrap?: boolean }) {
+  const t = useT()
   return name
     ? wrap ? <span className="break-words">{name}</span> : <HoverTooltip text={name} truncated><span className="block truncate">{name}</span></HoverTooltip>
     : <span aria-label={t("exercises.author.unknown")} className="text-muted-foreground">—</span>
@@ -141,6 +149,7 @@ export function AuthorCell({ name, wrap = false }: { name: string; wrap?: boolea
 
 /** The number of subtasks of the first variant; «—» without a variant. */
 export function SubtaskCountCell({ count, names = [] }: { count: number | null; names?: string[] }) {
+  const t = useT()
   if (count === null) return <span aria-label={t("exercises.subtasks.none")} className="text-muted-foreground">—</span>
   // A click, tap, Enter or Space opens the names in a column; above the row's link overlay (z-10).
   return <Popover>
@@ -161,6 +170,7 @@ export function SubtaskCountCell({ count, names = [] }: { count: number | null; 
 
 /** When the task changed, in one short line (“today”, “yesterday”, "Oct 20", with the year when it is another one); the full date and time in a tooltip. */
 export function UpdatedCell({ iso, now: fixedNow }: { iso: string; now?: Date }) {
+  const t = useT()
   const [renderedAt] = useState(() => new Date())
   const now = fixedNow ?? renderedAt
   if (!iso) return <span aria-label={t("admin.ex.none")}>—</span>
@@ -168,7 +178,7 @@ export function UpdatedCell({ iso, now: fixedNow }: { iso: string; now?: Date })
   const day = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime()
   const ago = Math.round((day(now) - day(date)) / 86_400_000)
   const short = ago === 0 ? t("exercises.date.today") : ago === 1 ? t("exercises.date.yesterday")
-    : date.toLocaleDateString("uk-UA", date.getFullYear() === now.getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" })
+    : date.toLocaleDateString(getLocale(), date.getFullYear() === now.getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" })
   const full = `${formatExerciseDate(iso)}, ${formatExerciseTime(iso)}`
   return <HoverTooltip text={full}><time dateTime={iso} className="whitespace-nowrap text-muted-foreground">{short}<span className="sr-only">, {full}</span></time></HoverTooltip>
 }

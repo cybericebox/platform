@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { useCallback, useRef, useState, type ReactNode } from "react"
 import { MoreHorizontal, Plus, Search, SlidersHorizontal, Upload, X } from "lucide-react"
@@ -11,7 +12,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { GuideLink } from "@/components/exercises/GuideLink"
 import { guideHref } from "@/content/guide/registry"
-import { t } from "@/i18n/t"
 import { DIFFICULTY_LEVELS, MAX_AUTHORS, STATUS_FILTERS, defaultFilters, type CatalogFilters, type StatusFilter } from "@/lib/catalogList"
 import type { ColumnSetting } from "@/lib/catalogColumns"
 import { ChoiceList, FilterChip, OptionSearch, OptionsBlock, useLoadedOptions, type ChoiceOption } from "./FilterChip"
@@ -82,6 +82,7 @@ export function CatalogToolbar(props: ToolbarProps) {
 }
 
 function SearchField({ value, onChange, onClear, className }: { value: string; onChange: (value: string) => void; onClear: () => void; className?: string }) {
+  const t = useT()
   return <div className={`catalog-search ${className ?? ""}`}>
     <Search aria-hidden="true" />
     <input id="catalog-search" type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={t("admin.ex.search")} aria-label={t("admin.ex.search")} />
@@ -96,6 +97,7 @@ function ToolButton({ label, onClick, children }: { label: string; onClick: () =
 }
 
 function DesktopToolbar({ filters, isAdmin, search, onSearch, onClearSearch, eventOptions, eventName, authorLabel, onAuthorsLoaded, onChange, columns, onColumns, columnsDefault, onColumnsReset, canImport, canWrite, onImport, onCreate }: ToolbarProps) {
+  const t = useT()
   const [added, setAdded] = useState<ExtraFilter[]>([])
   const [openChip, setOpenChip] = useState<string | null>(null)
   const chipOpen = (id: string) => ({ open: openChip === id, onOpenChange: (open: boolean) => setOpenChip(open ? id : null) })
@@ -178,6 +180,7 @@ function DesktopToolbar({ filters, isAdmin, search, onSearch, onClearSearch, eve
 }
 
 function PhoneToolbar({ search, onSearch, onClearSearch, canImport, canWrite, onImport, onCreate, active, onOpenSheet, sheetOpen }: ToolbarProps) {
+  const t = useT()
   const filtersLabel = active ? t("exercises.filter.openCount", { count: active }) : t("exercises.filter.open")
   return <div className="catalog-toolbar">
     <SearchField value={search} onChange={onSearch} onClear={onClearSearch} className="min-w-0 flex-1" />
@@ -212,11 +215,12 @@ function RadioList({ label, value, options, onChange }: { label: string; value: 
 }
 
 function AuthorOptions({ value, active, labelFor, onLoaded, onChange }: { value: string[]; active: boolean; labelFor: (id: string) => string | undefined; onLoaded: (options: ChoiceOption[]) => void; onChange: (value: string[]) => void }) {
+  const t = useT()
   const load = useCallback(async (query: string) => {
     const items = (await listExerciseAuthors(query, AUTHOR_LIMIT)).map(({ ID, Name, Count }) => ({ value: ID, label: Name || t("exercises.filter.author.noName"), meta: String(Count) }))
     onLoaded(items)
     return items
-  }, [onLoaded])
+  }, [onLoaded, t])
   const { query, setQuery, loaded, retry } = useLoadedOptions(load, active)
   const chosen = (items: ChoiceOption[]) => [...value.filter((id) => !items.some((item) => item.value === id)).map((id) => ({ value: id, label: labelFor(id) ?? id })), ...items]
   return <div className="flex flex-col gap-1.5">
@@ -228,6 +232,7 @@ function AuthorOptions({ value, active, labelFor, onLoaded, onChange }: { value:
 }
 
 function EventOptions({ value, options, onChange }: { value: string[]; options: EventOption[]; onChange: (value: string[]) => void }) {
+  const t = useT()
   const [query, setQuery] = useState("")
   const text = query.trim().toLowerCase()
   const list = options.map((event) => ({ value: event.ID, label: event.Name || event.Tag || event.ID, meta: event.Name && event.Tag ? event.Tag : undefined }))

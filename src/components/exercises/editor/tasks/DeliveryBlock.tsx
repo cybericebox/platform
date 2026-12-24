@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useFormContext, useWatch } from "react-hook-form"
 import { Info } from "lucide-react"
 import { t } from "@/i18n/t"
@@ -21,6 +22,7 @@ const placeText = (place: DeliveryPlace): string => {
  * is NOT edited here: the answer is placed in the device's own settings.
  */
 export function DeliveryBlock({ variantIndex, taskKey, randomFlag }: { variantIndex: number; taskKey: string; /** A random flag (no values) not delivered anywhere gets a note. */ randomFlag: boolean }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const { goTo, goToField } = useEditor()
   const topology = useWatch({ control, name: `Variants.${variantIndex}.Topology` })

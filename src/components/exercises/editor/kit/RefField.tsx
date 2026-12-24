@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { forwardRef, useCallback, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { Eye, EyeOff } from "lucide-react"
@@ -77,6 +78,7 @@ export const RefField = forwardRef<HTMLInputElement & HTMLTextAreaElement, RefFi
   variantIndex, value, onValueChange, picker = true, mono = true, multiline = false, rows = 4, mask = false, onNewVariable, expandTool, excludeTaskKey,
   disabled, className, onBlur, onSelect, onKeyUp, onClick, onKeyDown, ...rest
 }, forwardedRef) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const watchedTasks = useWatch({ control, name: `Variants.${variantIndex}.Tasks` })
   const watchedVariables = useWatch({ control, name: `Variants.${variantIndex}.Topology.Variables` })

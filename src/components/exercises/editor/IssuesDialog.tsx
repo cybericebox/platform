@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { CircleAlert } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useEditor } from "./context"
@@ -11,6 +11,7 @@ import { useEditor } from "./context"
  * navigates; each message also sits beside its own field.
  */
 export function IssuesDialog() {
+  const t = useT()
   const { issues, closeDialog, goToField } = useEditor()
   if (!issues) return null
   const test = issues.mode === "test"

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback } from "react"
 import { listExerciseTags } from "@/api/exercises/catalog"
 import { Segmented } from "@/components/ui/segmented"
@@ -32,6 +33,7 @@ export function TagFilter({ tags, mode, notTags, active, onChange, searchAutoFoc
   searchAutoFocus?: boolean
   onChange: (patch: { tags?: string[]; notTags?: string[]; tagMode?: TagMode }) => void
 }) {
+  const t = useT()
   const load = useCallback(async (query: string): Promise<ChoiceOption[]> =>
     (await listExerciseTags(query, TAG_LIMIT)).map(({ Tag, Count }) => ({ value: Tag, label: Tag, meta: String(Count) })), [])
   const { query, setQuery, loaded, retry } = useLoadedOptions(load, active)

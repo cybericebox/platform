@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { Fragment, useEffect, useRef, useState } from "react"
 import { Controller, get, useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { useErrorsAt } from "../fieldErrors"
 import { ChevronRight, Trash2, Upload } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -30,6 +30,7 @@ const REPORT_MS = 8000
  * when opened; one is open at a time. “Used in” has one chip per place; it opens that exact row.
  */
 export function VariablesTable({ variantIndex, disabled, onOpenUse }: { variantIndex: number; disabled: boolean; onOpenUse: (use: VariableUse) => void }) {
+  const t = useT()
   const { control, getValues } = useFormContext<DraftFormValues>()
   const base = `Variants.${variantIndex}.Topology.Variables` as const
   const { fields, append, remove, replace } = useFieldArray({ control, name: base })
@@ -141,6 +142,7 @@ export function VariablesTable({ variantIndex, disabled, onOpenUse }: { variantI
 }
 
 function ImportNotes({ plan }: { plan: VariableImportPlan }) {
+  const t = useT()
   const because = (list: string[]) => list.map((item) => t(`ed.c.vars.fix.${item}`)).join(", ")
   return <>
     {plan.updated.length > 0 && <span className="block">{t("ed.c.vars.importUpdated", { names: plan.updated.map((item) => item.name).join(", ") })}</span>}
@@ -161,6 +163,7 @@ function VariableRow({ base, index, open, onToggle, row, variantIndex, disabled,
   onOpenUse: (use: VariableUse) => void
   onRemove: () => void
 }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { control, setValue, getValues } = form
   const path = `${base}.${index}`

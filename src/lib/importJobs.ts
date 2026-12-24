@@ -10,6 +10,7 @@
  * - failed: a toast (when the failure was seen live) and the job stays until dismissImportJob, so the indicator can
  *   offer “Details” and a reload still shows it.
  */
+import { useLang } from "@/i18n/useT"
 import { useEffect, useSyncExternalStore } from "react"
 import { ApiError } from "@/api/client"
 import { getImportJob, isPassing, listRunningImports, JOB_POLL_MS, type ImportJobStatus } from "@/api/exercises/archiveJobs"
@@ -218,6 +219,7 @@ function subscribe(listener: () => void) {
 
 /** All imports this browser follows (running, and failed until dismissed; a done one only until it is read). */
 export function useImportJobs(): TrackedImport[] {
+  useLang()
   const all = useSyncExternalStore(subscribe, () => snapshot, () => EMPTY)
   useEffect(() => { restoreImportJobs() }, [all])
   return all

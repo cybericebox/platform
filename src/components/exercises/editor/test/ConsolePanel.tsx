@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { ExternalLink, Monitor, Terminal, X } from "lucide-react"
 
@@ -9,7 +10,6 @@ import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import { isConsoleFrameUrl } from "@/lib/consoleFrame"
 import { labDomainsOfPage } from "@/lib/labDomains"
 import { newGrantTabName, submitGrant } from "@/lib/submitGrant"
@@ -103,6 +103,7 @@ export function ConsolePanel({ deployId, device, access = "terminal", allowed, r
   onClose: () => void
   className?: string
 }) {
+  const t = useT()
   const [attempt, setAttempt] = useState(0)
   const link = useConsoleLink(deployId, device, access, allowed, attempt)
   const tab = useOpenConsoleTab(deployId, access)

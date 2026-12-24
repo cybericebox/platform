@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { withProfile } from "@/lib/editor/schemas/infra"
 import { useEffect, useRef } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { FieldLabel } from "@/components/ui/field-label"
 import { LoadingArea } from "@/components/ui/spinner"
 import type { SelectMenuOption } from "@/components/ui/select-menu"
@@ -35,6 +35,7 @@ export function MainSection({ variantIndex, deviceIndex, disabled, linkedBaseInd
   linkedBaseIndex?: number
   imageDisabled?: boolean
 }) {
+  const t = useT()
   const { control, setValue, getValues } = useFormContext<DraftFormValues>()
   const dp = devicePath(variantIndex, deviceIndex)
   const support = useLabSupport()

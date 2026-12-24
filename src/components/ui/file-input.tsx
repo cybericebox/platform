@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import * as React from "react"
 
 import { buttonVariants } from "@/components/ui/button"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 
 type FileInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> & {
@@ -23,6 +23,7 @@ type FileInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" |
  * (Space / Enter) and focus ring work through it. A file can also be dropped on the control.
  */
 export function FileInput({ file, onFile, className, disabled, chooseLabel, buttonOnly = false, hint, ...props }: FileInputProps) {
+  const t = useT()
   const [dragging, setDragging] = React.useState(false)
   return (
     <div

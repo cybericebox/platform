@@ -28,7 +28,7 @@ export function GuideProse({ html }: { html: string }) {
   return <>
     {parts.map((part, index) => <Fragment key={index}>
       {index > 0 && <div className="g-slot"><GuideExamples /></div>}
-      {part.trim() && <div className="g-prose" onClick={onClick} dangerouslySetInnerHTML={{ __html: part }} />}
+      {part.trim() && <div className="g-prose" lang="uk" onClick={onClick} dangerouslySetInnerHTML={{ __html: part }} />}
     </Fragment>)}
   </>
 }

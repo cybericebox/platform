@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect } from "react"
 import { TriangleAlert } from "lucide-react"
 
@@ -37,6 +38,7 @@ export function LoadError({ message = t("error.load.title"), help, onRetry, erro
   /** What exactly failed, under the title (e.g. the images a deploy could not pull). */
   details?: React.ReactNode
 }) {
+  const t = useT()
   const code = errorCode(error)
   // A block that failed during an outage reads again when the service is back; the rest of the page is left alone.
   useEffect(() => (onRetry ? onServiceRestored(onRetry) : undefined), [onRetry])

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { EditorRefPlugin } from "@lexical/react/LexicalEditorRefPlugin"
 import { $getRoot, HISTORY_MERGE_TAG, type LexicalEditor } from "lexical"
@@ -50,6 +51,7 @@ export type TheoryEditorProps = {
 
 /** The one field of a theory task: text with pictures, films, video links and files between its paragraphs. */
 export function TheoryEditor({ base, blocks, disabled, invalid, describedBy, ariaLabel, onChange, onStored }: TheoryEditorProps) {
+  const t = useT()
   const exerciseId = useExerciseId()
   const editor = useRef<LexicalEditor | null>(null)
   const signature = contentSignature(blocks)
@@ -124,7 +126,7 @@ export function TheoryEditor({ base, blocks, disabled, invalid, describedBy, ari
       for (const { block } of added) at = { key: $putInsert(block, at), place: "after" }
     }, { discrete: true })
     for (const { block, file } of added) void upload(block.Key, file)
-  }, [upload, full])
+  }, [upload, full, t])
 
   const open = useCallback((kind: UploadKind, spot?: Spot, replace?: string, slot?: Slot) => {
     const input = picker.current

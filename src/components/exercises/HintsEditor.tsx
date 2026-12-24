@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { get, useFormContext, useWatch } from "react-hook-form"
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react"
@@ -33,6 +34,7 @@ export type DescriptionEditorConfig = Pick<RichTextEditorProps, "variables" | "u
  * preview of their values). Keeps the last editor state so an edit without text (stored as "") does not reset it.
  */
 function HintTextEditor({ text, onChange, disabled, invalid, ariaLabel, describedBy, fieldName, config }: { text: string; onChange: (text: string) => void; disabled: boolean; invalid: boolean; ariaLabel: string; describedBy?: string; fieldName: string; config?: DescriptionEditorConfig }) {
+  const t = useT()
   const [local, setLocal] = useState<{ text: string; state: LexicalState | null }>({ text: "", state: null })
   const value = local.text === text && local.state ? local.state : hintTextToState(text)
   return <RichTextEditor {...config} value={value} disabled={disabled} ariaLabel={ariaLabel} ariaDescribedBy={describedBy} invalid={invalid} fieldName={fieldName} minHeightClassName="min-h-20"
@@ -58,6 +60,7 @@ export function HintsEditor({ variantIndex, taskIndex, disabled, editor, textsOn
   /** A linked variant: the hints are the base's; nothing here changes. */
   textsOnly?: boolean
 }) {
+  const t = useT()
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}.Hints` as const
   const hints = useWatch({ control, name: base }) ?? []

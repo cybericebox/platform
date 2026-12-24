@@ -202,7 +202,7 @@ const ipConfigSchema = z
 
 const interfaceSchema = z.object({
   Name: z.string(),
-  MAC: z.string().refine((v) => v === "" || MAC_RE.test(v), t("admin.ex.val.mac")),
+  MAC: z.string().refine((v) => v === "" || MAC_RE.test(v), { error: () => t("admin.ex.val.mac") }),
   IP: ipConfigSchema,
 })
 
@@ -452,7 +452,7 @@ const endpointSchema = z
 
 const connectionSchema = z.object({
   Kind: z.string().optional(),
-  Endpoints: z.array(endpointSchema).length(2, t("admin.ex.val.connectionArity")),
+  Endpoints: z.array(endpointSchema).length(2, { error: () => t("admin.ex.val.connectionArity") }),
 })
 
 const variableSchema = z.object({
@@ -468,7 +468,7 @@ const variableSchema = z.object({
 
 export const topologySchema = z
   .object({
-    Variables: z.array(variableSchema).max(MAX_VARIABLES, t("ed.c.val.variablesMax", { max: MAX_VARIABLES })),
+    Variables: z.array(variableSchema).max(MAX_VARIABLES, { error: () => t("ed.c.val.variablesMax", { max: MAX_VARIABLES }) }),
     Devices: z.array(deviceSchema),
     Connections: z.array(connectionSchema),
     VisualRender: z.custom<Record<string, unknown> | null>((value) => value === null || (typeof value === "object" && !Array.isArray(value))),

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ApiError } from "@/api/client"
 import { confirmMethods, getStepUpStatus, loadStepUp, passkeyPage, recoveryPage, stepUp, stepUpFresh, type ConfirmMethod } from "@/api/stepUp"
@@ -9,7 +10,6 @@ import { LoadError } from "@/components/ui/load-error"
 import { PasswordInput } from "@/components/ui/password-input"
 import { LoadingArea } from "@/components/ui/spinner"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { registerIdentityConfirm } from "@/lib/identityConfirm"
 import { idOrigin } from "@/lib/origins"
 
@@ -25,6 +25,7 @@ type Loaded = Awaited<ReturnType<typeof loadStepUp>>
  * (lib/identityConfirm) and goes on by itself after the confirmation. Mounted once, in the root layout.
  */
 export function IdentityConfirmDialog() {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [data, setData] = useState<Loaded | null>(null)
   const [loadError, setLoadError] = useState<unknown>(null)

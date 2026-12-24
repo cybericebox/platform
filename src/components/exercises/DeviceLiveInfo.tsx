@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useId, useRef, useState } from "react"
 import { RotateCw, TriangleAlert } from "lucide-react"
 
@@ -10,12 +11,12 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import { agoText, failureReasonLabel, sizeText } from "@/lib/deviceLive"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 
 /** The warning of a device that did not start: reason, restarts and the last message of the node. */
 export function DeviceFailure({ device }: { device: DeployDeviceStatus }) {
+  const t = useT()
   const failure = device.Scheduling?.Failure
   if (!failure) return null
   return <div role="alert" className="space-y-1 rounded-md bg-[var(--ib-warn-bg)] p-3 text-xs text-foreground">
@@ -34,6 +35,7 @@ export function DeviceFailure({ device }: { device: DeployDeviceStatus }) {
  * queue, so quick changes never race and nothing is disabled while a save is pending.
  */
 export function DeviceLiveInfo({ deployId, device }: { deployId: string; device: DeployDeviceStatus | undefined }) {
+  const t = useT()
   const rescueId = useId()
   const name = device?.Name ?? ""
   const snapshot = device?.Snapshot ?? null

@@ -1,13 +1,14 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { ErrorPage } from "@/components/ErrorPage"
 import { TestLabView } from "@/components/exercises/editor/test"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 
 function TestRoute() {
+  const t = useT()
   const params = useSearchParams()
   const exercise = params.get("exercise") ?? ""
   const deploy = params.get("deploy") || null
@@ -20,6 +21,7 @@ function TestRoute() {
 }
 
 export default function Page() {
+  const t = useT()
   return <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}>
     <TestRoute />
   </Suspense>

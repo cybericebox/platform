@@ -1,5 +1,6 @@
 "use client"
 
+import { useLang } from "@/i18n/useT"
 import type { ResourcesConfig } from "@/api/exercises/capabilities"
 import { SelectMenu, type SelectMenuOption } from "@/components/ui/select-menu"
 import { t } from "@/i18n/t"
@@ -41,6 +42,7 @@ export function ResourceSelect({ value, onChange, config, disabled, ariaLabel }:
   disabled: boolean
   ariaLabel: string
 }) {
+  useLang()
   return <SelectMenu value={value} onChange={onChange} disabled={disabled} ariaLabel={ariaLabel}
     options={config.Presets.map((preset) => option(preset, config))}
     menuHeader={unitHelp(config)} className="w-full" menuClassName="w-[22rem] max-w-[90vw]" />

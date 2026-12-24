@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { DeployStatus } from "@/api/exercises/deploy"
 import type { NormalizedTopology } from "@/api/exercises/versions"
-import { t } from "@/i18n/t"
 import { cableEnds, consoleLineText, lineOf } from "@/lib/labConsole"
 import { LineChip } from "./DossierTab"
 
@@ -11,6 +11,7 @@ import { LineChip } from "./DossierTab"
  * with the reason. Nothing for a lab without console cables.
  */
 export function ConsoleLines({ topology, status }: { topology: NormalizedTopology; status: DeployStatus | null }) {
+  const t = useT()
   const cables = cableEnds(topology).filter((ends): ends is NonNullable<typeof ends> => ends !== null)
   if (cables.length === 0) return null
   return <section aria-labelledby="lab-console-lines" data-testid="console-lines" className="mt-4 min-w-0 space-y-2 border-t border-border pt-3">

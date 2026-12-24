@@ -1,12 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 
 import { getExerciseCapabilities } from "@/api/exercises/capabilities"
 import { getRoom } from "@/api/exercises/testLabs"
 import type { NormalizedVariant, VersionResources } from "@/api/exercises/versions"
 import { LoadError } from "@/components/ui/load-error"
-import { t } from "@/i18n/t"
 import { nearestFromError, variantBookingSize, withinHorizon, type TestSize } from "@/lib/noTestLabRoom"
 import { freeFromText, ReservationDetails, ReserveButton, useReservation } from "./Reservation"
 import { useTestBookings } from "./useTestBookings"
@@ -24,6 +24,7 @@ export function NoRoomPanel({ error, variant, resources, minutes, onRetry, class
   onRetry: () => void
   className?: string
 }) {
+  const t = useT()
   const [target, setTarget] = useState<TestSize | null>(null)
   const [nearest, setNearest] = useState<string | null>(() => withinHorizon(nearestFromError(error)))
   const { bookings, reload } = useTestBookings(true)

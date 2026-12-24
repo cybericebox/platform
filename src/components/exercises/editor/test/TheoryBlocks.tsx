@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import { ExternalLink } from "lucide-react"
 
@@ -7,7 +8,6 @@ import { exerciseInlineURL } from "@/api/exercises/files"
 import type { ContentDTO, EmbedProvider } from "@/api/exercises/model"
 import { AttachmentDownload } from "@/components/exercises/AttachmentDownload"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
 
 // The link is built here from the provider and the id, never taken from the data. The catalog's policy frames no
 // video host, so the trial run links to the video instead of embedding it as the event site does.
@@ -18,6 +18,7 @@ const PROVIDERS: Record<EmbedProvider, { name: string; id: RegExp; href: (id: st
 
 /** A provider's video: what it is and where it opens, in a new tab. Nothing is loaded from the provider here. */
 function Embed({ block }: { block: ContentDTO }) {
+  const t = useT()
   const provider = block.Provider ? PROVIDERS[block.Provider] : null
   if (!provider || !block.VideoID || !provider.id.test(block.VideoID)) return null
   return <Captioned title={null} caption={block.Caption}>
@@ -53,6 +54,7 @@ function Captioned({ title, caption, children }: { title: string | null | undefi
 
 /** The blocks of a theory task, in their order, as the participant reads them. */
 export function TheoryBlocks({ blocks, renderText }: { blocks: ContentDTO[]; renderText: (doc: unknown) => ReactNode }) {
+  const t = useT()
   return <div className="space-y-4">
     {blocks.map((block, index) => {
       if (block.Type === "text") return <div key={index} className="[overflow-wrap:anywhere]">{renderText(block.Doc)}</div>

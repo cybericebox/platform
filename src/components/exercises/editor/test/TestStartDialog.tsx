@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useState } from "react"
 
 import { getTestRunLengths, type TestRunLengths } from "@/api/exercises/deploy"
@@ -9,7 +10,6 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { LoadError } from "@/components/ui/load-error"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import type { Booking } from "@/api/exercises/testLabs"
 import { freeFromText, ReservationDetails, ReserveButton, useReservation } from "../../Reservation"
 import { durationLabel } from "@/lib/durations"
@@ -47,6 +47,7 @@ type Lengths = { state: "loading" } | { state: "error"; cause: unknown } | { sta
  * when no lab of the exercise is running; a running one opens its test view directly.
  */
 export function TestStartDialog({ variants, current, busy, onStart, onClose, sizeOf, bookings = [], onBooked }: TestStartDialogProps) {
+  const t = useT()
   const offered = variants.find((variant) => variant.index === current && !variant.disabled) ?? variants.find((variant) => !variant.disabled) ?? variants[0]
   const [variant, setVariant] = useState(offered?.index ?? 0)
   const [minutes, setMinutes] = useState(0)

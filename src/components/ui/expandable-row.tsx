@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import { ChevronRight } from "lucide-react"
-import { t } from "@/i18n/t"
 import { RowActions, type RowAction } from "@/components/exercises/RowActions"
 import { cn } from "@/utils/cn"
 
@@ -22,6 +22,7 @@ export function ExpandableRow({ open, onOpenChange, summary, actions, children, 
   className?: string
   disabled?: boolean
 }) {
+  const t = useT()
   return <div data-expandable-row data-open={open || undefined} className={cn("group min-w-0 border-b border-border last:border-b-0", className)}>
     <div className="flex min-w-0 items-center">
       <button type="button" aria-expanded={open} aria-label={`${open ? t("ed.ui.collapse") : t("ed.ui.expand")}: ${ariaLabel}`} disabled={disabled}

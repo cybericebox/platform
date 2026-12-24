@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useMemo } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { LocateFixed, Settings2, Trash2 } from "lucide-react"
@@ -32,6 +33,7 @@ export function DevicesTable({ variantIndex, readOnly, selectedKey, onShow, onCo
   onConfigure: (key: string) => void
   onRemove: (key: string) => void
 }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const topology = useWatch({ control, name: `Variants.${variantIndex}.Topology` })
   const taskList = useWatch({ control, name: `Variants.${variantIndex}.Tasks` })
@@ -54,7 +56,7 @@ export function DevicesTable({ variantIndex, readOnly, selectedKey, onShow, onCo
         limitError: overLimit.has(index) && maxGateways !== null ? t("ed.c.val.gatewayLimit", { max: maxGateways }) : null,
       }
     })
-  }, [topology, taskList, maxGateways])
+  }, [topology, taskList, maxGateways, t])
 
   // Column headers are not fields: what the columns mean is said once, in one line above the table.
   return <>

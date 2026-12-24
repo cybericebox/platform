@@ -1,13 +1,14 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { Fragment, useEffect, useRef } from "react"
 import Link from "next/link"
 import { BookOpen } from "lucide-react"
 import { GUIDE_ORDER, guideHref, type GuidePageSlug } from "@/content/guide/registry"
-import { t } from "@/i18n/t"
 
 /** The secondary guide navigation: “How it works”, then the numbered pages. A scrolling row under 1280px. */
 export function GuideNav({ active }: { active: GuidePageSlug }) {
+  const t = useT()
   const nav = useRef<HTMLElement>(null)
   // In the row layout the active page is brought into view (scrolling the row only, never the page).
   useEffect(() => {

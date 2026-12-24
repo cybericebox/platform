@@ -1,5 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { getLocale } from "@/lib/language"
 import { useState } from "react"
 import { Plus, Trash2, TriangleAlert } from "lucide-react"
 import { useFormContext, useWatch } from "react-hook-form"
@@ -31,6 +33,7 @@ function optionsOf(stem: Stem): SelectMenuOption[] {
 
 /** One field of a condition, wired to its form path with its label, «?» and error beside it. */
 function CondField({ base, variantIndex, stem, disabled, onSelect }: { base: string; variantIndex: number; stem: Stem; disabled: boolean; onSelect?: (value: string) => void }) {
+  const t = useT()
   const { field } = stem
   const form = useFormContext<DraftFormValues>()
   const path = `${base}.${field.key}`
@@ -75,6 +78,7 @@ function PlainFields({ spec, base, variantIndex, condition, disabled }: { spec: 
 
 /** The optional expectation of a file or a command: a labelled field with a cross. */
 function Optional({ label, onRemove, disabled, children }: { label: string; onRemove: () => void; disabled: boolean; children: React.ReactNode }) {
+  const t = useT()
   return <div className="cond-cell relative">
     {children}
     {!disabled && <HoverTooltip text={t("ed.b.cond.dropExpectation")} className="cond-drop">
@@ -84,11 +88,12 @@ function Optional({ label, onRemove, disabled, children }: { label: string; onRe
   </div>
 }
 
-const lowerFirst = (text: string) => (text ? text.charAt(0).toLocaleLowerCase("uk") + text.slice(1) : text)
+const lowerFirst = (text: string) => (text ? text.charAt(0).toLocaleLowerCase(getLocale()) + text.slice(1) : text)
 
 type Chip = { name: string; label: string; /** The reason this expectation cannot be added (no laboratory runs it). */ unavailable?: string }
 
 function Chips({ items, onAdd }: { items: Chip[]; onAdd: (name: string) => void }) {
+  const t = useT()
   if (items.length === 0) return null
   return <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("ed.b.cond.addExpectation")}>
     {items.map((item) => {
@@ -105,6 +110,7 @@ const without = (set: ReadonlySet<string>, key: string) => { const next = new Se
 
 /** A file: the path, then the expectations the author added. “Absent” hides and drops every other expectation. */
 function FileFields({ base, variantIndex, condition, disabled }: { base: string; variantIndex: number; condition: ConditionFormValues; disabled: boolean }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const support = useLabSupport()
   const spec = KIND_SPEC.file
@@ -155,6 +161,7 @@ function FileFields({ base, variantIndex, condition, disabled }: { base: string;
 
 /** A command of the author: what runs, the interpreter and user, optional output rules, and a warning for higher rights. */
 function CustomFields({ base, variantIndex, condition, disabled }: { base: string; variantIndex: number; condition: ConditionFormValues; disabled: boolean }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const spec = KIND_SPEC.custom
   const o = condition.Custom

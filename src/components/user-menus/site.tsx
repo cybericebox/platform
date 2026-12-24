@@ -14,7 +14,10 @@ import { LoadError } from "@/components/ui/load-error"
 import { Spinner } from "@/components/ui/spinner"
 import { localizedError } from "@/i18n/apiError"
 import { keepBrand } from "@/i18n/brand"
-import { t } from "@/i18n/t"
+import { loadCatalog } from "@/i18n/catalogs"
+import { switchLanguage } from "@/i18n/switchLanguage"
+import { useLang, useT } from "@/i18n/useT"
+import { getLocale, type Lang } from "@/lib/language"
 import { functionalAllowed } from "@/lib/consent"
 import type { ThemeChoice } from "@/lib/theme"
 import { STORAGE_INBOX_READ } from "@/lib/storageKeys"
@@ -29,7 +32,7 @@ export function useThemeChoice(): readonly [string | null, (value: string) => vo
 }
 
 export function useHeaderText() {
-  return { t, locale: "uk-UA", keepBrand, errorText: (error: unknown): string => localizedError(error) }
+  return { t: useT(), locale: getLocale(), keepBrand, errorText: (error: unknown): string => localizedError(error) }
 }
 
 export const api = {
@@ -71,5 +74,15 @@ export function useLanguageChoice(): null | {
   choose: (value: string) => void
   preload: () => void
 } {
-  return null
+  const t = useT()
+  const lang = useLang()
+  return {
+    label: t("lang.label"),
+    value: lang,
+    // each language is named in itself, in both catalogs
+    options: [{ value: "uk", label: t("lang.uk") }, { value: "en", label: t("lang.en") }],
+    choose: (value) => { if (value !== lang) void switchLanguage(value as Lang) },
+    // fetch the other catalog when the list opens, so the click answers at once
+    preload: () => { loadCatalog(lang === "uk" ? "en" : "uk").catch(() => {}) },
+  }
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { ChevronRight, CircleCheck, Clock, ExternalLink, History, TriangleAlert, Terminal, MoreHorizontal, Monitor } from "lucide-react"
 
@@ -43,6 +44,7 @@ export function initText(stage: DeviceStage): string {
 }
 
 function StageIcon({ stage }: { stage: DeviceStage }) {
+  const t = useT()
   if (stage.kind === "ready") return <CircleCheck aria-hidden="true" size={18} className="text-[var(--ib-ok)]" />
   if (stage.kind === "failed" || stage.kind === "initFailed") return <TriangleAlert aria-hidden="true" size={18} className="text-destructive" />
   if (stage.kind === "waiting" || stage.kind === "queued") return <Clock aria-hidden="true" size={18} className="text-muted-foreground" />
@@ -60,6 +62,7 @@ function Segments({ stage }: { stage: DeviceStage }) {
 
 /** Resets one device to its initial image after a danger confirmation. */
 export function ResetDeviceDialog({ deployId, device, onClose }: { deployId: string; device: string | null; onClose: () => void }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   async function reset() {
@@ -106,6 +109,7 @@ function DeviceRow({ device, live, status, topology, expanded, onToggle, actions
   deployId: string
   author: boolean
 }) {
+  const t = useT()
   const stage = stageFor(device, status)
   const isNode = device.Type === "node"
   const failed = stage.kind === "failed" || stage.kind === "initFailed"
@@ -181,6 +185,7 @@ function DeviceRow({ device, live, status, topology, expanded, onToggle, actions
 
 /** While the lab starts: how long it has been going, plus a calm second line after 30 s. Mounted only while starting. */
 function StartBar({ status }: { status: DeployStatus | null }) {
+  const t = useT()
   const longWait = useLongWait(status)
   const queuedAt = earliestQueuedAt(status?.Devices)
   const [since] = useState(() => Date.now())
@@ -198,6 +203,7 @@ function StartBar({ status }: { status: DeployStatus | null }) {
 
 /** The first stage, before any device is known: the crest in the middle of the block, with the place in the queue. */
 function CreatingBlock({ chip, queueMessage }: { chip: LabChip; queueMessage: string | null }) {
+  const t = useT()
   return <div className="flex min-h-64 flex-1 flex-col items-center justify-center gap-3 text-center">
     <Spinner size="lg" label={t("ed.d.dock.creating")} />
     <p className="text-sm text-muted-foreground">{t(chip.kind === "removing" ? "ed.d.dock.removing" : "ed.d.dock.creating")}</p>
@@ -217,6 +223,7 @@ export function DeviceList({ topology, status, chip, deployId, expanded, onToggl
   actions: DeviceActions
   author: boolean
 }) {
+  const t = useT()
   if (!status || chip.kind === "creating" || chip.kind === "queued" || chip.kind === "removing") {
     const queue = chip.queuePosition !== null ? t("ed.d.dock.queue", { position: chip.queuePosition, length: status?.Queue?.Length ?? chip.queuePosition }) : null
     return <CreatingBlock chip={chip} queueMessage={queue} />

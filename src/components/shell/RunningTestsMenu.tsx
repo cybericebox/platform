@@ -1,12 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
 import { Server } from "lucide-react"
 
 import { RunningLabsDialog, timeLeft } from "@/components/exercises/RunningLabsDialog"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
 import { useActiveDeploys } from "@/lib/useActiveDeploys"
 
 export { timeLeft }
@@ -17,6 +17,7 @@ export { timeLeft }
  * previous list, so it never flickers.
  */
 export function RunningTestsMenu() {
+  const t = useT()
   const { items: deploys, refresh, forget } = useActiveDeploys(null, true)
   // A run without a lab ("static") is not a running lab: neither counted nor listed here.
   const items = deploys.filter((item) => item.Kind !== "static")

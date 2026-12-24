@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { pluralKey } from "@/lib/presetLabels"
-import { t } from "@/i18n/t"
 
 /**
  * The phone filter panel, as in the prototype: a sheet from the bottom over the catalog titled "Filters and
@@ -22,6 +22,7 @@ export function FiltersSheet({ open, onOpenChange, active, total, onReset, child
   onReset: () => void
   children: React.ReactNode
 }) {
+  const t = useT()
   const returnFocusRef = useRef<HTMLElement | null>(null)
   useEffect(() => {
     if (!open || typeof window.matchMedia !== "function") return

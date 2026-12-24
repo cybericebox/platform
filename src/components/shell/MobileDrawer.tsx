@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useLayoutEffect, useState, type RefObject } from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { t } from "@/i18n/t"
 import { Sidebar } from "./Sidebar"
 
 // The phone menu (AGENTS «Mobile menu»): an overlay over the page from under the header, which stays in place.
@@ -14,6 +14,7 @@ export function MobileDrawer({ open, onOpenChange, onReturnFocus, anchor }: {
   /** The menu button: the panel starts at the bottom edge of its header. */
   anchor?: RefObject<HTMLElement | null>
 }) {
+  const t = useT()
   const [top, setTop] = useState(0)
   useLayoutEffect(() => {
     if (!open) return

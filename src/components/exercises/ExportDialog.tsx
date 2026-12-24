@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { createExport, downloadExport, type ArchiveStage, type StoredExport } from "@/api/exercises/archive"
 import { ApiError } from "@/api/client"
@@ -12,11 +13,11 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { SwitchBlock, SwitchList } from "@/components/ui/switch-block"
 import { TriangleAlert } from "lucide-react"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import { downloadBlob } from "@/lib/downloadBlob"
 import { archiveErrorMessage } from "@/lib/exerciseErrors"
 
 export function ExportDialog({ exerciseIds, onClose, onExported }: { exerciseIds: string[]; onClose: () => void; onExported?: () => void }) {
+  const t = useT()
   const [includeSecrets, setIncludeSecrets] = useState(false)
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")

@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { LockKeyhole, LockKeyholeOpen, Plus, Upload } from "lucide-react"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -36,6 +36,7 @@ export function EnvBlock({ variantIndex, deviceIndex, disabled, onOpenVariables,
   onOpenVariables: () => void
   requestVariable: (insert: (name: string) => void) => void
 }) {
+  const t = useT()
   const { control, getValues } = useFormContext<DraftFormValues>()
   const name = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Bootstrap.Env` as const
   const { fields, append, remove, replace } = useFieldArray({ control, name })
@@ -133,6 +134,7 @@ function EnvRow({ base, variantIndex, index, disabled, onRemove, requestVariable
   onRemove: () => void
   requestVariable: (insert: (name: string) => void) => void
 }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const row = useWatch({ control, name: `${base}.${index}` })
   const nameError = useFieldError(`${base}.${index}.Name`)

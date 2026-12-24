@@ -1,5 +1,6 @@
 "use client"
 
+import { useLang, useT } from "@/i18n/useT"
 import { useRef, useState } from "react"
 import { Download } from "lucide-react"
 import { apiGetBlob } from "@/api/client"
@@ -8,11 +9,11 @@ import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { formatBytes } from "@/lib/formatBytes"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Spinner } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 
 /** Downloads an attachment under its name in the task (cookie-auth blob); busy and error for the caller to show. */
 export function useAttachmentDownload(file: { FileID: string; Name: string }) {
+  useLang()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pending = useRef(false)
@@ -30,6 +31,7 @@ export function useAttachmentDownload(file: { FileID: string; Name: string }) {
 
 /** A single filename block; the download route is never a visible link target. */
 export function AttachmentDownload({ file, size, className }: { file: { FileID: string; Name: string }; size?: number; className?: string }) {
+  const t = useT()
   const { download, busy, error } = useAttachmentDownload(file)
   return <div className={cn("min-w-0 flex-1", className)}>
     <HoverTooltip text={t("admin.exFiles.download")} className="flex"><button type="button" onClick={() => void download()} disabled={busy} aria-busy={busy || undefined}

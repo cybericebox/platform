@@ -1,5 +1,6 @@
 "use client"
 
+import { useLang, useT } from "@/i18n/useT"
 import { useContext, useEffect, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from "react"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
 import { $getNodeByKey, $getRoot, $isElementNode, $applyNodeReplacement, DecoratorNode, REDO_COMMAND, SKIP_DOM_SELECTION_TAG, UNDO_COMMAND, type LexicalEditor, type LexicalNode, type NodeKey, type SerializedLexicalNode, type Spread } from "lexical"
@@ -12,7 +13,6 @@ import { FieldHelp } from "@/components/ui/field-help"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Spinner } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import { MAX_BLOCK_CAPTION } from "@/api/exercises/model"
 import { parseVideoLink, videoLink, type ContentFormValues } from "@/lib/editor/content"
 import { formatBytes } from "@/lib/formatBytes"
@@ -73,6 +73,7 @@ export function $moveInsert(node: TheoryInsertNode, step: -1 | 1): void {
 const ordinalOf = (editor: LexicalEditor, nodeKey: NodeKey) => editor.getEditorState().read(() => $getRoot().getChildren().filter($isInsertNode).findIndex((node) => node.getKey() === nodeKey))
 
 function InsertView({ nodeKey, block }: { nodeKey: NodeKey; block: ContentFormValues }): JSX.Element | null {
+  useLang()
   const api = useContext(InsertContext)
   const [editor] = useLexicalComposerContext()
   if (!api) return null
@@ -82,6 +83,7 @@ function InsertView({ nodeKey, block }: { nodeKey: NodeKey; block: ContentFormVa
 }
 
 function Insert({ api, nodeKey, block, at, n }: { api: InsertApi; nodeKey: NodeKey; block: ContentFormValues; at: string; n: number }) {
+  const t = useT()
   const [editor] = useLexicalComposerContext()
   const root = useRef<HTMLDivElement>(null)
   const [menu, setMenu] = useState(false)
@@ -215,6 +217,7 @@ const SLOTS = {
 
 /** The cover and the subtitles: only while the insert is selected, or while a file goes up or is refused. */
 function Extras({ api, block, at, slots, onRemove }: { api: InsertApi; block: ContentFormValues; at: string; slots: Slot[]; onRemove: (slot: Slot) => void }) {
+  const t = useT()
   const poster = useFieldError(`${at}.Poster`)
   const subtitles = useFieldError(`${at}.Subtitles`)
   const errors = { Poster: poster, Subtitles: subtitles }
@@ -256,6 +259,7 @@ function VideoCard({ title, note, play, cover }: { title: string; note?: string;
 }
 
 function FileVideo({ fileId, title, posterId, subtitlesId }: { fileId: string; title: string; posterId?: string; subtitlesId?: string }) {
+  const t = useT()
   const [playing, setPlaying] = useState(false)
   // A track of another origin is read only by a film asked for with the session.
   if (playing) return <video src={exerciseInlineURL(fileId)} controls autoPlay aria-label={title} crossOrigin={subtitlesId ? "use-credentials" : undefined} className="aspect-video w-full rounded-md bg-black">
@@ -265,6 +269,7 @@ function FileVideo({ fileId, title, posterId, subtitlesId }: { fileId: string; t
 }
 
 function FileRow({ block, busy: uploading }: { block: ContentFormValues; busy: boolean }) {
+  const t = useT()
   const size = block.Size
   const { download, busy, error } = useAttachmentDownload({ FileID: block.FileID, Name: block.Name })
   return <>

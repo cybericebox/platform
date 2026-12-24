@@ -1,4 +1,6 @@
-import { t } from "@/i18n/t"
+"use client"
+
+import { useT } from "@/i18n/useT"
 import { FormLabel } from "@/components/ui/form"
 import { FieldHelp } from "@/components/ui/field-help"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -19,6 +21,7 @@ export function ExerciseFieldLabel({ labelKey, helpKey, helpLines, help, require
   form?: boolean
   htmlFor?: string
 }) {
+  const t = useT()
   if (!form) return <FieldLabel text={t(labelKey)} required={required} htmlFor={htmlFor} as={htmlFor ? "label" : "span"}
     help={help} helpLines={help ? undefined : helpLines} helpText={help || helpLines ? undefined : helpKey ? t(helpKey) : undefined} />
   const content = <><span>{t(labelKey)}</span>{required && <>

@@ -1,5 +1,6 @@
 "use client"
 
+import { useLang, useT } from "@/i18n/useT"
 import { useEffect, useMemo, useRef, useState, type JSX } from "react"
 import { createPortal } from "react-dom"
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
@@ -72,6 +73,7 @@ const GAP_REACH = 10
 
 /** “+” in the margin: on the empty line of the caret or between two blocks, never over one. */
 function AddButton({ full, actions }: { full: boolean; actions: InsertActions }) {
+  const t = useT()
   const [editor] = useLexicalComposerContext()
   const [spot, setSpot] = useState<(Spot & { top: number }) | null>(null)
   const [open, setOpen] = useState(false)
@@ -147,9 +149,10 @@ class InsertOption extends MenuOption {
 
 /** “/” at the start of a line. */
 function SlashMenu({ actions }: { actions: InsertActions }) {
+  const t = useT()
   const [editor] = useLexicalComposerContext()
   const [query, setQuery] = useState<string | null>(null)
-  const options = useMemo(() => KINDS.filter(({ label, kind }) => `${t(label)} ${kind}`.toLocaleLowerCase().includes((query ?? "").toLocaleLowerCase())).map((item) => new InsertOption(item)), [query])
+  const options = useMemo(() => KINDS.filter(({ label, kind }) => `${t(label)} ${kind}`.toLocaleLowerCase().includes((query ?? "").toLocaleLowerCase())).map((item) => new InsertOption(item)), [query, t])
   return <LexicalTypeaheadMenuPlugin<InsertOption>
     options={options}
     onQueryChange={setQuery}
@@ -175,6 +178,7 @@ function SlashMenu({ actions }: { actions: InsertActions }) {
 
 /** Dropped and pasted files, a pasted video link, dragging an insert to another line. */
 function PasteAndDrop({ full, actions }: { full: boolean; actions: InsertActions }) {
+  useLang()
   const [editor] = useLexicalComposerContext()
   // Registered once: a transform marks every node of its type dirty, which is an update of its own.
   useEffect(() => editor.registerNodeTransform(TheoryInsertNode, (node) => {

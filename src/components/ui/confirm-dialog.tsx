@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import * as React from "react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { t } from "@/i18n/t"
 
 // ds-v2 confirm dialog: a question as the title, one or two lines about the
 // consequence, “Cancel” + the action. tone="danger" makes the action the
@@ -30,6 +30,7 @@ export function ConfirmDialog({ open, onCancel, title, description, confirmLabel
   bodyClassName?: string
   children?: React.ReactNode
 }) {
+  const t = useT()
   const cancelRef = React.useRef<HTMLButtonElement>(null)
   return <Dialog open={open} onOpenChange={(next) => { if (!next && !busy) onCancel() }}>
     <DialogContent className={surfaceClassName ?? "max-w-md"} onCloseAutoFocus={onCloseAutoFocus} onOpenAutoFocus={(event) => { event.preventDefault(); cancelRef.current?.focus() }}

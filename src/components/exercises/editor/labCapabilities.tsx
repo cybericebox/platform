@@ -1,5 +1,6 @@
 "use client"
 
+import { useLang } from "@/i18n/useT"
 import { createContext, useCallback, useContext, type ReactNode } from "react"
 import type { LabCapabilities } from "@/api/exercises/capabilities"
 import { labSupport, type LabKind, type LabSupport } from "@/lib/editor/labSupport"
@@ -13,6 +14,7 @@ export function LabCapabilitiesProvider({ value, children }: { value: LabCapabil
 
 /** `const support = useLabSupport(); support({ access: "terminal" })` -> `{ state, reason }`. */
 export function useLabSupport(): (kind: LabKind) => LabSupport {
+  useLang()
   const caps = useContext(LabCapabilitiesContext)
   return useCallback((kind: LabKind) => labSupport(caps, kind), [caps])
 }

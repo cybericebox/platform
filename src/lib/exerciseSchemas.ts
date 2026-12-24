@@ -56,11 +56,11 @@ export type DraftFormValues = {
 // ── identity ───────────────────────────────────────────────────────────────────
 
 export const identitySchema = z.object({
-  Name: z.string().trim().min(3, t("admin.ex.val.name")).max(50, t("admin.ex.val.name")),
-  Description: z.string().max(2000, t("admin.ex.val.description")),
+  Name: z.string().trim().min(3, { error: () => t("admin.ex.val.name") }).max(50, { error: () => t("admin.ex.val.name") }),
+  Description: z.string().max(2000, { error: () => t("admin.ex.val.description") }),
   Tags: z
-    .array(z.string().trim().min(1, t("admin.ex.val.tag")).max(30, t("admin.ex.val.tag")))
-    .max(20, t("admin.ex.val.tags")),
+    .array(z.string().trim().min(1, { error: () => t("admin.ex.val.tag") }).max(30, { error: () => t("admin.ex.val.tag") }))
+    .max(20, { error: () => t("admin.ex.val.tags") }),
 })
 export type IdentityFormValues = z.infer<typeof identitySchema>
 
@@ -72,12 +72,12 @@ const variantSchema = z.object({
   ID: z.string(),
   Index: z.number().int(),
   Note: z.string(),
-  Weight: z.number({ error: t("admin.ex.val.weight", { max: MAX_VARIANT_WEIGHT }) }).int(t("admin.ex.val.weight", { max: MAX_VARIANT_WEIGHT }))
-    .min(MIN_VARIANT_WEIGHT, t("admin.ex.val.weight", { max: MAX_VARIANT_WEIGHT })).max(MAX_VARIANT_WEIGHT, t("admin.ex.val.weight", { max: MAX_VARIANT_WEIGHT })),
+  Weight: z.number({ error: () => t("admin.ex.val.weight", { max: MAX_VARIANT_WEIGHT }) }).int({ error: () => t("admin.ex.val.weight", { max: MAX_VARIANT_WEIGHT }) })
+    .min(MIN_VARIANT_WEIGHT, { error: () => t("admin.ex.val.weight", { max: MAX_VARIANT_WEIGHT }) }).max(MAX_VARIANT_WEIGHT, { error: () => t("admin.ex.val.weight", { max: MAX_VARIANT_WEIGHT }) }),
   LinkedTo: z.string(),
   ImageOverrides: z.array(z.object({ DeviceID: z.string(), Image: z.string() })).optional(),
   CopyOf: z.string().optional(),
-  Tasks: z.array(taskSchema).min(1, t("admin.ex.val.taskRequired")),
+  Tasks: z.array(taskSchema).min(1, { error: () => t("admin.ex.val.taskRequired") }),
   Topology: topologySchema,
   // Only the seats are edited here; the rest of each opponent goes back as loaded.
   Opponents: z.array(z.custom<OpponentDTO>()).optional(),
@@ -97,7 +97,7 @@ export const draftSchema = z
   .object({
     AdminNote: z.string(),
     Narrative: narrativeSchema.optional(),
-    Variants: z.array(variantSchema).min(1, t("admin.ex.val.variantRequired")),
+    Variants: z.array(variantSchema).min(1, { error: () => t("admin.ex.val.variantRequired") }),
   })
   .superRefine((draft, ctx) => {
     // Owner rule: within a base and its linked variants a fixed answer may not repeat per subtask.

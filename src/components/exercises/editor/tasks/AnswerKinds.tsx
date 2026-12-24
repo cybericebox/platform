@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useId, useState } from "react"
 import { ArrowRight } from "lucide-react"
 import { useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -46,6 +46,7 @@ function useAnswer({ variantIndex, taskIndex }: Props) {
 
 /** Drops the variant's own lists, so it takes the base's again; asks first when something is written in them. */
 function BackToBase({ base, filled, onReturn }: { base: number; filled: boolean; onReturn: () => void }) {
+  const t = useT()
   const [ask, setAsk] = useState(false)
   return <>
     <Button type="button" size="sm" variant="outline" onClick={() => (filled ? setAsk(true) : onReturn())}>{t("ed.b.answer.inherited", { n: base })}</Button>
@@ -56,6 +57,7 @@ function BackToBase({ base, filled, onReturn }: { base: number; filled: boolean;
 
 /** Says whose lists these are, with the way to give the variant its own (a copy of the base's to start from). */
 function Inherited({ base, readOnly, onSetOwn }: { base: number; readOnly: boolean; onSetOwn: () => void }) {
+  const t = useT()
   return <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
     <span>{t("ed.b.answer.inherited", { n: base })}</span>
     {!readOnly && <Button type="button" size="sm" variant="outline" onClick={onSetOwn}>{t("ed.b.answer.setOwn")}</Button>}
@@ -64,6 +66,7 @@ function Inherited({ base, readOnly, onSetOwn }: { base: number; readOnly: boole
 
 /** “One” and “several”: a row per option, the right ones marked in the left column (a dot for one, a box for several). */
 export function ChoiceOptions(props: Props) {
+  const t = useT()
   const { path, answer, disabled, inherited, canReturn, takeBase, baseNumber, readOnly, set } = useAnswer(props)
   const listError = useFieldError(`${path}.Options`)
   const options = answer.Options
@@ -95,6 +98,7 @@ export function ChoiceOptions(props: Props) {
 
 /** “Matching”: pairs side by side (one under the other on a phone) and extra items of the right column. */
 export function MatchPairs(props: Props) {
+  const t = useT()
   const { path, answer, disabled, inherited, canReturn, takeBase, baseNumber, readOnly, set } = useAnswer(props)
   const listError = useFieldError(`${path}.Pairs`)
   const { Pairs: pairs, Distractors: extra } = answer
@@ -135,6 +139,7 @@ export function MatchPairs(props: Props) {
 
 /** A short text checked by its right spellings and/or a regular expression the whole answer must match. */
 export function AcceptedSpellings(props: Props) {
+  const t = useT()
   const { path, answer, disabled, inherited, canReturn, takeBase, baseNumber, readOnly, set } = useAnswer(props)
   const listError = useFieldError(`${path}.Accept`)
   const accept = answer.Accept
@@ -166,6 +171,7 @@ export function AcceptedSpellings(props: Props) {
 
 /** «Check a spelling»: the server judges it as it will judge a participant's answer. Nothing is saved. */
 function SpellingTester({ answer }: { answer: AnswerFormValues }) {
+  const t = useT()
   const id = useId()
   const [value, setValue] = useState("")
   const [busy, setBusy] = useState(false)

@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback } from "react"
 import { ArrowDown, ArrowUp } from "lucide-react"
 import { listExerciseAuthors, type InfrastructureFilter, type ScopeFilter, type SuitabilityFilter } from "@/api/exercises/catalog"
 import type { EventOption } from "@/api/events/list"
-import { t } from "@/i18n/t"
 import { STATUS_FILTERS, type CatalogFilters, type StatusFilter } from "@/lib/catalogList"
 import { SUITABILITY_OPTIONS } from "./CatalogToolbar"
 import { DifficultyRange, FilterField, helpLines, scopeTabs } from "./CatalogFilterFields"
@@ -45,11 +45,12 @@ export function PhoneFilters({ filters, isAdmin, eventOptions, authorLabel, onAu
   /** The sheet is open: the authors are asked only then. */
   open: boolean
 }) {
+  const t = useT()
   const loadAuthors = useCallback(async (query: string): Promise<ChoiceOption[]> => {
     const options = (await listExerciseAuthors(query, AUTHOR_LIMIT)).map(({ ID, Name, Count }) => ({ value: ID, label: Name || t("exercises.filter.author.noName"), meta: String(Count) }))
     onAuthorsLoaded?.(options)
     return options
-  }, [onAuthorsLoaded])
+  }, [onAuthorsLoaded, t])
   const authors = useLoadedOptions(loadAuthors, open)
   const statuses = STATUS_FILTERS.filter((status) => status !== "archived" || isAdmin)
   const eventsMode = filters.scope || "all"

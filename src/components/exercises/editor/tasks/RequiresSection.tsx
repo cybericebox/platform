@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { X } from "lucide-react"
 import { useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { CheckMenu } from "@/components/ui/check-menu"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -12,6 +12,7 @@ import { eligibleRequires, setSharedTaskValue } from "./taskShared"
 
 /** “Opens after” — the tasks that must be solved first; several may be chosen, offered by name. */
 export function RequiresSection({ variantIndex, taskIndex, disabled }: { variantIndex: number; taskIndex: number; disabled: boolean }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const tasks = useWatch({ control: form.control, name: `Variants.${variantIndex}.Tasks` }) ?? []
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}.Requires`

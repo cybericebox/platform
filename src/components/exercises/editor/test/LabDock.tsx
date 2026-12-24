@@ -1,12 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { X } from "lucide-react"
 
 import type { DeployStatus } from "@/api/exercises/deploy"
 import type { NormalizedTask, NormalizedTopology } from "@/api/exercises/versions"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import { t } from "@/i18n/t"
 import type { LabChip } from "@/lib/testLab"
 import { cn } from "@/utils/cn"
 import { AuthorTab } from "./AuthorTab"
@@ -50,6 +50,7 @@ export function LabDock({ tab, onTab, topology, status, chip, deployId, tasks, c
   /** The human of the lab attacks: no schema tab (console design 9a.5). */
   schemaHidden?: boolean
 }) {
+  const t = useT()
   const declared = dossier?.state === "ready" && dossier.dossier.Declared
   const tabs: DockTab[] = ["devices", ...(schemaHidden ? [] : ["schema" as const]), ...(declared ? ["dossier" as const] : []), ...(author ? ["author" as const] : [])]
   const current = tabs.includes(tab) ? tab : "devices"

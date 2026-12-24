@@ -1,9 +1,9 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { onServiceRestored } from "@/lib/serviceStatus"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { t } from "@/i18n/t"
 import { useRole } from "@/lib/useRole"
 import { listExerciseAuthors, listExercisesPage, type Exercise, type ExerciseListItem } from "@/api/exercises/catalog"
 import { listEventOptions, type EventOption } from "@/api/events/list"
@@ -41,6 +41,7 @@ function initialFilters(isAdmin: boolean): CatalogFilters {
 }
 
 export default function Page() {
+  const t = useT()
   const router = useRouter()
   const originActive = useRef(true)
   useEffect(() => { originActive.current = true; return () => { originActive.current = false } }, [])
@@ -142,7 +143,7 @@ export default function Page() {
       .then((authors) => { if (active) setAuthorNames((before) => new Map([...before, ...authors.map((author) => [author.ID, author.Name || t("exercises.filter.author.noName")] as const)])) })
       .catch(() => undefined)
     return () => { active = false }
-  }, [initialAuthors])
+  }, [initialAuthors, t])
 
   const eventOptions: EventOption[] = useMemo(() => isAdmin
     ? [...access.Events.map(({ ID, Name, Tag }) => ({ ID, Name, Tag })), ...adminEvents.filter((event) => !access.Events.some((own) => own.ID === event.ID))]
@@ -253,6 +254,7 @@ export default function Page() {
 
 /** Nothing to show: the tray and a line; after a filter or search, a way back to every task. */
 function EmptyFiltered({ filtered, onReset }: { filtered: boolean; onReset: () => void }) {
+  const t = useT()
   return <div className="flex flex-col items-center gap-1">
     <EmptyState message={t(filtered ? "admin.ex.emptyFiltered" : "admin.ex.empty")} className="min-h-0 pb-2" />
     {filtered && <Button type="button" size="sm" variant="outline" onClick={onReset}>{t("exercises.filter.reset")}</Button>}

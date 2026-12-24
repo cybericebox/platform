@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { Copy } from "lucide-react"
 import { getDraftDocument } from "@/api/exercises/draftDocument"
@@ -9,7 +10,6 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import { useEditor } from "../kit"
 import { useReturnFocus } from "./useReturnFocus"
 
@@ -22,6 +22,7 @@ const BLOCK = "h-[min(60dvh,32rem)]"
  * without them.
  */
 export function DocumentDialog({ onClose }: { onClose: () => void }) {
+  const t = useT()
   const { exerciseId } = useEditor()
   const returnFocus = useReturnFocus()
   const [document, setDocument] = useState<string | null>(null)

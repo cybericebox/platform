@@ -32,6 +32,8 @@ export const STORAGE_LAB_LAYOUTS = "cib_lab_layouts"
 export const STORAGE_LAB_DOCK_SHOWN = "cib_lab_dock_shown"
 // Sign-in hint on the parent domain (set by the backend, only with functional consent).
 export const COOKIE_SIGNED_IN = "cib_signed_in"
+// The interface language the visitor picked (lib/language), shared by the sites of the platform. Necessary: their own choice, like the theme.
+export const COOKIE_LANGUAGE = "cib_lang"
 // Functional category (conveniences): written only with functional consent, removed when it is withdrawn. Unsaved work
 // (the pending buffer, uploads, import jobs) is not here: it carries out the user's own action.
 export const FUNCTIONAL_STORAGE = {

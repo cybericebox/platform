@@ -1,12 +1,13 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useRef, useState, type ComponentProps } from "react"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { t } from "@/i18n/t"
 import { RemoveAction } from "./RemoveAction"
 
 /** Keep the row untouched until its removal is explicitly confirmed. */
 export function ConfirmRemoveAction({ onClick, ...props }: ComponentProps<typeof RemoveAction>) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const removed = useRef(false)

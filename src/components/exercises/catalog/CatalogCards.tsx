@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import Link from "next/link"
 import { Copy } from "lucide-react"
@@ -38,6 +39,7 @@ export function CatalogCards({ rows, sortBy, sortDir, total, page, pageSize, onP
   duplicable?: (item: ExerciseListItem) => boolean
   onDuplicate?: (item: ExerciseListItem) => void
 }) {
+  const t = useT()
   return <div className="catalog-cards" aria-busy={busy}>
     <p className="catalog-cards-meta">{t("exercises.catalog.cardsSort", { field: t(`admin.ex.col.${sortBy}`), dir: sortDir === "asc" ? "↑" : "↓" })}</p>
     {state ? <div className="catalog-cards-state">{state}</div> : <ul aria-label={t("accountMenu.exercises")} className="flex flex-col gap-2">

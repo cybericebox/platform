@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useState } from "react"
 import Link from "next/link"
@@ -22,7 +23,6 @@ import { Table, TableState, TABLE_CELL, TABLE_HEAD_CELL, TABLE_HEAD_ROW, TABLE_R
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { toastApiError } from "@/components/ui/toastApiError"
-import { t } from "@/i18n/t"
 import { ERR_EXERCISE_EXISTS, exerciseErrorCode, exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { exerciseHref } from "@/lib/exerciseRoutes"
 import { formatExerciseDateTime } from "@/lib/exerciseStatus"
@@ -30,6 +30,7 @@ import { formatExerciseDateTime } from "@/lib/exerciseStatus"
 const STATUSES: ProposalStatus[] = ["pending", "approved", "rejected"]
 
 function ApproveDialog({ proposal, onClose, onDone }: { proposal: Proposal; onClose: () => void; onDone: (proposal: Proposal) => void }) {
+  const t = useT()
   const [name, setName] = useState(proposal.ExerciseName)
   const [access, setAccess] = useState<AccessValue>({ level: "none", eventIds: [] })
   const [note, setNote] = useState("")
@@ -84,6 +85,7 @@ function ApproveDialog({ proposal, onClose, onDone }: { proposal: Proposal; onCl
 }
 
 function RejectDialog({ proposal, onClose, onDone }: { proposal: Proposal; onClose: () => void; onDone: (proposal: Proposal) => void }) {
+  const t = useT()
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -113,6 +115,7 @@ function RejectDialog({ proposal, onClose, onDone }: { proposal: Proposal; onClo
 }
 
 export default function ProposalsPage() {
+  const t = useT()
   const { access } = useExerciseAccess()
   const [status, setStatus] = useState<ProposalStatus>("pending")
   const [items, setItems] = useCachedState<Proposal[] | null>(`proposals:${status}`, null)

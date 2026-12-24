@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { Lock } from "lucide-react"
 import { Wordmark } from "@/components/brand/Wordmark"
@@ -15,6 +16,7 @@ import { SignInRedirect } from "./SignInRedirect"
 // back to this page) or the main site. The main-site button exists only when NEXT_PUBLIC_MAIN_SITE_URL is set (cfg-main-only):
 // without it `/` is this very screen. mode="block" centers the same card inside the page area of the shell.
 export function NoAccessScreen({ title = t("auth.noAccess.title"), mode = "page" }: { title?: string; mode?: "page" | "block" }) {
+  const t = useT()
   const { me } = useRole()
   const [working, setWorking] = useState(false)
   const [failed, setFailed] = useState(false)

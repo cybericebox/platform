@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { SelectMenu } from "@/components/ui/select-menu"
-import { t } from "@/i18n/t"
 
 const PAGE_SIZES = [25, 50, 100]
 
@@ -18,6 +18,7 @@ export function CatalogFooter({ page, pageSize, total, shown, onPage, onPageSize
   /** Absent: no page-size choice (phone cards). */
   onPageSize?: (size: number) => void
 }) {
+  const t = useT()
   const pages = Math.max(1, Math.ceil(total / pageSize))
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1
   const to = total === 0 ? 0 : from + Math.max(shown, 1) - 1

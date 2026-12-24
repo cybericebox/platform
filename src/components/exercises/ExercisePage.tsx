@@ -1,5 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { appPath } from "@/lib/language"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useWatch } from "react-hook-form"
 import { useRouter } from "next/navigation"
@@ -48,7 +50,6 @@ import "@/styles/editor-shell.css"
 import { Form } from "@/components/ui/form"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import { DEFAULT_EDITOR_POSITION, editorPositionStorageKey, parseEditorPosition, type EditorPosition } from "@/lib/editorPosition"
 import { positionForDraftIssue } from "@/lib/exerciseErrorNavigation"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
@@ -74,12 +75,14 @@ type Props = { exerciseId: string | null; versionId: string | null; eventId?: st
 type DialogName = "history" | "snapshot" | "revert" | "restore" | "archive" | "delete" | "export" | "access" | "propose" | "duplicate" | "import" | "test" | "reload"
 
 export function ExercisePage(props: Props) {
+  const t = useT()
   const { isLoading } = useRole()
   if (isLoading) return <LoadingArea className="h-full" label={t("admin.loading")} />
   return <ExerciseScreen {...props} />
 }
 
 function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
+  const t = useT()
   const { can, me } = useRole()
   const { access } = useExerciseAccess()
   const { returnUrl } = useReturnContext()
@@ -140,7 +143,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     publishedOnly: access && !access.IsAdmin ? (loaded) => isReadOnlyCatalogView(access, loaded) : undefined,
     onCreated: (createdExercise) => {
       // Not router.replace: /new → /detail is another route segment and would remount the editor.
-      window.history.replaceState(null, "", exerciseHref(createdExercise.ID))
+      window.history.replaceState(null, "", appPath(exerciseHref(createdExercise.ID)))
       toast.success(t("admin.exPage.toast.created"))
       setJustDone("created")
     },
@@ -164,7 +167,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     if (replacementJob?.state === "failed") { editor.cancelImportReplacement(); return }
     if (replacementJob?.state !== "done" && editor.replacementRecovery.state !== "done") return
     reconciling.current = true
-    void editor.reconcileImportReplacement().catch(() => setReplacementError(t("admin.exImport.update.reconcileError"))).finally(() => { reconciling.current = false })
+    void editor.reconcileImportReplacement().catch(() => setReplacementError("admin.exImport.update.reconcileError")).finally(() => { reconciling.current = false })
   }, [replacementJob, editor, dialog, replacementError])
   const saveStatus = editor.autosave.status
   // A new task without a name is not on the server: only this browser holds it.
@@ -278,7 +281,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   // A static variant is testable without laboratories; only lab variants depend on the platform.
   const getTestVariants = useCallback((): TestVariantOption[] =>
     testVariantOptions(editor.draftForm.getValues("Variants"), { laboratories, infraAllowed }, (n) => t("admin.exDraft.variantN", { n })),
-  [editor.draftForm, laboratories, infraAllowed])
+  [editor.draftForm, laboratories, infraAllowed, t])
 
   // The testing page: an active lab is reopened, otherwise the page starts one for the chosen variant.
   const openTest = (deployId: string | undefined = activeDeploy?.DeployID, forExercise: string | null = exerciseId) => {
@@ -429,7 +432,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
           {owner === null && <span className="text-xs text-muted-foreground">{t("exercises.owner.required")}</span>}
         </div>
       )}
-      {editor.replacementActive && <div className="exercise-import-strip" role="status"><span><Spinner size="sm" />{replacementError ?? (editor.replacementRecovery?.state === "unknown" || editor.replacementRecovery?.jobID && !replacementJob ? t("admin.exImport.update.unknown") : replacementJob?.state === "running" ? importStageText(replacementJob) : t("admin.exImport.update.fenced"))}</span><Button type="button" variant="outline" size="sm" onClick={() => { setReplacementError(null); setDialog("import") }}>{t("admin.exImport.update.reopen")}</Button></div>}
+      {editor.replacementActive && <div className="exercise-import-strip" role="status"><span><Spinner size="sm" />{replacementError ? t(replacementError) : (editor.replacementRecovery?.state === "unknown" || editor.replacementRecovery?.jobID && !replacementJob ? t("admin.exImport.update.unknown") : replacementJob?.state === "running" ? importStageText(replacementJob) : t("admin.exImport.update.fenced"))}</span><Button type="button" variant="outline" size="sm" onClick={() => { setReplacementError(null); setDialog("import") }}>{t("admin.exImport.update.reopen")}</Button></div>}
       {readOnly && <ReadOnlyBanner returnUrl={returnUrl} />}
       {returnUrl && justDone && <EventReturnCallout returnUrl={returnUrl} kind={justDone} />}
       {!infraAllowed && !readOnly && <InfrastructureBlockedNote />}

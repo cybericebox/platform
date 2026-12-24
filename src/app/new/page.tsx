@@ -1,11 +1,11 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { ExercisePage } from "@/components/exercises/ExercisePage"
 import { useReturnContext } from "@/components/shell/ReturnContext"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import { clearPendingChanges, hasDraftContent, pendingBufferKey, readPendingChanges } from "@/lib/exercisePendingBuffer"
 import { useRole } from "@/lib/useRole"
 
@@ -16,6 +16,7 @@ type Gate = "checking" | "ask" | "open"
 
 export default function NewExercisePage() {
   // /new?event=<eventID> keeps the event scope (explicit query or stored return context).
+  const t = useT()
   const { eventId } = useReturnContext()
   const { me, isLoading } = useRole()
   const userId = me?.ID ?? null

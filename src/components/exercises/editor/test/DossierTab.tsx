@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { Ban, Check, Copy } from "lucide-react"
 
@@ -18,6 +19,7 @@ import { SchemaView } from "./SchemaView"
 
 /** A copy icon button with its own feedback (copied, or could not copy) said in its label and tooltip. */
 export function CopyIconButton({ text, label }: { text: string; label: string }) {
+  const t = useT()
   const [state, setState] = useState<"idle" | "copied" | "error">("idle")
   useEffect(() => {
     if (state === "idle") return
@@ -64,6 +66,7 @@ export function DossierTab({ dossier, topology, status, selected, onSelect }: {
   selected: string | null
   onSelect: (key: string | null) => void
 }) {
+  const t = useT()
   if (dossier.state === "idle" || dossier.state === "loading") return <LoadingArea className="min-h-0 flex-1" label={t("ed.d.dossier.loading")} />
   if (dossier.state === "error") return <LoadError className="min-h-0 flex-1" error={dossier.cause} message={t("ed.d.dossier.loadFailed")} onRetry={dossier.retry} />
   const data: DeployDossier = dossier.dossier

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useMemo, useState } from "react"
 import { getEventOption, listEventOptions, listNearestEvents, type EventOption } from "@/api/events/list"
 import type { AccessLevel } from "@/api/exercises/catalog"
@@ -7,7 +8,6 @@ import { Input } from "@/components/ui/input"
 import { LoadingArea } from "@/components/ui/spinner"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
-import { t } from "@/i18n/t"
 
 export type AccessChoice = Exclude<AccessLevel, "">
 
@@ -35,6 +35,7 @@ export function AccessLevelFields({ value, onChange, allowOwn, originEventName, 
   /** Names the server already sent (AccessEvents); no lookup needed for them. */
   knownEvents?: { ID: string; Name: string }[]
 }) {
+  const t = useT()
   const [nearest, setNearest] = useState<EventOption[] | null>(null)
   const [known, setKnown] = useState<Record<string, EventOption>>(() =>
     Object.fromEntries(knownEvents.map((event) => [event.ID, { ID: event.ID, Name: event.Name, Tag: "" }])))

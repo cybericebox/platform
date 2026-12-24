@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
-import { t } from "@/i18n/t"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { useMediaQuery } from "@/components/shell/useMediaQuery"
@@ -22,6 +22,7 @@ import { opponentsNamingTask } from "@/lib/editor/opponentRefs"
  * moving or removing here.
  */
 export function TasksView() {
+  const t = useT()
   const { variantIndex, disabled, baseIndex } = useEditor()
   const { fields, rows, add, moveTo, removeAt, dependentsOf } = useTaskList(variantIndex)
   const [selected, setSelected] = useEditorPosition("task")

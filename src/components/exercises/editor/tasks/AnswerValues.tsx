@@ -1,9 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { getLocale } from "@/lib/language"
 import { useEffect, useRef, useState } from "react"
 import { Braces, RefreshCw } from "lucide-react"
 import { useController, useFormContext } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { Input } from "@/components/ui/input"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { Button } from "@/components/ui/button"
@@ -50,6 +51,7 @@ export function AnswerValues({ variantIndex, taskIndex, type, disabled, linked }
   /** The variant is linked: it may change the values only. */
   linked: boolean
 }) {
+  const t = useT()
   const path = `Variants.${variantIndex}.Tasks.${taskIndex}.Check.Answer.Values`
   const { control } = useFormContext<DraftFormValues>()
   const { field } = useController({ control, name: path as `Variants.${number}.Tasks.${number}.Check.Answer.Values` })
@@ -159,6 +161,7 @@ function ValueRow({ path, index, raw, type, values, disabled, linked, policy, on
   onRemove: () => void
   onPaste: (lines: PasteLine[]) => void
 }) {
+  const t = useT()
   const template = raw.startsWith(TEMPLATE_PREFIX)
   const visible = template ? raw.slice(TEMPLATE_PREFIX.length) : raw
   const own = useFieldError(path)
@@ -229,6 +232,6 @@ function ValueRow({ path, index, raw, type, values, disabled, linked, policy, on
     </div>
     {error && <FieldError path={path} message={error} />}
     {!error && (weak || overlap) && <p role="status" className={cn("text-xs text-amber-700")}>{[weak, overlap ? t("admin.exTask.flag.overlap") : null].filter(Boolean).join(" ")}</p>}
-    {info && template && <p className="text-xs text-muted-foreground">{t("ed.b.answer.meta", { example: info.example, count: info.cardinality.toLocaleString("uk-UA"), bits: info.entropyBits.toFixed(1) })}</p>}
+    {info && template && <p className="text-xs text-muted-foreground">{t("ed.b.answer.meta", { example: info.example, count: info.cardinality.toLocaleString(getLocale()), bits: info.entropyBits.toFixed(1) })}</p>}
   </div>
 }

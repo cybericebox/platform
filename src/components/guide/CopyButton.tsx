@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState, type ReactNode } from "react"
 import { Check, Copy } from "lucide-react"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 
 /**
@@ -10,6 +10,7 @@ import { cn } from "@/utils/cn"
  * Both labels share one grid cell, so the button keeps its width.
  */
 export function CopyButton({ text, label, icon, ariaLabel, className }: { text: string; label: string; icon?: ReactNode; ariaLabel?: string; className?: string }) {
+  const t = useT()
   const [feedback, setFeedback] = useState<"idle" | "copied" | "error">("idle")
   useEffect(() => {
     if (feedback === "idle") return

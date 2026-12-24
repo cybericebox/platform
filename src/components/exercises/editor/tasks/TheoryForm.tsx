@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useRef } from "react"
 import { get, useFormContext, useWatch } from "react-hook-form"
-import { t } from "@/i18n/t"
 import { FieldLabel } from "@/components/ui/field-label"
 import type { ContentFormValues } from "@/lib/editor/content"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
@@ -19,6 +19,7 @@ import { contentSignature } from "./theory/theoryDocument"
 /** “Theory”: a name, the content in one field and what it opens after. Nothing is answered. The list of files for
  *  participants shows only when an imported task already has some. */
 export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; taskIndex: number }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { disabled, baseIndex } = useEditor()
   const lock = disabled || baseIndex >= 0

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react"
 import Link from "next/link"
 import { ArrowDown, ArrowUp, ArrowUpDown, Copy } from "lucide-react"
@@ -32,6 +33,7 @@ function ResizeHandle({ name, columnKey, width, onPreview, onCommit }: {
   onPreview: (width: number | null) => void
   onCommit: (width: number | undefined) => void
 }) {
+  const t = useT()
   const drag = useRef<{ pointer: number; startX: number; start: number; last: number } | null>(null)
   const name_ = t("exercises.catalog.resizeColumn", { name })
   const [min, max] = columnKey === NAME_COLUMN ? [NAME_MIN_WIDTH, NAME_MAX_WIDTH] : [MIN_WIDTH, MAX_WIDTH]
@@ -89,6 +91,7 @@ function Head({ label, field, sortProps, className, handle }: { label: string; f
 
 /** The owner of a task: its event, or the platform catalog. */
 function OwnerCell({ item }: { item: ExerciseListItem }) {
+  const t = useT()
   const name = item.Scope === "event" ? item.OwnerEventName || item.OwnerEvent?.Name || t("exercises.badge.event") : t("exercises.owner.catalog")
   return <HoverTooltip text={name} truncated><span className="block truncate">{name}</span></HoverTooltip>
 }
@@ -98,6 +101,7 @@ function Count({ value, none }: { value: number | null; none: string }) {
 }
 
 function Tags({ tags }: { tags: string[] }) {
+  const t = useT()
   if (!tags.length) return <span aria-label={t("admin.ex.none")} className="text-muted-foreground">—</span>
   const text = tags.join(", ")
   return <HoverTooltip text={text} truncated><span className="catalog-tags">{tags.map((tag) => <span key={tag}>{tag}</span>)}</span></HoverTooltip>
@@ -146,6 +150,7 @@ export function CatalogTable({ rows, columns, nameWidth, onWidth, selected, sele
   state?: ReactNode
   footer?: ReactNode
 }) {
+  const t = useT()
   const visible = columns.filter((column) => column.visible)
   const shown = visible.map((column) => column.key)
   const span = shown.length + (selecting ? 3 : 2)

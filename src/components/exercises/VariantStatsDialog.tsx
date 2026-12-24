@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { getVariantStats, type VariantStats } from "@/api/exercises/stats"
 import { Button } from "@/components/ui/button"
@@ -8,7 +9,6 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { Table, TABLE_CELL, TABLE_HEAD_CELL, TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/table"
-import { t } from "@/i18n/t"
 import { formatExerciseDateTime } from "@/lib/exerciseStatus"
 
 const BLOCK = "min-h-64"
@@ -27,6 +27,7 @@ function subtaskColumns(version: VariantStats): string[] {
 }
 
 function VersionTable({ version }: { version: VariantStats }) {
+  const t = useT()
   const date = formatExerciseDateTime(version.PublishedAt ?? version.CreatedAt)
   const columns = subtaskColumns(version)
   const label = t("admin.exStats.version", { date })
@@ -57,6 +58,7 @@ function VersionTable({ version }: { version: VariantStats }) {
 }
 
 export function VariantStatsDialog({ exerciseId, onClose }: { exerciseId: string; onClose: () => void }) {
+  const t = useT()
   const [stats, setStats] = useState<VariantStats[] | null>(null)
   const [failed, setFailed] = useState<{ cause: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)

@@ -1,7 +1,9 @@
+"use client"
+
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { BookOpen } from "lucide-react"
 import { guideHref, type GuideSlug } from "@/content/guide/registry"
-import { t } from "@/i18n/t"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/utils/cn"
@@ -12,6 +14,7 @@ import { cn } from "@/utils/cn"
  * close button and looks exactly like it (the same ghost icon button: colour, size, hover).
  */
 export function GuideLink({ topic, variant = "inline", iconOnly = false }: { topic: GuideSlug; variant?: "tool" | "inline" | "dialog"; iconOnly?: boolean }) {
+  const t = useT()
   const tool = variant === "tool" || iconOnly
   const label = t(`admin.exGuide.${topic}`)
   if (variant === "dialog") return <HoverTooltip text={label} describe>

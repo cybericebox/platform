@@ -5,6 +5,7 @@
  * CPU is counted in millicores, memory in bytes. A device is a preset (a whole number of blocks); an unset
  * preset is the default one. There is no custom size.
  */
+import { getLocale } from "@/lib/language"
 import type { ResourcesConfig } from "@/api/exercises/capabilities"
 import { t } from "@/i18n/t"
 
@@ -15,16 +16,16 @@ export type Preset = ResourcesConfig["Presets"][number]
 const MIB = 1024 ** 2
 
 // UI numbers, not Kubernetes notation: "0.5 CPU", "512 MiB", "1.5 GiB".
-const number = new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 3, useGrouping: false })
+const number = () => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 3, useGrouping: false })
 
 export function formatCPU(millis: number): string {
-  return number.format(millis / 1000)
+  return number().format(millis / 1000)
 }
 
 export function formatMemory(bytes: number): string {
   const mebibytes = Math.round(bytes / MIB)
   return mebibytes >= 1024 && mebibytes % 128 === 0
-    ? t("exercises.res.gib", { n: number.format(mebibytes / 1024) })
+    ? t("exercises.res.gib", { n: number().format(mebibytes / 1024) })
     : t("exercises.res.mib", { n: mebibytes })
 }
 

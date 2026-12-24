@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
 import { AttachmentDownload } from "@/components/exercises/AttachmentDownload"
 import { AutoCover } from "@/components/exercises/AutoCover"
 import { CoverPicture } from "@/components/exercises/NarrativeFields"
@@ -22,6 +22,7 @@ export function ModuleIntro({ narrative, name, status, labReady, openingKey, onS
   narrative: NarrativeDTO | null | undefined; name: string; status: DeployStatus; labReady: boolean; openingKey: string | null; onStart?: () => void; onOpenExternal: (target: ExternalTarget, destination?: string) => void
 }) {
   // The story reads its values like a task text does.
+  const t = useT()
   const values = participantValues({ Placeholders: narrative?.Placeholders ?? [] }, status, labReady)
   const story = narrative?.Story && richTextHasContent(narrative.Story) ? narrative.Story : null
   const files = narrative?.Files ?? []

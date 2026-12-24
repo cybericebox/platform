@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { Fragment, useEffect, useState } from "react"
 import { Controller, get, useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { useErrorsAt } from "../fieldErrors"
 import { ChevronRight, LocateFixed, Trash2 } from "lucide-react"
-import { t } from "@/i18n/t"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -42,6 +42,7 @@ export function ConnectionsTable({ variantIndex, readOnly, expandedIndex, onExpa
   selectedIndex: number | null
   onShow: (index: number) => void
 }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const name = `Variants.${variantIndex}.Topology.Connections` as const
   const { fields, remove } = useFieldArray({ control, name })
@@ -168,6 +169,7 @@ export function CableSwatch({ console: isConsole = false }: { console?: boolean 
 }
 
 function EndpointSelect({ path, side, disabled, options }: { path: `Variants.${number}.Topology.Connections.${number}.Endpoints.${0 | 1}`; side: 0 | 1; disabled: boolean; options: { value: string; label: string }[] }) {
+  const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const deviceError = useFieldError(`${path}.DeviceID`)
   const portError = useFieldError(`${path}.Interface`)

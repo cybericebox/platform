@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react"
 import { useRouter } from "next/navigation"
 import {
@@ -7,7 +8,6 @@ import {
 } from "@/api/exercises/catalog"
 import { createCheckpoint, isStoredVersionId, publishDraft, restoreVersion } from "@/api/exercises/versions"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import type { EditorPosition } from "@/lib/editorPosition"
 import { ERR_EXERCISE_IN_USE, deviceErrorTarget, exerciseErrorCode, exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { deviceSectionOf, positionForDraftIssue } from "@/lib/exerciseErrorNavigation"
@@ -42,6 +42,7 @@ export type UseExerciseActionsOptions = {
 export function useExerciseActions({
   editor, canWrite, canDelete, setMode, setPosition, focusField, allowNavigation, onIssues,
 }: UseExerciseActionsOptions) {
+  const t = useT()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   // Which action keeps it busy, so that action's button can name it (“Publishing”).

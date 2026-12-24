@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useRef, useState, type ReactNode } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { Check, Clock, FileArchive, Link2, RefreshCw, TriangleAlert, Upload, X } from "lucide-react"
@@ -67,6 +68,7 @@ export function DeviceImageField({ variantIndex, deviceIndex, disabled, compact 
    */
   baseVariantIndex?: number
 }) {
+  const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { control, getValues, setValue } = form
   const base = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}` as const
