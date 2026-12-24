@@ -26,7 +26,7 @@ describe("FeedbackLink", () => {
 
   it("is an account menu item, not a root layout element", () => {
     const read = (f: string) => readFileSync(join(__dirname, "..", f), "utf8")
-    expect(read("components/shell/TopBar.tsx")).toContain("feedback={<FeedbackLink />}")
+    expect(read("components/shell/ShellAccount.tsx")).toContain("feedback={<FeedbackLink />}")
     expect(read("app/layout.tsx")).not.toContain("FeedbackLink")
   })
 
