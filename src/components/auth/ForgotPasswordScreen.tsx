@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button"
 import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { useGuestOnly } from "@/lib/useGuestOnly"
-import { MailCheck } from "lucide-react"
+import { MailPicture } from "@/components/state-pictures/StatePicture"
 import { AuthLayout } from "./AuthLayout"
 import { keepTypedEmail, typedEmail } from "@/lib/typedEmail"
 import { AuthHeading, AuthPane, AuthSwitch } from "./parts"
@@ -109,7 +109,7 @@ export function ForgotPasswordScreen() {
     return (
       <AuthLayout reversed={true} variant="recover">
         <AuthPane>
-          <MailCheck size={32} className="text-action" aria-hidden />
+          <MailPicture />
           <AuthHeading title={t("forgotPassword.checkEmailTitle")} subtitle={t("forgotPassword.checkEmailBody")} />
           <ResendMail resend={() => sendResetMail(submittedEmail)} onChangeAddress={() => setSubmittedEmail(null)} />
           <AuthSwitch href={signInHref} action={t("forgotPassword.backToSignIn")} />

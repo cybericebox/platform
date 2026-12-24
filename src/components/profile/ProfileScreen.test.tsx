@@ -41,7 +41,7 @@ describe("ProfileScreen session check", () => {
     get.mockRejectedValue(new ApiError(503, null, undefined, undefined, 50310, undefined, "0123abcd-0000-0000-0000-000000000000"))
     await render()
     expect(host.querySelector(".ib-error--page")).not.toBeNull()
-    expect(host.textContent).toContain("500")
+    expect(host.querySelector('[data-state-picture="torn"]')).not.toBeNull()
     expect(host.textContent).toContain("50310-0123abcd")
 
     get.mockRejectedValue(new ApiError(503, null, undefined, undefined, 50310, undefined, "0123abcd-0000-0000-0000-000000000000"))

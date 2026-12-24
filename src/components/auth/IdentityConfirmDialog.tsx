@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react"
 
 import { apiGet, ApiError } from "@/api/client"
 import { REAUTH_REQUIRED, getSecondFactorStatus, type SecondFactorStatus } from "@/api/secondFactor"
+import { ConfirmPicture } from "@/components/state-pictures/StatePicture"
 import { ConfirmFields, confirmErrorPlace, useConfirmForm } from "@/components/profile/StepUpFields"
 import type { Account } from "@/components/profile/types"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -17,6 +18,9 @@ import { confirmMethods } from "@/lib/stepUp"
 
 type Loaded = { status: SecondFactorStatus; hasPassword: boolean }
 
+/** How long the confirmed picture stays before the dialog closes; the held request goes on at once. */
+export const CONFIRMED_MS = 700
+
 /**
  * "Confirm it is you", over whatever the person was doing: any request the backend answers with STEP_UP_REQUIRED opens it
  * (lib/identityConfirm) and goes on by itself after the confirmation. Mounted once, in the root layout.
@@ -28,6 +32,8 @@ export function IdentityConfirmDialog() {
   const [data, setData] = useState<Loaded | null>(null)
   const [loadError, setLoadError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
+  const [confirmed, setConfirmed] = useState(false)
+  const closingRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [formError, setFormError] = useTextState()
 
   const methods = data ? confirmMethods(data.status, passkeysSupported()) : []
@@ -51,6 +57,9 @@ export function IdentityConfirmDialog() {
       setData(null)
       setFormError(null)
       reset()
+      clearTimeout(closingRef.current)
+      setConfirmed(false)
+      setBusy(false)
       setOpen(true)
       void load()
     }
@@ -60,7 +69,7 @@ export function IdentityConfirmDialog() {
       settle.current = resolve
       start.current()
     }))
-    return () => { unregister(); settle.current?.(false); settle.current = null }
+    return () => { unregister(); clearTimeout(closingRef.current); settle.current?.(false); settle.current = null }
   }, [])
 
   // closing forgets what was typed (the password, a code)
@@ -91,7 +100,11 @@ export function IdentityConfirmDialog() {
     form.setFieldError(null)
     try {
       await form.confirm()
-      close(true)
+      // the request that was waiting goes on; the dialog stays for a moment to show that it is done
+      settle.current?.(true)
+      settle.current = null
+      setConfirmed(true)
+      closingRef.current = setTimeout(() => { setBusy(false); close(true) }, CONFIRMED_MS)
     } catch (err) {
       if (err instanceof ApiError && err.code === REAUTH_REQUIRED) {
         redirectToSignInAgain(err.signInUrl, window.location.href)
@@ -100,7 +113,6 @@ export function IdentityConfirmDialog() {
       const place = confirmErrorPlace(err, method)
       if (place.field) form.setFieldError(place.field)
       else setFormError(place.form ?? null)
-    } finally {
       setBusy(false)
     }
   }
@@ -117,7 +129,8 @@ export function IdentityConfirmDialog() {
       error={formError}
       onConfirm={() => { void submit() }}
     >
-      <div ref={body} className="flex min-h-32 flex-col justify-center">
+      <div ref={body} className="flex min-h-52 flex-col justify-center gap-4">
+        {data && method && <ConfirmPicture kind={method} ok={confirmed} />}
         {data ? (
           <ConfirmFields
             idPrefix="identity"

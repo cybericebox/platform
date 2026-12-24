@@ -9,6 +9,7 @@ import { FeedbackLink } from "@/components/FeedbackLink"
 import { CREST_SRC } from "@/components/brand/Logo"
 import { Button } from "@/components/ui/button"
 import { errorCode } from "@/components/ui/load-error"
+import { LoadErrorPicture, NotFoundPicture } from "@/components/state-pictures/StatePicture"
 
 import { errorKind, reference, reportHref } from "@/lib/errorReport"
 import { cn } from "@/utils/cn"
@@ -26,7 +27,7 @@ export function goBack() {
 }
 
 /**
- * The one error / not-found screen of the app (DS patterns/error-page): big muted status, title,
+ * The one error / not-found screen of the app (DS patterns/error-page): the state picture, title,
  * one line, actions and, for errors with a platform code, "Error code: {code}".
  * `page` — the shell could not render (global error, route-level not found): centred in the viewport
  * with the thin footer. `block` — the shell is there and only the content failed: the same column
@@ -69,7 +70,7 @@ export function ErrorPage({ status, title, body, onRetry, error, report = false,
   const Title = page ? "h1" : "h2"
   const column = (
     <>
-      <p className="ib-error__code" aria-hidden="true">{status}</p>
+      {status === 404 ? <NotFoundPicture /> : <LoadErrorPicture />}
       <Title className="ib-error__title">{title}</Title>
       <p className="ib-error__text">{body}</p>
       <div className="ib-error__actions">
