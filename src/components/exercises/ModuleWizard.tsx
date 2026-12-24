@@ -13,6 +13,9 @@ import { Segmented } from "@/components/ui/segmented"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import RichTextEditor from "@/components/editor/RichTextEditor"
+import { answerValueError } from "@/lib/editor/schemas/task"
+import { richTextHasContent } from "@/lib/hintText"
 import { Wizard, type WizardStep } from "@/components/ui/wizard"
 import { useT } from "@/i18n/useT"
 import { DIFFICULTY_LEVELS } from "@/lib/catalogList"
@@ -58,6 +61,8 @@ export function ModuleWizard({ access, eventId, userId, brain, canImport, onImpo
   const [taskName, setTaskName] = useState("")
   const [level, setLevel] = useState<Difficulty>("easy")
   const [lab, setLab] = useState(false)
+  const [text, setText] = useState<Record<string, unknown> | null>(null)
+  const [flag, setFlag] = useState("")
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -76,8 +81,9 @@ export function ModuleWizard({ access, eventId, userId, brain, canImport, onImpo
   }
   function checkTask(): boolean {
     const found = taskSchema.shape.Name.safeParse(taskName)
-    setErrors(found.success ? {} : { Task: found.error.issues[0].message })
-    return found.success
+    const wrongFlag = kind === "practice" && flag.trim() ? answerValueError("flag", flag.trim()) : null
+    setErrors({ ...(found.success ? {} : { Task: found.error.issues[0].message }), ...(wrongFlag ? { Flag: wrongFlag } : {}) })
+    return found.success && !wrongFlag
   }
 
   async function submit() {
@@ -87,7 +93,13 @@ export function ModuleWizard({ access, eventId, userId, brain, canImport, onImpo
       // A module made by an earlier try is not made twice.
       const made = created.current ??= await createExercise({ ...identitySchema.parse({ Name: name, Description: description, Tags: tags }), ...(owner ? { OwnerEventID: owner } : {}) })
       const draft = emptyDraft()
-      draft.Variants[0].Tasks = [{ ...emptyTask("task_1", kind), Name: taskName.trim(), ...(kind === "practice" ? { Difficulty: level } : {}) }]
+      const task = { ...emptyTask("task_1", kind), Name: taskName.trim() }
+      if (kind === "practice") {
+        task.Difficulty = level
+        if (richTextHasContent(text)) task.Description = text
+        if (flag.trim()) task.Check.Answer.Values = [flag.trim()]
+      }
+      draft.Variants[0].Tasks = [task]
       await saveDraft(made.ID, toSaveDraftInput(draft), made.DraftRevision ?? "")
       if (userId) rememberEditorPosition(userId, made.ID, { ...DEFAULT_EDITOR_POSITION, tab: lab && labAllowed && kind === "practice" ? "infrastructure" : "tasks" })
       router.push(`${exerciseHref(made.ID)}&edit=1`)
@@ -105,7 +117,7 @@ export function ModuleWizard({ access, eventId, userId, brain, canImport, onImpo
       if (way === "brain") { router.push("/assistant/"); return false }
       if (way === "archive") { onImport(); return false }
       return true
-    }, content: <div role="radiogroup" aria-label={t("exercises.create.step.way")} className="grid gap-3">
+    }, content: <div role="radiogroup" aria-label={t("exercises.create.step.way")} className={cn("grid gap-4", ways.length > 2 ? "md:grid-cols-3" : "md:grid-cols-2")}>
       {ways.map((value) => {
         const Icon = WAYS[value]
         return <label key={value} className={cn("flex cursor-pointer items-start gap-3 rounded-lg border p-4 hover:bg-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring", way === value ? "border-[var(--ib-action)]" : "border-border")}>
@@ -116,30 +128,36 @@ export function ModuleWizard({ access, eventId, userId, brain, canImport, onImpo
         </label>
       })}
     </div> }] : []),
-    { key: "module", title: t("exercises.create.step.module"), check: checkModule, content: <div className="grid gap-4">
+    { key: "module", title: t("exercises.create.step.module"), check: checkModule, content: <div className="grid flex-1 content-start gap-x-8 gap-y-4 md:grid-cols-2">
+      <div className="grid content-start gap-4">
       <div><FieldLabel htmlFor={`${ids}-name`} text={t("admin.ex.field.name")} required />
         <Input id={`${ids}-name`} autoFocus aria-required value={name} {...invalid("Name")} onChange={(event) => { settle("Name"); setName(event.target.value) }} />{message("Name")}</div>
-      <div><FieldLabel htmlFor={`${ids}-description`} text={t("exercises.create.description")} helpText={t("exercises.create.descriptionHelp")} />
-        <Textarea id={`${ids}-description`} rows={3} value={description} {...invalid("Description")} onChange={(event) => { settle("Description"); setDescription(event.target.value) }} />{message("Description")}</div>
       <div><FieldLabel htmlFor={`${ids}-tags`} text={t("exercises.create.tags")} helpText={t("exercises.create.tagsHelp")} />
         <TagInput id={`${ids}-tags`} value={tags} onChange={(next) => { settle("Tags"); setTags(next) }} {...invalid("Tags")} />{message("Tags")}</div>
       {owners.length > 1 && <div><FieldLabel as="span" className="mb-1" text={t("exercises.create.owner")} required helpText={t("exercises.create.ownerHelp")} />
         <SelectMenu ariaLabel={t("exercises.create.owner")} className="w-full" value={owner ?? NONE} placeholder={t("exercises.create.ownerPick")} onChange={(value) => { settle("Owner"); setOwner(value) }} options={owners.map(({ value, label }) => ({ value, label }))} />{message("Owner")}</div>}
+      </div>
+      <div><FieldLabel htmlFor={`${ids}-description`} text={t("exercises.create.description")} helpText={t("exercises.create.descriptionHelp")} />
+        <Textarea id={`${ids}-description`} rows={9} value={description} {...invalid("Description")} onChange={(event) => { settle("Description"); setDescription(event.target.value) }} />{message("Description")}</div>
     </div> },
-    { key: "task", title: t("exercises.create.step.task"), check: checkTask, content: <div className="grid gap-4">
-      <div><FieldLabel as="span" className="mb-1" text={t("exercises.create.kind")} helpText={t("exercises.create.kindHelp")} />
-        <Segmented ariaLabel={t("exercises.create.kind")} value={kind} onChange={(value) => setKind(value as TaskKind)} options={(["practice", "theory"] as const).map((value) => ({ value, label: t(`exercises.create.kind.${value}`) }))} /></div>
-      <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+    { key: "task", title: t("exercises.create.step.task"), check: checkTask, content: <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
+      <div className="grid content-start gap-4 sm:grid-cols-[1fr_12rem]">
         <div><FieldLabel htmlFor={`${ids}-task`} text={t("exercises.create.taskName")} required />
           <Input id={`${ids}-task`} autoFocus aria-required value={taskName} {...invalid("Task")} onChange={(event) => { settle("Task"); setTaskName(event.target.value) }} />{message("Task")}</div>
         {kind === "practice" && <div><FieldLabel as="span" className="mb-1" text={t("exercises.create.level")} />
           <SelectMenu ariaLabel={t("exercises.create.level")} className="w-full" value={level} onChange={(value) => setLevel(value as Difficulty)} options={DIFFICULTY_LEVELS.map((value) => ({ value, label: t(`admin.ex.difficulty.${value}`) }))} /></div>}
-      </div>
-      {kind === "practice" && labAllowed && <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-4">
+        <div className="sm:col-span-2"><FieldLabel as="span" className="mb-1" text={t("exercises.create.kind")} helpText={t("exercises.create.kindHelp")} />
+          <Segmented ariaLabel={t("exercises.create.kind")} value={kind} onChange={(value) => setKind(value as TaskKind)} options={(["practice", "theory"] as const).map((value) => ({ value, label: t(`exercises.create.kind.${value}`) }))} /></div>
+        {kind === "practice" && <div className="sm:col-span-2"><FieldLabel htmlFor={`${ids}-flag`} text={t("ed.b.kind.flag")} helpText={t("exercises.create.flagHelp")} />
+          <Input id={`${ids}-flag`} className="font-mono" placeholder="ICE{…}" spellCheck={false} autoComplete="off" value={flag} {...invalid("Flag")} onChange={(event) => { settle("Flag"); setFlag(event.target.value) }} />{message("Flag")}</div>}
+        {kind === "practice" && labAllowed && <label className="flex cursor-pointer sm:col-span-2 items-start gap-3 rounded-lg border border-border p-4">
         <Switch checked={lab} onCheckedChange={setLab} aria-label={t("exercises.create.lab")} className="mt-0.5" />
         <span className="min-w-0"><span className="block text-sm font-medium text-foreground">{t("exercises.create.lab")}</span><span className="mt-0.5 block text-sm text-muted-foreground">{t("exercises.create.labHelp")}</span></span>
       </label>}
+      </div>
+      {kind === "practice" && <div className="flex min-h-0 flex-col"><FieldLabel as="span" className="mb-1" text={t("admin.exTask.description")} helpText={t("exercises.create.textHelp")} />
+        <RichTextEditor ariaLabel={t("admin.exTask.description")} value={text} onChange={setText} minHeightClassName="min-h-52" /></div>}
     </div> },
   ]
-  return <Wizard title={t("exercises.create.title")} steps={steps} submitLabel={t("exercises.create.submit")} busy={busy} busyLabel={t("exercises.create.busy")} error={error} onSubmit={submit} onClose={onClose} />
+  return <Wizard broad title={t("exercises.create.title")} steps={steps} submitLabel={t("exercises.create.submit")} busy={busy} busyLabel={t("exercises.create.busy")} error={error} onSubmit={submit} onClose={onClose} />
 }

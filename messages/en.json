@@ -2279,5 +2279,7 @@
   "exercises.create.level": "Difficulty",
   "exercises.create.lab": "Needs infrastructure",
   "exercises.create.labHelp": "Machines or a network for the task. The schema opens after creation.",
-  "ed.c.diagram.empty": "No devices yet. Add the first one."
+  "ed.c.diagram.empty": "No devices yet. Add the first one.",
+  "exercises.create.flagHelp": "The answer a participant submits. It can be added later.",
+  "exercises.create.textHelp": "What the participant reads in the task. It can be added later."
 }

@@ -21,7 +21,7 @@ export type WizardStep = {
  * Creating an object step by step: the steps stay on top, the buttons at the bottom, only the step scrolls. Nothing is
  * created before the last button. A click beside the dialog does not close it, so what is typed is not lost.
  */
-export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide, extra, at: sent, onSubmit, onClose }: {
+export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide, broad, extra, at: sent, onSubmit, onClose }: {
   title: string
   steps: readonly WizardStep[]
   submitLabel: string
@@ -30,6 +30,8 @@ export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide
   error?: string | null
   /** Room for an editor with its preview. */
   wide?: boolean
+  /** The full width, no taller than an ordinary wizard: fields side by side. */
+  broad?: boolean
   /** A rare action beside Cancel. */
   extra?: ReactNode
   /** Opens this step when it changes (a refusal that came after the last button). */
@@ -66,7 +68,7 @@ export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide
 
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
     <DialogContent aria-describedby={undefined} onInteractOutside={(event) => event.preventDefault()}
-      className={cn("flex flex-col gap-0 overflow-hidden !p-0", steps.length === 1 ? "max-h-[calc(100dvh-2rem)] max-w-xl" : wide ? "h-[calc(100dvh-3rem)] max-w-7xl" : "h-[min(calc(100dvh-2rem),40rem)] max-w-3xl")}>
+      className={cn("flex flex-col gap-0 overflow-hidden !p-0", steps.length === 1 ? "max-h-[calc(100dvh-2rem)] max-w-xl" : wide ? "h-[calc(100dvh-3rem)] max-w-7xl" : broad ? "h-[min(calc(100dvh-2rem),33rem)] max-w-7xl" : "h-[min(calc(100dvh-2rem),40rem)] max-w-3xl")}>
       <DialogHeader className="shrink-0 space-y-3 border-b border-border px-6 pb-4 pt-5">
         <DialogTitle>{title}</DialogTitle>
         {steps.length > 1 && <ol aria-label={t("ui.wizard.steps")} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">

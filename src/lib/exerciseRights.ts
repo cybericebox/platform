@@ -10,6 +10,14 @@ import type { ExerciseOwnership, ExercisePermissions } from "@/api/exercises/cat
 
 export type RbacCheck = (permission: string) => boolean
 
+/**
+ * The catalog opens for whoever holds at least one right about modules: a role over the whole catalog, an event's
+ * modules, or a module given to them. Without any there is nothing here for the person.
+ */
+export function hasCatalogAccess(access: ExerciseAccess): boolean {
+  return access.IsAdmin || access.CanCreateCatalog || access.CanPublish || access.CanDelete || access.CanExport || access.CanImport || access.Events.length > 0 || access.HasModuleGrants
+}
+
 /** Rights derived from RBAC only — used when /exercises/access is unavailable. */
 export function accessFromRbac(can: RbacCheck): ExerciseAccess {
   return {
