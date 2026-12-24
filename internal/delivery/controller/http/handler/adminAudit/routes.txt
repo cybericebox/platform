@@ -2,6 +2,7 @@ DELETE /api/access/groups/:id
 DELETE /api/access/groups/:id/members/:userID
 DELETE /api/auth/passkeys/:id
 DELETE /api/auth/totp
+DELETE /api/brain/connection
 DELETE /api/events/:id
 DELETE /api/events/:id/manage/analytics/integrity/dismissals/:dismissalID
 DELETE /api/events/:id/manage/analytics/integrity/solves/:teamChallengeID/review
@@ -104,6 +105,7 @@ POST /api/auth/passkeys/registration/finish
 POST /api/auth/recovery-codes
 POST /api/auth/totp/begin
 POST /api/auth/totp/finish
+POST /api/brain/connection
 POST /api/events
 POST /api/events/:id/archive
 POST /api/events/:id/manage/analytics/integrity/dismissals
