@@ -10,7 +10,7 @@
 export type StepKey = string
 
 /** The stages the page has a name for. */
-export const KNOWN_STEPS = ["app", "condition", "environment", "check", "test", "measure", "author", "build", "exploit", "solve", "grade", "archive"] as const
+export const KNOWN_STEPS = ["author", "build", "provision", "configure", "snapshot", "exploit", "solve", "grade", "archive"] as const
 
 export type StepStatus = "pending" | "running" | "done" | "failed" | "skipped"
 

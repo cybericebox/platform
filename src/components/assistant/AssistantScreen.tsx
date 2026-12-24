@@ -24,7 +24,7 @@ import { cn } from "@/utils/cn"
 import { ChatPane } from "./ChatPane"
 import { WorkPane } from "./WorkPane"
 
-const SCENARIOS: DemoScenario[] = ["ok", "fail", "trivial"]
+const SCENARIOS: DemoScenario[] = ["static", "auto", "live", "fail", "trivial"]
 
 /** How long to wait before reading a lost stream again; the wait grows with every failure in a row. */
 const RETRY_MS = [1000, 2000, 5000, 10_000]
@@ -198,9 +198,9 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
             options={[{ value: "chat", label: t("exercises.assistant.chat") }, { value: "work", label: t("exercises.assistant.work") }]} />}
           {dropped !== null && <p role="status" className="text-sm text-muted-foreground">{t("exercises.assistant.reconnecting")}</p>}
           {closed && <p role="status" className="text-sm text-muted-foreground">{t("exercises.assistant.closed")}</p>}
-          <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)]">
             <ChatPane className={cn(!showChat && "hidden lg:flex")} messages={state.messages} failure={state.steps.some((step) => step.status === "failed") ? null : state.error} attachments={state.attachments} attaching={pending === "attach"}
-              ideas={ideas} onRetryIdeas={() => setIdeasKey((key) => key + 1)}
+              specReady={state.status === "ready" && state.spec !== null} ideas={ideas} onRetryIdeas={() => setIdeasKey((key) => key + 1)}
               busy={busy} canSend={!closed && canSend(state)} closed={closed}
               onSend={(text) => void send(text)} onStop={() => void run("stop", (id) => source.stop(id))}
               onAttach={(file) => void run("attach", (id) => source.attach(id, file))}

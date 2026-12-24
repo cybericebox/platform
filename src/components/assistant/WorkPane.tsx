@@ -114,11 +114,12 @@ function StepMark({ step, index }: { step: StepState; index: number }) {
 function StepRow({ step, index, state, now }: { step: StepState; index: number; state: SessionState; now: number }) {
   const t = useT()
   const lines = state.logs[step.key] ?? []
-  const detail: "runs" | "measure" | "log" | null = (step.key === "test" || step.key === "solve") && state.runs.length > 0 ? "runs"
-    : step.key === "measure" && state.measure ? "measure"
+  const detail: "runs" | "measure" | "log" | null = step.key === "solve" && state.runs.length > 0 ? "runs"
+    : step.key === "solve" && state.measure ? "measure"
     : lines.length > 0 ? "log" : null
-  // What the author came for is open without a click: the stage that is running, a failed one, and the measurement.
-  const auto = step.status === "running" || step.status === "failed" || detail === "measure"
+  // What the author came for is open without a click: the stage that is running, a failed one, and a doubt about the level.
+  const measured = step.key === "solve" ? state.measure : null
+  const auto = step.status === "running" || step.status === "failed" || Boolean(measured?.trivial)
   const [chosen, setChosen] = useState<boolean | null>(null)
   const open = detail !== null && (chosen ?? auto)
   const duration = stepDuration(step, now)
@@ -137,7 +138,10 @@ function StepRow({ step, index, state, now }: { step: StepState; index: number; 
     </button>
     {step.error && <div className="pb-2 pl-7"><FailureNote text={step.error} /></div>}
     {open && <div id={panel} className="pb-3 pl-7">
-      {detail === "runs" ? <RunList runs={state.runs} /> : detail === "measure" ? <MeasureView measure={state.measure!} /> : <LogView lines={lines} label={label} />}
+      {detail === "log" ? <LogView lines={lines} label={label} /> : <div className="flex flex-col gap-3">
+        {measured && <MeasureView measure={measured} />}
+        {state.runs.length > 0 && <RunList runs={state.runs} />}
+      </div>}
     </div>}
   </li>
 }

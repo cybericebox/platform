@@ -22,7 +22,7 @@ import { AssistantScreen } from "./AssistantScreen"
 
 /** The scripted source at a speed that finishes within a test, standing in for the service. */
 function fastSource(): AssistantSource {
-  const source = createMockSource("ok", 2000)
+  const source = createMockSource("auto", 2000)
   return { ...source, open: vi.fn(source.open), send: vi.fn(source.send), start: vi.fn(source.start), save: vi.fn(source.save) }
 }
 

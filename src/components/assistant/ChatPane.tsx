@@ -65,7 +65,7 @@ function Ideas({ state, onRetry, onPick }: { state: IdeasState; onRetry: () => v
   </div>
 }
 
-export function ChatPane({ messages, failure = null, attachments, attaching, ideas, onRetryIdeas, busy, canSend, closed, onSend, onStop, onAttach, onDetach, className }: {
+export function ChatPane({ messages, failure = null, attachments, attaching, ideas, onRetryIdeas, busy, canSend, closed, specReady = false, onSend, onStop, onAttach, onDetach, className }: {
   messages: ChatMessage[]
   attachments: Attachment[]
   /** A file is being uploaded. */
@@ -77,6 +77,8 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
   /** The assistant is replying. */
   busy: boolean
   canSend: boolean
+  /** The description of the module is complete and stands beside the conversation. */
+  specReady?: boolean
   closed: boolean
   onSend: (text: string) => void
   onStop: () => void
@@ -153,6 +155,7 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
               </div>}
           </li>)}
           {waiting && <li className="flex"><Spinner size="sm" label={t("exercises.assistant.replying")} /></li>}
+          {specReady && last?.role === "user" && !failure && <li className="text-sm leading-6 text-foreground">{t("exercises.assistant.specReady")}</li>}
           {failure && <li><FailureNote text={failure} /></li>}
         </ol>}
     </div>

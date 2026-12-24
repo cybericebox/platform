@@ -1,13 +1,17 @@
-// A stand-in for the assistant service, used until the real contract is wired in. It plays one
-// typical session in the browser: a short conversation, the stages of the work, test runs and a
-// result. Its texts are sample data and live in demo.json.
+// A stand-in for the assistant service: it plays a typical session of each kind of task in the browser (a short
+// conversation, the stages of the work, test runs and a result), for looking at the screen without the service. Its texts are sample data and live in demo.json.
 import demo from "./demo.json"
 import type { AssistantEvent, AssistantEventBody, AssistantSource, Attachment, Idea, Measure, RunVerdict, StepKey, TaskSpec } from "./types"
 
-/** ok: everything succeeds. fail: the environment does not build. trivial: the task is solved at once. */
-export type DemoScenario = "ok" | "fail" | "trivial"
+/**
+ * static: no infrastructure. auto: machines that set themselves up when they start. live: machines that also need work on the
+ * running system, whose state is then saved. fail: the state could not be saved. trivial: the task is solved at once.
+ */
+export type DemoScenario = "static" | "auto" | "live" | "fail" | "trivial"
 
-const PLAN: StepKey[] = ["app", "condition", "environment", "check", "test", "measure", "archive"]
+const AUTO: StepKey[] = ["author", "build", "exploit", "solve", "archive"]
+const LIVE: StepKey[] = ["author", "provision", "configure", "snapshot", "exploit", "solve", "archive"]
+const PLANS: Record<DemoScenario, StepKey[]> = { static: ["author", "solve", "archive"], auto: AUTO, live: LIVE, fail: LIVE, trivial: AUTO }
 
 interface Session {
   events: AssistantEvent[]
@@ -18,7 +22,7 @@ interface Session {
   files: Attachment[]
 }
 
-export function createMockSource(scenario: DemoScenario = "ok", speed = 1): AssistantSource {
+export function createMockSource(scenario: DemoScenario = "auto", speed = 1): AssistantSource {
   const sessions = new Map<string, Session>()
   let counter = 0
 
@@ -58,7 +62,7 @@ export function createMockSource(scenario: DemoScenario = "ok", speed = 1): Assi
     script[0][0] = 900
     script.push([60, () => emit(target, { type: "message_end", id })])
     if (index === demo.replies.length - 1) {
-      script.push([200, () => emit(target, { type: "spec", spec: demo.spec as TaskSpec })])
+      script.push([200, () => emit(target, { type: "spec", spec: { ...demo.spec, kind: scenario === "static" ? "static" : "dynamic" } as TaskSpec })])
       script.push([0, () => emit(target, { type: "status", status: "ready" })])
     }
     play(target, script)
@@ -73,36 +77,34 @@ export function createMockSource(scenario: DemoScenario = "ok", speed = 1): Assi
       script.push([500, () => emit(target, { type: "step", key, status: failure ? "failed" : "done", at: Date.now(), error: failure })])
     }
     script.push([0, () => emit(target, { type: "status", status: "working" })])
-    script.push([0, () => emit(target, { type: "plan", steps: PLAN })])
-    step("app", demo.logs.app, 500)
-    step("condition", demo.logs.condition, 600)
-    if (scenario === "fail") {
-      step("environment", demo.failLog, 500, demo.failError)
-      script.push([0, () => { target.working = false; emit(target, { type: "status", status: "failed" }) }])
-      play(target, script)
-      return
+    const plan = PLANS[scenario]
+    script.push([0, () => emit(target, { type: "plan", steps: plan })])
+    for (const key of plan.slice(0, plan.indexOf("solve"))) {
+      if (scenario === "fail" && key === "snapshot") {
+        step(key, demo.failLog, 500, demo.failError)
+        script.push([0, () => { target.working = false; emit(target, { type: "status", status: "failed" }) }])
+        play(target, script)
+        return
+      }
+      step(key, demo.logs[key as keyof typeof demo.logs], key === "configure" ? 900 : 500)
     }
-    step("environment", demo.logs.environment, 450)
-    step("check", demo.logs.check, 700)
 
     const runs = scenario === "trivial" ? [demo.runs[2].slice(0, 3), demo.runs[2].slice(0, 2), demo.runs[2].slice(0, 3)] : demo.runs
     const verdicts = (scenario === "trivial" ? ["solved", "solved", "solved"] : demo.verdicts) as RunVerdict[]
-    script.push([300, () => emit(target, { type: "step", key: "test", status: "running", at: Date.now() })])
+    script.push([300, () => emit(target, { type: "step", key: "solve", status: "running", at: Date.now() })])
     runs.forEach((actions, index) => {
       const run = index + 1
       script.push([400, () => emit(target, { type: "run", run, total: runs.length })])
       actions.forEach((action, n) => script.push([700, () => emit(target, { type: "action", run, n: n + 1, ...action })]))
       script.push([300, () => emit(target, { type: "run", run, total: runs.length, verdict: verdicts[index], actions: actions.length })])
     })
-    script.push([300, () => emit(target, { type: "step", key: "test", status: "done", at: Date.now() })])
 
     const solved = verdicts.filter((verdict) => verdict === "solved").length
     const measure: Measure = scenario === "trivial"
-      ? { runs: runs.length, solved, actionsMedian: 3, band: "foundation", calibrated: false, trivial: true }
+      ? { runs: runs.length, solved, actionsMedian: 3, band: "elementary", calibrated: false, trivial: true }
       : { runs: runs.length, solved, actionsMedian: 7, band: "medium", calibrated: false, trivial: false, solverVersion: "demo-1" }
-    script.push([300, () => emit(target, { type: "step", key: "measure", status: "running", at: Date.now() })])
     script.push([900, () => emit(target, { type: "measure", measure })])
-    script.push([0, () => emit(target, { type: "step", key: "measure", status: "done", at: Date.now() })])
+    script.push([0, () => emit(target, { type: "step", key: "solve", status: "done", at: Date.now() })])
     step("archive", demo.logs.archive, 250)
     script.push([0, () => emit(target, { type: "archive", name: "sluzhbovi-notatky.zip", size: 151_300_000 })])
     script.push([0, () => { target.working = false; emit(target, { type: "status", status: "done" }) }])
@@ -117,7 +119,7 @@ export function createMockSource(scenario: DemoScenario = "ok", speed = 1): Assi
       const target = session(id)
       // A session seeded from a task already has its description.
       if (seed) {
-        emit(target, { type: "spec", spec: demo.spec as TaskSpec })
+        emit(target, { type: "spec", spec: { ...demo.spec, kind: scenario === "static" ? "static" : "dynamic" } as TaskSpec })
         emit(target, { type: "status", status: "ready" })
       }
       return id
