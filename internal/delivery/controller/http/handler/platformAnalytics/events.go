@@ -170,6 +170,7 @@ func (h *Handler) events(ctx *gin.Context) {
 // @Param table query string true "events, series or upcoming"
 // @Param from query string false "period start (RFC 3339); omitted means all time"
 // @Param to query string false "period end, exclusive (RFC 3339); omitted means now"
+// @Param status query []string false "table=events: lifecycle status, repeated" collectionFormat(multi)
 // @Success 200 {string} string "CSV"
 // @Router /analytics/events/export.csv [get]
 func (h *Handler) exportEvents(ctx *gin.Context) {
@@ -189,7 +190,7 @@ func (h *Handler) exportEvents(ctx *gin.Context) {
 	if table == "events" {
 		// The per-event table is exported whole, with the search and the sorting of the screen.
 		q, valid := parseTableQuery(ctx, platformAnalyticsUseCase.EventSortColumns, false)
-		if !valid {
+		if !valid || !parseStatuses(ctx, &q) {
 			return
 		}
 		var all platformAnalyticsUseCase.EventsTable

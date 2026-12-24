@@ -156,6 +156,12 @@ const docTemplate = `{
                         "description": "include the archived groups",
                         "name": "archived",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only the groups this person is in; for a holder of access.groups.manage",
+                        "name": "member",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1797,6 +1803,16 @@ const docTemplate = `{
                         "description": "period end, exclusive (RFC 3339); omitted means now",
                         "name": "to",
                         "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "table=events: lifecycle status, repeated",
+                        "name": "status",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1836,6 +1852,16 @@ const docTemplate = `{
                         "type": "string",
                         "description": "tag or name",
                         "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "lifecycle status, repeated: not_published, published, started, finished, withdrawn",
+                        "name": "status",
                         "in": "query"
                     },
                     {
@@ -2217,14 +2243,22 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "exercise tag",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "exercise tag, repeated: any of them",
                         "name": "category",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "difficulty: elementary, easy, medium, hard, expert",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "difficulty, repeated: elementary, easy, medium, hard, expert",
                         "name": "level",
                         "in": "query"
                     }
@@ -2253,7 +2287,7 @@ const docTemplate = `{
         },
         "/analytics/tasks/export.csv": {
             "get": {
-                "description": "table=tasks (usage and calibration) or table=unsolved (used tasks nobody solved). The category and level filters apply.",
+                "description": "table=tasks (usage and calibration) or table=unsolved (used tasks nobody solved). The category and level filters, the search and the sorting apply to both.",
                 "produces": [
                     "text/csv"
                 ],
@@ -2282,14 +2316,22 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "exercise tag",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "exercise tag, repeated: any of them",
                         "name": "category",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "difficulty: elementary, easy, medium, hard, expert",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "difficulty, repeated: elementary, easy, medium, hard, expert",
                         "name": "level",
                         "in": "query"
                     }
@@ -2328,14 +2370,119 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "exercise tag",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "exercise tag, repeated: any of them",
                         "name": "category",
                         "in": "query"
                     },
                     {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "difficulty, repeated: any of them",
+                        "name": "level",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
-                        "description": "difficulty",
+                        "description": "exercise or task name",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "column",
+                        "name": "sortBy",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "asc | desc",
+                        "name": "sortDir",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1-based page",
+                        "name": "page",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/pagination.OffsetPage-platformAnalytics_taskRowResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/analytics/tasks/unsolved": {
+            "get": {
+                "description": "The rows of the task usage table without a single solve, with the same filters, search and sorting.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "platform-analytics"
+                ],
+                "summary": "Platform analytics: the used tasks nobody solved (searched, sorted, paged)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "period start (RFC 3339); absent = all time",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "period end, exclusive (RFC 3339); absent = now",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "exercise tag, repeated: any of them",
+                        "name": "category",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "difficulty, repeated: any of them",
                         "name": "level",
                         "in": "query"
                     },
@@ -2467,6 +2614,16 @@ const docTemplate = `{
                         "type": "string",
                         "description": "period end, exclusive (RFC 3339); absent = now",
                         "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "table=people: platform role key, repeated; user = none",
+                        "name": "role",
                         "in": "query"
                     }
                 ],
@@ -33075,7 +33232,7 @@ const docTemplate = `{
         },
         "/notifications/templates/email/preview": {
             "post": {
-                "description": "Renders subject, preheader and body with the dispatch renderer and sample variables (type defaults overlaid by Values). Images are embedded as data: URIs instead of cid: parts. A missing/non-image file or inline images over the per-email cap are 400. Nothing is persisted.",
+                "description": "Renders subject, preheader and body with the dispatch renderer and sample variables (type defaults overlaid by Values). Images are embedded as data: URIs instead of cid: parts. A missing/non-image file or inline images over the per-email cap are 400. Nothing is persisted. A caller who may send broadcasts but may not change templates sees block presets and the uploaded images used by a preset, a saved broadcast template or a published template; any other uploaded image is 400.",
                 "consumes": [
                     "application/json"
                 ],
@@ -34956,6 +35113,38 @@ const docTemplate = `{
                         "description": "page size (default 20)",
                         "name": "pageSize",
                         "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "access group ids, any of them, not archived (repeatable); needs the right to see groups",
+                        "name": "group",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "event ids (repeatable); needs the right to see each of them",
+                        "name": "event",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "participants (default) | staff | everyone",
+                        "name": "eventPart",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "signed in within that many days, 1..365",
+                        "name": "active",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -34977,8 +35166,20 @@ const docTemplate = `{
                             ]
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -35169,7 +35370,7 @@ const docTemplate = `{
         },
         "/users/facets": {
             "get": {
-                "description": "How many users have each value of field (role, status, emailConfirmed or signIn) under the same filters as GET /users (search, role, status, emailConfirmed, signIn, inactiveDays) except the field's own.",
+                "description": "How many users have each value of field (role, status, emailConfirmed or signIn) under the same filters as GET /users (search, role, status, emailConfirmed, signIn, inactiveDays, group, event, eventPart, active) except the field's own. group, event and active have no facet of their own.",
                 "produces": [
                     "application/json"
                 ],
@@ -35184,6 +35385,38 @@ const docTemplate = `{
                         "name": "field",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "as in GET /users",
+                        "name": "group",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "as in GET /users",
+                        "name": "event",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "as in GET /users",
+                        "name": "eventPart",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "as in GET /users",
+                        "name": "active",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -35729,6 +35962,13 @@ const docTemplate = `{
                 "Name": {
                     "type": "string"
                 },
+                "Roles": {
+                    "description": "Roles is filled in the list for a holder of access.groups.manage: the keys of the roles the group holds now, on anything.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "UpdatedAt": {
                     "type": "string"
                 }
@@ -35757,6 +35997,13 @@ const docTemplate = `{
                 },
                 "Name": {
                     "type": "string"
+                },
+                "Roles": {
+                    "description": "Roles is filled in the list for a holder of access.groups.manage: the keys of the roles the group holds now, on anything.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "UpdatedAt": {
                     "type": "string"
@@ -56764,8 +57011,52 @@ const docTemplate = `{
         "messaging.audienceDTO": {
             "type": "object",
             "properties": {
+                "ActiveDays": {
+                    "type": "integer"
+                },
+                "EventIDs": {
+                    "description": "The fields of Kind \"filter\": they narrow together, the values of one are alternatives, an empty one does nothing.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "EventNames": {
+                    "description": "The names of EventIDs, GroupIDs and Roles, each in the order of its list; only in answers.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "EventPart": {
+                    "description": "EventPart is required with EventIDs.",
+                    "type": "string",
+                    "enum": [
+                        "participants",
+                        "staff",
+                        "everyone"
+                    ]
+                },
+                "GroupIDs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "GroupNames": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "Kind": {
                     "type": "string"
+                },
+                "RoleNames": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "Roles": {
                     "type": "array",

@@ -94,6 +94,8 @@ type Querier interface {
 	AttachEventLabAssignmentBindings(ctx context.Context, labID uuid.NullUUID) (int64, error)
 	AvgDailyActiveSince(ctx context.Context, createdAt time.Time) (float64, error)
 	BlobExists(ctx context.Context, contentHash string) (bool, error)
+	// Whether a saved broadcast template of this very scope (no scope_event_id: the platform) uses the file.
+	BroadcastTemplateUsesFile(ctx context.Context, arg BroadcastTemplateUsesFileParams) (bool, error)
 	// Only a running broadcast can be canceled; the sender stops queuing recipients.
 	CancelNotificationBroadcast(ctx context.Context, id uuid.UUID) (int64, error)
 	// Claims the save for one request: a new row, a failed one, or a pending one without an import job whose claim is older
@@ -399,7 +401,10 @@ type Querier interface {
 	// The hidden moderators team: captained by the event owner, admitted and
 	// locked, excluded from every participant, scoring and team-management read.
 	CreateModeratorsTeam(ctx context.Context, arg CreateModeratorsTeamParams) error
+	// The broadcast owns references to the uploaded images of its email body (file_ids): the copy opened from the journal
+	// keeps them after the templates it was made from are gone.
 	CreateNotificationBroadcast(ctx context.Context, arg CreateNotificationBroadcastParams) (NotificationBroadcast, error)
+	// The template owns references to the uploaded images of its email body (file_ids), so the media cleanup keeps them.
 	CreateNotificationBroadcastTemplate(ctx context.Context, arg CreateNotificationBroadcastTemplateParams) (uuid.UUID, error)
 	CreatePlatformLabCapacityObservation(ctx context.Context, arg CreatePlatformLabCapacityObservationParams) (PlatformLabCapacityObservation, error)
 	CreateQuestionCorrection(ctx context.Context, arg CreateQuestionCorrectionParams) error
@@ -1190,7 +1195,8 @@ type Querier interface {
 	// Every grant of a group (platform, event and module), newest first, with the names of the role and of the object.
 	ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListAccessGroupGrantsRow, error)
 	ListAccessGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListAccessGroupMembersRow, error)
-	ListAccessGroups(ctx context.Context, includeArchived bool) ([]ListAccessGroupsRow, error)
+	// roles: the keys of the roles the group holds now, on everything, at an event or at a module.
+	ListAccessGroups(ctx context.Context, arg ListAccessGroupsParams) ([]ListAccessGroupsRow, error)
 	// The changes of the grants, newest first; before_id is the last entry of the page before.
 	ListAccessJournal(ctx context.Context, arg ListAccessJournalParams) ([]ListAccessJournalRow, error)
 	// What the access screens read: the roles of one person, the journal of the grants and the names of the objects.
@@ -1256,6 +1262,8 @@ type Querier interface {
 	ListAssistantStatsTeamFacts(ctx context.Context, arg ListAssistantStatsTeamFactsParams) ([]ListAssistantStatsTeamFactsRow, error)
 	// The random ids teams already have in the statistics of these events.
 	ListAssistantStatsTeamRefs(ctx context.Context, eventIds []uuid.UUID) ([]ListAssistantStatsTeamRefsRow, error)
+	// The names of the events, groups and platform roles an audience points at. live = it can still be chosen.
+	ListBroadcastAudienceNames(ctx context.Context, arg ListBroadcastAudienceNamesParams) ([]ListBroadcastAudienceNamesRow, error)
 	// One row per recipient and channel target of the broadcast (recipients still
 	// waiting for their first attempt have a NULL channel). status_filter is
 	// '' (all), 'error', 'done' or 'waiting' (no attempt yet).
@@ -2010,6 +2018,8 @@ type Querier interface {
 	// effective finish is the earlier of the scheduled and the manual finish
 	// (the epoch when there is none).
 	ListPlatformAnalyticsEventsPage(ctx context.Context, arg ListPlatformAnalyticsEventsPageParams) ([]ListPlatformAnalyticsEventsPageRow, error)
+	// The platform roles the people can be filtered by.
+	ListPlatformAnalyticsRoleKeys(ctx context.Context) ([]string, error)
 	// Platform analytics "Task catalog" (docs/EVENT-ANALYTICS.md §8). Usage and
 	// calibration of catalog tasks across the events that start in the period
 	// [from_at, to_at). The catalog is the exercises table (scope 0); a task is
@@ -2031,7 +2041,8 @@ type Querier interface {
 	// The next events by start date (scheduled, not started and not withdrawn),
 	// with the registrations so far. Not bound to the period.
 	ListPlatformAnalyticsUpcomingEvents(ctx context.Context, arg ListPlatformAnalyticsUpcomingEventsParams) ([]ListPlatformAnalyticsUpcomingEventsRow, error)
-	// kind: all | roles | users. Only active, non-deleted accounts with an email.
+	// kind: all | roles | users | filter. Only active, non-deleted accounts with an email. A filter narrows by every field
+	// that is set; the values of one field are alternatives.
 	ListPlatformBroadcastAudience(ctx context.Context, arg ListPlatformBroadcastAudienceParams) ([]ListPlatformBroadcastAudienceRow, error)
 	ListPlatformGroupAllocations(ctx context.Context) ([]EventTeamGroupAllocation, error)
 	// Capacity over time from the agents' capacity observations, downsampled to buckets of
@@ -3142,7 +3153,7 @@ type Querier interface {
 	// Replaces the data only if nobody changed it since it was read (another scrub); the caller reads again otherwise.
 	UpdateLabArchiveChunkData(ctx context.Context, arg UpdateLabArchiveChunkDataParams) (int64, error)
 	UpdateLabBindingReadiness(ctx context.Context, arg UpdateLabBindingReadinessParams) (int64, error)
-	// Only within its own scope: scope_filter is 'platform' or the Event id.
+	// Only within its own scope: scope_filter is 'platform' or the Event id. The image references follow the new body.
 	UpdateNotificationBroadcastTemplate(ctx context.Context, arg UpdateNotificationBroadcastTemplateParams) (int64, error)
 	UpdatePlatformSMTPProvider(ctx context.Context, arg UpdatePlatformSMTPProviderParams) (MailSmtpConfig, error)
 	UpdateResourceAlarm(ctx context.Context, arg UpdateResourceAlarmParams) (int64, error)

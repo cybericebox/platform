@@ -78,6 +78,18 @@ WHERE deleted_at IS NULL
        OR first_name ILIKE '%' || sqlc.arg(search)::text || '%'
        OR last_name ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR access_user_roles(users.id) && sqlc.arg(roles)::text[])
+  AND (coalesce(cardinality(sqlc.arg(group_ids)::uuid[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM access_group_members m
+                             JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                  WHERE m.user_id = users.id AND m.group_id = ANY(sqlc.arg(group_ids)::uuid[])))
+  AND (coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0
+       OR (sqlc.arg(event_part)::text IN ('participants', 'everyone') AND EXISTS (
+               SELECT 1 FROM event_participants p
+               WHERE p.user_id = users.id AND p.event_id = ANY(sqlc.arg(event_ids)::uuid[]) AND p.status = 2))
+       OR (sqlc.arg(event_part)::text IN ('staff', 'everyone') AND EXISTS (
+               SELECT 1 FROM access_holdings h
+               WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
+  AND (sqlc.arg(active_days)::int = 0 OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))
   AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
   AND (created_at, id) < (sqlc.arg(cursor_created_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
 ORDER BY created_at DESC, id DESC LIMIT sqlc.arg(limit_val);
@@ -90,6 +102,18 @@ WHERE deleted_at IS NULL
        OR first_name ILIKE '%' || sqlc.arg(search)::text || '%'
        OR last_name ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR access_user_roles(users.id) && sqlc.arg(roles)::text[])
+  AND (coalesce(cardinality(sqlc.arg(group_ids)::uuid[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM access_group_members m
+                             JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                  WHERE m.user_id = users.id AND m.group_id = ANY(sqlc.arg(group_ids)::uuid[])))
+  AND (coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0
+       OR (sqlc.arg(event_part)::text IN ('participants', 'everyone') AND EXISTS (
+               SELECT 1 FROM event_participants p
+               WHERE p.user_id = users.id AND p.event_id = ANY(sqlc.arg(event_ids)::uuid[]) AND p.status = 2))
+       OR (sqlc.arg(event_part)::text IN ('staff', 'everyone') AND EXISTS (
+               SELECT 1 FROM access_holdings h
+               WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
+  AND (sqlc.arg(active_days)::int = 0 OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))
   AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
   AND (sqlc.arg(email_confirmed)::text = '' OR email_confirmed = (sqlc.arg(email_confirmed)::text = 'true'))
   AND (sqlc.arg(sign_in)::text = ''
@@ -107,6 +131,18 @@ WHERE deleted_at IS NULL
        OR first_name ILIKE '%' || sqlc.arg(search)::text || '%'
        OR last_name ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR access_user_roles(users.id) && sqlc.arg(roles)::text[])
+  AND (coalesce(cardinality(sqlc.arg(group_ids)::uuid[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM access_group_members m
+                             JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                  WHERE m.user_id = users.id AND m.group_id = ANY(sqlc.arg(group_ids)::uuid[])))
+  AND (coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0
+       OR (sqlc.arg(event_part)::text IN ('participants', 'everyone') AND EXISTS (
+               SELECT 1 FROM event_participants p
+               WHERE p.user_id = users.id AND p.event_id = ANY(sqlc.arg(event_ids)::uuid[]) AND p.status = 2))
+       OR (sqlc.arg(event_part)::text IN ('staff', 'everyone') AND EXISTS (
+               SELECT 1 FROM access_holdings h
+               WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
+  AND (sqlc.arg(active_days)::int = 0 OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))
   AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
   AND (sqlc.arg(email_confirmed)::text = '' OR email_confirmed = (sqlc.arg(email_confirmed)::text = 'true'))
   AND (sqlc.arg(sign_in)::text = ''
@@ -271,6 +307,18 @@ WHERE deleted_at IS NULL
        OR first_name ILIKE '%' || sqlc.arg(search)::text || '%'
        OR last_name ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (coalesce(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR access_user_roles(users.id) && sqlc.arg(roles)::text[])
+  AND (coalesce(cardinality(sqlc.arg(group_ids)::uuid[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM access_group_members m
+                             JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                  WHERE m.user_id = users.id AND m.group_id = ANY(sqlc.arg(group_ids)::uuid[])))
+  AND (coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0
+       OR (sqlc.arg(event_part)::text IN ('participants', 'everyone') AND EXISTS (
+               SELECT 1 FROM event_participants p
+               WHERE p.user_id = users.id AND p.event_id = ANY(sqlc.arg(event_ids)::uuid[]) AND p.status = 2))
+       OR (sqlc.arg(event_part)::text IN ('staff', 'everyone') AND EXISTS (
+               SELECT 1 FROM access_holdings h
+               WHERE h.user_id = users.id AND h.event_id = ANY(sqlc.arg(event_ids)::uuid[]))))
+  AND (sqlc.arg(active_days)::int = 0 OR last_seen >= now() - make_interval(days => sqlc.arg(active_days)::int))
   AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
   AND (sqlc.arg(email_confirmed)::text = '' OR email_confirmed = (sqlc.arg(email_confirmed)::text = 'true'))
   AND (sqlc.arg(sign_in)::text = ''

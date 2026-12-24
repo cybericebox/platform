@@ -634,6 +634,21 @@ func (mr *MockQuerierMockRecorder) BlobExists(ctx, contentHash any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BlobExists", reflect.TypeOf((*MockQuerier)(nil).BlobExists), ctx, contentHash)
 }
 
+// BroadcastTemplateUsesFile mocks base method.
+func (m *MockQuerier) BroadcastTemplateUsesFile(ctx context.Context, arg postgres.BroadcastTemplateUsesFileParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BroadcastTemplateUsesFile", ctx, arg)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BroadcastTemplateUsesFile indicates an expected call of BroadcastTemplateUsesFile.
+func (mr *MockQuerierMockRecorder) BroadcastTemplateUsesFile(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BroadcastTemplateUsesFile", reflect.TypeOf((*MockQuerier)(nil).BroadcastTemplateUsesFile), ctx, arg)
+}
+
 // CancelNotificationBroadcast mocks base method.
 func (m *MockQuerier) CancelNotificationBroadcast(ctx context.Context, id uuid.UUID) (int64, error) {
 	m.ctrl.T.Helper()
@@ -9920,18 +9935,18 @@ func (mr *MockQuerierMockRecorder) ListAccessGroupMembers(ctx, groupID any) *gom
 }
 
 // ListAccessGroups mocks base method.
-func (m *MockQuerier) ListAccessGroups(ctx context.Context, includeArchived bool) ([]postgres.ListAccessGroupsRow, error) {
+func (m *MockQuerier) ListAccessGroups(ctx context.Context, arg postgres.ListAccessGroupsParams) ([]postgres.ListAccessGroupsRow, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListAccessGroups", ctx, includeArchived)
+	ret := m.ctrl.Call(m, "ListAccessGroups", ctx, arg)
 	ret0, _ := ret[0].([]postgres.ListAccessGroupsRow)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListAccessGroups indicates an expected call of ListAccessGroups.
-func (mr *MockQuerierMockRecorder) ListAccessGroups(ctx, includeArchived any) *gomock.Call {
+func (mr *MockQuerierMockRecorder) ListAccessGroups(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAccessGroups", reflect.TypeOf((*MockQuerier)(nil).ListAccessGroups), ctx, includeArchived)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAccessGroups", reflect.TypeOf((*MockQuerier)(nil).ListAccessGroups), ctx, arg)
 }
 
 // ListAccessJournal mocks base method.
@@ -10292,6 +10307,21 @@ func (m *MockQuerier) ListAssistantStatsTeamRefs(ctx context.Context, eventIds [
 func (mr *MockQuerierMockRecorder) ListAssistantStatsTeamRefs(ctx, eventIds any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAssistantStatsTeamRefs", reflect.TypeOf((*MockQuerier)(nil).ListAssistantStatsTeamRefs), ctx, eventIds)
+}
+
+// ListBroadcastAudienceNames mocks base method.
+func (m *MockQuerier) ListBroadcastAudienceNames(ctx context.Context, arg postgres.ListBroadcastAudienceNamesParams) ([]postgres.ListBroadcastAudienceNamesRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListBroadcastAudienceNames", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListBroadcastAudienceNamesRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListBroadcastAudienceNames indicates an expected call of ListBroadcastAudienceNames.
+func (mr *MockQuerierMockRecorder) ListBroadcastAudienceNames(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListBroadcastAudienceNames", reflect.TypeOf((*MockQuerier)(nil).ListBroadcastAudienceNames), ctx, arg)
 }
 
 // ListBroadcastDeliveries mocks base method.
@@ -14432,6 +14462,21 @@ func (m *MockQuerier) ListPlatformAnalyticsEventsPage(ctx context.Context, arg p
 func (mr *MockQuerierMockRecorder) ListPlatformAnalyticsEventsPage(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPlatformAnalyticsEventsPage", reflect.TypeOf((*MockQuerier)(nil).ListPlatformAnalyticsEventsPage), ctx, arg)
+}
+
+// ListPlatformAnalyticsRoleKeys mocks base method.
+func (m *MockQuerier) ListPlatformAnalyticsRoleKeys(ctx context.Context) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListPlatformAnalyticsRoleKeys", ctx)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListPlatformAnalyticsRoleKeys indicates an expected call of ListPlatformAnalyticsRoleKeys.
+func (mr *MockQuerierMockRecorder) ListPlatformAnalyticsRoleKeys(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPlatformAnalyticsRoleKeys", reflect.TypeOf((*MockQuerier)(nil).ListPlatformAnalyticsRoleKeys), ctx)
 }
 
 // ListPlatformAnalyticsTaskCatalog mocks base method.

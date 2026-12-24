@@ -202,6 +202,16 @@ FROM scoped s
 LEFT JOIN participants pa ON pa.event_id = s.id
 LEFT JOIN teams te ON te.event_id = s.id
 LEFT JOIN solves so ON so.event_id = s.id
+WHERE COALESCE(cardinality(sqlc.arg(statuses)::smallint[]), 0) = 0
+   OR (CASE
+            WHEN NOT s.lifecycle_configured THEN 0
+            WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= sqlc.arg(as_of)::timestamptz THEN 4
+            WHEN sqlc.arg(as_of)::timestamptz < s.publish_at THEN 0
+            WHEN sqlc.arg(as_of)::timestamptz < s.start_at THEN 1
+            WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= sqlc.arg(as_of)::timestamptz)
+                 OR (s.finish_at IS NOT NULL AND s.finish_at <= sqlc.arg(as_of)::timestamptz) THEN 3
+            ELSE 2
+        END)::smallint = ANY (sqlc.arg(statuses)::smallint[])
 ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'start' AND sqlc.arg(sort_dir)::text = 'asc' THEN s.start_at END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'start' AND sqlc.arg(sort_dir)::text = 'desc' THEN s.start_at END DESC,

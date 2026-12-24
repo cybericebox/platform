@@ -9,6 +9,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
@@ -36,6 +37,7 @@ type Queries interface {
 	CancelNotificationBroadcast(ctx context.Context, id uuid.UUID) (int64, error)
 	ListPlatformBroadcastAudience(ctx context.Context, arg postgres.ListPlatformBroadcastAudienceParams) ([]postgres.ListPlatformBroadcastAudienceRow, error)
 	ListEventBroadcastAudience(ctx context.Context, arg postgres.ListEventBroadcastAudienceParams) ([]postgres.ListEventBroadcastAudienceRow, error)
+	ListBroadcastAudienceNames(ctx context.Context, arg postgres.ListBroadcastAudienceNamesParams) ([]postgres.ListBroadcastAudienceNamesRow, error)
 }
 
 type Repository struct {
@@ -45,7 +47,7 @@ type Repository struct {
 func New(q Queries) *Repository { return &Repository{q: q} }
 
 // Create stores a broadcast in the sending state.
-func (r *Repository) Create(ctx context.Context, b broadcastModel.Broadcast) error {
+func (r *Repository) Create(ctx context.Context, b broadcastModel.Broadcast, images ...uuid.UUID) error {
 	audience, err := json.Marshal(b.Audience)
 	if err != nil {
 		return err
@@ -55,6 +57,8 @@ func (r *Repository) Create(ctx context.Context, b broadcastModel.Broadcast) err
 		channels = append(channels, string(ch))
 	}
 	_, err = r.q.CreateNotificationBroadcast(ctx, postgres.CreateNotificationBroadcastParams{
+		RefType:        mediaModel.RefTypeBroadcast,
+		FileIds:        fileIDs(images),
 		ID:             b.ID,
 		ScopeEventID:   nullUUID(b.ScopeEventID),
 		CreatedBy:      nullUUID(b.CreatedBy),
@@ -182,12 +186,49 @@ func (r *Repository) Deliveries(
 	return out, nil
 }
 
+// NameAudiences sets the names of what the audiences of the broadcasts point at, with one read for all of them. The
+// set of the keys that can still be chosen is returned beside, as "kind:key".
+func (r *Repository) NameAudiences(ctx context.Context, items []*broadcastModel.Broadcast) (map[string]bool, error) {
+	params := postgres.ListBroadcastAudienceNamesParams{EventIds: []uuid.UUID{}, GroupIds: []uuid.UUID{}, Roles: []string{}}
+	for _, b := range items {
+		params.EventIds = append(params.EventIds, b.Audience.EventIDs...)
+		params.GroupIds = append(params.GroupIds, b.Audience.GroupIDs...)
+		params.Roles = append(params.Roles, b.Audience.Roles...)
+	}
+	live, names := map[string]bool{}, map[string]string{}
+	if len(params.EventIds)+len(params.GroupIds)+len(params.Roles) > 0 {
+		rows, err := r.q.ListBroadcastAudienceNames(ctx, params)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			names[row.Kind+":"+row.Key], live[row.Kind+":"+row.Key] = row.Name, row.Live
+		}
+	}
+	for _, b := range items {
+		out := broadcastModel.AudienceNames{Events: []string{}, Groups: []string{}, Roles: []string{}}
+		for _, id := range b.Audience.EventIDs {
+			out.Events = append(out.Events, names["event:"+id.String()])
+		}
+		for _, id := range b.Audience.GroupIDs {
+			out.Groups = append(out.Groups, names["group:"+id.String()])
+		}
+		for _, key := range b.Audience.Roles {
+			out.Roles = append(out.Roles, names["role:"+key])
+		}
+		b.AudienceNames = out
+	}
+	return live, nil
+}
+
 // Audience resolves the recipients of an audience definition. eventID nil is
 // the platform scope.
 func (r *Repository) Audience(ctx context.Context, eventID *uuid.UUID, a broadcastModel.Audience) ([]broadcastModel.Recipient, error) {
 	if eventID == nil {
 		rows, err := r.q.ListPlatformBroadcastAudience(ctx, postgres.ListPlatformBroadcastAudienceParams{
 			Kind: string(a.Kind), Roles: nonNil(a.Roles), UserIds: nonNilIDs(a.UserIDs),
+			EventIds: nonNilIDs(a.EventIDs), EventPart: string(a.EventPart), GroupIds: nonNilIDs(a.GroupIDs),
+			ActiveDays: int32(a.ActiveDays), //nolint:gosec // bounded by Validate and by the send that stored it
 		})
 		if err != nil {
 			return nil, err

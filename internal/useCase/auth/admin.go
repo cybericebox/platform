@@ -48,6 +48,9 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 	for _, r := range f.Roles {
 		roles = append(roles, string(r))
 	}
+	if err := u.checkPeopleFilter(ctx, f.PeopleFilter); err != nil {
+		return UsersListResult{}, err
+	}
 	if f.Page > 0 {
 		sortBy := f.SortBy
 		switch sortBy {
@@ -67,6 +70,7 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 			Search: f.Search, Roles: roles, Status: string(f.Status), SortBy: sortBy,
 			SortDir: sortDir, Limit: int32(limit), Offset: int32(offset),
 			EmailConfirmed: f.EmailConfirmed, SignIn: f.SignIn, InactiveDays: int32(f.InactiveDays),
+			PeopleFilter: f.PeopleFilter,
 		}
 		rows, err := u.users.ListPage(ctx, params)
 		if err != nil {
@@ -116,6 +120,7 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 	}
 
 	rows, err := u.users.ListCursor(ctx, userRepo.ListParams{
+		PeopleFilter:    f.PeopleFilter,
 		Search:          f.Search,
 		Roles:           roles,
 		Status:          string(f.Status),
@@ -154,7 +159,9 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 	if hasMore && len(rows) > 0 {
 		next = rows[len(rows)-1].ID
 	}
-	total, err := u.users.Count(ctx, f.Search, roles, string(f.Status))
+	total, err := u.users.CountFiltered(ctx, userRepo.PageParams{
+		Search: f.Search, Roles: roles, Status: string(f.Status), PeopleFilter: f.PeopleFilter,
+	})
 	if err != nil {
 		return UsersListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count users").Err()
 	}
@@ -547,7 +554,11 @@ func (u *AuthUseCase) UserFacets(
 	if !slices.Contains(UserFacetFields(), field) {
 		return nil, authModel.ErrInvalidUserStatus.WithMessage("Unknown facet field").Err()
 	}
+	if err := u.checkPeopleFilter(ctx, f.PeopleFilter); err != nil {
+		return nil, err
+	}
 	params := userRepo.PageParams{
+		PeopleFilter:   f.PeopleFilter,
 		Search:         f.Search,
 		Status:         string(f.Status),
 		EmailConfirmed: f.EmailConfirmed,

@@ -109,6 +109,31 @@ func (q *Queries) GetPlatformUsersRetention(ctx context.Context, toAt time.Time)
 	return i, err
 }
 
+const listPlatformAnalyticsRoleKeys = `-- name: ListPlatformAnalyticsRoleKeys :many
+SELECT key FROM access_roles WHERE event_id IS NULL
+`
+
+// The platform roles the people can be filtered by.
+func (q *Queries) ListPlatformAnalyticsRoleKeys(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listPlatformAnalyticsRoleKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPlatformUsersDailyActive = `-- name: ListPlatformUsersDailyActive :many
 
 WITH activity AS (
@@ -261,6 +286,12 @@ WITH joined AS (
     LEFT JOIN solved s ON s.user_id = u.id
     WHERE ($5::text = '' OR u.email ILIKE '%' || $5::text || '%'
            OR (u.first_name || ' ' || u.last_name) ILIKE '%' || $5::text || '%')
+      -- A role given on everything, directly or through a group; "user" is an account with none.
+      AND (COALESCE(cardinality($6::text[]), 0) = 0
+           OR EXISTS (SELECT 1 FROM access_granted g
+                      WHERE g.user_id = u.id AND g.event_id IS NULL AND g.role_key = ANY ($6::text[]))
+           OR ('user' = ANY ($6::text[])
+               AND NOT EXISTS (SELECT 1 FROM access_granted g WHERE g.user_id = u.id AND g.event_id IS NULL)))
 )
 SELECT p.id, p.first_name, p.last_name, p.email, p.role, p.events_joined, p.solves, p.last_seen,
        count(*) OVER ()::bigint AS total
@@ -283,11 +314,12 @@ LIMIT $4 OFFSET $3
 `
 
 type ListPlatformUsersPeoplePageParams struct {
-	SortBy    string `json:"sort_by"`
-	SortDir   string `json:"sort_dir"`
-	OffsetVal int32  `json:"offset_val"`
-	LimitVal  int32  `json:"limit_val"`
-	Search    string `json:"search"`
+	SortBy    string   `json:"sort_by"`
+	SortDir   string   `json:"sort_dir"`
+	OffsetVal int32    `json:"offset_val"`
+	LimitVal  int32    `json:"limit_val"`
+	Search    string   `json:"search"`
+	Roles     []string `json:"roles"`
 }
 
 type ListPlatformUsersPeoplePageRow struct {
@@ -312,6 +344,7 @@ func (q *Queries) ListPlatformUsersPeoplePage(ctx context.Context, arg ListPlatf
 		arg.OffsetVal,
 		arg.LimitVal,
 		arg.Search,
+		arg.Roles,
 	)
 	if err != nil {
 		return nil, err

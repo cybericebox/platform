@@ -48,6 +48,12 @@ definitions:
         type: array
       Name:
         type: string
+      Roles:
+        description: 'Roles is filled in the list for a holder of access.groups.manage:
+          the keys of the roles the group holds now, on anything.'
+        items:
+          type: string
+        type: array
       UpdatedAt:
         type: string
     type: object
@@ -67,6 +73,12 @@ definitions:
         type: integer
       Name:
         type: string
+      Roles:
+        description: 'Roles is filled in the list for a holder of access.groups.manage:
+          the keys of the roles the group holds now, on anything.'
+        items:
+          type: string
+        type: array
       UpdatedAt:
         type: string
     type: object
@@ -14842,8 +14854,41 @@ definitions:
     type: object
   messaging.audienceDTO:
     properties:
+      ActiveDays:
+        type: integer
+      EventIDs:
+        description: 'The fields of Kind "filter": they narrow together, the values
+          of one are alternatives, an empty one does nothing.'
+        items:
+          type: string
+        type: array
+      EventNames:
+        description: The names of EventIDs, GroupIDs and Roles, each in the order
+          of its list; only in answers.
+        items:
+          type: string
+        type: array
+      EventPart:
+        description: EventPart is required with EventIDs.
+        enum:
+        - participants
+        - staff
+        - everyone
+        type: string
+      GroupIDs:
+        items:
+          type: string
+        type: array
+      GroupNames:
+        items:
+          type: string
+        type: array
       Kind:
         type: string
+      RoleNames:
+        items:
+          type: string
+        type: array
       Roles:
         items:
           type: string
@@ -18173,6 +18218,10 @@ paths:
         in: query
         name: archived
         type: boolean
+      - description: only the groups this person is in; for a holder of access.groups.manage
+        in: query
+        name: member
+        type: string
       produces:
       - application/json
       responses:
@@ -19207,6 +19256,13 @@ paths:
         in: query
         name: to
         type: string
+      - collectionFormat: multi
+        description: 'table=events: lifecycle status, repeated'
+        in: query
+        items:
+          type: string
+        name: status
+        type: array
       produces:
       - text/csv
       responses:
@@ -19236,6 +19292,14 @@ paths:
         in: query
         name: search
         type: string
+      - collectionFormat: multi
+        description: 'lifecycle status, repeated: not_published, published, started,
+          finished, withdrawn'
+        in: query
+        items:
+          type: string
+        name: status
+        type: array
       - description: start | name | tag | status | participants | teams | solves |
           teamsSolved
         in: query
@@ -19496,14 +19560,20 @@ paths:
         in: query
         name: to
         type: string
-      - description: exercise tag
+      - collectionFormat: multi
+        description: 'exercise tag, repeated: any of them'
         in: query
+        items:
+          type: string
         name: category
-        type: string
-      - description: 'difficulty: elementary, easy, medium, hard, expert'
+        type: array
+      - collectionFormat: multi
+        description: 'difficulty, repeated: elementary, easy, medium, hard, expert'
         in: query
+        items:
+          type: string
         name: level
-        type: string
+        type: array
       produces:
       - application/json
       responses:
@@ -19522,7 +19592,8 @@ paths:
   /analytics/tasks/export.csv:
     get:
       description: table=tasks (usage and calibration) or table=unsolved (used tasks
-        nobody solved). The category and level filters apply.
+        nobody solved). The category and level filters, the search and the sorting
+        apply to both.
       parameters:
       - description: tasks or unsolved
         in: query
@@ -19537,14 +19608,20 @@ paths:
         in: query
         name: to
         type: string
-      - description: exercise tag
+      - collectionFormat: multi
+        description: 'exercise tag, repeated: any of them'
         in: query
+        items:
+          type: string
         name: category
-        type: string
-      - description: 'difficulty: elementary, easy, medium, hard, expert'
+        type: array
+      - collectionFormat: multi
+        description: 'difficulty, repeated: elementary, easy, medium, hard, expert'
         in: query
+        items:
+          type: string
         name: level
-        type: string
+        type: array
       produces:
       - text/csv
       responses:
@@ -19570,14 +19647,20 @@ paths:
         in: query
         name: to
         type: string
-      - description: exercise tag
+      - collectionFormat: multi
+        description: 'exercise tag, repeated: any of them'
         in: query
+        items:
+          type: string
         name: category
-        type: string
-      - description: difficulty
+        type: array
+      - collectionFormat: multi
+        description: 'difficulty, repeated: any of them'
         in: query
+        items:
+          type: string
         name: level
-        type: string
+        type: array
       - description: exercise or task name
         in: query
         name: search
@@ -19612,6 +19695,70 @@ paths:
                   $ref: '#/definitions/pagination.OffsetPage-platformAnalytics_taskRowResponse'
               type: object
       summary: 'Platform analytics: the task usage table (searched, sorted, paged)'
+      tags:
+      - platform-analytics
+  /analytics/tasks/unsolved:
+    get:
+      description: The rows of the task usage table without a single solve, with the
+        same filters, search and sorting.
+      parameters:
+      - description: period start (RFC 3339); absent = all time
+        in: query
+        name: from
+        type: string
+      - description: period end, exclusive (RFC 3339); absent = now
+        in: query
+        name: to
+        type: string
+      - collectionFormat: multi
+        description: 'exercise tag, repeated: any of them'
+        in: query
+        items:
+          type: string
+        name: category
+        type: array
+      - collectionFormat: multi
+        description: 'difficulty, repeated: any of them'
+        in: query
+        items:
+          type: string
+        name: level
+        type: array
+      - description: exercise or task name
+        in: query
+        name: search
+        type: string
+      - description: column
+        in: query
+        name: sortBy
+        type: string
+      - description: asc | desc
+        in: query
+        name: sortDir
+        type: string
+      - description: 1-based page
+        in: query
+        name: page
+        required: true
+        type: integer
+      - description: page size
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/pagination.OffsetPage-platformAnalytics_taskRowResponse'
+              type: object
+      summary: 'Platform analytics: the used tasks nobody solved (searched, sorted,
+        paged)'
       tags:
       - platform-analytics
   /analytics/users:
@@ -19664,6 +19811,13 @@ paths:
         in: query
         name: to
         type: string
+      - collectionFormat: multi
+        description: 'table=people: platform role key, repeated; user = none'
+        in: query
+        items:
+          type: string
+        name: role
+        type: array
       produces:
       - text/csv
       responses:
@@ -39308,7 +39462,10 @@ paths:
       description: 'Renders subject, preheader and body with the dispatch renderer
         and sample variables (type defaults overlaid by Values). Images are embedded
         as data: URIs instead of cid: parts. A missing/non-image file or inline images
-        over the per-email cap are 400. Nothing is persisted.'
+        over the per-email cap are 400. Nothing is persisted. A caller who may send
+        broadcasts but may not change templates sees block presets and the uploaded
+        images used by a preset, a saved broadcast template or a published template;
+        any other uploaded image is 400.'
       parameters:
       - description: template draft
         in: body
@@ -40287,6 +40444,29 @@ paths:
         in: query
         name: pageSize
         type: integer
+      - collectionFormat: multi
+        description: access group ids, any of them, not archived (repeatable); needs
+          the right to see groups
+        in: query
+        items:
+          type: string
+        name: group
+        type: array
+      - collectionFormat: multi
+        description: event ids (repeatable); needs the right to see each of them
+        in: query
+        items:
+          type: string
+        name: event
+        type: array
+      - description: participants (default) | staff | everyone
+        in: query
+        name: eventPart
+        type: string
+      - description: signed in within that many days, 1..365
+        in: query
+        name: active
+        type: integer
       produces:
       - application/json
       responses:
@@ -40299,8 +40479,16 @@ paths:
                 data:
                   $ref: '#/definitions/pagination.CursorPage-user_userResponse'
               type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/response.Response'
       summary: List platform users (cursor pagination)
@@ -40648,13 +40836,36 @@ paths:
     get:
       description: How many users have each value of field (role, status, emailConfirmed
         or signIn) under the same filters as GET /users (search, role, status, emailConfirmed,
-        signIn, inactiveDays) except the field's own.
+        signIn, inactiveDays, group, event, eventPart, active) except the field's
+        own. group, event and active have no facet of their own.
       parameters:
       - description: role | status | emailConfirmed | signIn
         in: query
         name: field
         required: true
         type: string
+      - collectionFormat: multi
+        description: as in GET /users
+        in: query
+        items:
+          type: string
+        name: group
+        type: array
+      - collectionFormat: multi
+        description: as in GET /users
+        in: query
+        items:
+          type: string
+        name: event
+        type: array
+      - description: as in GET /users
+        in: query
+        name: eventPart
+        type: string
+      - description: as in GET /users
+        in: query
+        name: active
+        type: integer
       produces:
       - application/json
       responses:

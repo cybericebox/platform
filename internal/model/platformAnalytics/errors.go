@@ -14,4 +14,7 @@ var (
 	// section does not have.
 	ErrPlatformAnalyticsTableUnknown = err.ErrInvalidData.WithObjectCode(model.PlatformAnalyticsObjectCode).
 						WithMessage("The analytics export table is unknown").WithDetailCode(2)
+	// ErrPlatformAnalyticsFilterUnknown: a filter asked for a value there is not.
+	ErrPlatformAnalyticsFilterUnknown = err.ErrInvalidData.WithObjectCode(model.PlatformAnalyticsObjectCode).
+						WithMessage("The analytics filter value is unknown").WithDetailCode(3)
 )

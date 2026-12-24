@@ -54,6 +54,7 @@ GET    /api/analytics/overview/export.csv | keys: analytics.read @ platform | da
 GET    /api/analytics/tasks | keys: analytics.read @ platform | data: - | A.3 #75
 GET    /api/analytics/tasks/export.csv | keys: analytics.read @ platform | data: - | A.3 #76
 GET    /api/analytics/tasks/table | keys: analytics.read @ platform | data: - | A.3 #77
+GET    /api/analytics/tasks/unsolved | keys: analytics.read @ platform | data: - | not in A.3; override: the never-solved table of the task analytics read page by page, as tasks/table
 GET    /api/analytics/users | keys: analytics.read @ platform | data: - | A.3 #78
 GET    /api/analytics/users/export.csv | keys: analytics.read @ platform | data: - | A.3 #79
 GET    /api/analytics/users/people | keys: analytics.users.read @ platform | data: - | A.3 #80

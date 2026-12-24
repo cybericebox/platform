@@ -112,7 +112,7 @@ var staffRoles = map[string]string{
 	"event_manager":        "керівником",
 	"event_moderator":      RoleModerator,
 	"event_observer":       RoleObserver,
-	"event_task_author":    "автором модулів",
+	"event_task_author":    "автором завдань",
 	"event_analyst":        "аналітиком",
 	"event_jury":           "членом журі",
 	"event_content":        "відповідальним за вміст",

@@ -3,6 +3,7 @@ package platformAnalytics
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -24,7 +25,7 @@ const (
 
 // TasksStore is the read port of the tasks section.
 type TasksStore interface {
-	TaskCatalog(ctx context.Context, from, to time.Time, category, level string, limit int32) ([]platformAnalyticsRepo.CatalogTask, int64, error)
+	TaskCatalog(ctx context.Context, from, to time.Time, categories, levels []string, limit int32) ([]platformAnalyticsRepo.CatalogTask, int64, error)
 	TaskCategories(ctx context.Context, from, to time.Time) ([]string, error)
 }
 
@@ -35,30 +36,30 @@ var taskLevels = []exerciseModel.Difficulty{
 	exerciseModel.DifficultyHard, exerciseModel.DifficultyExpert,
 }
 
-// GetTasks is the "Task catalog" report: how catalog tasks are used and
-// how they behave across the events that started in the period. category is an
-// exercise tag, level a task difficulty; empty means no filter.
-func (u *PlatformAnalyticsUseCase) GetTasks(ctx context.Context, from, to *time.Time, category, level string) (TasksView, error) {
+// GetTasks is the "Task catalog" report: how catalog tasks are used and how they behave across the events that started
+// in the period. categories are exercise tags, levels task difficulties; a task matching any of a list is kept, an
+// empty list filters nothing.
+func (u *PlatformAnalyticsUseCase) GetTasks(ctx context.Context, from, to *time.Time, categories, levels []string) (TasksView, error) {
 	period, err := u.period(from, to)
 	if err != nil {
 		return TasksView{}, err
 	}
-	category, level = strings.TrimSpace(category), strings.TrimSpace(level)
-	if len(category) > filterMaxLen {
+	categories, levels, possible := taskFilters(categories, levels)
+	if !possible {
 		return emptyTasksView(period), nil
 	}
-	key := fmt.Sprintf("tasks:%s:%q:%q", period.Key(), category, level)
+	key := fmt.Sprintf("tasks:%s:%q:%q", period.Key(), categories, levels)
 	return cached(ctx, u, key, func(ctx context.Context) (TasksView, error) {
-		return u.loadTasks(ctx, period, category, level)
+		return u.loadTasks(ctx, period, categories, levels)
 	})
 }
 
-func (u *PlatformAnalyticsUseCase) loadTasks(ctx context.Context, period platformAnalyticsModel.Period, category, level string) (TasksView, error) {
+func (u *PlatformAnalyticsUseCase) loadTasks(ctx context.Context, period platformAnalyticsModel.Period, categoryFilter, levelFilter []string) (TasksView, error) {
 	categories, err := u.store.TaskCategories(ctx, period.From, period.To)
 	if err != nil {
 		return TasksView{}, fail(err, "Failed to read the task categories")
 	}
-	rows, total, err := u.store.TaskCatalog(ctx, period.From, period.To, category, level, taskCatalogScan)
+	rows, total, err := u.store.TaskCatalog(ctx, period.From, period.To, categoryFilter, levelFilter, taskCatalogScan)
 	if err != nil {
 		return TasksView{}, fail(err, "Failed to read the task catalog usage")
 	}
@@ -68,6 +69,24 @@ func (u *PlatformAnalyticsUseCase) loadTasks(ctx context.Context, period platfor
 		view.Categories = []string{}
 	}
 	return view, nil
+}
+
+// taskFilters cleans the lists of the task filters: no blanks, no repeats, one order. possible is false when the
+// categories asked for are all too long to match anything.
+func taskFilters(categories, levels []string) ([]string, []string, bool) {
+	clean := func(values []string) []string {
+		out := []string{}
+		for _, v := range values {
+			if v = strings.TrimSpace(v); v != "" && len(v) <= filterMaxLen {
+				out = append(out, v)
+			}
+		}
+		slices.Sort(out)
+		return slices.Compact(out)
+	}
+	asked := slices.ContainsFunc(categories, func(v string) bool { return strings.TrimSpace(v) != "" })
+	kept := clean(categories)
+	return kept, clean(levels), !asked || len(kept) > 0
 }
 
 func emptyTasksView(period platformAnalyticsModel.Period) TasksView {

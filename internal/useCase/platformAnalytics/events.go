@@ -32,6 +32,16 @@ var eventStatusOrder = []eventModel.LifecycleStatus{
 	eventModel.LifecycleFinished, eventModel.LifecycleWithdrawn,
 }
 
+// EventStatusOf is the lifecycle status of a wire name.
+func EventStatusOf(name string) (int16, bool) {
+	for _, status := range eventStatusOrder {
+		if EventStatusName(int16(status)) == name {
+			return int16(status), true
+		}
+	}
+	return 0, false
+}
+
 // EventStatusName is the wire name of a lifecycle status.
 func EventStatusName(status int16) string {
 	switch eventModel.LifecycleStatus(status) {

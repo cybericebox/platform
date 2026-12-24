@@ -2,6 +2,7 @@ package platformAnalytics
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,12 +24,12 @@ func TestGetTasks(t *testing.T) {
 		},
 	}
 	u := newCatalogUseCase(store)
-	v, err := u.GetTasks(context.Background(), nil, nil, " web ", "easy")
+	v, err := u.GetTasks(context.Background(), nil, nil, []string{" web ", "crypto", "web", ""}, []string{"easy"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store.category != "web" || store.level != "easy" {
-		t.Fatalf("filters = %q, %q", store.category, store.level)
+	if !slices.Equal(store.categories, []string{"crypto", "web"}) || !slices.Equal(store.levels, []string{"easy"}) {
+		t.Fatalf("filters = %q, %q", store.categories, store.levels)
 	}
 	if v.Totals.TasksUsed != 3 || v.Totals.Uses != 5 || v.Totals.Attempts != 45 || v.Totals.Solves != 9 || v.Totals.NeverSolved != 2 {
 		t.Fatalf("totals = %+v", v.Totals)
@@ -60,7 +61,7 @@ func TestGetTasks(t *testing.T) {
 
 func TestGetTasksLongCategoryMatchesNothing(t *testing.T) {
 	store := &catalogFakeStore{tasks: []platformAnalyticsRepo.CatalogTask{{TaskName: "x"}}}
-	v, err := newCatalogUseCase(store).GetTasks(context.Background(), nil, nil, strings.Repeat("a", 200), "")
+	v, err := newCatalogUseCase(store).GetTasks(context.Background(), nil, nil, []string{strings.Repeat("a", 200)}, nil)
 	if err != nil || len(v.Tasks) != 0 || store.calls != 0 || v.Categories == nil {
 		t.Fatalf("view = %+v, calls = %d, err = %v", v, store.calls, err)
 	}
@@ -70,11 +71,28 @@ func TestGetTasksCacheKeyHoldsFilters(t *testing.T) {
 	store := &catalogFakeStore{}
 	u := newCatalogUseCase(store)
 	for _, level := range []string{"easy", "hard", "easy"} {
-		if _, err := u.GetTasks(context.Background(), nil, nil, "", level); err != nil {
+		if _, err := u.GetTasks(context.Background(), nil, nil, nil, []string{level}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if store.calls != 2 {
 		t.Fatalf("store calls = %d, want 2 (one per distinct filter)", store.calls)
+	}
+}
+
+func TestGetTasksTableUnsolvedKeepsOnlyTheNeverSolved(t *testing.T) {
+	store := &catalogFakeStore{tasks: []platformAnalyticsRepo.CatalogTask{
+		{TaskName: "Solved", Solves: 2}, {TaskName: "Beta"}, {TaskName: "Alpha"},
+	}}
+	got, err := newCatalogUseCase(store).GetTasksTable(context.Background(), nil, nil, []string{"web", "crypto"}, []string{"easy", "hard"},
+		TableQuery{Unsolved: true, SortBy: "task", SortDir: "asc", Page: 1, PageSize: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Total != 2 || len(got.Rows) != 1 || got.Rows[0].Task != "Alpha" {
+		t.Fatalf("unsolved page = %+v, total %d", got.Rows, got.Total)
+	}
+	if !slices.Equal(store.levels, []string{"easy", "hard"}) {
+		t.Fatalf("levels = %v", store.levels)
 	}
 }

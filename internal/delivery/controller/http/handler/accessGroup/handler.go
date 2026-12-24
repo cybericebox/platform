@@ -16,7 +16,7 @@ import (
 )
 
 type IUseCase interface {
-	ListGroups(ctx context.Context, includeArchived bool) ([]accessGroupUseCase.Group, error)
+	ListGroups(ctx context.Context, f accessGroupUseCase.Filter) ([]accessGroupUseCase.Group, error)
 	GetGroup(ctx context.Context, id uuid.UUID) (accessGroupUseCase.GroupView, error)
 	CreateGroup(ctx context.Context, name, description string) (accessGroupUseCase.Group, error)
 	UpdateGroup(ctx context.Context, id uuid.UUID, name, description string) (accessGroupUseCase.Group, error)
@@ -66,6 +66,8 @@ type groupItem struct {
 	UpdatedAt   time.Time  `json:"UpdatedAt"`
 	ArchivedAt  *time.Time `json:"ArchivedAt"`
 	MemberCount int64      `json:"MemberCount"`
+	// Roles is filled in the list for a holder of access.groups.manage: the keys of the roles the group holds now, on anything.
+	Roles []string `json:"Roles"`
 }
 
 type memberItem struct {
@@ -104,7 +106,7 @@ type groupRequest struct {
 }
 
 func toGroupItem(g accessGroupUseCase.Group) groupItem {
-	return groupItem{g.ID, g.Name, g.Description, g.CreatedBy, g.CreatedAt, g.UpdatedAt, g.ArchivedAt, g.MemberCount}
+	return groupItem{g.ID, g.Name, g.Description, g.CreatedBy, g.CreatedAt, g.UpdatedAt, g.ArchivedAt, g.MemberCount, g.Roles}
 }
 
 func param(c *gin.Context, name string) (uuid.UUID, bool) {
@@ -120,11 +122,21 @@ func param(c *gin.Context, name string) (uuid.UUID, bool) {
 // @Summary  List the access groups
 // @Tags     access
 // @Produce  json
-// @Param    archived  query  bool  false  "include the archived groups"
+// @Param    archived  query  bool    false  "include the archived groups"
+// @Param    member    query  string  false  "only the groups this person is in; for a holder of access.groups.manage"
 // @Success  200  {object}  response.Response{data=[]groupItem}
 // @Router   /access/groups [get]
 func (h *Handler) list(c *gin.Context) {
-	groups, err := h.useCase.ListGroups(c.Request.Context(), c.Query("archived") == "true")
+	filter := accessGroupUseCase.Filter{IncludeArchived: c.Query("archived") == "true"}
+	if raw := c.Query("member"); raw != "" {
+		id, err := uuid.FromString(raw)
+		if err != nil {
+			response.AbortWithBadRequest(c, err)
+			return
+		}
+		filter.MemberID = &id
+	}
+	groups, err := h.useCase.ListGroups(c.Request.Context(), filter)
 	if err != nil {
 		response.AbortWithError(c, err)
 		return

@@ -61,7 +61,7 @@ var staffRolesEN = map[string]string{ //nolint:gochecknoglobals // a constant ta
 	"event_manager":        "manager",
 	"event_moderator":      "moderator",
 	"event_observer":       "observer",
-	"event_task_author":    "module author",
+	"event_task_author":    "task author",
 	"event_analyst":        "analyst",
 	"event_jury":           "jury member",
 	"event_content":        "content manager",

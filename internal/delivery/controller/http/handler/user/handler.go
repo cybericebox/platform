@@ -211,8 +211,14 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 // @Param    role    query     string  false  "role filter (repeatable)"
 // @Param    cursor  query     string  false  "opaque pagination cursor"
 // @Param    pageSize  query     int     false  "page size (default 20)"
+// @Param    group   query     []string  false  "access group ids, any of them, not archived (repeatable); needs the right to see groups"  collectionFormat(multi)
+// @Param    event   query     []string  false  "event ids (repeatable); needs the right to see each of them"  collectionFormat(multi)
+// @Param    eventPart  query  string  false  "participants (default) | staff | everyone"
+// @Param    active  query     int     false  "signed in within that many days, 1..365"
 // @Success  200  {object}  response.Response{data=pagination.CursorPage[userResponse]}
+// @Failure  400  {object}  response.Response
 // @Failure  401  {object}  response.Response
+// @Failure  403  {object}  response.Response
 // @Router   /users [get]
 func (h *Handler) listUsers(ctx *gin.Context) {
 	if ctx.Query("page") != "" {
@@ -226,8 +232,14 @@ func (h *Handler) listUsers(ctx *gin.Context) {
 			response.AbortWithBadRequest(ctx, err)
 			return
 		}
-		res, err := h.useCase.ListUsers(ctx, authUseCase.UsersFilter{
-			Search: ctx.Query("search"), Roles: rbac.RolesFromStrings(ctx.QueryArray("role")),
+		people, err := parsePeopleFilter(ctx)
+		if err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+		res, err := h.useCase.ListUsers(ctx.Request.Context(), authUseCase.UsersFilter{
+			PeopleFilter: people,
+			Search:       ctx.Query("search"), Roles: rbac.RolesFromStrings(ctx.QueryArray("role")),
 			Status: userModel.UserStatus(ctx.Query("status")), Page: page.Page,
 			PageSize: page.PageSize, SortBy: ctx.Query("sortBy"), SortDir: ctx.Query("sortDir"),
 			EmailConfirmed: emailConfirmed, SignIn: signIn, InactiveDays: inactiveDays,
@@ -264,12 +276,18 @@ func (h *Handler) listUsers(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	res, err := h.useCase.ListUsers(ctx, authUseCase.UsersFilter{
-		Search:   ctx.Query("search"),
-		Roles:    rbac.RolesFromStrings(ctx.QueryArray("role")),
-		Status:   userModel.UserStatus(ctx.Query("status")),
-		Cursor:   page.Cursor,
-		PageSize: page.PageSize,
+	people, err := parsePeopleFilter(ctx)
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	res, err := h.useCase.ListUsers(ctx.Request.Context(), authUseCase.UsersFilter{
+		PeopleFilter: people,
+		Search:       ctx.Query("search"),
+		Roles:        rbac.RolesFromStrings(ctx.QueryArray("role")),
+		Status:       userModel.UserStatus(ctx.Query("status")),
+		Cursor:       page.Cursor,
+		PageSize:     page.PageSize,
 	})
 	if err != nil {
 		response.AbortWithError(ctx, err)

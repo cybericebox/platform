@@ -61,6 +61,7 @@ type (
 		EmailConfirmed string
 		SignIn         string
 		InactiveDays   int
+		PeopleFilter
 	}
 
 	UsersListResult struct {
