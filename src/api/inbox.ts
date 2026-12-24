@@ -6,6 +6,8 @@ import type {InboxResolution} from "@/components/user-menus/inboxModel";
 // Contract: docs/INBOX-DESIGN.md §8.
 const itemSchema = z.object({
     ID: z.string(), Title: z.string(), Body: z.string(), Link: z.string(),
+    // The English copy; empty or absent when the message has none.
+    TitleEn: z.string().optional(), BodyEn: z.string().optional(),
     Surface: z.string().optional(), Dismissible: z.boolean().optional(),
     Icon: z.string().optional(), Tone: z.string().optional(), AccentColor: z.string().optional(),
     AutoDismissMs: z.number().nullable().optional(),

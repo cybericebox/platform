@@ -1,4 +1,6 @@
 {
+  "manage.notifications.textLanguage": "Text language",
+  "manage.notifications.englishHint": "Optional: without English text everyone sees the Ukrainian one.",
   "lang.label": "Language",
   "lang.uk": "Українська",
   "lang.en": "English",

@@ -8,12 +8,12 @@ import { useEffect, useRef, useState } from "react"
 import DOMPurify from "isomorphic-dompurify"
 import { X } from "lucide-react"
 
-import { popInDuration, safeHref, type InboxMessage } from "./inboxModel"
+import { messageText, popInDuration, safeHref, type InboxMessage } from "./inboxModel"
 import { NotificationMessageCard, notificationAccent } from "./NotificationCard"
 import { useHeaderText } from "./site"
 import "./user-menus.css"
 
-export type PopInMessage = Pick<InboxMessage, "ID" | "Title" | "Body" | "Icon" | "Tone" | "AccentColor" | "AutoDismissMs" | "Actions">
+export type PopInMessage = Pick<InboxMessage, "ID" | "Title" | "Body" | "TitleEn" | "BodyEn" | "Icon" | "Tone" | "AccentColor" | "AutoDismissMs" | "Actions">
 
 // The pop-in body carries what the admin editor can write: bold, italic and line breaks. The inbox list shows plain text.
 export function popInBodyHTML(body: string, keepBrand: (value: string) => string): string {
@@ -27,7 +27,8 @@ export function NotificationPopIn({ message, onClose, onAction, preview = false 
   /** An editor preview: the same card, without its delivery timer. */
   preview?: boolean
 }) {
-  const { t, keepBrand } = useHeaderText()
+  const { t, keepBrand, locale } = useHeaderText()
+  const text = messageText(message, locale)
   const action = message.Actions?.find((item) => item.label && safeHref(item.href ?? ""))
   // A pop-in with an action stays until it is used or closed: the reader needs time to decide.
   const duration = action ? 0 : popInDuration(message.AutoDismissMs)
@@ -50,8 +51,8 @@ export function NotificationPopIn({ message, onClose, onAction, preview = false 
     <button type="button" onClick={onClose} aria-label={t("inbox.dismiss")} className="ib-head-x ib-head-popin__close"><X size={16} aria-hidden="true" /></button>
     <div className="ib-head-popin__content">
       <NotificationMessageCard
-        icon={message.Icon} tone={message.Tone} accentColor={message.AccentColor} title={message.Title}
-        body={message.Body && <div dangerouslySetInnerHTML={{ __html: popInBodyHTML(message.Body, keepBrand) }} />}
+        icon={message.Icon} tone={message.Tone} accentColor={message.AccentColor} title={text.title}
+        body={text.body && <div dangerouslySetInnerHTML={{ __html: popInBodyHTML(text.body, keepBrand) }} />}
         actions={action && <button type="button" onClick={() => onAction(action.href)} className="ib-head-link ib-head-link--lg">{action.label}</button>}
       />
     </div>

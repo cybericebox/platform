@@ -18,6 +18,9 @@ export type InboxMessage = {
   ID: string
   Title: string
   Body: string
+  // The English copy; empty or absent when the message has none.
+  TitleEn?: string
+  BodyEn?: string
   Link: string
   Icon?: string
   Tone?: string
@@ -178,6 +181,15 @@ export function inboxQuery(site: string, tab: InboxTab, eventId?: string, extra:
   if (tab !== "all") query.set("category", tab)
   for (const [key, value] of Object.entries(extra)) query.set(key, value)
   return `?${query.toString()}`
+}
+
+/** The title and body in the language of the interface; a text without an English copy is shown as written. */
+export function messageText(message: Pick<InboxMessage, "Title" | "Body" | "TitleEn" | "BodyEn">, locale: string): { title: string; body: string } {
+  const english = locale.startsWith("en")
+  return {
+    title: (english && message.TitleEn) || message.Title,
+    body: (english && message.BodyEn) || message.Body,
+  }
 }
 
 /** Row time: HH:MM today, otherwise a short date with time. */

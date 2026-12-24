@@ -686,6 +686,7 @@ button.event-content-editor__block-title{padding:0;border:0;background:none;colo
 .event-manage-notifications__version.is-selected{border-color:var(--ib-action);color:var(--ib-action)}
 .event-manage-notifications__editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.8fr);gap:var(--ib-5);align-items:start}
 .event-manage-notifications__fields{display:grid;gap:var(--ib-4);min-width:0}
+.event-manage-notifications__fields[hidden]{display:none}
 .event-manage-notifications__preview{display:grid;gap:var(--ib-3);min-width:0;padding:var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-soft)}
 .event-manage-notifications__preview h3{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-medium)}
 .event-manage-notifications__preview .ib-head-card{background:var(--ib-surface)}

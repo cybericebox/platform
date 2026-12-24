@@ -10,8 +10,10 @@ const visibleBannerSchema = z.object({
     Text: z.string(), LinkURL: z.string().nullish().transform(value => value ?? ""),
     LinkLabel: z.string().nullish().transform(value => value ?? ""), Level: z.enum(["info", "warning", "critical"]).catch("info"),
     Dismissible: z.boolean(), Version: z.number(),
+    // The English copy of a personal banner; empty or absent when there is none.
+    TitleEn: z.string().optional(), TextEn: z.string().optional(),
     // A banner without text (a personal one) shows its title instead.
-}).transform(banner => ({...banner, Text: banner.Text.trim() ? banner.Text : banner.Title}));
+}).transform(banner => banner.Text.trim() ? banner : {...banner, Text: banner.Title, ...(banner.TitleEn && !banner.TextEn ? {TextEn: banner.TitleEn} : {})});
 export type VisibleBanner = z.infer<typeof visibleBannerSchema>;
 
 export async function getSiteBanners(eventID: string): Promise<VisibleBanner[]> {

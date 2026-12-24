@@ -9,13 +9,14 @@ import {CircleAlert, Info, TriangleAlert, X} from "lucide-react";
 import {dismissPersonalBanner, getSiteBanners, type VisibleBanner} from "@/api/siteBanners";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {t, tPlural} from "@/i18n/t";
+import {useLang} from "@/i18n/useT";
 import { keepBrand } from "@/i18n/brand";
 import "@/styles/event-site-banners.css";
 import {siteBannerDismissedKey} from "@/utils/storageKeys";
 import {subscribePulse} from "@/utils/pulse";
 import {safeLinkHref} from "@/utils/safeUrl";
 
-export type SiteBannerData = Pick<VisibleBanner, "Text" | "LinkURL" | "LinkLabel" | "Level" | "Dismissible">;
+export type SiteBannerData = Pick<VisibleBanner, "Text" | "TextEn" | "LinkURL" | "LinkLabel" | "Level" | "Dismissible">;
 
 const tones = {info: "info", warning: "warning", critical: "danger"} as const;
 const icons = {info: Info, warning: TriangleAlert, critical: CircleAlert} as const;
@@ -31,12 +32,13 @@ export function safeBannerLink(url: string): boolean {
 // the shared ds-v2 banner (no left accent border, no shadow), used both by the
 // site and by the live preview in the banner editor.
 export function SiteBanner({banner, onDismiss, actions}: {banner: SiteBannerData; onDismiss?: () => void; actions?: ReactNode}) {
+    const lang = useLang();
     const Icon = icons[banner.Level];
     const link = safeLinkHref(banner.LinkURL, {schemes: ["https:", "http:"]});
     const label = keepBrand(banner.LinkLabel.trim() || t("siteBanner.more"));
     return <div className={`ib-banner ib-banner--${tones[banner.Level]}`} role={banner.Level === "critical" ? "alert" : "status"} data-level={banner.Level}>
         <span className="ib-banner__icon"><Icon aria-hidden="true" /></span>
-        <div className="ib-banner__text"><span className="ib-banner__msg">{keepBrand(banner.Text)}</span></div>
+        <div className="ib-banner__text"><span className="ib-banner__msg">{keepBrand((lang === "en" && banner.TextEn) || banner.Text)}</span></div>
         {(link || actions) && <div className="ib-banner__action">
             {link && (link.startsWith("/") ? <Link className="ib-link ib-link--standalone" href={link}>{label}</Link>
                 : <a className="ib-link ib-link--standalone" href={link} target="_blank" rel="noopener noreferrer">{label}<span className="ib-sr"> {t("siteBanner.newTab")}</span></a>)}

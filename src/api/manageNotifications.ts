@@ -68,6 +68,8 @@ const actionSchema = z.object({label: z.string(), href: z.string()});
 const inAppTemplateSchema = z.object({
     ID: id, ScopeEventID: id.nullable(), NotificationType: z.string(), Status: z.enum(["draft", "published", "unpublished"]).catch("draft"),
     Title: z.string(), Body: z.string(), Link: z.string(), Icon: z.string(), Tone: z.string(),
+    // The English copy, optional: empty means English readers see Title and Body.
+    TitleEn: z.string().nullish().transform(value => value ?? ""), BodyEn: z.string().nullish().transform(value => value ?? ""),
     AccentColor: z.string(), Surface: z.string(), AutoDismissMs: z.number().int().nullable(),
     Actions: z.array(actionSchema).nullable().transform(actions => actions ?? []), Dismissible: z.boolean(),
     PublishedAt: z.string().nullable(), UpdatedByUserID: id.nullable(), CreatedAt: z.string(), UpdatedAt: z.string(),
@@ -92,7 +94,7 @@ export function validReminderDays(days: number): boolean {
     return Number.isInteger(days) && days >= REMINDER_MIN_DAYS && days <= REMINDER_MAX_DAYS;
 }
 export type ManageInAppTemplate = z.infer<typeof inAppTemplateSchema>;
-export type ManageInAppTemplateInput = Pick<ManageInAppTemplate, "NotificationType" | "Title" | "Body" | "Link" | "Icon" | "Tone" | "AccentColor" | "Surface" | "AutoDismissMs" | "Actions" | "Dismissible">;
+export type ManageInAppTemplateInput = Pick<ManageInAppTemplate, "NotificationType" | "Title" | "Body" | "TitleEn" | "BodyEn" | "Link" | "Icon" | "Tone" | "AccentColor" | "Surface" | "AutoDismissMs" | "Actions" | "Dismissible">;
 
 async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", body?: unknown): Promise<T> {
     const api = requireApiOrigin();

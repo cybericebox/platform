@@ -14,7 +14,7 @@ import DOMPurify from "isomorphic-dompurify"
 import { Bell, Check, ChevronRight, X } from "lucide-react"
 
 import {
-  INBOX_EMPTY_CURSOR, INBOX_TABS, bellCount, bellLabel, canResolve, countsAfterRead, countsAfterReadAll, countsAfterResolve, formatInboxTime, inTab,
+  INBOX_EMPTY_CURSOR, INBOX_TABS, bellCount, bellLabel, canResolve, countsAfterRead, countsAfterReadAll, countsAfterResolve, formatInboxTime, inTab, messageText,
   inboxQuery, isUnread, needsAction, orderForTab, parseCounts, parseOtherEvents, popInDuration, resolutionKey, resolveDefaultTab, resolverName, safeHref,
   type InboxCounts, type InboxMessage as Message, type InboxTab,
 } from "./inboxModel"
@@ -451,10 +451,11 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
                 const href = safeHref(item.Link ?? "")
                 const resolved = !!item.ResolvedAt
                 const unreadItem = isUnread(item)
+                const text = messageText(item, locale)
                 return <li key={item.ID} ref={index === items.length - 1 ? setLastItem : undefined} className={href ? "is-linked" : undefined}>
                   <NotificationMessageCard
-                    icon={item.Icon} tone={item.Tone} accentColor={item.AccentColor} title={item.Title}
-                    body={item.Body ? <span dangerouslySetInnerHTML={{ __html: keepBrand(DOMPurify.sanitize(item.Body, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] })) }} /> : undefined}
+                    icon={item.Icon} tone={item.Tone} accentColor={item.AccentColor} title={text.title}
+                    body={text.body ? <span dangerouslySetInnerHTML={{ __html: keepBrand(DOMPurify.sanitize(text.body, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] })) }} /> : undefined}
                     unread={unreadItem} needsAction={needsAction(item)} resolved={resolved} compact
                     timestamp={<span className="ib-head-list__meta">
                       {resolved

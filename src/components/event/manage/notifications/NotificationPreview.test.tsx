@@ -8,7 +8,7 @@ import type {ManageInAppTemplateInput} from "@/api/manageNotifications";
 afterEach(cleanup);
 HTMLDialogElement.prototype.showModal ??= function () {this.setAttribute("open", "")};
 HTMLDialogElement.prototype.close ??= function () {this.removeAttribute("open")};
-const template: ManageInAppTemplateInput = {NotificationType: "broadcast", Title: "Message", Body: "Body", Link: "", Icon: "bell", Tone: "neutral", AccentColor: "", Surface: "", AutoDismissMs: null, Actions: [], Dismissible: true};
+const template: ManageInAppTemplateInput = {NotificationType: "broadcast", Title: "Message", Body: "Body", TitleEn: "", BodyEn: "", Link: "", Icon: "bell", Tone: "neutral", AccentColor: "", Surface: "", AutoDismissMs: null, Actions: [], Dismissible: true};
 const event = {EventID: "e", Name: "CTF"} as PublicEventInfo;
 function wrap(node: React.ReactNode) {return render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>{node}</QueryClientProvider>)}
 describe("notification preview channels", () => {

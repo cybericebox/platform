@@ -1,4 +1,6 @@
 {
+  "manage.notifications.textLanguage": "Мова тексту",
+  "manage.notifications.englishHint": "Необовʼязково: без англійського тексту всі бачать український.",
   "lang.label": "Мова",
   "lang.uk": "Українська",
   "lang.en": "English",
