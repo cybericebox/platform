@@ -104,7 +104,10 @@ describe("EventUsageTable", () => {
     mock.usage.mockResolvedValue({ ...report, Available: false, Users: [] })
     render(<EventUsageTable eventID="event-1" />)
     expect(await screen.findByText("admin.events.analytics.usage.unavailable")).toBeInTheDocument()
-    expect(screen.queryByRole("table")).toBeNull()
+    // The table keeps its header and holds the explanation: no participant rows, no figures, no search.
+    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2)
+    expect(screen.queryByText("admin.events.analytics.usage.stat.online")).toBeNull()
+    expect(screen.queryByRole("searchbox")).toBeNull()
   })
 
   it("shows the no-access state on a 403 and the load error otherwise", async () => {
