@@ -54,7 +54,7 @@ export function DocumentDialog({ onClose }: { onClose: () => void }) {
         <DialogTitle>{t("ed.a.document.title")}</DialogTitle>
         <DialogDescription>{t("ed.a.document.description")}</DialogDescription>
       </DialogHeader>
-      {!exerciseId ? <EmptyState className={BLOCK} message={t("ed.a.document.unsaved")} />
+      {!exerciseId ? <EmptyState picture="list" className={BLOCK} message={t("ed.a.document.unsaved")} />
         : failed ? <LoadError compact className={BLOCK} message={t("ed.a.document.loadError")} error={failed.cause} onRetry={() => { setFailed(null); setDocument(null); setAttempt((value) => value + 1) }} />
           : document === null ? <LoadingArea compact className={BLOCK} label={t("admin.loading")} />
             : <pre tabIndex={0} aria-label={t("ed.a.document.aria")} className={`${BLOCK} overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed`}>{document}</pre>}

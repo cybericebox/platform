@@ -167,7 +167,7 @@ export default function ProposalsPage() {
         </thead>
         {items === null ? <TableState colSpan={columns}><LoadingArea label={t("admin.loading")} /></TableState>
           : error ? <TableState colSpan={columns}><LoadError message={t("exercises.proposals.loadError")} error={error.cause} onRetry={() => setReload((key) => key + 1)} /></TableState>
-          : items.length === 0 ? <TableState colSpan={columns}><EmptyState picture={status === "pending" ? "table" : undefined} message={t(`exercises.proposals.empty.${status}`)} /></TableState>
+          : items.length === 0 ? <TableState colSpan={columns}><EmptyState picture="table" message={t(`exercises.proposals.empty.${status}`)} /></TableState>
           : (
             <tbody className="block md:table-row-group">
               {items.map((item) => (

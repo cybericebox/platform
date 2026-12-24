@@ -258,7 +258,7 @@ export default function Page() {
 function EmptyFiltered({ filtered, canWrite, picture, onReset }: { filtered: boolean; canWrite: boolean; picture: "cards" | "table"; onReset: () => void }) {
   const t = useT()
   return <div className="flex flex-col items-center gap-1">
-    <EmptyState picture={filtered ? undefined : picture} message={t(filtered ? "admin.ex.emptyFiltered" : canWrite ? "admin.ex.empty" : "admin.ex.emptyReadonly")} className="min-h-0 pb-2" />
+    <EmptyState picture={filtered ? "search" : picture} message={t(filtered ? "admin.ex.emptyFiltered" : canWrite ? "admin.ex.empty" : "admin.ex.emptyReadonly")} className="min-h-0 pb-2" />
     {filtered && <Button type="button" size="sm" variant="outline" onClick={onReset}>{t("exercises.filter.reset")}</Button>}
   </div>
 }

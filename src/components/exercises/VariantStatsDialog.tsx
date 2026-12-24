@@ -81,7 +81,7 @@ export function VariantStatsDialog({ exerciseId, onClose }: { exerciseId: string
         {failed ? <LoadError compact message={t("admin.exStats.loadError")} error={failed.cause} className={BLOCK}
           onRetry={() => { setFailed(null); setStats(null); setAttempt((key) => key + 1) }} />
           : stats === null ? <LoadingArea compact className={BLOCK} label={t("admin.loading")} />
-            : stats.length === 0 ? <EmptyState compact message={t("admin.exStats.empty")} className={BLOCK} />
+            : stats.length === 0 ? <EmptyState picture="columns" message={t("admin.exStats.empty")} className={BLOCK} />
               : stats.map((version) => <VersionTable key={version.VersionID} version={version} />)}
       </div>
       <DialogFooter>
