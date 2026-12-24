@@ -3,7 +3,7 @@
 import { useT } from "@/i18n/useT"
 import { ApiError } from "@/api/client"
 import { FieldValidation } from "@/components/ui/field-validation"
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { ChevronRight } from "lucide-react"
 import { enrollAgent, reconnectAgent, updateAgent, type Agent, type DeletePreview } from "@/api/agents"
 import { Button } from "@/components/ui/button"
@@ -14,6 +14,8 @@ import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { NumberInput } from "@/components/ui/number-input"
 import { PasswordInput } from "@/components/ui/password-input"
+import { FilePicker } from "@/components/ui/file-picker"
+import { CA_ACCEPT, certificateFromFile, certificateFromText, type CaError } from "@/lib/certificate"
 import { Textarea } from "@/components/ui/textarea"
 import { localizedError } from "@/i18n/apiError"
 import { formatDateTime } from "@/lib/locale"
@@ -31,16 +33,64 @@ function Field({ id, label, help, required, children, error }: { id: string; lab
   </div>
 }
 
+const CA_ERRORS: Record<CaError, string> = {
+  noCertificate: "admin.agents.error.caMissing",
+  privateKey: "admin.agents.error.caPrivateKey",
+  tooBig: "admin.agents.error.caTooBig",
+}
+
+// What is sent: nothing for an empty field, the certificates alone otherwise; or why the text is refused.
+const checkCa = (text: string) => (text.trim() ? certificateFromText(text) : { pem: "", error: undefined })
+
 // The CA is for self-signed development clusters only, so it stays folded away.
-function CaField({ id, value, onChange, hint }: { id: string; value: string; onChange: (value: string) => void; hint: string }) {
+function CaField({ id, value, onChange, hint, error }: { id: string; value: string; onChange: (value: string) => void; hint: string; error?: CaError }) {
   const t = useT()
   const [open, setOpen] = useState(value !== "")
-  return <div className="space-y-1.5">
-    <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
-      <ChevronRight className={`h-4 w-4 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden="true" />{t("admin.agents.form.ca")}
-    </button>
+  const [fileName, setFileName] = useState<string | null>(null)
+  const [fileError, setFileError] = useState<CaError>()
+  // only the latest choice fills the field
+  const reading = useRef(0)
+  const shown = fileError ?? error
+
+  function type(text: string) {
+    reading.current++
+    setFileName(null)
+    setFileError(undefined)
+    onChange(text)
+  }
+
+  async function take(file: File | null) {
+    if (!file) return type("")
+    const turn = ++reading.current
+    const result = await certificateFromFile(file)
+    if (turn !== reading.current) return
+    setFileError(result.error)
+    // a refused file leaves the field as it was
+    if (result.error) return
+    setFileName(file.name)
+    onChange(result.pem)
+  }
+
+  return <div className="space-y-1.5"
+    onDragOver={(event) => { if (open && event.dataTransfer.types.includes("Files")) event.preventDefault() }}
+    onDrop={(event) => {
+      const file = event.dataTransfer.files[0]
+      if (!open || !file) return
+      event.preventDefault()
+      void take(file)
+    }}>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
+        <ChevronRight className={`h-4 w-4 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden="true" />{t("admin.agents.form.ca")}
+      </button>
+      {open && <div className="min-w-0 flex-1 basis-56">
+        <FilePicker id={`${id}-file`} fileName={fileName} onFile={(file) => void take(file)} accept={CA_ACCEPT} />
+      </div>}
+    </div>
     {open && <>
-      <Textarea id={id} value={value} rows={5} spellCheck={false} autoComplete="off" onChange={(event) => onChange(event.target.value)} placeholder="-----BEGIN CERTIFICATE-----" className="font-mono text-xs" aria-label={t("admin.agents.form.ca")} />
+      <FieldValidation error={shown ? t(CA_ERRORS[shown]) : ""} label={t("admin.agents.form.ca")}>
+        <Textarea id={id} value={value} rows={5} spellCheck={false} autoComplete="off" onChange={(event) => type(event.target.value)} placeholder="-----BEGIN CERTIFICATE-----" className="font-mono text-xs" aria-label={t("admin.agents.form.ca")} />
+      </FieldValidation>
       <p className="text-xs text-muted-foreground">{hint}</p>
     </>}
   </div>
@@ -61,6 +111,7 @@ export function EnrollDialog({ onClose, onDone }: { onClose: () => void; onDone:
   const [serverFields, setServerFields] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
 
+  const caChecked = checkCa(ca)
   const port = Number(endpoint.trim().split(":").pop())
   const fields: Record<string, string> = validated ? {
     name: !name.trim() || name.trim().length > AGENT_NAME_MAX ? t("admin.agents.error.name", { max: AGENT_NAME_MAX }) : "",
@@ -73,11 +124,11 @@ export function EnrollDialog({ onClose, onDone }: { onClose: () => void; onDone:
     setError("")
     setValidated(true)
     setServerFields({})
-    if (!name.trim() || name.trim().length > AGENT_NAME_MAX || !ENDPOINT.test(endpoint.trim()) || port < 1 || port > 65535 || !token.trim() || parsePriority(priority) === null) return
+    if (!name.trim() || name.trim().length > AGENT_NAME_MAX || !ENDPOINT.test(endpoint.trim()) || port < 1 || port > 65535 || !token.trim() || parsePriority(priority) === null || caChecked.error) return
     setBusy(true)
     setError("")
     try {
-      onDone(await enrollAgent({ Name: name.trim(), Endpoint: endpoint.trim(), EnrollmentToken: token.trim(), CAPEM: ca.trim(), Enabled: true, Priority: parsePriority(priority) ?? 0 }))
+      onDone(await enrollAgent({ Name: name.trim(), Endpoint: endpoint.trim(), EnrollmentToken: token.trim(), CAPEM: caChecked.pem ?? "", Enabled: true, Priority: parsePriority(priority) ?? 0 }))
     } catch (err) {
       if (err instanceof ApiError && (err.code === 21414 || err.code === 41413)) setServerFields({ [err.code === 21414 ? "token" : "endpoint"]: localizedError(err) })
       else setError(localizedError(err))
@@ -104,7 +155,7 @@ export function EnrollDialog({ onClose, onDone }: { onClose: () => void; onDone:
         <Field error={fields.priority || serverFields.priority} id="agent-priority" label={t("admin.agents.form.priority")} help={t("admin.agents.form.priorityHelp")}>
           <NumberInput id="agent-priority" value={priority} onChange={(value) => { setServerFields((current) => ({ ...current, priority: "" })); setPriority(value) }} />
         </Field>
-        <CaField id="agent-ca" value={ca} onChange={setCa} hint={t("admin.agents.form.caHelp")} />
+        <CaField id="agent-ca" value={ca} onChange={setCa} hint={t("admin.agents.form.caHelp")} error={validated ? caChecked.error : undefined} />
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("confirm.cancel")}</Button>
@@ -124,16 +175,17 @@ export function ReconnectDialog({ agent, onClose, onDone }: { agent: Agent; onCl
   const [validated, setValidated] = useState(false)
   const [serverFields, setServerFields] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const caChecked = checkCa(ca)
 
   async function submit() {
     setError("")
     setValidated(true)
     setServerFields({})
-    if (!token.trim()) return
+    if (!token.trim() || caChecked.error) return
     setBusy(true)
     setError("")
     try {
-      onDone(await reconnectAgent(agent.ID, token.trim(), ca.trim()))
+      onDone(await reconnectAgent(agent.ID, token.trim(), caChecked.pem ?? ""))
     } catch (err) {
       if (err instanceof ApiError && err.code === 21414) setServerFields({ token: localizedError(err) })
       else setError(localizedError(err))
@@ -151,7 +203,7 @@ export function ReconnectDialog({ agent, onClose, onDone }: { agent: Agent; onCl
         <Field error={(validated && (!token.trim()) ? t("admin.agents.error.token") : "") || serverFields.token} id="agent-reconnect-token" label={t("admin.agents.form.token")} help={t("admin.agents.form.tokenHelp")} required>
           <PasswordInput id="agent-reconnect-token" value={token} autoComplete="off" spellCheck={false} onChange={(event) => { setServerFields((current) => ({ ...current, token: "" })); setToken(event.target.value) }} />
         </Field>
-        <CaField id="agent-reconnect-ca" value={ca} onChange={setCa} hint={t("admin.agents.form.caKeepHelp")} />
+        <CaField id="agent-reconnect-ca" value={ca} onChange={setCa} hint={t("admin.agents.form.caKeepHelp")} error={validated ? caChecked.error : undefined} />
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("confirm.cancel")}</Button>
