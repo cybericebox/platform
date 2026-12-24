@@ -5,23 +5,25 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { auditExportPath, listAuditLog, type AuditFilters, type AuditRecord } from "@/api/auditLog"
 import { apiGetBlob } from "@/api/client"
-import { toast } from "@/components/ui/toast"
-import { errorOr } from "@/i18n/apiError"
-import { Download } from "lucide-react"
+import { ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { LoadError } from "@/components/ui/load-error"
 import { Spinner } from "@/components/ui/spinner"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
+import { PageMenu } from "@/components/ui/page-menu"
 import { PageHeader } from "@/components/ui/page-header"
-import { FilterField } from "@/components/common/FilterField"
-import { SortTh, TableState, TableWrap, TimeText } from "@/components/common/DsTable"
+import { TableState, TableWrap, Th, TimeText } from "@/components/common/DsTable"
 import { useUrlState } from "@/lib/useUrlState"
 import { formatDateTime } from "@/lib/locale"
+import { auditOutcome, auditSubject, auditVerb, type AuditOutcome } from "@/lib/auditAction"
+import { saveFile } from "@/lib/csv"
 import { parseAuditTarget } from "@/lib/auditTarget"
 import { useUserNames } from "@/lib/userNames"
 import { useRole } from "@/lib/useRole"
 import { AuditUserFilter, type PickedUser } from "./AuditUserFilter"
 import { FilterBar } from "@/components/table/FilterBar"
+import { ColumnsMenu } from "@/components/table/ColumnsMenu"
+import { useTableView } from "@/components/table/view"
 import { ResetFilters } from "@/components/table/ResetFilters"
 import { bagFromUrl, isComplete, serializeCond, urlKey, withoutKey, type FilterBag, type FilterDef } from "@/components/table/filters"
 
@@ -30,7 +32,7 @@ const STATUS_FILTERS = ["2xx", "3xx", "4xx", "5xx", "403", "409"] as const
 // Kind tokens the daemon handlers set explicitly; route-param kinds (userID, id, ...) are typed by hand.
 const TARGET_KINDS = ["event", "team", "user", "agent", "test-lab", "exercise", "challenge", "device"]
 
-const statusTone = (status: number): BadgeTone => status >= 500 ? "danger" : status >= 400 ? "warn" : "ok"
+const OUTCOME_TONE: Record<AuditOutcome, BadgeTone> = { done: "ok", refused: "warn", notDone: "warn", failed: "danger" }
 
 // «YYYY-MM-DDTHH:mm» wall clock of the picker -> RFC3339 instant. «to» is inclusive, so it covers its whole minute.
 const toInstant = (local: string, endOfMinute = false) => {
@@ -42,43 +44,70 @@ const toInstant = (local: string, endOfMinute = false) => {
 }
 
 type Shown = { key: string; rows: AuditRecord[]; next: string; total: number | null }
-type SortField = "time" | "actor" | "permission" | "method" | "status"
-
-const COLUMNS = ["time", "actor", "permission", "method", "route", "status", "target", "changes"] as const
+const COLUMNS = ["time", "actor", "what", "target", "outcome"] as const
 
 /** What a request changed: "field: was → now"; a secret or an unlisted field shows only its name. */
 function AuditChanges({ changes }: { changes: AuditRecord["Changes"] }) {
   const t = useT()
   if (!changes || changes.length === 0) return <span className="text-muted-foreground">—</span>
-  return <ul className="flex flex-col gap-0.5 py-1 text-xs">{changes.map((change) => <li key={change.Field} className="whitespace-normal">
+  return <ul className="flex flex-col gap-0.5">{changes.map((change) => <li key={change.Field} className="whitespace-normal">
     <span className="font-medium text-foreground">{change.Field}</span>{": "}
     {change.Redacted ? <span className="text-muted-foreground">{t("admin.audit.changes.hidden")}</span>
       : <><span className="text-muted-foreground line-through">{change.Before || t("admin.audit.changes.empty")}</span>{" → "}<span className="text-foreground">{change.After || t("admin.audit.changes.empty")}</span></>}
   </li>)}</ul>
 }
 
-function ExportCsv({ filters, disabled }: { filters: AuditFilters; disabled: boolean }) {
+function ExportMenu({ filters, disabled }: { filters: AuditFilters; disabled: boolean }) {
+  return <PageMenu disabled={disabled} onExport={async () => {
+    const { blob, filename } = await apiGetBlob(auditExportPath(filters))
+    saveFile(blob, filename ?? "audit-log.csv")
+  }} />
+}
+
+function AuditTarget({ target }: { target: string }) {
   const t = useT()
-  const [busy, setBusy] = useState(false)
-  async function download() {
-    setBusy(true)
-    try {
-      const { blob, filename } = await apiGetBlob(auditExportPath(filters))
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement("a")
-      link.href = url
-      link.download = filename ?? "audit-log.csv"
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      toast.error(errorOr(err, t("admin.audit.exportError")))
-    } finally {
-      setBusy(false)
+  if (!target) return <span className="text-muted-foreground">—</span>
+  return <div className="flex flex-col gap-0.5">
+    {parseAuditTarget(target).map((part) => {
+      const kind = TARGET_KINDS.includes(part.kind) ? t(`admin.audit.target.${part.kind}`) : part.kind
+      const label = `${kind} ${part.id.length > 12 ? part.id.slice(0, 8) : part.id}`.trim()
+      return part.href
+        ? part.external
+          ? <a key={part.kind + part.id} href={part.href} className="text-primary hover:underline">{label}</a>
+          : <Link key={part.kind + part.id} href={part.href} className="text-primary hover:underline">{label}</Link>
+        : <span key={part.kind + part.id} className="text-foreground">{label}</span>
+    })}
+  </div>
+}
+
+/** One entry in words; its technical side (the request, the permission, what changed) opens under it. */
+function AuditRow({ row, cols, actor, open, onToggle }: { row: AuditRecord; cols: readonly string[]; actor: string; open: boolean; onToggle: () => void }) {
+  const t = useT()
+  const what = t("admin.audit.what", { verb: t(`admin.audit.verb.${auditVerb(row.Method, row.Route)}`), subject: t(`admin.audit.subject.${auditSubject(row.Permission, row.Route)}`) })
+  const outcome = auditOutcome(row.ResponseStatus)
+  const cell = (column: string) => {
+    switch (column) {
+      case "time": return <TimeText iso={row.CreatedAt}>{formatDateTime(row.CreatedAt)}</TimeText>
+      case "actor": return <Link href={`/users/detail?id=${encodeURIComponent(row.ActorID)}`} className="font-medium hover:underline">{actor}</Link>
+      case "what": return what
+      case "target": return <AuditTarget target={row.Target} />
+      default: return <Badge tone={OUTCOME_TONE[outcome]} size="sm">{t(`admin.audit.outcome.${outcome}`)}</Badge>
     }
   }
-  return <Button type="button" variant="outline" disabled={disabled} busy={busy} busyLabel={t("busy.exporting")} onClick={() => void download()}><Download aria-hidden="true" className="mr-2 h-4 w-4" />{t("admin.audit.exportCsv")}</Button>
+  return <>
+    <tr>
+      {cols.map((column) => <td key={column} className={column === "time" ? "ib-table__dim" : column === "what" ? "ib-table__primary" : undefined} data-label={column === "what" ? undefined : t(`admin.audit.col.${column}`)}>{cell(column)}</td>)}
+      <td className="ib-table__actions"><Button type="button" variant="ghost" size="icon" aria-expanded={open} aria-label={t("admin.audit.detailsOf", { what })} onClick={onToggle} className="text-muted-foreground"><ChevronDown aria-hidden="true" className={open ? "h-4 w-4 rotate-180" : "h-4 w-4"} /></Button></td>
+    </tr>
+    {open && <tr><td colSpan={cols.length + 1} className="!h-auto !whitespace-normal bg-[var(--ib-table-head)] !py-3">
+      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-1.5 text-sm">
+        <dt className="text-muted-foreground">{t("admin.audit.col.changes")}</dt><dd><AuditChanges changes={row.Changes} /></dd>
+        <dt className="text-muted-foreground">{t("admin.audit.col.route")}</dt><dd className="break-all font-mono text-xs leading-5">{row.Method} {row.Route}</dd>
+        <dt className="text-muted-foreground">{t("admin.audit.col.permission")}</dt><dd className="font-mono text-xs leading-5">{row.Permission}</dd>
+        <dt className="text-muted-foreground">{t("admin.audit.col.code")}</dt><dd className="font-mono text-xs leading-5">{row.ResponseStatus}</dd>
+      </dl>
+    </td></tr>}
+  </>
 }
 
 export function AuditLogPage() {
@@ -94,7 +123,7 @@ export function AuditLogPage() {
     { key: "targetID", label: t("admin.audit.filter.targetIDLabel"), type: "text", ops: ["is"] },
     { key: "period", label: t("admin.audit.col.time"), type: "date" },
   ], [t])
-  const [url, setUrl] = useUrlState({ actor: "", actorName: "", ...Object.fromEntries(defs.map((def) => [urlKey(def.key), ""])), sort: "time", dir: "desc" })
+  const [url, setUrl] = useUrlState({ actor: "", actorName: "", ...Object.fromEntries(defs.map((def) => [urlKey(def.key), ""]))  })
   const [pinned, setPinned] = useState<string[]>([])
   const bag = bagFromUrl(url, defs)
   const setBag = (next: FilterBag) => setUrl(Object.fromEntries(defs.map((def) => [urlKey(def.key), serializeCond(next[def.key])])))
@@ -109,8 +138,6 @@ export function AuditLogPage() {
   const fromDay = isComplete(period) && period.op !== "before" ? period.v[0] ?? "" : ""
   const toDay = isComplete(period) ? (period.op === "before" ? period.v[0] : period.op === "between" ? period.v[1] ?? "" : "") : ""
   const user: PickedUser | null = url.actor ? { id: url.actor, name: url.actorName || url.actor.slice(0, 8) } : null
-  const sortField = url.sort as SortField
-  const sortDir = url.dir === "asc" ? "asc" : "desc"
   const [reload, setReload] = useState(0)
   // The shown rows stay on screen while a changed filter loads, so the table never flashes empty.
   const [data, setData] = useCachedState<Shown | null>("audit", null)
@@ -155,22 +182,10 @@ export function AuditLogPage() {
   const loaded = data?.rows
   const filtered = Object.values(filters).some(Boolean)
   const names = useUserNames((loaded ?? []).map((row) => row.ActorID))
-  // The log is paged by cursor from the server (newest first): sorting reorders the rows loaded so far.
-  const rows = useMemo(() => {
-    const list = loaded ?? []
-    if (sortField === "time" && sortDir === "desc") return list
-    const factor = sortDir === "asc" ? 1 : -1
-    const pick = (row: AuditRecord): string | number =>
-      sortField === "time" ? row.CreatedAt : sortField === "actor" ? (names[row.ActorID]?.name ?? row.ActorID) : sortField === "permission" ? row.Permission : sortField === "method" ? row.Method : row.ResponseStatus
-    return [...list].sort((a, b) => {
-      const x = pick(a), y = pick(b)
-      return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * factor
-    })
-  }, [loaded, sortField, sortDir, names])
-  const sort = (field: string) => setUrl({ sort: field, dir: sortField === field && sortDir === "asc" ? "desc" : "asc" })
-  const sortHeader = (column: (typeof COLUMNS)[number]) => ["time", "actor", "permission", "method", "status"].includes(column)
-    ? <SortTh key={column} label={t(`admin.audit.col.${column}`)} field={column} activeField={sortField} direction={sortDir} onSort={sort} />
-    : <th key={column} scope="col">{t(`admin.audit.col.${column}`)}</th>
+  // Newest first, as the server pages it: sorting would reorder only the part loaded so far.
+  const rows = data?.rows ?? []
+  const { cols, update: updateView, reset: resetView, changed: viewChanged } = useTableView({ table: "admin.audit", allKeys: COLUMNS, identity: "time", defaultCols: COLUMNS, remote: false })
+  const [openRow, setOpenRow] = useState<string | null>(null)
   const state = failed ? "error" : !data ? "loading" : rows.length === 0 ? "empty" : null
 
   const { me } = useRole()
@@ -179,9 +194,7 @@ export function AuditLogPage() {
   const presetsActive = { mine: !!me && url.actor === me.ID, errors: status === "5xx", today: isComplete(period) && period.op === "after" && period.v[0] === todayDay }
   const reset = () => { setUrl({ actor: "", actorName: "", ...Object.fromEntries(defs.map((def) => [urlKey(def.key), ""])) }) }
   const filterControls = <>
-    {can("users.read") && <FilterField label={t("admin.audit.filter.user")} className="min-w-[min(100%,16rem)] flex-1 lg:max-w-xs">
-      <AuditUserFilter value={user} onChange={(picked) => setUrl({ actor: picked?.id ?? "", actorName: picked?.name ?? "" })} />
-    </FilterField>}
+    {can("users.read") && <AuditUserFilter value={user} onChange={(picked) => setUrl({ actor: picked?.id ?? "", actorName: picked?.name ?? "" })} />}
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("admin.audit.presets")}>
       <Button type="button" variant={presetsActive.mine ? "default" : "outline"} aria-pressed={presetsActive.mine} disabled={!me} onClick={() => me && setUrl(presetsActive.mine ? { actor: "", actorName: "" } : { actor: me.ID, actorName: `${me.FirstName} ${me.LastName}`.trim() || me.Email })}>{t("admin.audit.preset.mine")}</Button>
       <Button type="button" variant={presetsActive.errors ? "default" : "outline"} aria-pressed={presetsActive.errors} onClick={() => setBag(presetsActive.errors ? withoutKey(bag, "status") : { ...bag, status: { op: "in", v: ["5xx"] } })}>{t("admin.audit.preset.errors")}</Button>
@@ -189,56 +202,30 @@ export function AuditLogPage() {
     </div>
     <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />
     <ResetFilters active={filtered} onReset={reset} />
+    <span className="ml-auto"><ColumnsMenu cols={cols} allKeys={COLUMNS} identity="time" label={(column) => t(`admin.audit.col.${column}`)} onChange={(next) => updateView({ cols: next })} onReset={resetView} resettable={viewChanged} /></span>
     {badRange && <p id="audit-range-error" role="alert" className="text-xs text-destructive">{t("admin.audit.filter.rangeError")}</p>}
   </>
 
   return (
-    <div className="flex min-h-full min-w-0 flex-col md:h-full md:min-h-0 gap-4">
+    <div className="ib-index">
       <PageHeader title={t("admin.nav.audit")} help={t("admin.audit.sub")}
-        actions={<ExportCsv filters={filters} disabled={!data || badRange} />}
-        filters={<div role="group" aria-label={t("admin.audit.filter.groupLabel")} className="flex flex-wrap items-center gap-x-3 gap-y-3">{filterControls}</div>} />
+        actions={<ExportMenu filters={filters} disabled={!data || badRange} />} />
 
-      <TableWrap fill label={t("admin.audit.table")} rows={10} className="min-h-0" footer={data?.next || moreState?.error ? <div className="flex shrink-0 items-center justify-center gap-3 text-sm text-muted-foreground">
+      <TableWrap fill label={t("admin.audit.table")} rows={10} className="min-h-0"
+        toolbar={<div role="group" aria-label={t("admin.audit.filter.groupLabel")} className="flex w-full flex-wrap items-center gap-2">{filterControls}</div>} footer={data?.next || moreState?.error ? <div className="flex shrink-0 items-center justify-center gap-3 text-sm text-muted-foreground">
         {moreState?.error ? <LoadError compact message={t("admin.audit.loadMoreError")} error={moreState.error} onRetry={loadMore} className="min-h-0 w-auto py-0" /> : null}
         {data?.next && !moreState?.error ? (
           <Button type="button" variant="outline" onClick={loadMore} busy={!!moreState?.loading} busyLabel={t("busy.loading")}>{t("admin.audit.showMore")}</Button>
         ) : null}
         <span className="inline-flex w-5 justify-center">{refreshing && !!data && <Spinner size="sm" label={t("admin.table.updating")} />}</span>
       </div> : null}>
-        <table aria-label={t("admin.audit.table")} aria-busy={refreshing} className="ib-table min-w-[960px]">
-          <thead><tr>{COLUMNS.map(sortHeader)}</tr></thead>
-          {state ? <TableState colSpan={COLUMNS.length} kind={state}
+        <table aria-label={t("admin.audit.table")} aria-busy={refreshing} className="ib-table ib-table--cards">
+          <thead><tr>{cols.map((column) => <Th key={column}>{t(`admin.audit.col.${column}`)}</Th>)}<Th className="w-10"><span className="sr-only">{t("admin.audit.details")}</span></Th></tr></thead>
+          {state ? <TableState colSpan={cols.length + 1} kind={state}
             message={state === "error" ? t("admin.audit.loadError") : t(filtered ? "admin.audit.emptyFiltered" : "admin.audit.empty")} picture={filtered ? undefined : "table"}
             error={failed?.cause} onRetry={() => setReload((value) => value + 1)} /> : (
             <tbody>
-              {rows.map((row) => {
-                const actor = names[row.ActorID]
-                return (
-                  <tr key={row.ID}>
-                    <td className="ib-table__dim"><TimeText iso={row.CreatedAt}>{formatDateTime(row.CreatedAt)}</TimeText></td>
-                    <td><Link href={`/users/detail?id=${encodeURIComponent(row.ActorID)}`} className="font-medium text-primary hover:underline">{actor?.name ?? row.ActorID.slice(0, 8)}</Link></td>
-                    <td className="ib-table__mono">{row.Permission}</td>
-                    <td className="ib-table__mono">{row.Method}</td>
-                    <td className="ib-table__mono ib-table__dim">{row.Route}</td>
-                    <td><Badge tone={statusTone(row.ResponseStatus)} size="sm">{row.ResponseStatus}</Badge></td>
-                    <td>
-                      <div className="flex flex-col gap-0.5 py-1">
-                        {parseAuditTarget(row.Target).map((part) => {
-                          const kind = TARGET_KINDS.includes(part.kind) ? t(`admin.audit.target.${part.kind}`) : part.kind
-                          const label = `${kind} ${part.id.length > 12 ? part.id.slice(0, 8) : part.id}`.trim()
-                          return part.href
-                            ? part.external
-                              ? <a key={part.kind + part.id} href={part.href} className="text-primary hover:underline">{label}</a>
-                              : <Link key={part.kind + part.id} href={part.href} className="text-primary hover:underline">{label}</Link>
-                            : <span key={part.kind + part.id} className="text-foreground">{label}</span>
-                        })}
-                        {!row.Target && <span className="text-muted-foreground">—</span>}
-                      </div>
-                    </td>
-                    <td><AuditChanges changes={row.Changes} /></td>
-                  </tr>
-                )
-              })}
+              {rows.map((row) => <AuditRow key={row.ID} row={row} cols={cols} actor={names[row.ActorID]?.name ?? row.ActorID.slice(0, 8)} open={openRow === row.ID} onToggle={() => setOpenRow((current) => current === row.ID ? null : row.ID)} />)}
             </tbody>
           )}
         </table>

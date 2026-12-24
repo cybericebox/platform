@@ -59,7 +59,7 @@ export function TableState({ colSpan, kind, message, picture, error, onRetry, lo
   loadingLabel?: string
 }) {
   const t = useT()
-  const cls = "sticky left-0 flex w-[100cqw] max-w-full min-h-[var(--ib-state-h,240px)] items-center justify-center"
+  const cls = "ib-table__center sticky left-0 flex w-[100cqw] max-w-full min-h-[var(--ib-state-h,240px)] items-center justify-center"
   return <tbody className="ib-table__state"><tr><td colSpan={colSpan}><div className={cls}>
     {kind === "loading" && <LoadingArea label={loadingLabel ?? t("admin.loading")} />}
     {kind === "error" && <LoadError className="w-full" message={message} error={error} onRetry={onRetry} />}

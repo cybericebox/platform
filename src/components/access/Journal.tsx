@@ -90,14 +90,19 @@ export function Journal() {
   }
 
   return (
-    <div className="flex min-h-full min-w-0 flex-col gap-4 md:h-full md:min-h-0">
-      <PageHeader title={t("admin.nav.accessJournal")} filters={<>
+    <div className="ib-index">
+      <PageHeader title={t("admin.nav.accessJournal")} />
+
+      <TableWrap fill label={t("admin.nav.accessJournal")} rows={10} className="min-h-0"
+        toolbar={<>
         {has("users.view") && <AuditUserFilter value={person} onChange={setPerson} placeholder={t("admin.access.journal.person")} />}
         {object && <Chip name={object.name} label={t("admin.access.journal.clearObject")} onClear={() => setObject(null)} />}
         {role && <Chip name={role.name} label={t("admin.access.journal.clearRole")} onClear={() => setRole(null)} />}
-      </>} />
-
-      <TableWrap label={t("admin.nav.accessJournal")} rows={10} className="min-h-0">
+      </>}
+        footer={(data?.more || moreError) && !state ? <div className="flex shrink-0 justify-center">
+        {moreError ? <LoadError compact message={t("admin.access.journal.loadError")} error={moreError} onRetry={() => void loadMore()} className="min-h-0 w-auto py-0" />
+          : <Button variant="outline" busy={moreBusy} busyLabel={t("busy.loading")} onClick={() => void loadMore()}>{t("admin.access.journal.more")}</Button>}
+      </div> : null}>
         <table aria-label={t("admin.nav.accessJournal")} className="ib-table ib-table--cards">
           <thead><tr>{COLUMNS.map((column) => <Th key={column}>{t(`admin.access.journal.${column}`)}</Th>)}</tr></thead>
           {state ? <TableState colSpan={COLUMNS.length} kind={state} message={t(state === "error" ? "admin.access.journal.loadError" : filtered ? "admin.access.journal.emptyFiltered" : "admin.access.journal.empty")} picture={filtered ? undefined : "table"}
@@ -123,11 +128,6 @@ export function Journal() {
           )}
         </table>
       </TableWrap>
-
-      {(data?.more || moreError) && !state ? <div className="flex shrink-0 justify-center">
-        {moreError ? <LoadError compact message={t("admin.access.journal.loadError")} error={moreError} onRetry={() => void loadMore()} className="min-h-0 w-auto py-0" />
-          : <Button variant="outline" busy={moreBusy} busyLabel={t("busy.loading")} onClick={() => void loadMore()}>{t("admin.access.journal.more")}</Button>}
-      </div> : null}
     </div>
   )
 }

@@ -123,7 +123,7 @@ export function EventUsageTable({ eventID }: { eventID: string }) {
   } else if (report.loading) {
     body = <Block height={BLOCK_HEIGHT}><LoadingArea className="h-full min-h-[inherit] flex-1" label={t("admin.loading")} /></Block>
   } else if (data && !data.Available) {
-    body = <Block height={BLOCK_HEIGHT}><div className="flex flex-1"><EmptyState className="flex-1" message={t(`${P}.unavailable`)} /></div></Block>
+    body = <Block height={BLOCK_HEIGHT}><div className="flex flex-1"><EmptyState className="flex-1" picture="table" message={t(`${P}.unavailable`)} /></div></Block>
   } else {
     const s = data?.Summary
     const columns: Column<UsageUser>[] = [

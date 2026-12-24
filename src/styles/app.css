@@ -116,6 +116,11 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 @media (min-width: 768px) {
   .ib-index { height: 100%; min-height: 0; }
   .ib-table-wrap--fill, .ib-table-frame--fill { flex: 1 1 0; min-height: 0; }
+  /* Loading, empty and error stand in the exact centre of the table's body: between its header and the bottom scrollbar
+     (cqh leaves the scrollbar out), across the part of the table that is in view. */
+  .ib-table-wrap--fill { container-type: size !important; }
+  .ib-table-wrap--fill .ib-table__state td { padding: 0; border: 0; }
+  .ib-table-wrap--fill .ib-table__center { min-height: max(200px, calc(100cqh - var(--ib-table-head-h, 36px))); }
 }
 .ib-table td.ib-table__actions { white-space: nowrap; }
 /* Pinned left area: the select column and the identity column stay while the rest scrolls under them; a thin border
@@ -131,6 +136,10 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 .ib-table td.ib-table__pin { z-index: 1; background: var(--card); }
 .ib-table tbody tr:hover :is(td.ib-table__select, td.ib-table__pin) { background: linear-gradient(var(--ib-table-hover), var(--ib-table-hover)), var(--card); }
 .ib-person { display: flex; min-width: 0; align-items: center; gap: var(--ib-3); }
+
+@container (max-width: 767px) {
+  .ib-table--cards > tbody:not(.ib-table__state) > tr:not(:has(> td.ib-table__select)) > td.ib-table__primary { grid-row: 1; }
+}
 
 /* Phone cards: nothing is pinned; the select box takes the card's first column, the identity the second. */
 @container (max-width: 767px) {

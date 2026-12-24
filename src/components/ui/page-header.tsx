@@ -10,10 +10,12 @@ import { usePageMeta } from "@/components/shell/PageTitle"
 
 // The one page header (DS page-header.css): the page's only h1 with its help, one sub line, the page's buttons level with it, then the table's toolbar.
 // A string title also becomes the document title; crumbs are shown in the top bar, not here.
-export function PageHeader({ title, help, sub, actions, crumbs, filters, onTitleLine = false }: {
+export function PageHeader({ title, help, badge, sub, actions, crumbs, filters, onTitleLine = false }: {
   title: ReactNode
   /** What the page is for, behind "?" next to the title. */
   help?: string
+  /** The state of the object, right after its name. */
+  badge?: ReactNode
   sub?: ReactNode
   actions?: ReactNode
   crumbs?: readonly Crumb[]
@@ -29,7 +31,7 @@ export function PageHeader({ title, help, sub, actions, crumbs, filters, onTitle
       {back?.href && <Link href={back.href} className="ib-page-header__back"><ArrowLeft aria-hidden="true" />{back.label}</Link>}
       <div className={cn("ib-page-header__top", onTitleLine && "!items-start", onTitleLine === "always" && "!flex-row [&_.ib-page-header\\_\\_actions>*]:!flex-none")}>
         <div className="ib-page-header__heading">
-          <div className="flex min-w-0 items-center gap-2"><h1 className="ib-page-header__title">{title}</h1>{help && <FieldHelp text={help} />}</div>
+          <div className="flex min-w-0 items-center gap-2"><h1 className="ib-page-header__title">{title}</h1>{help && <FieldHelp text={help} />}{badge}</div>
           {sub && <p className="ib-page-header__sub">{sub}</p>}
         </div>
         {actions && <div className="ib-page-header__actions">{actions}</div>}
