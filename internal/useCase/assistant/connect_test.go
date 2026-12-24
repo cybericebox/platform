@@ -153,7 +153,7 @@ func TestTheCheckReportsAnUnreachableBrain(t *testing.T) {
 	}
 	r.clock.advance(time.Minute)
 	view, err = r.uc.BrainConnection(ctx, false)
-	if err != nil || view.State != assistant.ConnectionUnreachable || view.Error != "cyber-brain is unreachable" {
+	if err != nil || view.State != assistant.ConnectionUnreachable || view.Error != "unreachable" {
 		t.Fatalf("checked again: %+v %v", view, err)
 	}
 }

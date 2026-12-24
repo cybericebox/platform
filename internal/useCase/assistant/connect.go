@@ -42,7 +42,7 @@ type (
 	ConnectionView struct {
 		State, Endpoint, GRPCEndpoint, Tenant string
 		CertExpiresAt, ConnectedAt, CheckedAt *time.Time
-		// Error is why the state is unreachable: a short fixed text.
+		// Error is why the state is unreachable: a fixed code (see probe), the page has the words.
 		Error string
 	}
 
@@ -184,12 +184,12 @@ func (u *UseCase) BrainConnection(ctx context.Context, force bool) (ConnectionVi
 // any answer to a path it does not serve, but a refusal of the certificate or a server failure, means it is there.
 func (u *UseCase) probe(ctx context.Context, conn assistantModel.Connection) string {
 	if u.cipher == nil {
-		return "PLATFORM_SECRETS_KEY is not configured"
+		return "secrets_key"
 	}
 	c, err := u.buildClients(conn)
 	if err != nil {
 		log.Warn().Err(err).Msg("The stored cyber-brain connection cannot be used")
-		return "the stored connection cannot be used"
+		return "stored"
 	}
 	defer c.stop()
 	// Detached from the request: a page that went away must not be remembered as an unreachable brain.
@@ -203,18 +203,18 @@ func (u *UseCase) probe(ctx context.Context, conn assistantModel.Connection) str
 		_ = resp.Body.Close()
 	case errors.As(err, &api):
 		if api.Status == http.StatusUnauthorized || api.Status == http.StatusForbidden {
-			return "cyber-brain refused the certificate of the platform"
+			return "certificate_refused"
 		}
 		if api.Status >= http.StatusInternalServerError {
-			return "cyber-brain answered with a failure"
+			return "failure"
 		}
 	case errors.As(err, &untrusted):
-		return "the certificate of cyber-brain is not trusted"
+		return "certificate_untrusted"
 	default:
-		return "cyber-brain is unreachable"
+		return "unreachable"
 	}
 	if c.control != nil && c.control.Ready(ctx) != nil {
-		return "the gRPC endpoint of cyber-brain is unreachable"
+		return "grpc_unreachable"
 	}
 	return ""
 }
