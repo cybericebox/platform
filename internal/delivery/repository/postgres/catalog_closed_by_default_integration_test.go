@@ -73,8 +73,8 @@ func TestCatalogClosedByDefault(t *testing.T) {
 	require.Equal(t, int16(exerciseModel.AccessSelectedEvents), level(used))
 	require.Equal(t, int16(exerciseModel.AccessNone), level(unused))
 	available := func(exerciseID, eventID uuid.UUID) bool {
-		ok, err := exercises.AvailableToEvent(ctx, exerciseID, eventID)
-		require.NoError(t, err)
+		var ok bool
+		require.NoError(t, db.Pool.QueryRow(ctx, `SELECT exercise_available_to_event($1, $2)`, exerciseID, eventID).Scan(&ok))
 		return ok
 	}
 	for _, eventID := range []uuid.UUID{own, foreign, planned} {
@@ -89,6 +89,9 @@ func TestCatalogClosedByDefault(t *testing.T) {
 		require.NoError(t, err)
 	}
 	require.NoError(t, exercises.ReplaceAccessEvents(ctx, used, []uuid.UUID{own, foreign, planned, newcomer}))
+	// The picker offers what the viewer may use.
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, viewer)
+	rtExec(t, db, `INSERT INTO module_access_grants (exercise_id, subject_id, role_key) VALUES ($1, $2, 'module_uses')`, used, viewer)
 
 	// The new event sees two earlier showings (a planned event has shown nothing) and only the name of its own.
 	items, err := eventExerciseRepo.New(db.Queries).Catalog(ctx, newcomer, eventExerciseRepo.CatalogFilter{Search: "Closed", ViewerID: viewer})

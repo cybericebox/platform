@@ -111,36 +111,6 @@ func TestBulkSetArchived_MissingAndDuplicates(t *testing.T) {
 	}
 }
 
-// TestBulkSetAccess_PerItem: the route gate (exercises.write) is the static check; every item then goes through the
-// single access rule: a catalog task changes, an event task is skipped as invalid (its access is its event's) and
-// does not stop the next one.
-func TestBulkSetAccess_PerItem(t *testing.T) {
-	userID := uuid.Must(uuid.NewV7())
-	uc, q := rightsUseCase(t, rightsCase{role: rights.RoleAdministrator})
-	expectUserNames(q)
-	own, _, catalog := bulkRows(false)
-	for _, row := range []postgres.Exercise{own, catalog} {
-		q.EXPECT().GetExerciseByID(gomock.Any(), row.ID).Return(row, nil).AnyTimes()
-	}
-	q.EXPECT().UpdateExercise(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.UpdateExerciseParams) (int64, error) {
-		if arg.ID != catalog.ID || arg.AccessLevel != int16(exerciseModel.AccessNone) {
-			t.Fatalf("unexpected access write %+v", arg)
-		}
-		return 1, nil
-	}).Times(1)
-	q.EXPECT().DeleteExerciseEventAccess(gomock.Any(), catalog.ID).Return(nil)
-	q.EXPECT().ListExerciseCardExtras(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
-	q.EXPECT().ListVisibleVariantDevices(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
-	results, _ := uc.BulkSetAccess(context.Background(), exercise.Actor{UserID: userID}, []uuid.UUID{own.ID, catalog.ID},
-		exercise.SetAccessInput{AccessLevel: exerciseModel.AccessNone, UpdatedBy: userID})
-	if got := [2]string{bulkOutcome(results[0]), bulkOutcome(results[1])}; got != [2]string{"invalid", "changed"} {
-		t.Fatalf("got %v", got)
-	}
-	if results[1].View.AccessLevel != "none" {
-		t.Fatalf("view access = %q", results[1].View.AccessLevel)
-	}
-}
-
 // TestBulk_RefusesOverTheCap: more than MaxBulkExercises distinct tasks change nothing (the route caps them first).
 func TestBulk_RefusesOverTheCap(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())
@@ -152,8 +122,5 @@ func TestBulk_RefusesOverTheCap(t *testing.T) {
 	actor := exercise.Actor{UserID: userID}
 	if results, err := uc.BulkSetArchived(context.Background(), actor, ids, true); err == nil || results != nil {
 		t.Fatalf("archive over the cap: results=%d err=%v", len(results), err)
-	}
-	if results, err := uc.BulkSetAccess(context.Background(), actor, ids, exercise.SetAccessInput{AccessLevel: exerciseModel.AccessNone}); err == nil || results != nil {
-		t.Fatalf("access over the cap: results=%d err=%v", len(results), err)
 	}
 }

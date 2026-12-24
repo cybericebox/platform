@@ -47,8 +47,9 @@ WHERE ($2::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || $2::
     OR ($5::text = 'event' AND scope = 1))
   AND (COALESCE(cardinality($6::uuid[]), 0) = 0 OR owner_event_id = ANY ($6::uuid[])
     OR (scope = 0 AND EXISTS (SELECT 1
-                              FROM unnest($6::uuid[]) AS selected(event_id)
-                              WHERE exercise_available_to_event(exercises.id, selected.event_id))))
+                              FROM event_exercises ee
+                              WHERE ee.exercise_id = exercises.id AND ee.status = 0
+                                AND ee.event_id = ANY ($6::uuid[]))))
   AND ($7::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = ($7::text = 'yes'))
   AND ($8::text = '' OR exercise_version_fit(exercises.published_version_id) = $8::text)
@@ -125,8 +126,9 @@ WITH listed AS (SELECT e.id,
                     OR ($9::text = 'event' AND e.scope = 1))
                   AND (COALESCE(cardinality($10::uuid[]), 0) = 0 OR e.owner_event_id = ANY ($10::uuid[])
                     OR (e.scope = 0 AND EXISTS (SELECT 1
-                                                FROM unnest($10::uuid[]) AS selected(event_id)
-                                                WHERE exercise_available_to_event(e.id, selected.event_id))))
+                                                FROM event_exercises ee
+                                                WHERE ee.exercise_id = e.id AND ee.status = 0
+                                                  AND ee.event_id = ANY ($10::uuid[]))))
                   AND ($11::text = ''
                     OR COALESCE(exercise_variants_have_infrastructure(version.variants), false) = ($11::text = 'yes'))
                   -- The level shown is the rounded average; a task without one never passes a range.
@@ -463,22 +465,6 @@ func (q *Queries) InsertExerciseEventAccess(ctx context.Context, arg InsertExerc
 	return err
 }
 
-const isExerciseAvailableToEvent = `-- name: IsExerciseAvailableToEvent :one
-SELECT exercise_available_to_event($1, $2)::boolean
-`
-
-type IsExerciseAvailableToEventParams struct {
-	ExerciseID uuid.UUID `json:"exercise_id"`
-	EventID    uuid.UUID `json:"event_id"`
-}
-
-func (q *Queries) IsExerciseAvailableToEvent(ctx context.Context, arg IsExerciseAvailableToEventParams) (bool, error) {
-	row := q.db.QueryRow(ctx, isExerciseAvailableToEvent, arg.ExerciseID, arg.EventID)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const isExerciseReadableBy = `-- name: IsExerciseReadableBy :one
 SELECT exercise_readable_by($1, $2)::boolean
 `
@@ -490,6 +476,24 @@ type IsExerciseReadableByParams struct {
 
 func (q *Queries) IsExerciseReadableBy(ctx context.Context, arg IsExerciseReadableByParams) (bool, error) {
 	row := q.db.QueryRow(ctx, isExerciseReadableBy, arg.ExerciseID, arg.ViewerID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const isExerciseUsableBy = `-- name: IsExerciseUsableBy :one
+SELECT exercise_usable_by($1, $2, $3)::boolean
+`
+
+type IsExerciseUsableByParams struct {
+	ExerciseID uuid.UUID `json:"exercise_id"`
+	UserID     uuid.UUID `json:"user_id"`
+	EventID    uuid.UUID `json:"event_id"`
+}
+
+// Whether the person may connect the module to the event.
+func (q *Queries) IsExerciseUsableBy(ctx context.Context, arg IsExerciseUsableByParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isExerciseUsableBy, arg.ExerciseID, arg.UserID, arg.EventID)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -831,8 +835,9 @@ WHERE ($2::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || $2::
     OR ($5::text = 'event' AND scope = 1))
   AND (COALESCE(cardinality($6::uuid[]), 0) = 0 OR owner_event_id = ANY ($6::uuid[])
     OR (scope = 0 AND EXISTS (SELECT 1
-                              FROM unnest($6::uuid[]) AS selected(event_id)
-                              WHERE exercise_available_to_event(exercises.id, selected.event_id))))
+                              FROM event_exercises ee
+                              WHERE ee.exercise_id = exercises.id AND ee.status = 0
+                                AND ee.event_id = ANY ($6::uuid[]))))
   AND ($7::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = ($7::text = 'yes'))
   AND ($8::text = '' OR exercise_version_fit(exercises.published_version_id) = $8::text)
@@ -1006,8 +1011,9 @@ WITH listed AS (SELECT e.id,
                     OR ($13::text = 'event' AND e.scope = 1))
                   AND (COALESCE(cardinality($14::uuid[]), 0) = 0 OR e.owner_event_id = ANY ($14::uuid[])
                     OR (e.scope = 0 AND EXISTS (SELECT 1
-                                                FROM unnest($14::uuid[]) AS selected(event_id)
-                                                WHERE exercise_available_to_event(e.id, selected.event_id))))
+                                                FROM event_exercises ee
+                                                WHERE ee.exercise_id = e.id AND ee.status = 0
+                                                  AND ee.event_id = ANY ($14::uuid[]))))
                   AND ($15::text = ''
                     OR COALESCE(exercise_variants_have_infrastructure(version.variants), false) = ($15::text = 'yes'))
                   -- The level shown is the rounded average; a task without one never passes a range.

@@ -30,6 +30,7 @@ import (
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
+	"github.com/cybericebox/backend/internal/model/rbac"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
 	"github.com/cybericebox/backend/internal/model/usertext"
 )
@@ -37,7 +38,7 @@ import (
 // AttachExercise pins a published version of an exercise available to the
 // event (its own, or a catalog exercise whose access level admits it).
 func (u *EventUseCase) AttachExercise(ctx context.Context, eventID uuid.UUID, in AttachExerciseInput, by uuid.UUID) (EventExerciseView, error) {
-	version, catalogEntry, err := u.attachableVersion(ctx, eventID, in.ExerciseVersionID, true)
+	version, catalogEntry, err := u.attachableVersion(ctx, eventID, in.ExerciseVersionID, by, true)
 	if err != nil {
 		return EventExerciseView{}, err
 	}
@@ -90,17 +91,39 @@ func (u *EventUseCase) AttachExercise(ctx context.Context, eventID uuid.UUID, in
 // reverting, once published), of an active exercise available to the event,
 // with infrastructure only when the event allows it, and without a task checked by the state of
 // the lab (that kind belongs to the Academy: an attach, an update to a newer version and a revert all refuse it).
-func (u *EventUseCase) attachableVersion(ctx context.Context, eventID, versionID uuid.UUID, currentOnly bool) (exerciseModel.ExerciseVersion, exerciseModel.Exercise, error) {
-	return u.loadAvailableVersion(ctx, eventID, versionID, currentOnly, true)
+func (u *EventUseCase) attachableVersion(ctx context.Context, eventID, versionID, by uuid.UUID, currentOnly bool) (exerciseModel.ExerciseVersion, exerciseModel.Exercise, error) {
+	// Who connects a module, or a version of it, uses it and so needs the use of it.
+	return u.loadVersion(ctx, eventID, versionID, currentOnly, true, func(exerciseID uuid.UUID) (bool, error) {
+		return u.exercises.UsableBy(ctx, exerciseID, by, eventID)
+	})
 }
 
-// versionOfAvailableExercise is attachableVersion without the state-task rule: for what only shows a version (a preview of a
-// catalog exercise) or acts on a version that is attached already (a fork).
-func (u *EventUseCase) versionOfAvailableExercise(ctx context.Context, eventID, versionID uuid.UUID, currentOnly bool) (exerciseModel.ExerciseVersion, exerciseModel.Exercise, error) {
-	return u.loadAvailableVersion(ctx, eventID, versionID, currentOnly, false)
+// shownVersion is attachableVersion without the state-task rule, for what only shows a version (a preview of a catalog
+// module): the event uses the module already, or the caller may use it.
+func (u *EventUseCase) shownVersion(ctx context.Context, eventID, versionID uuid.UUID) (exerciseModel.ExerciseVersion, exerciseModel.Exercise, error) {
+	return u.loadVersion(ctx, eventID, versionID, false, false, func(exerciseID uuid.UUID) (bool, error) {
+		return u.connectedOrUsable(ctx, eventID, exerciseID)
+	})
 }
 
-func (u *EventUseCase) loadAvailableVersion(ctx context.Context, eventID, versionID uuid.UUID, currentOnly, forbidStateTasks bool) (exerciseModel.ExerciseVersion, exerciseModel.Exercise, error) {
+// viewerOf is who is signed in; uuid.Nil for work without a person.
+func viewerOf(ctx context.Context) uuid.UUID {
+	if claims, ok := rbac.CurrentUserSessionFromContext(ctx); ok {
+		return claims.UserID
+	}
+	return uuid.Nil
+}
+
+// connectedOrUsable reports whether the event uses the module already or the caller may connect it.
+func (u *EventUseCase) connectedOrUsable(ctx context.Context, eventID, exerciseID uuid.UUID) (bool, error) {
+	connected, err := u.eventExercises.HasActiveFamily(ctx, eventID, exerciseID)
+	if err != nil || connected {
+		return connected, err
+	}
+	return u.exercises.UsableBy(ctx, exerciseID, viewerOf(ctx), eventID)
+}
+
+func (u *EventUseCase) loadVersion(ctx context.Context, eventID, versionID uuid.UUID, currentOnly, forbidStateTasks bool, allowed func(uuid.UUID) (bool, error)) (exerciseModel.ExerciseVersion, exerciseModel.Exercise, error) {
 	version, err := u.exercises.GetVersion(ctx, versionID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -123,12 +146,14 @@ func (u *EventUseCase) loadAvailableVersion(ctx context.Context, eventID, versio
 	if err = entry.EnsureNotArchived(); err != nil {
 		return exerciseModel.ExerciseVersion{}, exerciseModel.Exercise{}, err
 	}
-	available, err := u.exercises.AvailableToEvent(ctx, entry.ID, eventID)
-	if err != nil {
-		return exerciseModel.ExerciseVersion{}, exerciseModel.Exercise{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
-	}
-	if !available {
-		return exerciseModel.ExerciseVersion{}, exerciseModel.Exercise{}, eventExerciseModel.ErrEventExerciseNotAvailable.Err()
+	if allowed != nil {
+		ok, allowErr := allowed(entry.ID)
+		if allowErr != nil {
+			return exerciseModel.ExerciseVersion{}, exerciseModel.Exercise{}, model.ErrPlatform.WithError(allowErr).WithMessage("Failed to check exercise access").Err()
+		}
+		if !ok {
+			return exerciseModel.ExerciseVersion{}, exerciseModel.Exercise{}, eventExerciseModel.ErrEventExerciseNotAvailable.Err()
+		}
 	}
 	if forbidStateTasks {
 		if err = version.RequireNoStateTasks(); err != nil {
@@ -196,6 +221,11 @@ func toEventExerciseDetailView(row eventExerciseRepo.Detail) EventExerciseView {
 	view.ChallengeCount, view.PublishedCount, view.HasAttempts = row.ChallengeCount, row.PublishedCount, row.HasAttempts
 	view.AvgDifficulty, view.TaskCount, view.TaskNames = row.AvgDifficulty, row.TaskCount, row.TaskNames
 	view.Tags = row.ExerciseTags
+	view.AccessLost = row.AccessLost
+	if row.AttachedBy.Valid {
+		by := row.AttachedBy.UUID
+		view.AttachedBy, view.AttachedByName = &by, row.AttachedByName
+	}
 	if row.AfterIDs != nil {
 		view.After = row.AfterIDs
 	}
@@ -230,7 +260,7 @@ type PublishedExerciseTaskPreview struct {
 // GetPublishedExercisePreviewForEvent shows the tasks of one variant of a
 // version the event may attach (E5: not only variant 0).
 func (u *EventUseCase) GetPublishedExercisePreviewForEvent(ctx context.Context, eventID, versionID uuid.UUID, variant int) (PublishedExercisePreview, error) {
-	version, entry, err := u.versionOfAvailableExercise(ctx, eventID, versionID, false)
+	version, entry, err := u.shownVersion(ctx, eventID, versionID)
 	if err != nil {
 		return PublishedExercisePreview{}, err
 	}
@@ -337,7 +367,7 @@ func (u *EventUseCase) ListEventCatalogTags(ctx context.Context, eventID uuid.UU
 		limit = defaultCatalogTagLimit
 	}
 	limit = min(limit, maxCatalogTagLimit)
-	rows, err := u.eventExercises.CatalogTags(ctx, eventID, strings.ToLower(strings.TrimSpace(prefix)), safeconv.Int32(limit))
+	rows, err := u.eventExercises.CatalogTags(ctx, eventID, viewerOf(ctx), strings.ToLower(strings.TrimSpace(prefix)), safeconv.Int32(limit))
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event catalog tags").Err()
 	}
@@ -380,7 +410,7 @@ func (u *EventUseCase) UpdateEventExercise(ctx context.Context, eventID, eventEx
 		}
 		target = entry.PublishedVersionID.UUID
 	}
-	version, entry, err := u.attachableVersion(ctx, eventID, target, true)
+	version, entry, err := u.attachableVersion(ctx, eventID, target, by, true)
 	if err != nil {
 		return EventExerciseView{}, err
 	}
@@ -414,7 +444,7 @@ func (u *EventUseCase) ForkEventExercise(ctx context.Context, eventID, eventExer
 		return EventExerciseView{}, eventExerciseModel.ErrEventExerciseNoForkSource.Err()
 	}
 	if existing, findErr := u.exercises.FindEventFork(ctx, eventID, source.ID); findErr == nil {
-		version, entry, versionErr := u.versionOfAvailableExercise(ctx, eventID, existing.PublishedVersionID.UUID, true)
+		version, entry, versionErr := u.loadVersion(ctx, eventID, existing.PublishedVersionID.UUID, true, false, nil)
 		if versionErr != nil {
 			return EventExerciseView{}, versionErr
 		}
@@ -424,6 +454,14 @@ func (u *EventUseCase) ForkEventExercise(ctx context.Context, eventID, eventExer
 		return u.switchInTransaction(ctx, link, entry, version, nil, standPolicy{by: by, confirmed: recreateStands})
 	} else if !repositoryTools.IsObjectNotFoundError(findErr) {
 		return EventExerciseView{}, model.ErrPlatform.WithError(findErr).WithMessage("Failed to find event fork").Err()
+	}
+	// A copy takes the content of the module out of its author's hands: it needs the right to copy that module.
+	held, err := rights.Can(ctx, by, rights.ModuleCopy, rights.Module(source.ID, uuid.Nil))
+	if err != nil {
+		return EventExerciseView{}, err
+	}
+	if !held {
+		return EventExerciseView{}, eventExerciseModel.ErrEventExerciseNotAvailable.Err()
 	}
 	pinned, err := u.exercises.GetVersion(ctx, link.ExerciseVersionID)
 	if err != nil {
@@ -516,7 +554,7 @@ func (u *EventUseCase) RevertEventExercise(ctx context.Context, eventID, eventEx
 	if !target.Valid {
 		return EventExerciseView{}, eventExerciseModel.ErrEventExerciseVersionNotPublished.Err()
 	}
-	version, entry, err := u.attachableVersion(ctx, eventID, target.UUID, false)
+	version, entry, err := u.attachableVersion(ctx, eventID, target.UUID, by, false)
 	if err != nil {
 		return EventExerciseView{}, err
 	}

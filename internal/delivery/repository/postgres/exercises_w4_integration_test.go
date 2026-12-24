@@ -163,6 +163,9 @@ func TestExerciseVisibilityAndEventCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustShareWithEvents(t, db, all.ID, eventA.ID, eventB.ID)
+	// What a person may connect to an event, and read, follows what they were given, not what an event was.
+	rtExec(t, db, `INSERT INTO module_access_grants (exercise_id, subject_id, role_key) SELECT unnest($1::uuid[]), $2, 'module_uses'`,
+		[]uuid.UUID{all.ID, selected.ID}, manager)
 
 	for _, tc := range []struct {
 		name     string
@@ -171,15 +174,15 @@ func TestExerciseVisibilityAndEventCatalog(t *testing.T) {
 		readable bool
 		want     bool
 	}{
-		{"closed admits no event", closed.ID, eventA.ID, false, false},
-		{"shared with both events", all.ID, eventB.ID, true, true},
-		{"selected admits a listed event", selected.ID, eventA.ID, true, true},
-		{"selected refuses others", selected.ID, eventB.ID, true, false},
-		{"origin admits only its origin", origin.ID, eventA.ID, false, false},
+		{"closed is used by nobody who was not given it", closed.ID, eventA.ID, false, false},
+		{"a given module at one event", all.ID, eventB.ID, true, true},
+		{"a given module at the other", selected.ID, eventA.ID, true, true},
+		{"and at any event of theirs", selected.ID, eventB.ID, true, true},
+		{"an event it was once opened to gives nothing", origin.ID, eventA.ID, false, false},
 		{"the owner event", own.ID, eventA.ID, true, true},
 		{"another event's exercise", other.ID, eventA.ID, false, false},
 	} {
-		available, err := repo.AvailableToEvent(ctx, tc.id, tc.event)
+		available, err := repo.UsableBy(ctx, tc.id, manager, tc.event)
 		if err != nil || available != tc.want {
 			t.Fatalf("%s: available=%t err=%v", tc.name, available, err)
 		}
@@ -195,7 +198,7 @@ func TestExerciseVisibilityAndEventCatalog(t *testing.T) {
 		t.Fatalf("a manager lists own + available catalog exercises: %d err=%v", len(page), err)
 	}
 
-	catalog, err := db.Queries.ListEventCatalog(ctx, postgres.ListEventCatalogParams{EventID: eventA.ID})
+	catalog, err := db.Queries.ListEventCatalog(ctx, postgres.ListEventCatalogParams{ViewerID: manager, EventID: eventA.ID})
 	if err != nil || len(catalog) != 3 || catalog[0].ID != own.ID || catalog[0].Scope != 1 {
 		t.Fatalf("event catalog = own first, then available catalog: %+v err=%v", catalog, err)
 	}
@@ -213,24 +216,24 @@ func TestExerciseVisibilityAndEventCatalog(t *testing.T) {
 		{"unknown tag matches none", []string{"nope"}, 0},
 		{"empty list is no filter", []string{}, 3},
 	} {
-		got, listErr := db.Queries.ListEventCatalog(ctx, postgres.ListEventCatalogParams{EventID: eventA.ID, Tags: tc.tags})
+		got, listErr := db.Queries.ListEventCatalog(ctx, postgres.ListEventCatalogParams{ViewerID: manager, EventID: eventA.ID, Tags: tc.tags})
 		if listErr != nil || len(got) != tc.want {
 			t.Fatalf("%s: %d rows err=%v", tc.name, len(got), listErr)
 		}
 	}
-	tagged, err := db.Queries.ListEventCatalog(ctx, postgres.ListEventCatalogParams{EventID: eventA.ID, Search: "selected", Tags: []string{"web", "pwn"}})
+	tagged, err := db.Queries.ListEventCatalog(ctx, postgres.ListEventCatalogParams{ViewerID: manager, EventID: eventA.ID, Search: "selected", Tags: []string{"web", "pwn"}})
 	if err != nil || len(tagged) != 1 || tagged[0].ID != selected.ID {
 		t.Fatalf("tags AND search: %+v err=%v", tagged, err)
 	}
-	suggest, err := db.Queries.ListEventCatalogTags(ctx, postgres.ListEventCatalogTagsParams{EventID: eventA.ID, LimitVal: 10})
+	suggest, err := db.Queries.ListEventCatalogTags(ctx, postgres.ListEventCatalogTagsParams{ViewerID: manager, EventID: eventA.ID, LimitVal: 10})
 	if err != nil || len(suggest) != 3 || suggest[0].Tag != "web" || suggest[0].ExerciseCount != 2 {
 		t.Fatalf("event tag suggestions, most used first: %+v err=%v", suggest, err)
 	}
-	prefixed, err := db.Queries.ListEventCatalogTags(ctx, postgres.ListEventCatalogTagsParams{EventID: eventA.ID, Prefix: "P", LimitVal: 10})
+	prefixed, err := db.Queries.ListEventCatalogTags(ctx, postgres.ListEventCatalogTagsParams{ViewerID: manager, EventID: eventA.ID, Prefix: "P", LimitVal: 10})
 	if err != nil || len(prefixed) != 1 || prefixed[0].Tag != "pwn" {
 		t.Fatalf("prefix is case-insensitive: %+v err=%v", prefixed, err)
 	}
-	limited, err := db.Queries.ListEventCatalogTags(ctx, postgres.ListEventCatalogTagsParams{EventID: eventB.ID, LimitVal: 1})
+	limited, err := db.Queries.ListEventCatalogTags(ctx, postgres.ListEventCatalogTagsParams{ViewerID: manager, EventID: eventB.ID, LimitVal: 1})
 	if err != nil || len(limited) != 1 {
 		t.Fatalf("limit and per-event scope: %+v err=%v", limited, err)
 	}

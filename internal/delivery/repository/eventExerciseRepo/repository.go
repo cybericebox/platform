@@ -177,6 +177,10 @@ type Detail struct {
 	EventExercise eventExerciseModel.EventExercise
 	ExerciseName  string
 	Scope         int16
+	// AttachedBy is who connected the module; AccessLost: they may not use it any more.
+	AttachedBy     uuid.NullUUID
+	AttachedByName string
+	AccessLost     bool
 	// ExerciseTags: the exercise's categories (catalog tags).
 	ExerciseTags              []string
 	LatestVersionID           uuid.NullUUID
@@ -221,7 +225,8 @@ func (r *Repository) Details(ctx context.Context, eventID uuid.UUID) ([]Detail, 
 			ForkedFromVersionID: row.ForkedFromVersionID, SourceName: row.SourceName, SourceLatestVersionID: row.SourceLatestVersionID,
 			SourceVersionNumber: row.SourceVersionNumber, SourceLatestVersionNumber: row.SourceLatestVersionNumber, Infrastructure: row.Infrastructure,
 			VariantCount: row.VariantCount, ChallengeCount: row.ChallengeCount, PublishedCount: row.PublishedCount, HasAttempts: row.HasAttempts,
-			TaskNames: row.TaskNames, ExerciseTags: row.ExerciseTags})
+			TaskNames: row.TaskNames, ExerciseTags: row.ExerciseTags,
+			AttachedBy: row.AttachedBy, AttachedByName: row.AttachedByName, AccessLost: row.AccessLost})
 		item := &out[len(out)-1]
 		if item.TaskNames == nil {
 			item.TaskNames = []string{}
@@ -333,8 +338,8 @@ type TagCount struct {
 
 // CatalogTags ranks the tags of the exercises Catalog offers the event; an
 // empty prefix returns the most used.
-func (r *Repository) CatalogTags(ctx context.Context, eventID uuid.UUID, prefix string, limit int32) ([]TagCount, error) {
-	rows, err := r.q.ListEventCatalogTags(ctx, postgres.ListEventCatalogTagsParams{EventID: eventID, Prefix: prefix, LimitVal: limit})
+func (r *Repository) CatalogTags(ctx context.Context, eventID, viewerID uuid.UUID, prefix string, limit int32) ([]TagCount, error) {
+	rows, err := r.q.ListEventCatalogTags(ctx, postgres.ListEventCatalogTagsParams{EventID: eventID, ViewerID: viewerID, Prefix: prefix, LimitVal: limit})
 	if err != nil {
 		return nil, err
 	}

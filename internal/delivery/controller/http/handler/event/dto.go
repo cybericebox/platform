@@ -717,6 +717,11 @@ type eventNarrativeResponse struct {
 }
 
 type eventExerciseResponse struct {
+	// AttachedBy is who connected the module. AccessLost: they may no longer use it; it keeps working in the event and
+	// cannot be updated or copied by them.
+	AttachedBy        *uuid.UUID `json:"AttachedBy"`
+	AttachedByName    string     `json:"AttachedByName"`
+	AccessLost        bool       `json:"AccessLost"`
 	ID                uuid.UUID  `json:"ID"`
 	ExerciseID        uuid.UUID  `json:"ExerciseID"`
 	ExerciseName      string     `json:"ExerciseName"`

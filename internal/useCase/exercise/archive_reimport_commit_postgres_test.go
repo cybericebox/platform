@@ -305,6 +305,9 @@ func TestReimportRechecksPreviewAgainstConcurrentFamilyAndActorChanges(t *testin
 					_, err = repo.Delete(ctx, e.ID)
 				case "role-revoked":
 					_, err = db.Pool.Exec(ctx, `DELETE FROM access_grants WHERE subject_id=$1`, user.ID)
+					require.NoError(t, err)
+					// The author keeps the module they made; that goes too.
+					_, err = db.Pool.Exec(ctx, `DELETE FROM module_access_grants WHERE subject_id=$1`, user.ID)
 				}
 				require.NoError(t, err)
 				before = state()

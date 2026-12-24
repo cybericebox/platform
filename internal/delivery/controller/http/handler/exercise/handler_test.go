@@ -60,7 +60,6 @@ type fakeUC struct {
 	catalogColumns        []exerciseUseCase.CatalogColumn
 	tagPrefix             string
 	tagLimit              int
-	accessInput           exerciseUseCase.SetAccessInput
 	tagSuggestions        []exerciseUseCase.ExerciseTagSuggestion
 	versionView           exerciseUseCase.VersionView
 	versionList           []exerciseUseCase.VersionListItem
@@ -136,7 +135,6 @@ type fakeUC struct {
 	bulkResults  []exerciseUseCase.BulkResult
 	bulkIDs      []uuid.UUID
 	bulkArchived *bool
-	bulkAccess   *exerciseUseCase.SetAccessInput
 }
 
 func (f *fakeUC) CreateExercise(_ context.Context, _ exerciseUseCase.CreateExerciseInput) (exerciseUseCase.ExerciseView, error) {
@@ -166,10 +164,6 @@ func (f *fakeUC) UnarchiveExercise(_ context.Context, id, _ uuid.UUID) (exercise
 }
 func (f *fakeUC) BulkSetArchived(_ context.Context, _ exerciseUseCase.Actor, ids []uuid.UUID, archived bool) ([]exerciseUseCase.BulkResult, error) {
 	f.bulkIDs, f.bulkArchived = ids, &archived
-	return f.bulkResults, f.err
-}
-func (f *fakeUC) BulkSetAccess(_ context.Context, _ exerciseUseCase.Actor, ids []uuid.UUID, in exerciseUseCase.SetAccessInput) ([]exerciseUseCase.BulkResult, error) {
-	f.bulkIDs, f.bulkAccess = ids, &in
 	return f.bulkResults, f.err
 }
 func (f *fakeUC) GetVariantStats(_ context.Context, _ uuid.UUID) ([]exerciseUseCase.VersionVariantStats, error) {
@@ -2013,10 +2007,6 @@ func (f *fakeUC) SetCatalogColumns(_ context.Context, _ exerciseUseCase.Actor, c
 	f.catalogColumns = columns
 	return f.err
 }
-func (f *fakeUC) SetExerciseAccess(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID, in exerciseUseCase.SetAccessInput) (exerciseUseCase.ExerciseView, error) {
-	f.accessInput = in
-	return f.exerciseView, f.err
-}
 func (f *fakeUC) RequestElevation(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID, reason string) (exerciseUseCase.ElevationView, error) {
 	f.elevationReason = reason
 	return f.elevation, f.err
@@ -2056,22 +2046,6 @@ func (f *fakeUC) ApproveProposal(_ context.Context, _ exerciseUseCase.Actor, _ u
 }
 func (f *fakeUC) RejectProposal(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID, _ string) (exerciseUseCase.ProposalView, error) {
 	return exerciseUseCase.ProposalView{}, f.err
-}
-
-func TestSetExerciseAccess_NoneLevel(t *testing.T) {
-	exID := uuid.Must(uuid.NewV7())
-	uc := &fakeUC{exerciseView: exerciseUseCase.ExerciseView{ID: exID, ExerciseScopeView: exerciseUseCase.ExerciseScopeView{Scope: "catalog", AccessLevel: "none"}}}
-	r := newEngine(uc, uuid.Must(uuid.NewV7()))
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodPut, "/api/exercises/"+exID.String()+"/access", strings.NewReader(`{"AccessLevel":"none","EventIDs":[]}`)))
-	if w.Code != http.StatusOK || uc.accessInput.AccessLevel != exerciseModel.AccessNone || !strings.Contains(w.Body.String(), `"AccessLevel":"none"`) {
-		t.Fatalf("none access: status=%d input=%+v body=%s", w.Code, uc.accessInput, w.Body.String())
-	}
-	w = httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodPut, "/api/exercises/"+exID.String()+"/access", strings.NewReader(`{"AccessLevel":"nobody"}`)))
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("unknown level: status=%d", w.Code)
-	}
 }
 
 func TestDeployLink_ReturnsTheLinkAndSetsNoCookie(t *testing.T) {

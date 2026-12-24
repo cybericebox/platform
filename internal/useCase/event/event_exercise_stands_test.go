@@ -92,7 +92,7 @@ func newStandUpdateFixture(t *testing.T, started bool, stageOpensIn *time.Durati
 	q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(exercise, nil).AnyTimes()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), f.nextID).Return(version(f.nextID, "New"), nil).AnyTimes()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), previousID).Return(version(previousID, "Old"), nil).AnyTimes()
-	q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
+	q.EXPECT().IsExerciseUsableBy(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
 	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(ev, nil).AnyTimes()
 	q.EXPECT().ListEventChallenges(gomock.Any(), f.attachmentID).Return([]postgres.EventChallenge{challenge}, nil).AnyTimes()
 	q.EXPECT().LockEventExerciseVariantPick(gomock.Any(), gomock.Any()).Return(nil).AnyTimes() // taken before the refresh row locks

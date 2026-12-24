@@ -242,6 +242,9 @@ type Querier interface {
 	// Conflict means overlapping HALF-OPEN platform windows, not merely a reused
 	// tag. The exclusion constraint closes the race between concurrent writers.
 	CountLiveEventsWithTag(ctx context.Context, arg CountLiveEventsWithTagParams) (int64, error)
+	// For each grant on a module: in how many events the module is connected by the person, or by a member of the group.
+	// A number only: who gives access has no right to learn which events those are.
+	CountModuleEventsBySubject(ctx context.Context, moduleID uuid.UUID) ([]CountModuleEventsBySubjectRow, error)
 	CountNotificationBroadcasts(ctx context.Context, arg CountNotificationBroadcastsParams) (int64, error)
 	CountOpenFairPlayReportsOfTeam(ctx context.Context, teamID uuid.UUID) (int32, error)
 	CountOpenRoleInvitations(ctx context.Context, roleKey string) (int64, error)
@@ -1159,8 +1162,11 @@ type Querier interface {
 	IsEventFormAssignmentLive(ctx context.Context, id uuid.UUID) (bool, error)
 	IsEventLabManualReachable(ctx context.Context, arg IsEventLabManualReachableParams) (bool, error)
 	IsEventTeamLabComplete(ctx context.Context, id uuid.UUID) (pgtype.Bool, error)
-	IsExerciseAvailableToEvent(ctx context.Context, arg IsExerciseAvailableToEventParams) (bool, error)
 	IsExerciseReadableBy(ctx context.Context, arg IsExerciseReadableByParams) (bool, error)
+	// Whether the person may connect the module to the event.
+	IsExerciseUsableBy(ctx context.Context, arg IsExerciseUsableByParams) (bool, error)
+	// Whether the person is the author of the module: the one who holds its ownership.
+	IsModuleAuthor(ctx context.Context, arg IsModuleAuthorParams) (bool, error)
 	IsOwnedRetainedLabGroup(ctx context.Context, labGroupName string) (bool, error)
 	IsOwnedRetainedLabReference(ctx context.Context, arg IsOwnedRetainedLabReferenceParams) (bool, error)
 	IsUserInEventTeam(ctx context.Context, arg IsUserInEventTeamParams) (bool, error)
@@ -1385,7 +1391,7 @@ type Querier interface {
 	// available to it. attached: the event already uses it or its fork family.
 	ListEventCatalog(ctx context.Context, arg ListEventCatalogParams) ([]ListEventCatalogRow, error)
 	// Tags of the exercises ListEventCatalog offers this event (published,
-	// non-archived, available to it), most used first. An empty prefix returns
+	// non-archived, usable by the viewer), most used first. An empty prefix returns
 	// the most used. Prefix matching is literal (%, _ are not LIKE wildcards) and
 	// case-insensitive.
 	ListEventCatalogTags(ctx context.Context, arg ListEventCatalogTagsParams) ([]ListEventCatalogTagsRow, error)

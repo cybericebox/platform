@@ -55,6 +55,8 @@ type Repository interface {
 	UpsertPlatformGrant(context.Context, postgres.UpsertPlatformGrantParams) (uuid.UUID, error)
 	UpsertEventGrant(context.Context, postgres.UpsertEventGrantParams) (uuid.UUID, error)
 	UpsertModuleGrant(context.Context, postgres.UpsertModuleGrantParams) (uuid.UUID, error)
+	IsModuleAuthor(context.Context, postgres.IsModuleAuthorParams) (bool, error)
+	CountModuleEventsBySubject(context.Context, uuid.UUID) ([]postgres.CountModuleEventsBySubjectRow, error)
 	DeletePlatformGrant(context.Context, uuid.UUID) error
 	DeleteEventGrant(context.Context, uuid.UUID) error
 	DeleteModuleGrant(context.Context, uuid.UUID) error

@@ -303,6 +303,14 @@ func (u *ExerciseUseCase) permissionsFor(ctx context.Context, actor Actor, e exe
 	}
 	// Who may use a catalog module is its access list; a module of an event is proposed to the catalog once published.
 	out.CanManageAccess = out.CanManageAccess && !e.IsEventScoped()
+	if out.CanManageAccess {
+		// Access to a catalog module is given by its author alone.
+		author, err := u.exercises.IsAuthor(ctx, e.ID, actor.UserID)
+		if err != nil {
+			return ExercisePermissions{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+		}
+		out.CanManageAccess = author
+	}
 	out.CanPropose = out.CanPropose && e.IsEventScoped() && e.OwnerEventID.Valid && e.PublishedVersionID.Valid && e.ArchivedAt == nil
 	return out, nil
 }

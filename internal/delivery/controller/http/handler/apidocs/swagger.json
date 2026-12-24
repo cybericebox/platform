@@ -23832,57 +23832,6 @@
                 }
             }
         },
-        "/exercises/bulk/access": {
-            "put": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "exercises"
-                ],
-                "summary": "Set the same access on the selected catalog exercises",
-                "parameters": [
-                    {
-                        "description": "exercise IDs (1..200); all | selected (+EventIDs) | own | none",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/exercise.bulkAccessRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/exercise.bulkResultResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
         "/exercises/bulk/archive": {
             "post": {
                 "consumes": [
@@ -23919,6 +23868,60 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/exercise.bulkResultResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/exercises/bulk/grants": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "access"
+                ],
+                "summary": "Give one role to a person or a group on several modules",
+                "parameters": [
+                    {
+                        "description": "modules (1..200), who, which role, until when",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/accessRole.bulkGrantRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/accessRole.bulkGrantResponse"
+                                            }
                                         }
                                     }
                                 }
@@ -26409,58 +26412,6 @@
                 }
             }
         },
-        "/exercises/{id}/access": {
-            "put": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "exercises"
-                ],
-                "summary": "Set which events may use a catalog exercise",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "exercise ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "all | selected (+EventIDs) | own | none (no event may use it)",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/exercise.setAccessRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/exercise.exerciseResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/exercises/{id}/archive": {
             "post": {
                 "produces": [
@@ -27113,6 +27064,69 @@
                         }
                     }
                 }
+            },
+            "patch": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "access"
+                ],
+                "summary": "Change the role or the end of a grant on a module (its author)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "module",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "grant",
+                        "name": "grantID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Role and/or ExpiresAt (null: no end)",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/accessRole.grantPatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/accessRole.createdResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
             }
         },
         "/exercises/{id}/images": {
@@ -27541,6 +27555,52 @@
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/exercises/{id}/owner": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "access"
+                ],
+                "summary": "Name the author of a catalog module: the author hands it over; full access only for a module left without one",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "module",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "exact address of the account",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/accessRole.moduleOwnerRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -35818,10 +35878,73 @@
                 }
             }
         },
+        "accessRole.bulkGrantRequest": {
+            "type": "object",
+            "required": [
+                "IDs",
+                "Role",
+                "SubjectType"
+            ],
+            "properties": {
+                "Email": {
+                    "type": "string"
+                },
+                "ExpiresAt": {
+                    "type": "string"
+                },
+                "IDs": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Role": {
+                    "type": "string"
+                },
+                "SubjectID": {
+                    "type": "string"
+                },
+                "SubjectType": {
+                    "type": "string",
+                    "enum": [
+                        "user",
+                        "group"
+                    ]
+                }
+            }
+        },
+        "accessRole.bulkGrantResponse": {
+            "type": "object",
+            "properties": {
+                "Code": {
+                    "type": "integer"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "OK": {
+                    "type": "boolean"
+                }
+            }
+        },
         "accessRole.createdResponse": {
             "type": "object",
             "properties": {
                 "ID": {
+                    "type": "string"
+                }
+            }
+        },
+        "accessRole.grantPatchRequest": {
+            "type": "object",
+            "properties": {
+                "ExpiresAt": {
+                    "description": "ExpiresAt: absent leaves the end, null removes it.",
+                    "type": "string"
+                },
+                "Role": {
                     "type": "string"
                 }
             }
@@ -35861,6 +35984,10 @@
         "accessRole.grantResponse": {
             "type": "object",
             "properties": {
+                "AttachedEvents": {
+                    "description": "AttachedEvents, on a module: in how many events the module is connected by this person or a member of this group.",
+                    "type": "integer"
+                },
                 "ExpiresAt": {
                     "type": "string"
                 },
@@ -36028,6 +36155,17 @@
                     "items": {
                         "$ref": "#/definitions/accessRole.ownGrantResponse"
                     }
+                }
+            }
+        },
+        "accessRole.moduleOwnerRequest": {
+            "type": "object",
+            "required": [
+                "Email"
+            ],
+            "properties": {
+                "Email": {
+                    "type": "string"
                 }
             }
         },
@@ -39481,11 +39619,21 @@
         "event.eventExerciseResponse": {
             "type": "object",
             "properties": {
+                "AccessLost": {
+                    "type": "boolean"
+                },
                 "After": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
+                },
+                "AttachedBy": {
+                    "description": "AttachedBy is who connected the module. AccessLost: they may no longer use it; it keeps working in the event and\ncannot be updated or copied by them.",
+                    "type": "string"
+                },
+                "AttachedByName": {
+                    "type": "string"
                 },
                 "AvgDifficulty": {
                     "description": "The pinned version (event_exercises.exercise_version_id): the mean difficulty (1 elementary … 6 insane; null:\nnone), the subtask count (null: no variant) and the subtask names, of the fixed variant of a fixed attachment,\nelse of the first.",
@@ -50028,37 +50176,6 @@
                 }
             }
         },
-        "exercise.bulkAccessRequest": {
-            "type": "object",
-            "required": [
-                "IDs"
-            ],
-            "properties": {
-                "AccessLevel": {
-                    "type": "string",
-                    "enum": [
-                        "selected",
-                        "own",
-                        "none"
-                    ]
-                },
-                "EventIDs": {
-                    "type": "array",
-                    "maxItems": 500,
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "IDs": {
-                    "type": "array",
-                    "maxItems": 200,
-                    "minItems": 1,
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
         "exercise.bulkExercisesRequest": {
             "type": "object",
             "required": [
@@ -52962,26 +53079,6 @@
                 },
                 "Path": {
                     "type": "string"
-                }
-            }
-        },
-        "exercise.setAccessRequest": {
-            "type": "object",
-            "properties": {
-                "AccessLevel": {
-                    "type": "string",
-                    "enum": [
-                        "selected",
-                        "own",
-                        "none"
-                    ]
-                },
-                "EventIDs": {
-                    "type": "array",
-                    "maxItems": 500,
-                    "items": {
-                        "type": "string"
-                    }
                 }
             }
         },

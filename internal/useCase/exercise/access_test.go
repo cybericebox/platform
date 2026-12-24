@@ -72,33 +72,6 @@ func TestAuthorizeExercise(t *testing.T) {
 
 func ptr[T any](v T) *T { return &v }
 
-// TestSetExerciseAccess_NoneClearsSelection: "unavailable to anyone" writes
-// access level 3 and drops any selected events (no insert).
-func TestSetExerciseAccess_NoneClearsSelection(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
-	exerciseID := uuid.Must(uuid.NewV7())
-	row := postgres.Exercise{ID: exerciseID, AccessLevel: 1}
-	q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(row, nil).MinTimes(1)
-	q.EXPECT().UpdateExercise(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.UpdateExerciseParams) (int64, error) {
-		if arg.AccessLevel != int16(exerciseModel.AccessNone) {
-			t.Fatalf("written access level = %d", arg.AccessLevel)
-		}
-		row.AccessLevel = arg.AccessLevel
-		return 1, nil
-	})
-	q.EXPECT().DeleteExerciseEventAccess(gomock.Any(), exerciseID).Return(nil)
-	q.EXPECT().ListExerciseCardExtras(gomock.Any(), gomock.Any()).Return(nil, nil)
-	q.EXPECT().ListVisibleVariantDevices(gomock.Any(), gomock.Any()).Return(nil, nil)
-
-	view, err := uc.SetExerciseAccess(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7())}, exerciseID,
-		exercise.SetAccessInput{AccessLevel: exerciseModel.AccessNone, EventIDs: []uuid.UUID{uuid.Must(uuid.NewV7())}})
-	if err != nil || view.AccessLevel != "none" || len(view.AccessEvents) != 0 {
-		t.Fatalf("view=%+v err=%v", view.ExerciseScopeView, err)
-	}
-}
-
 // M10: exercises.read (admin, admin_viewer) is not a licence for any media
 // id. The media table also holds participants' answer files and avatars.
 func TestAuthorizeFileDownload_AdminsReadOnlyExerciseFiles(t *testing.T) {

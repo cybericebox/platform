@@ -565,7 +565,6 @@ POST   /api/exercises | keys: anyOf(exercises.create,event.exercises.create) @ c
 DELETE /api/exercises/:id | keys: anyOf(exercises.delete,event.exercises.delete,(author)) @ object(exercise) | data: - | A.3 #450
 GET    /api/exercises/:id | keys: anyOf(exercises.read,event.exercises.read,event.tasks.read,(author)) @ object(exercise) | data: exercises.flags.read,event.flags.read | A.3 #451
 PATCH  /api/exercises/:id | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #452
-PUT    /api/exercises/:id/access | keys: exercises.audiences.update @ object(exercise) | data: - | A.3 #453
 POST   /api/exercises/:id/archive | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #454
 POST   /api/exercises/:id/checkpoints | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #455
 DELETE /api/exercises/:id/draft | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #456
@@ -580,6 +579,7 @@ GET    /api/exercises/:id/grants | keys: exercises.audiences.update @ object(exe
 GET    /api/exercises/:id/roles  | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: the roles that can be given on a module, for whoever gives access to it (plan 7a)
 POST   /api/exercises/:id/grants | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
 DELETE /api/exercises/:id/grants/:grantID | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
+PATCH  /api/exercises/:id/grants/:grantID | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: access to a module is given by its author to people and groups (owner decision 2026-12-24)
 POST   /api/exercises/:id/images | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #463
 POST   /api/exercises/:id/images/blobs | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #464
 GET    /api/exercises/:id/images/blobs/:digest | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #465
@@ -587,6 +587,7 @@ POST   /api/exercises/:id/images/blobs/missing | keys: anyOf(exercises.update,ev
 POST   /api/exercises/:id/images/check | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #467
 POST   /api/exercises/:id/images/service | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #468
 POST   /api/exercises/:id/links | keys: allOf(exercises.link,events.list) @ platform | data: - | A.3 #N24
+PUT    /api/exercises/:id/owner | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: access to a module is given by its author to people and groups (owner decision 2026-12-24)
 POST   /api/exercises/:id/proposals | keys: anyOf(exercises.publish,event.exercises.publish) @ object(exercise) | data: - | A.3 #469
 POST   /api/exercises/:id/publish | keys: anyOf(exercises.publish,event.exercises.publish) @ object(exercise) | data: - | A.3 #470
 POST   /api/exercises/:id/unarchive | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #471
@@ -614,8 +615,8 @@ POST   /api/exercises/access-requests/:id/approve | keys: ? | data: - | A.3 #N22
 POST   /api/exercises/access-requests/:id/deny | keys: ? | data: - | A.3 #N23; scope "request → exercise" is not a scope source of the plan
 POST   /api/exercises/answer-check | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog | data: - | not in A.3; override: the editor tester of a short text answer, saves nothing
 GET    /api/exercises/authors | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog | data: - | A.3 #491; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
-PUT    /api/exercises/bulk/access | keys: exercises.audiences.update @ object(exercise) | data: - | A.3 #492
 POST   /api/exercises/bulk/archive | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #493
+POST   /api/exercises/bulk/grants | keys: exercises.audiences.update @ object(exercise) | data: - | not in A.3; override: access to a module is given by its author to people and groups (owner decision 2026-12-24)
 POST   /api/exercises/bulk/unarchive | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise) | data: - | A.3 #494
 GET    /api/exercises/capabilities | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog | data: - | A.3 #495; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
 GET    /api/exercises/deploys | keys: (owner) @ object(deploy) | data: - | A.3 #496; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open

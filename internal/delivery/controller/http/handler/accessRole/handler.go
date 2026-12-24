@@ -37,6 +37,9 @@ type IUseCase interface {
 	ListAccessGrants(ctx context.Context, o accessUseCase.Object) ([]accessUseCase.Grant, error)
 	GrantAccessRole(ctx context.Context, o accessUseCase.Object, in accessUseCase.GrantInput) (uuid.UUID, error)
 	RevokeAccessGrant(ctx context.Context, o accessUseCase.Object, id uuid.UUID) error
+	UpdateModuleGrant(ctx context.Context, moduleID, grantID uuid.UUID, in accessUseCase.GrantPatch) (uuid.UUID, error)
+	GrantOnModules(ctx context.Context, moduleIDs []uuid.UUID, in accessUseCase.GrantInput) ([]accessUseCase.ModuleGrantResult, error)
+	SetModuleAuthor(ctx context.Context, moduleID uuid.UUID, email string) error
 	RequireEventWritable(ctx context.Context, eventID uuid.UUID) error
 	RequireAccessRight(ctx context.Context, o accessUseCase.Object, right rights.Right) error
 }
@@ -111,7 +114,11 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	modules := r.Group("exercises/:id/grants", signedIn)
 	modules.GET("", module, h.requireRead, h.listGrants)
 	modules.POST("", module, h.requireManage, byAddress, stepUp, h.grant)
+	modules.PATCH(":grantID", module, h.requireManage, stepUp, h.updateModuleGrant)
 	modules.DELETE(":grantID", module, h.requireManage, stepUp, h.revoke)
+	// No single module in the path: the right is held somewhere, and every module is checked by the rule of its own grant.
+	r.POST("exercises/bulk/grants", signedIn, module, byAddress, stepUp, h.grantOnModules)
+	r.PUT("exercises/:id/owner", signedIn, module, h.requireManage, stepUp, h.setModuleAuthor)
 }
 
 // requireRead and requireManage are the layer of a route that asks the right of its line in the table of rights, on
@@ -462,6 +469,8 @@ type grantResponse struct {
 	GrantedAt    time.Time  `json:"GrantedAt"`
 	ExpiresAt    *time.Time `json:"ExpiresAt"`
 	Reason       string     `json:"Reason"`
+	// AttachedEvents, on a module: in how many events the module is connected by this person or a member of this group.
+	AttachedEvents int `json:"AttachedEvents"`
 }
 
 type grantRequest struct {
@@ -501,7 +510,7 @@ func (h *Handler) listGrants(c *gin.Context) {
 	out := make([]grantResponse, len(list))
 	for i, g := range list {
 		out[i] = grantResponse{ID: g.ID, SubjectType: g.SubjectType, SubjectID: g.SubjectID, SubjectName: g.SubjectName,
-			SubjectEmail: g.SubjectEmail, Role: g.Role, GrantedBy: g.GrantedBy, GrantedAt: g.GrantedAt, ExpiresAt: g.ExpiresAt, Reason: g.Reason}
+			SubjectEmail: g.SubjectEmail, Role: g.Role, GrantedBy: g.GrantedBy, GrantedAt: g.GrantedAt, ExpiresAt: g.ExpiresAt, Reason: g.Reason, AttachedEvents: g.AttachedEvents}
 	}
 	response.AbortWithData(c, out)
 }

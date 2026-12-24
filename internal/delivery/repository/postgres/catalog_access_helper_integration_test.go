@@ -11,6 +11,17 @@ import (
 	"github.com/cybericebox/backend/internal/testhelpers"
 )
 
+// mustUseEveryModule gives the person the use of every catalog module (and so to read them).
+func mustUseEveryModule(t *testing.T, db *testhelpers.TestDB, userID uuid.UUID) {
+	t.Helper()
+	if _, err := db.Pool.Exec(context.Background(), `UPDATE users SET status = 'active' WHERE id = $1`, userID); err != nil {
+		t.Fatalf("activate: %v", err)
+	}
+	if _, err := db.Pool.Exec(context.Background(), `INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'module_uses') ON CONFLICT DO NOTHING`, userID); err != nil {
+		t.Fatalf("give the use of modules: %v", err)
+	}
+}
+
 // mustShareWithEvents opens a catalog module to the given events: it is closed until then.
 func mustShareWithEvents(t *testing.T, db *testhelpers.TestDB, id uuid.UUID, eventIDs ...uuid.UUID) {
 	t.Helper()

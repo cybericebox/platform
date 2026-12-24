@@ -1785,6 +1785,21 @@ func (mr *MockQuerierMockRecorder) CountLiveEventsWithTag(ctx, arg any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountLiveEventsWithTag", reflect.TypeOf((*MockQuerier)(nil).CountLiveEventsWithTag), ctx, arg)
 }
 
+// CountModuleEventsBySubject mocks base method.
+func (m *MockQuerier) CountModuleEventsBySubject(ctx context.Context, moduleID uuid.UUID) ([]postgres.CountModuleEventsBySubjectRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountModuleEventsBySubject", ctx, moduleID)
+	ret0, _ := ret[0].([]postgres.CountModuleEventsBySubjectRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountModuleEventsBySubject indicates an expected call of CountModuleEventsBySubject.
+func (mr *MockQuerierMockRecorder) CountModuleEventsBySubject(ctx, moduleID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountModuleEventsBySubject", reflect.TypeOf((*MockQuerier)(nil).CountModuleEventsBySubject), ctx, moduleID)
+}
+
 // CountNotificationBroadcasts mocks base method.
 func (m *MockQuerier) CountNotificationBroadcasts(ctx context.Context, arg postgres.CountNotificationBroadcastsParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -9696,21 +9711,6 @@ func (mr *MockQuerierMockRecorder) IsEventTeamLabComplete(ctx, id any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsEventTeamLabComplete", reflect.TypeOf((*MockQuerier)(nil).IsEventTeamLabComplete), ctx, id)
 }
 
-// IsExerciseAvailableToEvent mocks base method.
-func (m *MockQuerier) IsExerciseAvailableToEvent(ctx context.Context, arg postgres.IsExerciseAvailableToEventParams) (bool, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "IsExerciseAvailableToEvent", ctx, arg)
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// IsExerciseAvailableToEvent indicates an expected call of IsExerciseAvailableToEvent.
-func (mr *MockQuerierMockRecorder) IsExerciseAvailableToEvent(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsExerciseAvailableToEvent", reflect.TypeOf((*MockQuerier)(nil).IsExerciseAvailableToEvent), ctx, arg)
-}
-
 // IsExerciseReadableBy mocks base method.
 func (m *MockQuerier) IsExerciseReadableBy(ctx context.Context, arg postgres.IsExerciseReadableByParams) (bool, error) {
 	m.ctrl.T.Helper()
@@ -9724,6 +9724,36 @@ func (m *MockQuerier) IsExerciseReadableBy(ctx context.Context, arg postgres.IsE
 func (mr *MockQuerierMockRecorder) IsExerciseReadableBy(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsExerciseReadableBy", reflect.TypeOf((*MockQuerier)(nil).IsExerciseReadableBy), ctx, arg)
+}
+
+// IsExerciseUsableBy mocks base method.
+func (m *MockQuerier) IsExerciseUsableBy(ctx context.Context, arg postgres.IsExerciseUsableByParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IsExerciseUsableBy", ctx, arg)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IsExerciseUsableBy indicates an expected call of IsExerciseUsableBy.
+func (mr *MockQuerierMockRecorder) IsExerciseUsableBy(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsExerciseUsableBy", reflect.TypeOf((*MockQuerier)(nil).IsExerciseUsableBy), ctx, arg)
+}
+
+// IsModuleAuthor mocks base method.
+func (m *MockQuerier) IsModuleAuthor(ctx context.Context, arg postgres.IsModuleAuthorParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IsModuleAuthor", ctx, arg)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IsModuleAuthor indicates an expected call of IsModuleAuthor.
+func (mr *MockQuerierMockRecorder) IsModuleAuthor(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsModuleAuthor", reflect.TypeOf((*MockQuerier)(nil).IsModuleAuthor), ctx, arg)
 }
 
 // IsOwnedRetainedLabGroup mocks base method.

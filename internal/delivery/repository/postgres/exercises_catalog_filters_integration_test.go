@@ -333,11 +333,12 @@ func TestCatalogSubtaskNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, reader)
+	mustUseEveryModule(t, db, reader)
 	publicRows, err := repo.ListPage(ctx, exerciseRepo.PageParams{Search: "Picker", Tags: []string{"web"}, Visibility: exerciseRepo.Visibility{ViewerID: uuid.NullUUID{UUID: reader, Valid: true}}, SortBy: "name", SortDir: "asc", Limit: 5})
 	if err != nil || len(publicRows) != 1 || publicRows[0].Name != "Picker task" || strings.Join(publicRows[0].TaskNames, "|") != "Task A|Task B" || *publicRows[0].TaskCount != 2 || *publicRows[0].AvgDifficulty != 4 {
 		t.Fatalf("published-only reader retains metadata and stats from the published snapshot: %+v err=%v", publicRows, err)
 	}
-	items, err := eventExerciseRepo.New(db.Queries).Catalog(ctx, event.ID, eventExerciseRepo.CatalogFilter{Search: "Picker"})
+	items, err := eventExerciseRepo.New(db.Queries).Catalog(ctx, event.ID, eventExerciseRepo.CatalogFilter{Search: "Picker", ViewerID: reader})
 	if err != nil || len(items) != 1 {
 		t.Fatalf("event catalog: %+v err=%v", items, err)
 	}
@@ -377,6 +378,8 @@ func TestEventCatalogDifficultyAndAttachedFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 	catalog := eventExerciseRepo.New(db.Queries)
+	organiser := mustSeedUser(t, db, "filters-organiser@test.test")
+	mustUseEveryModule(t, db, organiser)
 	for _, tc := range []struct {
 		name   string
 		filter eventExerciseRepo.CatalogFilter
@@ -389,6 +392,7 @@ func TestEventCatalogDifficultyAndAttachedFilters(t *testing.T) {
 		{"not attached", eventExerciseRepo.CatalogFilter{Search: "Filter", Attached: "no"}, []uuid.UUID{medium}},
 		{"not attached and easy", eventExerciseRepo.CatalogFilter{Search: "Filter", Attached: "no", Difficulties: []int32{3}}, nil},
 	} {
+		tc.filter.ViewerID = organiser
 		items, err := catalog.Catalog(ctx, event.ID, tc.filter)
 		if err != nil || len(items) != len(tc.want) {
 			t.Fatalf("%s: %+v err=%v", tc.name, items, err)

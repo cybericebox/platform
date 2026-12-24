@@ -114,6 +114,7 @@ func TestExerciseMetadataCatalogProjectionUsesOneVisibleSnapshot(t *testing.T) {
 	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, viewer)
 	ex := mustCreateExerciseFull(t, repo, "Public old name", "public description", []string{"web"}, itNow)
 	mustShareWithEvents(t, db, ex.ID, event.ID)
+	mustUseEveryModule(t, db, viewer)
 	ex, err = repo.GetByID(ctx, ex.ID)
 	require.NoError(t, err)
 	_, err = repo.ForceUpsertDraft(ctx, ex.ID, uuid.Must(uuid.NewV7()), itMetadataVariants(), itNow, uuid.NullUUID{})

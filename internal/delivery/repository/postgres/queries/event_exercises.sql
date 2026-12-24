@@ -103,6 +103,12 @@ SELECT ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id, ee.variant_mo
        -- The pinned version's categories (catalog tags), for the event's task statistics.
        COALESCE(pinned.tags, '{}')::text[] AS exercise_tags,
        ex.published_version_id AS latest_version_id,
+       -- Who connected the module, and whether they have lost the use of it: the attachment keeps working, but it can
+       -- no longer be updated or copied by them.
+       ee.created_by AS attached_by,
+       COALESCE((SELECT btrim(concat_ws(' ', u.first_name, u.last_name)) FROM users u WHERE u.id = ee.created_by), '')::text AS attached_by_name,
+       (ex.scope = 0 AND ee.status = 0 AND ee.created_by IS NOT NULL
+           AND NOT exercise_usable_by(ee.exercise_id, ee.created_by, ee.event_id))::boolean AS access_lost,
        ex.forked_from_exercise_id,
        ex.forked_from_version_id,
        (SELECT count(*) FROM exercise_versions v
@@ -187,7 +193,7 @@ SELECT ex.id, published.name, published.description, published.tags, ex.scope, e
         FROM exercises avail
         WHERE avail.published_version_id IS NOT NULL
           AND avail.archived_at IS NULL
-          AND exercise_available_to_event(avail.id, sqlc.arg(event_id)))::integer AS available_count,
+          AND exercise_usable_by(avail.id, sqlc.arg(viewer_id)::uuid, sqlc.arg(event_id)))::integer AS available_count,
        -- Where the module (with its forks, source and proposed copy) was already shown: in how many other events
        -- that started while it was connected, when the latest of them started, and the names of those the viewer is
        -- in the team of. Nobody else learns which events they were.
@@ -220,7 +226,7 @@ CROSS JOIN LATERAL (
     ) AS shown
 WHERE ex.published_version_id IS NOT NULL
   AND ex.archived_at IS NULL
-  AND exercise_available_to_event(ex.id, sqlc.arg(event_id))
+  AND exercise_usable_by(ex.id, sqlc.arg(viewer_id)::uuid, sqlc.arg(event_id))
   AND (sqlc.arg(search)::text = '' OR published.name ILIKE '%' || sqlc.arg(search)::text || '%'
     OR published.description ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (sqlc.arg(infrastructure)::text = ''
@@ -245,7 +251,7 @@ LIMIT 100;
 
 -- name: ListEventCatalogTags :many
 -- Tags of the exercises ListEventCatalog offers this event (published,
--- non-archived, available to it), most used first. An empty prefix returns
+-- non-archived, usable by the viewer), most used first. An empty prefix returns
 -- the most used. Prefix matching is literal (%, _ are not LIKE wildcards) and
 -- case-insensitive.
 SELECT tag::text AS tag, count(DISTINCT ex.id)::bigint AS exercise_count
@@ -254,7 +260,7 @@ JOIN exercise_versions published ON published.id = ex.published_version_id
 CROSS JOIN LATERAL unnest(published.tags) AS tag
 WHERE ex.published_version_id IS NOT NULL
   AND ex.archived_at IS NULL
-  AND exercise_available_to_event(ex.id, sqlc.arg(event_id))
+  AND exercise_usable_by(ex.id, sqlc.arg(viewer_id)::uuid, sqlc.arg(event_id))
   AND (sqlc.arg(prefix)::text = ''
     OR left(tag, char_length(sqlc.arg(prefix)::text)) = lower(sqlc.arg(prefix)::text))
 GROUP BY tag

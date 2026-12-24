@@ -39,6 +39,8 @@ type Grant struct {
 	GrantedAt    time.Time
 	ExpiresAt    *time.Time
 	Reason       string
+	// AttachedEvents, on a module: in how many events the module is connected by this person or a member of this group.
+	AttachedEvents int
 }
 
 // GrantInput is a grant to make.
@@ -87,10 +89,14 @@ func (u *Roles) ListAccessGrants(ctx context.Context, o Object) ([]Grant, error)
 	if err != nil {
 		return nil, platformErr(err, "Failed to list the grants")
 	}
+	attached, err := u.attachedEvents(ctx, o)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Grant, len(rows))
 	for i, r := range rows {
 		out[i] = Grant{ID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, SubjectName: r.SubjectName, SubjectEmail: r.SubjectEmail,
-			Role: r.RoleKey, GrantedBy: ptr(r.GrantedBy), GrantedAt: r.GrantedAt, Reason: r.Reason}
+			Role: r.RoleKey, GrantedBy: ptr(r.GrantedBy), GrantedAt: r.GrantedAt, Reason: r.Reason, AttachedEvents: attached[r.ID]}
 		if r.ExpiresAt.Valid {
 			out[i].ExpiresAt = &r.ExpiresAt.Time
 		}
@@ -379,6 +385,9 @@ func (u *Roles) GrantAccessRole(ctx context.Context, o Object, in GrantInput) (u
 	if err = u.require(txCtx, repo, actor, give, on); err != nil {
 		return uuid.Nil, err
 	}
+	if err = u.requireAuthor(txCtx, repo, actor, o); err != nil {
+		return uuid.Nil, err
+	}
 	role, err := u.loadRole(txCtx, repo, in.Role)
 	if err != nil {
 		return uuid.Nil, err
@@ -500,6 +509,9 @@ func (u *Roles) RevokeAccessGrant(ctx context.Context, o Object, id uuid.UUID) e
 	if err = u.require(txCtx, repo, actor, take, on); err != nil {
 		return err
 	}
+	if err = u.requireAuthor(txCtx, repo, actor, o); err != nil {
+		return err
+	}
 	rows, err := repo.ListAccessGrantsOn(txCtx, postgres.ListAccessGrantsOnParams{EventID: nullable(o.EventID), ModuleID: nullable(o.ModuleID)})
 	if err != nil {
 		return platformErr(err, "Failed to read the grant")
@@ -558,7 +570,7 @@ func (u *Roles) LeaveAccessGrant(ctx context.Context, id uuid.UUID) error {
 		return accessRoleModel.ErrGrantNotFound.Err()
 	}
 	o := Object{EventID: own[i].EventID.UUID, ModuleID: own[i].ModuleID.UUID}
-	if own[i].RoleKey == rights.RoleEventOwner {
+	if own[i].RoleKey == rights.RoleEventOwner || own[i].RoleKey == rights.RoleModuleOwner {
 		return accessRoleModel.ErrRoleNotForObject.Err()
 	}
 	if setElsewhere(subjectUser, o, own[i].RoleKey) {

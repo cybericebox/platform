@@ -576,6 +576,11 @@ type TeamsListResult struct {
 }
 
 type EventExerciseView struct {
+	// AttachedBy is who connected the module (nil: unknown). AccessLost: they may no longer use it, so the attachment
+	// keeps working but they cannot update or copy it.
+	AttachedBy        *uuid.UUID
+	AttachedByName    string
+	AccessLost        bool
 	ID                uuid.UUID
 	ExerciseID        uuid.UUID
 	ExerciseName      string

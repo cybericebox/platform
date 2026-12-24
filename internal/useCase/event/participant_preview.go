@@ -180,15 +180,14 @@ func (u *EventUseCase) previewCatalogVersion(ctx context.Context, event, version
 			return version, entry, exerciseModel.Variant{}, previewUnavailable()
 		}
 	} else {
-		available, e := u.exercises.AvailableToEvent(ctx, entry.ID, event)
+		// A module of another event is not there; a catalog one is shown when the event uses it, the caller may use it,
+		// somebody who could has chosen it for the preview of the event, or the platform sample holds it.
+		available, e := u.connectedOrUsable(ctx, event, entry.ID)
+		if e == nil && !available && entry.Scope == exerciseModel.ScopeCatalog {
+			available, e = u.chosenForPreview(ctx, event, version.ID)
+		}
 		if e != nil {
 			return version, entry, exerciseModel.Variant{}, e
-		}
-		if !available && entry.Scope == exerciseModel.ScopeCatalog {
-			// A version of the platform sample may be previewed in every event, whoever the module is shared with.
-			if available, e = u.inPreviewSample(ctx, version.ID); e != nil {
-				return version, entry, exerciseModel.Variant{}, e
-			}
 		}
 		if !available {
 			return version, entry, exerciseModel.Variant{}, previewUnavailable()
@@ -234,6 +233,18 @@ func (u *EventUseCase) validatePreviewSelections(ctx context.Context, event uuid
 		views = append(views, PreviewSelection{ID: id, ExerciseVersionID: item.ExerciseVersionID, VariantID: item.VariantID, Name: entry.Name, VariantIndex: variant.Index, VariantPosition: previewVariantPosition(version, variant.ID), Reason: reason})
 	}
 	return stored, views, nil
+}
+
+// chosenForPreview reports whether the preview of the event, or the platform sample, holds this version already.
+func (u *EventUseCase) chosenForPreview(ctx context.Context, event, versionID uuid.UUID) (bool, error) {
+	config, err := participantPreviewRepo.New(u.repo).Configuration(ctx, event)
+	if err != nil && !repositoryTools.IsObjectNotFoundError(err) {
+		return false, previewFailure(err)
+	}
+	if err == nil && slices.ContainsFunc(config.Selections, func(s preview.Selection) bool { return s.ExerciseVersionID == versionID }) {
+		return true, nil
+	}
+	return u.inPreviewSample(ctx, versionID)
 }
 
 // inPreviewSample reports whether the platform sample holds this version.
@@ -899,6 +910,7 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 	})
 	return result, err
 }
+
 // checkPreviewFlagInLab asks the laboratory of the running preview about an answer that only it knows. checked names
 // the laboratory that was asked; it is empty when the answer needs none, or there is no running one.
 func (u *EventUseCase) checkPreviewFlagInLab(ctx context.Context, event, user, selection, taskID uuid.UUID, flag string) (checked uuid.NullUUID, correct bool, err error) {
@@ -1136,6 +1148,7 @@ func (u *EventUseCase) PreviewScreenLink(ctx context.Context, event, user, selec
 	}
 	return u.previewLabs.OpenTestDeployScreenLink(ctx, user, run.DeployID.UUID, device)
 }
+
 // EndPreviewRun removes the laboratory of a run and then the run.
 func (u *EventUseCase) EndPreviewRun(ctx context.Context, event, user, selection uuid.UUID) error {
 	// Selection authorization intentionally omitted: removing a selection must not prevent owned cleanup.

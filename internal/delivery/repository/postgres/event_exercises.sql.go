@@ -354,7 +354,7 @@ SELECT ex.id, published.name, published.description, published.tags, ex.scope, e
         FROM exercises avail
         WHERE avail.published_version_id IS NOT NULL
           AND avail.archived_at IS NULL
-          AND exercise_available_to_event(avail.id, $1))::integer AS available_count,
+          AND exercise_usable_by(avail.id, $2::uuid, $1))::integer AS available_count,
        -- Where the module (with its forks, source and proposed copy) was already shown: in how many other events
        -- that started while it was connected, when the latest of them started, and the names of those the viewer is
        -- in the team of. Nobody else learns which events they were.
@@ -387,7 +387,7 @@ CROSS JOIN LATERAL (
     ) AS shown
 WHERE ex.published_version_id IS NOT NULL
   AND ex.archived_at IS NULL
-  AND exercise_available_to_event(ex.id, $1)
+  AND exercise_usable_by(ex.id, $2::uuid, $1)
   AND ($3::text = '' OR published.name ILIKE '%' || $3::text || '%'
     OR published.description ILIKE '%' || $3::text || '%')
   AND ($4::text = ''
@@ -502,15 +502,16 @@ JOIN exercise_versions published ON published.id = ex.published_version_id
 CROSS JOIN LATERAL unnest(published.tags) AS tag
 WHERE ex.published_version_id IS NOT NULL
   AND ex.archived_at IS NULL
-  AND exercise_available_to_event(ex.id, $1)
-  AND ($2::text = ''
-    OR left(tag, char_length($2::text)) = lower($2::text))
+  AND exercise_usable_by(ex.id, $1::uuid, $2)
+  AND ($3::text = ''
+    OR left(tag, char_length($3::text)) = lower($3::text))
 GROUP BY tag
 ORDER BY exercise_count DESC, tag ASC
-LIMIT $3
+LIMIT $4
 `
 
 type ListEventCatalogTagsParams struct {
+	ViewerID uuid.UUID `json:"viewer_id"`
 	EventID  uuid.UUID `json:"event_id"`
 	Prefix   string    `json:"prefix"`
 	LimitVal int32     `json:"limit_val"`
@@ -522,11 +523,16 @@ type ListEventCatalogTagsRow struct {
 }
 
 // Tags of the exercises ListEventCatalog offers this event (published,
-// non-archived, available to it), most used first. An empty prefix returns
+// non-archived, usable by the viewer), most used first. An empty prefix returns
 // the most used. Prefix matching is literal (%, _ are not LIKE wildcards) and
 // case-insensitive.
 func (q *Queries) ListEventCatalogTags(ctx context.Context, arg ListEventCatalogTagsParams) ([]ListEventCatalogTagsRow, error) {
-	rows, err := q.db.Query(ctx, listEventCatalogTags, arg.EventID, arg.Prefix, arg.LimitVal)
+	rows, err := q.db.Query(ctx, listEventCatalogTags,
+		arg.ViewerID,
+		arg.EventID,
+		arg.Prefix,
+		arg.LimitVal,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -595,6 +601,12 @@ SELECT ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id, ee.variant_mo
        -- The pinned version's categories (catalog tags), for the event's task statistics.
        COALESCE(pinned.tags, '{}')::text[] AS exercise_tags,
        ex.published_version_id AS latest_version_id,
+       -- Who connected the module, and whether they have lost the use of it: the attachment keeps working, but it can
+       -- no longer be updated or copied by them.
+       ee.created_by AS attached_by,
+       COALESCE((SELECT btrim(concat_ws(' ', u.first_name, u.last_name)) FROM users u WHERE u.id = ee.created_by), '')::text AS attached_by_name,
+       (ex.scope = 0 AND ee.status = 0 AND ee.created_by IS NOT NULL
+           AND NOT exercise_usable_by(ee.exercise_id, ee.created_by, ee.event_id))::boolean AS access_lost,
        ex.forked_from_exercise_id,
        ex.forked_from_version_id,
        (SELECT count(*) FROM exercise_versions v
@@ -667,6 +679,9 @@ type ListEventExerciseDetailsRow struct {
 	Scope                     int16              `json:"scope"`
 	ExerciseTags              []string           `json:"exercise_tags"`
 	LatestVersionID           uuid.NullUUID      `json:"latest_version_id"`
+	AttachedBy                uuid.NullUUID      `json:"attached_by"`
+	AttachedByName            string             `json:"attached_by_name"`
+	AccessLost                bool               `json:"access_lost"`
 	ForkedFromExerciseID      uuid.NullUUID      `json:"forked_from_exercise_id"`
 	ForkedFromVersionID       uuid.NullUUID      `json:"forked_from_version_id"`
 	VersionNumber             int32              `json:"version_number"`
@@ -726,6 +741,9 @@ func (q *Queries) ListEventExerciseDetails(ctx context.Context, eventID uuid.UUI
 			&i.Scope,
 			&i.ExerciseTags,
 			&i.LatestVersionID,
+			&i.AttachedBy,
+			&i.AttachedByName,
+			&i.AccessLost,
 			&i.ForkedFromExerciseID,
 			&i.ForkedFromVersionID,
 			&i.VersionNumber,

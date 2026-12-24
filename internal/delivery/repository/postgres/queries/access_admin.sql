@@ -214,3 +214,27 @@ FROM module
 UNION ALL
 SELECT sqlc.arg(actor_id)::uuid, 'member.remove', 'platform', NULL, NULL, 'user', sqlc.arg(user_id)::uuid, group_id, '', 'account deleted'
 FROM member;
+
+-- name: IsModuleAuthor :one
+-- Whether the person is the author of the module: the one who holds its ownership.
+SELECT EXISTS (SELECT 1
+               FROM module_access_grants
+               WHERE exercise_id = sqlc.arg(module_id)::uuid
+                 AND subject_type = 'user'
+                 AND subject_id = sqlc.arg(user_id)::uuid
+                 AND role_key = 'module_owner');
+
+-- name: CountModuleEventsBySubject :many
+-- For each grant on a module: in how many events the module is connected by the person, or by a member of the group.
+-- A number only: who gives access has no right to learn which events those are.
+SELECT g.id, count(DISTINCT ee.event_id)::bigint AS events
+FROM module_access_grants g
+         JOIN event_exercises ee
+              ON ee.exercise_id = g.exercise_id AND ee.status = 0 AND ee.detached_at IS NULL
+                  AND ((g.subject_type = 'user' AND ee.created_by = g.subject_id)
+                      OR (g.subject_type = 'group' AND EXISTS (SELECT 1
+                                                               FROM access_group_members m
+                                                               WHERE m.group_id = g.subject_id
+                                                                 AND m.user_id = ee.created_by)))
+WHERE g.exercise_id = sqlc.arg(module_id)::uuid
+GROUP BY g.id;

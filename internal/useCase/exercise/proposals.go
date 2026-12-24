@@ -22,36 +22,6 @@ const (
 	proposalRejected int16 = 2
 )
 
-// SetExerciseAccess changes which events may use a catalog exercise (admin
-// route). The identity write goes first under the optimistic lock; the
-// selected-events set follows.
-func (u *ExerciseUseCase) SetExerciseAccess(ctx context.Context, actor Actor, id uuid.UUID, in SetAccessInput) (ExerciseView, error) {
-	eventIDs := uniqueIDs(in.EventIDs)
-	e, err := u.mutateExercise(ctx, id, func(e *exerciseModel.Exercise) error {
-		if err := e.EnsureNotArchived(); err != nil {
-			return err
-		}
-		return e.SetAccess(in.AccessLevel, len(eventIDs) > 0, in.UpdatedBy, time.Now())
-	})
-	if err != nil {
-		return ExerciseView{}, err
-	}
-	if in.AccessLevel != exerciseModel.AccessSelectedEvents {
-		eventIDs = nil
-	}
-	if err = u.exercises.ReplaceAccessEvents(ctx, e.ID, eventIDs); err != nil {
-		if repositoryTools.IsForeignKeyViolation(err) {
-			return ExerciseView{}, exerciseModel.ErrExerciseAccessInvalid.Err()
-		}
-		return ExerciseView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save exercise access").Err()
-	}
-	view, err := u.exerciseView(ctx, e)
-	if err != nil {
-		return ExerciseView{}, err
-	}
-	return u.decorateView(ctx, actor, view)
-}
-
 // ProposeExercise asks the platform to add a published event exercise to the
 // catalog. Authorization (publish right on the exercise) happened in the
 // route; one pending proposal per exercise.
@@ -127,7 +97,12 @@ func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, prop
 	}
 	now := time.Now()
 	eventIDs := uniqueIDs(in.EventIDs)
-	copyEntity, err := exerciseModel.NewCatalogCopy(source.WithVersionMetadata(published), in.Name, in.AccessLevel, len(eventIDs) > 0, actor.UserID, now)
+	// The copy belongs to the author of the module it is made from: they give access to it, not who approved it.
+	author := actor.UserID
+	if source.CreatedBy.Valid {
+		author = source.CreatedBy.UUID
+	}
+	copyEntity, err := exerciseModel.NewCatalogCopy(source.WithVersionMetadata(published), in.Name, in.AccessLevel, len(eventIDs) > 0, author, now)
 	if err != nil {
 		return ProposalView{}, err
 	}
