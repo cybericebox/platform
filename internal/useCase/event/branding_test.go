@@ -145,6 +145,7 @@ func TestEventContentImageIsIndependentAndEventScoped(t *testing.T) {
 	q.EXPECT().GetEventByID(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, id uuid.UUID) (postgres.Event, error) {
 		return startedEvent(id, time.Now()), nil
 	}).AnyTimes()
+	noPageContent(q)
 	media := &brandMediaFake{file: mediaModel.File{ID: fileID}, previewRefs: []uuid.UUID{uuid.Must(uuid.NewV7())}}
 	u := event.NewEventUseCase(event.Dependencies{Repo: q, BrandMedia: media})
 	png := realPNG("content")
@@ -166,6 +167,7 @@ func TestEventContentImageAcceptsAnimatedGIF(t *testing.T) {
 	eventID, actor, fileID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q := newFormGateMock(gomock.NewController(t))
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, time.Now()), nil).AnyTimes()
+	noPageContent(q)
 	media := &brandMediaFake{file: mediaModel.File{ID: fileID}}
 	u := event.NewEventUseCase(event.Dependencies{Repo: q, BrandMedia: media})
 	first := image.NewPaletted(image.Rect(0, 0, 2, 2), color.Palette{color.Black, color.White})
@@ -341,6 +343,7 @@ func TestEventMediaOfAnUnpublishedEventIsForItsStaffOnly(t *testing.T) {
 	build := func(t *testing.T, e postgres.Event) (*event.EventUseCase, *brandMediaFake, *postgresMocks.MockQuerier) {
 		q := newFormGateMock(gomock.NewController(t))
 		q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(e, nil).AnyTimes()
+		noPageContent(q)
 		media := &brandMediaFake{file: mediaModel.File{ID: logoID}, refs: []uuid.UUID{logoID}, previewRefs: []uuid.UUID{logoID}, faviconRefs: []uuid.UUID{logoID},
 			contentRefs: map[uuid.UUID][]uuid.UUID{eventID: {logoID}}}
 		return event.NewEventUseCase(event.Dependencies{Repo: q, BrandMedia: media}), media, q
@@ -380,6 +383,7 @@ func TestEventMediaOfAnUnpublishedEventIsForItsStaffOnly(t *testing.T) {
 			strangerCtx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: stranger, Role: rbac.RoleUser})
 			q2 := newFormGateMock(gomock.NewController(t))
 			q2.EXPECT().GetEventByID(gomock.Any(), eventID).Return(unpublished, nil).AnyTimes()
+			noPageContent(q2)
 			q2.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).AnyTimes()
 			media := &brandMediaFake{file: mediaModel.File{ID: logoID}, refs: []uuid.UUID{logoID}, previewRefs: []uuid.UUID{logoID}, faviconRefs: []uuid.UUID{logoID},
 				contentRefs: map[uuid.UUID][]uuid.UUID{eventID: {logoID}}}

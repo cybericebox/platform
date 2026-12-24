@@ -381,7 +381,7 @@ func (u *EventUseCase) ownTaskMedia(ctx context.Context, eventID, userID, challe
 	if err != nil {
 		return nil, err
 	}
-	if !taskAccessModel.ReadsBoard(access.Status) {
+	if !taskAccessModel.ReadsBoard(access.Status, access.Started) {
 		return nil, eventModel.ErrEventRuntimeNotOpen.Err()
 	}
 	decision, facts, err := access.task(ctx, challengeID)
@@ -582,7 +582,7 @@ func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.
 	}
 	// The board remains readable after the competition ends so participants can review tasks and solutions.
 	// Mutations still require an open runtime.
-	if !taskAccessModel.ReadsBoard(access.Status) {
+	if !taskAccessModel.ReadsBoard(access.Status, access.Started) {
 		return ownBoardResult{}, eventModel.ErrEventRuntimeNotOpen.Err()
 	}
 	result := ownBoardResult{TeamID: access.TeamID, Views: []OwnChallengeView{}, Blocking: access.Blocking, BigTasks: []BigTaskView{}}
@@ -639,7 +639,7 @@ func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.
 	onBoard := func(r teamChallengeModel.Readiness) bool { return r == teamChallengeModel.ReadinessPublished }
 	// The rows already carry the facts of the one rule; it decides here what is listed, locked and readable.
 	decide := func(row teamChallengeRepo.PublishedChallenge, prerequisitesSolved bool) taskAccessModel.Decision {
-		return taskAccessModel.Decide(taskAccessModel.Facts{Event: access.Status, TeamPublished: row.Challenge.Readiness == teamChallengeModel.ReadinessPublished,
+		return taskAccessModel.Decide(taskAccessModel.Facts{Event: access.Status, Started: access.Started, TeamPublished: row.Challenge.Readiness == teamChallengeModel.ReadinessPublished,
 			Published: row.Published, Stage: row.StagePhase, PrerequisitesSolved: prerequisitesSolved, Placement: taskPlacement(placeOf(places, row.EventExerciseID), now), Gates: access.Gates, Standing: access.Standing})
 	}
 	views := boardViews(rows, prerequisites, unlocks, onBoard, true, decide)

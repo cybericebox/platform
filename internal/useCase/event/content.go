@@ -259,6 +259,7 @@ func (u *EventUseCase) GetPublicEventContent(ctx context.Context, eventID uuid.U
 	if err := validateContentAudience(content.Landing, eventContentModel.PageVisibilityPublic); err != nil {
 		return PublicEventContentView{}, eventContentModel.ErrPageInvalid.WithError(err).Err()
 	}
+	content.Landing, _ = dueBlocks(content.Landing, content.Variables)
 	return PublicEventContentView{Landing: content.Landing, Live: content.Live, Variables: projectContentVariables(content.Landing, content.Variables, eventContentModel.PageVisibilityPublic)}, nil
 }
 
@@ -309,6 +310,11 @@ func (u *EventUseCase) GetPublicEventPage(ctx context.Context, eventID uuid.UUID
 		content.Variables["event.availableChallengeCount"] = available
 	} else if page.Visibility == eventContentModel.PageVisibilityParticipant {
 		content.Variables["event.availableChallengeCount"] = int64(0)
+	}
+	// A block whose time has not come is not sent; who may read the event as staff gets the page whole (the preview).
+	if due, dropped := dueBlocks(page.Document, content.Variables); dropped &&
+		(access.UserID == nil || u.RequireReadEvent(ctx, eventID, *access.UserID) != nil) {
+		page.Document = due
 	}
 	view := PublicEventPageView{Page: page, Variables: projectContentVariables(page.Document, content.Variables, page.Visibility)}
 	if takesPart {

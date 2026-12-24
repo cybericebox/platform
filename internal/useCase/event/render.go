@@ -123,6 +123,9 @@ func (u *EventUseCase) GetEventRenderPage(ctx context.Context, eventID uuid.UUID
 	if err != nil {
 		return EventRenderPageView{}, err
 	}
+	if !preview {
+		document, _ = dueBlocks(document, content.Variables)
+	}
 	values := projectContentVariables(document, content.Variables, eventContentModel.PageVisibilityPublic)
 	for key, value := range values {
 		if at, ok := value.(time.Time); ok {

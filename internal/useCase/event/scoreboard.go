@@ -56,7 +56,7 @@ func (u *EventUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID
 	// The progress columns are read only for a screen whose table asks for them (the editor draws its own sample).
 	view, err := u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen, needs.BigTasks)
 	if err != nil || !scope.cut {
-		return view, err
+		return hideTaskFacts(view, policy, access, now, false), err
 	}
 	full, fullTasks := view.Scoreboard, view.BigTasks
 	view = cutResultsForScreen(view, needs)
@@ -69,7 +69,20 @@ func (u *EventUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID
 	if needs.Tasks && view.Tasks == nil {
 		u.attachTaskFacts(ctx, eventID, &view)
 	}
-	return view, nil
+	return hideTaskFacts(view, policy, access, now, needs.TaskCountShown), nil
+}
+
+// hideTaskFacts keeps the number of tasks and their points from being read before the start along with the rest: the
+// number goes only to a screen with a widget that draws it, the points to none (no widget draws them before anyone
+// scores). Staff read both; a hall screen opened by its link is for the audience.
+func hideTaskFacts(view ResultsSnapshotView, policy resultsPolicy, access ResultsAccess, now time.Time, countShown bool) ResultsSnapshotView {
+	if (!policy.manager || access.Screen) && !policy.event.Lifecycle.HasStarted(now) {
+		view.MaxPoints = nil
+		if !countShown {
+			view.Tasks = nil
+		}
+	}
+	return view
 }
 
 // resultsSnapshot uses the already-authorized policy for both snapshots and
@@ -126,7 +139,7 @@ func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, s
 	view.Display.SolvesVisibility, view.Display.ResultsDetail, view.Display.OwnPointsHidden = vis.solves, vis.detail, !vis.ownPoints
 	view.Scoreboard, view.Timeline = vis.presentSnapshot(view.Scoreboard, view.Timeline, own)
 	if withTasks && vis.showsTaskProgress() {
-		u.attachBigTaskProgress(ctx, eventID, &view, timeline, vis, own, policy.event.Lifecycle.Status(now))
+		u.attachBigTaskProgress(ctx, eventID, &view, timeline, vis, own, policy.event.Lifecycle.Status(now), policy.event.Lifecycle.HasStarted(now))
 	}
 	// The overall rating of the event (the cumulative rating): one read per revision, cut to the same visibility.
 	if view.Rating, err = u.ratingSnapshot(ctx, scores, eventID, cutoff, entries, settings, vis, own, !liveScreen); err != nil {

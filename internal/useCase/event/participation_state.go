@@ -6,6 +6,7 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
 )
 
 // ParticipationReason says why a participation action is unavailable. The
@@ -183,8 +184,7 @@ func rosterReason(l eventModel.Lifecycle, now time.Time) ParticipationReason {
 // tasksAvailable is the moment tasks open for teams: from the start on, and
 // they stay readable after the finish.
 func tasksAvailable(l eventModel.Lifecycle, now time.Time) bool {
-	s := l.Status(now)
-	return s == eventModel.LifecycleStarted || s == eventModel.LifecycleFinished
+	return taskAccessModel.ReadsBoard(l.Status(now), l.HasStarted(now))
 }
 
 // ComputeParticipation derives every participation capability of one viewer.

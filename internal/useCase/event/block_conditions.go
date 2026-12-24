@@ -18,6 +18,37 @@ func blockConditionsHold(block eventContentModel.Block, values map[string]any) b
 	return true
 }
 
+// clockVariables are the values that change because time passes.
+var clockVariables = map[string]bool{
+	"event.phase": true, "event.isPublished": true, "event.isStarted": true, "event.isFinished": true, "event.isWithdrawn": true,
+	"event.runtimeOpen": true, "event.registrationOpen": true, "event.rosterOpen": true,
+}
+
+// blockDue says no "show when" rule of the block on a clock value fails now. Rules on other values are left to the
+// site, which follows them as they change.
+func blockDue(block eventContentModel.Block, values map[string]any) bool {
+	for _, rule := range block.Visibility {
+		if clockVariables[rule.Variable] && !conditionHolds(values[rule.Variable], rule.Operator, rule.Value) {
+			return false
+		}
+	}
+	return true
+}
+
+// dueBlocks is the document without the blocks whose time has not come: what the public is sent. dropped says
+// whether any was left out.
+func dueBlocks(document eventContentModel.Document, values map[string]any) (due eventContentModel.Document, dropped bool) {
+	due.Blocks = make([]eventContentModel.Block, 0, len(document.Blocks))
+	for _, block := range document.Blocks {
+		if blockDue(block, values) {
+			due.Blocks = append(due.Blocks, block)
+		} else {
+			dropped = true
+		}
+	}
+	return due, dropped
+}
+
 func conditionHolds(actual any, operator string, expected any) bool {
 	if at, ok := asMoment(actual); ok {
 		want, wantOK := asMoment(expected)
