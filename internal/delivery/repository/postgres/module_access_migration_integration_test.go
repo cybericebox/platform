@@ -25,7 +25,7 @@ func TestModuleAccessMigrationKeepsWhatEventsHad(t *testing.T) {
 	m, err := migrate.NewWithDatabaseInstance("file://migrations", "postgres", driver)
 	require.NoError(t, err)
 	defer func() { _, _ = m.Close() }()
-	require.NoError(t, m.Migrate(313))
+	require.NoError(t, m.Migrate(314))
 
 	author, organiser := mustSeedUser(t, db, "module-author@test.test"), mustSeedUser(t, db, "module-organiser@test.test")
 	event := mustSeedEventForParticipants(t, db, "modmig")
