@@ -275,6 +275,12 @@ func (u *ExerciseUseCase) GetAccessSummary(ctx context.Context, actor Actor) (Ac
 			return AccessSummary{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
 		}
 	}
+	// Whoever was given the export of a module exports it, with no role on anything.
+	exported, _, err := u.holdsSomewhere(ctx, actor, rights.ModuleExport)
+	if err != nil {
+		return AccessSummary{}, err
+	}
+	out.CanExport = out.CanExport || len(exported.Modules) > 0
 	events, err := u.exercises.EventsByIDs(ctx, listed.Events)
 	if err != nil {
 		return AccessSummary{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get events").Err()

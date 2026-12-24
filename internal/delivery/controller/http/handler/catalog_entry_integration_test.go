@@ -114,6 +114,11 @@ func (f *catalogEntry) module(name, tag string, author uuid.UUID) (uuid.UUID, uu
 // call sends one request of the person through the real routes and gates.
 func (f *catalogEntry) call(person uuid.UUID, method, path string) (int, string) {
 	f.t.Helper()
+	return f.send(person, method, path, "{}")
+}
+
+func (f *catalogEntry) send(person uuid.UUID, method, path, payload string) (int, string) {
+	f.t.Helper()
 	hosts := config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"}
 	auth := config.AuthConfig{SessionEncryptionKey: "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", Hosts: hosts}
 	store := rightsRepo.New(f.db.Queries)
@@ -124,10 +129,11 @@ func (f *catalogEntry) call(person uuid.UUID, method, path string) (int, string)
 	prot := protection.New(protection.Dependencies{UseCase: personSession{id: person}, Config: auth, Rights: store, Factors: factors})
 	router := gin.New()
 	router.Use(gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, _ any) { c.AbortWithStatus(http.StatusTeapot) }), response.WithErrorHandler)
-	media := mediaUseCase.NewMediaUseCase(mediaUseCase.Dependencies{Repo: f.db.Queries, Storage: testhelpers.NewMemoryStorage(), FilesSealer: testhelpers.FilesSealer()})
+	media := mediaUseCase.NewMediaUseCase(mediaUseCase.Dependencies{Repo: f.db.Queries, Storage: testhelpers.NewMemoryStorage(), FilesSealer: testhelpers.FilesSealer(),
+		Config: config.MediaConfig{MaxUploadBytes: 1 << 20, UploadChunkBytes: 1 << 20}})
 	uc := exerciseUseCase.NewExerciseUseCase(exerciseUseCase.Dependencies{Rights: rights.NewChecker(store, factors, nil), Repo: f.db.Queries, Media: media})
 	exerciseHandler.NewExerciseAPIHandler(catalogUseCase{ExerciseUseCase: uc, MediaUseCase: media}, prot).Init(router.Group("api"))
-	req := httptest.NewRequest(method, path, strings.NewReader("{}"))
+	req := httptest.NewRequest(method, path, strings.NewReader(payload))
 	req.Host = hosts.API
 	req.AddCookie(&http.Cookie{Name: authModel.SessionCookie, Value: "session"})
 	w := httptest.NewRecorder()
@@ -384,6 +390,52 @@ func TestCopyingAModuleNeedsTheRightOnThatModule(t *testing.T) {
 	testhelpers.GiveRole(t, f.db, f.author, "admin")
 	for _, c := range []struct{ person, module uuid.UUID }{{admin, f.foreign}, {f.author, f.mine}, {person("root@copy.test", "super_admin"), f.mine}} {
 		code, body := duplicate(c.person, c.module)
+		require.Equal(t, http.StatusOK, code, body)
+	}
+}
+
+// An administrator and the owner of the catalog export no module they were not given, one by one or among others; its
+// author, whoever was given its export and full access do.
+func TestExportingAModuleNeedsTheRightOnThatModule(t *testing.T) {
+	f := newCatalogEntry(t)
+	person := func(email string, roles ...string) uuid.UUID {
+		id := f.person(email, "Exporter")
+		for _, role := range roles {
+			testhelpers.GiveRole(t, f.db, id, role)
+		}
+		return id
+	}
+	export := func(id uuid.UUID, modules ...uuid.UUID) (int, string) {
+		body, err := json.Marshal(map[string]any{"IDs": modules})
+		require.NoError(t, err)
+		return f.send(id, http.MethodPost, "/api/exercises/export", string(body))
+	}
+	admin, manager := person("admin@export.test", "admin"), person("catalog@export.test", "catalog_manager")
+	for _, id := range []uuid.UUID{admin, manager} {
+		for _, module := range []uuid.UUID{f.mine, f.foreign} {
+			code, body := export(id, module)
+			require.Equal(t, http.StatusForbidden, code, body)
+		}
+		var card struct {
+			Permissions struct{ CanExport, CanViewFlags bool }
+		}
+		f.data(id, "/api/exercises/"+f.mine.String(), &card)
+		require.False(t, card.Permissions.CanExport)
+		var summary struct{ CanExport bool }
+		f.data(id, "/api/exercises/access", &summary)
+		require.False(t, summary.CanExport)
+	}
+	f.exec(`INSERT INTO module_access_grants (exercise_id, subject_id, role_key) VALUES ($1, $2, 'module_export')`, f.foreign, admin)
+	var summary struct{ CanExport bool }
+	f.data(admin, "/api/exercises/access", &summary)
+	require.True(t, summary.CanExport)
+	code, body := export(admin, f.foreign)
+	require.Equal(t, http.StatusOK, code, body)
+	// A selection is exported only when every module of it may be.
+	code, body = export(admin, f.foreign, f.mine)
+	require.Equal(t, http.StatusForbidden, code, body)
+	for _, id := range []uuid.UUID{f.author, person("root@export.test", "super_admin")} {
+		code, body = export(id, f.mine)
 		require.Equal(t, http.StatusOK, code, body)
 	}
 }

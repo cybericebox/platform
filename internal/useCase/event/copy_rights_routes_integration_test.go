@@ -139,10 +139,15 @@ func TestCopiesOfAModuleForEventsNeedTheRightOnThatModule(t *testing.T) {
 	for _, id := range []uuid.UUID{admin, second, author} {
 		mustUseEveryModule(t, f.db, id)
 	}
-	for i, id := range []uuid.UUID{admin, second} {
-		code, body = postAs(t, f, id, "/api/events", create([]string{"refused", "refused-too"}[i]))
-		require.Equal(t, http.StatusForbidden, code, body)
-		require.Contains(t, body, `"modules":["Catalog module"]`)
+	code, body = postAs(t, f, second, "/api/events", create("refused"))
+	require.Equal(t, http.StatusForbidden, code, body)
+	require.Contains(t, body, `"modules":["Catalog module"]`)
+	// Without a role at the event there is no such event, whatever is held on everything.
+	viewer := person("viewer@copy.test", "admin", "admin_viewer")
+	for i, id := range []uuid.UUID{admin, viewer} {
+		code, body = postAs(t, f, id, "/api/events", create([]string{"hidden", "hidden-too"}[i]))
+		require.Equal(t, http.StatusNotFound, code, body)
+		require.NotContains(t, body, "Catalog module")
 	}
 	for i, id := range []uuid.UUID{organiser(author), person("root@copy.test", "super_admin")} {
 		code, body = postAs(t, f, id, "/api/events", create([]string{"by-author", "by-root"}[i]))

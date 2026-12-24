@@ -33,6 +33,9 @@ func TestCopyingAnEventTakesItsOwnModulesOnlyWithTheRightToCopyThem(t *testing.T
 	mustUseEveryModule(t, f.db, viewer)
 	testhelpers.GiveRole(t, f.db, viewer, createOnlyRole(t, f))
 	testhelpers.GiveRole(t, f.db, viewer, "admin_viewer")
+	// An observer at the event sees what a copy carries, and holds no right to copy its modules.
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO event_access_grants (event_id, subject_id, role_key) VALUES ($1, $2, 'event_observer')`, f.eventID, viewer)
+	require.NoError(t, err)
 	infra := true
 	_, err = f.uc.CreateEvent(asPerson(f, ctx), event.CreateEventInput{Tag: "viewed", Name: "Viewed", AvailableFrom: now, CreatedBy: viewer,
 		InfrastructureAllowed: &infra, CopyFromEventID: f.eventID})

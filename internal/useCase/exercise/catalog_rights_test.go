@@ -127,7 +127,7 @@ func TestRequireAuthor_PerRole(t *testing.T) {
 	}
 }
 
-// TestAuthorizeExport_PerRole: exercises.export exports any task; an owner/manager only the tasks of their
+// TestAuthorizeExport_PerRole: only full access exports any task (the administrator exports what they were given); an owner/manager only the tasks of their
 // event — never a catalog task (even one attached to their event), never another event's task; viewers nothing.
 // One task outside the scope refuses the whole selection.
 func TestAuthorizeExport_PerRole(t *testing.T) {
@@ -135,7 +135,7 @@ func TestAuthorizeExport_PerRole(t *testing.T) {
 	foreign := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), Scope: 1, OwnerEventID: uuid.NullUUID{UUID: otherEvent, Valid: true}}
 	catalog := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), Scope: 0}
 	want := map[string][4]string{ // [own event module, another event's module, catalog module, own + catalog]
-		"full access": {"allow", "allow", "allow", "allow"}, "administrator": {"allow", "allow", "allow", "allow"},
+		"full access": {"allow", "allow", "allow", "allow"}, "administrator": {"deny", "deny", "deny", "deny"},
 		"observer": {"deny", "deny", "deny", "deny"}, "event owner": {"allow", "deny", "deny", "deny"},
 		"event manager": {"allow", "deny", "deny", "deny"}, "event moderator": {"allow", "deny", "deny", "deny"},
 		"event observer": {"deny", "deny", "deny", "deny"}, "manager of another event": {"deny", "allow", "deny", "deny"},
@@ -174,7 +174,7 @@ func TestAuthorizeExport_MissingTask(t *testing.T) {
 // TestGetAccessSummary_ImportExportPerRole: the app shows import and export to who may use them somewhere.
 func TestGetAccessSummary_ImportExportPerRole(t *testing.T) {
 	want := map[string][3]bool{ // [CanCreateCatalog, CanImport, CanExport]
-		"full access": {true, true, true}, "administrator": {true, true, true}, "observer": {false, false, false},
+		"full access": {true, true, true}, "administrator": {true, true, false}, "observer": {false, false, false},
 		"event owner": {false, true, true}, "event manager": {false, true, true}, "event moderator": {false, true, true},
 		"event observer": {false, false, false}, "manager of another event": {false, true, true}, "no role": {false, false, false},
 	}
