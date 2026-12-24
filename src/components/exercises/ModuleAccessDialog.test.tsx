@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({ me: "author" }))
 vi.mock("@/i18n/t", () => ({ t: (key: string, vars?: Record<string, unknown>) => vars ? `${key} ${JSON.stringify(vars)}` : key }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { ID: h.me } }) }))
 vi.mock("@/components/ui/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock("@/api/people", () => ({ lookupPeople: vi.fn() }))
 vi.mock("@/api/exercises/grants", async (orig) => ({
   ...(await orig<typeof import("@/api/exercises/grants")>()),
   listModuleGrants: vi.fn(), giveModuleAccess: vi.fn(), changeModuleRole: vi.fn(), takeModuleAccess: vi.fn(), setModuleAuthor: vi.fn(),
@@ -12,6 +13,7 @@ vi.mock("@/api/exercises/grants", async (orig) => ({
 }))
 
 import { ApiError } from "@/api/client"
+import { lookupPeople } from "@/api/people"
 import { toast } from "@/components/ui/toast"
 import { changeModuleRole, giveModuleAccess, listGroupOptions, listModuleGrants, setModuleAuthor, takeModuleAccess, type ModuleGrant } from "@/api/exercises/grants"
 import { ModuleAccessDialog } from "./ModuleAccessDialog"
@@ -33,6 +35,7 @@ beforeEach(() => {
   h.me = "author"
   vi.mocked(listModuleGrants).mockResolvedValue(LIST)
   vi.mocked(listGroupOptions).mockRejectedValue(new Error("forbidden"))
+  vi.mocked(lookupPeople).mockResolvedValue([])
 })
 
 describe("module access: the author", () => {
@@ -48,9 +51,33 @@ describe("module access: the author", () => {
     fireEvent.change(email, { target: { value: "iryna@example.test" } })
     fireEvent.click(screen.getByRole("button", { name: "exercises.grants.add" }))
     await waitFor(() => expect(giveModuleAccess).toHaveBeenLastCalledWith("m1", { SubjectType: "user", Email: "iryna@example.test", Role: "module_uses", ExpiresAt: null }))
-    await waitFor(() => expect(email).toHaveValue(""))
+    // After a success the field starts over (it is a new one).
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "exercises.grants.email" })).toHaveValue(""))
     // Without the right to see groups there is no choice of a group.
     expect(screen.queryByRole("radiogroup")).toBeNull()
+  })
+
+  it("gives access to a person chosen from the search by the account", async () => {
+    vi.mocked(lookupPeople).mockResolvedValue([{ ID: "u7", FirstName: "Iryna", LastName: "K", EmailHint: "i***@example.test" }])
+    vi.mocked(giveModuleAccess).mockResolvedValue(undefined)
+    open()
+    fireEvent.change(await screen.findByRole("textbox", { name: "exercises.grants.email" }), { target: { value: "Iry" } })
+    fireEvent.click(await screen.findByRole("button", { name: /Iryna K/ }))
+    fireEvent.click(screen.getByRole("button", { name: "exercises.grants.add" }))
+    await waitFor(() => expect(giveModuleAccess).toHaveBeenCalledWith("m1", { SubjectType: "user", SubjectID: "u7", Role: "module_uses", ExpiresAt: null }))
+  })
+
+  it("hands the module over to a person chosen from the search", async () => {
+    vi.mocked(lookupPeople).mockResolvedValue([{ ID: "u7", FirstName: "Iryna", LastName: "K", EmailHint: "i***@example.test" }])
+    vi.mocked(setModuleAuthor).mockResolvedValue(undefined)
+    open()
+    fireEvent.click(await screen.findByRole("button", { name: "exercises.grants.handOver" }))
+    const dialog = await screen.findByRole("dialog", { name: "exercises.grants.handOverTitle" })
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Iry" } })
+    fireEvent.click(await within(dialog).findByRole("button", { name: /Iryna K/ }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "exercises.grants.handOver" }))
+    await waitFor(() => expect(setModuleAuthor).toHaveBeenCalledWith("m1", { UserID: "u7" }))
+    expect(toast.success).toHaveBeenCalledWith('exercises.grants.handedOver {"email":"Iryna K"}')
   })
 
   it("offers a group to somebody who sees the groups", async () => {
@@ -89,7 +116,7 @@ describe("module access: the author", () => {
     const dialog = await screen.findByRole("dialog", { name: "exercises.grants.handOverTitle" })
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "next@example.test" } })
     fireEvent.click(within(dialog).getByRole("button", { name: "exercises.grants.handOver" }))
-    await waitFor(() => expect(setModuleAuthor).toHaveBeenCalledWith("m1", "next@example.test"))
+    await waitFor(() => expect(setModuleAuthor).toHaveBeenCalledWith("m1", { Email: "next@example.test" }))
     // Both dialogs close with a word on who the author is; the list, no longer theirs to read, is not read again.
     await waitFor(() => expect(onHandedOver).toHaveBeenCalled())
     expect(onClose).toHaveBeenCalled()
@@ -115,6 +142,6 @@ describe("module access: not the author", () => {
     open()
     fireEvent.change(await screen.findByRole("textbox"), { target: { value: "next@example.test" } })
     fireEvent.click(screen.getByRole("button", { name: "exercises.grants.nameAuthor" }))
-    await waitFor(() => expect(setModuleAuthor).toHaveBeenCalledWith("m1", "next@example.test"))
+    await waitFor(() => expect(setModuleAuthor).toHaveBeenCalledWith("m1", { Email: "next@example.test" }))
   })
 })
