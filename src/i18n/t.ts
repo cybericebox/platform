@@ -1,34 +1,27 @@
-// Static-export-safe i18n wrapper.
-// Build-time JSON import — no runtime locale provider, no locale switching.
-//
-// Two catalogs are maintained: messages/en.json (source of truth for the key set)
-// and messages/uk.json (the ACTIVE language). The UI ships in Ukrainian; English
-// is kept in sync as the reference/fallback. To switch the active language, change
-// `active` and `locale` below. Copy both catalogs to other apps per the DS sync
-// procedure (see README).
-import en from "../../messages/en.json"
-import uk from "../../messages/uk.json"
+// Static-export-safe i18n. The export is built once per language (lib/language), and a page can switch to the other one in
+// place: the catalog of the build is bundled, the other is a chunk loaded on demand. Everything here reads the language of
+// the moment it is called, so t() stays synchronous. Components take t from useT() (useT.ts), which renders them again on
+// a switch. messages/en.json and messages/uk.json carry the same keys (catalogParity.test).
+import type en from "../../messages/en.json"
 import { keepBrand } from "./brand"
-
-// `en` defines the canonical key set; `uk` is what users see.
-const active = uk
-/** The language of the interface: the one of the active catalog. */
-export const locale: "uk" | "en" = "uk"
-const fallback = en
+import { activeCatalog, loadedCatalogs } from "./catalogs"
 
 type MessageKey = keyof typeof en
 
 export type MessageVars = Record<string, string | number>
 
 /**
- * Translate a message key to the active-language (Ukrainian) string.
- * Falls back to English, then to the key itself (safe for static export).
- * `{name}` placeholders are filled from `vars`; `{{variable}}` template tokens
- * and placeholders without a matching var are left as-is.
+ * Translate a key to the active language; the key itself if unknown. `{name}` placeholders are filled from `vars`;
+ * `{{variable}}` template tokens and placeholders without a matching var are left as they are.
  */
 export function t(key: MessageKey | string, vars?: MessageVars): string {
-  const a = (active as Record<string, string>)[key]
-  const msg = a ?? (fallback as Record<string, string>)[key] ?? key
+  const msg = activeCatalog().messages[key] ?? key
   if (!vars) return keepBrand(msg)
   return keepBrand(msg.replace(/(?<!\{)\{(\w+)\}(?!\})/g, (m, name: string) => (name in vars ? String(vars[name]) : m)))
+}
+
+/** A tab title written by the build in either language (app/layout metadata), in the active one. Others stay. */
+export function retitle(title: string): string {
+  const ours = loadedCatalogs().some((catalog) => keepBrand(catalog.messages["meta.title"] ?? "") === title)
+  return ours ? t("meta.title") : title
 }

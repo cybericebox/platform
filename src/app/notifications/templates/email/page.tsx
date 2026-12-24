@@ -14,10 +14,10 @@
  * always targets the most editable / interesting version.
  */
 
+import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { Suspense, useEffect, useState } from "react"
 import Link from "next/link"
-import { t } from "@/i18n/t"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { NoAccess } from "@/components/rbac/NoAccess"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -80,6 +80,7 @@ function pickUpdatedBy(entry: LatestEntry): string | null {
 // ── Inner component (needs Suspense wrapper for static export) ────────────────
 
 function EmailTemplateList() {
+  const t = useT()
   const role = useRole()
   const canWrite = role.can("notifications.templates.write")
   // Custom templates (saved broadcast messages) are managed by whoever may send broadcasts.
@@ -245,6 +246,7 @@ function EmailTemplateList() {
 // ── Page export ───────────────────────────────────────────────────────────────
 
 export default function Page() {
+  const t = useT()
   return (
     <RequirePermission
       perm="notifications.templates.read"

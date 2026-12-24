@@ -1,6 +1,6 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect } from "react"
-import { t } from "@/i18n/t"
 import { PageLoader } from "@/components/ui/spinner"
 import { signInRedirectTarget } from "@/lib/signInRedirect"
 
@@ -8,6 +8,7 @@ import { signInRedirectTarget } from "@/lib/signInRedirect"
 // the ID sign-in (return_to = this page), so Back does not bounce, and the crest loader
 // shows meanwhile.
 export function SignInRedirect() {
+  const t = useT()
   useEffect(() => {
     const target = signInRedirectTarget(window.location.href)
     if (target) window.location.replace(target)

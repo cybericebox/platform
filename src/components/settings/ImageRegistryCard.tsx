@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useRef, useState } from "react"
 import {
   REGISTRY_PROVIDERS, checkImageRegistryNow, clearImageRegistrySettings, listImageRegistryRepositories, registryFailure, saveImageRegistrySettings,
@@ -50,6 +51,7 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
   canWrite: boolean
   onChange: (next: ImageRegistrySettings) => void
 }) {
+  const t = useT()
   const [provider, setProvider] = useState<RegistryProvider>(settings.Provider || "dockerhub")
   const [account, setAccount] = useState(settings.Account)
   const [pushToken, setPushToken] = useState("")

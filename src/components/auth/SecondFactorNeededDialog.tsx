@@ -1,12 +1,13 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { t } from "@/i18n/t"
 import { idOrigin } from "@/lib/origins"
 import { openSecurity, registerSecondFactorNeeded } from "@/lib/secondFactorNeeded"
 
 /** "Add a second factor", with the way to the security of the account on ID. Mounted once, in the root layout. */
 export function SecondFactorNeededDialog() {
+  const t = useT()
   const [open, setOpen] = useState(false)
   useEffect(() => registerSecondFactorNeeded(() => setOpen(true)), [])
   return <ConfirmDialog open={open} title={t("stepUp.factor.title")} description={t("stepUp.factor.body")}

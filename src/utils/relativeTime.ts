@@ -4,5 +4,6 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [["day", 86400], ["hour",
 export function relativeTime(iso: string, now = Date.now()): string {
   const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000))
   const [unit, size] = UNITS.find(([, size]) => seconds >= size) ?? UNITS[UNITS.length - 1]
-  return new Intl.RelativeTimeFormat("uk", { numeric: "auto" }).format(-Math.floor(seconds / size), unit)
-}
+  return new Intl.RelativeTimeFormat(getLocale(), { numeric: "auto" }).format(-Math.floor(seconds / size), unit)
+}import { getLocale } from "@/lib/language"
+

@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { EventAdminDetail } from "@/components/events/EventAdminDetail"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 
 function Detail() {
   const params = useSearchParams()
@@ -13,5 +13,6 @@ function Detail() {
 }
 
 export default function Page() {
+  const t = useT()
   return <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}><Detail /></Suspense>
 }

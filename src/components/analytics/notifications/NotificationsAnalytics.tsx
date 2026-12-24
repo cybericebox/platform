@@ -1,12 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { EMPTY_MAIL } from "@/components/analytics/emptyReports"
 import { compareDelta } from "../overview/format"
 import { useMemo, useState } from "react"
 import { useUrlState } from "@/lib/useUrlState"
 import { KpiTile, SectionPage, useAnalyticsResource } from "@/components/analytics"
 import { formatNumber } from "@/lib/locale"
-import { t } from "@/i18n/t"
 import { ChannelTableBlock } from "./ChannelTableBlock"
 import { DailyBlock } from "./DailyBlock"
 import { ErrorsBlock } from "./ErrorsBlock"
@@ -21,6 +21,7 @@ const NO_OPTIONS: MailOptions = { Transports: [], Types: [] }
 
 function Body() {
   // The filters live in the address (?channel=&transport=&type=&tests=1), so a link carries them.
+  const t = useT()
   const [url, setUrl] = useUrlState({ channel: "", transport: "", type: "", tests: "" })
   const filters = useMemo<MailFilters>(() => ({ channel: url.channel as MailFilters["channel"], transport: url.transport, type: url.type, includeTests: url.tests === "1" }), [url.channel, url.transport, url.type, url.tests])
   const setFilters = (next: MailFilters) => setUrl({ channel: next.channel, transport: next.transport, type: next.type, tests: next.includeTests ? "1" : "" })
@@ -60,6 +61,7 @@ function Body() {
 
 /** Platform analytics, "Notifications": delivery health of the email and in-app channels. No auto refresh, only a manual reload. */
 export function NotificationsAnalytics() {
+  const t = useT()
   return <SectionPage title={t("admin.platformAnalytics.mail.title")} subtitle={t("admin.platformAnalytics.mail.subtitle")}>
     <Body />
   </SectionPage>

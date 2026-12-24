@@ -1,11 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
+import { getLocale } from "@/lib/language"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { ChevronDown } from "lucide-react"
 import { listEmailTemplates } from "@/api/notifications/emailTemplates"
 import { listInAppTemplates } from "@/api/notifications/inAppTemplates"
-import { t } from "@/i18n/t"
 import { statusLabelKey } from "@/lib/templateStatus"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -36,6 +37,7 @@ type Props = {
 }
 
 export function TemplateVersions({ channel, notificationType, currentId, canWrite, dirty, busy, refreshKey, onRestore }: Props) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
@@ -94,7 +96,7 @@ export function TemplateVersions({ channel, notificationType, currentId, canWrit
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill status={version.Status} label={t(statusLabelKey(version.Status))} />
-              <span className="text-xs text-muted-foreground">{new Date(version.PublishedAt ?? version.UpdatedAt).toLocaleString("uk-UA")}</span>
+              <span className="text-xs text-muted-foreground">{new Date(version.PublishedAt ?? version.UpdatedAt).toLocaleString(getLocale())}</span>
             </div>
             <p className="mt-1 truncate text-sm text-foreground">{channel === "email" ? version.Subject : version.Title}</p>
           </div>

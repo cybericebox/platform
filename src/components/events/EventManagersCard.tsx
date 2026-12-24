@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { apiDelete, apiGet, apiPost, apiPut } from "@/api/client"
@@ -19,7 +20,6 @@ import { SelectMenu } from "@/components/ui/select-menu"
 import { useAccess, useAssignableRoles } from "@/lib/access"
 import { useRole } from "@/lib/useRole"
 import { eventRoleLabel, hasPlatformEventRead, roleLabel } from "@/lib/roles"
-import { t } from "@/i18n/t"
 import { errorOr } from "@/i18n/apiError"
 
 type UserSummary = { ID: string; FirstName: string; LastName: string; Email: string; Role?: string }
@@ -44,6 +44,7 @@ export function EventManagersCard({ eventID, managers, editable, onChanged, onRe
   onChanged: (manager: EventManager) => void
   onRemoved?: (userID: string) => void
 }) {
+  const t = useT()
   const { can } = useRole()
   const assignablePlatformRoles = useAssignableRoles()
   // By the new access model nobody is refused as a viewer for reading every event already: rights do not overlap badly.

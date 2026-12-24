@@ -1,5 +1,5 @@
 "use client"
-import { t } from "@/i18n/t"
+import { useT } from "@/i18n/useT"
 import { NoAccess } from "@/components/rbac/NoAccess"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { LimitSettingsCard } from "@/components/settings/LimitSettingsCard"
@@ -21,6 +21,7 @@ const UNITS: Record<string, Unit[]> = Object.fromEntries(GROUPS.flatMap((group) 
 const labelKey = (key: string) => `admin.limits.field.${key}`
 
 export default function Page() {
+  const t = useT()
   return (
     <RequirePermission perm="platform.settings.read" fallback={<NoAccess message={t("admin.settings.noAccess")} />}>
       <div className="flex min-h-full flex-col gap-5">

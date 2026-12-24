@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { TableState, TableWrap, Th, TimeText } from "@/components/common/DsTable"
 import { Switch } from "@/components/ui/switch"
@@ -7,7 +8,6 @@ import { FieldHelp } from "@/components/ui/field-help"
 import type { CurrentLab } from "@/api/infrastructure"
 import { MonitoringFacts } from "@/components/infrastructure/MonitoringFacts"
 import { formatListDateTime } from "@/lib/locale"
-import { t } from "@/i18n/t"
 
 // The full merged current state of every lab group of the shown events.
 export function CurrentState({ rows, includeRecent, onIncludeRecent, loadError, errorCause, onRetry }: {
@@ -18,6 +18,7 @@ export function CurrentState({ rows, includeRecent, onIncludeRecent, loadError, 
   errorCause?: unknown
   onRetry: () => void
 }) {
+  const t = useT()
   return <Card>
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
       <CardTitle className="flex items-center gap-1.5 text-base">{t("admin.labs.obs.title")}<FieldHelp text={t("admin.labs.obs.titleHelp")} /></CardTitle>

@@ -1,12 +1,13 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { AnalyticsBlock, AnalyticsChart, CsvExportButton, lineOption } from "@/components/analytics"
-import { t } from "@/i18n/t"
 import type { InfrastructureResource, PeakPoint } from "./types"
 
 const P = "admin.platformAnalytics.infrastructure."
 
 export function PeaksBlock({ res }: { res: InfrastructureResource }) {
+  const t = useT()
   const data = res.data
   const testPeaks = data?.TestLabPeaks ?? []
   const withTests = testPeaks.some((p) => p.Peak > 0)

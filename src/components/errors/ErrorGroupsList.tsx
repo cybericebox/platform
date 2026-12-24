@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -17,7 +18,6 @@ import { SelectionBar } from "@/components/table/SelectionBar"
 import { tPlural } from "@/i18n/plural"
 import { toast } from "@/components/ui/toast"
 import { ChevronDown } from "lucide-react"
-import { t } from "@/i18n/t"
 import { errorOr } from "@/i18n/apiError"
 import { formatDateTime, formatNumber } from "@/lib/locale"
 import { applyStreamEvent, replaceGroup, type GroupPage } from "@/lib/errorJournal"
@@ -32,6 +32,7 @@ const PERIOD_KEYS = Object.keys(PERIODS) as (keyof typeof PERIODS)[]
 const cap = (value: string) => value[0].toUpperCase() + value.slice(1)
 
 export function ErrorGroupsList() {
+  const t = useT()
   const { can } = useRole()
   const canWrite = can("platform.errors.write")
   const [url, setUrl] = useUrlState({ q: "", ref: "", kind: "", status: "open", period: "", page: "1", size: "50", sort: "lastSeen", dir: "desc" })
@@ -117,7 +118,8 @@ export function ErrorGroupsList() {
       const x = pick(a), y = pick(b)
       return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * factor
     })
-  }, [items, sortField, sortDir])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
+  }, [items, sortField, sortDir, t])
   const allIds = rows.map((group) => group.ID)
   const allSelected = allIds.length > 0 && allIds.every((id) => selected.has(id))
   const toggleOne = (id: string) => setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })

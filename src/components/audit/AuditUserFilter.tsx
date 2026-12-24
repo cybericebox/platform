@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState } from "react"
 import { X } from "lucide-react"
 import { apiGet } from "@/api/client"
@@ -7,7 +8,6 @@ import { Input } from "@/components/ui/input"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 
 export type PickedUser = { id: string; name: string }
 type UserHit = { ID: string; FirstName: string; LastName: string; Email: string }
@@ -17,6 +17,7 @@ const hitName = (user: UserHit) => `${user.FirstName ?? ""} ${user.LastName ?? "
 // The user filter: a chip once someone is picked, otherwise a debounced search over /api/users.
 // The results list sits under the field and keeps its height across loading / empty / error.
 export function AuditUserFilter({ value, onChange, placeholder }: { value: PickedUser | null; onChange: (user: PickedUser | null) => void; placeholder?: string }) {
+  const t = useT()
   const [text, setText] = useState("")
   const [query, setQuery] = useState("")
   const [open, setOpen] = useState(false)

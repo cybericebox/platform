@@ -1,6 +1,6 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
-import { t } from "@/i18n/t"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { LoadError } from "@/components/ui/load-error"
 import { Spinner } from "@/components/ui/spinner"
@@ -10,6 +10,7 @@ import { loadBroadcastTemplates, savedBroadcastTemplates, type BroadcastTemplate
 // "Start from a template": the saved broadcast templates first, then the published notification templates. Picking one
 // hands it to the composer, which prefills itself from it; the template itself does not change.
 export function TemplateStart({ onPick }: { onPick: (template: BroadcastTemplate) => void }) {
+  const t = useT()
   const [templates, setTemplates] = useState<(BroadcastTemplate & { group: string })[] | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [attempt, setAttempt] = useState(0)
@@ -28,7 +29,7 @@ export function TemplateStart({ onPick }: { onPick: (template: BroadcastTemplate
       (cause) => { if (!cancelled) setError({ cause }) },
     )
     return () => { cancelled = true }
-  }, [attempt])
+  }, [attempt, t])
 
   if (error) return <LoadError compact message={t("admin.notif.broadcast.template.loadError")} onRetry={() => { setError(null); setAttempt((n) => n + 1) }} className="rounded-md border border-border" />
   if (!templates) return <div className="flex h-10 items-center justify-center"><Spinner size="sm" /></div>

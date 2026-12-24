@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -7,9 +8,9 @@ import { LoadError } from "@/components/ui/load-error"
 import type { CapacityObservation, InfrastructureAgent } from "@/api/infrastructure"
 import { agentDisplayName, capacityMetrics, formatBytes, formatCpu, type CapacityMetrics } from "@/lib/infrastructureMonitoring"
 import { formatListDateTime } from "@/lib/locale"
-import { t } from "@/i18n/t"
 
 function ResourceBar({ label, requested, allocatable, format }: { label: string; requested: number | null; allocatable: number | null; format: (value: number | null) => string }) {
+  const t = useT()
   const hasScale = requested !== null && allocatable !== null && allocatable > 0
   const overcommitted = hasScale && requested > allocatable
   return <div className="space-y-1.5">
@@ -26,6 +27,7 @@ function growable(m: CapacityMetrics): boolean {
 }
 
 export function CapacityPanel({ rows, agents, loadError, errorCause, onRetry }: { rows: CapacityObservation[]; agents: InfrastructureAgent[]; loadError: string; errorCause?: unknown; onRetry: () => void }) {
+  const t = useT()
   return <Card id="capacity" className="scroll-mt-4">
     <CardHeader><CardTitle className="flex items-center gap-1.5 text-base">{t("admin.labs.capacity.title")}<FieldHelp text={t("admin.labs.capacity.titleHelp")} /></CardTitle></CardHeader>
     <CardContent className="space-y-5">

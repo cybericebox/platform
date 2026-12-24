@@ -1,8 +1,8 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Trash2 } from "lucide-react"
-import { t } from "@/i18n/t"
 import { localizedError } from "@/i18n/apiError"
 import { getBroadcastTemplate, updateBroadcastTemplate, createBroadcastTemplate, deleteBroadcastTemplate, type BroadcastTemplate } from "@/api/notifications/broadcastTemplates"
 import { Badge } from "@/components/ui/badge"
@@ -30,6 +30,7 @@ const justSaved = new Map<string, BroadcastTemplate>()
 // the broadcast composer, with the channels of a broadcast and no action or trigger settings. An empty id is a new
 // template; `channel` is the templates page it belongs to (a new template starts on it).
 export function CustomTemplateEditor({ id, channel }: { id: string; channel: TemplateChannel }) {
+  const t = useT()
   const [loaded, setLoaded] = useState<{ id: string; template: BroadcastTemplate } | null>(() => {
     const seeded = id ? justSaved.get(id) : undefined
     return seeded ? { id, template: seeded } : null
@@ -53,6 +54,7 @@ export function CustomTemplateEditor({ id, channel }: { id: string; channel: Tem
 }
 
 function TemplateForm({ channel, initial }: { channel: TemplateChannel; initial: BroadcastTemplate | null }) {
+  const t = useT()
   const router = useRouter()
   const page = pages[channel]
   const [saved, setSaved] = useState(initial)

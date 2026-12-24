@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { Amount } from "@/api/resourceCalendar"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { t } from "@/i18n/t"
 import { formatBytes, formatCpu } from "@/lib/infrastructureMonitoring"
 import { formatDateTime } from "@/lib/locale"
 import { usePolling } from "@/lib/usePolling"
@@ -55,6 +55,7 @@ export function useCalendarResource<T>(name: string, load: () => Promise<T>, ena
 
 /** «Save anyway»: asked after the backend answered 72504 (the change does not fit). */
 export function AllowConflictsDialog({ open, busy, error, onCancel, onConfirm }: { open: boolean; busy: boolean; error?: string; onCancel: () => void; onConfirm: () => void }) {
+  const t = useT()
   return <ConfirmDialog open={open} onCancel={onCancel} onConfirm={onConfirm} busy={busy} busyLabel={t("busy.saving")} error={error}
     title={t("admin.resources.conflict.title")} description={t("admin.resources.conflict.description")} confirmLabel={t("admin.resources.conflict.confirm")} />
 }

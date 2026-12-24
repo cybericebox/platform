@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useState, type ReactNode } from "react"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -18,7 +19,6 @@ import {
   type LabDevice, type LabLive, type Stand, type StandDetail, type TestLab, type TestLabDetail,
 } from "@/api/infrastructure"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { standReasonText } from "@/lib/standReason"
 
 const BLOCK = "flex min-h-64 items-center justify-center"
@@ -38,6 +38,7 @@ function Shell({ open, onClose, title, description, children }: { open: boolean;
 }
 
 function Body<T>({ data, error, onRetry, children }: { data: T | null; error: unknown; onRetry: () => void; children: (data: T) => ReactNode }) {
+  const t = useT()
   if (data) return <>{error ? <LoadError message={t("admin.labs.detail.error")} error={error} compact onRetry={onRetry} /> : null}{children(data)}</>
   if (error) return <LoadError message={t("admin.labs.detail.error")} error={error} onRetry={onRetry} className={BLOCK} />
   return <LoadingArea className={BLOCK} label={t("admin.loading")} />
@@ -46,6 +47,7 @@ function Body<T>({ data, error, onRetry, children }: { data: T | null; error: un
 type ResetTarget = { device: string; challengeId?: string; run: () => Promise<unknown> }
 
 function ResetDialog({ target, onClose, onDone }: { target: ResetTarget | null; onClose: () => void; onDone: () => void }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   async function run() {
@@ -75,6 +77,7 @@ export function StandDetailDialog({ stand, canWrite, onClose }: { stand: Stand |
 }
 
 function StandDetail({ stand, canWrite, onClose }: { stand: Stand; canWrite: boolean; onClose: () => void }) {
+  const t = useT()
   const load = useCallback(() => getStandDetail(stand.EventID, stand.TeamID), [stand.EventID, stand.TeamID])
   const { data, error, refresh, enqueue } = useLabDetail<StandDetail>(load, true)
   const [reset, setReset] = useState<ResetTarget | null>(null)
@@ -124,6 +127,7 @@ export function TestLabDetailDialog({ lab, canWrite, onClose }: { lab: TestLab |
 }
 
 function TestLabDetail({ lab, canWrite, onClose }: { lab: TestLab; canWrite: boolean; onClose: () => void }) {
+  const t = useT()
   const load = useCallback(() => getTestLabDetail(lab.ID), [lab.ID])
   const { data, error, refresh, enqueue } = useLabDetail<TestLabDetail>(load, true)
   const [reset, setReset] = useState<ResetTarget | null>(null)

@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { Suspense, useEffect, useRef, useState } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
@@ -58,6 +59,7 @@ function isNotFound(error: unknown): boolean {
 }
 
 function Detail() {
+  const t = useT()
   const params = useSearchParams()
   const id = params.get("id") ?? ""
   const router = useRouter()
@@ -334,6 +336,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function Page() {
+  const t = useT()
   return (
     <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}>
       <Detail />

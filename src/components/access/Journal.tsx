@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { X } from "lucide-react"
@@ -9,7 +10,6 @@ import { PageHeader } from "@/components/ui/page-header"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { LoadError } from "@/components/ui/load-error"
-import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
 import { rightLabel, roleName, SEEDED_ROLES } from "@/lib/accessModel"
 import { useCachedState } from "@/lib/pageCache"
@@ -21,6 +21,7 @@ type Shown = { key: string; rows: JournalEntry[]; more: boolean }
 const COLUMNS = ["when", "who", "action", "subject", "role", "object"] as const
 
 export function Journal() {
+  const t = useT()
   const { has, roles } = useAccess()
   const [person, setPerson] = useState<PickedUser | null>(null)
   const [object, setObject] = useState<Picked | null>(null)
@@ -142,6 +143,7 @@ function Chip({ name, label, onClear }: { name: string; label: string; onClear: 
 
 // How many rights a change of a role added and took away; the names on hover or focus.
 function RightsChange({ added, removed }: { added: string[]; removed: string[] }) {
+  const t = useT()
   return (
     <span className="ml-2 inline-flex gap-2 text-xs text-muted-foreground">
       {([["admin.access.journal.added", added], ["admin.access.journal.removed", removed]] as const).map(([key, rights]) => rights.length > 0 && (

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { RefreshCw } from "lucide-react"
 import { acknowledgeAlarm, listOpenAlarms, recheckNow, type Alarm } from "@/api/resourceCalendar"
@@ -7,11 +8,11 @@ import { Button } from "@/components/ui/button"
 import { TableState, TableWrap, TimeText } from "@/components/common/DsTable"
 import { toast } from "@/components/ui/toast"
 import { toastApiError } from "@/components/ui/toastApiError"
-import { t } from "@/i18n/t"
 import { formatDateTime } from "@/lib/locale"
 import { Badge, Th, formatAmount, useCalendarResource } from "./resourceView"
 
 export function AlarmsTab({ canWrite, version, onChanged }: { canWrite: boolean; version: number; onChanged: () => void }) {
+  const t = useT()
   const { data, error, refresh, setData } = useCalendarResource("alarms", listOpenAlarms, true, String(version))
   const [busy, setBusy] = useState<string | null>(null)
   const [rechecking, setRechecking] = useState(false)

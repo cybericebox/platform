@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { ApiError } from "@/api/client"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useState, type ReactNode } from "react"
@@ -15,7 +16,6 @@ import { NumberInput } from "@/components/ui/number-input"
 import { PasswordInput } from "@/components/ui/password-input"
 import { Textarea } from "@/components/ui/textarea"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { formatDateTime } from "@/lib/locale"
 import { formatBytes, formatCpu } from "@/lib/infrastructureMonitoring"
 import { AGENT_NAME_MAX, AGENT_PRIORITY_MAX, parsePriority } from "./agentView"
@@ -33,6 +33,7 @@ function Field({ id, label, help, required, children, error }: { id: string; lab
 
 // The CA is for self-signed development clusters only, so it stays folded away.
 function CaField({ id, value, onChange, hint }: { id: string; value: string; onChange: (value: string) => void; hint: string }) {
+  const t = useT()
   const [open, setOpen] = useState(value !== "")
   return <div className="space-y-1.5">
     <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
@@ -49,6 +50,7 @@ const ENDPOINT = /^(\[[^\]\s]+\]|[^\s:/@[\]]+):\d{1,5}$/
 
 /** One-time token + endpoint: the platform generates every key itself and never stores the token. */
 export function EnrollDialog({ onClose, onDone }: { onClose: () => void; onDone: (agent: Agent) => void }) {
+  const t = useT()
   const [name, setName] = useState("")
   const [endpoint, setEndpoint] = useState("")
   const [token, setToken] = useState("")
@@ -115,6 +117,7 @@ export function EnrollDialog({ onClose, onDone }: { onClose: () => void; onDone:
 
 /** Enrolls the same cluster again with a new token: lost or compromised credentials. */
 export function ReconnectDialog({ agent, onClose, onDone }: { agent: Agent; onClose: () => void; onDone: (agent: Agent) => void }) {
+  const t = useT()
   const [token, setToken] = useState("")
   const [ca, setCa] = useState("")
   const [error, setError] = useState("")
@@ -161,6 +164,7 @@ export function ReconnectDialog({ agent, onClose, onDone }: { agent: Agent; onCl
 
 /** Name and priority: an explicit form, it busies only its own button. The switch saves instantly in the list. */
 export function EditAgentDialog({ agent, onClose, onDone }: { agent: Agent; onClose: () => void; onDone: (agent: Agent, close: boolean) => void }) {
+  const t = useT()
   const { draft, setDraft, baseline, dirty, accept } = useSavedDraft({ name: agent.Name, priority: String(agent.Priority) }, (value) => ({ name: value.name.trim(), priority: parsePriority(value.priority) }))
   const { name, priority } = draft
   const [error, setError] = useState("")
@@ -212,6 +216,7 @@ export function EditAgentDialog({ agent, onClose, onDone }: { agent: Agent; onCl
 
 /** Running lab groups block the delete: the agent has to be switched off instead. Not a confirmation, only the reason. */
 export function DeleteBlockedDialog({ agent, preview, onClose }: { agent: Agent; preview: DeletePreview; onClose: () => void }) {
+  const t = useT()
   return <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
     <DialogContent className="max-w-md">
       <DialogHeader>
@@ -225,6 +230,7 @@ export function DeleteBlockedDialog({ agent, preview, onClose }: { agent: Agent;
 
 /** The future reservations that lose capacity with the agent, for the delete confirmation. */
 export function ReservationImpactList({ preview }: { preview: DeletePreview }) {
+  const t = useT()
   const items = preview.FutureReservations ?? []
   if (items.length === 0) return null
   return <div className="space-y-2">

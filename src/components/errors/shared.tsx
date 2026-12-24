@@ -1,4 +1,5 @@
 "use client"
+import { useLang } from "@/i18n/useT"
 import { ERROR_STATUSES, type ErrorStatus } from "@/api/errorJournal"
 import { t } from "@/i18n/t"
 import { hasMessage } from "@/i18n/hasMessage"
@@ -17,6 +18,7 @@ export const STATUS_TONE: Record<ErrorStatus, string> = {
 }
 
 export function KindBadge({ kind }: { kind: string }) {
+  useLang()
   return <span className="inline-flex whitespace-nowrap rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">{kindLabel(kind)}</span>
 }
 
@@ -30,6 +32,7 @@ export function StatusSwitch({ status, onChange, readOnly = false, label }: {
   readOnly?: boolean
   label: string
 }) {
+  useLang()
   if (readOnly) return <span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-medium", STATUS_TONE[status])}>{statusLabel(status)}</span>
   return <div role="radiogroup" aria-label={label} className="inline-flex overflow-hidden rounded-md border border-border bg-card">
     {ERROR_STATUSES.map((value) => {

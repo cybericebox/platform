@@ -1,14 +1,15 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { AnalyticsBlock, CsvExportButton, DataTable, type Column } from "@/components/analytics"
 import type { AnalyticsParams } from "@/api/platformAnalytics"
 import { formatDateTime, formatNumber } from "@/lib/locale"
-import { t } from "@/i18n/t"
 import type { MailErrorRow, MailResource } from "./types"
 
 const P = "admin.platformAnalytics.mail."
 
 export function ErrorsBlock({ res, params }: { res: MailResource; params: AnalyticsParams }) {
+  const t = useT()
   const rows = res.data?.Errors
   const columns: Column<MailErrorRow>[] = [
     { key: "code", header: t(P + "errors.code"), className: "whitespace-nowrap tabular-nums", sortValue: (row) => row.Code, cell: (row) => row.Code || "–" },

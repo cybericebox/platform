@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Spinner } from "@/components/ui/spinner"
 import { formatNumber } from "@/lib/locale"
-import { t } from "@/i18n/t"
 import { formatFunnelDuration, formatFunnelRate } from "./funnel"
 import type { MailFunnels } from "./types"
 
@@ -26,6 +26,7 @@ function Card({ name, first, second, rows, loading, empty }: {
   loading: boolean
   empty: boolean
 }) {
+  const t = useT()
   const dash = t(F + "noValue")
   const count = (value: number | undefined) => (empty || value === undefined ? dash : formatNumber(value))
   return <section data-testid={`funnel-${name}`} className="flex min-h-[10rem] min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4">
@@ -44,6 +45,7 @@ function Card({ name, first, second, rows, loading, empty }: {
 
 /** Conversion funnels of the platform: invitations, registration and applications. Transport / type filters do not apply. */
 export function FunnelCards({ funnels, loading, failed }: { funnels: MailFunnels | undefined; loading: boolean; failed: boolean }) {
+  const t = useT()
   const empty = failed || !funnels
   const inv = funnels?.Invitations
   const reg = funnels?.Registration

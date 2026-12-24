@@ -1,11 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEventSiteAddress } from "@/lib/eventSite"
-import { t } from "@/i18n/t"
 import { ExternalLink } from "lucide-react"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 
 export function EventSiteLink({ tag, path = "", tooltip }: { tag: string; path?: string; tooltip?: string }) {
+  const t = useT()
   const { domain, base, address } = useEventSiteAddress(tag, path)
   const hint = tooltip ?? t("admin.events.action.openSite")
   if (!address) return <span className="font-mono text-xs text-muted-foreground">{tag}</span>

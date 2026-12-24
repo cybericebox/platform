@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useRouter } from "next/navigation"
 import { MoreHorizontal } from "lucide-react"
@@ -38,7 +39,6 @@ import { FieldValidation } from "@/components/ui/field-validation"
 import { eventErrorField, eventErrorMessage } from "@/lib/eventErrors"
 import { eventFormSchema, isoToLocal, localToIso } from "@/lib/eventSchemas"
 import { useRole } from "@/lib/useRole"
-import { t } from "@/i18n/t"
 
 function formOf(event: Event) {
   return {
@@ -56,6 +56,7 @@ const dash = (value: number | undefined | null) => value === undefined || value 
 
 /** The summary on top of the card: dates, participants, teams, stands and the ways to the event panel and site. */
 function EventSummary({ event, schedule }: { event: EventRow; schedule: EventSchedule | null }) {
+  const t = useT()
   const panel = useEventSiteAddress(event.Tag, "/manage").address
   const site = useEventSiteAddress(event.Tag, "").address
   const when = (iso: string | null | undefined) => !iso || isUnsetEventDate(iso) ? "—" : formatListDateTime(iso)
@@ -78,6 +79,7 @@ function EventSummary({ event, schedule }: { event: EventRow; schedule: EventSch
 }
 
 export function EventAdminDetail({ id, initialTab, initialReserve = false }: { id: string; initialTab?: string | null; initialReserve?: boolean }) {
+  const t = useT()
   const { can, me } = useRole()
   const router = useRouter()
   const [action, setAction] = useState<Confirming | null>(null)

@@ -1,5 +1,6 @@
 "use client"
 
+import { useLang } from "@/i18n/useT"
 import { useCallback, useRef, useState } from "react"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
@@ -12,6 +13,7 @@ import { usePolling } from "@/lib/usePolling"
  * are pending, polled data is ignored until the last one is done, and an error refetches.
  */
 export function useLabDetail<T>(load: () => Promise<T>, enabled: boolean) {
+  useLang()
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState<unknown>(null)
   const pending = useRef(0)

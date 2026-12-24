@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useMemo, useState } from "react"
 import { Info, RotateCw } from "lucide-react"
 import { bulkRecreateStands, getStandFacets, listStandEvents, listStandsIndex, type Stand, type StandEventOption } from "@/api/infrastructure"
@@ -15,7 +16,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
 import { errorOr } from "@/i18n/apiError"
 import { tPlural } from "@/i18n/plural"
-import { t } from "@/i18n/t"
 import { formatListDateTime } from "@/lib/locale"
 import { standReasonText } from "@/lib/standReason"
 import { usePolling } from "@/lib/usePolling"
@@ -27,6 +27,7 @@ const standName = (stand: Stand) => `${stand.EventName || stand.EventTag} · ${t
 
 /** The "Stands" tab: team stands on the table standard, with "Recreate" one by one and in bulk. */
 export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: boolean; initialStatus?: string; onDetails: (stand: Stand) => void }) {
+  const t = useT()
   const [events, setEvents] = useState<StandEventOption[]>([])
   useEffect(() => {
     let active = true
@@ -43,13 +44,13 @@ export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: bo
     { key: "memory", label: t("admin.labs.resources.memory"), sort: "memory", firstDesc: true, width: 150, cell: (s) => <ResourceCell resources={s.Resources} kind="memory" /> },
     { key: "updated", label: t("admin.labs.stands.col.time"), sort: "updatedAt", firstDesc: true, dim: true, width: 170, cell: (s) => <TimeText iso={s.UpdatedAt}>{formatListDateTime(s.UpdatedAt)}</TimeText> },
     { key: "generation", label: t("admin.labs.stands.col.generation"), sort: "generation", firstDesc: true, dim: true, width: 120, cell: (s) => s.Generation },
-  ], [])
+  ], [t])
 
   const defs = useMemo<FilterDef[]>(() => [
     { key: "event", label: t("admin.labs.stands.col.event"), type: "choice", single: true, ops: ["in"], options: events.map((e) => ({ value: e.ID, label: e.Name || e.Tag })) },
     { key: "status", label: t("admin.labs.stands.col.status"), type: "choice", single: true, ops: ["in"], options: STAND_STATUS_FILTERS.map((value) => ({ value, label: t(`admin.labs.stands.status.${value}`) })) },
     { key: "kind", label: t("admin.labs.stands.filterKind"), type: "choice", single: true, ops: ["in"], options: STAND_KIND_FILTERS.map((value) => ({ value, label: t(`admin.labs.stands.kind.${value}`) })) },
-  ], [events])
+  ], [events, t])
 
   const list = useIndexList<Stand>({
     table: "admin.labs.stands", columns, identity: IDENTITY, defs, defaultSort: { key: "updatedAt", dir: "desc" },

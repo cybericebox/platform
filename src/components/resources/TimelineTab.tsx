@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useMemo, useState } from "react"
 import { ChevronLeft, ChevronRight, Pencil, RefreshCw, X } from "lucide-react"
 import { getTimeline, type Reservation } from "@/api/resourceCalendar"
@@ -29,6 +30,7 @@ const startOfToday = () => { const now = new Date(); return new Date(now.getFull
 type Swatch = { label: string; color: string; dashed?: boolean; fill?: number }
 
 function Legend({ items }: { items: Swatch[] }) {
+  const t = useT()
   return <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[length:var(--ib-fs-13)] text-muted-foreground" aria-label={t("admin.resources.timeline.legend")}>
     {items.map((item) => <li key={item.label} className="flex items-center gap-1.5">
       <span aria-hidden className="inline-block h-3 w-4 rounded-sm border" style={{ borderColor: item.color, borderStyle: item.dashed ? "dashed" : "solid", background: `color-mix(in srgb, ${item.color} ${item.fill ?? 40}%, transparent)` }} />{item.label}
@@ -57,6 +59,7 @@ export type TimelineTabProps = {
 }
 
 export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: TimelineTabProps) {
+  const t = useT()
   const [start, setStart] = useState(startOfToday)
   const [days, setDays] = useState(7)
   const range = useMemo(() => rangeFrom(start, days), [start, days])

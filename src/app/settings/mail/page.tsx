@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { ApiError } from "@/api/client"
 import { FieldValidation } from "@/components/ui/field-validation"
@@ -45,6 +46,7 @@ function validateIdentity(form: IdentityForm): Partial<Record<keyof IdentityForm
 }
 
 export default function Page() {
+  const t = useT()
   const { can } = useRole()
   const allowed = can("platform.settings.read")
   const canWrite = can("platform.settings.write")

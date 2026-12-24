@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ChevronDown, ChevronRight, Download } from "lucide-react"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
@@ -31,10 +32,12 @@ const userName = (user: UsageUser) => user.UserName || t(`${P}.unnamed`)
 const time = (iso: string | null) => (iso ? Date.parse(iso) : null)
 
 function StateTag({ state }: { state: UsageState }) {
+  const t = useT()
   return <Badge size="sm" tone={state === "online" ? "ok" : "neutral"}>{t(`${P}.state.${state}`)}</Badge>
 }
 
 function Detail({ user }: { user: UsageUser }) {
+  const t = useT()
   return <div className="grid gap-4 bg-secondary/40 px-4 py-3 text-sm md:grid-cols-[minmax(14rem,1fr)_minmax(20rem,2fr)]">
     <section aria-label={t(`${P}.detail.sessions`)}>
       <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{t(`${P}.detail.sessions`)}</h3>
@@ -71,6 +74,7 @@ function Detail({ user }: { user: UsageUser }) {
 }
 
 function ExportButton({ eventID, disabled }: { eventID: string; disabled: boolean }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   async function download() {
     setBusy(true)
@@ -105,6 +109,7 @@ function Block({ height, children }: { height: number; children: React.ReactNode
  * Counts and times only; nothing identifies a network address.
  */
 export function EventUsageTable({ eventID }: { eventID: string }) {
+  const t = useT()
   const report = useEventReport(() => getEventAnalyticsUsage(eventID), eventID, { pollMs: USAGE_POLL_MS })
   const [open, setOpen] = useState<string | null>(null)
   const data = report.data

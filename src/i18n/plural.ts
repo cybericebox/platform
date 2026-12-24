@@ -1,9 +1,10 @@
+import { getLocale } from "@/lib/language"
 import { t, type MessageVars } from "./t"
 
 const rules = new Map<string, Intl.PluralRules>()
 
 /** The plural suffix of a count: «one», «few» or «many» (the form for «other» too). English reads «one» and «many». */
-export function pluralSuffix(count: number, locale = "uk"): "one" | "few" | "many" {
+export function pluralSuffix(count: number, locale: string = getLocale()): "one" | "few" | "many" {
   let rule = rules.get(locale)
   if (!rule) { rule = new Intl.PluralRules(locale); rules.set(locale, rule) }
   const category = rule.select(count)

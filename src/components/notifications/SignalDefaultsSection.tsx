@@ -10,9 +10,9 @@
  * Rendered inside GlobalSettingsTab, below the global settings table.
  */
 
+import { useT } from "@/i18n/useT"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useRef, useState } from "react"
-import { t } from "@/i18n/t"
 import { errorOr } from "@/i18n/apiError"
 import { Switch } from "@/components/ui/switch"
 import { notifTypeLabel, notifChannelLabel, notifAudienceLabel } from "@/utils/notifType"
@@ -51,6 +51,7 @@ function groupBySignalType(items: SignalDefault[]): Row[] {
 const rowKey = (d: SignalDefault) => `${d.SignalType}::${d.Channel}`
 
 export function SignalDefaultsSection() {
+  const t = useT()
   const canWrite = useRole().can("notifications.settings.write")
   const [items, setItems] = useCachedState<SignalDefault[]>("notifications:signals", [])
   const [loading, setLoading] = useState(() => !hasCached("notifications:signals"))

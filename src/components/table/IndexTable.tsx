@@ -1,12 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import { SortTh, TableState, TableWrap, Th, TimeText } from "@/components/common/DsTable"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { PageHeader } from "@/components/ui/page-header"
 import { TablePagination } from "@/components/ui/table-pagination"
-import { t } from "@/i18n/t"
 import { ColumnsMenu } from "./ColumnsMenu"
 import { FilterBar, type FacetSource } from "./FilterBar"
 import { ResetFilters } from "./ResetFilters"
@@ -48,6 +48,7 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
   selectAllError?: (cause: unknown) => void
   pinnedKey?: string
 }) {
+  const t = useT()
   const hasSelect = bulk !== undefined
   const byKey = new Map(columns.map((c) => [c.key, c]))
   const cols = list.cols

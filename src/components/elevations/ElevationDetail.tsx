@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { cacheGeneration, recall, remember } from "@/lib/pageCache"
 import { useEffect, useState } from "react"
 import { decideElevation, ELEVATION_WRITE_PERM, getElevation, getResourcePresets, listAuthorElevations, type ElevationRequest, type ResourcePreset } from "@/api/elevations"
@@ -47,6 +48,7 @@ const HISTORY_SHOWN = 5
 
 /** The cluster's free room beside what this request asks: the deciding person sees whether it fits. */
 function CapacityCard({ capacity }: { capacity: NonNullable<ElevationRequest["Capacity"]> }) {
+  const t = useT()
   const cpu = (millicores: number) => `${formatNumber(millicores)} ${t("admin.elevations.unit.millicores")}`
   const memory = (bytes: number) => formatBytes(bytes)
   return <Card className="space-y-3 p-4" data-testid="elevation-capacity">
@@ -65,6 +67,7 @@ function CapacityCard({ capacity }: { capacity: NonNullable<ElevationRequest["Ca
 
 /** The author's other requests, newest first: how often they ask and how it went. */
 function AuthorHistory({ authorId, currentId, authorName }: { authorId: string; currentId: string; authorName: string }) {
+  const t = useT()
   const [state, setState] = useState<{ key: string; items?: ElevationRequest[]; error?: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const key = `${authorId}|${attempt}`
@@ -98,6 +101,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 export function ElevationDetail({ id }: { id: string }) {
+  const t = useT()
   const { can } = useRole()
   const canReview = can(ELEVATION_WRITE_PERM)
   const [state, setState] = useState<{ id: string; item: ElevationRequest | null; error: unknown }>({ id: "", item: null, error: null })

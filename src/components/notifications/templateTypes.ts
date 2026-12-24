@@ -1,3 +1,4 @@
+import { useLang } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { apiGet } from "@/api/client"
 import { notifVariableDescription } from "@/utils/notifType"
@@ -6,6 +7,7 @@ export type NotifType = { Type: string; Channels: string[]; Variables: { Name: s
 
 // useNotificationTypes loads the notification-type catalog once.
 export function useNotificationTypes(): NotifType[] {
+  useLang()
   const [types, setTypes] = useState<NotifType[]>([])
   useEffect(() => {
     let cancelled = false

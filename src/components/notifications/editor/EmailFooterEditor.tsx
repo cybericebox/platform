@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
-import { t } from "@/i18n/t"
 import { errorOr } from "@/i18n/apiError"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
@@ -22,6 +22,7 @@ type Props = {
 }
 
 export function EmailFooterEditor({ presetId, presets, variables, readOnly, onSelect, onCreate }: Props) {
+  const t = useT()
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState("")
   const [blocks, setBlocks] = useState<EmailBodyBlock[]>([])

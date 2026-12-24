@@ -1,10 +1,11 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { ApiError } from "@/api/client"
 import { Pencil, Power, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { t } from "@/i18n/t"
-import { UI_LOCALE } from "@/lib/locale"
+import { getLocale } from "@/lib/language"
 import { localizedError } from "@/i18n/apiError"
 import { BANNER_LABEL_MAX, BANNER_TEXT_MAX, createBanner, deleteBanner, listBanners, updateBanner, type Banner, type BannerInput, type BannerLevel, type BannerTargetMode, type BannerTargetSite } from "@/api/notifications/banners"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -87,7 +88,7 @@ const BANNER_STATE_KEY = {
 } as const
 
 function windowLabel(banner: Banner): string {
-  const fmt = (iso: string) => new Date(iso).toLocaleString(UI_LOCALE, { dateStyle: "short", timeStyle: "short" })
+  const fmt = (iso: string) => new Date(iso).toLocaleString(getLocale(), { dateStyle: "short", timeStyle: "short" })
   if (!banner.ActiveFrom && !banner.ActiveTo) return t("admin.notif.banners.windowAlways")
   return `${banner.ActiveFrom ? fmt(banner.ActiveFrom) : "…"} — ${banner.ActiveTo ? fmt(banner.ActiveTo) : "…"}`
 }
@@ -123,6 +124,7 @@ export function bannersBySite(banners: Pick<Banner, "IsActive" | "ActiveFrom" | 
 }
 
 function BannerDialog({ banner, onClose, onSaved }: { banner: Banner | "new"; onClose: () => void; onSaved: (saved: Banner, close: boolean) => void }) {
+  const t = useT()
   const { draft: form, setDraft: setForm, dirty, accept } = useSavedDraft(banner === "new" ? EMPTY_FORM : toForm(banner), toInput)
   const [serverFields, setServerFields] = useState<Partial<Record<keyof Form, string>>>({})
   const [textTouched, setTextTouched] = useState(false)
@@ -239,6 +241,7 @@ function BannerDialog({ banner, onClose, onSaved }: { banner: Banner | "new"; on
 }
 
 export function BannersAdmin() {
+  const t = useT()
   const canWrite = useRole().can("notifications.banners.write")
   const [banners, setBanners] = useCachedState<Banner[] | null>("banners", null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)

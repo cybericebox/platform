@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState } from "react"
 import { Expand, Monitor, Smartphone, Tablet, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -8,7 +9,6 @@ import { ApiError } from "@/api/client"
 import { LoadError } from "@/components/ui/load-error"
 import { previewEmailTemplate, type PreviewEmailTemplateResult } from "@/api/notifications/emailTemplates"
 import type { EmailBodyBlock } from "@/components/notifications/editor/emailBlocks"
-import { t } from "@/i18n/t"
 
 export interface EmailPreviewProps {
   notificationType: string
@@ -43,6 +43,7 @@ const VIEWPORTS = [
 
 /** A fixed responsive document viewport, scaled to fit its own visible container. */
 function EmailViewport({ html, width, className }: { html: string; width: number; className: string }) {
+  const t = useT()
   const viewport = useRef<HTMLDivElement>(null)
   const [available, setAvailable] = useState({ width: 0, height: 0 })
   const scale = available.width > 0 ? Math.min(1, available.width / width) : 1
@@ -74,6 +75,7 @@ function EmailViewport({ html, width, className }: { html: string; width: number
 }
 
 export function EmailHtmlFrame({ html, className = "h-[480px]" }: { html: string; className?: string }) {
+  const t = useT()
   const [device, setDevice] = useState<(typeof VIEWPORTS)[number]["key"]>("desktop")
   const [expanded, setExpanded] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -124,6 +126,7 @@ export function EmailHtmlFrame({ html, className = "h-[480px]" }: { html: string
  * any previous render/error is cleared.
  */
 export function EmailPreview({ notificationType, subject = "", preheader = "", body, styling }: EmailPreviewProps) {
+  const t = useT()
   const [result, setResult] = useState<PreviewEmailTemplateResult | null>(null)
   // A 400 is the backend's reason the draft cannot be rendered (`reason`); anything else is a failed load (`cause`).
   const [error, setError] = useState<{ reason?: string; cause?: unknown } | null>(null)

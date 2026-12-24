@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useState } from "react"
 import Link from "next/link"
@@ -20,10 +21,10 @@ type Participant = { UserID: string; Status: number; CreatedAt: string; DecidedA
 type UserSummary = { ID: string; FirstName: string; LastName: string; Email: string }
 
 const filters = [
-  { value: "", label: t("admin.events.filterAll") },
-  { value: "1", label: t("admin.events.participants.filter.pending") },
-  { value: "2", label: t("admin.events.participants.filter.approved") },
-  { value: "3", label: t("admin.events.participants.filter.rejected") },
+  { value: "", labelKey: "admin.events.filterAll" },
+  { value: "1", labelKey: "admin.events.participants.filter.pending" },
+  { value: "2", labelKey: "admin.events.participants.filter.approved" },
+  { value: "3", labelKey: "admin.events.participants.filter.rejected" },
 ]
 const statusKey: Record<number, string> = { 1: "admin.events.participants.status.pending", 2: "admin.events.participants.status.approved", 3: "admin.events.participants.status.rejected" }
 
@@ -43,6 +44,7 @@ function nameOf(user: UserSummary | undefined, fallback: string): string {
 }
 
 export function EventParticipantsCard({ eventID, editable }: { eventID: string; editable: boolean }) {
+  const t = useT()
   const [filter, setFilter] = useState("")
   const [reloadKey, setReloadKey] = useState(0)
   const [items, setItems] = useCachedState<Participant[]>(`event:${eventID}:participants:${filter}`, [], true)
@@ -61,7 +63,7 @@ export function EventParticipantsCard({ eventID, editable }: { eventID: string; 
     if (filter) query.set("status", filter)
     apiGet<CursorPage<Participant>>(`/api/events/${encodeURIComponent(eventID)}/participants?${query}`)
       .then((page) => { if (active) { setItems(page.Items ?? []); setCursor(page.NextCursor ?? ""); setError(null) } })
-      .catch((cause) => { if (active) setError({ message: t("admin.events.participants.loadError"), cause }) })
+      .catch((cause) => { if (active) setError({ message: "admin.events.participants.loadError", cause }) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [eventID, filter, reloadKey, setItems, setCursor])
@@ -91,7 +93,7 @@ export function EventParticipantsCard({ eventID, editable }: { eventID: string; 
       setItems((current) => [...current, ...(page.Items ?? [])])
       setCursor(page.NextCursor ?? "")
     } catch (cause) {
-      setError({ message: t("admin.events.participants.loadMoreError"), cause })
+      setError({ message: "admin.events.participants.loadMoreError", cause })
     } finally {
       setLoadingMore(false)
     }
@@ -115,8 +117,8 @@ export function EventParticipantsCard({ eventID, editable }: { eventID: string; 
   }
 
   return <Card><CardContent className="pt-5">
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-semibold text-foreground">{t("admin.events.participants.title")}</h3><p className="mt-1 text-sm text-muted-foreground">{t("admin.events.participants.description")}</p></div><SelectMenu value={filter} onChange={(value) => { setLoading(true); setItems([]); setCursor(""); setFilter(value) }} options={filters} disabled={loadingMore} ariaLabel={t("admin.events.participants.filterLabel")} className="w-48" /></div>
-    {loading ? <LoadingArea compact label={t("admin.events.participants.loading")} /> : error && items.length === 0 ? <LoadError message={error.message} error={error.cause} compact onRetry={() => { setLoading(true); setReloadKey((key) => key + 1) }} /> : items.length === 0 ? <EmptyState message={t(filter ? "admin.events.participants.notFound" : "admin.events.participants.empty")} compact /> : <ul className="divide-y divide-border">{items.map((item) => {
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-semibold text-foreground">{t("admin.events.participants.title")}</h3><p className="mt-1 text-sm text-muted-foreground">{t("admin.events.participants.description")}</p></div><SelectMenu value={filter} onChange={(value) => { setLoading(true); setItems([]); setCursor(""); setFilter(value) }} options={filters.map((option) => ({ value: option.value, label: t(option.labelKey) }))} disabled={loadingMore} ariaLabel={t("admin.events.participants.filterLabel")} className="w-48" /></div>
+    {loading ? <LoadingArea compact label={t("admin.events.participants.loading")} /> : error && items.length === 0 ? <LoadError message={t(error.message)} error={error.cause} compact onRetry={() => { setLoading(true); setReloadKey((key) => key + 1) }} /> : items.length === 0 ? <EmptyState message={t(filter ? "admin.events.participants.notFound" : "admin.events.participants.empty")} compact /> : <ul className="divide-y divide-border">{items.map((item) => {
       const user = users[item.UserID]
       const name = nameOf(user, item.UserID)
       return <li key={item.UserID} className="flex flex-wrap items-center gap-3 py-3">
@@ -125,7 +127,7 @@ export function EventParticipantsCard({ eventID, editable }: { eventID: string; 
         {editable && item.Status === 1 && !isInvitation(item) && <div className="flex gap-2"><Button type="button" size="sm" busy={busyIDs.includes(item.UserID) && rejecting?.UserID !== item.UserID} busyLabel={t("busy.confirming")} disabled={busyIDs.includes(item.UserID)} onClick={() => void decide(item, "approve")} aria-label={t("admin.events.participants.approveName", { name })}>{t("admin.events.participants.approve")}</Button><Button type="button" size="sm" variant="outline" disabled={busyIDs.includes(item.UserID)} onClick={() => { setRejectError(""); setRejecting(item) }} aria-label={t("admin.events.participants.rejectName", { name })}>{t("admin.events.participants.reject")}</Button></div>}
       </li>
     })}</ul>}
-    {error && items.length > 0 && !loading && <LoadError message={error.message} error={error.cause} compact onRetry={() => void loadMore()} />}
+    {error && items.length > 0 && !loading && <LoadError message={t(error.message)} error={error.cause} compact onRetry={() => void loadMore()} />}
     {cursor && !loading && !error && <Button type="button" variant="outline" size="sm" className="mt-4" busy={loadingMore} busyLabel={t("busy.loading")} onClick={() => void loadMore()}>{t("admin.events.participants.showMore")}</Button>}
     <ConfirmDialog open={!!rejecting} onCancel={() => { if (!rejecting || !busyIDs.includes(rejecting.UserID)) setRejecting(null) }} tone="danger"
       busy={!!rejecting && busyIDs.includes(rejecting.UserID)} busyLabel={t("busy.rejecting")} disabled={!!rejecting && busyIDs.includes(rejecting.UserID)} error={rejectError}

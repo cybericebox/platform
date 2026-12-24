@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { AnalyticsBlock, AnalyticsChart, CsvExportButton, lineOption } from "@/components/analytics"
 import { formatBytes, formatCpu } from "@/lib/infrastructureMonitoring"
-import { t } from "@/i18n/t"
 import type { CapacityPoint, InfrastructureResource } from "./types"
 
 const P = "admin.platformAnalytics.infrastructure."
@@ -10,6 +10,7 @@ const GIB = 1024 ** 3
 
 /** CPU (cores) and memory (GiB) of the cluster: what the agents offer against what labs reserved. */
 export function CapacityBlock({ res }: { res: InfrastructureResource }) {
+  const t = useT()
   const points: CapacityPoint[] = res.data?.Capacity ?? []
   const empty = !res.data || points.length === 0
   const minutes = Math.max(1, Math.round((res.data?.CapacityStepSeconds ?? 60) / 60))

@@ -17,12 +17,12 @@
  *   (new)       → editable; Save button; type selector visible
  */
 
+import { useT } from "@/i18n/useT"
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Send, Trash2 } from "lucide-react"
-import { t } from "@/i18n/t"
 import { LoadingArea } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
 import { ApiError } from "@/api/client"
@@ -66,6 +66,7 @@ import { toast } from "@/components/ui/toast"
 // ── Detail inner component (needs Suspense for useSearchParams) ───────────────
 
 function Detail({ id, initialType = "" }: { id: string; initialType?: string }) {
+  const t = useT()
   const router = useRouter()
   const canWrite = useRole().can("notifications.templates.write")
 
@@ -617,6 +618,7 @@ function RouteDetail() {
 }
 
 export default function Page() {
+  const t = useT()
   return (
     <RequirePermission
       perm="notifications.templates.read"

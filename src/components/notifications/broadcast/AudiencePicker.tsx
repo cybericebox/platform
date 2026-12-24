@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { t } from "@/i18n/t"
 import { PLATFORM_ROLES, roleLabel } from "@/lib/roles"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -42,6 +43,7 @@ export function audienceLabel(audience: BroadcastAudience): string {
 }
 
 export function AudiencePicker({ value, onChange }: { value: AudienceState; onChange: (next: AudienceState) => void }) {
+  const t = useT()
   return (
     <div className="space-y-3">
       <SelectMenu

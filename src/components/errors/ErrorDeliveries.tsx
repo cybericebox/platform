@@ -1,13 +1,14 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { getErrorGroup, type ErrorDelivery } from "@/api/errorJournal"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
-import { t } from "@/i18n/t"
 import { formatDateTime } from "@/lib/locale"
 
 export function ErrorDeliveries({ groupID, initial, onNotified }: { groupID: string; initial: ErrorDelivery[]; onNotified?: (time: string | null) => void }) {
+  const t = useT()
   const [rows, setRows] = useState(initial)
   const [failure, setFailure] = useState<{ cause: unknown } | null>(null)
   const [refreshing, setRefreshing] = useState(false)

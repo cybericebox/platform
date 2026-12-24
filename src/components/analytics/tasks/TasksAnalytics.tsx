@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { EMPTY_TASKS } from "@/components/analytics/emptyReports"
 import { compareDelta } from "../overview/format"
 import { useState } from "react"
@@ -7,7 +8,6 @@ import { AnalyticsChart, KpiTile, barOption, hBarOption, useAnalyticsResource } 
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { formatCount, formatPercent } from "@/components/analytics/events/format"
 import { SelectMenu } from "@/components/ui/select-menu"
-import { t } from "@/i18n/t"
 import type { TasksAnalytics as TasksReport } from "@/api/platformAnalyticsCatalog"
 import { TaskUsagePagedTable, TaskUsageTable, levelLabel } from "./TaskUsageTable"
 
@@ -21,6 +21,7 @@ const ALL = "all"
  * calibration table and the never-solved table.
  */
 export function TasksAnalytics() {
+  const t = useT()
   const [category, setCategory] = useState(ALL)
   const [level, setLevel] = useState(ALL)
   const filters = { category: category === ALL ? undefined : category, level: level === ALL ? undefined : level }

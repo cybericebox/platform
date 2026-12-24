@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { ApiError } from "@/api/client"
 import { FieldValidation } from "@/components/ui/field-validation"
@@ -128,6 +129,7 @@ export function MailProvidersCard({ settings, canWrite, update, reload }: {
   update: Dispatch<SetStateAction<MailSettings | null>>
   reload: () => Promise<void>
 }) {
+  const t = useT()
   const providers = settings.Providers
   const [editing, setEditing] = useState<{ id: string | null } | null>(null)
   const [deleting, setDeleting] = useState<MailProvider | null>(null)
@@ -324,6 +326,7 @@ function ProviderRow({ provider, position, first, last, canWrite, testing, resul
   onDelete: () => void
   onTest: () => void
 }) {
+  const t = useT()
   const limit = provider.DailyLimit
   const failedLastAttempt = !!provider.LastError && !!provider.LastErrorAt &&
     !(provider.LastUsedAt && Date.parse(provider.LastUsedAt) >= Date.parse(provider.LastErrorAt))
@@ -386,6 +389,7 @@ function ProviderDialog({ provider, onClose, onSaved, onTested }: {
   onSaved: (next: MailSettings, created: boolean, keepEditingID?: string) => void
   onTested: () => Promise<void>
 }) {
+  const t = useT()
   const [form, setForm] = useState<ProviderForm>(() => (provider ? formFrom(provider) : EMPTY_FORM))
   const [validated, setValidated] = useState(false)
   const [serverFields, setServerFields] = useState<Partial<Record<keyof ProviderForm, string>>>({})

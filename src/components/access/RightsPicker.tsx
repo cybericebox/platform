@@ -1,4 +1,6 @@
 "use client"
+import { getLocale } from "@/lib/language"
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ChevronDown, ChevronRight, KeyRound } from "lucide-react"
 import type { ObjectClass, RightInfo, RoleKind } from "@/api/access"
@@ -8,7 +10,6 @@ import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { t } from "@/i18n/t"
 import { fitsKind, groupRights, rightLabel, withRight, withoutRight } from "@/lib/accessModel"
 
 const CLASSES: ObjectClass[] = ["platform", "event", "module"]
@@ -25,6 +26,7 @@ export function RightsPicker({ kind, catalogue, chosen, held, readOnly, onChange
   readOnly: boolean
   onChange: (next: Set<string>) => void
 }) {
+  const t = useT()
   const fitting = catalogue.filter((r) => fitsKind(r, kind))
   const classes = CLASSES.filter((c) => fitting.some((r) => r.Object === c))
   const [tab, setTab] = useState<ObjectClass>(() => classes.find((c) => fitting.some((r) => r.Object === c && chosen.has(r.Right))) ?? classes[0])
@@ -32,9 +34,9 @@ export function RightsPicker({ kind, catalogue, chosen, held, readOnly, onChange
   const [search, setSearch] = useState("")
   const [factorOnly, setFactorOnly] = useState(false)
 
-  const needle = search.trim().toLocaleLowerCase("uk")
+  const needle = search.trim().toLocaleLowerCase(getLocale())
   const filtering = !!needle || factorOnly
-  const shown = fitting.filter((r) => (!factorOnly || r.SecondFactor) && (!needle || rightLabel(r.Right).toLocaleLowerCase("uk").includes(needle)))
+  const shown = fitting.filter((r) => (!factorOnly || r.SecondFactor) && (!needle || rightLabel(r.Right).toLocaleLowerCase(getLocale()).includes(needle)))
   const found = (c: ObjectClass) => shown.filter((r) => r.Object === c).length
   // A search that finds nothing on this tab shows the tab where it does.
   const current = filtering && !found(tab) ? classes.find(found) ?? tab : tab

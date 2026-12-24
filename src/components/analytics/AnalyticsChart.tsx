@@ -1,11 +1,11 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { lazy, Suspense, type CSSProperties } from "react"
 import type { EChartsOption } from "echarts"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import { useChartTheme, type ChartTheme } from "./chartTheme"
 import type { ChartOption } from "./chartOptions"
 import { CHART_LOCALE } from "./chartLocaleName"
@@ -50,6 +50,7 @@ export function AnalyticsChart({ option, loading = false, error, empty = false, 
   onEvents?: Record<string, (params: never) => void>
   className?: string
 }) {
+  const t = useT()
   const theme = useChartTheme()
   const failed = error !== undefined && error !== null && error !== false
   const resolved = typeof option === "function" ? option(theme) : option

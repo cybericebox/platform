@@ -1,3 +1,4 @@
+import { getLocale } from "@/lib/language"
 import { ApiError } from "@/api/client"
 import type { Amount, Conflict, Maintenance, Reservation, ReservationKind, ReservationPart, Timeline } from "@/api/resourceCalendar"
 
@@ -168,7 +169,7 @@ export function gbToAmount(text: string): Amount | null {
 }
 
 /** «3,4» for 3.4 GB, with the platform's decimal comma. */
-export const formatGBValue = (bytes: number) => new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 1 }).format(bytes / GIB)
+export const formatGBValue = (bytes: number) => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 }).format(bytes / GIB)
 
 /** The notice the cluster gives before it deletes the labs a shrink leaves out, in minutes (the laboratory default). */
 export const SHRINK_NOTICE_MINUTES = 5

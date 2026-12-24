@@ -6,7 +6,8 @@ const apiGet = vi.fn()
 vi.mock("@/api/client", async (original) => ({ ...await original<typeof import("@/api/client")>(), apiGet: (...args: unknown[]) => apiGet(...args) }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: () => true }) }))
 // The interface in English: everything a row shows follows it.
-vi.mock("@/i18n/t", () => ({ t: (key: string) => key, locale: "en" }))
+vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
+vi.mock("@/lib/language", async (original) => ({ ...(await original<object>()), getLang: () => "en", getLocale: () => "en-GB" }))
 
 const setting = (key: string, value: unknown, uk: string, en: string) => ({ ID: key, Key: key, Value: value, Description: { Uk: uk, En: en }, RequiredPermission: "", CreatedAt: "", UpdatedAt: "" })
 

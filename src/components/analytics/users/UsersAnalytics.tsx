@@ -1,11 +1,11 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { EMPTY_USERS } from "@/components/analytics/emptyReports"
 import { compareDelta } from "../overview/format"
 import Link from "next/link"
 import { AnalyticsBlock, AnalyticsChart, CsvExportButton, DataTable, KpiTile, barOption, donutOption, lineOption, useAnalyticsResource, type ChartTheme, type Column } from "@/components/analytics"
 import { formatNumber } from "@/lib/locale"
-import { t } from "@/i18n/t"
 import { roleLabel } from "@/lib/roles"
 import { useRole } from "@/lib/useRole"
 import type { UsersReport } from "@/api/platformAnalyticsOverview"
@@ -16,6 +16,7 @@ type RoleRow = UsersReport["ByRole"][number]
 
 /** Body of the "Users" section: the admin user stats bound to the period, activity, sign-in methods, event retention and, for super admins, the most active accounts. */
 export function UsersAnalytics() {
+  const t = useT()
   const { data, previous, loading, error, reload } = useAnalyticsResource<UsersReport>("users", {}, { defaults: EMPTY_USERS })
   const { can } = useRole()
   const failed = !!error

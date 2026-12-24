@@ -1,10 +1,10 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { ApiError } from "@/api/client"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { BookmarkPlus } from "lucide-react"
-import { t } from "@/i18n/t"
 import { localizedError } from "@/i18n/apiError"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
@@ -21,6 +21,7 @@ import { emptyMessage, messageComplete, messageContent, messageFromBroadcast, ty
 const COUNT_DEBOUNCE_MS = 400
 
 export function BroadcastCompose() {
+  const t = useT()
   const router = useRouter()
   const [message, setMessage] = useState<BroadcastMessage>(emptyMessage)
   const set = (patch: Partial<BroadcastMessage>) => setMessage((current) => ({ ...current, ...patch }))

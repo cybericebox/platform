@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -24,6 +25,7 @@ const crumb = () => ({ label: t("admin.nav.groups"), href: "/access/groups" })
 const memberName = (m: GroupMember) => `${m.FirstName ?? ""} ${m.LastName ?? ""}`.trim() || m.Email
 
 export function GroupDetail({ groupID }: { groupID: string }) {
+  const t = useT()
   const router = useRouter()
   const { me } = useRole()
   const { has, act } = useAccess()
@@ -138,6 +140,7 @@ export function GroupDetail({ groupID }: { groupID: string }) {
 }
 
 function AddMembersDialog({ taken, busy, error, onClose, onAdd }: { taken: ReadonlySet<string>; busy: boolean; error: string | null; onClose: () => void; onAdd: (users: PickedUser[]) => void }) {
+  const t = useT()
   const [picked, setPicked] = useState<PickedUser[]>([])
   const fresh = picked.filter((user) => !taken.has(user.id))
   return (

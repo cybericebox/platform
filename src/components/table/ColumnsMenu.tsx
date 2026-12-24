@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { useRef, useState } from "react"
 import * as Popover from "@radix-ui/react-popover"
@@ -7,7 +8,6 @@ import { Columns3, GripVertical, Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { t } from "@/i18n/t"
 import { columnsMenuList, insertionIndex, moveCol, moveColBy, toggleCol } from "./columns"
 
 /**
@@ -24,6 +24,7 @@ export function ColumnsMenu({ cols, allKeys, identity, label, onChange, onReset,
   onReset: () => void
   resettable: boolean
 }) {
+  const t = useT()
   const [search, setSearch] = useState("")
   const [drag, setDrag] = useState<{ key: string; to: number } | null>(null)
   const rows = useRef(new Map<string, HTMLLIElement>())

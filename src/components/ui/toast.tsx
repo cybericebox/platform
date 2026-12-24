@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useState, type ReactNode } from "react"
-import { t } from "@/i18n/t"
 import { CheckCircle2, CircleAlert, TriangleAlert, X } from "lucide-react"
 
 type Tone = "success" | "warning" | "error"
@@ -39,6 +39,7 @@ const iconStyle: Record<Tone, string> = {
 const LIFETIME: Record<Tone, number | null> = { success: 5000, warning: 8000, error: null }
 
 function ToastItem({ item, onDismiss }: { item: Toast; onDismiss: (id: number) => void }) {
+  const t = useT()
   const [paused, setPaused] = useState(false)
   const life = LIFETIME[item.tone]
   useEffect(() => {
@@ -67,6 +68,7 @@ function ToastItem({ item, onDismiss }: { item: Toast; onDismiss: (id: number) =
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useT()
   const [items, setItems] = useState<Toast[]>([])
 
   const dismiss = useCallback((id: number) => {

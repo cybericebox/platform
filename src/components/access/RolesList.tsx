@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -6,12 +7,12 @@ import { listRoles, type AccessRole } from "@/api/access"
 import { TableState, TableWrap, Th } from "@/components/common/DsTable"
 import { PageHeader } from "@/components/ui/page-header"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
 import { roleName, sortRoles } from "@/lib/accessModel"
 import { useCachedState } from "@/lib/pageCache"
 
 export function RolesList() {
+  const t = useT()
   const router = useRouter()
   const { has, act } = useAccess()
   const [roles, setRoles] = useCachedState<AccessRole[] | null>("access:roles", null)

@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { Suspense, useSyncExternalStore } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
@@ -7,7 +8,6 @@ import { PageHeader } from "@/components/ui/page-header"
 import { LoadingArea } from "@/components/ui/spinner"
 import { useUrlState } from "@/lib/useUrlState"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { t } from "@/i18n/t"
 import { ErrorGroupsList } from "./ErrorGroupsList"
 import { ErrorGroupDetailPage } from "./ErrorGroupDetail"
 import { ErrorNotifySettings } from "./ErrorNotifySettings"
@@ -32,6 +32,7 @@ export function groupIDOf(address: string): string | null {
 const TABS = ["journal", "notFound", "notify"]
 
 function ErrorsList() {
+  const t = useT()
   const [url, setUrl] = useUrlState({ tab: "journal" })
   const tab = TABS.includes(url.tab) ? url.tab : "journal"
   return <>
@@ -52,6 +53,7 @@ function ErrorsList() {
 function ErrorsRoute() {
   // Next Link can change only the query without popstate or a pathname change.
   // Subscribe to both router values; legacy rewritten paths still come from the live address.
+  const t = useT()
   const routed = usePathname()
   const params = useSearchParams()
   const address = useSyncExternalStore(subscribe, () => window.location.pathname + window.location.search, () => `${routed || "/errors"}${params?.size ? `?${params}` : ""}`)
@@ -68,5 +70,6 @@ function ErrorsRoute() {
 }
 
 export function ErrorsPage() {
+  const t = useT()
   return <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}><ErrorsRoute /></Suspense>
 }

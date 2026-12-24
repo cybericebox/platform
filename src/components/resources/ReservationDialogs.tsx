@@ -1,17 +1,18 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ApiError } from "@/api/client"
 import { deleteEventReservation, replanReservation, type Reservation } from "@/api/resourceCalendar"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { isDoesNotFit, SHRINK_NOTICE_MINUTES } from "@/lib/resourceCalendar"
 import { AllowConflictsDialog } from "./resourceView"
 
 /** Cancelling a reservation frees its room and cannot be undone: a danger confirm. */
 export function CancelReservationDialog({ target, onCancel, onDone }: { target: { eventID: string; name: string } | null; onCancel: () => void; onDone: () => void }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   async function confirm() {
@@ -34,6 +35,7 @@ export function CancelReservationDialog({ target, onCancel, onDone }: { target: 
 
 /** Replan: re-places every team that still fits. On 72504 it asks before keeping the conflicts. */
 export function ReplanDialog({ target, onCancel, onDone }: { target: Reservation | null; onCancel: () => void; onDone: () => void }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [confirmConflicts, setConfirmConflicts] = useState(false)
@@ -66,6 +68,7 @@ export function ReplanDialog({ target, onCancel, onDone }: { target: Reservation
  * without it the cluster keeps the reservation as large as what runs in it.
  */
 export function ShrinkDialog({ open, busy, error, onCancel, onConfirm }: { open: boolean; busy: boolean; error?: string; onCancel: () => void; onConfirm: () => void }) {
+  const t = useT()
   return <ConfirmDialog open={open} onCancel={onCancel} onConfirm={onConfirm} tone="danger" busy={busy} busyLabel={t("busy.saving")} error={error}
     title={t("admin.resources.shrink.title")} description={t("admin.resources.shrink.body", { minutes: SHRINK_NOTICE_MINUTES })} confirmLabel={t("admin.resources.shrink.confirm")} />
 }

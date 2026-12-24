@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useId, useRef, useState } from "react"
 import { apiGet, apiPost, apiPatch } from "@/api/client"
 import type { OffsetPage } from "@/api/pagination"
@@ -12,7 +13,6 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { errorOr } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { roleLabel } from "@/lib/roles"
 
 type User = { ID: string; FirstName: string; LastName: string; Email: string; Role: string; Roles?: string[]; Status: string; EmailConfirmed: boolean }
@@ -26,6 +26,7 @@ export function recipientState(user?: ErrorEmailRecipient) {
 export function ErrorEmailPicker({ selected, canInvite, onSelect, onClose }: {
   selected: string[]; canInvite: boolean; onSelect: (email: string, recipient: ErrorEmailRecipient) => void; onClose: () => void
 }) {
+  const t = useT()
   const { can } = useRole()
   const access = useAccess()
   const mayGrantSuperAdmin = useAssignableRoles().includes("super_admin")

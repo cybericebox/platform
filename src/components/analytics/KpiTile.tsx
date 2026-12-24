@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Spinner } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 
 /**
  * One headline number: label, tabular value, optional delta / sub-line and (?) hint.
@@ -23,6 +23,7 @@ export function KpiTile({ label, value, sub, delta, hint, href, loading = false,
   loading?: boolean
   empty?: boolean
 }) {
+  const t = useT()
   const tone = delta?.tone === "up" ? "text-[var(--ib-ok)]" : delta?.tone === "down" ? "text-destructive" : "text-muted-foreground"
   const body = loading
     ? <div className="flex h-8 items-center"><Spinner size="md" label={t("admin.loading")} /></div>

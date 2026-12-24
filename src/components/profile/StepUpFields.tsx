@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import React, { useState } from "react"
 
 import { ApiError } from "@/api/client"
@@ -13,7 +14,6 @@ import {
 } from "@/api/secondFactor"
 import { Input } from "@/components/ui/input"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { idOrigin } from "@/lib/origins"
 import { cleanTotpCode, TOTP_DIGITS } from "@/lib/stepUp"
 import { ReauthPasswordField } from "./ReauthPasswordField"
@@ -85,6 +85,7 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, 
   // The recovery code is taken on the second step of a new sign-in (password or Google); reauth=1 keeps the signed-in
   // person on the sign-in form. A plain <a>, not next/link: on a client-side transition the sign-in page still sees
   // this page's query, misses reauth=1 and sends the person straight back.
+  const t = useT()
   const recovery = (
     <p>
       <a href={`${idOrigin}/sign-in/?reauth=1&return_to=${encodeURIComponent(returnTo ?? `${idOrigin}/profile/?tab=security`)}`} className="text-sm font-medium text-primary hover:underline">

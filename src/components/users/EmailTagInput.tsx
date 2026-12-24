@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useRef, useState } from "react"
 import { X } from "lucide-react"
 import { cn } from "@/utils/cn"
@@ -66,6 +67,7 @@ function chipTitle(chip: EmailChip): string | undefined {
 
 // The hint (name, role or error) covers only the label, so the remove button keeps its own focus and name.
 function ChipLabel({ chip }: { chip: EmailChip }) {
+  const t = useT()
   const label = <span className="inline-flex items-center gap-1">
     {chip.email}
     {STATUS_OUTCOME_KEY[chip.status] && (
@@ -79,6 +81,7 @@ function ChipLabel({ chip }: { chip: EmailChip }) {
 // Gmail-style address input: separators and paste turn text into chips,
 // Backspace in the empty input removes the last chip.
 export default function EmailTagInput({ chips, onChange, disabled, id, describedBy }: EmailTagInputProps) {
+  const t = useT()
   const [buffer, setBuffer] = useState("")
   const inputRef = useRef<HTMLInputElement | null>(null)
   const invalid = chips.some((chip) => chip.status === "invalid")

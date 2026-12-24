@@ -1,17 +1,18 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { t } from "@/i18n/t"
 import { CONTROL_SHAPE } from "@/components/ui/control"
 import { customRange, PERIOD_PRESETS } from "./period"
 import type { PlatformPeriod } from "./usePlatformPeriod"
 
 /** Period presets (7 / 30 / 90 days / all time), a custom date range and "Compare with the previous period". */
 export function PeriodFilter({ period }: { period: Pick<PlatformPeriod, "preset" | "custom" | "compare" | "setPreset" | "setCustom" | "setCompare"> }) {
+  const t = useT()
   const [from, setFrom] = useState(period.custom?.from ?? "")
   const [to, setTo] = useState(period.custom?.to ?? "")
   const [open, setOpen] = useState(false)

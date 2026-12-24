@@ -18,12 +18,12 @@
  *   (new)       → editable; Save button; type selector visible
  */
 
+import { useT } from "@/i18n/useT"
 import { CONTROL_SHAPE } from "@/components/ui/control"
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Send, Trash2 } from "lucide-react"
-import { t } from "@/i18n/t"
 import { localizedError, errorOr } from "@/i18n/apiError"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { LoadingArea } from "@/components/ui/spinner"
@@ -86,6 +86,7 @@ function effectiveStyling(styling: Record<string, unknown>) {
 }
 
 function Detail({ id, initialType = "" }: { id: string; initialType?: string }) {
+  const t = useT()
   const router = useRouter()
   const canWrite = useRole().can("notifications.templates.write")
 
@@ -659,6 +660,7 @@ function RouteDetail() {
 }
 
 export default function Page() {
+  const t = useT()
   return (
     <RequirePermission
       perm="notifications.templates.read"

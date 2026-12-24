@@ -1,13 +1,14 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { t } from "@/i18n/t"
 import { EmailPreview, type EmailPreviewProps } from "./EmailPreview"
 import { InAppPreview, type InAppPreviewProps } from "./InAppPreview"
 
 /** The same channel switcher for templates and broadcasts. Disabled channels are absent. */
 export function NotificationPreview({ email, inApp }: { email?: EmailPreviewProps; inApp?: InAppPreviewProps }) {
+  const t = useT()
   const channels = [...(email ? ["email"] : []), ...(inApp ? ["inbox", "toast"] : [])]
   const [selected, setSelected] = useState("email")
   const active = channels.includes(selected) ? selected : channels[0]

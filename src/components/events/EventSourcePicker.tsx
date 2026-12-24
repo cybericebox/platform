@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { ChevronDown } from "lucide-react"
@@ -9,7 +10,6 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { Input } from "@/components/ui/input"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 
 const PAGE_SIZE = 20
 const DEBOUNCE_MS = 300
@@ -22,6 +22,7 @@ const eventName = (event: EventRow) => event.Name || event.Tag
  * (copying is optional: the form works without it).
  */
 export function EventSourcePicker({ value, onChange, help }: { value: EventRow | null; onChange: (event: EventRow | null) => void; help: React.ReactNode }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [text, setText] = useState("")
   const [query, setQuery] = useState("")

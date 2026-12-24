@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useState } from "react"
 import { listEventsIndex } from "@/api/events/catalog"
 import { getStats, type Reservation } from "@/api/resourceCalendar"
@@ -7,7 +8,6 @@ import { PageHeader } from "@/components/ui/page-header"
 import { useUrlState } from "@/lib/useUrlState"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { t } from "@/i18n/t"
 import { useRole } from "@/lib/useRole"
 import { AlarmsTab } from "./AlarmsTab"
 import { ChangeRequestsTab } from "./ChangeRequestsTab"
@@ -28,6 +28,7 @@ function Count({ value }: { value: number }) {
 }
 
 export function ResourcesPage() {
+  const t = useT()
   const { can } = useRole()
   const canWrite = can("infrastructure.write")
   const [url, setUrl] = useUrlState({ tab: "timeline" })

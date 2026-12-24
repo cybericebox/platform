@@ -1,9 +1,10 @@
 "use client"
+import { useT } from "@/i18n/useT"
+import { getLocale } from "@/lib/language"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { Download } from "lucide-react"
-import { t } from "@/i18n/t"
 import { ApiError, apiGetBlob } from "@/api/client"
 import { toast } from "@/components/ui/toast"
 import { errorOr } from "@/i18n/apiError"
@@ -30,6 +31,7 @@ const POLL_MS = 5_000
 const DELIVERY_STATUSES: DeliveryStatus[] = ["error", "done", "waiting"]
 
 function Deliveries({ id, sending }: { id: string; sending: boolean }) {
+  const t = useT()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(50)
   const [status, setStatus] = useState<DeliveryStatus | "">("")
@@ -128,6 +130,7 @@ function Deliveries({ id, sending }: { id: string; sending: boolean }) {
 }
 
 export function BroadcastDetail({ id }: { id: string }) {
+  const t = useT()
   const [broadcast, setBroadcast] = useCachedState<Broadcast | null>(`broadcast:${id}`, null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reload, setReload] = useState(0)
@@ -163,7 +166,8 @@ export function BroadcastDetail({ id }: { id: string }) {
     return () => window.clearInterval(timer)
   }, [sending])
 
-  const previewValues = useMemo(() => Object.fromEntries(BROADCAST_VARIABLES.map((name) => [name, broadcastSample(name)])), [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
+  const previewValues = useMemo(() => Object.fromEntries(BROADCAST_VARIABLES.map((name) => [name, broadcastSample(name)])), [t])
   const crumbs = (label: string) => [{ label: t("admin.notif.broadcast.title"), href: "/notifications/broadcasts" }, { label }]
 
   if (error && !broadcast) {
@@ -202,8 +206,8 @@ export function BroadcastDetail({ id }: { id: string }) {
         {fact(t("admin.notif.broadcast.col.recipients"), broadcast.RecipientCount)}
         {fact(t("admin.notif.broadcast.col.delivery"), <BroadcastDelivery broadcast={broadcast} />)}
         {fact(t("admin.notif.broadcast.col.author"), broadcast.CreatedByName || "—")}
-        {fact(t("admin.notif.logs.created"), new Date(broadcast.CreatedAt).toLocaleString("uk-UA"))}
-        {broadcast.FinishedAt && fact(t("admin.notif.broadcast.finished"), new Date(broadcast.FinishedAt).toLocaleString("uk-UA"))}
+        {fact(t("admin.notif.logs.created"), new Date(broadcast.CreatedAt).toLocaleString(getLocale()))}
+        {broadcast.FinishedAt && fact(t("admin.notif.broadcast.finished"), new Date(broadcast.FinishedAt).toLocaleString(getLocale()))}
       </dl>
 
       <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">

@@ -1,3 +1,6 @@
+"use client"
+
+import { useLang } from "@/i18n/useT"
 import type { RegistryCheck } from "@/api/imageRegistry/settings"
 import { t } from "@/i18n/t"
 import { formatListDateTime } from "@/lib/locale"
@@ -23,6 +26,7 @@ export function registryRetryText(check: RegistryCheck): string {
 
 /** One credential's last check result. A broken one reads as an error, never by colour alone (the text says it). */
 export function RegistryCheckLine({ label, check }: { label: string; check: RegistryCheck }) {
+  useLang()
   const retry = registryRetryText(check)
   return (
     <div className="text-sm" data-state={check.State || "unknown"}>

@@ -1,12 +1,13 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect } from "react"
 import { installChunkRecovery } from "@/lib/chunkRecovery"
 import { ErrorPage } from "@/components/ErrorPage"
-import { t } from "@/i18n/t"
 
 // Segment error boundary: replaces Next's built-in «This page couldn't load» fallback.
 export default function Error({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+  const t = useT()
   useEffect(() => {
     installChunkRecovery(window).recover(error)
     // details stay out of the UI; developers see them in the console

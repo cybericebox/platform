@@ -1,15 +1,16 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { Stats } from "@/api/resourceCalendar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { TableState, TableWrap } from "@/components/common/DsTable"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import { Badge, BLOCK, Th, formatAmount, formatWindow } from "./resourceView"
 import { ObservationFacts } from "./ObservationFacts"
 
 export function StatsTab({ stats, error, onRetry }: { stats: Stats | null; error: unknown; onRetry: () => void }) {
+  const t = useT()
   if (error && stats === null) return <LoadError className={BLOCK} message={t("admin.resources.stats.loadError")} error={error} onRetry={onRetry} />
   if (stats === null) return <LoadingArea className={BLOCK} label={t("admin.loading")} />
   const agents = stats.Agents ?? []

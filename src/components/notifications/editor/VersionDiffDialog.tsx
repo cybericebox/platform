@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { getEmailTemplate } from "@/api/notifications/emailTemplates"
 import { getInAppTemplate } from "@/api/notifications/inAppTemplates"
@@ -8,11 +9,11 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { EmptyState } from "@/components/ui/empty-state"
-import { t } from "@/i18n/t"
 import { emailLines, inAppLines, lineDiff, type DiffLine } from "./templateDiff"
 
 /** The change from a version to the one being edited: what the version has that the current one lacks (removed) and the other way round (added). */
 export function VersionDiffDialog({ channel, versionId, currentId, onClose }: { channel: "email" | "in-app"; versionId: string | null; currentId: string; onClose: () => void }) {
+  const t = useT()
   const [state, setState] = useState<{ key: string; lines?: DiffLine[]; error?: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const key = `${versionId}|${currentId}|${attempt}`
@@ -31,7 +32,7 @@ export function VersionDiffDialog({ channel, versionId, currentId, onClose }: { 
       })
     load.then((lines) => { if (active) setState({ key, lines }) }).catch((error) => { if (active) setState({ key, error }) })
     return () => { active = false }
-  }, [channel, versionId, currentId, key])
+  }, [channel, versionId, currentId, key, t])
 
   const ready = state?.key === key ? state : null
   const changed = ready?.lines?.some((line) => line.kind !== "same")

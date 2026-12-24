@@ -1,17 +1,18 @@
 import { integrityKinds, type IntegrityLevel, type IntegritySignal } from "@/api/events/analytics"
 import { t } from "@/i18n/t"
-import { UI_LOCALE, formatListDateTime } from "@/lib/locale"
+import { getLocale } from "@/lib/language"
+import { formatListDateTime } from "@/lib/locale"
 
 // Value formatting and the wording of the integrity signals. The wording is the event site's
 // own (same terms, same sentences), so an organizer reads the same thing in both places.
 const P = "admin.events.analytics"
 const none = "—"
-const wholeNumber = new Intl.NumberFormat(UI_LOCALE)
-const clock = new Intl.DateTimeFormat(UI_LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+const wholeNumber = () => new Intl.NumberFormat(getLocale())
+const clock = () => new Intl.DateTimeFormat(getLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" })
 
-export const formatCount = (value: number) => wholeNumber.format(value)
+export const formatCount = (value: number) => wholeNumber().format(value)
 export const formatDateTime = (iso: string | null | undefined) => iso ? formatListDateTime(iso) : none
-export const formatClock = (iso: string) => clock.format(new Date(iso))
+export const formatClock = (iso: string) => clock().format(new Date(iso))
 
 export function formatDuration(seconds: number): string {
   const total = Math.max(0, Math.round(seconds))
@@ -33,8 +34,8 @@ export function formatDuration(seconds: number): string {
 
 export function formatBytes(bytes: number): string {
   const units = [["admin.labs.unit.gib", 1024 ** 3], ["admin.labs.unit.mib", 1024 ** 2], ["admin.labs.unit.kib", 1024]] as const
-  for (const [key, scale] of units) if (bytes >= scale) return t(key, { value: new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 1 }).format(bytes / scale) })
-  return t("admin.labs.unit.b", { value: wholeNumber.format(bytes) })
+  for (const [key, scale] of units) if (bytes >= scale) return t(key, { value: new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 }).format(bytes / scale) })
+  return t("admin.labs.unit.b", { value: wholeNumber().format(bytes) })
 }
 
 export const percent = (part: number, whole: number) => whole > 0 ? `${Math.round((part / whole) * 100)}%` : "0%"
