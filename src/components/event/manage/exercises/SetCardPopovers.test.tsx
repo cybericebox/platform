@@ -11,7 +11,7 @@ afterEach(cleanup);
 const MIB = 1024 ** 2;
 const amount = (cpu: number, mib: number, devices: number) => ({Blocks: devices * 4, CPUMillicores: cpu, MemoryBytes: mib * MIB, Devices: devices});
 const resources: TaskResources = {Min: amount(15, 64, 1), Max: amount(500, 512, 3)} as TaskResources;
-const scoring = (extra: Partial<ManageScoring> = {}): ManageScoring => ({Mode: 1, MinPercent: 20, FloorAtPercent: 20, ForceEventScoring: false, PointsByDifficulty: {elementary: 50, trivial: 75, easy: 100, medium: 200, hard: 300, insane: 500}, UpdatedAt: "", ...extra});
+const scoring = (extra: Partial<ManageScoring> = {}): ManageScoring => ({Mode: 1, MinPercent: 20, FloorAtPercent: 20, ForceEventScoring: false, PointsByDifficulty: {elementary: 50, easy: 100, medium: 200, hard: 300, expert: 500}, UpdatedAt: "", ...extra});
 const task = (name: string, extra: Partial<EventBoardChallenge> = {}) => ({ID: name, Points: 300, ScoringOverride: null, Snapshot: {name, placeholders: []}, ...extra}) as unknown as EventBoardChallenge;
 
 describe("the infrastructure mark", () => {
@@ -59,7 +59,7 @@ describe("the scoring badge", () => {
     it("lists the tasks' own scoring, static with its points", () => {
         const tasks = [task("A", {ScoringOverride: {Mode: 0, MinPercent: 20, FloorAtPercent: 0}, Points: 250}), task("B", {ScoringOverride: {Mode: 3, MinPercent: 20, FloorAtPercent: 0}})];
         expect(scoringBadge(tasks, scoring())).toBe("Власне оцінювання");
-        render(<ScoringPopover tasks={tasks} scoring={scoring({Mode: 0, PointsByDifficulty: {elementary: 50, trivial: 75, easy: 100, medium: 200, hard: 300, insane: 500}})} />);
+        render(<ScoringPopover tasks={tasks} scoring={scoring({Mode: 0, PointsByDifficulty: {elementary: 50, easy: 100, medium: 200, hard: 300, expert: 500}})} />);
         const panel = document.getElementById(screen.getByRole("button").getAttribute("popovertarget")!)!;
         expect(panel.textContent).toContain("Статичне · бали за складністю");
         expect(panel.textContent).toContain("«A»: Статичне · 250 балів");

@@ -9,7 +9,7 @@ import {loadThresholds, saveThresholds} from "./integrityThresholds";
 // Storage of the functional category is allowed here: these tests are about what is kept.
 vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
 
-const defaults: IntegrityThresholds = {FloorSeconds: {elementary: 0, trivial: 5, easy: 20, medium: 60, hard: 120, insane: 240}, BruteForceAttempts: 15, BruteForceWindowSeconds: 60, FollowGapSeconds: 30};
+const defaults: IntegrityThresholds = {FloorSeconds: {elementary: 0, easy: 20, medium: 60, hard: 120, expert: 240}, BruteForceAttempts: 15, BruteForceWindowSeconds: 60, FollowGapSeconds: 30};
 const challenge = "01a0d498-32b3-7a38-8355-30cc209f56ab";
 const team = "0190c6a4-0000-7000-8000-000000000001";
 
@@ -33,8 +33,8 @@ describe("value formatting", () => {
 
 describe("integrity thresholds", () => {
     it("clamps every value into the server's range", () => {
-        const clamped = clampThresholds({FloorSeconds: {...defaults.FloorSeconds, elementary: -5, insane: 99999, easy: 20.4}, BruteForceAttempts: 1, BruteForceWindowSeconds: Number.NaN, FollowGapSeconds: 2.6});
-        expect(clamped.FloorSeconds).toMatchObject({elementary: 0, insane: 3600, easy: 20});
+        const clamped = clampThresholds({FloorSeconds: {...defaults.FloorSeconds, elementary: -5, expert: 99999, easy: 20.4}, BruteForceAttempts: 1, BruteForceWindowSeconds: Number.NaN, FollowGapSeconds: 2.6});
+        expect(clamped.FloorSeconds).toMatchObject({elementary: 0, expert: 3600, easy: 20});
         expect(clamped).toMatchObject({BruteForceAttempts: 3, BruteForceWindowSeconds: 10, FollowGapSeconds: 5});
         expect(thresholdsEqual(defaults, {...defaults, FloorSeconds: {...defaults.FloorSeconds}})).toBe(true);
         expect(thresholdsEqual(defaults, {...defaults, FloorSeconds: {...defaults.FloorSeconds, medium: 61}})).toBe(false);
@@ -58,7 +58,7 @@ describe("integrity thresholds", () => {
         expect(loadThresholds("e1")).toBeNull();
         store.set(key, JSON.stringify({BruteForceAttempts: "x"}));
         expect(loadThresholds("e1")).toBeNull();
-        store.set(key, JSON.stringify({...defaults, FloorSeconds: {trivial: 5}}));
+        store.set(key, JSON.stringify({...defaults, FloorSeconds: {easy: 5}}));
         expect(loadThresholds("e1")).toBeNull();
 
         Object.defineProperty(window, "localStorage", {get: () => {throw new Error("blocked");}, configurable: true});
@@ -79,7 +79,7 @@ describe("the integrity query", () => {
         const params = new URLSearchParams(integrityQuery({from: "2026-09-29T10:00:00.000Z", to: "2026-09-29T12:00:00.000Z"}, {signal: "burst", teamID: team, challengeID: challenge, reviewed: "yes"}, {...defaults, FloorSeconds: {...defaults.FloorSeconds, medium: 90}}));
         expect(Object.fromEntries(params)).toEqual({
             from: "2026-09-29T10:00:00.000Z", to: "2026-09-29T12:00:00.000Z", signal: "burst", teamId: team, challengeId: challenge, reviewed: "yes",
-            floorElementary: "0", floorTrivial: "5", floorEasy: "20", floorMedium: "90", floorHard: "120", floorInsane: "240",
+            floorElementary: "0", floorEasy: "20", floorMedium: "90", floorHard: "120", floorExpert: "240",
             bruteForceAttempts: "15", bruteForceWindow: "60", followGap: "30",
         });
     });
@@ -126,7 +126,7 @@ describe("signal evidence", () => {
         expect(signalEvidence(sig({Kind: "no_access"}), "easy")).toBe("Команда не відкривала завдання, не завантажувала його файли й не брала підказок до розвʼязання.");
         expect(signalEvidence(sig({Kind: "no_lab"}), "easy")).toBe("Розвʼязано завдання з лабораторією, але команда жодного разу не підключала VPN.");
         expect(signalEvidence(sig({Kind: "no_lab", Extra: 1, At: "2026-09-29T10:00:00.000Z"}), "easy")).toMatch(/^Клієнт VPN команди стукався до лабораторії \(.+\), але лабораторія не відповіла жодного разу до розвʼязання\.$/);
-        expect(signalEvidence(sig({Kind: "too_fast", Seconds: 3, Baseline: 20}), "easy")).toBe("Здано через 3 с після першого відкриття завдання (поріг для рівня «Легка» — 20 с).");
+        expect(signalEvidence(sig({Kind: "too_fast", Seconds: 3, Baseline: 20}), "easy")).toBe("Здано через 3 с після першого відкриття завдання (поріг для рівня «Легкий» — 20 с).");
         expect(signalEvidence(sig({Kind: "first_try_hard", Count: 8, Baseline: 5}), "hard")).toBe("Розвʼязано з першої спроби. Медіана спроб серед команд, що розвʼязали завдання (8): 5.");
         expect(signalEvidence(sig({Kind: "shared_wrong", Count: 2, Teams: [{ID: "a", Name: "Red"}, {ID: "b", Name: "Green"}]}), "medium")).toBe("Неправильні відповіді цієї команди збігаються з відповідями інших команд (2). Команди: Red, Green.");
         expect(signalEvidence(sig({Kind: "shared_wrong", Count: 2, Answers: [{Value: "flag{x}", Order: []}]}), "medium")).toBe("Неправильні відповіді цієї команди збігаються з відповідями інших команд: 2.");
@@ -139,8 +139,8 @@ describe("signal evidence", () => {
     });
 
     it("names the elementary level and every kind in English catalog keys too", () => {
-        expect(levelLabel("elementary")).toBe("Елементарна");
-        expect(signalEvidence(sig({Kind: "too_fast", Seconds: 1, Baseline: 5}), "elementary")).toContain("«Елементарна»");
+        expect(levelLabel("elementary")).toBe("Елементарний");
+        expect(signalEvidence(sig({Kind: "too_fast", Seconds: 1, Baseline: 5}), "elementary")).toContain("«Елементарний»");
         for (const kind of integrityKinds) expect(kindLabel(kind)).not.toContain("manage.analytics.integrity.kind");
     });
 });

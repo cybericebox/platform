@@ -204,7 +204,7 @@ describe("AttachExerciseDialog", () => {
         renderDialog(true);
         const row = (await screen.findByRole("checkbox", {name: /Web/})).closest("li")!;
         for (const tag of ["web", "sqli", "auth"]) expect(within(row).getByText(tag)).toBeTruthy();
-        expect(within(row).getByLabelText(t("manage.exercises.avgDifficulty.value", {level: t("manage.exercises.avgDifficulty.easy"), value: "3,3"}))).toBeTruthy();
+        expect(within(row).getByLabelText(t("manage.exercises.avgDifficulty.value", {level: t("manage.exercises.avgDifficulty.medium"), value: "3,3"}))).toBeTruthy();
         const count = within(row).getByRole("button", {name: t("manage.exercises.subtasks.show", {count: 3})});
         expect(count.textContent).toBe("3");
         // Not inside the card's label, and it does not select the card.

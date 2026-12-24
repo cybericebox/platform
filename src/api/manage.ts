@@ -97,9 +97,9 @@ export type ManageLifecycle = z.infer<typeof ManageLifecycleSchema>;
 export type ManageLifecycleInput = Pick<ManageLifecycle, "JoinPolicy" | "PublishAt" | "StartAt" | "FinishAt" | "WithdrawAt">;
 
 // The difficulties of the points table, easiest first.
-export const POINTS_LEVELS = ["elementary", "trivial", "easy", "medium", "hard", "insane"] as const;
+export const POINTS_LEVELS = ["elementary", "easy", "medium", "hard", "expert"] as const;
 const points = z.number().int();
-export const PointsTableSchema = z.object({elementary: points, trivial: points, easy: points, medium: points, hard: points, insane: points});
+export const PointsTableSchema = z.object({elementary: points, easy: points, medium: points, hard: points, expert: points});
 export type PointsTable = z.infer<typeof PointsTableSchema>;
 
 export const ManageScoringSchema = z.object({

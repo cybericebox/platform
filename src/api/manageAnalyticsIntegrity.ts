@@ -16,11 +16,11 @@ export const IntegrityKindSchema = z.enum(integrityKinds);
 export type IntegrityKind = z.infer<typeof IntegrityKindSchema>;
 
 // Lowest first. An unknown level reads as medium, like the task board.
-export const integrityLevels = ["elementary", "trivial", "easy", "medium", "hard", "insane"] as const;
+export const integrityLevels = ["elementary", "easy", "medium", "hard", "expert"] as const;
 export type IntegrityLevel = typeof integrityLevels[number];
 
 const floorSchema = z.object({
-    elementary: count.default(0), trivial: count.default(0), easy: count.default(0), medium: count.default(0), hard: count.default(0), insane: count.default(0),
+    elementary: count.default(0), easy: count.default(0), medium: count.default(0), hard: count.default(0), expert: count.default(0),
 });
 
 const thresholdsSchema = z.object({
