@@ -13,6 +13,7 @@ import { t } from "@/i18n/t"
 import { BUILD_LANG, LANGUAGE_BOOT_SCRIPT } from "@/lib/language"
 import { DocumentLanguage } from "@/components/DocumentLanguage"
 import { IdentityConfirmDialog } from "@/components/auth/IdentityConfirmDialog"
+import { SecondFactorNeededDialog } from "@/components/auth/SecondFactorNeededDialog"
 import { FixtureGate } from "@/components/dev/FixtureGate"
 import { Analytics } from "@/components/consent/Analytics"
 import { labDomainsAttrs } from "@/lib/labDomains"
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </FixtureGate>
         </div>
         <IdentityConfirmDialog />
+        <SecondFactorNeededDialog />
         <ServiceStatusGate />
         <OverflowTipLayer />
         {/* the consent panel is always mounted (“Cookie settings”); GA loads only when configured */}
