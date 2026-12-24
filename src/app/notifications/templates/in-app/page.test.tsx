@@ -46,6 +46,8 @@ vi.mock('@/api/notifications/broadcastTemplates', async (importOriginal) => ({
 
 // useUserNames — deterministic resolution for test user IDs
 vi.mock('@/lib/userNames', () => ({
+  // The list reads the editor's name while it builds its rows.
+  fetchUserName: async (id: string) => ({ id, name: id === 'u1' ? 'Ann Lee' : id.slice(0, 8), href: `/users/detail?id=${id}` }),
   useUserNames: (ids: (string | null | undefined)[]) => {
     const map: Record<string, { id: string; name: string; href: string }> = {
       u1: { id: 'u1', name: 'Ann Lee', href: '/users/detail?id=u1' },
@@ -124,6 +126,8 @@ beforeEach(() => { custom.list.mockReset(); custom.list.mockResolvedValue([]) })
 describe('In-app templates grouped list page', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    window.localStorage.clear()
+    window.history.replaceState(null, '', '/test/')
   })
 
   it('renders without throwing', () => {
@@ -134,7 +138,9 @@ describe('In-app templates grouped list page', () => {
   it('names the page and its create button after in-app templates, not email ones', async () => {
     vi.mocked(latestInAppTemplates).mockResolvedValue([makeEntryWithDraftAndPublished()])
     render(<Page />)
-    expect(await screen.findByRole('heading', { level: 1, name: 'admin.notif.inapp.list.title' })).toBeInTheDocument()
+    // One heading for both channels; the table says which channel it lists.
+    expect(await screen.findByRole('table', { name: 'admin.notif.inapp.list.title' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('admin.nav.notif.templates')
     expect(screen.queryByText('admin.notif.list.title')).not.toBeInTheDocument()
     expect(screen.queryByText('admin.notif.list.new')).not.toBeInTheDocument()
   })
