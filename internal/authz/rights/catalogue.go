@@ -34,6 +34,7 @@ const (
 	InfraDelete               Right = "infra.delete"
 	BrainUse                  Right = "brain.use"
 	BrainStats                Right = "brain.stats"
+	BrainConnection           Right = "brain.connection"
 	EventSee                  Right = "event.see"
 	EventCreate               Right = "event.create"
 	EventBasicsEdit           Right = "event.basics.edit"
@@ -154,6 +155,7 @@ var catalogue = []Spec{
 	{InfraDelete, ClassPlatform, true, []Right{InfraView}, 0, Destroys | Configures, "Delete agents and reservations", false},
 	{BrainUse, ClassPlatform, true, nil, 0, 0, "Cyber Brain chat, sessions and runs", false},
 	{BrainStats, ClassPlatform, true, []Right{SettingsView}, 0, 0, "Cyber Brain statistics and collection settings", false},
+	{BrainConnection, ClassPlatform, true, nil, 0, Configures, "Connect, check and disconnect Cyber Brain", false},
 	{EventSee, ClassEvent, false, nil, 0, 0, "See events in the list and their card", false},
 	{EventCreate, ClassEvent, true, []Right{EventSee}, 0, 0, "Create an event and name its owner", false},
 	{EventBasicsEdit, ClassEvent, false, []Right{EventSee}, 0, 0, "Name, address and access window of an event", false},

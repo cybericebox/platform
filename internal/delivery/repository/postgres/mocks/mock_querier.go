@@ -6051,18 +6051,18 @@ func (mr *MockQuerierMockRecorder) GetAttemptCurrentDecision(ctx, id any) *gomoc
 }
 
 // GetBrainConnection mocks base method.
-func (m *MockQuerier) GetBrainConnection(ctx context.Context, endpoint string) (postgres.BrainConnection, error) {
+func (m *MockQuerier) GetBrainConnection(ctx context.Context) (postgres.BrainConnection, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetBrainConnection", ctx, endpoint)
+	ret := m.ctrl.Call(m, "GetBrainConnection", ctx)
 	ret0, _ := ret[0].(postgres.BrainConnection)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetBrainConnection indicates an expected call of GetBrainConnection.
-func (mr *MockQuerierMockRecorder) GetBrainConnection(ctx, endpoint any) *gomock.Call {
+func (mr *MockQuerierMockRecorder) GetBrainConnection(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBrainConnection", reflect.TypeOf((*MockQuerier)(nil).GetBrainConnection), ctx, endpoint)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBrainConnection", reflect.TypeOf((*MockQuerier)(nil).GetBrainConnection), ctx)
 }
 
 // GetClusterReservation mocks base method.
@@ -18736,6 +18736,20 @@ func (mr *MockQuerierMockRecorder) ReorderPlatformSMTPProviders(ctx, ids any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReorderPlatformSMTPProviders", reflect.TypeOf((*MockQuerier)(nil).ReorderPlatformSMTPProviders), ctx, ids)
 }
 
+// ReplaceBrainConnection mocks base method.
+func (m *MockQuerier) ReplaceBrainConnection(ctx context.Context, arg postgres.ReplaceBrainConnectionParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReplaceBrainConnection", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ReplaceBrainConnection indicates an expected call of ReplaceBrainConnection.
+func (mr *MockQuerierMockRecorder) ReplaceBrainConnection(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReplaceBrainConnection", reflect.TypeOf((*MockQuerier)(nil).ReplaceBrainConnection), ctx, arg)
+}
+
 // ReplaceFileReferences mocks base method.
 func (m *MockQuerier) ReplaceFileReferences(ctx context.Context, arg postgres.ReplaceFileReferencesParams) error {
 	m.ctrl.T.Helper()
@@ -19680,21 +19694,6 @@ func (m *MockQuerier) SetBrainConnectionCertificate(ctx context.Context, arg pos
 func (mr *MockQuerierMockRecorder) SetBrainConnectionCertificate(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBrainConnectionCertificate", reflect.TypeOf((*MockQuerier)(nil).SetBrainConnectionCertificate), ctx, arg)
-}
-
-// SetBrainConnectionGRPCEndpoint mocks base method.
-func (m *MockQuerier) SetBrainConnectionGRPCEndpoint(ctx context.Context, arg postgres.SetBrainConnectionGRPCEndpointParams) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetBrainConnectionGRPCEndpoint", ctx, arg)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// SetBrainConnectionGRPCEndpoint indicates an expected call of SetBrainConnectionGRPCEndpoint.
-func (mr *MockQuerierMockRecorder) SetBrainConnectionGRPCEndpoint(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBrainConnectionGRPCEndpoint", reflect.TypeOf((*MockQuerier)(nil).SetBrainConnectionGRPCEndpoint), ctx, arg)
 }
 
 // SetCorrectionPreviewSnapshot mocks base method.

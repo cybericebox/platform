@@ -130,6 +130,10 @@ POST   /api/auth/step-up/passkey/begin | keys: self @ self | data: - | A.3 #N34
 DELETE /api/auth/totp | keys: self @ self | data: - | A.3 #N27
 POST   /api/auth/totp/begin | keys: self @ self | data: - | A.3 #N25
 POST   /api/auth/totp/finish | keys: self @ self | data: - | A.3 #N26
+DELETE /api/brain/connection | keys: cyberbrain.settings.update @ platform | data: - | not in A.3; override: disconnect Cyber Brain (owner decision 2026-12-24); the legacy gate is platform.settings.write
+GET    /api/brain/connection | keys: cyberbrain.settings.read @ platform | data: - | not in A.3; override: the connection to Cyber Brain made in the admin panel (owner decision 2026-12-24); right brain.connection, held by full access only
+POST   /api/brain/connection | keys: cyberbrain.settings.update @ platform | data: - | not in A.3; override: connect or reconnect Cyber Brain (owner decision 2026-12-24)
+POST   /api/brain/connection/check | keys: cyberbrain.settings.update @ platform | data: - | not in A.3; override: check the Cyber Brain connection now (owner decision 2026-12-24)
 GET    /api/events | keys: events.list @ platform | data: events.read,events.archived.read | A.3 #92
 POST   /api/events | keys: events.create @ platform | data: - | A.3 #93
 DELETE /api/events/:id | keys: events.delete @ event(:id) | data: events.archived.read | A.3 #94

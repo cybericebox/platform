@@ -123,6 +123,10 @@ POST /api/auth/step-up/passkey/begin | refused
 DELETE /api/auth/totp | refused
 POST /api/auth/totp/begin | refused
 POST /api/auth/totp/finish | refused
+DELETE /api/brain/connection | refused
+GET /api/brain/connection | refused
+POST /api/brain/connection | refused
+POST /api/brain/connection/check | refused
 GET /api/events | refused
 POST /api/events | refused
 DELETE /api/events/:id | refused

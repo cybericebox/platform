@@ -122,6 +122,10 @@ POST   /api/auth/step-up/passkey/begin | gate: self | layers: middleware.RateLim
 DELETE /api/auth/totp | gate: self | layers: - | keys: self @ self
 POST   /api/auth/totp/begin | gate: self | layers: middleware.RateLimitPerUser.func | keys: self @ self
 POST   /api/auth/totp/finish | gate: self | layers: middleware.RateLimitPerUser.func | keys: self @ self
+DELETE /api/brain/connection | gate: platform.settings.write | layers: - | keys: cyberbrain.settings.update @ platform
+GET    /api/brain/connection | gate: platform.settings.read | layers: - | keys: cyberbrain.settings.read @ platform
+POST   /api/brain/connection | gate: platform.settings.write | layers: - | keys: cyberbrain.settings.update @ platform
+POST   /api/brain/connection/check | gate: platform.settings.write | layers: - | keys: cyberbrain.settings.update @ platform
 GET    /api/events | gate: events.read | layers: - | keys: events.list @ platform data(events.read,events.archived.read)
 POST   /api/events | gate: events.write | layers: - | keys: events.create @ platform
 DELETE /api/events/:id | gate: events.write | layers: - | keys: events.delete @ event(:id) data(events.archived.read)

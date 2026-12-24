@@ -36,18 +36,19 @@ const (
 	// MaintainInterval is how often the leader checks whether the certificate is due.
 	MaintainInterval = 10 * time.Minute
 	// connectionTTL is how long a replica trusts its loaded client before it reads the stored connection again: a
-	// certificate renewed by the leader reaches the other replicas within it.
-	connectionTTL = time.Minute
+	// certificate renewed by the leader, a new connection and a removed one reach the other replicas within it.
+	connectionTTL = 30 * time.Second
+	// connectionPoll is how often an open stream, and the outbox watcher without a brain, look at the stored connection.
+	connectionPoll = 10 * time.Second
 )
 
 type (
-	// Store is the persistence of the connection.
+	// Store is the persistence of the connection. There is at most one; one with an empty endpoint says it was removed.
 	Store interface {
-		Get(ctx context.Context, endpoint string) (assistantModel.Connection, bool, error)
+		Current(ctx context.Context) (assistantModel.Connection, bool, error)
 		Create(ctx context.Context, c assistantModel.Connection) (bool, error)
-		// SetGRPCEndpoint stores the gRPC endpoint of a connection (false: no such connection, or it is that one already).
-		SetGRPCEndpoint(ctx context.Context, endpoint, grpcEndpoint string, at time.Time) (bool, error)
-		SetCertificate(ctx context.Context, endpoint, tenant, certPEM, keyCiphertext, caPEM string, notAfter, at time.Time) (bool, error)
+		Replace(ctx context.Context, c assistantModel.Connection) error
+		SetCertificate(ctx context.Context, c assistantModel.Connection, certPEM, keyCiphertext, caPEM string, notAfter, at time.Time) (bool, error)
 	}
 
 	// SubjectStore keeps the random pseudonym of each user.
@@ -56,12 +57,12 @@ type (
 		Create(ctx context.Context, user, subject uuid.UUID, at time.Time) (bool, error)
 	}
 
-	// Config is what the deployment says about the brain.
+	// Config is what the deployment says about the brain: the start-up bootstrap of the connection.
 	Config struct {
-		// Endpoint is host:port of the brain's HTTP endpoint (the chat, the enrollment, the renewal); empty switches the
-		// assistant off.
+		// Endpoint is host:port of the brain's HTTP endpoint (the chat, the enrollment, the renewal) to enroll at when
+		// nothing is stored.
 		Endpoint string
-		// GRPCEndpoint is host:port of the brain's gRPC control plane (BRAIN_GRPC_ENDPOINT); it is stored with the connection.
+		// GRPCEndpoint is host:port of the brain's gRPC control plane (BRAIN_GRPC_ENDPOINT) for the connection to Endpoint.
 		// Empty: the runs, the outbox and the statistics are off while the chat works.
 		GRPCEndpoint    string
 		EnrollmentToken string
@@ -166,7 +167,11 @@ type (
 		mu       sync.Mutex
 		cached   *clients
 		loadedAt time.Time
-		cachedAt time.Time // UpdatedAt of the connection the cached clients were built from
+		from     assistantModel.Connection // the stored connection the cached clients were built from
+
+		// checked is the last check of the connection, kept for checkTTL.
+		checkMu sync.Mutex
+		checked connectionCheck
 	}
 
 	// clients are the two clients of one stored connection: HTTP for the chat and the renewal, gRPC for the control plane (nil
@@ -174,8 +179,21 @@ type (
 	clients struct {
 		http    *brain.Client
 		control *brain.Control
+		// life ends when the connection they belong to is removed or replaced (not when its certificate is renewed):
+		// the streams open on it stop.
+		life context.Context
+		end  context.CancelFunc
 	}
 )
+
+// stop ends the clients and every stream on them.
+func (c *clients) stop() {
+	c.end()
+	c.http.Close()
+	if c.control != nil {
+		_ = c.control.Close()
+	}
+}
 
 // New builds the use case. It reads nothing and dials nothing.
 func New(d Dependencies) *UseCase {
@@ -234,20 +252,46 @@ func (u *UseCase) Subject(ctx context.Context, user uuid.UUID) (string, error) {
 	return subject.String(), nil
 }
 
-// Enabled reports whether the assistant is configured: a brain endpoint and the platform secrets key. It does not say
-// whether the enrollment has happened yet.
-func (u *UseCase) Enabled() bool {
-	return strings.TrimSpace(u.cfg.Endpoint) != "" && u.cipher != nil
+// Enabled reports whether a connection to cyber-brain is stored and the platform secrets key can open it.
+func (u *UseCase) Enabled(ctx context.Context) bool {
+	_, ok, err := u.current(ctx)
+	if err != nil {
+		log.Error().Err(err).Msg("Reading the cyber-brain connection failed")
+	}
+	return ok
+}
+
+// wired reports whether there is a place for a connection and a key to seal it with.
+func (u *UseCase) wired() bool { return u.store != nil && u.cipher != nil }
+
+// current reads the stored connection; false when there is none, it was removed, or nothing could open it.
+func (u *UseCase) current(ctx context.Context) (assistantModel.Connection, bool, error) {
+	if !u.wired() {
+		return assistantModel.Connection{}, false, nil
+	}
+	conn, found, err := u.store.Current(ctx)
+	if err != nil {
+		return assistantModel.Connection{}, false, model.ErrPlatform.WithError(err).WithMessage("Failed to read the cyber-brain connection").Err()
+	}
+	return conn, found && conn.Endpoint != "", nil
 }
 
 func (u *UseCase) endpoint() string { return strings.TrimSpace(u.cfg.Endpoint) }
 
-func (u *UseCase) grpcEndpoint() string { return strings.TrimSpace(u.cfg.GRPCEndpoint) }
+// grpcFor is the gRPC endpoint of a connection: the stored one, else BRAIN_GRPC_ENDPOINT when the connection is to the
+// brain the configuration names.
+func (u *UseCase) grpcFor(conn assistantModel.Connection) string {
+	if conn.GRPCEndpoint == "" && conn.Endpoint == u.endpoint() {
+		return strings.TrimSpace(u.cfg.GRPCEndpoint)
+	}
+	return conn.GRPCEndpoint
+}
 
-// BootstrapBrain enrolls the platform at the brain named by BRAIN_ENDPOINT with the one-time token when no connection
-// for that endpoint is stored yet. It reports whether it enrolled. Without the platform secrets key it returns
-// ErrAssistantUnavailable and the assistant stays off; any other failure is returned for the caller to log, the daemon
-// starts anyway.
+// BootstrapBrain enrolls the platform at the brain named by BRAIN_ENDPOINT with the one-time token. It does so only when
+// nothing at all is stored: the stored connection is the truth, and so is its removal in the platform (a disconnect
+// leaves a mark), so after either the BRAIN_* values are never used again and a restart cannot reconnect by itself. It
+// reports whether it enrolled. Without the platform secrets key it returns ErrAssistantUnavailable and the assistant
+// stays off; any other failure is returned for the caller to log, the daemon starts anyway.
 func (u *UseCase) BootstrapBrain(ctx context.Context) (bool, error) {
 	endpoint := u.endpoint()
 	if endpoint == "" {
@@ -256,15 +300,9 @@ func (u *UseCase) BootstrapBrain(ctx context.Context) (bool, error) {
 	if u.cipher == nil {
 		return false, assistantModel.ErrAssistantUnavailable.Err()
 	}
-	if conn, found, err := u.store.Get(ctx, endpoint); err != nil {
+	if _, found, err := u.store.Current(ctx); err != nil {
 		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to read the cyber-brain connection").Err()
 	} else if found {
-		// BRAIN_GRPC_ENDPOINT changed (or was added after the enrollment): the stored connection follows it.
-		if grpc := u.grpcEndpoint(); grpc != "" && grpc != conn.GRPCEndpoint {
-			if _, err = u.store.SetGRPCEndpoint(ctx, endpoint, grpc, u.now().UTC()); err != nil {
-				return false, model.ErrPlatform.WithError(err).WithMessage("Failed to save the cyber-brain gRPC endpoint").Err()
-			}
-		}
 		return false, nil
 	}
 	if strings.TrimSpace(u.cfg.EnrollmentToken) == "" {
@@ -274,40 +312,51 @@ func (u *UseCase) BootstrapBrain(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	key, err := agentcrypto.NewClientKey()
-	if err != nil {
-		return false, fmt.Errorf("generate the client key: %w", err)
-	}
-	out, err := u.enroll(ctx, endpoint, ca, strings.TrimSpace(u.cfg.EnrollmentToken), key.CSRPEM)
-	if err != nil {
-		return false, fmt.Errorf("enroll at cyber-brain: %w", err)
-	}
-	cert, err := checkCertificate(out.CertPEM, key.KeyPEM)
+	conn, err := u.enrollAt(ctx, endpoint, strings.TrimSpace(u.cfg.GRPCEndpoint), ca, strings.TrimSpace(u.cfg.EnrollmentToken))
 	if err != nil {
 		return false, err
 	}
-	// BRAIN_CA_FILE (or the system roots) was trusted for this one call. From now on the brain's own CA, which signs both
-	// its server certificate and our client certificate, is the one pinned trust anchor.
-	if strings.TrimSpace(out.CAPEM) == "" {
-		return false, errors.New("cyber-brain returned no CA to pin")
-	}
-	if err = verifyIssuedBy(out.CertPEM, out.CAPEM, u.now()); err != nil {
-		return false, err
-	}
-	sealed, err := u.sealKey(endpoint, key.KeyPEM)
-	if err != nil {
-		return false, err
-	}
-	now := u.now().UTC()
-	stored, err := u.store.Create(ctx, assistantModel.Connection{
-		Endpoint: endpoint, GRPCEndpoint: u.grpcEndpoint(), Tenant: cert.Tenant, CertPEM: out.CertPEM, KeyCiphertext: sealed, CAPEM: out.CAPEM,
-		CertNotAfter: cert.NotAfter, CreatedAt: now, UpdatedAt: now,
-	})
+	stored, err := u.store.Create(ctx, conn)
 	if err != nil {
 		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to save the cyber-brain connection").Err()
 	}
 	// false: another replica enrolled first with the same token and stored its certificate; ours is not used.
 	return stored, nil
+}
+
+// enrollAt exchanges the one-time token for a client certificate at the brain and returns the connection to store. ca
+// verifies the brain for this one call (nil: the system roots); from then on the brain's own CA, which signs both its
+// server certificate and our client certificate, is the one pinned trust anchor.
+func (u *UseCase) enrollAt(ctx context.Context, endpoint, grpcEndpoint string, ca []byte, token string) (assistantModel.Connection, error) {
+	none := assistantModel.Connection{}
+	key, err := agentcrypto.NewClientKey()
+	if err != nil {
+		return none, fmt.Errorf("generate the client key: %w", err)
+	}
+	out, err := u.enroll(ctx, endpoint, ca, token, key.CSRPEM)
+	if err != nil {
+		return none, fmt.Errorf("enroll at cyber-brain: %w", err)
+	}
+	cert, err := checkCertificate(out.CertPEM, key.KeyPEM)
+	if err != nil {
+		return none, err
+	}
+	if strings.TrimSpace(out.CAPEM) == "" {
+		return none, errors.New("cyber-brain returned no CA to pin")
+	}
+	if err = verifyIssuedBy(out.CertPEM, out.CAPEM, u.now()); err != nil {
+		return none, err
+	}
+	sealed, err := u.sealKey(endpoint, key.KeyPEM)
+	if err != nil {
+		return none, err
+	}
+	// The database keeps microseconds: the value must compare equal after a read.
+	now := u.now().UTC().Truncate(time.Microsecond)
+	return assistantModel.Connection{
+		Endpoint: endpoint, GRPCEndpoint: grpcEndpoint, Tenant: cert.Tenant, CertPEM: out.CertPEM, KeyCiphertext: sealed, CAPEM: out.CAPEM,
+		CertNotAfter: cert.NotAfter, CreatedAt: now, UpdatedAt: now,
+	}, nil
 }
 
 // operatorCA reads BRAIN_CA_FILE (nil: the system roots).
@@ -380,14 +429,11 @@ func (u *UseCase) sealKey(endpoint, keyPEM string) (string, error) {
 
 // brainCA is the CA pinned at enrollment (PEM): the tools device is given it to verify the brain's own credentials.
 func (u *UseCase) brainCA(ctx context.Context) (string, error) {
-	if !u.Enabled() {
-		return "", assistantModel.ErrAssistantUnavailable.Err()
-	}
-	conn, found, err := u.store.Get(ctx, u.endpoint())
+	conn, ok, err := u.current(ctx)
 	if err != nil {
-		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to read the cyber-brain connection").Err()
+		return "", err
 	}
-	if !found || strings.TrimSpace(conn.CAPEM) == "" {
+	if !ok || strings.TrimSpace(conn.CAPEM) == "" {
 		return "", assistantModel.ErrAssistantUnavailable.Err()
 	}
 	return conn.CAPEM, nil
@@ -415,10 +461,10 @@ func (u *UseCase) control(ctx context.Context) (*brain.Control, error) {
 	return c.control, nil
 }
 
-// connection returns the clients of the stored connection. They are rebuilt when the stored connection changed (a renewal by
-// the leader, a new gRPC endpoint), and the stored connection is re-read at most once per connectionTTL.
+// connection returns the clients of the stored connection. They are rebuilt when the stored connection changed (a renewal,
+// a new connection) and dropped when it was removed; it is re-read at most once per connectionTTL.
 func (u *UseCase) connection(ctx context.Context) (*clients, error) {
-	if !u.Enabled() {
+	if !u.wired() {
 		return nil, assistantModel.ErrAssistantUnavailable.Err()
 	}
 	u.mu.Lock()
@@ -426,31 +472,63 @@ func (u *UseCase) connection(ctx context.Context) (*clients, error) {
 	if u.cached != nil && u.now().Sub(u.loadedAt) < connectionTTL {
 		return u.cached, nil
 	}
-	conn, found, err := u.store.Get(ctx, u.endpoint())
+	conn, ok, err := u.current(ctx)
 	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the cyber-brain connection").Err()
+		return nil, err
 	}
-	if !found {
+	if !ok {
+		u.dropLocked()
 		return nil, assistantModel.ErrAssistantUnavailable.Err()
 	}
-	u.loadedAt = u.now()
-	if u.cached != nil && conn.UpdatedAt.Equal(u.cachedAt) {
+	renewed := u.cached != nil && conn.Endpoint == u.from.Endpoint && conn.CreatedAt.Equal(u.from.CreatedAt)
+	if renewed && conn.UpdatedAt.Equal(u.from.UpdatedAt) {
+		u.loadedAt = u.now()
 		return u.cached, nil
+	}
+	if !renewed {
+		u.dropLocked()
 	}
 	c, err := u.buildClients(conn)
 	if err != nil {
 		return nil, err
 	}
 	if old := u.cached; old != nil {
+		// The streams open on the old certificate are not cut at once: they go on and reopen on the new one.
+		c.end()
+		c.life, c.end = old.life, old.end
 		old.http.Close()
 		if old.control != nil {
-			// The streams open on the old connection (run events, the outbox) are not cut at once: they end with it a little
-			// later and reopen on the new one.
 			time.AfterFunc(connectionTTL, func() { _ = old.control.Close() })
 		}
 	}
-	u.cached, u.cachedAt = c, conn.UpdatedAt
+	u.cached, u.from, u.loadedAt = c, conn, u.now()
 	return c, nil
+}
+
+func (u *UseCase) dropLocked() {
+	if u.cached != nil {
+		u.cached.stop()
+		u.cached = nil
+	}
+}
+
+// follow looks at the stored connection while a stream is open on c, so that removing or replacing the connection on
+// another replica ends the stream here too. It returns when ctx or the connection of c ends.
+func (u *UseCase) follow(ctx context.Context, c *clients) {
+	t := time.NewTicker(min(connectionPoll, u.watchMax))
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-c.life.Done():
+			return
+		case <-t.C:
+			if _, err := u.connection(ctx); err != nil && !errors.Is(err, assistantModel.ErrAssistantUnavailable.Err()) {
+				log.Warn().Err(err).Msg("Reading the cyber-brain connection failed")
+			}
+		}
+	}
 }
 
 func (u *UseCase) buildClients(conn assistantModel.Connection) (*clients, error) {
@@ -466,16 +544,13 @@ func (u *UseCase) buildClients(conn assistantModel.Connection) (*clients, error)
 		return nil, model.ErrPlatform.WithError(err).WithMessage("The stored cyber-brain connection is unusable").Err()
 	}
 	out := &clients{http: h}
-	grpcEndpoint := conn.GRPCEndpoint
-	if grpcEndpoint == "" {
-		grpcEndpoint = u.grpcEndpoint()
-	}
-	if grpcEndpoint != "" {
+	if grpcEndpoint := u.grpcFor(conn); grpcEndpoint != "" {
 		if out.control, err = brain.NewControl(grpcEndpoint, []byte(conn.CertPEM), key, []byte(conn.CAPEM)); err != nil {
 			h.Close()
 			return nil, model.ErrPlatform.WithError(err).WithMessage("The stored cyber-brain gRPC endpoint is unusable").Err()
 		}
 	}
+	out.life, out.end = context.WithCancel(context.Background())
 	return out, nil
 }
 
@@ -483,12 +558,9 @@ func (u *UseCase) buildClients(conn assistantModel.Connection) (*clients, error)
 // stored one is past two thirds of its lifetime. It reports whether it renewed. The certificate must name the same
 // tenant. Only the leader replica runs it (Maintain).
 func (u *UseCase) RenewBrainCertificate(ctx context.Context) (bool, error) {
-	if !u.Enabled() {
-		return false, nil
-	}
-	conn, found, err := u.store.Get(ctx, u.endpoint())
+	conn, found, err := u.current(ctx)
 	if err != nil {
-		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to read the cyber-brain connection").Err()
+		return false, err
 	}
 	if !found || !renewDue(conn, u.now()) {
 		return false, nil
@@ -497,13 +569,7 @@ func (u *UseCase) RenewBrainCertificate(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	current := built.http
-	defer func() {
-		current.Close()
-		if built.control != nil {
-			_ = built.control.Close()
-		}
-	}()
+	defer built.stop()
 	// The brain renews a certificate only for the key it was issued to (a stolen certificate cannot be rolled to a new key),
 	// so the request is made for the stored key.
 	keyPEM, err := u.cipher.DecryptWithContext(conn.KeyCiphertext, assistantModel.SecretContext(conn.Endpoint, "key"))
@@ -514,7 +580,7 @@ func (u *UseCase) RenewBrainCertificate(ctx context.Context) (bool, error) {
 	if key.CSRPEM, err = agentcrypto.CSRForKey(key.KeyPEM); err != nil {
 		return false, err
 	}
-	out, err := current.Renew(ctx, key.CSRPEM)
+	out, err := built.http.Renew(ctx, key.CSRPEM)
 	if err != nil {
 		return false, fmt.Errorf("renew the cyber-brain certificate: %w", err)
 	}
@@ -537,7 +603,7 @@ func (u *UseCase) RenewBrainCertificate(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	ok, err := u.store.SetCertificate(ctx, conn.Endpoint, conn.Tenant, out.CertPEM, sealed, pinned, cert.NotAfter, u.now().UTC())
+	ok, err := u.store.SetCertificate(ctx, conn, out.CertPEM, sealed, pinned, cert.NotAfter, u.now().UTC())
 	if err != nil {
 		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to save the renewed cyber-brain certificate").Err()
 	}
@@ -547,7 +613,7 @@ func (u *UseCase) RenewBrainCertificate(ctx context.Context) (bool, error) {
 	return ok, nil
 }
 
-// forget drops the loaded client so the next call reads the stored connection.
+// forget makes the next call read the stored connection.
 func (u *UseCase) forget() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -568,7 +634,7 @@ func renewDue(conn assistantModel.Connection, now time.Time) bool {
 // MaintainBrain runs the periodic upkeep until ctx ends: the certificate is renewed when it is due, and the saves
 // that wait for a background import are followed. A failure is logged and tried again at the next pass. It is meant for the leader replica only.
 func (u *UseCase) MaintainBrain(ctx context.Context) {
-	if !u.Enabled() {
+	if !u.wired() {
 		return
 	}
 	run := func() {

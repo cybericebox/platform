@@ -67,7 +67,7 @@ var secondFactorRights = []Right{
 	RolesManage, RolesGrant, GroupsManage, EventStaffGrant, EventStaffRevoke, EventOwnerReplace, ModuleAccessGrant,
 	ModuleOwnerReplace, UsersDelete, UsersStatus, EventDelete, ModuleDelete, ModuleExportSecrets, EventMailSecrets,
 	SettingsEdit, MailEdit, InfraOperate, InfraAgents, InfraDelete, AuditAddresses, EventExport, EventParticipantsSignin,
-	EventRegistryEdit,
+	EventRegistryEdit, BrainConnection,
 }
 
 var byRight = func() map[Right]Spec {

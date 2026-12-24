@@ -524,7 +524,7 @@ const (
 // announces outcomes (tasks and failures) the brain was not told yet. Every step is a compare-and-set on the save, so two replicas settling the same one do no harm. A failure of one
 // save does not stop the others. Only the leader replica runs it.
 func (u *UseCase) SettleSaves(ctx context.Context) error {
-	if u.saves == nil || u.importer == nil || !u.Enabled() {
+	if u.saves == nil || u.importer == nil || !u.Enabled(ctx) {
 		return nil
 	}
 	list, err := u.saves.Unsettled(ctx, u.now().Add(-settleWindow), settleBatch)

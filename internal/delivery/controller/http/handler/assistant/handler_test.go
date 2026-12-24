@@ -49,11 +49,13 @@ type memStore struct {
 	conn map[string]assistantModel.Connection
 }
 
-func (s *memStore) Get(_ context.Context, e string) (assistantModel.Connection, bool, error) {
+func (s *memStore) Current(context.Context) (assistantModel.Connection, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	c, ok := s.conn[e]
-	return c, ok, nil
+	for _, c := range s.conn {
+		return c, true, nil
+	}
+	return assistantModel.Connection{}, false, nil
 }
 
 func (s *memStore) Create(_ context.Context, c assistantModel.Connection) (bool, error) {
@@ -63,11 +65,14 @@ func (s *memStore) Create(_ context.Context, c assistantModel.Connection) (bool,
 	return true, nil
 }
 
-func (s *memStore) SetGRPCEndpoint(context.Context, string, string, time.Time) (bool, error) {
-	return false, nil
+func (s *memStore) Replace(_ context.Context, c assistantModel.Connection) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.conn = map[string]assistantModel.Connection{c.Endpoint: c}
+	return nil
 }
 
-func (s *memStore) SetCertificate(context.Context, string, string, string, string, string, time.Time, time.Time) (bool, error) {
+func (s *memStore) SetCertificate(context.Context, assistantModel.Connection, string, string, string, time.Time, time.Time) (bool, error) {
 	return false, nil
 }
 

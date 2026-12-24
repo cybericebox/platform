@@ -171,6 +171,9 @@ func (u *UseCase) StartOpponentRun(ctx context.Context, actor exerciseUseCase.Ac
 // requests made at the same moment). A task with its own device named like a control gateway is refused with
 // ErrAssistantOpponentControlName.
 func (u *UseCase) StartOpponentRuns(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID, indexes []int) ([]assistantModel.Run, error) {
+	if err := u.requireBrain(ctx); err != nil {
+		return nil, err
+	}
 	target, err := u.opponentTarget(ctx, actor, exerciseID, versionID, variantID)
 	if err != nil {
 		return nil, err

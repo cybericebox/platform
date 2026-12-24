@@ -1,0 +1,220 @@
+package assistant
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/rs/zerolog/log"
+
+	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain"
+	"github.com/cybericebox/backend/internal/model"
+	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
+)
+
+// The states of the connection as the panel shows them.
+const (
+	ConnectionOff         = "off"
+	ConnectionConnected   = "connected"
+	ConnectionUnreachable = "unreachable"
+)
+
+const (
+	// checkTTL is how old the answer of the last check may get before the page's read checks again.
+	checkTTL = time.Minute
+	// checkTimeout bounds one check, so the page never hangs.
+	checkTimeout = 5 * time.Second
+)
+
+type (
+	// ConnectInput is what the administrator gives to connect.
+	ConnectInput struct {
+		Endpoint, GRPCEndpoint, EnrollmentToken, CAPEM string
+	}
+
+	// ConnectionView is the connection as the panel sees it: never the token, the key or the certificate.
+	ConnectionView struct {
+		State, Endpoint, GRPCEndpoint, Tenant string
+		CertExpiresAt, ConnectedAt, CheckedAt *time.Time
+		// Error is why the state is unreachable: a short fixed text.
+		Error string
+	}
+
+	connectionCheck struct {
+		of      assistantModel.Connection
+		at      time.Time
+		failure string
+	}
+)
+
+// ConnectBrain enrolls the platform at the given brain with the one-time token and makes that the connection. It is also
+// the reconnect: the stored connection is replaced only after the new enrollment succeeded.
+func (u *UseCase) ConnectBrain(ctx context.Context, in ConnectInput) (ConnectionView, error) {
+	none := ConnectionView{}
+	if u.cipher == nil {
+		return none, assistantModel.ErrBrainSecretsKeyMissing.Err()
+	}
+	endpoint, grpcEndpoint := strings.TrimSpace(in.Endpoint), strings.TrimSpace(in.GRPCEndpoint)
+	if !hostPort(endpoint) {
+		return none, assistantModel.ErrBrainEndpoint.WithPublicContext("field", "Endpoint").Err()
+	}
+	if grpcEndpoint != "" && !hostPort(grpcEndpoint) {
+		return none, assistantModel.ErrBrainEndpoint.WithPublicContext("field", "GRPCEndpoint").Err()
+	}
+	token := strings.TrimSpace(in.EnrollmentToken)
+	if token == "" {
+		return none, assistantModel.ErrBrainTokenRefused.WithPublicContext("field", "EnrollmentToken").Err()
+	}
+	ca := []byte(strings.TrimSpace(in.CAPEM))
+	switch {
+	case len(ca) > 0:
+		if !x509.NewCertPool().AppendCertsFromPEM(ca) {
+			return none, assistantModel.ErrBrainCA.WithPublicContext("field", "CAPEM").Err()
+		}
+	case endpoint == u.endpoint():
+		var err error
+		if ca, err = u.operatorCA(); err != nil {
+			return none, model.ErrPlatform.WithError(err).WithMessage("Failed to read BRAIN_CA_FILE").Err()
+		}
+	default:
+		ca = nil
+	}
+	conn, err := u.enrollAt(ctx, endpoint, grpcEndpoint, ca, token)
+	if err != nil {
+		return none, enrollmentError(err)
+	}
+	if err = u.store.Replace(ctx, conn); err != nil {
+		return none, model.ErrPlatform.WithError(err).WithMessage("Failed to save the cyber-brain connection").Err()
+	}
+	u.reload()
+	log.Info().Str("endpoint", endpoint).Msg("Connected to cyber-brain")
+	return u.BrainConnection(ctx, true)
+}
+
+func enrollmentError(err error) error {
+	var untrusted *tls.CertificateVerificationError
+	var api *brain.APIError
+	switch {
+	case errors.Is(err, brain.ErrEnrollmentDenied):
+		return assistantModel.ErrBrainTokenRefused.WithPublicContext("field", "EnrollmentToken").Err()
+	case errors.As(err, &untrusted):
+		return assistantModel.ErrBrainCA.WithPublicContext("field", "CAPEM").WithError(err).Err()
+	case errors.Is(err, brain.ErrUnreachable):
+		return assistantModel.ErrAssistantBrainUnreachable.WithPublicContext("field", "Endpoint").WithError(err).Err()
+	case errors.As(err, &api):
+		return assistantModel.ErrAssistantUpstream.WithError(err).Err()
+	}
+	return assistantModel.ErrAssistantUpstream.WithError(err).Err()
+}
+
+// hostPort says s is host:port and nothing else (no scheme, path or credentials).
+func hostPort(s string) bool {
+	host, port, err := net.SplitHostPort(s)
+	if err != nil || host == "" || strings.ContainsAny(host, "/@?# \t\r\n") {
+		return false
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n > 0 && n <= 65535
+}
+
+// DisconnectBrain removes the connection: the key and the certificate are deleted, the clients closed and the streams
+// stopped (the other replicas follow within connectionTTL). A mark stays stored, so the BRAIN_* configuration does not
+// connect again.
+func (u *UseCase) DisconnectBrain(ctx context.Context) error {
+	if u.store == nil {
+		return nil
+	}
+	now := u.now().UTC().Truncate(time.Microsecond)
+	if err := u.store.Replace(ctx, assistantModel.Connection{CertNotAfter: now, CreatedAt: now, UpdatedAt: now}); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to remove the cyber-brain connection").Err()
+	}
+	u.reload()
+	log.Info().Msg("Disconnected from cyber-brain")
+	return nil
+}
+
+// reload applies a change of the stored connection to this replica at once.
+func (u *UseCase) reload() {
+	u.mu.Lock()
+	u.loadedAt = time.Time{}
+	u.mu.Unlock()
+	if _, err := u.connection(context.Background()); err != nil && !errors.Is(err, assistantModel.ErrAssistantUnavailable.Err()) {
+		log.Warn().Err(err).Msg("Loading the cyber-brain connection failed")
+	}
+}
+
+// BrainConnection is the stored connection with the answer of its last check; the brain is asked again when the answer is
+// older than checkTTL, when the connection changed, or when force is set.
+func (u *UseCase) BrainConnection(ctx context.Context, force bool) (ConnectionView, error) {
+	off := ConnectionView{State: ConnectionOff}
+	if u.store == nil {
+		return off, nil
+	}
+	conn, found, err := u.store.Current(ctx)
+	if err != nil {
+		return ConnectionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the cyber-brain connection").Err()
+	}
+	if !found || conn.Endpoint == "" {
+		return off, nil
+	}
+	u.checkMu.Lock()
+	defer u.checkMu.Unlock()
+	last := u.checked
+	if force || last.of.Endpoint != conn.Endpoint || !last.of.UpdatedAt.Equal(conn.UpdatedAt) || u.now().Sub(last.at) >= checkTTL {
+		last = connectionCheck{of: conn, failure: u.probe(ctx, conn), at: u.now().UTC()}
+		u.checked = last
+	}
+	out := ConnectionView{
+		State: ConnectionConnected, Endpoint: conn.Endpoint, GRPCEndpoint: u.grpcFor(conn), Tenant: conn.Tenant,
+		CertExpiresAt: &conn.CertNotAfter, ConnectedAt: &conn.CreatedAt, CheckedAt: &last.at, Error: last.failure,
+	}
+	if last.failure != "" {
+		out.State = ConnectionUnreachable
+	}
+	return out, nil
+}
+
+// probe asks the brain over mutual TLS and returns why it cannot be used ("" when it can). The brain has no health route:
+// any answer to a path it does not serve, but a refusal of the certificate or a server failure, means it is there.
+func (u *UseCase) probe(ctx context.Context, conn assistantModel.Connection) string {
+	if u.cipher == nil {
+		return "PLATFORM_SECRETS_KEY is not configured"
+	}
+	c, err := u.buildClients(conn)
+	if err != nil {
+		log.Warn().Err(err).Msg("The stored cyber-brain connection cannot be used")
+		return "the stored connection cannot be used"
+	}
+	defer c.stop()
+	// Detached from the request: a page that went away must not be remembered as an unreachable brain.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), checkTimeout)
+	defer cancel()
+	resp, err := c.http.Do(ctx, brain.Request{Method: http.MethodGet, Path: "/v1/ping"})
+	var api *brain.APIError
+	var untrusted *tls.CertificateVerificationError
+	switch {
+	case err == nil:
+		_ = resp.Body.Close()
+	case errors.As(err, &api):
+		if api.Status == http.StatusUnauthorized || api.Status == http.StatusForbidden {
+			return "cyber-brain refused the certificate of the platform"
+		}
+		if api.Status >= http.StatusInternalServerError {
+			return "cyber-brain answered with a failure"
+		}
+	case errors.As(err, &untrusted):
+		return "the certificate of cyber-brain is not trusted"
+	default:
+		return "cyber-brain is unreachable"
+	}
+	if c.control != nil && c.control.Ready(ctx) != nil {
+		return "the gRPC endpoint of cyber-brain is unreachable"
+	}
+	return ""
+}

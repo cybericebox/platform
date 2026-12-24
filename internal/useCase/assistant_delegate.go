@@ -11,6 +11,21 @@ import (
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 )
 
+// BrainConnection is the connection to cyber-brain with the answer of its last check.
+func (u *UseCase) BrainConnection(ctx context.Context, force bool) (assistantUseCase.ConnectionView, error) {
+	return u.Assistant.BrainConnection(ctx, force)
+}
+
+// ConnectBrain enrolls the platform at cyber-brain and replaces the stored connection.
+func (u *UseCase) ConnectBrain(ctx context.Context, in assistantUseCase.ConnectInput) (assistantUseCase.ConnectionView, error) {
+	return u.Assistant.ConnectBrain(ctx, in)
+}
+
+// DisconnectBrain removes the connection to cyber-brain.
+func (u *UseCase) DisconnectBrain(ctx context.Context) error {
+	return u.Assistant.DisconnectBrain(ctx)
+}
+
 // AssistantProxy passes one call of the authoring chat to cyber-brain as the user (the HTTP handler's port).
 func (u *UseCase) AssistantProxy(ctx context.Context, user uuid.UUID, call assistantUseCase.Call) (*http.Response, error) {
 	return u.Assistant.Proxy(ctx, user, call)
