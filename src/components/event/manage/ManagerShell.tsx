@@ -40,7 +40,8 @@ export function useManager() {
 }
 
 
-export function ManagerShell({event, children, onSection}: {event: PublicEventInfo; children: ReactNode; onSection?: (title: string | null) => void}) {
+// fallback: shown instead of the loader, redirect and screens of the access check (the global error screen uses it).
+export function ManagerShell({event, children, onSection, fallback}: {event: PublicEventInfo; children: ReactNode; onSection?: (title: string | null) => void; fallback?: ReactNode}) {
     const t = useT()
     const pathname = usePathname();
     const router = useRouter();
@@ -106,6 +107,7 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
         return () => onSection?.(null);
     }, [section, onSection]);
 
+    if (fallback && (!access.data || !profile.data)) return fallback;
     if (access.isPending || profile.isPending) return <EventLoading event={event} full label={t("manage.shell.checkingAccess")} />;
     if (access.isError) {
         const status = access.error instanceof ManageApiError ? access.error.status : 0;
@@ -116,10 +118,10 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
         // 403 held at enrolment: the call already sent the browser to the ID second-factor page.
         if (status === 403 && access.error instanceof ManageApiError && access.error.code === SECOND_FACTOR_ENROLMENT_REQUIRED) return <EventLoading event={event} full label={t("auth.secondFactorRedirect")} />;
         if (status === 403) return <NoAccessScreen title={t("manage.shell.forbiddenTitle")} homeHref="/" />;
-        return <EventErrorScreen title={t("manage.shell.loadFailedTitle")} body={t("manage.shell.loadFailedBody")} error={access.error} onRetry={() => void access.refetch()} page />;
+        return <OutageShell manage event={event}><EventErrorScreen title={t("manage.shell.loadFailedTitle")} body={t("manage.shell.loadFailedBody")} error={access.error} onRetry={() => void access.refetch()} page /></OutageShell>;
     }
 
-    if (profile.isError && !profile.data) return <EventErrorScreen title={t("manage.shell.loadFailedTitle")} body={t("manage.shell.loadFailedBody")} error={profile.error} onRetry={() => void profile.refetch()} page />;
+    if (profile.isError && !profile.data) return <OutageShell manage event={event}><EventErrorScreen title={t("manage.shell.loadFailedTitle")} body={t("manage.shell.loadFailedBody")} error={profile.error} onRetry={() => void profile.refetch()} page /></OutageShell>;
 
     return <ManualDraftProvider userID={profile.data?.ID ?? ""} eventID={event.EventID}><div className="event-manage-frame">
         <SiteBannerBar eventID={event.EventID} />

@@ -12,6 +12,7 @@ import {useEventFavicon} from "../useEventFavicon";
 import {OutageShell} from "../OutageShell";
 import {EventUnavailableScreen} from "../EventUnavailableScreen";
 import {loadFailure} from "@/utils/loadFailure";
+import {applyEventTheme} from "@/utils/applyEventTheme";
 
 export function ManagerBootstrap({children}: {children: ReactNode}) {
     const t = useT()
@@ -26,11 +27,7 @@ export function ManagerBootstrap({children}: {children: ReactNode}) {
 
     useEffect(() => {
         if (!event.data) return;
-        const root = document.documentElement;
-        root.style.setProperty("--ev-brand", event.data.Theme.Brand);
-        root.style.setProperty("--ev-accent-light", event.data.Theme.AccentLight);
-        root.style.setProperty("--ev-accent-dark", event.data.Theme.AccentDark);
-        root.style.setProperty("--ev-accent-live", event.data.Theme.AccentLive);
+        applyEventTheme(event.data.Theme);
     }, [event.data]);
 
     // Every /manage page carries «Event | Cyber ICE Box»; the route's own metadata
@@ -58,7 +55,7 @@ export function ManagerBootstrap({children}: {children: ReactNode}) {
         // visitor, and a redirect would reveal that it exists: one neutral screen for all three.
         // (An unknown event address answers without CORS headers; the query turns that into a 404.)
         if (failure === "notFound") return <EventUnavailableScreen />;
-        return <EventErrorScreen page body={t("error.load.body")} error={event.error} onRetry={() => void event.refetch()} />;
+        return <OutageShell manage><EventErrorScreen page body={t("error.load.body")} error={event.error} onRetry={() => void event.refetch()} /></OutageShell>;
     }
     return <EventBrandProvider logoURL={event.data.LogoURL} faviconURL={event.data.FaviconURL}><ManagerShell event={event.data} onSection={setSection}>{children}</ManagerShell></EventBrandProvider>;
 }

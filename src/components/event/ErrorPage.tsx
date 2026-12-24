@@ -23,6 +23,7 @@ export function platformErrorCode(error: unknown): number | undefined {
 //   page:  the app shell could not render; centered in the viewport with the thin footer. The footer
 //          brand is the event logo and name when the event is known, the platform crest otherwise
 //          (`platformBrand` forces the crest: the screen must not reveal an event).
+//   frame: the whole page failed inside the site frame: the column alone, the title is the h1.
 //   block: the shell is already there and only the content failed; the column alone, no footer.
 // A link to the main site (NEXT_PUBLIC_MAIN_SITE_URL, installation settings): shown only when that site is set (src/styles/cfg.css).
 // Without it the page has no "home" to lead to: `/` of this site would be the page itself (an unknown or hidden event).
@@ -31,7 +32,7 @@ export function MainSiteLink({className, children}: {className?: string; childre
 }
 
 export function ErrorPage({mode, code, title, text, children, refCode, ticket, report, role, platformBrand = false, homeHref, platformHome = false}: {
-    mode: "page" | "block";
+    mode: "page" | "frame" | "block";
     code: number;
     title: string | [string, string];
     text?: ReactNode;
@@ -48,7 +49,7 @@ export function ErrorPage({mode, code, title, text, children, refCode, ticket, r
 }) {
     const t = useT()
     const lines = typeof title === "string" ? title : title.map((line, i) => <Fragment key={line}>{i > 0 && " "}<span className="ib-error__line">{line}</span></Fragment>);
-    const Heading = mode === "page" ? "h1" : "h2";
+    const Heading = mode === "block" ? "h2" : "h1";
     const column = <>
         {code === 404 ? <NotFoundPicture /> : code === 403 ? <NoAccessPicture /> : <LoadErrorPicture />}
         <Heading className="ib-error__title">{lines}</Heading>
@@ -59,7 +60,7 @@ export function ErrorPage({mode, code, title, text, children, refCode, ticket, r
             : refCode !== undefined && <p className="ib-error__ref">{t("error.load.code", {code: refCode})}</p>}
         {report}
     </>;
-    if (mode === "block") return <div className="ib-error ib-error--block" role={role}><div className="ib-error__main">{column}</div></div>;
+    if (mode !== "page") return <div className="ib-error ib-error--block" role={role}><div className="ib-error__main">{column}</div></div>;
     return <div className="ib-error ib-error--page" role={role}>
         <main className="ib-error__main" id="main" tabIndex={-1}>{column}</main>
         <ErrorFooter platformBrand={platformBrand} homeHref={homeHref} platformHome={platformHome} />

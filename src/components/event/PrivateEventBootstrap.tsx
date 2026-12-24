@@ -17,6 +17,7 @@ import {EventBrandProvider} from "./EventBrandLogo";
 import {useEventFavicon} from "./useEventFavicon";
 import {OutageShell} from "./OutageShell";
 import {loadFailure} from "@/utils/loadFailure";
+import {applyEventTheme} from "@/utils/applyEventTheme";
 
 const PrivateEventContext = createContext<PublicEventInfo | null>(null);
 
@@ -43,11 +44,7 @@ export function PrivateEventBootstrap({children, initialEvent}: {children: React
     useEventFavicon(verifiedEvent?.FaviconURL);
     useEffect(() => {
         if (!verifiedEvent) return;
-        const root = document.documentElement;
-        root.style.setProperty("--ev-brand", verifiedEvent.Theme.Brand);
-        root.style.setProperty("--ev-accent-light", verifiedEvent.Theme.AccentLight);
-        root.style.setProperty("--ev-accent-dark", verifiedEvent.Theme.AccentDark);
-        root.style.setProperty("--ev-accent-live", verifiedEvent.Theme.AccentLive);
+        applyEventTheme(verifiedEvent.Theme);
         document.title = verifiedEvent.Name;
     }, [verifiedEvent]);
 
@@ -64,7 +61,7 @@ export function PrivateEventBootstrap({children, initialEvent}: {children: React
         // (An unknown event address answers without CORS headers; the query turns that into a 404.)
         if (failure === "notFound") return <EventUnavailableScreen />;
         // Any other failure (the backend answered with an error) is a load failure with a retry.
-        return <EventErrorScreen page body={t("error.load.body")} error={identity.error ?? access.error} onRetry={() => {void identity.refetch(); void access.refetch();}} />;
+        return <OutageShell><EventErrorScreen page body={t("error.load.body")} error={identity.error ?? access.error} onRetry={() => {void identity.refetch(); void access.refetch();}} /></OutageShell>;
     }
     const event = verifiedEvent!;
     return <EventBrandProvider logoURL={event.LogoURL} faviconURL={event.FaviconURL}><PrivateEventContext.Provider value={event}>

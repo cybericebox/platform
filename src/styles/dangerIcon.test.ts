@@ -8,7 +8,7 @@ const src = (file: string) => readFileSync(join(import.meta.dirname, "..", file)
 describe("danger icon buttons", () => {
     it("turn red on hover and keyboard focus, and the style is loaded", () => {
         expect(src("styles/danger-icon.css")).toMatch(/\.event-danger-icon\.event-danger-icon:is\(:hover,:focus-visible\)[^{]*\{[^}]*var\(--ib-danger-bg\)[^}]*var\(--ib-danger\)/)
-        expect(src("app/layout.tsx")).toContain('@/styles/danger-icon.css')
+        expect(src("app/siteStyles.ts")).toContain('@/styles/danger-icon.css')
     })
 
     it.each([

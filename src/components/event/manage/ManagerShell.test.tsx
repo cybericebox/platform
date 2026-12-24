@@ -43,6 +43,16 @@ afterEach(() => {
 });
 
 describe("ManagerShell access errors", () => {
+    it.each([["pending", () => new Promise(() => {})], ["refused", () => Promise.reject(new ManageApiError(401))]])("shows the given fallback, with no loader or redirect, while the access check is %s", async (_, answer) => {
+        getManageAccess.mockImplementation(answer);
+        const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+        render(<QueryClientProvider client={client}><ManagerShell event={event} fallback={<p>fallback frame</p>}><p>page</p></ManagerShell></QueryClientProvider>);
+        await vi.waitFor(() => expect(getManageAccess).toHaveBeenCalled());
+        expect(screen.getByText("fallback frame")).toBeTruthy();
+        expect(screen.queryByRole("status")).toBeNull();
+        expect(replace).not.toHaveBeenCalled();
+    });
+
     it("sends a visitor without a session straight to the sign-in with return_to on 401", async () => {
         getManageAccess.mockRejectedValue(new ManageApiError(401));
         renderShell();
