@@ -44,7 +44,9 @@ SELECT l.id, l.at, l.actor_id, l.action, l.scope_type, l.event_id, l.module_id, 
        COALESCE(NULLIF(btrim(concat_ws(' ', a.first_name, a.last_name)), ''), a.email, '')::text AS actor_name,
        COALESCE(NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''), u.email, sg.name, '')::text AS subject_name,
        COALESCE(NULLIF(l.role_name, ''), r.name, '')::text AS role_name,
-       COALESCE(NULLIF(e.internal_name, ''), e.name, x.name, '')::text AS object_name
+       COALESCE(NULLIF(e.internal_name, ''), e.name, x.name, '')::text AS object_name,
+       COALESCE(i.email, '')::text AS invited_email,
+       ((l.event_id IS NOT NULL AND e.id IS NULL) OR (l.module_id IS NOT NULL AND x.id IS NULL))::boolean AS object_deleted
 FROM access_grant_log l
          LEFT JOIN users a ON a.id = l.actor_id
          LEFT JOIN users u ON l.subject_type = 'user' AND u.id = l.subject_id
@@ -53,6 +55,7 @@ FROM access_grant_log l
          LEFT JOIN access_roles r ON r.key = l.role_key
          LEFT JOIN events e ON e.id = l.event_id
          LEFT JOIN exercises x ON x.id = l.module_id
+         LEFT JOIN event_staff_invitations i ON l.subject_type = 'invitation' AND i.id = l.subject_id
 WHERE (sqlc.arg(role_key)::text = '' OR l.role_key = sqlc.arg(role_key)::text)
   AND (sqlc.arg(before_id)::bigint = 0 OR l.id < sqlc.arg(before_id)::bigint)
   AND (sqlc.narg(event_id)::uuid IS NULL OR l.event_id = sqlc.narg(event_id)::uuid)

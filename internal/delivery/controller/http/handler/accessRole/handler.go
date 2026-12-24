@@ -628,7 +628,10 @@ type journalEntryResponse struct {
 	SubjectType string     `json:"SubjectType"`
 	SubjectID   *uuid.UUID `json:"SubjectID"`
 	SubjectName string     `json:"SubjectName"`
-	GroupID     *uuid.UUID `json:"GroupID"`
+	// SubjectEmail is the address of an invitation; empty without the right to personal data.
+	SubjectEmail  string     `json:"SubjectEmail"`
+	ObjectDeleted bool       `json:"ObjectDeleted"`
+	GroupID       *uuid.UUID `json:"GroupID"`
 	GroupName   string     `json:"GroupName"`
 	// AddedRights and RemovedRights are what a change of a role did to its rights.
 	AddedRights   []string `json:"AddedRights"`
@@ -685,7 +688,7 @@ func (h *Handler) journal(c *gin.Context) {
 	for i, e := range page.Entries {
 		out.Entries[i] = journalEntryResponse{ID: e.ID, At: e.At, ActorID: e.ActorID, ActorName: e.ActorName, Action: e.Action, Scope: e.Scope,
 			EventID: e.EventID, ModuleID: e.ModuleID, ObjectName: e.ObjectName, SubjectType: e.SubjectType, SubjectID: e.SubjectID,
-			SubjectName: e.SubjectName, GroupID: e.GroupID, GroupName: e.GroupName, AddedRights: e.AddedRights,
+			SubjectName: e.SubjectName, SubjectEmail: e.SubjectEmail, ObjectDeleted: e.ObjectDeleted, GroupID: e.GroupID, GroupName: e.GroupName, AddedRights: e.AddedRights,
 			RemovedRights: e.RemovedRights, Role: e.Role, RoleName: e.RoleName, Reason: e.Reason}
 	}
 	c.Header("Cache-Control", "private, no-store")

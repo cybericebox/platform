@@ -105,16 +105,21 @@ func (u *Roles) ListAccessGrants(ctx context.Context, o Object) ([]Grant, error)
 	return out, nil
 }
 
+// A right that sleeps for the lack of a second factor shows nothing more, and does not refuse the list itself.
 func (u *Roles) mayReadAddresses(ctx context.Context, actor uuid.UUID, give rights.Right, on rights.Object) (bool, error) {
 	checker := u.checker(u.repo)
-	ok, err := checker.Check(ctx, actor, give, on)
-	if err == nil && !ok {
-		ok, err = checker.Check(ctx, actor, rights.UsersPersonal, rights.All())
-	}
+	here, err := checker.Access(ctx, actor, on)
 	if err != nil {
 		return false, platformErr(err, "Failed to read your rights")
 	}
-	return ok, nil
+	if here.Active.Has(give) {
+		return true, nil
+	}
+	everywhere, err := checker.Access(ctx, actor, rights.All())
+	if err != nil {
+		return false, platformErr(err, "Failed to read your rights")
+	}
+	return everywhere.Active.Has(rights.UsersPersonal), nil
 }
 
 // roleFits says whether the role can be given on the object. The owner of an event changes by replacing them, and the
