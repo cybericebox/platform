@@ -6832,17 +6832,11 @@
   "stepUp.factor.body": "Add a passkey or an authenticator app in the security of your account.",
   "stepUp.factor.close": "Close",
   "stepUp.factor.open": "Open security",
+  "stepUp.windowWaiting": "Confirm in the window that opened.",
+  "stepUp.windowBlocked": "The browser did not open the window.",
+  "stepUp.windowClosed": "The window was closed without a confirmation.",
+  "stepUp.windowAgain": "Open the window again",
   "stepUp.title": "Confirm it is you",
-  "stepUp.methods": "How to confirm",
-  "stepUp.method.totp": "Code from the authenticator app",
-  "stepUp.method.passkey": "Passkey",
-  "stepUp.code": "Code from the app",
-  "stepUp.password": "Current password",
-  "stepUp.passkeyHint": "The confirmation opens in a new tab.",
-  "stepUp.recentSignInHint": "No password: a recent sign-in confirms it is you.",
   "stepUp.submit": "Confirm",
-  "stepUp.submitPasskey": "Confirm with a passkey",
-  "stepUp.confirming": "Confirming…",
-  "stepUp.loadError": "Could not load the ways to confirm",
-  "stepUp.useRecoveryCode": "Sign in with a recovery code"
+  "stepUp.confirming": "Confirming…"
 }
