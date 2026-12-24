@@ -62,7 +62,7 @@ import { headerStatus } from "@/lib/catalogList"
 import { useReturnContext } from "@/components/shell/ReturnContext"
 import { canDuplicate, defaultOwner, editorPermissions, infrastructureAllowed, isReadOnlyCatalogView, ownerOptions } from "@/lib/exerciseRights"
 import { SelectMenu } from "@/components/ui/select-menu"
-import { AccessDialog } from "./AccessDialog"
+import { ModuleAccessDialog } from "./ModuleAccessDialog"
 import { EventReturnCallout, InfrastructureBlockedNote, ReadOnlyBanner } from "./EventBanners"
 import { DuplicateDialog } from "./DuplicateDialog"
 import { ProposeDialog } from "./ProposeDialog"
@@ -480,8 +480,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
       onClose={() => setDialog(null)} prepareReplacement={editor.prepareImportReplacement} cancelReplacement={editor.cancelImportReplacement}
       recordDispatch={editor.recordImportDispatch} onReconcile={editor.reconcileImportReplacement} />}
     {dialog === "export" && exercise && <ExportDialog exerciseIds={[exercise.ID]} onClose={() => setDialog(null)} />}
-    {dialog === "access" && exercise && <AccessDialog exercise={exercise} originEventName={originEventName} onClose={() => setDialog(null)}
-      onSaved={(updated) => { editor.setExercise(updated) }} />}
+    {dialog === "access" && exercise && <ModuleAccessDialog canSeeGroups={Boolean(access?.IsAdmin)} onClose={() => setDialog(null)} />}
     {dialog === "duplicate" && exercise && <DuplicateDialog module={{ ID: exercise.ID, Name: exercise.Name }} onClose={() => setDialog(null)} />}
     {dialog === "propose" && exercise && <ProposeDialog exerciseId={exercise.ID} onClose={() => setDialog(null)}
       onProposed={(proposal) => { editor.setExercise({ ...exercise, PendingProposalID: proposal.ID }); setDialog(null) }} />}

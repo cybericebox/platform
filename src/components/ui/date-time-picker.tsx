@@ -13,6 +13,8 @@ import { HoverTooltip } from "@/components/ui/hover-tooltip"
 // the viewer's own time zone (shown next to the value).
 
 type Props = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "value" | "onChange"> & {
+  /** What an empty field says instead of “pick a date”. */
+  placeholder?: string
   value: string
   onChange: (value: string) => void
   allowClear?: boolean
@@ -76,7 +78,7 @@ function zoneLabel(at: Date = new Date()): { zone: string; offset: string } {
   return { zone, offset }
 }
 
-export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(function DateTimePicker({ value, onChange, allowClear, max, displayInstant, locale = getLocale(), wrapValue, describeValue, onBlur, disabled, id, name, "aria-label": ariaLabel, "aria-describedby": describedBy, "aria-invalid": invalid, ...rest }, ref) {
+export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(function DateTimePicker({ value, onChange, allowClear, max, displayInstant, locale = getLocale(), wrapValue, describeValue, placeholder, onBlur, disabled, id, name, "aria-label": ariaLabel, "aria-describedby": describedBy, "aria-invalid": invalid, ...rest }, ref) {
   const t = useT()
   const chosen = selectedDate(value)
   const [open, setOpen] = React.useState(false)
@@ -170,7 +172,7 @@ export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(functio
 
   return <Popover.Root open={open} onOpenChange={openChange}>
     <Popover.Trigger {...rest} ref={ref} id={id} name={name} type="button" aria-label={ariaLabel} aria-describedby={[describedBy, describeValue ? `${valueId} ${zoneId}` : ""].filter(Boolean).join(" ") || undefined} aria-haspopup="dialog" data-invalid={invalid} aria-invalid={invalid} disabled={disabled} onBlur={onBlur} className={`${wrapValue ? "h-auto min-h-10 py-2 leading-5 [&>span:first-child]:whitespace-normal [&>span:first-child]:break-words" : "h-10"} flex w-full items-center gap-2 rounded-md border border-border bg-card px-3 text-left text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50`}>
-      <span id={valueId} className={`min-w-0 flex-1 ${wrapValue ? "" : "truncate"} tabular-nums ${chosen ? "" : "text-placeholder"}`}>{chosen ? t("ui.dateTime.value", { date: dateLabel(chosen, locale), time: `${pad(time.hour)}:${pad(time.minute)}` }) : t("ui.dateTime.placeholder")}</span>
+      <span id={valueId} className={`min-w-0 flex-1 ${wrapValue ? "" : "truncate"} tabular-nums ${chosen ? "" : "text-placeholder"}`}>{chosen ? t("ui.dateTime.value", { date: dateLabel(chosen, locale), time: `${pad(time.hour)}:${pad(time.minute)}` }) : placeholder ?? t("ui.dateTime.placeholder")}</span>
       {chosen && <HoverTooltip text={zone} className="shrink-0"><span id={zoneId} className="text-xs tabular-nums text-muted-foreground">{offset}{describeValue && <span className="sr-only"> {zone}</span>}</span></HoverTooltip>}
       <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
     </Popover.Trigger>
