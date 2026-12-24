@@ -167,8 +167,8 @@ function MoreMenu(props: ExerciseHeaderProps) {
       </DropdownMenuGroup>
       {access && <>
         <DropdownMenuSeparator />
-        <DropdownMenuGroup aria-label={t("admin.exGeneral.access")}>
-          {props.onAccess && <DropdownMenuItem className="gap-2" onSelect={props.onAccess}><ShieldCheck aria-hidden="true" className={ICON} />{t("exercises.access.button")}</DropdownMenuItem>}
+        <DropdownMenuGroup aria-label={t("exercises.grants.title")}>
+          {props.onAccess && <DropdownMenuItem className="gap-2" onSelect={props.onAccess}><ShieldCheck aria-hidden="true" className={ICON} />{t("exercises.grants.menu")}</DropdownMenuItem>}
           {props.onPropose && <>
             <DropdownMenuItem className="gap-2" disabled={busy || props.proposalPending} onSelect={props.onPropose}><Send aria-hidden="true" className={ICON} />{t("exercises.propose.button")}</DropdownMenuItem>
             {props.proposalPending && <p className="px-2 pb-1.5 pl-8 text-xs text-muted-foreground">{t("exercises.badge.pending")}</p>}

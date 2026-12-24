@@ -3,11 +3,10 @@
  *
  * POST /api/exercises/:id/proposals {Note} (managers of the owner event);
  * GET /api/exercises/proposals?status= (admins);
- * POST /api/exercises/proposals/:id/approve {Name?, AccessLevel, EventIDs, Note};
+ * POST /api/exercises/proposals/:id/approve {Name?, Note};
  * POST /api/exercises/proposals/:id/reject {Note}.
  */
 import { apiGet, apiPost } from "@/api/client"
-import type { AccessLevel } from "./catalog"
 
 const BASE = "/api/exercises"
 
@@ -62,8 +61,6 @@ export async function listProposals(status: ProposalStatus = "pending"): Promise
 
 export type ApproveInput = {
   Name?: string
-  AccessLevel: Exclude<AccessLevel, "">
-  EventIDs: string[]
   Note: string
 }
 
@@ -72,8 +69,8 @@ export async function approveProposal(proposalId: string, input: ApproveInput): 
   const name = input.Name?.trim()
   const body = {
     ...(name ? { Name: name } : {}),
-    AccessLevel: input.AccessLevel,
-    EventIDs: input.AccessLevel === "selected" ? input.EventIDs : [],
+    // The server still reads an access level of the copy; access belongs to people now.
+    AccessLevel: "none",
     Note: input.Note.trim(),
   }
   return normalizeProposal(await apiPost<RawProposal>(`${BASE}/proposals/${proposalId}/approve`, body))

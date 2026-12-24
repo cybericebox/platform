@@ -12,8 +12,6 @@ import type { OffsetPage } from "@/api/pagination"
 const BASE = "/api/exercises"
 
 export type ExerciseScope = "catalog" | "event"
-/** Catalog access level ("none" = no event may use it); "" for event-scoped exercises. */
-export type AccessLevel = "selected" | "own" | "none" | ""
 export type ForkedFrom = { ExerciseID: string; ExerciseName: string; VersionID: string }
 export type EventRef = { ID: string; Name: string }
 /** Server-derived single status of a list item. */
@@ -40,10 +38,6 @@ export type ExerciseOwnership = {
   OwnerEventID: string | null
   OwnerEventName: string
   OwnerEvent: EventRef | null
-  AccessLevel: AccessLevel
-  AccessEventIDs: string[]
-  /** Names of AccessEventIDs (admins only; empty for others). */
-  AccessEvents: EventRef[]
   OriginEventID: string | null
   ForkedFrom: ForkedFrom | null
   Infrastructure: boolean
@@ -170,7 +164,7 @@ export type ExercisesPageFilter = {
   sortDir: "asc" | "desc"
 }
 
-type RawOwnership = Partial<Omit<ExerciseOwnership, "AccessEventIDs" | "AccessEvents">> & { AccessEventIDs?: string[] | null; AccessEvents?: EventRef[] | null }
+type RawOwnership = Partial<ExerciseOwnership>
 type RawExerciseListItem = Omit<ExerciseListItem, "Tags" | "ArchivedAt" | "Status" | "AuthorID" | "AuthorName" | "AvgDifficulty" | "TaskCount" | "TaskNames" | "VariantCount" | keyof ExerciseOwnership> & RawOwnership & {
   Tags: string[] | null
   ArchivedAt?: string | null
@@ -197,9 +191,6 @@ export function normalizeOwnership(raw: RawOwnership): ExerciseOwnership {
     OwnerEventID: raw.OwnerEventID ?? null,
     OwnerEventName: raw.OwnerEventName || raw.OwnerEvent?.Name || "",
     OwnerEvent: raw.OwnerEvent ?? null,
-    AccessLevel: scope === "event" ? "" : raw.AccessLevel ?? "",
-    AccessEventIDs: raw.AccessEventIDs ?? raw.AccessEvents?.map((event) => event.ID) ?? [],
-    AccessEvents: raw.AccessEvents ?? [],
     OriginEventID: raw.OriginEventID ?? null,
     ForkedFrom: raw.ForkedFrom ?? null,
     Infrastructure: raw.Infrastructure ?? false,
@@ -307,13 +298,6 @@ export async function getExerciseUsage(id: string): Promise<ExerciseUsage> {
   return { Events: raw?.Events ?? [] }
 }
 
-export type AccessInput = { AccessLevel: Exclude<AccessLevel, "">; EventIDs: string[] }
-
-/** PUT /api/exercises/:id/access — admins, catalog exercises only. */
-export async function setExerciseAccess(id: string, input: AccessInput): Promise<Exercise> {
-  const body: AccessInput = { AccessLevel: input.AccessLevel, EventIDs: input.AccessLevel === "selected" ? input.EventIDs : [] }
-  return normalizeExercise(await apiPut<RawExercise>(`${BASE}/${id}/access`, body))
-}
 
 /** Defaults for an exercise without W4 ownership data (a plain catalog exercise). */
 export const DEFAULT_OWNERSHIP: ExerciseOwnership = normalizeOwnership({})

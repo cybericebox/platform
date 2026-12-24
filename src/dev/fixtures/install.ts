@@ -184,6 +184,18 @@ export function installFixtures(): void {
       return json(query.get("booked") ? [booking(soon(3))] : [])
     }
     if (path === "/api/exercises/access") return json(FIXTURE_ACCESS)
+    if (path === "/api/access/groups") return json([{ ID: "fx-group", Name: "Викладачі кафедри" }])
+    // Who may use the module: the signed-in person is its author, so the dialog can be tried in full.
+    if (path.endsWith("/grants") && method === "GET") {
+      const grant = (ID: string, SubjectID: string, SubjectName: string, SubjectEmail: string, Role: string, extra: object = {}) =>
+        ({ ID, SubjectType: "user", SubjectID, SubjectName, SubjectEmail, Role, ExpiresAt: null, AttachedEvents: 0, ...extra })
+      return json([
+        grant("fx-g0", FIXTURE_ME.ID, "Ірина Бондар", "iryna.bondar@example.test", "module_owner"),
+        grant("fx-g1", "u-2", "Олена Коваль", "olena.koval@example.test", "module_uses", { AttachedEvents: 3 }),
+        grant("fx-g2", "u-3", "Андрій Мельник", "andrii.melnyk@example.test", "catalog_editor"),
+        grant("fx-g3", "fx-group", "Викладачі кафедри", "", "catalog_reader", { SubjectType: "group", ExpiresAt: "2027-06-30T15:00:00Z" }),
+      ])
+    }
     if (path === "/api/exercises/capabilities") {
       const caps = buildCapabilities(sw.labs, sw.maxGateways)
       const lab = caps.LabCapabilities && machine ? { ...caps.LabCapabilities, Profiles: { ...caps.LabCapabilities.Profiles, vm: machineMode === "nokvm" ? "none" as const : "all" as const }, PlatformProfiles: { container: true, microvm: true, vm: true }, Access: { ...caps.LabCapabilities.Access, vnc: "all" as const } } : caps.LabCapabilities

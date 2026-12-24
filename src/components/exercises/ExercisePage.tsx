@@ -58,11 +58,13 @@ import { canPublishExercise, exerciseBadgeKind, formatExerciseDate, formatExerci
 import { useExerciseLeaveGuard } from "@/lib/useExerciseLeaveGuard"
 import { useRole } from "@/lib/useRole"
 import { useExerciseAccess } from "@/components/shell/AccessContext"
+import { getExercise } from "@/api/exercises/catalog"
+import { toastApiError } from "@/components/ui/toastApiError"
 import { headerStatus } from "@/lib/catalogList"
 import { useReturnContext } from "@/components/shell/ReturnContext"
 import { canDuplicate, defaultOwner, editorPermissions, infrastructureAllowed, isReadOnlyCatalogView, ownerOptions } from "@/lib/exerciseRights"
 import { SelectMenu } from "@/components/ui/select-menu"
-import { AccessDialog } from "./AccessDialog"
+import { ModuleAccessDialog } from "./ModuleAccessDialog"
 import { EventReturnCallout, InfrastructureBlockedNote, ReadOnlyBanner } from "./EventBanners"
 import { DuplicateDialog } from "./DuplicateDialog"
 import { ProposeDialog } from "./ProposeDialog"
@@ -344,9 +346,9 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   // The internal notes are for full access only (admins, the owner event's owners/managers); the API blanks them
   // for other readers, so the fields are left out instead of showing empty.
   const showNotes = Boolean(access?.IsAdmin) || permissions.write
-  const canManageAccess = Boolean(exercise && exercise.Scope === "catalog" && rights.manageAccess && !archived && !isVersion)
+  // The author gives access; full access sees the list and names an author for a module left without one.
+  const canManageAccess = Boolean(exercise && exercise.Scope === "catalog" && (rights.manageAccess || access?.IsAdmin) && !archived && !isVersion)
   const canPropose = Boolean(exercise && exercise.Scope === "event" && rights.propose && exercise.PublishedVersionID && !archived && !isVersion)
-  const originEventName = exercise?.OriginEventID ? access?.Events.find((event) => event.ID === exercise.OriginEventID)?.Name : undefined
   const version = editor.version
   // One selected-version context; published-only readers never see working-copy state.
   const unpublishedWork = Boolean(exercise?.HasChanges || (editing && (saveStatus === "pending" || saveStatus === "saving" || saveStatus === "error")))
@@ -360,7 +362,6 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     isVm={(issue) => editor.draftForm.getValues("Variants").some((variant) => variant.Topology.Devices.some((device) => device.ID === issue.DeviceID && device.Profile === "vm"))} /> : undefined
   const pageData = {
     identityForm: editor.identityForm, exercise, publishedVersion, publishedAt,
-    eventName: (id: string) => access?.Events.find((event) => event.ID === id)?.Name,
     status: exercise ? headerStatus({ ...exercise, HasChanges: !readOnly && unpublishedWork }) : "none",
     resources: editor.version?.Resources ?? null,
     usageEvents: actions.usageEvents.map((event) => event.Name),
@@ -480,8 +481,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
       onClose={() => setDialog(null)} prepareReplacement={editor.prepareImportReplacement} cancelReplacement={editor.cancelImportReplacement}
       recordDispatch={editor.recordImportDispatch} onReconcile={editor.reconcileImportReplacement} />}
     {dialog === "export" && exercise && <ExportDialog exerciseIds={[exercise.ID]} onClose={() => setDialog(null)} />}
-    {dialog === "access" && exercise && <AccessDialog exercise={exercise} originEventName={originEventName} onClose={() => setDialog(null)}
-      onSaved={(updated) => { editor.setExercise(updated) }} />}
+    {dialog === "access" && exercise && <ModuleAccessDialog moduleId={exercise.ID} onClose={() => setDialog(null)} onAuthorChanged={() => void getExercise(exercise.ID).then(editor.setExercise).catch(toastApiError)} />}
     {dialog === "duplicate" && exercise && <DuplicateDialog module={{ ID: exercise.ID, Name: exercise.Name }} onClose={() => setDialog(null)} />}
     {dialog === "propose" && exercise && <ProposeDialog exerciseId={exercise.ID} onClose={() => setDialog(null)}
       onProposed={(proposal) => { editor.setExercise({ ...exercise, PendingProposalID: proposal.ID }); setDialog(null) }} />}

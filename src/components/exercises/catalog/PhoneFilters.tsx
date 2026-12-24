@@ -53,7 +53,6 @@ export function PhoneFilters({ filters, isAdmin, eventOptions, authorLabel, onAu
   }, [onAuthorsLoaded, t])
   const authors = useLoadedOptions(loadAuthors, open)
   const statuses = STATUS_FILTERS.filter((status) => status !== "archived" || isAdmin)
-  const eventsMode = filters.scope || "all"
   return <div className="catalog-sheet-fields">
     <FilterField label={t("exercises.catalog.sortBy")}>
       <Chips label={t("exercises.catalog.sortBy")}>
@@ -86,8 +85,8 @@ export function PhoneFilters({ filters, isAdmin, eventOptions, authorLabel, onAu
         </Chips>}
       </OptionsBlock></div>
     </FilterField>
-    {(eventOptions.length > 0 || filters.events.length > 0) && <FilterField label={t(`exercises.filter.events.${eventsMode}`)} help={[t(`exercises.help.events.${eventsMode}`)]}>
-      <Chips label={t(`exercises.filter.events.${eventsMode}`)}>
+    {filters.scope === "event" && (eventOptions.length > 0 || filters.events.length > 0) && <FilterField label={t("exercises.filter.events.event")} help={[t("exercises.help.events.event")]}>
+      <Chips label={t("exercises.filter.events.event")}>
         {eventOptions.map((event) => <Chip key={event.ID} on={filters.events.includes(event.ID)} onClick={() => onChange({ events: toggle(filters.events, event.ID) })}>{event.Name || event.Tag || event.ID}</Chip>)}
       </Chips>
     </FilterField>}

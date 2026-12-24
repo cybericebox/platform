@@ -1,13 +1,13 @@
 /**
  * bulk.ts — bulk actions of the catalog table.
  *
- * POST /api/exercises/bulk/archive | bulk/unarchive {IDs}, PUT /api/exercises/bulk/access {IDs, AccessLevel, EventIDs}
+ * POST /api/exercises/bulk/archive | bulk/unarchive {IDs}
  * → {Changed, Skipped, Items: [{ID, Exercise (the changed card) | null, Code (why it was skipped; 0 when changed)}]}.
  * Each task is checked on the server by the rule of its single-task route. The selection goes in chunks, so the
  * button can show the progress.
  */
-import { ApiError, apiPost, apiPut } from "@/api/client"
-import { normalizeExercise, type AccessInput, type Exercise, type RawExercise } from "./catalog"
+import { ApiError, apiPost } from "@/api/client"
+import { normalizeExercise, type Exercise, type RawExercise } from "./catalog"
 
 const BASE = "/api/exercises/bulk"
 
@@ -28,12 +28,6 @@ export async function bulkArchive(ids: string[]): Promise<BulkItem[]> {
 
 export async function bulkUnarchive(ids: string[]): Promise<BulkItem[]> {
   return normalize(await apiPost<RawBulkResult>(`${BASE}/unarchive`, { IDs: ids }))
-}
-
-export async function bulkSetAccess(ids: string[], input: AccessInput): Promise<BulkItem[]> {
-  return normalize(await apiPut<RawBulkResult>(`${BASE}/access`, {
-    IDs: ids, AccessLevel: input.AccessLevel, EventIDs: input.AccessLevel === "selected" ? input.EventIDs : [],
-  }))
 }
 
 /** The code a task of a lost request is reported with: the API code, or -1 (no answer). */

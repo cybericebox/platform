@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import type { Exercise, ExerciseListItem, ExercisesPageFilter } from "@/api/exercises/catalog"
 import { LIST_EXTRAS, OWNERSHIP } from "@/test/exerciseFixtures"
 import {
-  accessInfo, catalogStatus, clearedFilters, countActiveFilters, defaultFilters, difficultyLevel, difficultyName, filtersFromSearch, filtersToSearch,
+  catalogStatus, clearedFilters, countActiveFilters, defaultFilters, difficultyLevel, difficultyName, filtersFromSearch, filtersToSearch,
   hasActiveFilters, loadCatalogPage, MAX_AUTHORS, MAX_EVENTS, mergeCardIntoRow, statusQuery, type CatalogFilters,
 } from "./catalogList"
 
@@ -45,30 +45,14 @@ describe("catalogStatus", () => {
   })
 })
 
-describe("accessInfo", () => {
-  it("names the owner event of an event exercise", () => {
-    expect(accessInfo({ ...OWNERSHIP, Scope: "event", OwnerEventName: "Winter CTF", AccessLevel: "" }))
-      .toEqual({ kind: "event", eventName: "Winter CTF", eventIds: [] })
-  })
-
-  it("maps catalog access levels", () => {
-    expect(accessInfo({ ...OWNERSHIP, AccessLevel: "selected", AccessEventIDs: ["e1", "e2"] }))
-      .toEqual({ kind: "selected", eventName: "", eventIds: ["e1", "e2"] })
-    expect(accessInfo({ ...OWNERSHIP, AccessLevel: "own", OriginEventID: "e9" }))
-      .toEqual({ kind: "own", eventName: "", eventIds: ["e9"] })
-    expect(accessInfo({ ...OWNERSHIP, AccessLevel: "none" }).kind).toBe("none")
-    expect(accessInfo({ ...OWNERSHIP, AccessLevel: "" }).kind).toBe("unknown")
-  })
-})
-
 describe("filters and the URL", () => {
   it("round-trips every filter", () => {
     const filters: CatalogFilters = {
       search: "sql", tags: ["web", "crypto"], tagMode: "any", notTags: ["legacy"], statuses: ["changed", "archived"], authors: ["u1", "u2"],
-      difficultyMin: 2, difficultyMax: 4, scope: "catalog", events: ["e1", "e2"], infrastructure: "no", suitability: "mixed", sortBy: "difficulty", sortDir: "asc",
+      difficultyMin: 2, difficultyMax: 4, scope: "event", events: ["e1", "e2"], infrastructure: "no", suitability: "mixed", sortBy: "difficulty", sortDir: "asc",
     }
     const query = filtersToSearch(filters, true)
-    expect(query).toBe("q=sql&tag=web&tag=crypto&tagmode=any&notag=legacy&status=changed&status=archived&author=u1&author=u2&dmin=2&dmax=4&scope=catalog&event=e1&event=e2&infra=no&suitability=mixed&sort=difficulty&dir=asc")
+    expect(query).toBe("q=sql&tag=web&tag=crypto&tagmode=any&notag=legacy&status=changed&status=archived&author=u1&author=u2&dmin=2&dmax=4&scope=event&event=e1&event=e2&infra=no&suitability=mixed&sort=difficulty&dir=asc")
     expect(filtersFromSearch(query, true)).toEqual(filters)
   })
 
@@ -143,12 +127,12 @@ describe("server query", () => {
   it("sends every filter in one paged request", async () => {
     const fetchPage = vi.fn(async (filter: ExercisesPageFilter) => ({ Items: [row("a")], Total: 7, Page: filter.page, PageSize: filter.pageSize }))
     const res = await loadCatalogPage(fetchPage, filters({
-      events: ["e1", "e2"], scope: "catalog", statuses: ["changed", "draft"], sortBy: "author", tags: ["web"], notTags: ["old"],
+      events: ["e1", "e2"], scope: "event", statuses: ["changed", "draft"], sortBy: "author", tags: ["web"], notTags: ["old"],
       authors: ["u1"], difficultyMin: 2, difficultyMax: 5,
     }), 2, 25)
     expect(fetchPage).toHaveBeenCalledTimes(1)
     expect(fetchPage).toHaveBeenCalledWith(expect.objectContaining({
-      events: ["e1", "e2"], scope: "catalog", statuses: ["changed", "draft_only"], sortBy: "author", page: 2, pageSize: 25,
+      events: ["e1", "e2"], scope: "event", statuses: ["changed", "draft_only"], sortBy: "author", page: 2, pageSize: 25,
       withTags: ["web"], withoutTags: ["old"], authors: ["u1"], difficultyMin: 2, difficultyMax: 5,
     }))
     expect(res.Total).toBe(7)
@@ -161,7 +145,7 @@ describe("server query", () => {
       expect(fetchPage.mock.calls[0][0]).not.toHaveProperty(key)
     }
     const many = (prefix: string) => Array.from({ length: MAX_EVENTS + 5 }, (_, i) => `${prefix}${i}`)
-    await loadCatalogPage(fetchPage, filters({ events: many("e"), authors: many("u") }), 1, 50)
+    await loadCatalogPage(fetchPage, filters({ scope: "event", events: many("e"), authors: many("u") }), 1, 50)
     expect(fetchPage.mock.calls[1][0].events).toHaveLength(MAX_EVENTS)
     expect(fetchPage.mock.calls[1][0].authors).toHaveLength(MAX_AUTHORS)
   })
@@ -173,12 +157,11 @@ describe("mergeCardIntoRow", () => {
     CreatedAt: "", CreatedBy: null, UpdatedAt: "2026-10-19T10:00:00Z", UpdatedBy: null, ...patch,
   })
 
-  it("takes the archive mark, the access and the update time from the changed card, keeps the row's own fields", () => {
+  it("takes the archive mark and the update time from the changed card, keeps the row's own fields", () => {
     const permissions = { CanRead: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
     const merged = mergeCardIntoRow(row("a", { Status: "published", AuthorName: "Ann", AvgDifficulty: 3, Permissions: permissions }),
-      card({ ArchivedAt: "2026-10-19T10:00:00Z", AccessLevel: "selected", AccessEventIDs: ["e1"], AccessEvents: [{ ID: "e1", Name: "Winter" }] }))
-    expect(merged).toMatchObject({ ArchivedAt: "2026-10-19T10:00:00Z", Status: "archived", AccessLevel: "selected", AccessEventIDs: ["e1"],
-      UpdatedAt: "2026-10-19T10:00:00Z", AuthorName: "Ann", AvgDifficulty: 3, Permissions: permissions })
+      card({ ArchivedAt: "2026-10-19T10:00:00Z" }))
+    expect(merged).toMatchObject({ ArchivedAt: "2026-10-19T10:00:00Z", Status: "archived", AuthorName: "Ann", AvgDifficulty: 3, Permissions: permissions })
   })
 
   it("derives the status of an unarchived task from its card", () => {
@@ -187,8 +170,8 @@ describe("mergeCardIntoRow", () => {
     expect(mergeCardIntoRow(row("a", { Status: "archived", ArchivedAt: "x" }), card({ PublishedVersionID: null, DraftVersionID: "d" })).Status).toBe("draft_only")
   })
 
-  it("keeps the row's status when only the access changed", () => {
-    expect(mergeCardIntoRow(row("a", { Status: "changed" }), card({ AccessLevel: "none" })).Status).toBe("changed")
+  it("keeps the row's status when the archive mark did not change", () => {
+    expect(mergeCardIntoRow(row("a", { Status: "changed" }), card({})).Status).toBe("changed")
   })
 })
 

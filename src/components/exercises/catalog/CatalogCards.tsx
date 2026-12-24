@@ -7,23 +7,12 @@ import { Copy } from "lucide-react"
 import type { ExerciseListItem } from "@/api/exercises/catalog"
 import { RowActions } from "@/components/exercises/RowActions"
 import { InfrastructureIcon } from "@/components/exercises/OwnershipBadges"
-import { t } from "@/i18n/t"
-import { accessInfo } from "@/lib/catalogList"
 import { cn } from "@/utils/cn"
 import { StatusCell, SuitabilityBadge, UpdatedCell } from "./CatalogCells"
 import { CatalogFooter } from "./CatalogFooter"
 
-/** Who may use the task, in one short line (the card has no popover for the event list). */
-function accessLine(item: ExerciseListItem): string {
-  const info = accessInfo(item)
-  if (info.kind === "event") return info.eventName ? t("exercises.accessCol.event", { name: info.eventName }) : t("exercises.badge.event")
-  if (info.kind === "selected") return info.eventIds.length ? t("exercises.accessCol.selectedCount", { count: info.eventIds.length }) : t("exercises.access.level.selected")
-  if (info.kind === "unknown") return ""
-  return t(`exercises.access.level.${info.kind}`)
-}
-
 /**
- * The catalog on a phone: one card per task (name, status, access, counts, author, date), the whole card opens the
+ * The catalog on a phone: one card per task (name, status, owner event, counts, author, date), the whole card opens the
  * task. The sort is chosen in the filter sheet; the line above the cards names it.
  */
 export function CatalogCards({ rows, sortBy, sortDir, total, page, pageSize, onPage, busy, state, duplicable, onDuplicate }: {
@@ -51,7 +40,7 @@ export function CatalogCards({ rows, sortBy, sortDir, total, page, pageSize, onP
           {/* Above the link that covers the card. */}
           {duplicable?.(item) && <RowActions className="relative z-10 -my-1.5 shrink-0 opacity-100" actions={[{ key: "duplicate", label: t("exercises.duplicate.actionNamed", { name: item.Name }), icon: <Copy aria-hidden="true" className="h-4 w-4" />, onSelect: () => onDuplicate?.(item) }]} />}
         </div>
-        <p className="catalog-card-line flex flex-wrap items-center gap-x-2">{accessLine(item)}<SuitabilityBadge suitability={item.Suitability} /></p>
+        <p className="catalog-card-line flex flex-wrap items-center gap-x-2">{item.Scope === "event" && <span>{item.OwnerEventName ? t("exercises.accessCol.event", { name: item.OwnerEventName }) : t("exercises.badge.event")}</span>}<SuitabilityBadge suitability={item.Suitability} /></p>
         <p className="catalog-card-line">
           {item.TaskCount !== null && <span>{t("exercises.catalog.cardSubtasks", { count: item.TaskCount })}</span>}
           {item.VariantCount !== null && <span>{t("exercises.catalog.cardVariants", { count: item.VariantCount })}</span>}

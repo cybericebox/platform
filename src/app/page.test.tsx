@@ -43,7 +43,7 @@ vi.mock('@/components/exercises/ImportDialog', () => ({
 vi.mock('@/api/exercises/archiveJobs', () => ({ getImportJob: vi.fn(), listRunningImports: vi.fn().mockResolvedValue([]), JOB_POLL_MS: 5, isPassing: () => false }))
 vi.mock('@/components/ui/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
-import { getCatalogColumns, getExercise, listExerciseAuthors, listExercisesPage, listExerciseTags, saveCatalogColumns } from '@/api/exercises/catalog'
+import { getCatalogColumns, listExerciseAuthors, listExercisesPage, listExerciseTags, saveCatalogColumns } from '@/api/exercises/catalog'
 import { getImportJob, listRunningImports } from '@/api/exercises/archiveJobs'
 import { IMPORT_JOBS_KEY, resetImportJobsForTests } from '@/lib/importJobs'
 import Page from './page'
@@ -55,7 +55,6 @@ vi.mock("@/lib/consent", async importOriginal => ({...await importOriginal<typeo
 const mockList = vi.mocked(listExercisesPage)
 const mockTags = vi.mocked(listExerciseTags)
 const mockAuthors = vi.mocked(listExerciseAuthors)
-const mockCard = vi.mocked(getExercise)
 afterEach(() => vi.unstubAllGlobals())
 
 function resetStorage() {
@@ -137,10 +136,11 @@ describe('catalog columns', () => {
   it('shows the default columns and lets the user hide, show and reorder them, kept for the next visit', async () => {
     const { unmount } = render(<Page />)
     await screen.findByText('SQLi basics')
-    expect(headers()).toEqual(['', 'admin.ex.col.name', 'admin.ex.col.access', 'admin.ex.col.status', 'admin.ex.col.subtasks', 'admin.ex.col.variants', 'admin.ex.col.author', 'admin.ex.col.updated'])
+    expect(headers()).toEqual(['', 'admin.ex.col.name', 'admin.ex.col.status', 'admin.ex.col.subtasks', 'admin.ex.col.variants', 'admin.ex.col.author', 'admin.ex.col.updated'])
     fireEvent.click(screen.getByRole('button', { name: 'exercises.catalog.columns' }))
     const menu = await screen.findByRole('dialog')
-    fireEvent.click(within(menu).getByRole('checkbox', { name: 'admin.ex.col.access' }))
+    fireEvent.click(within(menu).getByRole('checkbox', { name: 'admin.ex.col.author' }))
+    fireEvent.click(within(menu).getByRole('checkbox', { name: 'admin.ex.col.author' }))
     fireEvent.click(within(menu).getByRole('checkbox', { name: 'admin.ex.col.tags' }))
     // Tags sits after difficulty; one step up puts it before difficulty, Alt+↑ on its row one more.
     const rows = within(menu).getAllByRole('listitem')
@@ -156,19 +156,19 @@ describe('catalog columns', () => {
     expect(headers()).toEqual(['', 'admin.ex.col.name', 'admin.ex.col.status', 'admin.ex.col.subtasks', 'admin.ex.col.variants', 'admin.ex.col.author', 'admin.ex.col.tags', 'admin.ex.col.updated'])
     fireEvent.click(screen.getByRole('button', { name: 'exercises.catalog.columns' }))
     fireEvent.click(await screen.findByRole('button', { name: 'exercises.catalog.columnsReset' }))
-    expect(headers()).toContain('admin.ex.col.access')
+    expect(headers()).not.toContain('admin.ex.col.access')
     expect(headers()).not.toContain('admin.ex.col.tags')
   })
 
   it('takes the columns from the profile and saves every change there', async () => {
-    vi.mocked(getCatalogColumns).mockResolvedValue([{ key: 'author', visible: true }, { key: 'status', visible: true }, { key: 'access', visible: false }])
+    vi.mocked(getCatalogColumns).mockResolvedValue([{ key: 'author', visible: true }, { key: 'status', visible: true }, { key: 'variants', visible: false }])
     render(<Page />)
     await screen.findByText('SQLi basics')
     await waitFor(() => expect(headers().slice(0, 4)).toEqual(['', 'admin.ex.col.name', 'admin.ex.col.author', 'admin.ex.col.status']))
     fireEvent.click(screen.getByRole('button', { name: 'exercises.catalog.columns' }))
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('checkbox', { name: 'admin.ex.col.access' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('checkbox', { name: 'admin.ex.col.variants' }))
     await waitFor(() => expect(saveCatalogColumns).toHaveBeenCalledTimes(1))
-    expect(vi.mocked(saveCatalogColumns).mock.calls[0][0].slice(0, 3)).toEqual([{ key: 'author', visible: true }, { key: 'status', visible: true }, { key: 'access', visible: true }])
+    expect(vi.mocked(saveCatalogColumns).mock.calls[0][0].slice(0, 3)).toEqual([{ key: 'author', visible: true }, { key: 'status', visible: true }, { key: 'variants', visible: true }])
   })
 
   it('saves a resized column through the queue, keeps it for the next visit, and "Reset" resets the widths', async () => {
@@ -259,8 +259,6 @@ describe('catalog columns', () => {
     await waitFor(() => expect(mockList).toHaveBeenLastCalledWith(expect.objectContaining({ sortBy: 'subtasks', sortDir: 'desc' })))
     fireEvent.click(screen.getByRole('button', { name: 'admin.ex.col.variants' }))
     await waitFor(() => expect(mockList).toHaveBeenLastCalledWith(expect.objectContaining({ sortBy: 'variants', sortDir: 'asc' })))
-    // Access has no server order: a plain header.
-    expect(within(screen.getByRole('columnheader', { name: 'admin.ex.col.access' })).queryByRole('button')).toBeNull()
   })
 
   it('opens the task from its name; rows have no details disclosure and no «?» in headers', async () => {
@@ -682,19 +680,16 @@ describe('exercises catalog — W4 scope, rights and badges', () => {
     expect(screen.queryByRole('button', { name: /^exercises\.filter\.infra/ })).not.toBeInTheDocument()
   })
 
-  it('shows the access column, one short status per row and the infrastructure icon', async () => {
+  it('names the event of an event module, shows one short status per row and the infrastructure icon', async () => {
     mockList.mockResolvedValue({ Items: [
-      { ...item, ID: 'e1', Name: 'Event one', Scope: 'event', OwnerEventID: 'ev1', OwnerEventName: 'Winter CTF', AccessLevel: '', Infrastructure: true, HasPublished: true, HasDraft: true },
-      { ...item, ID: 'e2', Name: 'Catalog one', AccessLevel: 'selected', HasPublished: true, HasDraft: false },
-      { ...item, ID: 'e3', Name: 'Archived one', AccessLevel: 'own', ArchivedAt: '2026-09-20T00:00:00Z' },
-      { ...item, ID: 'e4', Name: 'Hidden one', AccessLevel: 'none' },
+      { ...item, ID: 'e1', Name: 'Event one', Scope: 'event', OwnerEventID: 'ev1', OwnerEventName: 'Winter CTF', Infrastructure: true, HasPublished: true, HasDraft: true },
+      { ...item, ID: 'e2', Name: 'Catalog one', HasPublished: true, HasDraft: false },
+      { ...item, ID: 'e3', Name: 'Archived one', ArchivedAt: '2026-09-20T00:00:00Z' },
+      { ...item, ID: 'e4', Name: 'Hidden one' },
     ], Total: 4, Page: 1, PageSize: 50 })
     render(<Page />)
     await screen.findByText('Event one')
-    expect(screen.getByText('exercises.accessCol.event')).toBeInTheDocument()
-    expect(screen.getByText('exercises.access.level.selected')).toBeInTheDocument()
-    expect(screen.getByText('exercises.access.level.own')).toBeInTheDocument()
-    expect(screen.getByText('exercises.access.level.none')).toBeInTheDocument()
+        expect(screen.queryByText('admin.ex.col.access')).toBeNull()
     expect(screen.getByRole('img', { name: 'exercises.infra.tooltip' })).toBeInTheDocument()
     const changed = document.querySelector('[data-status="changed"]')!
     expect([...changed.querySelectorAll('[data-badge]')].map((badge) => [badge.textContent, badge.getAttribute('data-badge')]))
@@ -702,18 +697,6 @@ describe('exercises catalog — W4 scope, rights and badges', () => {
     expect(document.querySelector('[data-status="published"] [data-badge="ok"]')).toHaveTextContent('exercises.status.short.published')
     expect(document.querySelector('[data-status="archived"] [data-badge="muted"]')).toHaveTextContent('exercises.status.short.archived')
     expect(document.querySelectorAll('[data-status]')).toHaveLength(4)
-  })
-
-  it('lists the selected events of an exercise on demand', async () => {
-    h.access = { ...manager, IsAdmin: true, Events: [manager.Events[0], { ...manager.Events[0], ID: 'ev2', Name: 'Spring CTF' }] }
-    mockList.mockResolvedValue({ Items: [{ ...item, AccessLevel: 'selected' }], Total: 1, Page: 1, PageSize: 50 })
-    mockCard.mockResolvedValue({ ...item, AccessLevel: 'selected', AccessEventIDs: ['ev1', 'ev2'] } as never)
-    render(<Page />)
-    const trigger = await screen.findByRole('button', { name: 'exercises.access.level.selected' })
-    fireEvent.click(trigger)
-    expect(await screen.findByText('Spring CTF')).toBeInTheDocument()
-    expect(mockCard).toHaveBeenCalledWith(item.ID)
-    expect(screen.getByRole('button', { name: /exercises\.access\.level\.selected\s*exercises\.accessCol\.count/ })).toBeInTheDocument()
   })
 
   it('filters by several events and keeps the filters in the URL', async () => {

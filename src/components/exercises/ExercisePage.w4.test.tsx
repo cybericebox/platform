@@ -24,7 +24,7 @@ vi.mock("@/api/exercises/capabilities", () => ({ getExerciseCapabilities: vi.fn(
 vi.mock("@/api/exercises/catalog", () => ({
   getExercise: vi.fn(), updateExercise: vi.fn(), createExercise: vi.fn(), updateExerciseKeepalive: vi.fn(),
   deleteExercise: vi.fn(), archiveExercise: vi.fn(), unarchiveExercise: vi.fn(), getExerciseUsage: vi.fn().mockResolvedValue({ Events: [] }),
-  listExerciseTags: vi.fn().mockResolvedValue([]), setExerciseAccess: vi.fn(),
+  listExerciseTags: vi.fn().mockResolvedValue([]),
 }))
 vi.mock("@/api/exercises/deploy", () => ({ checkDeployFlag: vi.fn(), getTestRunLengths: vi.fn().mockResolvedValue({ AllowedMinutes: [60], DefaultMinutes: 60 }),
   listDeploys: vi.fn().mockResolvedValue([]), deployVariant: vi.fn(), deployStatus: vi.fn().mockResolvedValue({ Phase: "Provisioning", Ready: false }),
@@ -39,7 +39,7 @@ vi.mock("@/api/exercises/versions", () => ({
   publishDraft: vi.fn(), createCheckpoint: vi.fn(), restoreVersion: vi.fn(),
 }))
 
-import { createExercise, getExercise, setExerciseAccess } from "@/api/exercises/catalog"
+import { createExercise, getExercise } from "@/api/exercises/catalog"
 import { deployVariant, listDeploys } from "@/api/exercises/deploy"
 import { proposeExercise } from "@/api/exercises/proposals"
 import { getDraft, getVersion, listVersions, saveDraft } from "@/api/exercises/versions"
@@ -129,7 +129,7 @@ describe("exercise editor — W4 rights", () => {
   })
 
   it("lets a manager propose a published event exercise", async () => {
-    vi.mocked(getExercise).mockResolvedValue({ ...base, Scope: "event", OwnerEventID: "ev2", OwnerEventName: "Spring Cup", AccessLevel: "", Permissions: managerRights })
+    vi.mocked(getExercise).mockResolvedValue({ ...base, Scope: "event", OwnerEventID: "ev2", OwnerEventName: "Spring Cup", Permissions: managerRights })
     vi.mocked(proposeExercise).mockResolvedValue({
       ID: "p1", ExerciseID: "ex-1", ExerciseName: "Web 101", EventID: "ev2", EventName: "Spring Cup", Status: "pending", Note: "",
       ProposedBy: null, ProposedByName: "", ProposedAt: "", DecidedAt: null, DecisionNote: "", CatalogExerciseID: null,
@@ -149,7 +149,7 @@ describe("exercise editor — W4 rights", () => {
   })
 
   it("replaces the topology when the owner event forbids infrastructure", async () => {
-    vi.mocked(getExercise).mockResolvedValue({ ...base, Scope: "event", OwnerEventID: "ev1", OwnerEventName: "Winter CTF", AccessLevel: "", Permissions: managerRights })
+    vi.mocked(getExercise).mockResolvedValue({ ...base, Scope: "event", OwnerEventID: "ev1", OwnerEventName: "Winter CTF", Permissions: managerRights })
     render(<ExercisePage exerciseId="ex-1" versionId={null} />)
     expect((await screen.findAllByText("exercises.infra.blocked")).length).toBeGreaterThan(0)
     await waitFor(() => expect(screen.getByRole("button", { name: "admin.exPage.action.edit" })).toBeInTheDocument())
@@ -161,7 +161,7 @@ describe("exercise editor — W4 rights", () => {
     const lab = { ...version.Variants[0], ID: "v2", Index: 2, Topology: { ...version.Variants[0].Topology,
       Devices: [{ ID: "dev-1", Name: "web", Type: "node", SecurityPreset: "", Image: "i", ResourcePreset: "max", Interfaces: [], Profile: "container", Access: [], Command: [], Args: [], System: "linux", Hardware: "fast", Bootstrap: { Timeout: "", Env: [], Files: [], Script: "", Interpreter: "" } }] } }
     vi.mocked(getDraft).mockResolvedValue({ ...version, ID: "draft-1", Status: "draft", Variants: [version.Variants[0], lab] } as Version)
-    vi.mocked(getExercise).mockResolvedValue({ ...base, Scope: "event", OwnerEventID: "ev1", OwnerEventName: "Winter CTF", AccessLevel: "", Permissions: managerRights })
+    vi.mocked(getExercise).mockResolvedValue({ ...base, Scope: "event", OwnerEventID: "ev1", OwnerEventName: "Winter CTF", Permissions: managerRights })
     render(<ExercisePage exerciseId="ex-1" versionId={null} />)
     await waitFor(() => expect(screen.getByRole("button", { name: "admin.exPage.action.edit" })).toBeInTheDocument())
     fireEvent.click(screen.getByRole("button", { name: "admin.exPage.action.test" }))
@@ -177,7 +177,7 @@ describe("exercise editor — W4 rights", () => {
 
   it("shows the author's running test lab and opens its page instead of starting a second", async () => {
     h.access = adminAccess
-    vi.mocked(getExercise).mockResolvedValue({ ...base, AccessLevel: "none", Permissions: all })
+    vi.mocked(getExercise).mockResolvedValue({ ...base, Permissions: all })
     vi.mocked(listDeploys).mockResolvedValue([{ DeployID: "run-1", Lab: "lab", ExerciseID: "ex-1", VersionID: "draft-1", VariantID: "v1", CreatedAt: "2026-09-30T10:00:00Z", ExpiresAt: "2026-09-30T12:00:00Z",
       Tasks: [{ TaskID: "t1", Name: "Find it" }] }])
     render(<ExercisePage exerciseId="ex-1" versionId={null} />)
@@ -189,21 +189,14 @@ describe("exercise editor — W4 rights", () => {
     expect(deployVariant).not.toHaveBeenCalled()
   })
 
-  it("lets admins set the access level of a catalog exercise", async () => {
+  it("lets full access open the access list of a catalog module it did not write", async () => {
     h.access = adminAccess
-    vi.mocked(getExercise).mockResolvedValue({ ...base, AccessLevel: "none", Permissions: all })
-    vi.mocked(setExerciseAccess).mockResolvedValue({ ...base, AccessLevel: "selected", AccessEventIDs: ["ev9"], Permissions: all })
+    vi.mocked(getExercise).mockResolvedValue({ ...base, Permissions: { ...all, CanManageAccess: false } })
     render(<ExercisePage exerciseId="ex-1" versionId={null} />)
     await screen.findByRole("heading", { level: 1 })
     fireEvent.keyDown(screen.getByRole("button", { name: "admin.exPage.action.more" }), { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("menuitem", { name: "exercises.access.button" }))
-    fireEvent.click(screen.getByRole("radio", { name: /exercises.access.level.selected/ }))
-    fireEvent.click(await screen.findByRole("checkbox", { name: /Spring Cup/ }))
-    fireEvent.click(screen.getByRole("button", { name: "exercises.access.save" }))
-    await waitFor(() => expect(setExerciseAccess).toHaveBeenCalledWith("ex-1", { AccessLevel: "selected", EventIDs: ["ev9"] }))
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
-    fireEvent.click(await screen.findByRole("button", { name: "exercises.access.level.selected" }))
-    expect(await screen.findByRole("dialog", { name: "admin.exGeneral.access" })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole("menuitem", { name: "exercises.grants.menu" }))
+    expect(await screen.findByRole("dialog", { name: "exercises.grants.title" })).toBeInTheDocument()
   })
 })
 
@@ -267,7 +260,6 @@ describe("General published snapshot facts — review regressions", () => {
     expect(screen.queryByText("admin.exPage.badge.none")).not.toBeInTheDocument()
     expect(document.querySelector("time[data-published]")).toBeNull()
     expect(document.querySelector("[data-heavy]")).toBeNull()
-    expect(screen.getByText("admin.exGeneral.access")).toBeInTheDocument()
     await act(async () => { resolvePublished(withPublishedProperties(false, false)) })
     await waitFor(() => expect(document.querySelector("time[data-published]")).toHaveAttribute("datetime", version.PublishedAt))
   })

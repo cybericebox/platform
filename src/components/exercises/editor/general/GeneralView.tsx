@@ -11,6 +11,6 @@ export function GeneralView() {
   return <div className="editor-general">
     <ExerciseGeneralFields identityForm={page.identityForm} draftForm={form} disabled={disabled} readOnly={page.viewing} autoFocusName={page.autoFocusName} showNotes={showNotes} />
     {page.exercise && <ExerciseGeneralMetadata exercise={page.exercise} publishedVersion={page.publishedVersion} publishedAt={page.publishedAt}
-      eventName={page.eventName} draftForm={form} status={page.status} resources={page.resources} usageEvents={page.usageEvents} />}
+      draftForm={form} status={page.status} resources={page.resources} usageEvents={page.usageEvents} />}
   </div>
 }
