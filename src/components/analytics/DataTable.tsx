@@ -5,7 +5,12 @@ import Link from "next/link"
 import { Fragment, useMemo, useState, type ReactNode } from "react"
 import { SortTh, TableState, TableWrap, Th } from "@/components/common/DsTable"
 import type { EmptyKind } from "@/components/state-pictures/StatePicture"
+import { SearchInput } from "@/components/ui/search-input"
 import { ColumnsMenu } from "@/components/table/ColumnsMenu"
+import { FilterBar } from "@/components/table/FilterBar"
+import { ResetFilters } from "@/components/table/ResetFilters"
+import type { FilterBag, FilterDef } from "@/components/table/filters"
+import { matchChoice, matchNumber } from "@/components/table/localList"
 import { useTableView } from "@/components/table/view"
 
 export type Column<Row> = {
@@ -14,6 +19,8 @@ export type Column<Row> = {
   cell: (row: Row) => ReactNode
   /** Makes the header sortable; returns the comparable value of a row. */
   sortValue?: (row: Row) => string | number | null | undefined
+  /** The values a row can be filtered by in this column (a tag, a level): the filter offers the ones the rows have. */
+  filterValues?: (row: Row) => { value: string; label: string }[]
   // Numbers keep aligned digits; every cell stays left-aligned like its header.
   numeric?: boolean
   className?: string
@@ -25,8 +32,11 @@ export type Column<Row> = {
  * (LoadError) and empty (EmptyState) are one centred body cell, and the block keeps `minHeight`, so it
  * does not jump. Wide tables scroll inside a focusable region. The frame is the one of every table: search, filters and
  * the columns menu on top, the count or the pages at the bottom.
+ *
+ * A list that grows with the data is a full table: give it `search` (or its own toolbar and footer). Without them it is a
+ * summary of a few fixed rows (a channel, a role): no tools, no count, no empty room, set into the card of its block.
  */
-export function DataTable<Row>({ columns: all, rows, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, toolbar, footer }: {
+export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, search, toolbar, footer }: {
   columns: Column<Row>[]
   rows: Row[] | undefined
   rowKey: (row: Row) => string
@@ -44,6 +54,8 @@ export function DataTable<Row>({ columns: all, rows, rowKey, rowHref, loading = 
   defaultSort?: { field: string; direction: "asc" | "desc" }
   sort?: { field: string; direction: "asc" | "desc" }
   onSort?: (field: string) => void
+  /** A search over the rows in hand: the name of the field and the text of a row it looks in. */
+  search?: { label: string; text: (row: Row) => string }
   /** Search and filters, the top row inside the frame. */
   toolbar?: ReactNode
   /** The bottom row inside the frame. */
@@ -57,7 +69,21 @@ export function DataTable<Row>({ columns: all, rows, rowKey, rowHref, loading = 
   const { cols, update, reset, changed } = useTableView({ table: `data.${signature}`, allKeys, identity: allKeys[0], defaultCols: allKeys, remote: false })
   const columns = cols.map((key) => all.find((column) => column.key === key)!)
   // A table of two or three columns has nothing to choose from.
-  const menu = all.length > 3 && <span className="ml-auto"><ColumnsMenu cols={cols} allKeys={allKeys} identity={allKeys[0]} label={(key) => all.find((column) => column.key === key)?.header ?? key} onChange={(next) => update({ cols: next })} onReset={reset} resettable={changed} /></span>
+  const [find, setFind] = useState("")
+  const needle = search ? find.trim().toLocaleLowerCase() : ""
+  const full = !!(search || toolbar || footer)
+  // The filters of a full table come from its columns: the values the rows have, and more or less than for a number.
+  const [bag, setBag] = useState<FilterBag>({})
+  const [pinned, setPinned] = useState<string[]>([])
+  const defs: FilterDef[] = !search ? [] : all.flatMap((column): FilterDef[] => {
+    if (column.filterValues) {
+      const options = new Map((given ?? []).flatMap(column.filterValues).map((option) => [option.value, option.label]))
+      return [{ key: column.key, label: column.header, type: "choice", ops: ["in", "not_in"], options: [...options].map(([value, label]) => ({ value, label })) }]
+    }
+    return column.numeric && column.sortValue ? [{ key: column.key, label: column.header, type: "number", ops: ["gt", "lt", "eq"] }] : []
+  })
+  const filtered = Object.keys(bag).length > 0
+  const menu = full && all.length > 2 && <span className="ml-auto"><ColumnsMenu cols={cols} allKeys={allKeys} identity={allKeys[0]} label={(key) => all.find((column) => column.key === key)?.header ?? key} onChange={(next) => update({ cols: next })} onReset={reset} resettable={changed} /></span>
   const [own, setOwn] = useState(defaultSort ?? { field: "", direction: "asc" as const })
   const active = sort ?? own
   const failed = error !== undefined && error !== null && error !== false
@@ -66,7 +92,11 @@ export function DataTable<Row>({ columns: all, rows, rowKey, rowHref, loading = 
     setOwn((prev) => ({ field, direction: prev.field === field && prev.direction === "asc" ? "desc" : "asc" }))
   }
   const sorted = useMemo(() => {
-    if (!rows) return []
+    if (!given) return []
+    const rows = given.filter((row) => (!needle || !search || search.text(row).toLocaleLowerCase().includes(needle)) && Object.entries(bag).every(([key, cond]) => {
+      const column = all.find((c) => c.key === key)
+      return column?.filterValues ? matchChoice(column.filterValues(row).map((option) => option.value), cond) : matchNumber(Number(column?.sortValue?.(row) ?? 0), cond)
+    }))
     const column = all.find((c) => c.key === active.field)
     if (!column?.sortValue || onSort) return rows
     const pick = column.sortValue
@@ -78,11 +108,12 @@ export function DataTable<Row>({ columns: all, rows, rowKey, rowHref, loading = 
       if (y == null) return -1
       return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * factor
     })
-  }, [rows, all, active.field, active.direction, onSort])
+  }, [given, needle, bag, search, all, active.field, active.direction, onSort])
 
-  const state = loading ? "loading" : failed ? "error" : !rows || rows.length === 0 ? "empty" : "ready"
-  return <TableWrap label={ariaLabel} minHeight={minHeight} toolbar={toolbar || menu ? <>{toolbar}{menu}</> : undefined}
-    footer={footer ?? <span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: rows?.length ?? 0 })}</span>}>
+  const state = loading ? "loading" : failed ? "error" : sorted.length === 0 ? "empty" : "ready"
+  return <TableWrap label={ariaLabel} minHeight={full || state !== "ready" ? minHeight : undefined} className={full ? undefined : "ib-table-inset"}
+    toolbar={full ? <>{search && <SearchInput value={find} onChange={setFind} label={search.label} />}{defs.length > 0 && <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={filtered} onReset={() => setBag({})} />{toolbar}{menu}</> : undefined}
+    footer={full ? footer ?? <span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: sorted.length })}</span> : undefined}>
     <table aria-label={ariaLabel} aria-busy={loading} className="ib-table">
       <thead>
         <tr>{columns.map((column) => column.sortValue
@@ -90,8 +121,8 @@ export function DataTable<Row>({ columns: all, rows, rowKey, rowHref, loading = 
           : <Th key={column.key} num={column.numeric}>{column.header}</Th>)}</tr>
       </thead>
       {state !== "ready" && <TableState colSpan={columns.length} kind={state}
-        message={state === "error" ? errorMessage ?? t("admin.platformAnalytics.table.error") : emptyMessage ?? t("admin.platformAnalytics.table.empty")}
-        picture={emptyPicture} onReset={state === "empty" ? onReset : undefined} error={error} onRetry={onRetry} />}
+        message={state === "error" ? errorMessage ?? t("admin.platformAnalytics.table.error") : needle || filtered ? t("admin.table.nothingFound") : emptyMessage ?? t("admin.platformAnalytics.table.empty")}
+        picture={needle || filtered ? "search" : emptyPicture} onReset={state !== "empty" ? undefined : needle || filtered ? () => { setFind(""); setBag({}) } : onReset} error={error} onRetry={onRetry} />}
       {state === "ready" && <tbody>
         {sorted.map((row) => {
           const href = rowHref?.(row)

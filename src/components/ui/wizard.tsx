@@ -19,19 +19,31 @@ export type WizardStep = {
  * Creating an object step by step: the steps stay on top, the buttons at the bottom, only the step scrolls. Nothing is
  * created before the last button. A click beside the dialog does not close it, so what is typed is not lost.
  */
-export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, onSubmit, onClose }: {
+export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide, extra, at: sent, onSubmit, onClose }: {
   title: string
   steps: readonly WizardStep[]
   submitLabel: string
   busy: boolean
   busyLabel: string
   error?: string | null
+  /** Room for an editor with its preview. */
+  wide?: boolean
+  /** A rare action beside Cancel. */
+  extra?: ReactNode
+  /** Opens this step when it changes (a refusal that came after the last button). */
+  at?: string
   /** Resolves to the key of the step to go back to when the server refused what is entered there. */
   onSubmit: () => Promise<string | void>
   onClose: () => void
 }) {
   const t = useT()
   const [at, setAt] = useState(0)
+  const [seen, setSeen] = useState(sent)
+  if (sent !== seen) {
+    setSeen(sent)
+    const index = steps.findIndex((s) => s.key === sent)
+    if (index >= 0) setAt(index)
+  }
   const step = steps[at]
   const last = at === steps.length - 1
 
@@ -52,7 +64,7 @@ export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, onSu
 
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
     <DialogContent aria-describedby={undefined} onInteractOutside={(event) => event.preventDefault()}
-      className="flex h-[min(calc(100dvh-2rem),40rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0">
+      className={cn("flex flex-col gap-0 overflow-hidden p-0", wide ? "h-[calc(100dvh-3rem)] max-w-7xl" : "h-[min(calc(100dvh-2rem),40rem)] max-w-3xl")}>
       <DialogHeader className="shrink-0 space-y-3 border-b border-border px-6 pb-4 pt-5">
         <DialogTitle>{title}</DialogTitle>
         <ol aria-label={t("ui.wizard.steps")} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -72,6 +84,7 @@ export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, onSu
         {error && <p role="alert" className="shrink-0 px-6 pb-3 text-sm text-destructive">{error}</p>}
         <div className="flex shrink-0 items-center gap-2 border-t border-border bg-[var(--ib-table-head)] px-6 py-3">
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("confirm.cancel")}</Button>
+          {extra}
           <span className="ml-auto flex gap-2">
             {at > 0 && <Button type="button" variant="outline" disabled={busy} onClick={() => setAt(at - 1)}>{t("ui.wizard.back")}</Button>}
             <Button type="submit" busy={busy} busyLabel={busyLabel}>{last ? submitLabel : t("ui.wizard.next")}</Button>

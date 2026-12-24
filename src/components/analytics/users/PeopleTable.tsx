@@ -5,6 +5,8 @@ import Link from "next/link"
 import { CsvExportButton, type Column } from "@/components/analytics"
 import { PagedTable } from "@/components/analytics/PagedTable"
 import { PersonRow } from "@/components/users/PersonRow"
+import { useAccess } from "@/lib/access"
+import { roleName, sortRoles } from "@/lib/accessModel"
 import { roleLabel } from "@/lib/roles"
 import type { UsersPerson } from "@/api/platformAnalyticsOverview"
 import { formatCount } from "../overview/format"
@@ -16,6 +18,7 @@ import { formatCount } from "../overview/format"
  */
 export function PeopleTable() {
   const t = useT()
+  const { roles } = useAccess()
   const columns: Column<UsersPerson>[] = [
     { key: "name", header: t("admin.platformAnalytics.users.people.name"), cell: (row) => <PersonRow link size="sm" person={{ ID: row.ID, FirstName: row.Name, Email: row.Email }} />, sortValue: (row) => row.Name },
     { key: "role", header: t("admin.platformAnalytics.users.people.role"), cell: (row) => <Link href={`/users?f.role=in%3A${encodeURIComponent(row.Role)}`} className="hover:underline">{roleLabel(row.Role)}</Link>, sortValue: (row) => row.Role },
@@ -24,7 +27,8 @@ export function PeopleTable() {
   ]
   return <PagedTable<UsersPerson> section="users" path="people" period={false} columns={columns} rowKey={(row) => row.ID}
     title={t("admin.platformAnalytics.users.people.title")} hint={`${t("admin.platformAnalytics.users.people.subtitleAll")} ${t("admin.platformAnalytics.users.people.hint")}`}
-    actions={({ loading, error, empty }) => <CsvExportButton section="users" table="people" disabled={loading || !!error || empty} />}
+    filters={roles.length ? [{ key: "role", label: t("admin.platformAnalytics.users.people.role"), type: "choice", ops: ["in"], options: [...sortRoles(roles.filter((role) => role.Kind === "platform")).map((role) => ({ value: role.Key, label: roleName(role.Key, role.Name) })), { value: "user", label: roleLabel("user") }] }] : []}
+    actions={({ loading, error, empty, params }) => <CsvExportButton section="users" table="people" params={params} disabled={loading || !!error || empty} />}
     ariaLabel={t("admin.platformAnalytics.users.people.title")} emptyMessage={t("admin.platformAnalytics.users.people.empty")} notFoundMessage={t("admin.table.nothingFound")} errorMessage={t("admin.platformAnalytics.users.people.error")}
     searchLabel={t("admin.platformAnalytics.users.people.search")} defaultSort={{ field: "eventsJoined", direction: "desc" }} />
 }

@@ -47,9 +47,9 @@ function Body() {
     </div>
     <FunnelCards funnels={data?.Funnels} loading={loading} failed={failed} />
     <DailyBlock res={res} params={params} />
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid items-start gap-6 lg:grid-cols-2">
       <ChannelTableBlock res={res} params={params} />
-      <KeyTableBlock res={res} params={params} title={t(P + "byType.title")} hint={t(P + "byType.hint")} table="by_type" keyHeader={t(P + "col.type")} label={typeLabel} rows={data?.ByType} />
+      <KeyTableBlock res={res} params={params} title={t(P + "byType.title")} hint={t(P + "byType.hint")} table="by_type" keyHeader={t(P + "col.type")} label={typeLabel} searchLabel={t(P + "byType.search")} rows={data?.ByType} />
     </div>
     {/* Transport and SMTP failure reasons exist for email only. */}
     {filters.channel !== "in_app" && <>

@@ -14,13 +14,25 @@ const BASE = '/api/notifications/broadcasts'
 
 export type BroadcastChannel = 'email' | 'in_app'
 export type BroadcastStatus = 'sending' | 'done' | 'failed' | 'canceled'
-export type PlatformAudienceKind = 'all' | 'roles' | 'users'
+export type PlatformAudienceKind = 'all' | 'filter' | 'users'
+/** Whom of the chosen events: the approved participants, the event's team, or both. */
+export type EventPart = 'participants' | 'staff' | 'everyone'
 
 export type BroadcastAudience = {
   Kind: PlatformAudienceKind | string
   Roles?: string[]
   UserIDs?: string[]
   TeamIDs?: string[]
+  /** Kind "filter": the fields narrow each other, the values of one field add up; an empty field does not narrow. */
+  EventIDs?: string[]
+  EventPart?: EventPart
+  GroupIDs?: string[]
+  /** Signed in within so many days; 0: whenever. */
+  ActiveDays?: number
+  /** Names of what the filter holds, in answers only. */
+  EventNames?: string[]
+  GroupNames?: string[]
+  RoleNames?: string[]
 }
 
 export type Broadcast = {
