@@ -3778,5 +3778,13 @@
   "admin.errors.known.right": "No right “{right}”: {route}",
   "admin.errors.known.403": "Access refused: {route}",
   "admin.errors.known.429": "Too many requests: {route}",
-  "admin.errors.known.database": "The database is overloaded: no free connection"
+  "admin.errors.known.database": "The database is overloaded: no free connection",
+  "ui.person.search": "Name or email",
+  "ui.person.found": "People found",
+  "ui.person.other": "Choose another person",
+  "ui.person.willInvite": "Will get an invitation",
+  "ui.person.invite": "Invite {email}",
+  "ui.person.nobody": "Nobody found. Enter a name or the full address.",
+  "ui.person.noAccount": "There is no account with this address",
+  "ui.person.failed": "The search does not work. Enter the full address."
 }

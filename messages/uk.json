@@ -3778,5 +3778,13 @@
   "admin.errors.known.right": "Немає права «{right}»: {route}",
   "admin.errors.known.403": "Доступ заборонено: {route}",
   "admin.errors.known.429": "Забагато запитів: {route}",
-  "admin.errors.known.database": "База даних перевантажена: немає вільного зʼєднання"
+  "admin.errors.known.database": "База даних перевантажена: немає вільного зʼєднання",
+  "ui.person.search": "Імʼя або пошта",
+  "ui.person.found": "Знайдені люди",
+  "ui.person.other": "Вибрати іншу людину",
+  "ui.person.willInvite": "Отримає запрошення",
+  "ui.person.invite": "Запросити {email}",
+  "ui.person.nobody": "Нікого не знайдено. Введіть імʼя або повну адресу.",
+  "ui.person.noAccount": "Акаунта з такою адресою немає",
+  "ui.person.failed": "Пошук не працює. Введіть повну адресу."
 }

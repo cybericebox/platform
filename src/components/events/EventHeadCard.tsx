@@ -7,13 +7,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
-import { FieldValidation } from "@/components/ui/field-validation"
-import { EmailSuggest } from "@/components/users/EmailSuggest"
+import type { PersonPick } from "@/api/people"
+import { PersonField } from "@/components/people/PersonField"
 import { PersonRow, usePersonByEmail } from "@/components/users/PersonRow"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
-import { EMAIL_RE } from "@/lib/emailParse"
 import { useRole } from "@/lib/useRole"
 
 /** The one owner of the event: who it is (or who is invited), and the appointment of another one. */
@@ -25,7 +24,7 @@ export function EventHeadCard({ eventID, head, editable, onChanged }: {
 }) {
   const t = useT()
   const [open, setOpen] = useState(false)
-  const [email, setEmail] = useState("")
+  const [person, setPerson] = useState<{ pick: PersonPick; name: string } | null>(null)
   const [reason, setReason] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -38,17 +37,18 @@ export function EventHeadCard({ eventID, head, editable, onChanged }: {
     ...(head?.InvitedEmail ? [t("admin.events.head.invited", { email: head.InvitedEmail })] : []),
     ...(head?.Inactive ? [t("admin.events.head.inactive")] : []),
   ]
-  const ready = EMAIL_RE.test(email.trim()) && reason.trim() !== ""
+  const ready = person !== null && reason.trim() !== ""
 
-  function start() { setEmail(""); setReason(""); setError(""); setOpen(true) }
+  function start() { setPerson(null); setReason(""); setError(""); setOpen(true) }
 
   async function confirm() {
+    if (!person) return
     setBusy(true)
     setError("")
     try {
-      const result = await setEventHead(eventID, { Email: email.trim(), Reason: reason.trim() })
+      const result = await setEventHead(eventID, { ...person.pick, Reason: reason.trim() })
       setOpen(false)
-      toast.success(t(result.Pending ? "admin.events.head.invitedToast" : "admin.events.head.changedToast", { email: result.Email }))
+      toast.success(t(result.Pending ? "admin.events.head.invitedToast" : "admin.events.head.changedToast", { email: person.name }))
       onChanged()
     } catch (cause) {
       setError(localizedError(cause))
@@ -70,9 +70,7 @@ export function EventHeadCard({ eventID, head, editable, onChanged }: {
       confirmLabel={t(current ? "admin.events.head.change" : "admin.events.head.assign")} onConfirm={() => void confirm()}>
       <div className="space-y-3">
         <div className="space-y-1.5"><FieldLabel htmlFor="head-email" required help={t("admin.events.head.emailHelp")}>{t("admin.events.head.email")}</FieldLabel>
-          <FieldValidation label={t("admin.events.head.email")} error={email.includes("@") && !EMAIL_RE.test(email.trim()) ? t("admin.events.head.emailInvalid") : ""}>
-            <EmailSuggest id="head-email" aria-required value={email} onChange={setEmail} />
-          </FieldValidation></div>
+          <PersonField id="head-email" invite aria-required onChange={(pick, name) => setPerson(pick && { pick, name })} /></div>
         <div className="space-y-1.5"><FieldLabel htmlFor="head-reason" required help={t("admin.events.head.reasonHelp")}>{t("admin.events.head.reason")}</FieldLabel>
           <Textarea id="head-reason" aria-required rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></div>
       </div>

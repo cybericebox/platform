@@ -12,8 +12,8 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
 import { Wizard, type WizardStep } from "@/components/ui/wizard"
-import { EmailSuggest } from "@/components/users/EmailSuggest"
-import { EMAIL_RE } from "@/lib/emailParse"
+import type { PersonPick } from "@/api/people"
+import { PersonField } from "@/components/people/PersonField"
 import { eventErrorField, eventErrorMessage, refusedModules } from "@/lib/eventErrors"
 import { eventFormSchema, isoToLocal, localToIso, type EventFormValues } from "@/lib/eventSchemas"
 import { eventDomain } from "@/lib/origins"
@@ -32,7 +32,7 @@ export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCre
   const t = useT()
   const { can } = useRole()
   const [draft, setDraft] = useState<EventFormValues>({ Name: "", Tag: "", AvailableFrom: "", ArchiveAt: "" })
-  const [head, setHead] = useState("")
+  const [head, setHead] = useState<PersonPick | null>(null)
   const [fields, setFields] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -72,18 +72,19 @@ export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCre
     const result = eventFormSchema.safeParse(draft)
     if (!result.success) for (const issue of result.error.issues) found[String(issue.path[0])] ??= issue.message
     if (draft.ArchiveAt && Date.parse(localToIso(draft.ArchiveAt)) <= Date.now()) found.ArchiveAt = t("admin.events.create.archiveAtPast")
-    if (!EMAIL_RE.test(head.trim())) found.HeadEmail = t("admin.events.head.emailInvalid")
+    if (!head) found.HeadEmail = t("admin.events.head.emailInvalid")
     const own = Object.fromEntries(STEP_FIELDS[step].filter((field) => found[field]).map((field) => [field, found[field]]))
     setFields((current) => ({ ...current, ...own }))
     return Object.keys(own).length === 0
   }
 
   async function create() {
+    if (!head) return
     setBusy(true)
     setError(null)
     try {
       const saved = await createEvent({
-        HeadEmail: head.trim(),
+        ...("UserID" in head ? { HeadUserID: head.UserID } : { HeadEmail: head.Email }),
         Name: draft.Name,
         Tag: draft.Tag,
         AvailableFrom: localToIso(draft.AvailableFrom),
@@ -135,7 +136,7 @@ export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCre
     </div> },
     { key: "owner", title: t("admin.events.create.step.owner"), check: () => check("owner"), content: <div className="max-w-xl space-y-1.5">
       <FieldLabel htmlFor="new-event-head" required help={t("admin.events.head.help")}>{t("admin.events.head.title")}</FieldLabel>
-      <FieldValidation label={t("admin.events.head.title")} error={fields.HeadEmail}><EmailSuggest id="new-event-head" aria-required value={head} onChange={(value) => { clear("HeadEmail"); setHead(value) }} /></FieldValidation>
+      <FieldValidation label={t("admin.events.head.title")} error={fields.HeadEmail}><PersonField id="new-event-head" invite aria-required onChange={(person) => { clear("HeadEmail"); setHead(person) }} /></FieldValidation>
     </div> },
   ]
   return <Wizard title={t("admin.events.create.title")} steps={steps} submitLabel={t("admin.events.create.submit")} busy={busy} busyLabel={t("busy.creating")} error={error} onSubmit={create} onClose={onClose} />
