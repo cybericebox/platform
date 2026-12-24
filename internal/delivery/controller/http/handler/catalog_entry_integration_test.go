@@ -188,7 +188,7 @@ func TestCatalogOpensByAGrantOnOneModule(t *testing.T) {
 			type card struct {
 				ID          uuid.UUID
 				Permissions struct {
-					CanRead, CanEdit, CanViewFlags, CanManageAccess, CanUse, CanCopy, CanViewUsage, CanTest bool
+					CanRead, CanViewDraft, CanEdit, CanViewFlags, CanManageAccess, CanUse, CanCopy, CanViewUsage, CanTest bool
 				}
 			}
 			for _, path := range []string{"/api/exercises", "/api/exercises?page=1"} {
@@ -209,6 +209,7 @@ func TestCatalogOpensByAGrantOnOneModule(t *testing.T) {
 			var one card
 			f.data(person, "/api/exercises/"+f.mine.String(), &one)
 			p := one.Permissions
+			require.Equal(t, c.content, p.CanViewDraft)
 			require.Equal(t, []bool{c.content, c.edit, c.flags, c.manage, true, false, c.usage, c.authoring},
 				[]bool{p.CanRead, p.CanEdit, p.CanViewFlags, p.CanManageAccess, p.CanUse, p.CanCopy, p.CanViewUsage, p.CanTest})
 
@@ -250,9 +251,9 @@ func TestCatalogOpensByAGrantOnOneModule(t *testing.T) {
 	}
 }
 
-// The list shows the working copy and the real status of a module to whoever may edit it by a grant, as its card does;
-// a reader or a user of the module keeps seeing what is published.
-func TestCatalogListShowsTheWorkingCopyToWhoEditsByAGrant(t *testing.T) {
+// The list shows the working copy and the real status of a module to whoever reads all of it by a grant, as its card
+// does (owner, editor, reader); a user of the module keeps seeing what is published.
+func TestCatalogListShowsTheWorkingCopyToWhoReadsItByAGrant(t *testing.T) {
 	f := newCatalogEntry(t)
 	ctx := context.Background()
 	repo := exerciseRepo.New(f.db.Queries)
@@ -281,13 +282,10 @@ func TestCatalogListShowsTheWorkingCopyToWhoEditsByAGrant(t *testing.T) {
 		f.mine:   {f.mine, "Held module, reworked", "changed", true},
 		draft.ID: {draft.ID, "Fresh module", "draft_only", true},
 	}
-	// What was never published stays "a draft" for everybody. A reader may open the working copy from the card, so the
-	// list tells them it exists; a user of the module does not learn of it.
-	published := func(hasDraft bool) map[uuid.UUID]item {
-		return map[uuid.UUID]item{
-			f.mine:   {f.mine, "Held module", "published", hasDraft},
-			draft.ID: {draft.ID, "Fresh module", "draft_only", hasDraft},
-		}
+	// What was never published stays "a draft" for everybody; a user of the module does not learn of a working copy.
+	published := map[uuid.UUID]item{
+		f.mine:   {f.mine, "Held module", "published", false},
+		draft.ID: {draft.ID, "Fresh module", "draft_only", false},
 	}
 	for _, c := range []struct {
 		role  string
@@ -297,8 +295,8 @@ func TestCatalogListShowsTheWorkingCopyToWhoEditsByAGrant(t *testing.T) {
 		{role: rights.RoleModuleOwner, sees: working},
 		{role: rights.RoleModuleEditor, sees: working},
 		{role: rights.RoleModuleEditor, group: true, sees: working},
-		{role: rights.RoleModuleReads, sees: published(true)},
-		{role: rights.RoleModuleUses, sees: published(false)},
+		{role: rights.RoleModuleReads, sees: working},
+		{role: rights.RoleModuleUses, sees: published},
 	} {
 		name := c.role
 		if c.group {

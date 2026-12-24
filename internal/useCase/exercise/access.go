@@ -336,6 +336,7 @@ func (u *ExerciseUseCase) permissionsFor(ctx context.Context, actor Actor, e exe
 		applies bool
 	}{
 		{"CanRead", rights.ModuleOpenFull, &out.CanRead, true},
+		{"CanViewDraft", rights.ModuleOpenFull, &out.CanViewDraft, true},
 		{"CanEdit", rights.ModuleEdit, &out.CanEdit, true},
 		{"CanPublish", rights.ModulePublish, &out.CanPublish, true},
 		{"CanDelete", rights.ModuleDelete, &out.CanDelete, true},

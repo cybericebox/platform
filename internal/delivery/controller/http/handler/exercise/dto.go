@@ -80,7 +80,9 @@ type forkSourceResponse struct {
 }
 
 type exercisePermissionsResponse struct {
-	CanRead         bool `json:"CanRead"`
+	CanRead bool `json:"CanRead"`
+	// CanViewDraft: the working copy of the module and its real status are shown (module.open.full).
+	CanViewDraft    bool `json:"CanViewDraft"`
 	CanEdit         bool `json:"CanEdit"`
 	CanPublish      bool `json:"CanPublish"`
 	CanDelete       bool `json:"CanDelete"`

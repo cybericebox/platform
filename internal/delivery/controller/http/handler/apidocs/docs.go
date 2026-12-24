@@ -51641,6 +51641,10 @@ const docTemplate = `{
                 "CanUse": {
                     "type": "boolean"
                 },
+                "CanViewDraft": {
+                    "description": "CanViewDraft: the working copy of the module and its real status are shown (module.open.full).",
+                    "type": "boolean"
+                },
                 "CanViewFlags": {
                     "type": "boolean"
                 },
