@@ -170,5 +170,9 @@
 .state-pic.is-ok .fin{opacity:1;transform:none}
 .state-pic.is-ok .okline{stroke-dashoffset:0;transition:stroke-dashoffset .3s .15s}
 
+/* nothing found (7 s): the lens goes over the rows and comes back to rest */
+.state-pic .lens{animation:sp-lens 7s .1s ease-in-out infinite}
+@keyframes sp-lens{0%,30%,100%{transform:translate(0,0)}6%{transform:translate(-30%,-6%)}14%{transform:translate(4%,10%)}22%{transform:translate(-12%,2%)}}
+
 .state-pic.is-paused,.state-pic.is-paused *{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){.state-pic,.state-pic *{animation:none!important;transition:none!important}}

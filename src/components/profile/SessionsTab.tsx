@@ -125,7 +125,7 @@ export function SessionsTab() {
         ) : loadError ? (
           <LoadError message={t("profile.sessions.loadError")} error={loadError} onRetry={() => { void store.load() }} />
         ) : sessions.length === 0 ? (
-          <EmptyState message={t("profile.sessions.empty")} />
+          <EmptyState picture="list" message={t("profile.sessions.empty")} />
         ) : (
           <ul aria-label={t("profile.sessions.list")} className="min-h-40 space-y-3">
             {sessions.map((s) => (
