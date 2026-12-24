@@ -277,7 +277,7 @@ func normalizeTags(tags []string) ([]string, bool) {
 	out := make([]string, 0, len(tags))
 	for _, tag := range tags {
 		tag = strings.ToLower(strings.TrimSpace(tag))
-		if tag == "" || len(tag) > tagMaxLen {
+		if tag == "" || utf8.RuneCountInString(tag) > tagMaxLen {
 			return nil, false
 		}
 		if seen[tag] {
