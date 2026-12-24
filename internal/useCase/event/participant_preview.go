@@ -1039,6 +1039,21 @@ func (u *EventUseCase) StreamPreviewFile(ctx context.Context, event, user, selec
 	if err != nil {
 		return nil, mediaModel.File{}, err
 	}
+	// The pictures and films of a theory task are shown inside the page, by the board's own reading of the content.
+	content, err := json.Marshal(struct {
+		Kind    exerciseModel.TaskKind       `json:"kind,omitempty"`
+		Content []exerciseModel.ContentBlock `json:"content,omitempty"`
+	}{task.Kind, task.Content})
+	if err != nil {
+		return nil, mediaModel.File{}, previewFailure(err)
+	}
+	media, err := teamChallengeModel.SnapshotMedia(content)
+	if err != nil {
+		return nil, mediaModel.File{}, previewFailure(err)
+	}
+	if slices.Contains(media, fileID) {
+		return u.openShown(ctx, fileID)
+	}
 	found := false
 	for _, file := range task.Attachments {
 		if file.FileID == fileID {

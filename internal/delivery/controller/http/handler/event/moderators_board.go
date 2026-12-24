@@ -289,6 +289,9 @@ func (h *Handler) moderatorsChallengeFile(ctx *gin.Context) {
 		return
 	}
 	defer func() { _ = reader.Close() }()
+	if showInPage(ctx, reader, file) {
+		return
+	}
 	download.ExtendDeadline(ctx)
 	ctx.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
 	ctx.Header("X-Content-Type-Options", "nosniff")
