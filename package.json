@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "next dev -p 3002",
-    "build": "next build",
+    "build": "node scripts/build-locales.mjs",
     "start": "next start -p 3002",
     "lint": "eslint .",
     "sync:errors": "node scripts/sync-error-catalog.mjs",

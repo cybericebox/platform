@@ -1,5 +1,6 @@
 "use client"
 
+import { getLang } from "@/lib/language"
 import "./globals.css"
 import { useEffect } from "react"
 import { installChunkRecovery } from "@/lib/chunkRecovery"
@@ -24,7 +25,7 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
   const theme = typeof document === "undefined" ? undefined : resolveTheme(readThemeChoice())
 
   return (
-    <html lang="uk" data-theme={theme} className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
+    <html lang={getLang()} data-theme={theme} className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
         <title>{t("error.page.title")}</title>
       </head>

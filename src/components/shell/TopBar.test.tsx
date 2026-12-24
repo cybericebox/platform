@@ -33,7 +33,7 @@ describe("top bar", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "accountMenu.label" }), { key: "ArrowDown" })
     expect(screen.queryByRole("menuitem", { name: "accountMenu.exercises" })).not.toBeInTheDocument()
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-      "accountMenu.profile", "theme.labeltheme.system", "feedback.link", "consent.menuLabel", "accountMenu.signOut",
+      "accountMenu.profile", "theme.labeltheme.system", "lang.labellang.uk", "feedback.link", "consent.menuLabel", "accountMenu.signOut",
     ])
   })
 

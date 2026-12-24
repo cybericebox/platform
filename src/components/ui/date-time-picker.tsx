@@ -4,7 +4,7 @@ import * as React from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react"
 import { t } from "@/i18n/t"
-import { UI_LOCALE } from "@/lib/locale"
+import { getLocale } from "@/lib/language"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 
 // Same picker as event-frontend's EventDateTimePicker (copied, not imported):
@@ -33,7 +33,7 @@ function selectedDate(value: string): Date | null {
 }
 
 function dateLabel(date: Date): string {
-  return new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long", year: "numeric" }).format(date).replace(/\s*р\.$/, "")
+  return new Intl.DateTimeFormat(getLocale(), { day: "numeric", month: "long", year: "numeric" }).format(date).replace(/\s*р\.$/, "")
 }
 
 // Same day in another month, clamped to that month's last day.
@@ -72,8 +72,8 @@ export function zoneLabel(at: Date = new Date(), zoneID: string = Intl.DateTimeF
 
 // a Ukrainian month name with the year suffix, lower case → the same with a capital first letter: only the first letter of the line is a capital (CSS capitalize made the capital of the year suffix).
 export function monthTitle(month: Date): string {
-  const text = new Intl.DateTimeFormat(UI_LOCALE, { month: "long", year: "numeric" }).format(month)
-  return text.charAt(0).toLocaleUpperCase(UI_LOCALE) + text.slice(1)
+  const text = new Intl.DateTimeFormat(getLocale(), { month: "long", year: "numeric" }).format(month)
+  return text.charAt(0).toLocaleUpperCase(getLocale()) + text.slice(1)
 }
 
 export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(function DateTimePicker({ value, onChange, allowClear, onBlur, disabled, id, name, "aria-label": ariaLabel, "aria-describedby": describedBy, "aria-invalid": invalid, ...rest }, ref) {

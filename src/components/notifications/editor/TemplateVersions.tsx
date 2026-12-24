@@ -1,5 +1,6 @@
 "use client"
 
+import { getLocale } from "@/lib/language"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { ChevronDown } from "lucide-react"
@@ -94,7 +95,7 @@ export function TemplateVersions({ channel, notificationType, currentId, canWrit
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill status={version.Status} label={t(statusLabelKey(version.Status))} />
-              <span className="text-xs text-muted-foreground">{new Date(version.PublishedAt ?? version.UpdatedAt).toLocaleString("uk-UA")}</span>
+              <span className="text-xs text-muted-foreground">{new Date(version.PublishedAt ?? version.UpdatedAt).toLocaleString(getLocale())}</span>
             </div>
             <p className="mt-1 truncate text-sm text-foreground">{channel === "email" ? version.Subject : version.Title}</p>
           </div>

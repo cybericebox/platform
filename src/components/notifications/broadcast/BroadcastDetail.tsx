@@ -1,4 +1,5 @@
 "use client"
+import { getLocale } from "@/lib/language"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
@@ -202,8 +203,8 @@ export function BroadcastDetail({ id }: { id: string }) {
         {fact(t("admin.notif.broadcast.col.recipients"), broadcast.RecipientCount)}
         {fact(t("admin.notif.broadcast.col.delivery"), <BroadcastDelivery broadcast={broadcast} />)}
         {fact(t("admin.notif.broadcast.col.author"), broadcast.CreatedByName || "—")}
-        {fact(t("admin.notif.logs.created"), new Date(broadcast.CreatedAt).toLocaleString("uk-UA"))}
-        {broadcast.FinishedAt && fact(t("admin.notif.broadcast.finished"), new Date(broadcast.FinishedAt).toLocaleString("uk-UA"))}
+        {fact(t("admin.notif.logs.created"), new Date(broadcast.CreatedAt).toLocaleString(getLocale()))}
+        {broadcast.FinishedAt && fact(t("admin.notif.broadcast.finished"), new Date(broadcast.FinishedAt).toLocaleString(getLocale()))}
       </dl>
 
       <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">

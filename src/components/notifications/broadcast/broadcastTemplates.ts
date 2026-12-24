@@ -1,3 +1,4 @@
+import { getLocale } from "@/lib/language"
 import type { EmailBodyBlock } from "@/components/notifications/editor/emailBlocks"
 import { latestEmailTemplates } from "@/api/notifications/emailTemplates"
 import { latestInAppTemplates } from "@/api/notifications/inAppTemplates"
@@ -26,7 +27,7 @@ export function savedBroadcastTemplates(records: SavedTemplate[]): BroadcastTemp
       ...(message.email ? { email: { subject: message.subject, preheader: message.preheader, body: message.body } } : {}),
       ...(message.inApp ? { inApp: { title: message.title, body: message.inAppBody, link: message.link } } : {}),
     }
-  }).sort((a, b) => a.label.localeCompare(b.label, "uk"))
+  }).sort((a, b) => a.label.localeCompare(b.label, getLocale()))
 }
 
 // The message with the template applied: a saved template sets exactly its channels, a signal template turns on its own.
@@ -53,7 +54,7 @@ export async function loadBroadcastTemplates(): Promise<BroadcastTemplate[]> {
   for (const item of inApps) {
     if (item.Published) entry(item.NotificationType).inApp = { title: item.Published.Title, body: item.Published.Body, link: item.Published.Link }
   }
-  return [...byType.values()].sort((a, b) => a.label.localeCompare(b.label, "uk"))
+  return [...byType.values()].sort((a, b) => a.label.localeCompare(b.label, getLocale()))
 }
 
 const TOKEN = /\{\{\s*\.?\s*([A-Za-z_]\w*)\s*\}\}/g

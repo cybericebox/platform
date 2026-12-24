@@ -19,7 +19,8 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
 import { SettingsTabs } from "@/components/settings/SettingsTabs"
-import { locale, t } from "@/i18n/t"
+import { t } from "@/i18n/t"
+import { getLang } from "@/lib/language"
 import { errorOr } from "@/i18n/apiError"
 import { tRich } from "@/i18n/tRich"
 
@@ -49,7 +50,7 @@ function labelOf(key: string): string | null {
 }
 
 /** The key's meaning in the language of the interface. */
-const descriptionOf = (item: Setting) => (locale === "en" ? item.Description?.En : item.Description?.Uk) ?? ""
+const descriptionOf = (item: Setting) => (getLang() === "en" ? item.Description?.En : item.Description?.Uk) ?? ""
 
 const showValue = (value: unknown) => typeof value === "string" ? value : typeof value === "number" ? formatNumber(value) : JSON.stringify(value, null, 2)
 

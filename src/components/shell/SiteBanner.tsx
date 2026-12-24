@@ -1,5 +1,6 @@
 "use client"
 
+import { getLocale } from "@/lib/language"
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { X } from "lucide-react"
@@ -119,7 +120,7 @@ export function SiteBannerBar() {
 
   if (visible.length === 0) return null
   const [primary, ...remaining] = visible
-  const category = new Intl.PluralRules("uk").select(remaining.length)
+  const category = new Intl.PluralRules(getLocale()).select(remaining.length)
   return <div className="shrink-0">
     <Popover.Root modal={false}>
       <SiteBanner banner={primary} onDismiss={primary.Dismissible ? () => dismiss(primary) : undefined} extraAction={remaining.length > 0 ? <Popover.Trigger asChild>

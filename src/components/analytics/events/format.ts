@@ -1,10 +1,11 @@
 import { t } from "@/i18n/t"
-import { UI_LOCALE, formatListDateTime } from "@/lib/locale"
+import { getLocale } from "@/lib/language"
+import { formatListDateTime } from "@/lib/locale"
 
-const number = new Intl.NumberFormat(UI_LOCALE)
+const number = () => new Intl.NumberFormat(getLocale())
 
 export function formatCount(value: number | null | undefined): string {
-  return value === null || value === undefined ? "–" : number.format(value)
+  return value === null || value === undefined ? "–" : number().format(value)
 }
 
 /** A 0..1 rate as a whole percent. */

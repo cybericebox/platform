@@ -1,5 +1,6 @@
 "use client"
 
+import { getLocale } from "@/lib/language"
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import { effectiveStatus } from "@/lib/templateStatus"
 import { notifTypeLabel } from "@/utils/notifType"
@@ -18,13 +19,13 @@ const effective = (entry: Entry): Version => {
 /** One comparator for the list: by type label, status, last change or who changed it; ties keep the type order. */
 export function compareEntries(sort: TemplateSort, nameOf: (userId: string | null | undefined) => string) {
   const factor = sort.dir === "asc" ? 1 : -1
-  const byType = (a: Entry, b: Entry) => notifTypeLabel(a.NotificationType).localeCompare(notifTypeLabel(b.NotificationType), "uk")
+  const byType = (a: Entry, b: Entry) => notifTypeLabel(a.NotificationType).localeCompare(notifTypeLabel(b.NotificationType), getLocale())
   return (a: Entry, b: Entry) => {
     let result: number
     if (sort.key === "type") result = byType(a, b)
     else if (sort.key === "status") result = String(effectiveStatus(a as never) ?? "").localeCompare(String(effectiveStatus(b as never) ?? ""))
     else if (sort.key === "updated") result = Date.parse(effective(a)?.UpdatedAt ?? "") - Date.parse(effective(b)?.UpdatedAt ?? "") || 0
-    else result = nameOf(effective(a)?.UpdatedByUserID).localeCompare(nameOf(effective(b)?.UpdatedByUserID), "uk")
+    else result = nameOf(effective(a)?.UpdatedByUserID).localeCompare(nameOf(effective(b)?.UpdatedByUserID), getLocale())
     return result * factor || byType(a, b)
   }
 }

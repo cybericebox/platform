@@ -1,5 +1,6 @@
 "use client"
 
+import { getLocale } from "@/lib/language"
 import { Suspense, useEffect, useMemo } from "react"
 import Link from "next/link"
 import { listElevations, type ElevationRequest, type ElevationStatus } from "@/api/elevations"
@@ -32,7 +33,7 @@ async function fetchElevations(query: ListQuery): Promise<{ Items: ElevationRequ
     : query.sortBy === "status" ? item.Status
     : query.sortBy === "decided" ? Date.parse(item.DecidedAt ?? "") || 0
     : Date.parse(item.RequestedAt) || 0
-  const sorted = [...all].sort((a, b) => { const x = value(a); const y = value(b); return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "uk")) * factor })
+  const sorted = [...all].sort((a, b) => { const x = value(a); const y = value(b); return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), getLocale())) * factor })
   const from = (query.page - 1) * query.pageSize
   return { Items: sorted.slice(from, from + query.pageSize), Total: sorted.length }
 }

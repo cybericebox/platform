@@ -12,6 +12,8 @@ export const COOKIE_RETURN_TO = "cib_return_to"
 
 // Sign-in hint on the parent domain (set by the backend, only with functional consent).
 export const COOKIE_SIGNED_IN = "cib_signed_in"
+// The interface language the visitor picked (lib/language), shared by the sites of the platform. Necessary: their own choice, like the theme.
+export const COOKIE_LANGUAGE = "cib_lang"
 // Functional category (conveniences): written only with functional consent, removed when it is withdrawn.
 export const FUNCTIONAL_STORAGE = {
   local: [STORAGE_INBOX_READ],

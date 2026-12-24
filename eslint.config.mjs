@@ -23,6 +23,7 @@ const eslintConfig = tseslint.config(
     ignores: [
       ".next/**",
       "out/**",
+      "out-en/**",
       "build/**",
       "node_modules/**",
       ".claude/worktrees/**",
