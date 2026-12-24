@@ -29,6 +29,9 @@ describe("error pages", () => {
     expect(html).toMatch(/^<html lang="uk"/)
     expect(html).toContain("<title>Не вдалося завантажити сторінку</title>")
     expect(html).toContain(">Спробувати ще раз<")
+    // inside the site's own frame: the bar, the message as the page's content
+    expect(html).toContain("data-topbar")
+    expect(html).toContain('<main id="main"')
     expect(html).toContain('href="mailto:')
     expect(html).not.toContain("secret stack detail")
   })

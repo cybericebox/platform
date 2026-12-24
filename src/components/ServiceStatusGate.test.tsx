@@ -42,6 +42,17 @@ describe("ServiceStatusGate", () => {
     expect(host.querySelector(".ib-service-down")).toBeNull()
   })
 
+  it("covers only the content under the site's bar, which stays usable", () => {
+    page.innerHTML = '<header data-topbar><button>bell</button></header><main id="main">page</main>'
+    show()
+    const main = page.querySelector("main")!
+    expect(main.hasAttribute("inert")).toBe(true)
+    expect(page.hasAttribute("inert")).toBe(false)
+    expect(page.querySelector("header")!.hasAttribute("inert")).toBe(false)
+    expect(host.querySelector('[role="alertdialog"]')!.hasAttribute("aria-modal")).toBe(false)
+    expect(host.querySelector<HTMLElement>(".ib-service-down")!.style.zIndex).toBe("calc(var(--z-topbar, 40) - 1)")
+  })
+
   it("shows the card, dims the page behind it and counts down", () => {
     show()
     expect(host.querySelector('[role="alertdialog"]')).not.toBeNull()

@@ -24,6 +24,7 @@ import { PasswordInput } from "@/components/ui/password-input"
 import { PasswordStrength } from "@/components/ui/password-strength"
 import { usePasswordPolicy } from "@/lib/passwordPolicy"
 import { LoadingArea } from "@/components/ui/spinner"
+import { ErrorFrame } from "@/components/ErrorFrame"
 import { ErrorScreen } from "@/components/ErrorPage"
 import { AuthLayout } from "./AuthLayout"
 import { useOneShotParam } from "@/lib/useOneShotParam"
@@ -366,7 +367,7 @@ export function SetupScreen() {
   }
 
   if (loadFailure) {
-    return <ErrorScreen error={loadFailure.error} onRetry={() => { setLoadFailure(null); setIsFetching(true); setAttempt((n) => n + 1) }} />
+    return <ErrorFrame><ErrorScreen mode="frame" error={loadFailure.error} onRetry={() => { setLoadFailure(null); setIsFetching(true); setAttempt((n) => n + 1) }} /></ErrorFrame>
   }
 
   // ---------------------------------------------------------------------------

@@ -18,6 +18,7 @@ import { safeReturnTo } from "@/lib/auth"
 import { backLabel } from "@/lib/backLink"
 import { useBackLink } from "@/lib/useBackLink"
 import { Tooltip } from "@/components/ui/tooltip"
+import { ErrorFrame } from "@/components/ErrorFrame"
 import { ErrorScreen } from "@/components/ErrorPage"
 import { isBackendUnreachable, onServiceRestored, reportServiceUnavailable } from "@/lib/serviceStatus"
 import { getLocale } from "@/i18n/t"
@@ -235,7 +236,7 @@ function ProfileShell() {
     // clears it. A 401 never lands here: the api client redirects to sign-in.
     // Until the account is read (the first time), only the content area waits; a later read keeps the page mounted.
     if (!loadError) return <ProfileFrame heading={heading} />
-    return <ErrorScreen onRetry={load} error={loadError.error} title={t("profile.loadError")} />
+    return <ErrorFrame><ErrorScreen mode="frame" onRetry={load} error={loadError.error} title={t("profile.loadError")} /></ErrorFrame>
   }
 
   // Render the content for a given tab — shared by the desktop pane and the
