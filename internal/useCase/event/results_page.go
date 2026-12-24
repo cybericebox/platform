@@ -93,5 +93,5 @@ func (u *EventUseCase) ResultsPageScreen(ctx context.Context, eventID uuid.UUID,
 	if err != nil {
 		return LiveScreenView{}, err
 	}
-	return u.screenView(ctx, eventID, display)
+	return u.screenView(ctx, eventID, display, policy.manager)
 }

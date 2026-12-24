@@ -17,6 +17,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/clientaddr"
@@ -49,6 +50,8 @@ type (
 		// signIn serves the sign-in by entry code (WithSignInByCode).
 		signIn      SignInCodeUseCase
 		openSession SessionCookieSetter
+		// pageReads joins the reads of one page by guests asking at the same time.
+		pageReads singleflight.Group
 	}
 
 	IProtection interface {

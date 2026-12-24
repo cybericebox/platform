@@ -59,7 +59,7 @@ func (f bigTaskFixture) solve(team, challenge uuid.UUID, minutes int) EventScore
 func TestBigTaskProgressCountsSolvedQuestionsPerTask(t *testing.T) {
 	f := newBigTaskFixture()
 	timeline := []EventScoreTimelineEntryView{f.solve(f.team1, f.a1, 1), f.solve(f.team1, f.a2, 5), f.solve(f.team2, f.a1, 2), f.solve(f.team2, f.b1, 3), f.solve(f.team2, uuid.Must(uuid.NewV7()), 4)}
-	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil, eventModel.LifecycleStarted)
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil, eventModel.LifecycleStarted, true)
 	if len(f.view.BigTasks) != 2 || f.view.BigTasks[0].Name != "A" || f.view.BigTasks[0].Total != 2 || f.view.BigTasks[1].Total != 1 {
 		t.Fatalf("tasks = %+v", f.view.BigTasks)
 	}
@@ -83,7 +83,7 @@ func TestBigTaskProgressCountsSolvesOnly(t *testing.T) {
 	first, penalty := f.solve(f.team1, f.a2, 5), f.solve(f.team2, f.b1, 6)
 	first.Points, penalty.Points = -5, -10
 	timeline := []EventScoreTimelineEntryView{f.solve(f.team1, f.a1, 1), first, penalty}
-	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil, eventModel.LifecycleStarted)
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil, eventModel.LifecycleStarted, true)
 	if got := f.view.Scoreboard[0].TaskDone; len(got) != 2 || got[0] != 1 || got[1] != 0 {
 		t.Fatalf("team 1 = %v", got)
 	}
@@ -99,7 +99,7 @@ func TestBigTaskProgressFirstFinisherIsTheEarliestLastSolve(t *testing.T) {
 	f := newBigTaskFixture()
 	// Team 2 solves a1 first but finishes A later than team 1.
 	timeline := []EventScoreTimelineEntryView{f.solve(f.team2, f.a1, 1), f.solve(f.team1, f.a1, 2), f.solve(f.team1, f.a2, 3), f.solve(f.team2, f.a2, 9)}
-	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil, eventModel.LifecycleStarted)
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil, eventModel.LifecycleStarted, true)
 	if first := f.view.BigTasks[0].FirstTeamID; first == nil || *first != f.team1 {
 		t.Fatalf("first = %v", first)
 	}
@@ -112,7 +112,7 @@ func TestBigTaskProgressFirstFinisherIsTheEarliestLastSolve(t *testing.T) {
 func TestBigTaskProgressIsWithheldWhenSolvesAreAnonymous(t *testing.T) {
 	f := newBigTaskFixture()
 	timeline := []EventScoreTimelineEntryView{f.solve(f.team1, uuid.Nil, 1)}
-	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil, eventModel.LifecycleStarted)
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil, eventModel.LifecycleStarted, true)
 	if f.view.BigTasks != nil || f.view.Scoreboard[0].TaskDone != nil {
 		t.Fatalf("progress shown for anonymous solves: %+v", f.view)
 	}
@@ -130,7 +130,7 @@ func TestBigTaskProgressHidesTheOwnTeamWhenItsPointsAreHidden(t *testing.T) {
 	vis.ownPoints = false
 	timeline := []EventScoreTimelineEntryView{f.solve(f.team1, f.a1, 1)}
 	own := f.team1
-	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, vis, &own, eventModel.LifecycleStarted)
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, vis, &own, eventModel.LifecycleStarted, true)
 	if got := f.view.Scoreboard[0].TaskDone; got[0] != 0 {
 		t.Fatalf("own solves must stay hidden: %v", got)
 	}
@@ -209,7 +209,7 @@ func TestBigTaskColumnsOnlyForTasksThatAreOrWereOpen(t *testing.T) {
 	rows[4].OpenMode, rows[4].OpenAt = int16(eventExerciseModel.OpenAtTime), tomorrow
 	rows[5].CloseAt = yesterday
 	f.u = &EventUseCase{eventChallenges: eventChallengeRepo.New(bigTaskQueries{rows: rows})}
-	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, nil, everything, nil, eventModel.LifecycleStarted)
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, nil, everything, nil, eventModel.LifecycleStarted, true)
 	var names []string
 	for _, task := range f.view.BigTasks {
 		names = append(names, task.Name)
@@ -220,7 +220,7 @@ func TestBigTaskColumnsOnlyForTasksThatAreOrWereOpen(t *testing.T) {
 
 	// Before the start of the event nothing is named, whatever the places say.
 	f.view = ResultsSnapshotView{Scoreboard: f.view.Scoreboard}
-	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, nil, everything, nil, eventModel.LifecyclePublished)
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, nil, everything, nil, eventModel.LifecyclePublished, true)
 	if f.view.BigTasks != nil {
 		t.Fatalf("tasks named before the start: %+v", f.view.BigTasks)
 	}

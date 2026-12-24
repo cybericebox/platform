@@ -150,19 +150,20 @@ func (u *EventUseCase) ResultsBlockScreen(ctx context.Context, eventID uuid.UUID
 	if err != nil {
 		return LiveScreenView{}, err
 	}
-	return u.screenView(ctx, eventID, display)
+	return u.screenView(ctx, eventID, display, policy.manager)
 }
 
-func (u *EventUseCase) screenView(ctx context.Context, eventID uuid.UUID, display eventContentModel.LiveDisplay) (LiveScreenView, error) {
+func (u *EventUseCase) screenView(ctx context.Context, eventID uuid.UUID, display eventContentModel.LiveDisplay, staff bool) (LiveScreenView, error) {
 	info, err := u.GetEventInfo(ctx, eventID)
 	if err != nil {
 		return LiveScreenView{}, err
 	}
-	stages, err := u.stages.List(ctx, eventID)
+	now := time.Now()
+	stages, next, err := u.screenParts(ctx, eventID, staff, now)
 	if err != nil {
-		return LiveScreenView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
+		return LiveScreenView{}, err
 	}
-	return LiveScreenView{Event: info, ScreenID: display.ID, ScreenName: display.Name, Layout: display.Layout, Stages: toLiveScreenStages(stages)}, nil
+	return LiveScreenView{Event: info, ScreenID: display.ID, ScreenName: display.Name, Layout: display.Layout, Stages: stages, ServerNow: now, NextChangeAt: next}, nil
 }
 
 // attachTaskFacts adds the task count and points to a snapshot for a screen

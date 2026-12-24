@@ -5372,6 +5372,12 @@ const docTemplate = `{
                         "description": "screen link token, for clients that cannot send the header",
                         "name": "token",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "NextChangeAt of an earlier answer: the read is held until that moment",
+                        "name": "at",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -6117,10 +6123,16 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "page slug",
+                        "description": "page slug, _landing for the landing",
                         "name": "slug",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC 3339 moment, at most a few seconds ahead: the answer is held until then",
+                        "name": "at",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -6176,6 +6188,12 @@ const docTemplate = `{
                         "name": "blockID",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "NextChangeAt of an earlier answer: the read is held until that moment",
+                        "name": "at",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -38879,6 +38897,10 @@ const docTemplate = `{
                 "ShowFinishCountdown": {
                     "type": "boolean"
                 },
+                "ShowPartNamesBeforeOpen": {
+                    "description": "ShowPartNamesBeforeOpen: parts that have not opened are named to participants, guests and hall screens.",
+                    "type": "boolean"
+                },
                 "ShowStartCountdown": {
                     "description": "Participant countdown on the challenges and results pages.",
                     "type": "boolean"
@@ -44036,6 +44058,10 @@ const docTemplate = `{
                 "ShowFinishCountdown": {
                     "type": "boolean"
                 },
+                "ShowPartNamesBeforeOpen": {
+                    "description": "ShowPartNamesBeforeOpen omitted keeps the current value.",
+                    "type": "boolean"
+                },
                 "ShowStartCountdown": {
                     "description": "Countdown fields omitted keep the current value.",
                     "type": "boolean"
@@ -46871,6 +46897,10 @@ const docTemplate = `{
                     "description": "Sensitive marks a question whose answer is asked only when needed: staff see it only with the personal-data key, it\nis never in an export, and it is deleted SensitiveRetentionDays after the event ends.",
                     "type": "boolean"
                 },
+                "showAt": {
+                    "description": "ShowAt is set on a BlockPending only: when the block it holds the place of is sent.",
+                    "type": "string"
+                },
                 "showFromDate": {
                     "type": "string"
                 },
@@ -47021,6 +47051,7 @@ const docTemplate = `{
             "type": "string",
             "enum": [
                 "section",
+                "pending",
                 "text",
                 "field",
                 "facts",
@@ -47037,6 +47068,7 @@ const docTemplate = `{
             ],
             "x-enum-varnames": [
                 "BlockSection",
+                "BlockPending",
                 "BlockText",
                 "BlockField",
                 "BlockFacts",
@@ -47820,6 +47852,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/event.RenderImageDimensions"
                     }
                 },
+                "NextChangeAt": {
+                    "description": "NextChangeAt is the next moment another set of blocks is due (null when none is known).",
+                    "type": "string"
+                },
                 "Page": {
                     "$ref": "#/definitions/eventself.eventRenderDocumentResponse"
                 },
@@ -48042,6 +48078,9 @@ const docTemplate = `{
                         "type": "integer"
                     }
                 },
+                "NextChangeAt": {
+                    "type": "string"
+                },
                 "Screen": {
                     "description": "Screen is the screen the link belongs to.",
                     "allOf": [
@@ -48049,6 +48088,10 @@ const docTemplate = `{
                             "$ref": "#/definitions/eventself.liveScreenIdentityResponse"
                         }
                     ]
+                },
+                "ServerNow": {
+                    "description": "ServerNow is the server's clock; NextChangeAt the moment the next withheld part name is due (null when none).",
+                    "type": "string"
                 },
                 "Stages": {
                     "description": "Stages in the event order; the screen timer counts to the current\nstage end or the next stage start. Empty for an event without stages.",
@@ -48067,6 +48110,10 @@ const docTemplate = `{
                 },
                 "Name": {
                     "type": "string"
+                },
+                "Number": {
+                    "description": "Number is the place of the part in time order; Name is empty until the part opens, unless the organizer shows it.",
+                    "type": "integer"
                 },
                 "OpensAt": {
                     "type": "string"
@@ -48826,8 +48873,15 @@ const docTemplate = `{
                     "description": "AwaitsConfirmation: the page blocks something and the caller has not confirmed it yet; personal, false for a guest and for staff.",
                     "type": "boolean"
                 },
+                "NextChangeAt": {
+                    "type": "string"
+                },
                 "Page": {
                     "$ref": "#/definitions/eventself.publicEventPageContentResponse"
+                },
+                "ServerNow": {
+                    "description": "ServerNow is the server's clock; NextChangeAt the next moment another set of blocks is due (null when none is known).",
+                    "type": "string"
                 },
                 "Variables": {
                     "type": "object",

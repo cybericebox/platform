@@ -187,11 +187,13 @@ type EventConfigView struct {
 	HintChargeMode  eventConfigModel.HintChargeMode
 	MaxFlagAttempts *int32
 	Countdown       eventConfigModel.CountdownSettings
-	TaskRevealMode  eventConfigModel.TaskRevealMode
-	LabPolicy       eventLabModel.Policy
-	Theme           eventConfigModel.Theme
-	StandTiming     eventStandModel.Timing
-	UpdatedAt       time.Time
+	// ShowPartNamesBeforeOpen: see eventConfigModel.EventConfig.
+	ShowPartNamesBeforeOpen bool
+	TaskRevealMode          eventConfigModel.TaskRevealMode
+	LabPolicy               eventLabModel.Policy
+	Theme                   eventConfigModel.Theme
+	StandTiming             eventStandModel.Timing
+	UpdatedAt               time.Time
 }
 
 // ParticipantEventInfoView contains only capabilities available after the
@@ -342,6 +344,10 @@ type EventContentView struct {
 	LandingDraft *eventContentModel.Document
 	Live         eventContentModel.LiveLayout
 	Variables    map[string]any
+	// ValuesAt gives the variables as they are at another moment of the event clock, and Boundaries the known moments
+	// ahead at which its state changes: what a public answer holds back and when it comes.
+	ValuesAt   func(time.Time) map[string]any
+	Boundaries []time.Time
 }
 
 // EventPageView: the top-level fields are the published version (for a page
@@ -365,28 +371,29 @@ type EventPageView struct {
 
 func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
 	return EventConfigView{
-		EventID:                c.EventID,
-		Participation:          c.Participation,
-		Registration:           c.Registration,
-		ScoreboardVisibility:   c.ScoreboardVisibility,
-		ParticipantsVisibility: c.ParticipantsVisibility,
-		PreviewDescription:     c.PreviewDescription,
-		PreviewPicture:         c.PreviewPicture,
-		FooterSignature:        c.FooterSignature,
-		MaxTeamSize:            c.MaxTeamSize,
-		MinTeamSize:            c.MinTeamSize,
-		MaxTeams:               c.MaxTeams,
-		AllowPseudonyms:        c.AllowPseudonyms,
-		ShowDifficulty:         c.ShowDifficulty,
-		BoardView:              c.BoardView,
-		HintChargeMode:         c.HintChargeMode,
-		MaxFlagAttempts:        c.MaxFlagAttempts,
-		Countdown:              c.Countdown,
-		TaskRevealMode:         c.TaskRevealMode,
-		LabPolicy:              c.EffectiveLabPolicy(),
-		Theme:                  c.Theme,
-		StandTiming:            c.StandTiming,
-		UpdatedAt:              c.UpdatedAt,
+		EventID:                 c.EventID,
+		Participation:           c.Participation,
+		Registration:            c.Registration,
+		ScoreboardVisibility:    c.ScoreboardVisibility,
+		ParticipantsVisibility:  c.ParticipantsVisibility,
+		PreviewDescription:      c.PreviewDescription,
+		PreviewPicture:          c.PreviewPicture,
+		FooterSignature:         c.FooterSignature,
+		MaxTeamSize:             c.MaxTeamSize,
+		MinTeamSize:             c.MinTeamSize,
+		MaxTeams:                c.MaxTeams,
+		AllowPseudonyms:         c.AllowPseudonyms,
+		ShowDifficulty:          c.ShowDifficulty,
+		BoardView:               c.BoardView,
+		HintChargeMode:          c.HintChargeMode,
+		MaxFlagAttempts:         c.MaxFlagAttempts,
+		Countdown:               c.Countdown,
+		ShowPartNamesBeforeOpen: c.ShowPartNamesBeforeOpen,
+		TaskRevealMode:          c.TaskRevealMode,
+		LabPolicy:               c.EffectiveLabPolicy(),
+		Theme:                   c.Theme,
+		StandTiming:             c.StandTiming,
+		UpdatedAt:               c.UpdatedAt,
 	}
 }
 

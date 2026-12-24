@@ -518,6 +518,8 @@ type configResponse struct {
 	HintChargeMode string `json:"HintChargeMode"`
 	// MaxFlagAttempts: wrong flag submissions allowed per team and task; null = unlimited. A task may override it.
 	MaxFlagAttempts *int32 `json:"MaxFlagAttempts"`
+	// ShowPartNamesBeforeOpen: parts that have not opened are named to participants, guests and hall screens.
+	ShowPartNamesBeforeOpen bool `json:"ShowPartNamesBeforeOpen"`
 	// Participant countdown on the challenges and results pages.
 	ShowStartCountdown     bool  `json:"ShowStartCountdown"`
 	ShowFinishCountdown    bool  `json:"ShowFinishCountdown"`
@@ -560,6 +562,8 @@ type updateConfigRequest struct {
 	HintChargeMode *string `json:"HintChargeMode"`
 	// MaxFlagAttempts omitted keeps the current value; null clears it (unlimited); otherwise 1..1000.
 	MaxFlagAttempts eventUseCase.OptionalLimit `json:"MaxFlagAttempts" swaggertype:"integer"`
+	// ShowPartNamesBeforeOpen omitted keeps the current value.
+	ShowPartNamesBeforeOpen *bool `json:"ShowPartNamesBeforeOpen"`
 	// Countdown fields omitted keep the current value.
 	ShowStartCountdown     *bool  `json:"ShowStartCountdown"`
 	ShowFinishCountdown    *bool  `json:"ShowFinishCountdown"`
@@ -994,30 +998,31 @@ func toConfigResponse(v eventUseCase.EventConfigView) configResponse {
 		participation = &p
 	}
 	return configResponse{
-		EventID:                v.EventID,
-		Participation:          participation,
-		Registration:           int32(v.Registration),
-		ScoreboardVisibility:   int32(v.ScoreboardVisibility),
-		ParticipantsVisibility: int32(v.ParticipantsVisibility),
-		PreviewDescription:     v.PreviewDescription,
-		PreviewPicture:         v.PreviewPicture,
-		FooterSignature:        v.FooterSignature,
-		MaxTeamSize:            v.MaxTeamSize,
-		MinTeamSize:            v.MinTeamSize,
-		MaxTeams:               v.MaxTeams,
-		AllowPseudonyms:        v.AllowPseudonyms,
-		ShowDifficulty:         v.ShowDifficulty,
-		BoardView:              v.BoardView.String(),
-		HintChargeMode:         HintChargeModeName(v.HintChargeMode),
-		MaxFlagAttempts:        v.MaxFlagAttempts,
-		ShowStartCountdown:     v.Countdown.ShowStart,
-		ShowFinishCountdown:    v.Countdown.ShowFinish,
-		FinishCountdownMinutes: v.Countdown.FinishMinutes,
-		FinishCountdownMode:    string(v.Countdown.Mode()),
-		TaskRevealMode:         string(v.TaskRevealMode),
-		LabPolicy:              labPolicyResponse{SnapshotMode: v.LabPolicy.SnapshotMode, MaxActiveLabsPerTeam: v.LabPolicy.MaxActiveLabsPerTeam, RetentionMinutes: v.LabPolicy.RetentionMinutes},
-		Theme:                  v.Theme,
-		UpdatedAt:              v.UpdatedAt,
+		EventID:                 v.EventID,
+		Participation:           participation,
+		Registration:            int32(v.Registration),
+		ScoreboardVisibility:    int32(v.ScoreboardVisibility),
+		ParticipantsVisibility:  int32(v.ParticipantsVisibility),
+		PreviewDescription:      v.PreviewDescription,
+		PreviewPicture:          v.PreviewPicture,
+		FooterSignature:         v.FooterSignature,
+		MaxTeamSize:             v.MaxTeamSize,
+		MinTeamSize:             v.MinTeamSize,
+		MaxTeams:                v.MaxTeams,
+		AllowPseudonyms:         v.AllowPseudonyms,
+		ShowDifficulty:          v.ShowDifficulty,
+		BoardView:               v.BoardView.String(),
+		HintChargeMode:          HintChargeModeName(v.HintChargeMode),
+		MaxFlagAttempts:         v.MaxFlagAttempts,
+		ShowPartNamesBeforeOpen: v.ShowPartNamesBeforeOpen,
+		ShowStartCountdown:      v.Countdown.ShowStart,
+		ShowFinishCountdown:     v.Countdown.ShowFinish,
+		FinishCountdownMinutes:  v.Countdown.FinishMinutes,
+		FinishCountdownMode:     string(v.Countdown.Mode()),
+		TaskRevealMode:          string(v.TaskRevealMode),
+		LabPolicy:               labPolicyResponse{SnapshotMode: v.LabPolicy.SnapshotMode, MaxActiveLabsPerTeam: v.LabPolicy.MaxActiveLabsPerTeam, RetentionMinutes: v.LabPolicy.RetentionMinutes},
+		Theme:                   v.Theme,
+		UpdatedAt:               v.UpdatedAt,
 	}
 }
 
@@ -1028,26 +1033,27 @@ func (r updateConfigRequest) toInput() eventUseCase.UpdateConfigInput {
 		participation = &p
 	}
 	return eventUseCase.UpdateConfigInput{
-		Participation:          participation,
-		Registration:           eventConfigModel.Registration(r.Registration),
-		ScoreboardVisibility:   eventConfigModel.Visibility(r.ScoreboardVisibility),
-		ParticipantsVisibility: eventConfigModel.Visibility(r.ParticipantsVisibility),
-		PreviewDescription:     r.PreviewDescription,
-		PreviewPicture:         r.PreviewPicture,
-		MaxTeamSize:            r.MaxTeamSize,
-		MinTeamSize:            r.MinTeamSize,
-		MaxTeams:               r.MaxTeams,
-		AllowPseudonyms:        r.AllowPseudonyms,
-		ShowDifficulty:         r.ShowDifficulty,
-		BoardView:              parseBoardView(r.BoardView),
-		HintChargeMode:         parseHintChargeMode(r.HintChargeMode),
-		MaxFlagAttempts:        r.MaxFlagAttempts,
-		ShowStartCountdown:     r.ShowStartCountdown,
-		ShowFinishCountdown:    r.ShowFinishCountdown,
-		FinishCountdownMinutes: r.FinishCountdownMinutes,
-		FinishCountdownMode:    parseFinishCountdownMode(r.FinishCountdownMode),
-		TaskRevealMode:         parseTaskRevealMode(r.TaskRevealMode),
-		LabPolicy:              r.LabPolicy.toInput(),
+		Participation:           participation,
+		Registration:            eventConfigModel.Registration(r.Registration),
+		ScoreboardVisibility:    eventConfigModel.Visibility(r.ScoreboardVisibility),
+		ParticipantsVisibility:  eventConfigModel.Visibility(r.ParticipantsVisibility),
+		PreviewDescription:      r.PreviewDescription,
+		PreviewPicture:          r.PreviewPicture,
+		MaxTeamSize:             r.MaxTeamSize,
+		MinTeamSize:             r.MinTeamSize,
+		MaxTeams:                r.MaxTeams,
+		AllowPseudonyms:         r.AllowPseudonyms,
+		ShowDifficulty:          r.ShowDifficulty,
+		BoardView:               parseBoardView(r.BoardView),
+		HintChargeMode:          parseHintChargeMode(r.HintChargeMode),
+		MaxFlagAttempts:         r.MaxFlagAttempts,
+		ShowPartNamesBeforeOpen: r.ShowPartNamesBeforeOpen,
+		ShowStartCountdown:      r.ShowStartCountdown,
+		ShowFinishCountdown:     r.ShowFinishCountdown,
+		FinishCountdownMinutes:  r.FinishCountdownMinutes,
+		FinishCountdownMode:     parseFinishCountdownMode(r.FinishCountdownMode),
+		TaskRevealMode:          parseTaskRevealMode(r.TaskRevealMode),
+		LabPolicy:               r.LabPolicy.toInput(),
 	}
 }
 

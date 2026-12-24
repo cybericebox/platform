@@ -154,6 +154,8 @@ type UpdateConfigInput struct {
 	BoardView *eventConfigModel.BoardView
 	// ShowDifficulty nil keeps the current value.
 	ShowDifficulty *bool
+	// ShowPartNamesBeforeOpen nil keeps the current value.
+	ShowPartNamesBeforeOpen *bool
 	// HintChargeMode nil keeps the current value.
 	HintChargeMode *eventConfigModel.HintChargeMode
 	// MaxFlagAttempts left unset keeps the current value; set to null clears it (unlimited).

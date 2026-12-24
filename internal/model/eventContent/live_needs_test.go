@@ -35,11 +35,11 @@ func TestLiveDataNeeds(t *testing.T) {
 		{"the chart reads five lines by default", []LiveWidget{needsWidget("a", "chart", nil)}, LiveDataNeeds{Scoreboard: true, ScoreboardRows: 5, TimelineTeams: 5}},
 		{"the solves feed reads its rows and no places", []LiveWidget{needsWidget("a", "solves", map[string]json.RawMessage{"rows": json.RawMessage(`7`)})}, LiveDataNeeds{SolvesLast: 7}},
 		{"the first solves feed", []LiveWidget{needsWidget("a", "solves", map[string]json.RawMessage{"mode": json.RawMessage(`"first"`)})}, LiveDataNeeds{SolvesFirst: 5}},
-		{"facts without a list are the default set", []LiveWidget{needsWidget("f", "facts", nil)}, LiveDataNeeds{TotalTeams: true, Tasks: true}},
+		{"facts without a list are the default set", []LiveWidget{needsWidget("f", "facts", nil)}, LiveDataNeeds{TotalTeams: true, Tasks: true, TaskCountShown: true}},
 		{"facts of the event only", []LiveWidget{facts(`["start","finish"]`)}, LiveDataNeeds{}},
-		{"facts with the task count", []LiveWidget{facts(`["tasks"]`)}, LiveDataNeeds{Tasks: true}},
+		{"facts with the task count", []LiveWidget{facts(`["tasks"]`)}, LiveDataNeeds{Tasks: true, TaskCountShown: true}},
 		{"facts with solves are ready numbers", []LiveWidget{facts(`["solves","solvedTasks","firstBlood"]`)}, LiveDataNeeds{FactSolves: true, FactSolvedTasks: true, FactFirstSolve: true}},
-		{"a broken fact list is the default set", []LiveWidget{facts(`"x"`)}, LiveDataNeeds{TotalTeams: true, Tasks: true}},
+		{"a broken fact list is the default set", []LiveWidget{facts(`"x"`)}, LiveDataNeeds{TotalTeams: true, Tasks: true, TaskCountShown: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := (LiveLayout{Widgets: tc.widgets}).DataNeeds(LiveSceneRunning); got != tc.want {

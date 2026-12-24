@@ -85,6 +85,8 @@ type EventConfig struct {
 	ShowDifficulty bool
 	// BoardView is read with the row; it is written by its own query, not by Update.
 	BoardView BoardView
+	// ShowPartNamesBeforeOpen names the parts that have not opened to participants, guests and hall screens.
+	ShowPartNamesBeforeOpen bool
 	// HintChargeMode: how unlocked hint costs are charged (W4).
 	HintChargeMode HintChargeMode
 	// MaxFlagAttempts is the wrong flag submissions a team may make per task; nil is unlimited. A task can

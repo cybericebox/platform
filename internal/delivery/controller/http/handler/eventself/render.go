@@ -232,6 +232,8 @@ type eventRenderPageResponse struct {
 	Event     publicEventInfoResponse                  `json:"Event"`
 	Page      eventRenderDocumentResponse              `json:"Page"`
 	Variables map[string]any                           `json:"Variables"`
+	// NextChangeAt is the next moment another set of blocks is due (null when none is known).
+	NextChangeAt *time.Time `json:"NextChangeAt"`
 }
 type eventRenderDocumentResponse struct {
 	Slug     string                     `json:"Slug"`
@@ -299,5 +301,5 @@ func (h *EventRenderHandler) page(ctx *gin.Context) {
 		// A revision names one exact content: the server may keep this answer for good.
 		ctx.Header("Cache-Control", "private, max-age=31536000, immutable")
 	}
-	response.AbortWithData(ctx, eventRenderPageResponse{Revision: view.Revision, Event: toPublicEventInfoResponse(view.Event), Page: eventRenderDocumentResponse{Slug: view.Page.Slug, Title: view.Page.Title, Document: view.Document}, Variables: view.Variables, Images: view.Images})
+	response.AbortWithData(ctx, eventRenderPageResponse{Revision: view.Revision, Event: toPublicEventInfoResponse(view.Event), Page: eventRenderDocumentResponse{Slug: view.Page.Slug, Title: view.Page.Title, Document: view.Document}, Variables: view.Variables, Images: view.Images, NextChangeAt: view.NextChangeAt})
 }

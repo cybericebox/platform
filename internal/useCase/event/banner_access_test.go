@@ -34,6 +34,7 @@ func TestBannerStreamsRecheckPublicationStaffAccessAndReferences(t *testing.T) {
 			eventID, fileID, staff := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q := newFormGateMock(gomock.NewController(t))
 			published, member := true, true
+			noPageContent(q)
 			q.EXPECT().GetEventByID(gomock.Any(), eventID).DoAndReturn(func(context.Context, uuid.UUID) (postgres.Event, error) {
 				if published {
 					return startedEvent(eventID, time.Now()), nil

@@ -78,6 +78,9 @@ type liveScreenResponse struct {
 	// Stages in the event order; the screen timer counts to the current
 	// stage end or the next stage start. Empty for an event without stages.
 	Stages []liveScreenStageResponse `json:"Stages"`
+	// ServerNow is the server's clock; NextChangeAt the moment the next withheld part name is due (null when none).
+	ServerNow    time.Time  `json:"ServerNow"`
+	NextChangeAt *time.Time `json:"NextChangeAt"`
 }
 
 type liveScreenIdentityResponse struct {
@@ -91,6 +94,8 @@ type liveScreenVersionResponse struct {
 }
 
 type liveScreenStageResponse struct {
+	// Number is the place of the part in time order; Name is empty until the part opens, unless the organizer shows it.
+	Number   int       `json:"Number"`
 	Name     string    `json:"Name"`
 	OpensAt  time.Time `json:"OpensAt"`
 	ClosesAt time.Time `json:"ClosesAt"`
@@ -102,6 +107,7 @@ type liveScreenStageResponse struct {
 // @Produce json
 // @Param X-Live-Screen-Token header string false "screen link token (or ?token=)"
 // @Param token query string false "screen link token, for clients that cannot send the header"
+// @Param at query string false "NextChangeAt of an earlier answer: the read is held until that moment"
 // @Success 200 {object} response.Response{data=liveScreenResponse}
 // @Router /events/self/live-screen [get]
 func (h *Handler) liveScreen(ctx *gin.Context) {
@@ -110,7 +116,17 @@ func (h *Handler) liveScreen(ctx *gin.Context) {
 		response.AbortWithNotFound(ctx)
 		return
 	}
+	// The read checks the link; the one after a wait checks it again.
 	v, err := h.useCase.GetLiveScreen(ctx, tenant.EventID, liveScreenToken(ctx))
+	if at := ctx.Query("at"); err == nil && at != "" {
+		waited, alive := holdUntil(ctx, at, v.NextChangeAt)
+		if !alive {
+			return
+		}
+		if waited {
+			v, err = h.useCase.GetLiveScreen(ctx, tenant.EventID, liveScreenToken(ctx))
+		}
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -131,9 +147,9 @@ func toLiveScreenResponse(v eventUseCase.LiveScreenView) (liveScreenResponse, er
 	}
 	stages := make([]liveScreenStageResponse, 0, len(v.Stages))
 	for _, stage := range v.Stages {
-		stages = append(stages, liveScreenStageResponse{Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt})
+		stages = append(stages, liveScreenStageResponse{Number: stage.Number, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt})
 	}
-	return liveScreenResponse{Event: toPublicEventInfoResponse(v.Event), Screen: liveScreenIdentityResponse{ID: v.ScreenID, Name: v.ScreenName}, Layout: layout, Stages: stages}, nil
+	return liveScreenResponse{Event: toPublicEventInfoResponse(v.Event), Screen: liveScreenIdentityResponse{ID: v.ScreenID, Name: v.ScreenName}, Layout: layout, Stages: stages, ServerNow: v.ServerNow, NextChangeAt: v.NextChangeAt}, nil
 }
 
 // liveScreenVersion godoc

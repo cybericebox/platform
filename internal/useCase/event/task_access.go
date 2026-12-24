@@ -73,7 +73,9 @@ type teamAccess struct {
 	TeamID      uuid.UUID
 	Event       eventModel.Event
 	Status      eventModel.LifecycleStatus
-	Gates       taskAccessModel.Gates
+	// Started: the start of the event has really come.
+	Started bool
+	Gates   taskAccessModel.Gates
 	// Standing is what the jury decided about the team (suspended, excluded).
 	Standing taskAccessModel.Standing
 	Blocking []BlockingItem
@@ -112,7 +114,7 @@ func (u *EventUseCase) loadTeamAccess(ctx context.Context, r taskAccessRepos, ev
 	if err != nil {
 		return teamAccess{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get the standing of the event team").Err()
 	}
-	access := teamAccess{EventID: eventID, Participant: p, TeamID: *p.TeamID, Event: event, Status: event.Lifecycle.Status(at), repos: r, at: at, Standing: standingOf(team)}
+	access := teamAccess{EventID: eventID, Participant: p, TeamID: *p.TeamID, Event: event, Status: event.Lifecycle.Status(at), Started: event.Lifecycle.HasStarted(at), repos: r, at: at, Standing: standingOf(team)}
 	if access.Gates, access.Blocking, err = loadGates(ctx, r, eventID, userID, *p.TeamID); err != nil {
 		return teamAccess{}, err
 	}
@@ -189,7 +191,7 @@ func (a teamAccess) task(ctx context.Context, challengeID uuid.UUID) (taskAccess
 }
 
 func (a teamAccess) decide(facts teamChallengeRepo.AccessFacts) taskAccessModel.Decision {
-	return taskAccessModel.Decide(taskAccessModel.Facts{Event: a.Status, TeamPublished: facts.TeamPublished, Published: facts.Published, Detached: facts.Detached, Withdrawn: facts.Withdrawn,
+	return taskAccessModel.Decide(taskAccessModel.Facts{Event: a.Status, Started: a.Started, TeamPublished: facts.TeamPublished, Published: facts.Published, Detached: facts.Detached, Withdrawn: facts.Withdrawn,
 		Stage: facts.Stage, PrerequisitesSolved: facts.PrerequisitesSolved, Placement: taskPlacement(facts.Place, a.at), Gates: a.Gates, Standing: a.Standing})
 }
 

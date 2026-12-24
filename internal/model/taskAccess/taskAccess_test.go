@@ -7,7 +7,7 @@ import (
 )
 
 func running() Facts {
-	return Facts{Event: eventModel.LifecycleStarted, TeamPublished: true, Published: true, Stage: eventModel.StagePhaseOpen, PrerequisitesSolved: true}
+	return Facts{Event: eventModel.LifecycleStarted, Started: true, TeamPublished: true, Published: true, Stage: eventModel.StagePhaseOpen, PrerequisitesSolved: true}
 }
 
 func TestDecide(t *testing.T) {
@@ -119,8 +119,8 @@ func TestWindows(t *testing.T) {
 		{eventModel.LifecycleFinished, true, false, false},
 		{eventModel.LifecycleWithdrawn, false, false, false},
 	} {
-		if ReadsBoard(tc.status) != tc.board || VPNWindow(tc.status) != tc.vpn || MachinesWindow(tc.status) != tc.lab {
-			t.Errorf("status %d: board %v vpn %v machines %v", tc.status, ReadsBoard(tc.status), VPNWindow(tc.status), MachinesWindow(tc.status))
+		if ReadsBoard(tc.status, true) != tc.board || VPNWindow(tc.status) != tc.vpn || MachinesWindow(tc.status) != tc.lab {
+			t.Errorf("status %d: board %v vpn %v machines %v", tc.status, ReadsBoard(tc.status, true), VPNWindow(tc.status), MachinesWindow(tc.status))
 		}
 	}
 }

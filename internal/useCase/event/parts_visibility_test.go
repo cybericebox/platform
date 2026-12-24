@@ -30,7 +30,7 @@ func TestBigTaskOfAChosenPartIsNamedOnlyWhenThePartIsOver(t *testing.T) {
 		{"part of chosen teams that is over", question(true, eventModel.StagePhaseClosed), eventModel.LifecycleStarted, true},
 		{"part of chosen teams that is over, the event finished", question(true, eventModel.StagePhaseClosed), eventModel.LifecycleFinished, true},
 	} {
-		if got := bigTaskNamed(c.q, c.status); got != c.want {
+		if got := bigTaskNamed(c.q, c.status, true); got != c.want {
 			t.Errorf("%s: named = %v, want %v", c.name, got, c.want)
 		}
 	}

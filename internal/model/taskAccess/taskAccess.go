@@ -124,6 +124,9 @@ type Placement struct {
 type Facts struct {
 	// Event is the lifecycle status of the event at the moment.
 	Event eventModel.LifecycleStatus
+	// Started: the start of the event has really come (Lifecycle.HasStarted). An event whose planned end passed without
+	// a start is finished, and nothing of it was ever open. A running event has started by definition.
+	Started bool
 	// TeamPublished: the team's copy of the task is on its board.
 	TeamPublished bool
 	// Published: the organiser published the task.
@@ -192,6 +195,14 @@ func decide(f Facts) Decision {
 	if f.Placement.NotOpen && (f.Stage == eventModel.StagePhaseClosed || f.Placement.Closed || f.Event == eventModel.LifecycleFinished) {
 		return d.with(StateHidden, ReasonNone, CauseNeverOpened)
 	}
+	// A withdrawn event shows nothing, and before the start nothing is read, whatever a part or a closing time of its
+	// own says.
+	if f.Event == eventModel.LifecycleWithdrawn {
+		return d.with(StateClosed, ReasonTime, CauseEventWithdrawn)
+	}
+	if !hasBegun(f.Event, f.Started) {
+		return d.with(StateClosed, ReasonTime, CauseEventNotStarted)
+	}
 	if f.Stage == eventModel.StagePhaseClosed {
 		return d.with(StateOver, ReasonTime, CauseStageClosed)
 	}
@@ -203,8 +214,6 @@ func decide(f Facts) Decision {
 	case eventModel.LifecycleStarted:
 	case eventModel.LifecycleFinished:
 		return d.with(StateOver, ReasonTime, CauseEventFinished)
-	case eventModel.LifecycleWithdrawn:
-		return d.with(StateClosed, ReasonTime, CauseEventWithdrawn)
 	default:
 		return d.with(StateClosed, ReasonTime, CauseEventNotStarted)
 	}
@@ -331,9 +340,13 @@ func (d Decision) working() bool {
 
 // Window is the part of the rule that does not depend on a task: what the event clock allows.
 
-// ReadsBoard says the board of the event may be shown: it runs or has finished.
-func ReadsBoard(status eventModel.LifecycleStatus) bool {
-	return status == eventModel.LifecycleStarted || status == eventModel.LifecycleFinished
+// ReadsBoard says the board of the event may be shown: it runs, or it has finished after it really started.
+func ReadsBoard(status eventModel.LifecycleStatus, started bool) bool {
+	return hasBegun(status, started) && (status == eventModel.LifecycleStarted || status == eventModel.LifecycleFinished)
+}
+
+func hasBegun(status eventModel.LifecycleStatus, started bool) bool {
+	return started || status == eventModel.LifecycleStarted
 }
 
 // VPNWindow says a person's VPN profile may be handed out and tried: from the publication (the trial before the day)

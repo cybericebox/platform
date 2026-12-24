@@ -57,7 +57,7 @@ func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, no
 	places := make(map[uuid.UUID]teamChallengeRepo.Place, len(tasks))
 	out := make([]BigTaskView, 0, len(tasks))
 	decide := func(task teamChallengeRepo.BigTaskOfTeam) taskAccessModel.BigTask {
-		return taskAccessModel.DecideBigTask(taskAccessModel.Facts{Event: access.Status, TeamPublished: true, Published: true, Stage: task.Stage,
+		return taskAccessModel.DecideBigTask(taskAccessModel.Facts{Event: access.Status, Started: access.Started, TeamPublished: true, Published: true, Stage: task.Stage,
 			Placement: taskPlacement(task.Place, now), Gates: access.Gates, Standing: access.Standing})
 	}
 	// The board names only what the team sees: a big task it waits for that is not on its board (it does not know it exists) is not named.

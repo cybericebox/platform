@@ -26,6 +26,9 @@ type LiveDataNeeds struct {
 	// Tasks: the number of published tasks and their points (task counters,
 	// bars and rings).
 	Tasks bool
+	// TaskCountShown: a widget draws the number of tasks itself (a fact, the flags of a table, the flag ring of a
+	// podium). Before the start only such a screen is told the number.
+	TaskCountShown bool
 	// TotalTeams: the count of all the teams (a fact).
 	TotalTeams bool
 	// BigTasks: how many questions of every big task each shown team has solved
@@ -101,6 +104,8 @@ func (l LiveLayout) DataNeeds(scene string) LiveDataNeeds {
 				needs.BigTasks = needs.BigTasks || widget.boolProp("showTasks")
 				if widget.boolProp("rating") {
 					needs.Rating = true
+				} else if widget.boolProp("showFlags") {
+					needs.TaskCountShown = true
 				}
 				offset, limit := 0, widget.intProp("limit", 0)
 				if widget.intProp("offset", 0) == 3 {
@@ -121,6 +126,7 @@ func (l LiveLayout) DataNeeds(scene string) LiveDataNeeds {
 				needs.TimelineTeams = max(needs.TimelineTeams, lines)
 			case "podium":
 				needs.Scoreboard, needs.Tasks = true, true
+				needs.TaskCountShown = needs.TaskCountShown || widget.boolProp("showFlagsRing")
 				want(3)
 			case "solves":
 				count := clampInt(widget.intProp("rows", liveSolvesRowsDefault), 1, liveSolvesRowsMax)
@@ -193,7 +199,7 @@ func (w LiveWidget) addFactNeeds(needs *LiveDataNeeds) {
 		case "teams":
 			needs.TotalTeams = true
 		case "tasks":
-			needs.Tasks = true
+			needs.Tasks, needs.TaskCountShown = true, true
 		case "solves":
 			needs.FactSolves = true
 		case "solvedTasks":

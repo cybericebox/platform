@@ -358,6 +358,7 @@ type EventConfig struct {
 	SignInCodeEnabled            bool               `json:"sign_in_code_enabled"`
 	ResultsNoticeSentAt          pgtype.Timestamptz `json:"results_notice_sent_at"`
 	ResultsNoticeSentBy          uuid.NullUUID      `json:"results_notice_sent_by"`
+	ShowPartNamesBeforeOpen      bool               `json:"show_part_names_before_open"`
 }
 
 type EventExercise struct {
