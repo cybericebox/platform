@@ -5,8 +5,8 @@ import { MobileDrawer } from "./MobileDrawer"
 import { useRef, useState } from "react"
 
 
-const state = vi.hoisted(() => ({ path: "/", admin: true }))
-vi.mock("next/navigation", () => ({ usePathname: () => state.path }))
+const state = vi.hoisted(() => ({ path: "/", admin: true, segment: null as string | null }))
+vi.mock("next/navigation", () => ({ usePathname: () => state.path, useSelectedLayoutSegment: () => state.segment }))
 vi.mock("./AccessContext", () => ({ useExerciseAccess: () => ({ access: { IsAdmin: state.admin } }) }))
 vi.mock("@/lib/useBackLink", () => ({ useBackLink: () => null }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
@@ -18,7 +18,7 @@ function Drawer() {
 }
 
 describe("catalog sidebar", () => {
-  beforeEach(() => { state.path = "/"; state.admin = true })
+  beforeEach(() => { state.path = "/"; state.admin = true; state.segment = null })
 
   it("links catalog, guide and proposals with the active section and navigation callback", () => {
     const onNavigate = vi.fn()
@@ -35,6 +35,16 @@ describe("catalog sidebar", () => {
     render(<Sidebar />)
     expect(screen.getByRole("link", { name: "exercises.nav.guide" })).toHaveAttribute("aria-current", "page")
     expect(screen.getByRole("link", { name: "exercises.nav.catalog" })).not.toHaveAttribute("aria-current")
+  })
+
+  it("marks nothing on the 404 page, whatever its address starts with", () => {
+    state.segment = "/_not-found"
+    for (const path of ["/nope/", "/guide/nope/", "/proposals/nope/"]) {
+      state.path = path
+      const { unmount } = render(<Sidebar />)
+      expect(screen.getByRole("navigation").querySelector("[aria-current]")).toBeNull()
+      unmount()
+    }
   })
 
   it("hides admin-only proposals and has no bookings of its own", () => {
