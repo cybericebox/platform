@@ -1,6 +1,7 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
+import { getLang } from "@/lib/language"
 import { getLocale } from "@/lib/language"
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import * as Popover from "@radix-ui/react-popover"
@@ -8,7 +9,7 @@ import { X } from "lucide-react"
 import { apiGet, apiPatch } from "@/api/client"
 import { hasBanners, pulseQuery, subscribePulse } from "@/lib/pulse"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import { bannerHref, bannerLevel, dismissKey, isDismissed, parseBanners, rememberDismissed, type SiteBanner } from "@/lib/siteBanners"
+import { bannerHref, bannerLevel, bannerText, dismissKey, isDismissed, parseBanners, rememberDismissed, type SiteBanner } from "@/lib/siteBanners"
 import "@/styles/site-banner.css"
 import { keepBrand } from "@/i18n/brand"
 
@@ -20,7 +21,7 @@ function BannerRow({ banner, onDismiss, children }: BannerRowProps) {
   return (
     <div className={`ib-site-banner ib-site-banner--${bannerLevel(banner.Level)}`}>
       <p className="ib-site-banner__text">
-        {keepBrand(banner.Text)}
+        {keepBrand(bannerText(banner, getLang() === "en"))}
         {href ? <a className="ib-site-banner__link" href={href}>{keepBrand(banner.LinkLabel || t("siteBanner.more"))}</a> : null}
       </p>
       {children}
