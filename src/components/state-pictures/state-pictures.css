@@ -82,9 +82,9 @@
 @keyframes sp-light{0%{opacity:0;stroke-dashoffset:.34;animation-timing-function:steps(48)}10%,28%{opacity:.55}40%,100%{opacity:0;stroke-dashoffset:-.66}}
 
 /* server (7 s): the request leaves the window and dies in the break, one light of the server tries and fails */
-.state-pic .req{opacity:0;animation:7s 1s ease-in infinite}
-.state-pic--server .req{animation-name:sp-req}
-.state-pic--server-tall .req{animation-name:sp-req-tall}
+.state-pic .req{opacity:0}
+.state-pic--server .req{animation:sp-req 7s 1s ease-in infinite}
+.state-pic--server-tall .req{animation:sp-req-tall 7s 1s ease-in infinite}
 @keyframes sp-req{0%{opacity:0;transform:none}3%{opacity:1}17%{opacity:1;transform:translateX(12.5%)}22%{opacity:0;transform:translate(12.5%,8%)}100%{opacity:0;transform:none}}
 @keyframes sp-req-tall{0%{opacity:0;transform:none}3%{opacity:1}17%{opacity:1;transform:translateY(9%)}22%{opacity:0;transform:translateY(12%)}100%{opacity:0;transform:none}}
 .state-pic .hitx{animation:sp-hitx 7s 1s infinite}
@@ -136,14 +136,14 @@
 .state-pic .mover{opacity:0;animation:sp-drop-in 7s 1s infinite}
 @keyframes sp-drop-in{0%{opacity:0;transform:translateY(-20%);animation-timing-function:cubic-bezier(.5,0,.8,.6)}2%{opacity:1}10%{transform:translateY(5%)}13%{transform:translateY(-4%) rotate(-1.6deg)}17%{transform:rotate(1.4deg)}21%{transform:rotate(-.8deg)}25%{opacity:1;transform:none}34%{opacity:0;transform:scale(1.08)}100%{opacity:0;transform:scale(1.08)}}
 /* empty chart: the outline of what is missing shows, goes back into the axis and melts */
-.state-pic .gone-down,.state-pic .gone-left,.state-pic .settle,.state-pic .leave{opacity:0;animation:7s 1s ease-in-out infinite}
-.state-pic .gone-down{transform-origin:50% 91%;animation-name:sp-down}
+.state-pic .gone-down,.state-pic .gone-left,.state-pic .settle,.state-pic .leave{opacity:0}
+.state-pic .gone-down{transform-origin:50% 91%;animation:sp-down 7s 1s ease-in-out infinite}
 @keyframes sp-down{0%{opacity:0;transform:none}6%,22%{opacity:1;transform:none}40%,100%{opacity:0;transform:scaleY(.03)}}
-.state-pic .gone-left{transform-origin:20.6% 50%;animation-name:sp-left}
+.state-pic .gone-left{transform-origin:20.6% 50%;animation:sp-left 7s 1s ease-in-out infinite}
 @keyframes sp-left{0%{opacity:0;transform:none}6%,22%{opacity:1;transform:none}40%,100%{opacity:0;transform:scaleX(.02)}}
-.state-pic .settle{transform-origin:50% 91%;animation-name:sp-settle}
+.state-pic .settle{transform-origin:50% 91%;animation:sp-settle 7s 1s ease-in-out infinite}
 @keyframes sp-settle{0%{opacity:0;transform:none}6%,24%{opacity:1;transform:none}44%,100%{opacity:0;transform:scaleY(.03)}}
-.state-pic .leave{animation-name:sp-leave}
+.state-pic .leave{animation:sp-leave 7s 1s ease-in-out infinite}
 @keyframes sp-leave{0%{opacity:0;transform:none}6%,22%{opacity:1;transform:none}40%,100%{opacity:0;transform:translate(4%,-9%)}}
 
 /* confirm: waiting */
