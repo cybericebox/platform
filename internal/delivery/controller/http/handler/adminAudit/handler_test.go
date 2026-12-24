@@ -123,7 +123,7 @@ func TestAuditLogFiltersTakeSeveralValues(t *testing.T) {
 
 func TestAuditLogFacets(t *testing.T) {
 	uc := &fakeUC{}
-	for query, want := range map[string]int{"?field=route&method=post": http.StatusOK, "?field=actorID": http.StatusBadRequest, "": http.StatusBadRequest} {
+	for query, want := range map[string]int{"?field=route&method=post": http.StatusOK, "?field=actorID": http.StatusBadRequest} {
 		gin.SetMode(gin.TestMode)
 		r := gin.New()
 		r.Use(response.WithErrorHandler)
@@ -142,7 +142,7 @@ func TestAuditLogFacets(t *testing.T) {
 func TestAuditLogRefusesBadInput(t *testing.T) {
 	for _, query := range []string{
 		"?actorID=nope", "?status=abc", "?status=99", "?status=7xx", "?method=DROP%20TABLE", "?from=yesterday", "?to=2026-13-01",
-		"?limit=0", "?limit=201", "?limit=x", "?from=2026-10-02T00:00:00Z&to=2026-10-01T00:00:00Z",
+		"?targetKind=id", "?permission=%27", "?route=users", "?" + strings.Repeat("method=GET&", 101), "?limit=0", "?limit=201", "?limit=x", "?from=2026-10-02T00:00:00Z&to=2026-10-01T00:00:00Z",
 	} {
 		if w := serve(&fakeUC{}, query); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d, want 400", query, w.Code)
@@ -335,5 +335,25 @@ func TestAuditLogNamesTheTargetsInTheListAndTheExport(t *testing.T) {
 	r.ServeHTTP(out, httptest.NewRequest(http.MethodGet, "/api/admin/audit-log/export", nil))
 	if !strings.Contains(out.Body.String(), "team: Red Foxes") {
 		t.Fatalf("export: %s", out.Body.String())
+	}
+}
+
+// The values to choose from come from the code: no call reaches the journal.
+func TestAuditLogFilterValues(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(response.WithErrorHandler)
+	adminAuditHandler.New(nil, openProt{}).Init(r.Group("api"))
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/admin/audit-log/facets", nil))
+	for _, want := range []string{
+		`"mail.edit"`, `{"Method":"PUT","Route":"/api/mail/settings/footer"}`, `"TargetKinds":["agent",`,
+	} {
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
+			t.Fatalf("no %s in %d %.300s", want, w.Code, w.Body.String())
+		}
+	}
+	if strings.Contains(w.Body.String(), "footer/preview") {
+		t.Fatal("a reading POST is offered")
 	}
 }

@@ -65,7 +65,7 @@ func admit(t *testing.T, s routeSummary, g rights.Grants, factor factorState, on
 		}
 		return uuid.Nil.String()
 	}
-	v, _, err := routerights.Admit(context.Background(), rights.NewChecker(grantsStore{g}, factor, nil), matrixObjects{}, routerights.Request{
+	v, _, _, err := routerights.Admit(context.Background(), rights.NewChecker(grantsStore{g}, factor, nil), matrixObjects{}, routerights.Request{
 		UserID: matrixUser, Method: s.method, Path: s.path, Decl: *s.decl, Param: param, Tenant: on.event,
 	})
 	if err != nil {

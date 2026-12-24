@@ -1076,21 +1076,20 @@
         },
         "/admin/audit-log/facets": {
             "get": {
-                "description": "How many entries have each value of field (permission, route, method, status or targetKind) under the same filters as GET /admin/audit-log except the field's own. status counts by exact code and by class. Only the newest 100000 matching entries are counted.",
+                "description": "Without field: the values the filters are chosen from (every right, every audited route, every target kind), read from the code, never from the journal. With field: how many entries have each value of field (permission, route, method, status or targetKind) under the same filters as GET /admin/audit-log except the field's own. status counts by exact code and by class. Only the newest 100000 matching entries are counted.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "admin"
                 ],
-                "summary": "Facet counts of the audit journal",
+                "summary": "Filter values and facet counts of the audit journal",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "permission | route | method | status | targetKind",
+                        "description": "permission | route | method | status | targetKind; absent: the values to choose from",
                         "name": "field",
-                        "in": "query",
-                        "required": true
+                        "in": "query"
                     },
                     {
                         "type": "array",
@@ -1189,7 +1188,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "with field",
                         "schema": {
                             "allOf": [
                                 {
@@ -36743,6 +36742,40 @@
                 "Total": {
                     "description": "Total is how many entries the filters match; set on the first page (no cursor) only.",
                     "type": "integer"
+                }
+            }
+        },
+        "adminAudit.auditRoute": {
+            "type": "object",
+            "properties": {
+                "Method": {
+                    "type": "string"
+                },
+                "Route": {
+                    "type": "string"
+                }
+            }
+        },
+        "adminAudit.auditValues": {
+            "type": "object",
+            "properties": {
+                "Permissions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Routes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/adminAudit.auditRoute"
+                    }
+                },
+                "TargetKinds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },

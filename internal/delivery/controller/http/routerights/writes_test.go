@@ -27,7 +27,6 @@ var writesThatOnlyRead = map[string]string{
 	"POST /events/:id/manage/participant-preview/selections/:selectionID/start":                              "starts the caller's own preview run",
 	"POST /events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/hints/:hintID/unlock": "a hint in the caller's own preview, no points",
 	"POST /events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/submit":               "an answer in the caller's own preview, no points",
-	"POST /events/:id/manage/notification-templates/email/preview":                                           "renders a letter from the text in the request, stores and sends nothing",
 	"POST /events/self/render-grant":                                                                         "a short pass to draw a page, changes nothing",
 }
 

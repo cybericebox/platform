@@ -2,6 +2,7 @@ package adminAudit
 
 import (
 	"context"
+	_ "embed"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -84,6 +85,35 @@ type auditPage struct {
 	NextCursor string `json:"NextCursor"`
 }
 
+// routesList is every "METHOD /path" the journal records, held against the route table by a test (protection).
+//
+//go:embed routes.txt
+var routesList string
+
+type auditRoute struct {
+	Method string `json:"Method"`
+	Route  string `json:"Route"`
+}
+
+// auditValues are the values the filters of the journal are chosen from; they come from the code, not the journal.
+type auditValues struct {
+	Permissions []string     `json:"Permissions"`
+	Routes      []auditRoute `json:"Routes"`
+	TargetKinds []string     `json:"TargetKinds"`
+}
+
+func filterValues() auditValues {
+	out := auditValues{TargetKinds: adminAuditUseCase.TargetKinds}
+	for _, spec := range rights.Catalogue() {
+		out.Permissions = append(out.Permissions, string(spec.Right))
+	}
+	for _, line := range strings.Split(strings.TrimSpace(routesList), "\n") {
+		method, route, _ := strings.Cut(line, " ")
+		out.Routes = append(out.Routes, auditRoute{Method: method, Route: route})
+	}
+	return out
+}
+
 type auditFacetResponse struct {
 	// Counts maps a value of the field to the number of entries with it under the other filters; values with no
 	// entries are absent. status has each code and each class (2xx, 4xx, 5xx).
@@ -96,11 +126,11 @@ var facetFields = []string{
 }
 
 // facets godoc
-// @Summary  Facet counts of the audit journal
-// @Description How many entries have each value of field (permission, route, method, status or targetKind) under the same filters as GET /admin/audit-log except the field's own. status counts by exact code and by class. Only the newest 100000 matching entries are counted.
+// @Summary  Filter values and facet counts of the audit journal
+// @Description Without field: the values the filters are chosen from (every right, every audited route, every target kind), read from the code, never from the journal. With field: how many entries have each value of field (permission, route, method, status or targetKind) under the same filters as GET /admin/audit-log except the field's own. status counts by exact code and by class. Only the newest 100000 matching entries are counted.
 // @Tags     admin
 // @Produce  json
-// @Param    field       query  string    true   "permission | route | method | status | targetKind"
+// @Param    field       query  string    false  "permission | route | method | status | targetKind; absent: the values to choose from"
 // @Param    actorID     query  []string  false  "as in GET /admin/audit-log"  collectionFormat(multi)
 // @Param    mine        query  bool      false  "as in GET /admin/audit-log"
 // @Param    permission  query  []string  false  "as in GET /admin/audit-log"  collectionFormat(multi)
@@ -112,11 +142,16 @@ var facetFields = []string{
 // @Param    targetKind  query  []string  false  "as in GET /admin/audit-log"  collectionFormat(multi)
 // @Param    targetID    query  []string  false  "as in GET /admin/audit-log"  collectionFormat(multi)
 // @Param    targetName  query  string    false  "as in GET /admin/audit-log"
-// @Success  200  {object}  response.Response{data=auditFacetResponse}
+// @Success  200  {object}  response.Response{data=auditValues}  "without field"
+// @Success  200  {object}  response.Response{data=auditFacetResponse}  "with field"
 // @Failure  400  {object}  response.Response
 // @Router   /admin/audit-log/facets [get]
 func (h *Handler) facets(c *gin.Context) {
 	field := c.Query("field")
+	if field == "" {
+		response.AbortWithData(c, filterValues())
+		return
+	}
 	if !slices.Contains(facetFields, field) {
 		response.AbortWithBadRequest(c, errors.New("field must be permission, route, method, status or targetKind"))
 		return
@@ -366,39 +401,65 @@ func parseFilter(c *gin.Context) (adminAuditUseCase.Filter, error) {
 	return f, nil
 }
 
-// values are the non-empty values of a repeated query parameter.
-func values(c *gin.Context, name string) []string {
-	return slices.DeleteFunc(c.QueryArray(name), func(v string) bool { return v == "" })
+// maxValues bounds how many values one filter takes.
+const maxValues = 100
+
+var (
+	permissionName = regexp.MustCompile(`^[a-z0-9_.*-]{1,100}$`)
+	routeTemplate  = regexp.MustCompile(`^/[A-Za-z0-9_./:-]{0,200}$`)
+)
+
+// values are the non-empty values of a repeated query parameter, each of them accepted by valid.
+func values(c *gin.Context, name string, valid func(string) bool) ([]string, error) {
+	out := slices.DeleteFunc(c.QueryArray(name), func(v string) bool { return v == "" })
+	if len(out) > maxValues {
+		return nil, fmt.Errorf("%s takes at most %d values", name, maxValues)
+	}
+	for _, v := range out {
+		if !valid(v) {
+			return nil, fmt.Errorf("%s has a value it cannot take", name)
+		}
+	}
+	return out, nil
 }
 
 func parseFilterFields(c *gin.Context) (adminAuditUseCase.Filter, error) {
-	f := adminAuditUseCase.Filter{
-		Permissions: values(c, "permission"), Routes: values(c, "route"),
-		TargetKinds: values(c, "targetKind"), TargetIDs: values(c, "targetID"),
-		TargetName: c.Query("targetName"), Cursor: c.Query("cursor"),
-	}
-	for _, raw := range values(c, "actorID") {
-		id, err := uuid.FromString(raw)
+	f := adminAuditUseCase.Filter{TargetName: c.Query("targetName"), Cursor: c.Query("cursor")}
+	var actors, methods, statuses []string
+	for _, p := range []struct {
+		name  string
+		valid func(string) bool
+		into  *[]string
+	}{
+		{"actorID", func(v string) bool { _, err := uuid.FromString(v); return err == nil }, &actors},
+		{"permission", permissionName.MatchString, &f.Permissions},
+		{"route", routeTemplate.MatchString, &f.Routes},
+		{"method", methodName.MatchString, &methods},
+		{"status", func(v string) bool {
+			v = strings.ToLower(v)
+			return statusExact.MatchString(v) || statusClass.MatchString(v)
+		}, &statuses},
+		{"targetKind", func(v string) bool { return slices.Contains(adminAuditUseCase.TargetKinds, v) }, &f.TargetKinds},
+		{"targetID", func(v string) bool { return len(v) <= 100 }, &f.TargetIDs},
+	} {
+		out, err := values(c, p.name, p.valid)
 		if err != nil {
-			return f, fmt.Errorf("actorID is not a UUID")
+			return f, err
 		}
-		f.ActorIDs = append(f.ActorIDs, id)
+		*p.into = out
 	}
-	for _, raw := range values(c, "method") {
-		if !methodName.MatchString(raw) {
-			return f, fmt.Errorf("method is not an HTTP method")
-		}
+	for _, raw := range actors {
+		f.ActorIDs = append(f.ActorIDs, uuid.FromStringOrNil(raw))
+	}
+	for _, raw := range methods {
 		f.Methods = append(f.Methods, strings.ToUpper(raw))
 	}
-	for _, raw := range values(c, "status") {
-		switch raw = strings.ToLower(raw); {
-		case statusExact.MatchString(raw):
+	for _, raw := range statuses {
+		if raw = strings.ToLower(raw); statusClass.MatchString(raw) {
+			f.StatusClasses = append(f.StatusClasses, int32(raw[0]-'0'))
+		} else {
 			n, _ := strconv.ParseInt(raw, 10, 32) // three digits, checked by statusExact
 			f.Statuses = append(f.Statuses, int32(n))
-		case statusClass.MatchString(raw):
-			f.StatusClasses = append(f.StatusClasses, int32(raw[0]-'0'))
-		default:
-			return f, fmt.Errorf("status must be a code (409) or a class (4xx)")
 		}
 	}
 	for name, dst := range map[string]**time.Time{"from": &f.From, "to": &f.To} {

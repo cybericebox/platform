@@ -9,6 +9,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/errjournal"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
@@ -50,7 +51,7 @@ func (p *Protection) admit(ctx *gin.Context, decl authz.Decl) bool {
 		response.AbortWithForbidden(ctx)
 		return false
 	}
-	verdict, _, err := routerights.Admit(ctx.Request.Context(), checker, p.rights, routerights.Request{
+	verdict, by, _, err := routerights.Admit(ctx.Request.Context(), checker, p.rights, routerights.Request{
 		UserID: claims.UserID, Method: ctx.Request.Method, Path: ctx.FullPath(), Decl: decl, Param: ctx.Param,
 		Tenant: uuid.Nil,
 	})
@@ -61,6 +62,7 @@ func (p *Protection) admit(ctx *gin.Context, decl authz.Decl) bool {
 		response.AbortWithError(ctx, err)
 		return false
 	case verdict == routerights.Admitted:
+		audit.SetRight(ctx, string(by))
 		return p.confirmed(ctx)
 	case decl.Relation != "":
 		return p.confirmed(ctx)

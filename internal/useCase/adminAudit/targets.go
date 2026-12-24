@@ -48,8 +48,27 @@ var routeKinds = map[string]string{
 	"exerciseID": "exercise", "challengeID": "challenge", "labID": "test-lab", "deployID": "test-lab",
 	"groupID": "group", "grantID": "grant", "staffID": "grant", "bannerID": "banner", "broadcastID": "broadcast",
 	"providerId": "mail-provider", "reservationID": "reservation", "resource_reservation": "reservation",
-	"requestID": "change-request", "resource_change": "change-request", "alarmID": "alarm", "resource_alarm": "alarm",
+	"requestID": "change-request", "resource_change": "change-request", "alarmID": "alarm", "resource_alarm": "alarm"}
+
+// TargetKinds are the kinds a Target can have (and the values of the targetKind filter), sorted. A test holds them
+// against the audited routes.
+var TargetKinds = []string{
+	"agent", "alarm", "assignment", "attempt", "banner", "block-preset", "booking", "broadcast",
+	"case", "challenge", "change-request", "device", "dismissal", "dispatch", "elevation", "email-template",
+	"error-group", "event", "exercise", "fairplay-finding", "form", "grant", "group", "hint",
+	"inapp-template", "job", "mail-provider", "page", "passkey", "proposal", "report", "reservation",
+	"role", "run", "saved-template", "screen", "second-factor", "secret", "selection", "stage",
+	"task", "team", "team-challenge", "test-lab", "totp", "upload", "user", "variant",
+	"version",
 }
+
+// paramKind is the kind of a route parameter no table names: "teamChallengeID" is "team-challenge".
+func paramKind(key string) string {
+	key = strings.TrimSuffix(strings.TrimSuffix(key, "ID"), "Id")
+	return strings.ToLower(camelBoundary.ReplaceAllString(key, "$1-$2"))
+}
+
+var camelBoundary = regexp.MustCompile(`([a-z0-9])([A-Z])`)
 
 // segmentKinds says what ":id" (and ":templateID") stands for by the route segment in front of it.
 var segmentKinds = map[string]string{
@@ -76,6 +95,8 @@ func targetRefs(route, target string) []targetRef {
 			kind = "error-group"
 		case routeKinds[key] != "":
 			kind = routeKinds[key]
+		default:
+			kind = paramKind(key)
 		}
 		if kind == "" {
 			kind = key
@@ -105,8 +126,8 @@ func noAddress(name string) string {
 	return name
 }
 
-// targetKinds are the kinds of the objects of an entry, each once.
-func targetKinds(route, target string) []string {
+// TargetKindsOf are the kinds of the objects of an entry, each once.
+func TargetKindsOf(route, target string) []string {
 	out := []string{}
 	for _, r := range targetRefs(route, target) {
 		if !slices.Contains(out, r.kind) {

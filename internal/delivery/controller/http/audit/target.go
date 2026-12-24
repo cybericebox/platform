@@ -10,9 +10,17 @@ import (
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 )
 
-// Permission is what an entry records: the right the route asked (routerights; the first one when it names
-// several). A route that asks only a session keeps the name of its sign-in gate.
+const rightKey = "adminAuditRight"
+
+// SetRight records the right that let the request into its route.
+func SetRight(ctx *gin.Context, right string) { ctx.Set(rightKey, right) }
+
+// Permission is what an entry records: the right that let the request in; for a refused one (or one admitted by a
+// relation) the first right the route requires. A route that asks only a session keeps the name of its sign-in gate.
 func Permission(ctx *gin.Context, gate rbac.Permission) string {
+	if right := ctx.GetString(rightKey); right != "" {
+		return right
+	}
 	if need, ok := routerights.Of(ctx.Request.Method, ctx.FullPath()); ok {
 		return string(need.Rights()[0])
 	}

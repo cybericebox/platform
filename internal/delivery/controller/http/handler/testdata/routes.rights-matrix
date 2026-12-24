@@ -268,7 +268,7 @@ POST /events/:id/manage/notification-templates/email/:templateID/test | event.co
 GET /events/:id/manage/notification-templates/email/brand/logo | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
 GET /events/:id/manage/notification-templates/email/images/:fileID | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
 GET /events/:id/manage/notification-templates/email/presets | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
-POST /events/:id/manage/notification-templates/email/preview | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
+POST /events/:id/manage/notification-templates/email/preview | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
 DELETE /events/:id/manage/notification-templates/email/type/:notificationType | event.comms.delete | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
 GET /events/:id/manage/notification-templates/in-app | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
 POST /events/:id/manage/notification-templates/in-app | event.comms.send | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
@@ -595,7 +595,7 @@ GET /notifications/templates/email/brand/logo | templates.view | all: admin_view
 POST /notifications/templates/email/images | templates.edit | all: super_admin
 GET /notifications/templates/email/images/:fileID | templates.view | all: admin_viewer,super_admin
 GET /notifications/templates/email/latest | templates.view or broadcast.send | all: admin,admin_viewer,super_admin
-POST /notifications/templates/email/preview | templates.view or broadcast.send | all: admin,admin_viewer,super_admin
+POST /notifications/templates/email/preview | templates.edit or broadcast.send | all: admin,super_admin
 GET /notifications/templates/inapp | templates.view | all: admin_viewer,super_admin
 POST /notifications/templates/inapp | templates.edit | all: super_admin
 DELETE /notifications/templates/inapp/:id | templates.delete | all: super_admin

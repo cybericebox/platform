@@ -71,7 +71,7 @@ func (u *UseCase) RecordAdminAction(ctx context.Context, entry Entry) error {
 		Changes:        changes,
 		Ip:             text(entry.IP),
 		TargetNames:    names,
-		TargetKinds:    targetKinds(entry.Route, entry.Target),
+		TargetKinds:    TargetKindsOf(entry.Route, entry.Target),
 	})
 }
 

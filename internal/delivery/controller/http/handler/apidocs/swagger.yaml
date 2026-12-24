@@ -457,6 +457,28 @@ definitions:
           page (no cursor) only.
         type: integer
     type: object
+  adminAudit.auditRoute:
+    properties:
+      Method:
+        type: string
+      Route:
+        type: string
+    type: object
+  adminAudit.auditValues:
+    properties:
+      Permissions:
+        items:
+          type: string
+        type: array
+      Routes:
+        items:
+          $ref: '#/definitions/adminAudit.auditRoute'
+        type: array
+      TargetKinds:
+        items:
+          type: string
+        type: array
+    type: object
   assistant.answerResponse:
     properties:
       At:
@@ -18842,15 +18864,17 @@ paths:
       - admin
   /admin/audit-log/facets:
     get:
-      description: How many entries have each value of field (permission, route, method,
-        status or targetKind) under the same filters as GET /admin/audit-log except
-        the field's own. status counts by exact code and by class. Only the newest
-        100000 matching entries are counted.
+      description: 'Without field: the values the filters are chosen from (every right,
+        every audited route, every target kind), read from the code, never from the
+        journal. With field: how many entries have each value of field (permission,
+        route, method, status or targetKind) under the same filters as GET /admin/audit-log
+        except the field''s own. status counts by exact code and by class. Only the
+        newest 100000 matching entries are counted.'
       parameters:
-      - description: permission | route | method | status | targetKind
+      - description: 'permission | route | method | status | targetKind; absent: the
+          values to choose from'
         in: query
         name: field
-        required: true
         type: string
       - collectionFormat: multi
         description: as in GET /admin/audit-log
@@ -18921,7 +18945,7 @@ paths:
       - application/json
       responses:
         "200":
-          description: OK
+          description: with field
           schema:
             allOf:
             - $ref: '#/definitions/response.Response'
@@ -18933,7 +18957,7 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/response.Response'
-      summary: Facet counts of the audit journal
+      summary: Filter values and facet counts of the audit journal
       tags:
       - admin
   /admin/client-addresses:
