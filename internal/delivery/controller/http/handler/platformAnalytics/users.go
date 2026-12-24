@@ -174,6 +174,7 @@ func (h *Handler) usersPeople(ctx *gin.Context) {
 // @Param table query string true "registrations | activity | methods | retention | people"
 // @Param from query string false "period start (RFC 3339); absent = all time"
 // @Param to query string false "period end, exclusive (RFC 3339); absent = now"
+// @Param role query []string false "table=people: platform role key, repeated; user = none" collectionFormat(multi)
 // @Success 200 {string} string "CSV"
 // @Router /analytics/users/export.csv [get]
 func (h *Handler) exportUsers(ctx *gin.Context) {
@@ -191,6 +192,7 @@ func (h *Handler) exportUsers(ctx *gin.Context) {
 		if !valid {
 			return
 		}
+		q.Roles = ctx.QueryArray("role")
 		all, err := h.useCase.GetUsersPeoplePage(ctx, q)
 		if err != nil {
 			response.AbortWithError(ctx, err)

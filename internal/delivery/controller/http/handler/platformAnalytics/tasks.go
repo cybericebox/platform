@@ -21,12 +21,12 @@ type TasksUseCase interface {
 	GetTasks(
 		ctx context.Context,
 		from, to *time.Time,
-		category, level string,
+		categories, levels []string,
 	) (platformAnalyticsUseCase.TasksView, error)
 	GetTasksTable(
 		ctx context.Context,
 		from, to *time.Time,
-		category, level string,
+		categories, levels []string,
 		q platformAnalyticsUseCase.TableQuery,
 	) (platformAnalyticsUseCase.TasksTable, error)
 }
@@ -38,6 +38,7 @@ func (h *Handler) initTasks(router *gin.RouterGroup) {
 	))
 	analytics.GET("tasks", h.tasks)
 	analytics.GET("tasks/table", h.tasksTable)
+	analytics.GET("tasks/unsolved", h.unsolvedTable)
 	analytics.GET("tasks/export.csv", h.exportTasks)
 }
 
@@ -140,8 +141,8 @@ func toTasksResponse(v platformAnalyticsUseCase.TasksView) tasksResponse {
 // @Produce json
 // @Param from query string false "period start (RFC 3339); omitted means all time"
 // @Param to query string false "period end, exclusive (RFC 3339); omitted means now"
-// @Param category query string false "exercise tag"
-// @Param level query string false "difficulty: trivial, easy, medium, hard, insane"
+// @Param category query []string false "exercise tag, repeated: any of them" collectionFormat(multi)
+// @Param level query []string false "difficulty, repeated: trivial, easy, medium, hard, insane" collectionFormat(multi)
 // @Success 200 {object} response.Response{data=tasksResponse}
 // @Router /analytics/tasks [get]
 func (h *Handler) tasks(ctx *gin.Context) {
@@ -150,21 +151,21 @@ func (h *Handler) tasks(ctx *gin.Context) {
 		return
 	}
 	answer(ctx, from, to, func(from, to *time.Time) (tasksResponse, error) {
-		v, err := h.useCase.GetTasks(ctx, from, to, ctx.Query("category"), ctx.Query("level"))
+		v, err := h.useCase.GetTasks(ctx, from, to, ctx.QueryArray("category"), ctx.QueryArray("level"))
 		return toTasksResponse(v), err
 	})
 }
 
 // exportTasks godoc
 // @Summary Export a table of the catalog task analytics as CSV (UTF-8 with BOM)
-// @Description table=tasks (usage and calibration) or table=unsolved (used tasks nobody solved). The category and level filters apply.
+// @Description table=tasks (usage and calibration) or table=unsolved (used tasks nobody solved). The category and level filters, the search and the sorting apply to both.
 // @Tags platform-analytics
 // @Produce text/csv
 // @Param table query string true "tasks or unsolved"
 // @Param from query string false "period start (RFC 3339); omitted means all time"
 // @Param to query string false "period end, exclusive (RFC 3339); omitted means now"
-// @Param category query string false "exercise tag"
-// @Param level query string false "difficulty: trivial, easy, medium, hard, insane"
+// @Param category query []string false "exercise tag, repeated: any of them" collectionFormat(multi)
+// @Param level query []string false "difficulty, repeated: trivial, easy, medium, hard, insane" collectionFormat(multi)
 // @Success 200 {string} string "CSV"
 // @Router /analytics/tasks/export.csv [get]
 func (h *Handler) exportTasks(ctx *gin.Context) {
@@ -177,34 +178,18 @@ func (h *Handler) exportTasks(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	var rows []platformAnalyticsUseCase.TaskRowView
-	if table == "unsolved" {
-		v, err := h.useCase.GetTasks(ctx, from, to, ctx.Query("category"), ctx.Query("level"))
-		if err != nil {
-			response.AbortWithError(ctx, err)
-			return
-		}
-		rows = v.Unsolved
-	} else {
-		// Every used task that matches the filters and the search, in the sorting of the screen (not the first 200).
-		q, valid := parseTableQuery(ctx, platformAnalyticsUseCase.TaskSortColumns, false)
-		if !valid {
-			return
-		}
-		all, err := h.useCase.GetTasksTable(
-			ctx,
-			from,
-			to,
-			ctx.Query("category"),
-			ctx.Query("level"),
-			q,
-		)
-		if err != nil {
-			response.AbortWithError(ctx, err)
-			return
-		}
-		rows = all.Rows
+	// Every used task that matches the filters and the search, in the sorting of the screen (not the first 200).
+	q, valid := parseTableQuery(ctx, platformAnalyticsUseCase.TaskSortColumns, false)
+	if !valid {
+		return
 	}
+	q.Unsolved = table == "unsolved"
+	all, err := h.useCase.GetTasksTable(ctx, from, to, ctx.QueryArray("category"), ctx.QueryArray("level"), q)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	rows := all.Rows
 	w := startCSV(ctx, "tasks-"+table)
 	_ = w.Write([]string{usertext.ColModule, usertext.ColTask, usertext.ColLevel, usertext.ColCategories, usertext.ColEvents, usertext.ColAttempts, usertext.ColTeamsTried, usertext.ColTeamsOpenedOrTried, usertext.ColSolveCount,
 		usertext.ColSolveShare, usertext.ColMedianSolveSeconds, usertext.ColTeamsWithHint, usertext.ColHintShare, usertext.ColCalibration})

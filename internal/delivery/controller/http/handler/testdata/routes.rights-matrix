@@ -47,6 +47,7 @@ GET /analytics/overview/export.csv | analytics.view | all: admin,admin_viewer,su
 GET /analytics/tasks | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/tasks/export.csv | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/tasks/table | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/tasks/unsolved | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/users | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/users/export.csv | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/users/people | analytics.people | all: super_admin

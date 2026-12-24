@@ -1797,6 +1797,16 @@ const docTemplate = `{
                         "description": "period end, exclusive (RFC 3339); omitted means now",
                         "name": "to",
                         "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "table=events: lifecycle status, repeated",
+                        "name": "status",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1836,6 +1846,16 @@ const docTemplate = `{
                         "type": "string",
                         "description": "tag or name",
                         "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "lifecycle status, repeated: not_published, published, started, finished, withdrawn",
+                        "name": "status",
                         "in": "query"
                     },
                     {
@@ -2217,14 +2237,22 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "exercise tag",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "exercise tag, repeated: any of them",
                         "name": "category",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "difficulty: trivial, easy, medium, hard, insane",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "difficulty, repeated: trivial, easy, medium, hard, insane",
                         "name": "level",
                         "in": "query"
                     }
@@ -2253,7 +2281,7 @@ const docTemplate = `{
         },
         "/analytics/tasks/export.csv": {
             "get": {
-                "description": "table=tasks (usage and calibration) or table=unsolved (used tasks nobody solved). The category and level filters apply.",
+                "description": "table=tasks (usage and calibration) or table=unsolved (used tasks nobody solved). The category and level filters, the search and the sorting apply to both.",
                 "produces": [
                     "text/csv"
                 ],
@@ -2282,14 +2310,22 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "exercise tag",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "exercise tag, repeated: any of them",
                         "name": "category",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "difficulty: trivial, easy, medium, hard, insane",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "difficulty, repeated: trivial, easy, medium, hard, insane",
                         "name": "level",
                         "in": "query"
                     }
@@ -2328,14 +2364,119 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "exercise tag",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "exercise tag, repeated: any of them",
                         "name": "category",
                         "in": "query"
                     },
                     {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "difficulty, repeated: any of them",
+                        "name": "level",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
-                        "description": "difficulty",
+                        "description": "exercise or task name",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "column",
+                        "name": "sortBy",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "asc | desc",
+                        "name": "sortDir",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1-based page",
+                        "name": "page",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/pagination.OffsetPage-platformAnalytics_taskRowResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/analytics/tasks/unsolved": {
+            "get": {
+                "description": "The rows of the task usage table without a single solve, with the same filters, search and sorting.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "platform-analytics"
+                ],
+                "summary": "Platform analytics: the used tasks nobody solved (searched, sorted, paged)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "period start (RFC 3339); absent = all time",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "period end, exclusive (RFC 3339); absent = now",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "exercise tag, repeated: any of them",
+                        "name": "category",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "difficulty, repeated: any of them",
                         "name": "level",
                         "in": "query"
                     },
@@ -2467,6 +2608,16 @@ const docTemplate = `{
                         "type": "string",
                         "description": "period end, exclusive (RFC 3339); absent = now",
                         "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "table=people: platform role key, repeated; user = none",
+                        "name": "role",
                         "in": "query"
                     }
                 ],

@@ -14449,6 +14449,21 @@ func (mr *MockQuerierMockRecorder) ListPlatformAnalyticsEventsPage(ctx, arg any)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPlatformAnalyticsEventsPage", reflect.TypeOf((*MockQuerier)(nil).ListPlatformAnalyticsEventsPage), ctx, arg)
 }
 
+// ListPlatformAnalyticsRoleKeys mocks base method.
+func (m *MockQuerier) ListPlatformAnalyticsRoleKeys(ctx context.Context) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListPlatformAnalyticsRoleKeys", ctx)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListPlatformAnalyticsRoleKeys indicates an expected call of ListPlatformAnalyticsRoleKeys.
+func (mr *MockQuerierMockRecorder) ListPlatformAnalyticsRoleKeys(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPlatformAnalyticsRoleKeys", reflect.TypeOf((*MockQuerier)(nil).ListPlatformAnalyticsRoleKeys), ctx)
+}
+
 // ListPlatformAnalyticsTaskCatalog mocks base method.
 func (m *MockQuerier) ListPlatformAnalyticsTaskCatalog(ctx context.Context, arg postgres.ListPlatformAnalyticsTaskCatalogParams) ([]postgres.ListPlatformAnalyticsTaskCatalogRow, error) {
 	m.ctrl.T.Helper()

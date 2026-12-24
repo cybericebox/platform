@@ -68,6 +68,7 @@ var routes = map[string]Need{
 	"GET /analytics/tasks":                                                  oneOf(rights.AnalyticsView),
 	"GET /analytics/tasks/export.csv":                                       oneOf(rights.AnalyticsView),
 	"GET /analytics/tasks/table":                                            oneOf(rights.AnalyticsView),
+	"GET /analytics/tasks/unsolved":                                         oneOf(rights.AnalyticsView),
 	"GET /analytics/users":                                                  oneOf(rights.AnalyticsView),
 	"GET /analytics/users/export.csv":                                       oneOf(rights.AnalyticsView),
 	"GET /analytics/users/people":                                           oneOf(rights.AnalyticsPeople),

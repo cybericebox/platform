@@ -30,8 +30,9 @@ WITH evs AS (
     JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND ee.open_mode <> 4 AND ec.task_type <> 6
     WHERE ee.event_id IN (SELECT id FROM evs)
       AND ee.status <> 2
-      AND (sqlc.narg(category)::text IS NULL OR sqlc.narg(category)::text = ANY (pinned.tags))
-      AND (sqlc.narg(level)::text IS NULL OR ec.snapshot ->> 'difficulty' = sqlc.narg(level)::text)
+      -- A filter with several values takes a task that has any of them.
+      AND (COALESCE(cardinality(sqlc.arg(categories)::text[]), 0) = 0 OR pinned.tags && sqlc.arg(categories)::text[])
+      AND (COALESCE(cardinality(sqlc.arg(levels)::text[]), 0) = 0 OR ec.snapshot ->> 'difficulty' = ANY (sqlc.arg(levels)::text[]))
 ), attempts AS (
     SELECT tc.event_challenge_id AS challenge_id, a.event_team_id AS team_id,
            count(*) AS attempts, min(a.received_at) AS first_at

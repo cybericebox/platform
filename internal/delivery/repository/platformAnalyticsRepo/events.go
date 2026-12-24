@@ -142,6 +142,10 @@ func eventFinishOrNil(value time.Time) *time.Time {
 type TableQuery struct {
 	Search, SortBy, SortDir string
 	Limit, Offset           int32
+	// Statuses keeps the events in one of these lifecycle statuses; Roles the people holding one of these platform
+	// roles ("user": none). Empty narrows nothing.
+	Statuses []int16
+	Roles    []string
 }
 
 // EventsPage reads one page of the events of the period: filtered by the search, sorted, with the size of the
@@ -158,6 +162,7 @@ func (r *Repository) EventsPage(
 			ToAt:      to,
 			AsOf:      asOf,
 			Search:    q.Search,
+			Statuses:  append([]int16{}, q.Statuses...),
 			SortBy:    q.SortBy,
 			SortDir:   q.SortDir,
 			LimitVal:  q.Limit,
