@@ -66,7 +66,7 @@ export function TheoryBlocks({ blocks, renderText }: { blocks: ContentDTO[]; ren
       if (block.Type === "video") return <Captioned key={index} title={block.Title} caption={block.Caption}>
         {/* A track of another origin is read only by a film asked for with the session. */}
         <video src={exerciseInlineURL(block.FileID)} controls preload="metadata" crossOrigin={block.Subtitles ? "use-credentials" : undefined}
-          poster={block.Poster ? exerciseInlineURL(block.Poster.FileID) : undefined} aria-label={block.Title || t("ed.d.theory.video")} className="w-full rounded-md border border-border">
+          poster={block.Poster ? exerciseInlineURL(block.Poster.FileID) : undefined} aria-label={block.Title || t("ed.d.theory.video")} className="aspect-video w-full rounded-md border border-border bg-black object-contain">
           {block.Subtitles && <track kind="captions" srcLang="uk" label={t("ed.b.insert.subtitles")} src={exerciseInlineURL(block.Subtitles.FileID)} />}
         </video>
       </Captioned>
