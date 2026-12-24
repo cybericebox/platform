@@ -28,6 +28,8 @@ export interface TestRun {
   total: number
   verdict: RunVerdict | null
   actions: TestAction[]
+  /** How many actions it took, when the service gives only the number. */
+  count: number
 }
 
 export interface SessionState {
@@ -59,7 +61,7 @@ export const EMPTY_SESSION: SessionState = {
 
 function upsertRun(runs: TestRun[], run: number, total: number, change: (current: TestRun) => TestRun): TestRun[] {
   const found = runs.some((item) => item.run === run)
-  const list = found ? runs : [...runs, { run, total, verdict: null, actions: [] }]
+  const list = found ? runs : [...runs, { run, total, verdict: null, actions: [], count: 0 }]
   return list.map((item) => item.run === run ? change({ ...item, total: total || item.total }) : item)
 }
 
@@ -103,7 +105,7 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
       return { ...next, logs: { ...next.logs, [event.key]: lines.length > LOG_LIMIT ? lines.slice(lines.length - LOG_LIMIT) : lines } }
     }
     case "run":
-      return { ...next, runs: upsertRun(next.runs, event.run, event.total, (run) => ({ ...run, verdict: event.verdict ?? run.verdict })) }
+      return { ...next, runs: upsertRun(next.runs, event.run, event.total, (run) => ({ ...run, verdict: event.verdict ?? run.verdict, count: event.actions ?? run.count })) }
     case "action":
       return {
         ...next,

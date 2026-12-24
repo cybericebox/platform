@@ -20,8 +20,9 @@ function clock(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
 
-function megabytes(bytes: number): string {
-  return (bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)
+/** A size in words: kilobytes below a megabyte, so a small archive is not "0.0". */
+function size(bytes: number, t: ReturnType<typeof useT>): string {
+  return bytes < 1_000_000 ? t("exercises.assistant.size.kb", { kb: Math.max(1, Math.round(bytes / 1000)) }) : t("exercises.assistant.size", { mb: (bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0) })
 }
 
 function Chip({ children }: { children: string }) {
@@ -64,7 +65,7 @@ function RunList({ runs }: { runs: TestRun[] }) {
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-medium text-foreground">{t("exercises.assistant.run", { n: run.run, total: run.total })}</span>
         {run.verdict
-          ? <span className={run.verdict === "solved" ? "text-[var(--ib-ok)]" : "text-muted-foreground"}>{t(`exercises.assistant.verdict.${run.verdict}`, { n: run.actions.length })}</span>
+          ? <span className={run.verdict === "solved" ? "text-[var(--ib-ok)]" : "text-muted-foreground"}>{t(`exercises.assistant.verdict.${run.verdict}`, { n: Math.max(run.actions.length, run.count) })}</span>
           : <Spinner size="sm" label={t("exercises.assistant.running")} />}
       </div>
       <ol className="flex flex-col">
@@ -85,7 +86,7 @@ function MeasureView({ measure }: { measure: Measure }) {
   const rows: [string, string][] = [
     [t("exercises.assistant.measure.solved"), t("exercises.assistant.measure.solvedValue", { solved: measure.solved, runs: measure.runs })],
     [t("exercises.assistant.measure.actions"), measure.actionsMedian === null ? t("exercises.assistant.measure.none") : String(measure.actionsMedian)],
-    [t("exercises.assistant.measure.band"), levelName(measure.band)],
+    ...(measure.band ? [[t("exercises.assistant.measure.band"), levelName(measure.band)] as [string, string]] : []),
     ...(measure.excluded ? [[t("exercises.assistant.measure.excluded"), String(measure.excluded)] as [string, string]] : []),
     ...(measure.solverVersion ? [[t("exercises.assistant.measure.version"), measure.solverVersion] as [string, string]] : []),
   ]
@@ -190,9 +191,9 @@ export function WorkPane({ state, onStart, onStop, onDownload, onSave, starting,
     {state.archive && <section aria-label={t("exercises.assistant.result")} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
       <div className="flex items-baseline justify-between gap-2">
         <span className="min-w-0 truncate font-mono text-sm text-foreground" data-overflow-tip={state.archive.name}>{state.archive.name}</span>
-        <span className="shrink-0 text-xs text-muted-foreground">{t("exercises.assistant.size", { mb: megabytes(state.archive.size) })}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{size(state.archive.size, t)}</span>
       </div>
-      {state.measure && <p className="text-sm text-foreground">{t(state.measure.calibrated ? "exercises.assistant.result.level" : "exercises.assistant.result.levelProvisional", { band: levelName(state.measure.band), solved: state.measure.solved, runs: state.measure.runs })}</p>}
+      {state.measure && <p className="text-sm text-foreground">{t(!state.measure.band ? "exercises.assistant.result.solved" : state.measure.calibrated ? "exercises.assistant.result.level" : "exercises.assistant.result.levelProvisional", { band: levelName(state.measure.band), solved: state.measure.solved, runs: state.measure.runs })}</p>}
       {state.savedExerciseId
         ? <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[var(--ib-ok-bg)] px-2.5 py-2 text-sm text-[var(--ib-ok)]">
           <span>{t("exercises.assistant.saved")}</span>

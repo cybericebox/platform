@@ -2237,5 +2237,7 @@
   "exercises.assistant.step.build": "Збирання середовища",
   "exercises.assistant.step.exploit": "Перевірка вразливості",
   "exercises.assistant.step.solve": "Пробне розвʼязання",
-  "exercises.assistant.step.grade": "Оцінка складності"
+  "exercises.assistant.step.grade": "Оцінка складності",
+  "exercises.assistant.size.kb": "{kb} КБ",
+  "exercises.assistant.result.solved": "Модель розвʼязала {solved} з {runs}"
 }

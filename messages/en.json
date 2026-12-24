@@ -2237,5 +2237,7 @@
   "exercises.assistant.step.build": "Building the environment",
   "exercises.assistant.step.exploit": "Checking the weakness",
   "exercises.assistant.step.solve": "Trial solving",
-  "exercises.assistant.step.grade": "Rating the difficulty"
+  "exercises.assistant.step.grade": "Rating the difficulty",
+  "exercises.assistant.size.kb": "{kb} KB",
+  "exercises.assistant.result.solved": "The model solved {solved} of {runs}"
 }
