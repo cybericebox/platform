@@ -322,6 +322,7 @@
   "ed.b.rail.count.one": "{count} завдання",
   "ed.b.rail.count.other": "{count} завдання",
   "ed.b.rail.empty": "У цьому варіанті немає завдань",
+  "ed.b.rail.emptyEditable": "У цьому варіанті немає завдань. Додайте перше.",
   "ed.b.rail.moveDown": "Перемістити нижче",
   "ed.b.rail.moveUp": "Перемістити вище",
   "ed.b.rail.numbered": "Завдання {n}",

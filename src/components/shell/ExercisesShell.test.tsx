@@ -101,7 +101,7 @@ describe("exercises shell", () => {
     const failure = Object.assign(new Error("API error 503"), { status: 503, requestId: "0a1b2c3d-4e5f-6789-abcd-ef0123456789" })
     role.value = { role: null, isLoading: false, error: failure, retry, me: null, can: () => false }
     render(<ExercisesShell><span>content</span></ExercisesShell>)
-    expect(screen.getByText("500")).toBeInTheDocument()
+    expect(document.querySelector('[data-state-picture="torn"]')).toBeInTheDocument()
     expect(screen.getByText("error.page.ref")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "error.load.retry" }))
     expect(retry).toHaveBeenCalledTimes(1)

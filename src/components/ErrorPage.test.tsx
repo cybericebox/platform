@@ -9,7 +9,7 @@ describe("ErrorPage", () => {
   it("page mode: centred column with the footer (crest, brand, home, feedback)", () => {
     const html = renderToStaticMarkup(<ErrorPage mode="page" status={404} />)
     expect(html).toContain("ib-error--page")
-    expect(html).toContain(">404<")
+    expect(html).toContain('data-state-picture="notfound"')
     expect(html).toContain("Сторінку не знайдено")
     expect(html).toContain(uk["error.notFoundDescription"])
     expect(html).toContain("<footer")

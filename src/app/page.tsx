@@ -236,12 +236,12 @@ export default function Page() {
         ? <CatalogCards rows={rows} sortBy={filters.sortBy} sortDir={filters.sortDir} total={total} page={page} pageSize={pageSize} onPage={goToPage} busy={loading} duplicable={duplicable} onDuplicate={setCopying}
           state={error ? <LoadError message={t("admin.ex.loadError")} error={error.cause} onRetry={retry} />
             : loading && rows.length === 0 ? <LoadingArea label={t("admin.loading")} />
-            : rows.length === 0 ? <EmptyFiltered filtered={filtered} onReset={() => { setSearch(""); update({ ...clearedFilters(filters, isAdmin), search: "" }) }} /> : undefined} />
+            : rows.length === 0 ? <EmptyFiltered filtered={filtered} canWrite={canWrite} picture="cards" onReset={() => { setSearch(""); update({ ...clearedFilters(filters, isAdmin), search: "" }) }} /> : undefined} />
         : <CatalogTable rows={rows} columns={columns} nameWidth={catalogColumns.layout.nameWidth} onWidth={catalogColumns.setWidth} selected={selected} selecting={selecting} selectable={selectable} atLimit={atLimit} allOnPage={allOnPage} pageSelectable={pageRows.length}
           onToggle={toggle} onToggleAll={toggleAll} duplicable={duplicable} onDuplicate={setCopying} sortProps={sortProps} eventName={eventName} regionRef={tableScrollRef} busy={loading}
           state={error ? <LoadError message={t("admin.ex.loadError")} error={error.cause} onRetry={retry} />
             : loading && rows.length === 0 ? <LoadingArea label={t("admin.loading")} />
-            : rows.length === 0 ? <EmptyFiltered filtered={filtered} onReset={() => { setSearch(""); update({ ...clearedFilters(filters, isAdmin), search: "" }) }} /> : undefined}
+            : rows.length === 0 ? <EmptyFiltered filtered={filtered} canWrite={canWrite} picture="table" onReset={() => { setSearch(""); update({ ...clearedFilters(filters, isAdmin), search: "" }) }} /> : undefined}
           footer={!error && total > 0 && <CatalogFooter page={page} pageSize={pageSize} total={total} shown={rows.length} onPage={goToPage} onPageSize={(size) => { setPageSize(size); goToPage(1) }} />} />}
       {copying && <DuplicateDialog module={copying} onClose={() => setCopying(null)} />}
       {exportOpen && <ExportDialog exerciseIds={[...selected.keys()]} onClose={() => setExportOpen(false)} onExported={() => setSelected(new Map())} />}
@@ -253,10 +253,10 @@ export default function Page() {
 }
 
 /** Nothing to show: the tray and a line; after a filter or search, a way back to every task. */
-function EmptyFiltered({ filtered, onReset }: { filtered: boolean; onReset: () => void }) {
+function EmptyFiltered({ filtered, canWrite, picture, onReset }: { filtered: boolean; canWrite: boolean; picture: "cards" | "table"; onReset: () => void }) {
   const t = useT()
   return <div className="flex flex-col items-center gap-1">
-    <EmptyState message={t(filtered ? "admin.ex.emptyFiltered" : "admin.ex.empty")} className="min-h-0 pb-2" />
+    <EmptyState picture={filtered ? undefined : picture} message={t(filtered ? "admin.ex.emptyFiltered" : canWrite ? "admin.ex.empty" : "admin.ex.emptyReadonly")} className="min-h-0 pb-2" />
     {filtered && <Button type="button" size="sm" variant="outline" onClick={onReset}>{t("exercises.filter.reset")}</Button>}
   </div>
 }

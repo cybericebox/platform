@@ -270,7 +270,7 @@ function ArchiveImportDialog({ onClose, isOriginActive, onImported, jobId, targe
           : <>
             {stale && <p className="exercise-import-notice" role="alert">{t("admin.exImport.update.stale")}</p>}
             {flow.error && <p className="exercise-import-notice text-destructive" role="alert">{flow.error}</p>}
-            {!flow.items.length ? flow.fileError ? null : <EmptyState className="exercise-import-empty" message={t("admin.exImport.update.empty")} /> : <div className="exercise-import-table" role="table" aria-label={t("admin.exImport.update.review")}>
+            {!flow.items.length ? flow.fileError ? null : <EmptyState picture="list" className="exercise-import-empty" message={t("admin.exImport.update.empty")} /> : <div className="exercise-import-table" role="table" aria-label={t("admin.exImport.update.review")}>
               <div className="exercise-import-row exercise-import-row-head" role="row"><span role="columnheader">{t("admin.exImport.col.source")}</span><span role="columnheader">{t("admin.exImport.col.target")}</span><span role="columnheader">{t("admin.exImport.col.changes")}</span><span role="columnheader"><span className="sr-only">{t("admin.exImport.col.details")}</span></span></div>
               {flow.items.map(item => <ImportRow key={item.ItemKey} item={item} fixedExercise={fixedExercise} error={flow.targetErrors[item.ItemKey]}
                 onTarget={(target, exercise) => { setStale(false); void flow.chooseTarget(item.ItemKey, target, exercise) }} />)}

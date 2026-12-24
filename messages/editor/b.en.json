@@ -322,6 +322,7 @@
   "ed.b.rail.count.one": "{count} task",
   "ed.b.rail.count.other": "{count} tasks",
   "ed.b.rail.empty": "This variant has no tasks",
+  "ed.b.rail.emptyEditable": "This variant has no tasks. Add the first one.",
   "ed.b.rail.moveDown": "Move down",
   "ed.b.rail.moveUp": "Move up",
   "ed.b.rail.numbered": "Task {n}",

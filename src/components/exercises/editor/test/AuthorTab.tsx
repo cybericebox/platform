@@ -86,7 +86,7 @@ export function AuthorTab({ tasks, currentId, status, devices, solvedIds }: {
 }) {
   const t = useT()
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
-  if (tasks.length === 0) return <EmptyState className="min-h-0 flex-1" message={t("ed.d.noTasks")} />
+  if (tasks.length === 0) return <EmptyState picture="list" className="min-h-0 flex-1" message={t("ed.d.noTasks")} />
   // The task on screen stands first and is open unless the author closed it.
   const order = [...tasks].sort((a, b) => Number(b.ID === currentId) - Number(a.ID === currentId))
   return <div className="space-y-2">

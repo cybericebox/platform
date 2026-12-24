@@ -37,7 +37,7 @@ describe("variables of the schema", () => {
 
   it("puts the one add action into the shared slot and opens the new row for editing", () => {
     renderVariables([])
-    expect(screen.getByText("ed.c.vars.empty")).toBeInTheDocument()
+    expect(screen.getByText("ed.c.vars.emptyEditable")).toBeInTheDocument()
     fireEvent.click(within(screen.getByTestId("slot")).getByRole("button", { name: "ed.c.vars.add" }))
     expect(screen.getByRole("textbox", { name: "ed.c.vars.nameOf" })).toHaveValue("var1")
     expect(screen.getAllByRole("button", { name: "ed.c.vars.add" })).toHaveLength(1)
