@@ -170,6 +170,8 @@ describe('createInAppTemplate', () => {
       Surface:          'banner',
       AutoDismissMs:    null,
       Dismissible:      true,
+      TitleEn:          '',
+      BodyEn:           '',
       Actions:          [],
     })
     expect(mockApiPost).toHaveBeenCalledOnce()
@@ -181,7 +183,7 @@ describe('createInAppTemplate', () => {
     const result = await createInAppTemplate({
       NotificationType: 'account_alert',
       Title: 'Alert!', Body: '', Link: '', Icon: '', Tone: '', AccentColor: '', Surface: '',
-      AutoDismissMs: null, Dismissible: true, Actions: [],
+      AutoDismissMs: null, Dismissible: true, TitleEn: '', BodyEn: '', Actions: [],
     })
     expect(result.Actions).toEqual([])
   })
@@ -196,7 +198,7 @@ describe('updateInAppTemplate', () => {
     mockApiPut.mockResolvedValueOnce(rawTemplate)
     await updateInAppTemplate(TEMPLATE_ID, {
       Title: 'Updated', Body: '', Link: '', Icon: '', Tone: '', AccentColor: '', Surface: '',
-      AutoDismissMs: null, Dismissible: true, Actions: [],
+      AutoDismissMs: null, Dismissible: true, TitleEn: '', BodyEn: '', Actions: [],
     })
     expect(mockApiPut).toHaveBeenCalledOnce()
     expect(mockApiPut.mock.calls[0][0]).toBe(`/api/notifications/templates/inapp/${TEMPLATE_ID}`)

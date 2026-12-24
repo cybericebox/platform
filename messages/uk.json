@@ -1,4 +1,7 @@
 {
+  "admin.notif.tpl.textLanguage": "Мова тексту",
+  "admin.notif.tpl.englishHint": "Необовʼязково: без англійського тексту всі бачать український.",
+  "admin.notif.diff.titleEn": "Заголовок англійською",
   "confirm.cancel": "Скасувати",
   "error.generic": "Щось пішло не так",
   "error.page.title": "Не вдалося завантажити сторінку",

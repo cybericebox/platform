@@ -166,3 +166,11 @@ test("row time: HH:MM today, date with time otherwise", () => {
   expect(inbox.formatInboxTime(new Date(2026, 8, 27, 9, 30).toISOString(), now, "en-GB")).toMatch(/27 Sept?, 09:30/)
   expect(inbox.formatInboxTime("not a date", now)).toBe("")
 })
+
+test("a message is shown in the language of the interface, in Ukrainian when it has no English copy", () => {
+  const both = { Title: "Заявка", Body: "Текст", TitleEn: "Request", BodyEn: "Text" }
+  expect(inbox.messageText(both, "en-GB")).toEqual({ title: "Request", body: "Text" })
+  expect(inbox.messageText(both, "uk-UA")).toEqual({ title: "Заявка", body: "Текст" })
+  expect(inbox.messageText({ Title: "Заявка", Body: "Текст", TitleEn: "", BodyEn: "" }, "en-GB")).toEqual({ title: "Заявка", body: "Текст" })
+  expect(inbox.messageText({ Title: "Заявка", Body: "Текст" }, "en-GB")).toEqual({ title: "Заявка", body: "Текст" })
+})

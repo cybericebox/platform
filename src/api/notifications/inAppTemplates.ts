@@ -35,6 +35,9 @@ export type InAppTemplate = {
   Status:           TemplateStatus
   Title:            string
   Body:             string
+  // The English copy, optional: empty means English readers see Title and Body.
+  TitleEn:          string
+  BodyEn:           string
   Link:             string
   Icon:             string
   Tone:             string
@@ -69,6 +72,8 @@ export type InAppCreateInput = {
   NotificationType: string
   Title:            string
   Body:             string
+  TitleEn:          string
+  BodyEn:           string
   Link:             string
   Icon:             string
   Tone:             string
@@ -83,9 +88,11 @@ export type InAppUpdateInput = Omit<InAppCreateInput, 'NotificationType'>
 
 // ── Raw response types (backend may emit null for json.RawMessage fields) ────────
 
-type RawInAppTemplate = Omit<InAppTemplate, 'Actions' | 'Dismissible'> & {
+type RawInAppTemplate = Omit<InAppTemplate, 'Actions' | 'Dismissible' | 'TitleEn' | 'BodyEn'> & {
   Actions: InAppAction[] | null
   Dismissible?: boolean
+  TitleEn?: string
+  BodyEn?: string
 }
 
 type RawInAppListResponse = {
@@ -105,6 +112,8 @@ type RawInAppLatestEntry = {
 function normalizeTemplate(raw: RawInAppTemplate): InAppTemplate {
   return {
     ...raw,
+    TitleEn: raw.TitleEn ?? '',
+    BodyEn: raw.BodyEn ?? '',
     Actions: raw.Actions ?? [],
     Dismissible: raw.Dismissible ?? true,
   }

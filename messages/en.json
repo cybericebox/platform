@@ -1,4 +1,7 @@
 {
+  "admin.notif.tpl.textLanguage": "Text language",
+  "admin.notif.tpl.englishHint": "Optional: without English text everyone sees the Ukrainian one.",
+  "admin.notif.diff.titleEn": "English title",
   "confirm.cancel": "Cancel",
   "error.generic": "Something went wrong",
   "error.page.title": "The page couldn’t load",

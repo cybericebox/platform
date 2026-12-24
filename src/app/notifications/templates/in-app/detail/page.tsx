@@ -30,6 +30,7 @@ import { errorOr } from "@/i18n/apiError"
 import { NotFoundBlock } from "@/components/ErrorPage"
 import { Alert } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { NoAccess } from "@/components/rbac/NoAccess"
 import { TestNotificationModal } from "@/components/notifications/editor/TestNotificationModal"
@@ -97,6 +98,10 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
   const [notificationType, setNotificationType] = useState(initialType)
   const [title, setTitle] = useState("")
   const [body, setBody] = useState("")
+  const [titleEn, setTitleEn] = useState("")
+  const [bodyEn, setBodyEn] = useState("")
+  // Which language of the two text fields is shown (and previewed).
+  const [textLang, setTextLang] = useState<"uk" | "en">("uk")
   const [link, setLink] = useState("")
   const [icon, setIcon] = useState("bell")
   const [tone, setTone] = useState("neutral")
@@ -120,6 +125,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
         setNotificationType(tpl.NotificationType)
         setTitle(tpl.Title)
         setBody(tpl.Body)
+        setTitleEn(tpl.TitleEn)
+        setBodyEn(tpl.BodyEn)
         setLink(tpl.Link)
         setIcon(tpl.Icon)
         setTone(tpl.Tone)
@@ -171,6 +178,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
       const payload = {
         Title:         title,
         Body:          body,
+        TitleEn:       titleEn,
+        BodyEn:        bodyEn,
         Link:          link,
         Icon:          icon,
         Tone:          tone,
@@ -244,6 +253,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
       // Re-sync form state from the rolled-back template
       setTitle(updated.Title)
       setBody(updated.Body)
+      setTitleEn(updated.TitleEn)
+      setBodyEn(updated.BodyEn)
       setLink(updated.Link)
       setIcon(updated.Icon)
       setTone(updated.Tone)
@@ -276,6 +287,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
         NotificationType: template.NotificationType,
         Title:         title,
         Body:          body,
+        TitleEn:       titleEn,
+        BodyEn:        bodyEn,
         Link:          link,
         Icon:          icon,
         Tone:          tone,
@@ -340,6 +353,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
   const isDraft    = template?.Status === "draft"
   const isDirty = template
     ? title !== template.Title || body !== template.Body || link !== template.Link
+      || titleEn !== template.TitleEn || bodyEn !== template.BodyEn
       || icon !== template.Icon || tone !== template.Tone || accentColor !== template.AccentColor
       || surface !== template.Surface || autoDismissMs !== (template.AutoDismissMs == null ? null : popInDuration(template.AutoDismissMs))
       || dismissible !== (template.Dismissible ?? true) || !sameTemplateValue(actions, template.Actions ?? [])
@@ -435,36 +449,79 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
             className={isReadOnly ? "opacity-60 space-y-5" : "space-y-5"}
           >
 
-            {/* Title */}
-            <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
-                {t("admin.notif.tpl.title")}
-              </label>
-              <VariableRichText
-                key={`title-${loadNonce}`}
-                error={templateFieldError(title, inAppVariables)}
-                value={title}
-                onChange={setTitle}
-                variables={inAppVariables}
-                placeholder={t("admin.notif.tpl.title")}
-                dotted
-              />
-            </div>
+            {/* Title and body, in Ukrainian and (optionally) in English */}
+            <Tabs value={textLang} onValueChange={(value) => setTextLang(value as "uk" | "en")}>
+              <TabsList aria-label={t("admin.notif.tpl.textLanguage")}>
+                <TabsTrigger value="uk">{t("lang.uk")}</TabsTrigger>
+                <TabsTrigger value="en">{t("lang.en")}</TabsTrigger>
+              </TabsList>
+              {/* both stay mounted: an editor keeps its text and undo history while the other language is shown */}
+              <TabsContent value="uk" forceMount className="mt-4 space-y-5 data-[state=inactive]:hidden">
+                {/* Title */}
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-foreground">
+                    {t("admin.notif.tpl.title")}
+                  </label>
+                  <VariableRichText
+                    key={`title-${loadNonce}`}
+                    error={templateFieldError(title, inAppVariables)}
+                    value={title}
+                    onChange={setTitle}
+                    variables={inAppVariables}
+                    placeholder={t("admin.notif.tpl.title")}
+                    dotted
+                  />
+                </div>
 
-            {/* Body */}
-            <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
-                {t("admin.notif.tpl.body")}
-              </label>
-              <InAppBodyEditor
-                key={`body-${loadNonce}`}
-                error={templateFieldError(body, inAppVariables)}
-                value={body}
-                onChange={setBody}
-                variables={inAppVariables}
-                disabled={isReadOnly}
-              />
-            </div>
+                {/* Body */}
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-foreground">
+                    {t("admin.notif.tpl.body")}
+                  </label>
+                  <InAppBodyEditor
+                    key={`body-${loadNonce}`}
+                    error={templateFieldError(body, inAppVariables)}
+                    value={body}
+                    onChange={setBody}
+                    variables={inAppVariables}
+                    disabled={isReadOnly}
+                  />
+                </div>
+              </TabsContent>
+              <TabsContent value="en" forceMount className="mt-4 space-y-5 data-[state=inactive]:hidden">
+                <p className="text-xs text-muted-foreground">{t("admin.notif.tpl.englishHint")}</p>
+                {/* Title */}
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-foreground">
+                    {t("admin.notif.tpl.title")}
+                  </label>
+                  <VariableRichText
+                    key={`title-en-${loadNonce}`}
+                    error={templateFieldError(titleEn, inAppVariables)}
+                    value={titleEn}
+                    onChange={setTitleEn}
+                    variables={inAppVariables}
+                    placeholder={t("admin.notif.tpl.title")}
+                    dotted
+                  />
+                </div>
+
+                {/* Body */}
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-foreground">
+                    {t("admin.notif.tpl.body")}
+                  </label>
+                  <InAppBodyEditor
+                    key={`body-en-${loadNonce}`}
+                    error={templateFieldError(bodyEn, inAppVariables)}
+                    value={bodyEn}
+                    onChange={setBodyEn}
+                    variables={inAppVariables}
+                    disabled={isReadOnly}
+                  />
+                </div>
+              </TabsContent>
+            </Tabs>
 
             {/* Link */}
             <div>
@@ -573,7 +630,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
           </div>
           <div className="sticky top-4">
             <NotificationPreview inApp={{
-              title, body, link, icon, tone, accentColor, surface, autoDismissMs, actions, previewValues,
+              title: (textLang === "en" && titleEn) || title, body: (textLang === "en" && bodyEn) || body, link, icon, tone, accentColor, surface, autoDismissMs, actions, previewValues,
             }} />
           </div>
         </div>
