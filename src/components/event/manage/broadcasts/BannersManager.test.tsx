@@ -60,7 +60,7 @@ describe("Event banners", () => {
         loading.unmount();
         mockServer([]);
         const empty = wrap();
-        expect(await screen.findByText("Банерів ще немає.")).toBeTruthy();
+        expect(await screen.findByText(/^Банерів ще немає\./)).toBeTruthy();
         empty.unmount();
         mockServer(new Response("{}", {status: 500}));
         wrap();
@@ -70,7 +70,7 @@ describe("Event banners", () => {
     it("creates a banner with a live preview and the API payload", async () => {
         const calls = mockServer([]);
         wrap();
-        await screen.findByText("Банерів ще немає.");
+        await screen.findByText(/^Банерів ще немає\./);
         fireEvent.click(screen.getByRole("button", {name: /Створити банер/}));
         const dialog = screen.getByText("Новий банер", {selector: "h2"}).closest("dialog")!;
         const save = within(dialog).getByRole("button", {name: "Зберегти"}) as HTMLButtonElement;
@@ -211,7 +211,7 @@ it.each([
         ? new Response(JSON.stringify({Status: {Code: code, Message: message}}), {status})
         : successfulFetch(input, init)) as typeof fetch;
     wrap();
-    await screen.findByText("Банерів ще немає.");
+    await screen.findByText(/^Банерів ще немає\./);
     fireEvent.click(screen.getByRole("button", {name: /Створити банер/}));
     const dialog = screen.getByRole("dialog");
     const text = within(dialog).getByRole("textbox", {name: /Текст/});
@@ -235,7 +235,7 @@ describe("Banners: form and list state", () => {
     it("shows the text error only after the field is left empty", async () => {
         mockServer([]);
         wrap();
-        await screen.findByText("Банерів ще немає.");
+        await screen.findByText(/^Банерів ще немає\./);
         fireEvent.click(screen.getByRole("button", {name: /Створити банер/}));
         const dialog = screen.getByText("Новий банер", {selector: "h2"}).closest("dialog")!;
         const text = within(dialog).getByRole("textbox", {name: /Текст/});
@@ -248,7 +248,7 @@ describe("Banners: form and list state", () => {
     it("asks before closing a form with changes and keeps them on 'Cancel'", async () => {
         mockServer([]);
         wrap();
-        await screen.findByText("Банерів ще немає.");
+        await screen.findByText(/^Банерів ще немає\./);
         fireEvent.click(screen.getByRole("button", {name: /Створити банер/}));
         const dialog = screen.getByText("Новий банер", {selector: "h2"}).closest("dialog")!;
         fireEvent.change(within(dialog).getByRole("textbox", {name: /Текст/}), {target: {value: "Технічні роботи"}});
@@ -264,7 +264,7 @@ describe("Banners: form and list state", () => {
     it("closes an untouched form without asking", async () => {
         mockServer([]);
         wrap();
-        await screen.findByText("Банерів ще немає.");
+        await screen.findByText(/^Банерів ще немає\./);
         fireEvent.click(screen.getByRole("button", {name: /Створити банер/}));
         const dialog = screen.getByText("Новий банер", {selector: "h2"}).closest("dialog")!;
         fireEvent.click(within(dialog).getByRole("button", {name: "Скасувати"}));

@@ -76,7 +76,7 @@ function Feed({overview}: {overview: Overview}) {
     return <section className="event-analytics__block" aria-label={t("manage.analytics.feed.title")}>
         <div className="event-analytics__block-head"><h2>{t("manage.analytics.feed.title")}</h2><p>{t("manage.analytics.feed.subtitle")}</p></div>
         <div className="event-analytics-feed">
-            {items.length === 0 && <EmptyState message={t("manage.analytics.feed.empty")} />}
+            {items.length === 0 && <EmptyState picture="list" message={t("manage.analytics.feed.empty")} />}
             {items.length > 0 && <ol>{items.map(item => <li className="event-analytics-feed__item" key={`${item.Kind}-${item.At}-${item.TeamID ?? ""}-${item.ChallengeName}`}>
                 <time className="event-analytics-feed__time" dateTime={item.At}>{feedTime().format(new Date(item.At))}</time>
                 <span className="event-analytics-feed__text">{feedText(item, event.Participation === 1)}{item.Detail && <small>{item.Detail}</small>}</span>

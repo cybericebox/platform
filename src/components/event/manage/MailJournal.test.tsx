@@ -99,7 +99,7 @@ describe("Sending log", () => {
     it("shows the empty state inside the table body", async () => {
         mockApi([{Items: [], Total: 0}]);
         renderJournal();
-        await waitFor(() => expect(within(screen.getByRole("table")).getByText("Листів учасникам ще не надсилали.")).toBeTruthy());
+        await waitFor(() => expect(within(screen.getByRole("table")).getByText(/^Листів учасникам ще не надсилали\./)).toBeTruthy());
     });
 
     it("filters by result and walks the pages by cursor", async () => {

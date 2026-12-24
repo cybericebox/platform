@@ -78,7 +78,7 @@ export function AnalyticsTasks() {
         </AnalyticsStatGrid>
 
         <ManageTable cards event={event} state={tableState} busy={tasks.isPlaceholderData}
-            loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={filtered ? t("manage.analytics.tasks.emptyFiltered") : t("manage.analytics.tasks.empty")} errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
+            loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={filtered ? t("manage.analytics.tasks.emptyFiltered") : t("manage.analytics.tasks.empty")} emptyPicture={filtered ? undefined : "table"} errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
             toolbar={toolbar}
             head={<tr>
                 {head("task", t("manage.analytics.tasks.col.task"))}
@@ -111,7 +111,7 @@ export function AnalyticsTasks() {
 
         <SectionBlock title={t("manage.analytics.tasks.modules.title")} subtitle={t("manage.analytics.tasks.modules.subtitle")} hint={tm("manage.analytics.tasks.modules.hint")}>
             <div className="event-analytics-tasks__table">
-                <ManageTable cards event={event} state={modulesState} loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={t("manage.analytics.tasks.modules.empty")} errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
+                <ManageTable cards event={event} state={modulesState} loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={t("manage.analytics.tasks.modules.empty")} emptyPicture="table" errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
                     head={<tr>
                         {moduleHead("module", t("manage.analytics.tasks.modules.col.module"), false)}
                         {moduleHead("tasks", t("manage.analytics.tasks.modules.col.tasks"))}

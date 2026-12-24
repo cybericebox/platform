@@ -16,6 +16,7 @@ import {EventTooltip} from "@/components/ui/EventTooltip";
 import {t} from "@/i18n/t";
 import {categoryChartOption, pointsChartOption, type PointsSeries} from "./participationCharts";
 import {categoryBreakdown, exactTime, relativeTime, successRate, wrongAttempts} from "./participationStatsModel";
+import type {EmptyKind} from "@/components/state-pictures/StatePicture";
 
 export type BlockState = "loading" | "error" | "empty" | "ready";
 
@@ -28,13 +29,13 @@ export function Card({title, note, actions, children, foot, flush = false, id}: 
 }
 
 // The loading / error / empty states of a data block, centred in the block's own frame.
-export function BlockStates({state, event, loadingLabel, errorMessage, emptyMessage, onRetry, error, height = 240}: {
-    state: Exclude<BlockState, "ready">; event: PublicEventInfo; loadingLabel: string; errorMessage: string; emptyMessage: string; onRetry?: () => void; error?: unknown; height?: number;
+export function BlockStates({state, event, loadingLabel, errorMessage, emptyMessage, onRetry, error, emptyPicture, height = 240}: {
+    state: Exclude<BlockState, "ready">; event: PublicEventInfo; loadingLabel: string; errorMessage: string; emptyMessage: string; emptyPicture?: EmptyKind; onRetry?: () => void; error?: unknown; height?: number;
 }) {
     return <div className="event-pp-state" style={{"--event-block-state-h": `${height}px`} as React.CSSProperties}>
         {state === "loading" && <EventLoading event={event} label={loadingLabel} />}
         {state === "error" && <EventLoadError message={errorMessage} onRetry={onRetry} error={error} />}
-        {state === "empty" && <EmptyState message={emptyMessage} />}
+        {state === "empty" && <EmptyState message={emptyMessage} picture={emptyPicture} />}
     </div>;
 }
 
@@ -75,7 +76,7 @@ export function CategoryChartCard({event, state, solves, color, error, onRetry}:
     const t = useT()
     const shares = categoryBreakdown(solves);
     return <Card title={t("participation.chart.group.title")} flush>
-        <AnalyticsChart event={event} state={state} option={state === "ready" ? categoryChartOption(shares, color) : undefined} height={300} ariaLabel={t("participation.chart.group.title")}
+        <AnalyticsChart event={event} state={state} option={state === "ready" ? categoryChartOption(shares, color) : undefined} height={300} emptyPicture="bars" ariaLabel={t("participation.chart.group.title")}
             loadingLabel={t("participation.chart.loading")} errorMessage={t("participation.chart.failed")} emptyMessage={t("participation.chart.group.empty")} onRetry={onRetry} error={error} />
     </Card>;
 }
@@ -113,7 +114,7 @@ export function SolvesTable({event, state, solves, now, showSolver, error, onRet
     const [shown, setShown] = useState(PAGE);
     const rows = [...solves].sort((a, b) => Date.parse(b.SolvedAt) - Date.parse(a.SolvedAt));
     return <Card title={title} note={state === "ready" ? t("participation.solves.count", {count: solves.length}) : undefined} flush>
-        {state !== "ready" ? <BlockStates state={state} event={event} loadingLabel={t("participation.solves.loading")} errorMessage={t("participation.solves.failed")} emptyMessage={t("participation.solves.empty")} onRetry={onRetry} error={error} height={300} /> : <>
+        {state !== "ready" ? <BlockStates state={state} event={event} loadingLabel={t("participation.solves.loading")} errorMessage={t("participation.solves.failed")} emptyMessage={t("participation.solves.empty")} emptyPicture="list" onRetry={onRetry} error={error} height={300} /> : <>
             <div className="event-pp-table__scroll event-pp-table__scroll--solves"><table className="event-pp-table"><thead><tr>
                 <th>{t("participation.solves.task")}</th><th>{t("participation.solves.group")}</th><th className="is-num">{t("participation.solves.points")}</th>
                 {showSolver && <th>{t("participation.solves.solver")}</th>}<th className="is-nowrap">{t("participation.solves.time")}</th>

@@ -49,7 +49,7 @@ describe("NoAccessScreen", () => {
         expect(screen.getByText("Ваш обліковий запис a@b.test не має доступу до цієї сторінки.")).toBeTruthy();
         expect(screen.getByRole("button", {name: "Увійти іншим обліковим записом"})).toBeTruthy();
         expect(screen.getAllByRole("link", {name: "На головну"}).map(link => link.getAttribute("href"))).toEqual(["https://example.test", "https://example.test"]);
-        expect(document.querySelector(".ib-error__code")?.textContent).toBe("403");
+        expect(document.querySelector('[data-state-picture="noaccess"]')).not.toBeNull();
     });
 
     it("takes a page-specific title", async () => {

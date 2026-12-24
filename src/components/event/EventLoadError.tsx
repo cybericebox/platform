@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import {TriangleAlert} from "lucide-react";
 import {t} from "@/i18n/t";
 import {overloadedMessage} from "@/i18n/apiError";
+import {LoadErrorPicture} from "@/components/state-pictures/StatePicture";
 
 // Error code carried by an API error (numeric Status.Code first, then the HTTP status).
 function errorCode(error: unknown): number | undefined {
@@ -29,7 +30,8 @@ export function EventLoadError({message = t("error.load.title"), onRetry, error,
     const t = useT()
     const code = errorCode(error);
     return <div data-load-error role="alert" className={`event-block-state${compact ? " event-block-state--compact" : ""} ib-empty ib-empty--error${className ? ` ${className}` : ""}`}>
-        <span className="ib-empty__icon"><TriangleAlert aria-hidden="true" /></span>
+        {/* a narrow block keeps the small mark: the picture needs room */}
+        {compact ? <span className="ib-empty__icon"><TriangleAlert aria-hidden="true" /></span> : <LoadErrorPicture small />}
         <p className="ib-empty__text">{overloadedMessage(error) ?? message}</p>
         {!compact && <p className="ib-empty__hint">{hint ?? t("error.load.body")}</p>}
         {code !== undefined && <p className="ib-empty__code">{t("error.load.code", {code})}</p>}

@@ -70,7 +70,7 @@ describe("EventJournal", () => {
     it("says the log is empty, quietly", async () => {
         api.journal.mockResolvedValue({Items: [], NextCursor: null});
         mount();
-        expect(await screen.findByText("Записів ще немає")).toBeTruthy();
+        expect(await screen.findByText(/^Записів ще немає\./)).toBeTruthy();
     });
 });
 

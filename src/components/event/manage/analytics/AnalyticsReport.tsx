@@ -22,12 +22,12 @@ import {useModeText} from "./modeText";
 import {funnelOption, rankingOption, taskRatesOption} from "./reportCharts";
 import "./analyticsReport.css";
 
-function ChartBlock({title, subtitle, option, ready, height = 300, emptyMessage}: {title: string; subtitle?: string; option: () => object; ready: boolean; height?: number; emptyMessage: string}) {
+function ChartBlock({title, subtitle, option, ready, height = 300, emptyMessage, emptyPicture = "bars"}: {title: string; subtitle?: string; option: () => object; ready: boolean; height?: number; emptyMessage: string; emptyPicture?: "bars" | "columns"}) {
     const t = useT()
     const {event} = useManager();
     return <section className="event-analytics__block event-report__block" aria-label={title}>
         <div className="event-analytics__block-head"><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
-        <AnalyticsChart event={event} state={ready ? "ready" : "empty"} option={ready ? option() : undefined} height={height}
+        <AnalyticsChart event={event} state={ready ? "ready" : "empty"} option={ready ? option() : undefined} height={height} emptyPicture={emptyPicture}
             ariaLabel={title} loadingLabel={t("manage.analytics.report.loading")} errorMessage={t("manage.analytics.report.loadFailed")} emptyMessage={emptyMessage} />
     </section>;
 }
@@ -61,7 +61,7 @@ function RankingTable({rows}: {rows: ReportRank[]}) {
     const {sorted, head} = useSorted(rows, "rank.", (row, key) => key === "rank" ? row.Rank : key === "name" ? row.Name : key === "points" ? row.Points
         : key === "solved" ? row.Solved : key === "attempts" ? row.Attempts : key === "lastSolve" ? row.LastSolveAt : null);
     return <ManageTable cards event={event} state={rows.length === 0 ? "empty" : "ready"} loadingLabel={t("manage.analytics.report.loading")} errorMessage={t("manage.analytics.report.loadFailed")}
-        emptyMessage={tm("manage.analytics.report.ranking.empty")} onRetry={() => undefined}
+        emptyMessage={tm("manage.analytics.report.ranking.empty")} emptyPicture="table" onRetry={() => undefined}
         head={<tr>
             {head("rank", t("manage.analytics.report.col.rank"))}
             {head("name", tm("manage.analytics.report.col.team"))}
@@ -89,7 +89,7 @@ function TasksTable({rows}: {rows: ReportTask[]}) {
         : key === "solves" ? row.Solves : key === "rate" ? row.TeamsAttempted > 0 ? row.SolveRate : null : key === "attempts" ? row.Attempts
         : key === "hints" ? row.HintsUnlocked : key === "firstBlood" ? row.FirstSolveAt : null);
     return <ManageTable cards event={event} state={rows.length === 0 ? "empty" : "ready"} loadingLabel={t("manage.analytics.report.loading")} errorMessage={t("manage.analytics.report.loadFailed")}
-        emptyMessage={t("manage.analytics.report.tasks.empty")} onRetry={() => undefined}
+        emptyMessage={t("manage.analytics.report.tasks.empty")} emptyPicture="table" onRetry={() => undefined}
         head={<tr>
             {head("name", t("manage.analytics.report.col.task"))}
             {head("points", t("manage.analytics.report.col.points"))}
@@ -158,7 +158,7 @@ export function ReportSections({report}: {report: Report}) {
         </section>
         <section className="event-report__section" aria-label={t("manage.analytics.report.tasks.title")}>
             <div className="event-analytics__block-head"><h2>{t("manage.analytics.report.tasks.title")}</h2><p>{tm("manage.analytics.report.tasks.subtitle")}</p></div>
-            <ChartBlock title={t("manage.analytics.report.tasks.chart")} option={() => taskRatesOption(report)} ready={report.TaskRows.some(row => row.TeamsAttempted > 0)} height={320} emptyMessage={t("manage.analytics.report.tasks.chartEmpty")} />
+            <ChartBlock title={t("manage.analytics.report.tasks.chart")} option={() => taskRatesOption(report)} ready={report.TaskRows.some(row => row.TeamsAttempted > 0)} height={320} emptyMessage={t("manage.analytics.report.tasks.chartEmpty")} emptyPicture="columns" />
             <TasksTable rows={report.TaskRows} />
         </section>
     </>;

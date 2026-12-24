@@ -43,7 +43,7 @@ describe("Event image registries", () => {
     it("shows the empty state when there are no secrets", async () => {
         mockApi([]);
         renderPanel();
-        expect(await screen.findByText("Облікових даних реєстрів ще немає.")).toBeTruthy();
+        expect(await screen.findByText(/^Облікових даних реєстрів ще немає\./)).toBeTruthy();
     });
 
     it("lists host, prefix and user and never renders a token back", async () => {
@@ -62,7 +62,7 @@ describe("Event image registries", () => {
     it("takes the example placeholders from the messages and keeps password managers off the credentials", async () => {
         mockApi([]);
         renderPanel();
-        await screen.findByText("Облікових даних реєстрів ще немає.");
+        await screen.findByText(/^Облікових даних реєстрів ще немає\./);
         fireEvent.click(screen.getByRole("button", {name: "Додати"}));
         const messages = uk as Record<string, string>;
         expect((screen.getByLabelText(/^Адреса реєстру/) as HTMLInputElement).placeholder).toBe(messages["manage.registries.field.hostPlaceholder"]);
@@ -77,7 +77,7 @@ describe("Event image registries", () => {
     it("has no show button on the token field", async () => {
         mockApi([]);
         renderPanel();
-        await screen.findByText("Облікових даних реєстрів ще немає.");
+        await screen.findByText(/^Облікових даних реєстрів ще немає\./);
         fireEvent.click(screen.getByRole("button", {name: "Додати"}));
         expect((screen.getByLabelText(/^Токен/) as HTMLInputElement).type).toBe("password");
         expect(screen.queryByRole("button", {name: "Показати"})).toBeNull();
@@ -133,7 +133,7 @@ describe("Event image registries", () => {
         expect(requests.some(request => request.method === "DELETE")).toBe(false);
         fireEvent.click(within(dialog).getByRole("button", {name: "Видалити", hidden: true}));
         await waitFor(() => expect(requests.some(request => request.method === "DELETE" && request.url.endsWith("/registry-secrets/s1"))).toBe(true));
-        await waitFor(() => expect(screen.getByText("Облікових даних реєстрів ще немає.")).toBeTruthy());
+        await waitFor(() => expect(screen.getByText(/^Облікових даних реєстрів ще немає\./)).toBeTruthy());
     });
 
     it("shows a duplicate rejection inline and keeps the form open", async () => {

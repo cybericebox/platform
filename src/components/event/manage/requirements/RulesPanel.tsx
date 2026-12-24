@@ -129,7 +129,7 @@ export function RulesPanel({eventID, formID, canManage, running, teamEvent, regi
             {canManage && <button className="ib-btn" type="button" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />{t("manage.requirements.rule.new")}</button>}</div>
         {rules.isPending ? <div className="requirements-fill"><EventLoading compact /></div>
             : rules.isError && !rules.data ? <div className="requirements-fill"><EventLoadError compact message={t("manage.requirements.rules.loadFailed")} error={rules.error} onRetry={() => void rules.refetch()} /></div>
-            : rules.data.length === 0 ? <div className="requirements-fill"><EmptyState compact message={t("manage.requirements.rules.empty")} /></div>
+            : rules.data.length === 0 ? <div className="requirements-fill"><EmptyState picture="list" message={t(canManage ? "manage.requirements.rules.emptyEditable" : "manage.requirements.rules.empty")} /></div>
             : <ul className="requirements-list">{rules.data.map(assignment => {
                 const rule = assignment.Rule;
                 return <li key={assignment.ID} className="requirements-rule">

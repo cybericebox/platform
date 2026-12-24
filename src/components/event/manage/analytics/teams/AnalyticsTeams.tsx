@@ -72,7 +72,7 @@ export function AnalyticsTeams() {
     return <AnalyticsPage title={tm("manage.analytics.teams.title")} description={tm("manage.analytics.teams.description")} actions={actions} filter={<AnalyticsFilterRow filters={filter} team task />}>
         <ManageTable cards fit event={event} state={state} busy={matrix.isPlaceholderData} label={tm("manage.analytics.teams.title")}
             loadingLabel={t("manage.analytics.progress.loading")} errorMessage={t("manage.analytics.progress.loadFailed")} onRetry={() => void matrix.refetch()} error={matrix.error}
-            emptyMessage={tm(all.length ? "manage.analytics.progress.matrix.emptyFiltered" : "manage.analytics.progress.scores.noTeams")}
+            emptyMessage={tm(all.length ? "manage.analytics.progress.matrix.emptyFiltered" : "manage.analytics.progress.scores.noTeams")} emptyPicture={all.length ? undefined : "table"}
             toolbar={<TableToolbar table={table} specs={specs} searchLabel={tm("manage.analytics.progress.matrix.search")} />}
             head={<tr>
                 <th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.results.detail.toggleColumn")}</span></th>
@@ -110,7 +110,7 @@ export function AnalyticsTeams() {
         {infrastructure && stands.data && <section className="event-analytics__block" aria-label={t("manage.analytics.stands.chart.title")}>
             <div className="event-analytics__block-head"><h2>{t("manage.analytics.stands.chart.title")}</h2><p>{tm("manage.analytics.stands.chart.subtitle")}</p></div>
             <AnalyticsChart event={event} state={stands.data.Teams.some(item => item.DeploySeconds !== null) ? "ready" : "empty"} option={standsChartOption(stands.data)}
-                ariaLabel={t("manage.analytics.stands.chart.title")} loadingLabel={t("manage.analytics.stands.loading")} errorMessage={t("manage.analytics.stands.loadFailed")}
+                emptyPicture="columns" ariaLabel={t("manage.analytics.stands.chart.title")} loadingLabel={t("manage.analytics.stands.loading")} errorMessage={t("manage.analytics.stands.loadFailed")}
                 emptyMessage={t("manage.analytics.stands.chart.empty")} onRetry={() => void stands.refetch()} />
         </section>}
     </AnalyticsPage>;

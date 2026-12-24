@@ -87,7 +87,7 @@ describe("Broadcast history", () => {
         loading.unmount();
         mockServer(() => ({Items: [], Total: 0}));
         const empty = wrap(<BroadcastHistory />);
-        await screen.findByText("Розсилок ще не було.");
+        await screen.findByText(/^Розсилок ще не було\./);
         expect(screen.getByRole("table").querySelector("[data-empty-state]")).not.toBeNull();
         empty.unmount();
         mockServer(() => new Response("{}", {status: 500}));

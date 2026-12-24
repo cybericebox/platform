@@ -9,6 +9,7 @@ import {useEventVpn} from "@/components/event/vpn/EventVpn";
 import {t} from "@/i18n/t";
 import {formatClock} from "./challengeBoardModel";
 import {richMessage} from "./richMessage";
+import {GatePicture} from "@/components/state-pictures/GatePicture";
 
 // The countdown replaces the line in the last minutes before the start (when the organizer shows it).
 const COUNTDOWN_FROM_MS = 10 * 60_000;
@@ -45,6 +46,7 @@ export function WaitingPage({event}: {event: Pick<PublicEventInfo, "StartTime" |
     const counting = event.ShowStartCountdown && left > 0 && left <= COUNTDOWN_FROM_MS;
     const clock = waitingClock(left);
     return <div className="event-waiting">
+        {left > 0 && <GatePicture still={counting} />}
         {counting
             ? <p className={`event-waiting__clock ib-num${clock.last ? " is-last" : ""}`} role="timer" aria-live="off" aria-label={t("countdown.start")}>{clock.text}</p>
             : <p className="event-waiting__line">{richMessage(t("challenges.waiting.start", {date, at: startPreposition(start.getHours())}), {time: <span className="ib-num">{formatClock(event.StartTime)}</span>})}</p>}

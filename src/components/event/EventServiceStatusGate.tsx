@@ -4,8 +4,8 @@ import { useT } from "@/i18n/useT"
 import {useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent} from "react";
 import {useRouter} from "next/navigation";
 import {useQueryClient} from "@tanstack/react-query";
-import {EventBrandLogo} from "./EventBrandLogo";
 import {EventButton} from "@/components/ui/EventButton";
+import {ServerDownPicture} from "@/components/state-pictures/StatePicture";
 import {
     getServiceStatus,
     installServiceStatusTracking,
@@ -92,7 +92,7 @@ function OutageOverlay({onCheck}: {onCheck: () => Promise<void>}) {
     const seconds = Math.max(1, Math.ceil((deadline - now) / 1000));
     return <div className="ib-service-down" onKeyDown={onKeyDown}>
         <div ref={cardRef} className="ib-service-down__card" role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={textId} tabIndex={-1}>
-            <EventBrandLogo className="ib-service-down__crest" size={36} />
+            <ServerDownPicture />
             <h2 className="ib-service-down__title" id={titleId}>{t("shell.unavailable.title")}</h2>
             <p className="ib-service-down__text" id={textId}>{t("shell.unavailable.body")}</p>
             <p className="ib-service-down__status" role="status" aria-live="polite">{checking ? t("shell.unavailable.checking") : t("shell.unavailable.nextTry", {seconds})}</p>

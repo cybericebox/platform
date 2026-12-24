@@ -164,7 +164,7 @@ export function ExerciseAttachments() {
                 {selected.length > 0 && <BulkSelectionBar eventID={eventID} sets={sets} selected={selected} scoringForced={scoringQuery.data.ForceEventScoring} lifecycle={lifecycleQuery.data}
                     onClear={() => setPicked(new Set())} onRemoved={ids => setPicked(current => new Set([...current].filter(id => !ids.includes(id))))} />}
             </div>}
-            {sets.length === 0 && detached.length === 0 && <EmptyState message={t("manage.exercises.empty")} />}
+            {sets.length === 0 && detached.length === 0 && <EmptyState picture="cards" message={t(canManage ? "manage.exercises.emptyEditable" : "manage.exercises.empty")} />}
             {sets.map(({attachment, challenges}) => {
                 const blocker = blockerOf(attachment, sets.map(set => set.attachment));
                 const kind = attachmentKind(attachment);
