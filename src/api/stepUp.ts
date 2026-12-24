@@ -2,7 +2,7 @@
 // (GET /api/auth/second-factor). The confirmation itself happens on the sign-in site, in its window (lib/confirmWindow).
 import {z} from "zod";
 import {readApiError} from "@/api/apiErrors";
-import {confirmIdentity} from "@/lib/identityConfirm";
+import {actionToConfirm, confirmIdentity} from "@/lib/identityConfirm";
 import {requireApiOrigin} from "@/utils/origins";
 
 // STEP_UP_REQUIRED (full code 53801; the detail code, as the API errors carry it, is 3801).
@@ -15,7 +15,8 @@ export const STEP_UP_REQUIRED = 3801;
 export async function confirmable(send: () => Promise<Response>): Promise<Response> {
     const response = await send();
     if (response.status !== 401 || (await readApiError(response.clone())).code !== STEP_UP_REQUIRED) return response;
-    return await confirmIdentity() ? send() : response;
+    const action = actionToConfirm(await response.clone().json().catch(() => null));
+    return await confirmIdentity(action) ? send() : response;
 }
 
 const statusSchema = z.object({
