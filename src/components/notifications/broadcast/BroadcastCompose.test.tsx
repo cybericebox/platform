@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { BroadcastCompose } from "./BroadcastCompose"
 
 const api = vi.hoisted(() => ({ count: vi.fn(), send: vi.fn(), push: vi.fn(), emails: vi.fn(), inApps: vi.fn(), saved: vi.fn(), createTemplate: vi.fn() }))
@@ -13,15 +13,11 @@ vi.mock("@/api/notifications/broadcasts", async (importOriginal) => ({
 }))
 vi.mock("@/api/notifications/emailTemplates", () => ({ latestEmailTemplates: api.emails }))
 vi.mock("@/api/notifications/inAppTemplates", () => ({ latestInAppTemplates: api.inApps }))
-// The dropdown itself is covered elsewhere; here every option is a plain button.
-vi.mock("@/components/ui/select-menu", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/components/ui/select-menu")>()
-  return {
-    SelectMenu: (props: React.ComponentProps<typeof original.SelectMenu>) => props.ariaLabel === "Почати з шаблону"
-      ? <div aria-label={props.ariaLabel}>{props.options.map((o) => <button key={o.value} type="button" onClick={() => props.onChange(o.value)}>{`tpl:${o.label}`}</button>)}</div>
-      : <original.SelectMenu {...props} />,
-  }
-})
+// The roles offered by the recipients filter.
+vi.mock("@/lib/access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/access")>()),
+  useAccess: () => ({ status: "ready", roles: [{ Key: "admin", Name: "Адміністратор", Kind: "platform" }], held: new Set(), has: () => false }),
+}))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: api.push }) }))
 // The editors and previews are covered by their own tests; here they are plain stand-ins.
 vi.mock("@/components/notifications/editor/VariableRichText", () => ({
@@ -52,54 +48,76 @@ describe("broadcast compose", () => {
     ])
   })
 
+  // The wizard: the channels and the template, a step for each channel, then the recipients.
+  const next = () => fireEvent.click(screen.getByRole("button", { name: "Далі" }))
+  const step = (name: RegExp) => fireEvent.click(within(screen.getByRole("list", { name: "Кроки" })).getByRole("button", { name }))
+  const emailOnly = () => fireEvent.click(screen.getByRole("checkbox", { name: "У застосунку" }))
+  const inAppOnly = () => fireEvent.click(screen.getByRole("checkbox", { name: "Електронна пошта" }))
+  const submit = () => fireEvent.click(screen.getByRole("button", { name: "Надіслати" }))
+
+  /** An email alone, filled in, left on the step of the recipients. */
   async function fillEmail() {
-    fireEvent.click(screen.getByRole("checkbox", { name: "У застосунку" }))
+    emailOnly()
+    next()
     fireEvent.change(screen.getByLabelText("Тема"), { target: { value: "Привіт" } })
     fireEvent.click(screen.getByRole("button", { name: "add-block" }))
+    next()
     await wait()
   }
 
-  it("previews the email as the broadcast type and hides the image block", async () => {
+  it("previews each channel on its own step, the email as the broadcast type without the image block", async () => {
     render(<BroadcastCompose />)
+    next()
     expect(screen.getByTestId("email-preview")).toHaveTextContent("broadcast")
+    expect(screen.queryByTestId("inapp-preview")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "add-block" })).toHaveAttribute("data-hidden", "image")
-    expect(screen.getByRole("tab", { name: "Лист" })).toHaveAttribute("aria-selected", "true")
-    expect(screen.getAllByRole("tab")).toHaveLength(3)
+    fireEvent.change(screen.getByLabelText("Тема"), { target: { value: "Привіт" } })
+    fireEvent.click(screen.getByRole("button", { name: "add-block" }))
+    next()
+    expect(screen.getByTestId("inapp-preview")).toBeInTheDocument()
+    expect(screen.queryByTestId("email-preview")).not.toBeInTheDocument()
     await wait()
   })
 
   it("fetches and shows the audience count before sending", async () => {
     render(<BroadcastCompose />)
+    await fillEmail()
     expect(await screen.findByText("Отримувачів: 3")).toBeInTheDocument()
     expect(api.count).toHaveBeenCalledWith({ Kind: "all" }, expect.anything())
   })
 
   it("opens without «required» errors and shows one only after a field was edited empty", async () => {
     render(<BroadcastCompose />)
-    await screen.findByText("Отримувачів: 3")
-    expect(screen.queryByText("Заповніть це поле.")).not.toBeInTheDocument()
     expect(screen.queryByText("Оберіть хоча б один канал.")).not.toBeInTheDocument()
+    next()
+    expect(screen.queryByText("Заповніть це поле.")).not.toBeInTheDocument()
     const subject = screen.getByLabelText("Тема")
     fireEvent.change(subject, { target: { value: "x" } })
     fireEvent.change(subject, { target: { value: "" } })
     expect(await screen.findByText("Заповніть це поле.")).toBeInTheDocument()
   })
 
-  it("keeps Send disabled until the message is valid", async () => {
+  it("does not go past a step until it is filled, so nothing can be sent", async () => {
     render(<BroadcastCompose />)
-    await screen.findByText("Отримувачів: 3")
-    expect(screen.getByRole("button", { name: "Надіслати повідомлення" })).toBeDisabled()
+    next()
+    next()
+    expect(screen.getByLabelText("Тема")).toBeInTheDocument()
+    expect(screen.getAllByText("Заповніть це поле.").length).toBeGreaterThan(0)
+    step(/Отримувачі/)
+    expect(screen.queryByRole("button", { name: "Надіслати" })).not.toBeInTheDocument()
+    expect(api.send).not.toHaveBeenCalled()
+    await wait()
   })
 
   it("confirms with the count, then sends the payload and opens the details", async () => {
     render(<BroadcastCompose />)
     await fillEmail()
     await screen.findByText("Отримувачів: 3")
-    fireEvent.click(screen.getByRole("button", { name: "Надіслати повідомлення" }))
-    expect(await screen.findByText("Надіслати 3 отримувачам?")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Скасувати" })).toHaveFocus()
+    submit()
+    const confirm = await screen.findByRole("dialog", { name: "Надіслати 3 отримувачам?" })
+    expect(within(confirm).getByRole("button", { name: "Скасувати" })).toHaveFocus()
     expect(api.send).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole("button", { name: "Надіслати" }))
+    fireEvent.click(within(confirm).getByRole("button", { name: "Надіслати" }))
     await waitFor(() => expect(api.send).toHaveBeenCalledWith(expect.objectContaining({
       Channels: ["email"], Subject: "Привіт", EmailBody: [{ type: "rich_text", content: {} }],
       InAppTitle: "", InAppBody: "", Audience: { Kind: "all" },
@@ -112,47 +130,54 @@ describe("broadcast compose", () => {
     render(<BroadcastCompose />)
     await fillEmail()
     await screen.findByText("Отримувачів: 3")
-    fireEvent.click(screen.getByRole("button", { name: "Надіслати повідомлення" }))
-    fireEvent.click(await screen.findByRole("button", { name: "Надіслати" }))
-    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    submit()
+    const confirm = await screen.findByRole("dialog", { name: "Надіслати 3 отримувачам?" })
+    fireEvent.click(within(confirm).getByRole("button", { name: "Надіслати" }))
+    expect(await within(confirm).findByRole("alert")).toBeInTheDocument()
     expect(api.push).not.toHaveBeenCalled()
   })
 
-  it("asks for roles and does not request a count until one is chosen", async () => {
+  it("asks for a filter and does not request a count until one is chosen", async () => {
     render(<BroadcastCompose />)
+    await fillEmail()
     await screen.findByText("Отримувачів: 3")
     api.count.mockClear()
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Отримувачі" }), { button: 0, ctrlKey: false })
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: "За роллю" }))
+    fireEvent.click(screen.getByRole("radio", { name: "За фільтрами" }))
     expect(await screen.findByText("Оберіть отримувачів, щоб побачити їх кількість.")).toBeInTheDocument()
     await wait()
     expect(api.count).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole("checkbox", { name: "Адміністратор" }))
-    await waitFor(() => expect(api.count).toHaveBeenCalledWith({ Kind: "roles", Roles: ["admin"] }, expect.anything()))
+    fireEvent.click(screen.getByRole("button", { name: "Фільтр" }))
+    fireEvent.click(await screen.findByRole("button", { name: /^Роль/ }))
+    fireEvent.click(await screen.findByRole("checkbox", { name: /^Адміністратор/ }))
+    await waitFor(() => expect(api.count).toHaveBeenCalledWith({ Kind: "filter", EventIDs: [], Roles: ["admin"], GroupIDs: [], ActiveDays: 0 }, expect.anything()))
   })
 
   describe("start from a template", () => {
-    const pick = async () => { fireEvent.click(await screen.findByRole("button", { name: /^tpl:/ })) }
+    const signal = () => screen.findByRole("region", { name: "Шаблони за подіями" })
+    const pick = async () => { fireEvent.click(within(await signal()).getByRole("radio")) }
 
     it("lists only published templates, one entry per notification type", async () => {
       render(<BroadcastCompose />)
-      expect(await screen.findAllByRole("button", { name: /^tpl:/ })).toHaveLength(1)
+      expect(within(await signal()).getAllByRole("radio")).toHaveLength(1)
       await wait()
     })
 
     it("prefills the email subject, blocks and the in-app fields without a confirmation on an empty composer", async () => {
       render(<BroadcastCompose />)
       await pick()
+      expect(screen.queryByRole("dialog", { name: /Замінити/ })).not.toBeInTheDocument()
+      next()
       expect(screen.getByLabelText("Тема")).toHaveValue("Привіт, {{.user_name}} {{.team_name}}")
-      expect(screen.getByLabelText("Заголовок")).toHaveValue("Кінець")
       expect(screen.getByTestId("email-preview").getAttribute("data-body")).toContain("Про {{event_name}} і ")
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+      next()
+      expect(screen.getByLabelText("Заголовок")).toHaveValue("Кінець")
       await wait()
     })
 
     it("warns about a variable a broadcast cannot fill and previews it empty", async () => {
       render(<BroadcastCompose />)
       await pick()
+      next()
       expect(screen.getByText("Змінні team_name недоступні в розсилці — їхні значення будуть порожніми.")).toBeInTheDocument()
       expect(screen.queryByText(/Змінна user_name недоступна/)).not.toBeInTheDocument()
       const preview = screen.getByTestId("email-preview")
@@ -165,7 +190,9 @@ describe("broadcast compose", () => {
       api.emails.mockResolvedValueOnce([{ NotificationType: "team.invite", Published: { Subject: "{{.team_name}} {{.invite_url}}", Preheader: "", Body: [{ type: "rich_text", content: "{{team_url}} {{team_name}}" }] } }])
       api.inApps.mockResolvedValueOnce([])
       render(<BroadcastCompose />)
+      emailOnly()
       await pick()
+      next()
       const warning = screen.getByRole("alert")
       expect(warning).toHaveTextContent("team_name, invite_url, team_url")
       expect(warning.querySelectorAll("li")).toHaveLength(0)
@@ -176,22 +203,27 @@ describe("broadcast compose", () => {
       api.emails.mockResolvedValueOnce([{ NotificationType: "team.invite", Published: { Subject: "{{.team_name}}", Preheader: "", Body: [{ type: "rich_text", content: { root: { children: [{ type: "paragraph", children: [{ type: "variable", varName: "ghost" }] }] } } }] } }])
       api.inApps.mockResolvedValueOnce([])
       render(<BroadcastCompose />)
+      emailOnly()
       await pick()
+      next()
       expect(screen.getByRole("alert")).toHaveTextContent("team_name, ghost")
       await wait()
     })
 
     it("asks before replacing existing content, and keeps it on cancel", async () => {
       render(<BroadcastCompose />)
+      next()
       fireEvent.change(screen.getByLabelText("Тема"), { target: { value: "Моя тема" } })
+      step(/Канал і шаблон/)
       await pick()
-      expect(await screen.findByRole("dialog")).toBeInTheDocument()
+      fireEvent.click(await screen.findByRole("button", { name: "Скасувати" }))
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Замінити" })).not.toBeInTheDocument())
+      next()
       expect(screen.getByLabelText("Тема")).toHaveValue("Моя тема")
-      fireEvent.click(screen.getByRole("button", { name: "Скасувати" }))
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
-      expect(screen.getByLabelText("Тема")).toHaveValue("Моя тема")
+      step(/Канал і шаблон/)
       await pick()
       fireEvent.click(await screen.findByRole("button", { name: "Замінити" }))
+      next()
       expect(screen.getByLabelText("Тема")).toHaveValue("Привіт, {{.user_name}} {{.team_name}}")
       await wait()
     })
@@ -203,12 +235,17 @@ describe("broadcast compose", () => {
       InAppTitle: "Роботи о 22:00", InAppBody: "Платформа буде недоступна", InAppLink: "", UpdatedBy: null, UpdatedByName: "", CreatedAt: "2026-10-01T00:00:00Z", UpdatedAt: "2026-10-01T00:00:00Z",
     }
 
-    it("lists the saved templates and applies one with exactly its channels", async () => {
+    it("lists the saved templates for the chosen channels and fills their texts, leaving the channels alone", async () => {
       api.saved.mockResolvedValue([savedTemplate])
       render(<BroadcastCompose />)
-      fireEvent.click(await screen.findByRole("button", { name: "tpl:Технічні роботи" }))
+      await screen.findByRole("radio", { name: "Без шаблону" })
+      // An in-app only template has no letter: it is not offered while an email is to be sent too.
+      expect(screen.queryByRole("radio", { name: "Технічні роботи" })).not.toBeInTheDocument()
+      inAppOnly()
+      fireEvent.click(await screen.findByRole("radio", { name: "Технічні роботи" }))
       expect(screen.getByRole("checkbox", { name: "Електронна пошта" })).not.toBeChecked()
       expect(screen.getByRole("checkbox", { name: "У застосунку" })).toBeChecked()
+      next()
       expect(screen.getByLabelText("Заголовок")).toHaveValue("Роботи о 22:00")
       expect(screen.queryByLabelText("Тема")).not.toBeInTheDocument()
       await wait()
@@ -237,12 +274,10 @@ describe("broadcast compose", () => {
       await waitFor(() => expect(screen.queryByRole("textbox", { name: "Назва шаблону" })).not.toBeInTheDocument())
     })
 
-    it("marks the empty fields instead of saving an incomplete message", async () => {
+    it("offers saving as a template only for a complete message", async () => {
       render(<BroadcastCompose />)
-      await screen.findByText("Отримувачів: 3")
-      fireEvent.click(screen.getByRole("button", { name: /Зберегти як шаблон/ }))
-      expect((await screen.findAllByText("Заповніть це поле.")).length).toBeGreaterThan(0)
-      expect(screen.queryByRole("textbox", { name: "Назва шаблону" })).not.toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: /Зберегти як шаблон/ })).not.toBeInTheDocument()
+      await wait()
     })
   })
 })
