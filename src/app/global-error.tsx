@@ -5,7 +5,13 @@ import { useEffect } from "react"
 import { installChunkRecovery } from "@/lib/chunkRecovery"
 import { GeistSans } from "geist/font/sans"
 import { GeistMono } from "geist/font/mono"
+import { ErrorFrame } from "@/components/ErrorFrame"
 import { ErrorScreen } from "@/components/ErrorPage"
+import { Wordmark } from "@/components/brand/Wordmark"
+import { FrameBoundary } from "@/components/FrameBoundary"
+import { QueryProvider } from "@/components/QueryProvider"
+import { ServiceStatusGate } from "@/components/ServiceStatusGate"
+import { ToastProvider } from "@/components/ui/toast"
 import { applyTheme, readThemeChoice, resolveTheme } from "@/lib/theme"
 
 import { getLang } from "@/lib/language"
@@ -26,13 +32,27 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
   // be reused here: the saved theme is resolved while rendering.
   const theme = typeof document === "undefined" ? undefined : resolveTheme(readThemeChoice())
 
+  const failure = <ErrorScreen mode="frame" onRetry={() => installChunkRecovery(window).retry(error, retry)} error={error} />
+
   return (
     <html lang={getLang()} data-theme={theme} className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
         <title>{t("error.page.title")}</title>
       </head>
       <body suppressHydrationWarning>
-        <ErrorScreen onRetry={() => installChunkRecovery(window).retry(error, retry)} error={error} />
+        <FrameBoundary fallback={
+          <div className="flex min-h-dvh flex-col">
+            <header className="border-b border-line bg-surface px-4 py-2.5 sm:px-6"><Wordmark size="bar" href="/" /></header>
+            {failure}
+          </div>
+        }>
+          <QueryProvider>
+            <ToastProvider>
+              <ErrorFrame>{failure}</ErrorFrame>
+            </ToastProvider>
+          </QueryProvider>
+        </FrameBoundary>
+        <ServiceStatusGate />
       </body>
     </html>
   )
