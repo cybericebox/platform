@@ -1,7 +1,7 @@
 /* Ink and motion of the state pictures (StatePicture.tsx). Colours come from the design-system tokens of the site.
    The base style of every part is its final frame: keyframes only say where it comes from, so reduced motion shows
    the finished picture. Set --pic-bg to the colour behind a picture that does not stand on the page background. */
-.state-pic{--pic-ink:var(--ib-action);--pic-ice:#1070A0;--pic-bg:var(--ib-paper);position:relative;width:100%;margin-inline:auto;aspect-ratio:360/230;flex:none}
+.state-pic{--pic-ink:var(--ib-action);--pic-ice:#1070A0;--pic-bg:var(--ib-paper);position:relative;width:100%;margin-inline:auto;aspect-ratio:360/230;flex:none;overflow:clip}
 [data-theme="dark"] .state-pic{--pic-ice:#7FD0FA}
 .state-pic--notfound,.state-pic--noaccess,.state-pic--torn{max-width:360px}
 .state-pic--server,.state-pic--server-tall{--pic-bg:var(--ib-surface)}
