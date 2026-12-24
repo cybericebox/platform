@@ -32,8 +32,8 @@ SELECT g.id, g.name, g.description, g.created_by, g.created_at, g.updated_at, g.
              ORDER BY held.role_key)::text[] AS roles
 FROM access_groups g
 WHERE (sqlc.arg(include_archived)::boolean OR g.archived_at IS NULL)
-  AND (sqlc.narg(member_id)::uuid IS NULL
-    OR EXISTS (SELECT 1 FROM access_group_members m WHERE m.group_id = g.id AND m.user_id = sqlc.narg(member_id)::uuid))
+  AND (coalesce(cardinality(sqlc.arg(member_ids)::uuid[]), 0) = 0
+    OR EXISTS (SELECT 1 FROM access_group_members m WHERE m.group_id = g.id AND m.user_id = ANY (sqlc.arg(member_ids)::uuid[])))
 ORDER BY lower(g.name), g.id
 LIMIT 500;
 

@@ -49,17 +49,18 @@ type (
 	}
 
 	UsersFilter struct {
-		Search   string
-		Roles    []rbac.Role
-		Status   userModel.UserStatus
+		Search string
+		Roles  []rbac.Role
+		// Statuses and SignIns: any of them; empty does not filter.
+		Statuses []userModel.UserStatus
 		Cursor   uuid.UUID
 		Page     int
 		PageSize int
 		SortBy   string
 		SortDir  string
-		// EmailConfirmed is "", "true" or "false"; SignIn "", password, google or passkey; InactiveDays 0 = any.
+		// EmailConfirmed is "", "true" or "false"; SignIns are password, google or passkey; InactiveDays 0 = any.
 		EmailConfirmed string
-		SignIn         string
+		SignIns        []string
 		InactiveDays   int
 		PeopleFilter
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
 	calUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
@@ -44,7 +45,7 @@ type (
 		ReconcileResourceCalendar(ctx context.Context) error
 		ListResourceAlarms(ctx context.Context, onlyOpen bool) ([]calUseCase.AlarmView, error)
 		AcknowledgeResourceAlarm(ctx context.Context, id, by uuid.UUID) (calUseCase.AlarmView, error)
-		ListResourceChangeRequests(ctx context.Context, status *calModel.ChangeStatus, eventID *uuid.UUID) ([]calUseCase.ChangeRequestView, error)
+		ListResourceChangeRequests(ctx context.Context, statuses []calModel.ChangeStatus, eventID *uuid.UUID) ([]calUseCase.ChangeRequestView, error)
 		DecideResourceChangeRequest(ctx context.Context, id uuid.UUID, approve bool, note string, by uuid.UUID, allowConflicts bool) (calUseCase.ChangeRequestView, error)
 
 		GetEventResources(ctx context.Context, eventID uuid.UUID) (calUseCase.OrganizerReservationView, error)
@@ -305,19 +306,19 @@ func (h *Handler) acknowledgeAlarm(ctx *gin.Context) {
 //	@Description	The organizers' requests to change an event's reservation (size, window, estimate for future dynamic tasks) with their reason, newest first, with what the reservation holds now. Requires infrastructure.read.
 //	@Tags			infrastructure
 //	@Produce		json
-//	@Param			status	query		string	false	"pending, approved or rejected"
+//	@Param			status	query		[]string	false	"pending, approved or rejected (repeat: any of them)"	collectionFormat(multi)
 //	@Param			eventID	query		string	false	"only this event"
 //	@Success		200		{object}	response.Response{data=[]changeRequestDTO}
 //	@Router			/infrastructure/calendar/change-requests [get]
 func (h *Handler) listChangeRequests(ctx *gin.Context) {
-	var status *calModel.ChangeStatus
-	if s := ctx.Query("status"); s != "" {
+	var statuses []calModel.ChangeStatus
+	for _, s := range utils.QueryValues(ctx, "status") {
 		v := calModel.ChangeStatus(s)
 		if v != calModel.ChangePending && v != calModel.ChangeApproved && v != calModel.ChangeRejected {
 			response.AbortWithBadRequest(ctx)
 			return
 		}
-		status = &v
+		statuses = append(statuses, v)
 	}
 	var eventID *uuid.UUID
 	if s := ctx.Query("eventID"); s != "" {
@@ -328,7 +329,7 @@ func (h *Handler) listChangeRequests(ctx *gin.Context) {
 		}
 		eventID = &id
 	}
-	items, err := h.useCase.ListResourceChangeRequests(ctx, status, eventID)
+	items, err := h.useCase.ListResourceChangeRequests(ctx, statuses, eventID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

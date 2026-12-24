@@ -1868,6 +1868,8 @@ func (h *Handler) getManagementAccess(ctx *gin.Context) {
 // @Param    cursor    query  string  false  "id of the last row of the previous page"
 // @Param    pageSize  query  int     false  "page size"
 // @Param    copySource  query  bool  false  "only the events the caller may copy"
+// @Param    status     query  []string  false  "lifecycle status, any of them (page-number mode)"  collectionFormat(multi)
+// @Param    organizer  query  []string  false  "user ids who manage the event, any of them (page-number mode)"  collectionFormat(multi)
 // @Success  200  {object}  response.Response{data=pagination.CursorPage[eventResponse]}
 // @Failure  400  {object}  response.Response
 // @Router   /events [get]
@@ -1889,7 +1891,7 @@ func (h *Handler) list(ctx *gin.Context) {
 			return
 		}
 		filter := eventUseCase.ListEventsFilter{
-			Search: ctx.Query("search"), Status: ctx.Query("status"), Page: page.Page, PageSize: page.PageSize,
+			Search: ctx.Query("search"), Page: page.Page, PageSize: page.PageSize,
 			SortBy: ctx.Query("sortBy"), SortDir: ctx.Query("sortDir"), CopySourceFor: copyFor,
 		}
 		if err = parseEventListFilters(ctx, &filter); err != nil {
@@ -2287,7 +2289,7 @@ func (h *Handler) updateTheme(ctx *gin.Context) {
 // @Tags     events
 // @Produce  json
 // @Param    id        path   string  true   "event ID"
-// @Param    status    query  int     false  "participant status filter"
+// @Param    status    query  []int   false  "participant status filter, any of them"  collectionFormat(multi)
 // @Param    search    query  string  false  "name, email or pseudonym search"
 // @Param    filters   query  string  false  "JSON array of filters [{Key, Op: contains|any|bool|present|range, Value, Values, Type, From, To}]; Key is a form field or a column (@name, @email, @pseudonym, @status, @invitation, @team, @date)"
 // @Param    page      query  int     false  "offset mode: page number (enables sortBy/sortDir and returns an offset page)"
@@ -2308,14 +2310,17 @@ func (h *Handler) listParticipants(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	var status *participantModel.Status
-	if raw := ctx.Query("status"); raw != "" {
+	var statuses []participantModel.Status
+	for _, raw := range utils.QueryValues(ctx, "status") {
 		st, sErr := parseStatusParam(raw)
 		if sErr != nil {
 			response.AbortWithBadRequest(ctx, sErr)
 			return
 		}
-		status = st
+		// A negative number is no status and filters nothing.
+		if *st >= 0 {
+			statuses = append(statuses, *st)
+		}
 	}
 	kind := participantRepo.Kind(ctx.Query("kind"))
 	search, err := listSearch(ctx)
@@ -2336,12 +2341,12 @@ func (h *Handler) listParticipants(ctx *gin.Context) {
 		return
 	}
 	if ctx.Query("page") != "" {
-		h.listParticipantsTable(ctx, id, status, kind, search, fields, private)
+		h.listParticipantsTable(ctx, id, statuses, kind, search, fields, private)
 		return
 	}
 	res, err := h.useCase.ListParticipants(ctx, eventUseCase.ListParticipantsFilter{
 		EventID:    id,
-		Status:     status,
+		Statuses:   statuses,
 		Kind:       kind,
 		Search:     search,
 		Fields:     fields,

@@ -45,7 +45,6 @@ func (h *Handler) facets(ctx *gin.Context) {
 	}
 	filter := eventUseCase.ListEventsFilter{
 		Search: ctx.Query("search"),
-		Status: ctx.Query("status"),
 	}
 	if err := parseEventListFilters(ctx, &filter); err != nil {
 		response.AbortWithBadRequest(ctx, err)

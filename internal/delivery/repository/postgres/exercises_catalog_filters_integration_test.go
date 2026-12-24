@@ -197,6 +197,14 @@ func TestListExercisesPage_TableFilters(t *testing.T) {
 	expect("easy..hard", list(exerciseRepo.PageParams{DifficultyMin: 2, DifficultyMax: 4}))
 	expect("from expert", list(exerciseRepo.PageParams{DifficultyMin: 5}), "Easy web", "Hard crypto")
 	expect("up to medium", list(exerciseRepo.PageParams{DifficultyMax: 3}))
+	// Levels are alternatives: two of them give the union of each alone.
+	byLevel := func(l ...int32) []string {
+		return names(list(exerciseRepo.PageParams{Difficulties: l, SortBy: "name", SortDir: "asc"}))
+	}
+	four, five, both := byLevel(4), byLevel(5), byLevel(4, 5)
+	if len(both) == 0 || len(both) != len(four)+len(five) {
+		t.Fatalf("two levels give their union: %v, %v, %v", four, five, both)
+	}
 	// Ties (no difficulty) keep the newest first.
 	expect("difficulty ascending, none last", list(exerciseRepo.PageParams{SortBy: "difficulty", SortDir: "asc"}), "Hard crypto", "Easy web", "No content", "Legacy web")
 	desc := list(exerciseRepo.PageParams{SortBy: "difficulty", SortDir: "desc"})

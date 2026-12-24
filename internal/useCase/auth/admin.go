@@ -67,9 +67,9 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 			return UsersListResult{}, model.ErrPlatform.WithMessage("User page is out of range").Err()
 		}
 		params := userRepo.PageParams{
-			Search: f.Search, Roles: roles, Status: string(f.Status), SortBy: sortBy,
+			Search: f.Search, Roles: roles, Statuses: statusNames(f.Statuses), SortBy: sortBy,
 			SortDir: sortDir, Limit: int32(limit), Offset: int32(offset),
-			EmailConfirmed: f.EmailConfirmed, SignIn: f.SignIn, InactiveDays: int32(f.InactiveDays),
+			EmailConfirmed: f.EmailConfirmed, SignIns: f.SignIns, InactiveDays: int32(f.InactiveDays),
 			PeopleFilter: f.PeopleFilter,
 		}
 		rows, err := u.users.ListPage(ctx, params)
@@ -123,7 +123,7 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 		PeopleFilter:    f.PeopleFilter,
 		Search:          f.Search,
 		Roles:           roles,
-		Status:          string(f.Status),
+		Statuses:        statusNames(f.Statuses),
 		CursorCreatedAt: curTs,
 		CursorID:        curID,
 		Limit:           int32(limit + 1),
@@ -160,7 +160,7 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 		next = rows[len(rows)-1].ID
 	}
 	total, err := u.users.CountFiltered(ctx, userRepo.PageParams{
-		Search: f.Search, Roles: roles, Status: string(f.Status), PeopleFilter: f.PeopleFilter,
+		Search: f.Search, Roles: roles, Statuses: statusNames(f.Statuses), PeopleFilter: f.PeopleFilter,
 	})
 	if err != nil {
 		return UsersListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count users").Err()
@@ -173,7 +173,7 @@ func (u *AuthUseCase) ListUsers(ctx context.Context, f UsersFilter) (UsersListRe
 func (u *AuthUseCase) GetUserStats(ctx context.Context) (UserStats, error) {
 	since := time.Now().AddDate(0, 0, -7)
 
-	total, err := u.users.Count(ctx, "", nil, "")
+	total, err := u.users.Count(ctx, "", nil, nil)
 	if err != nil {
 		return UserStats{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count users").Err()
 	}
@@ -392,7 +392,7 @@ func (u *AuthUseCase) guardLastSuperAdmin(ctx context.Context, users *userRepo.R
 	if !slices.Contains(held, string(rbac.RoleSuperAdmin)) {
 		return nil
 	}
-	count, err := users.Count(ctx, "", []string{string(rbac.RoleSuperAdmin)}, string(userModel.UserStatusActive))
+	count, err := users.Count(ctx, "", []string{string(rbac.RoleSuperAdmin)}, []string{string(userModel.UserStatusActive)})
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to count super admins").Err()
 	}
@@ -560,9 +560,9 @@ func (u *AuthUseCase) UserFacets(
 	params := userRepo.PageParams{
 		PeopleFilter:   f.PeopleFilter,
 		Search:         f.Search,
-		Status:         string(f.Status),
+		Statuses:       statusNames(f.Statuses),
 		EmailConfirmed: f.EmailConfirmed,
-		SignIn:         f.SignIn,
+		SignIns:        f.SignIns,
 		InactiveDays:   int32(f.InactiveDays),
 		Roles:          []string{},
 	}
@@ -573,11 +573,11 @@ func (u *AuthUseCase) UserFacets(
 	case fieldRole:
 		params.Roles = []string{}
 	case "status":
-		params.Status = ""
+		params.Statuses = nil
 	case "emailConfirmed":
 		params.EmailConfirmed = ""
 	case "signIn":
-		params.SignIn = ""
+		params.SignIns = nil
 	}
 	counts, err := u.users.Facet(ctx, field, params)
 	if err != nil {
@@ -586,4 +586,12 @@ func (u *AuthUseCase) UserFacets(
 			Err()
 	}
 	return counts, nil
+}
+
+func statusNames(statuses []userModel.UserStatus) []string {
+	out := make([]string, len(statuses))
+	for i, s := range statuses {
+		out[i] = string(s)
+	}
+	return out
 }

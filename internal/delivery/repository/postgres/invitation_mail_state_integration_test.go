@@ -62,7 +62,7 @@ func TestInvitationMailState_FollowsTheNewestDispatchOfThisEvent(t *testing.T) {
 		"none": "none", "waiting": "waiting", "started": "waiting", "accepted": "accepted", "failed": "failed", "deferred": "deferred",
 		"resent": "accepted", "otherEvent": "none", "noChannel": "none", "purged": "unknown", "wrongType": "none",
 	}
-	rows, err := participants.List(ctx, event.ID, -1, participantRepo.KindInvitations, "", nil, epCursorSentinelTime, epMaxUUID, 50, false)
+	rows, err := participants.List(ctx, event.ID, nil, participantRepo.KindInvitations, "", nil, epCursorSentinelTime, epMaxUUID, 50, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -32,22 +32,23 @@ FROM access_grant_log l
          LEFT JOIN events e ON e.id = l.event_id
          LEFT JOIN exercises x ON x.id = l.module_id
          LEFT JOIN event_staff_invitations i ON l.subject_type = 'invitation' AND i.id = l.subject_id
-WHERE ($1::text = '' OR l.role_key = $1::text)
+WHERE (coalesce(cardinality($1::text[]), 0) = 0 OR l.role_key = ANY ($1::text[]))
   AND ($2::bigint = 0 OR l.id < $2::bigint)
-  AND ($3::uuid IS NULL OR l.event_id = $3::uuid)
-  AND ($4::uuid IS NULL OR l.module_id = $4::uuid)
-  AND ($5::uuid IS NULL OR (l.subject_type = 'user' AND l.subject_id = $5::uuid))
+  -- events and modules are one filter (the object of the change): a row of any of them
+  AND ((coalesce(cardinality($3::uuid[]), 0) = 0 AND coalesce(cardinality($4::uuid[]), 0) = 0)
+    OR l.event_id = ANY ($3::uuid[]) OR l.module_id = ANY ($4::uuid[]))
+  AND (coalesce(cardinality($5::uuid[]), 0) = 0 OR (l.subject_type = 'user' AND l.subject_id = ANY ($5::uuid[])))
 ORDER BY l.id DESC
 LIMIT $6
 `
 
 type ListAccessJournalParams struct {
-	RoleKey  string        `json:"role_key"`
-	BeforeID int64         `json:"before_id"`
-	EventID  uuid.NullUUID `json:"event_id"`
-	ModuleID uuid.NullUUID `json:"module_id"`
-	PersonID uuid.NullUUID `json:"person_id"`
-	LimitVal int32         `json:"limit_val"`
+	RoleKeys  []string    `json:"role_keys"`
+	BeforeID  int64       `json:"before_id"`
+	EventIds  []uuid.UUID `json:"event_ids"`
+	ModuleIds []uuid.UUID `json:"module_ids"`
+	PersonIds []uuid.UUID `json:"person_ids"`
+	LimitVal  int32       `json:"limit_val"`
 }
 
 type ListAccessJournalRow struct {
@@ -77,11 +78,11 @@ type ListAccessJournalRow struct {
 // The changes of the grants, newest first; before_id is the last entry of the page before.
 func (q *Queries) ListAccessJournal(ctx context.Context, arg ListAccessJournalParams) ([]ListAccessJournalRow, error) {
 	rows, err := q.db.Query(ctx, listAccessJournal,
-		arg.RoleKey,
+		arg.RoleKeys,
 		arg.BeforeID,
-		arg.EventID,
-		arg.ModuleID,
-		arg.PersonID,
+		arg.EventIds,
+		arg.ModuleIds,
+		arg.PersonIds,
 		arg.LimitVal,
 	)
 	if err != nil {

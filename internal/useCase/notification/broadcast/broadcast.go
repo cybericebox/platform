@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/gofrs/uuid"
@@ -411,24 +412,24 @@ func (u *NotificationBroadcastUseCase) GetBroadcast(ctx context.Context, id uuid
 }
 
 // ListBroadcastDeliveries lists the recipients' outcomes, failures first, with the total
-// for the same status filter ("", "error", "done" or "waiting").
+// for the same status filter (any of "error", "done", "waiting"; empty: all).
 func (u *NotificationBroadcastUseCase) ListBroadcastDeliveries(
 	ctx context.Context,
 	id uuid.UUID,
-	status string,
+	statuses []string,
 	limit, offset int32,
 ) ([]broadcastModel.Delivery, int64, error) {
-	if !broadcastModel.ValidDeliveryStatus(status) {
+	if !validDeliveryStatuses(statuses) {
 		return nil, 0, notificationModel.ErrBroadcastInvalid.WithMessage("Unknown delivery status").
 			Err()
 	}
-	items, err := u.broadcasts.Deliveries(ctx, id, status, clampLimit(limit), offset)
+	items, err := u.broadcasts.Deliveries(ctx, id, statuses, clampLimit(limit), offset)
 	if err != nil {
 		return nil, 0, model.ErrPlatform.WithError(err).
 			WithMessage("Failed to list broadcast deliveries").
 			Err()
 	}
-	total, err := u.broadcasts.CountDeliveries(ctx, id, status)
+	total, err := u.broadcasts.CountDeliveries(ctx, id, statuses)
 	if err != nil {
 		return nil, 0, model.ErrPlatform.WithError(err).
 			WithMessage("Failed to count broadcast deliveries").
@@ -441,14 +442,14 @@ func (u *NotificationBroadcastUseCase) ListBroadcastDeliveries(
 func (u *NotificationBroadcastUseCase) ExportBroadcastDeliveries(
 	ctx context.Context,
 	id uuid.UUID,
-	status string,
+	statuses []string,
 	emit func(broadcastModel.Delivery) error,
 ) error {
-	if !broadcastModel.ValidDeliveryStatus(status) {
+	if !validDeliveryStatuses(statuses) {
 		return notificationModel.ErrBroadcastInvalid.WithMessage("Unknown delivery status").Err()
 	}
 	for offset := int32(0); ; offset += exportPage {
-		items, err := u.broadcasts.Deliveries(ctx, id, status, exportPage, offset)
+		items, err := u.broadcasts.Deliveries(ctx, id, statuses, exportPage, offset)
 		if err != nil {
 			return model.ErrPlatform.WithError(err).
 				WithMessage("Failed to list broadcast deliveries").
@@ -492,4 +493,8 @@ func clampLimit(limit int32) int32 {
 		return 50
 	}
 	return min(limit, 100)
+}
+
+func validDeliveryStatuses(statuses []string) bool {
+	return !slices.ContainsFunc(statuses, func(s string) bool { return !broadcastModel.ValidDeliveryStatus(s) })
 }

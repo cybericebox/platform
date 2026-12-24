@@ -38,7 +38,7 @@ func TestTheRolesOfAPersonAndTheJournal(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "Event", mine.Events[event].Name)
 
-	full, err := f.uc.AccessJournal(as(root), access.JournalFilter{PersonID: person})
+	full, err := f.uc.AccessJournal(as(root), access.JournalFilter{PersonIDs: []uuid.UUID{person}})
 	require.NoError(t, err)
 	require.Len(t, full.Entries, 1)
 	require.False(t, full.More)
@@ -50,18 +50,22 @@ func TestTheRolesOfAPersonAndTheJournal(t *testing.T) {
 	require.Equal(t, "Event", entry.ObjectName)
 
 	// The observer reads the journal without personal data.
-	bare, err := f.uc.AccessJournal(as(observer), access.JournalFilter{EventID: event})
+	bare, err := f.uc.AccessJournal(as(observer), access.JournalFilter{EventIDs: []uuid.UUID{event}})
 	require.NoError(t, err)
 	require.Len(t, bare.Entries, 1)
 	require.Empty(t, bare.Entries[0].SubjectName+bare.Entries[0].ActorName+bare.Entries[0].Reason)
 	require.Equal(t, &person, bare.Entries[0].SubjectID)
 
-	older, err := f.uc.AccessJournal(as(root), access.JournalFilter{PersonID: person, Before: entry.ID})
+	older, err := f.uc.AccessJournal(as(root), access.JournalFilter{PersonIDs: []uuid.UUID{person}, Before: entry.ID})
 	require.NoError(t, err)
 	require.Empty(t, older.Entries)
-	other, err := f.uc.AccessJournal(as(root), access.JournalFilter{ModuleID: uuid.Must(uuid.NewV7())})
+	other, err := f.uc.AccessJournal(as(root), access.JournalFilter{ModuleIDs: []uuid.UUID{uuid.Must(uuid.NewV7())}})
 	require.NoError(t, err)
 	require.Empty(t, other.Entries)
+	// Several values of one filter give their union; events and modules are one filter.
+	union, err := f.uc.AccessJournal(as(root), access.JournalFilter{EventIDs: []uuid.UUID{event}, ModuleIDs: []uuid.UUID{uuid.Must(uuid.NewV7())}, PersonIDs: []uuid.UUID{person, uuid.Must(uuid.NewV7())}})
+	require.NoError(t, err)
+	require.Len(t, union.Entries, 1)
 	_, err = f.uc.AccessJournal(as(support), access.JournalFilter{})
 	is(t, err, accessRoleModel.ErrNotAllowed.Err())
 }
@@ -149,7 +153,7 @@ func TestChangesOfARoleAreJournaledAndItsHoldersCounted(t *testing.T) {
 
 	require.NoError(t, f.uc.RevokeAccessGrant(as(root), access.Object{}, grant))
 	require.NoError(t, f.uc.DeleteAccessRole(as(root), uuid.Nil, role.Key))
-	journal, err := f.uc.AccessJournal(as(root), access.JournalFilter{Role: role.Key})
+	journal, err := f.uc.AccessJournal(as(root), access.JournalFilter{Roles: []string{role.Key, "no_such_role"}})
 	require.NoError(t, err)
 	byAction := map[string]access.JournalEntry{}
 	for _, e := range journal.Entries {

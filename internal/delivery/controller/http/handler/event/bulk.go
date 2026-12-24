@@ -11,6 +11,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
@@ -39,7 +40,7 @@ type (
 )
 
 // parseEventListFilters reads the table filters of the events list: startFrom / startTo (RFC 3339, to is exclusive),
-// organizer (a user id) and infrastructure (true | false).
+// status and organizer (user ids), both repeatable, and infrastructure (true | false).
 func parseEventListFilters(ctx *gin.Context, f *eventUseCase.ListEventsFilter) error {
 	for key, target := range map[string]**time.Time{"startFrom": &f.StartFrom, "startTo": &f.StartTo} {
 		if raw := ctx.Query(key); raw != "" {
@@ -53,12 +54,13 @@ func parseEventListFilters(ctx *gin.Context, f *eventUseCase.ListEventsFilter) e
 	if f.StartFrom != nil && f.StartTo != nil && !f.StartFrom.Before(*f.StartTo) {
 		return errors.New("startFrom must be before startTo")
 	}
-	if raw := ctx.Query("organizer"); raw != "" {
+	f.Statuses = utils.QueryValues(ctx, "status")
+	for _, raw := range utils.QueryValues(ctx, "organizer") {
 		id, parseErr := uuid.FromString(raw)
 		if parseErr != nil {
 			return errors.New("organizer must be a user id")
 		}
-		f.OrganizerID = id
+		f.OrganizerIDs = append(f.OrganizerIDs, id)
 	}
 	switch infra := ctx.Query("infrastructure"); infra {
 	case "", valueTrue, "false":

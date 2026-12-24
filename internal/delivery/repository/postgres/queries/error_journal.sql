@@ -36,7 +36,7 @@ FROM error_groups
 -- Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
 WHERE (kind = ANY (sqlc.arg(kinds)::text[])
     OR (cardinality(sqlc.arg(kinds)::text[]) = 0 AND (sqlc.arg(request)::text <> '' OR kind NOT IN ('http_403', 'http_429'))))
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR status = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR last_seen_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR last_seen_at <= sqlc.narg(to_at)::timestamptz)
   AND (sqlc.narg(new_since)::timestamptz IS NULL OR first_seen_at >= sqlc.narg(new_since)::timestamptz)
@@ -55,7 +55,7 @@ FROM error_groups
 -- Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
 WHERE (kind = ANY (sqlc.arg(kinds)::text[])
     OR (cardinality(sqlc.arg(kinds)::text[]) = 0 AND (sqlc.arg(request)::text <> '' OR kind NOT IN ('http_403', 'http_429'))))
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+  AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR status = ANY (sqlc.arg(statuses)::text[]))
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR last_seen_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR last_seen_at <= sqlc.narg(to_at)::timestamptz)
   AND (sqlc.narg(new_since)::timestamptz IS NULL OR first_seen_at >= sqlc.narg(new_since)::timestamptz)

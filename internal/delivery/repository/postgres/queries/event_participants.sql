@@ -123,7 +123,7 @@ FROM event_participants participant
                                      LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
                    ON participant.invited AND participant.status = 1
 WHERE participant.event_id = sqlc.arg(event_id)::uuid
-  AND (sqlc.arg(status_filter)::int < 0 OR participant.status = sqlc.arg(status_filter)::int)
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::int[]), 0) = 0 OR participant.status = ANY (sqlc.arg(status_filters)::int[]))
   AND (sqlc.arg(kind)::text = ''
     OR (sqlc.arg(kind)::text = 'participants' AND participant.status = 2)
     OR (sqlc.arg(kind)::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
@@ -147,7 +147,7 @@ SELECT count(*)
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
 WHERE participant.event_id = sqlc.arg(event_id)::uuid
-  AND (sqlc.arg(status_filter)::int < 0 OR participant.status = sqlc.arg(status_filter)::int)
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::int[]), 0) = 0 OR participant.status = ANY (sqlc.arg(status_filters)::int[]))
   AND (sqlc.arg(kind)::text = ''
     OR (sqlc.arg(kind)::text = 'participants' AND participant.status = 2)
     OR (sqlc.arg(kind)::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
@@ -393,7 +393,7 @@ FROM event_participants participant
                                         '@lastSeen', presence.last_seen_at,
                                         '@lastLab', lab.at) AS doc) listed
 WHERE participant.event_id = sqlc.arg(event_id)::uuid
-  AND (sqlc.arg(status_filter)::int < 0 OR participant.status = sqlc.arg(status_filter)::int)
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::int[]), 0) = 0 OR participant.status = ANY (sqlc.arg(status_filters)::int[]))
   AND (sqlc.arg(kind)::text = ''
     OR (sqlc.arg(kind)::text = 'participants' AND participant.status = 2)
     OR (sqlc.arg(kind)::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
@@ -452,7 +452,7 @@ FROM event_participants participant
                                         '@lastSeen', presence.last_seen_at,
                                         '@lastLab', lab.at) AS doc) listed
 WHERE participant.event_id = sqlc.arg(event_id)::uuid
-  AND (sqlc.arg(status_filter)::int < 0 OR participant.status = sqlc.arg(status_filter)::int)
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::int[]), 0) = 0 OR participant.status = ANY (sqlc.arg(status_filters)::int[]))
   AND (sqlc.arg(kind)::text = ''
     OR (sqlc.arg(kind)::text = 'participants' AND participant.status = 2)
     OR (sqlc.arg(kind)::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))

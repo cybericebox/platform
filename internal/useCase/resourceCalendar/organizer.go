@@ -109,7 +109,7 @@ func (u *ResourceCalendarUseCase) RequestResourceChange(ctx context.Context, eve
 			return platformErr(err, "Failed to read the event reservation")
 		}
 		pending := calModel.ChangePending
-		waiting, err := s.ListChangeRequests(ctx, &pending, &eventID)
+		waiting, err := s.ListChangeRequests(ctx, []calModel.ChangeStatus{pending}, &eventID)
 		if err != nil {
 			return platformErr(err, "Failed to list the change requests")
 		}
@@ -198,8 +198,8 @@ func amountText(a Amount) string {
 }
 
 // ListChangeRequests lists the change requests for the admin, newest first; status and event narrow it.
-func (u *ResourceCalendarUseCase) ListResourceChangeRequests(ctx context.Context, status *calModel.ChangeStatus, eventID *uuid.UUID) ([]ChangeRequestView, error) {
-	rows, err := u.store.ListChangeRequests(ctx, status, eventID)
+func (u *ResourceCalendarUseCase) ListResourceChangeRequests(ctx context.Context, statuses []calModel.ChangeStatus, eventID *uuid.UUID) ([]ChangeRequestView, error) {
+	rows, err := u.store.ListChangeRequests(ctx, statuses, eventID)
 	if err != nil {
 		return nil, platformErr(err, "Failed to list the change requests")
 	}

@@ -277,7 +277,8 @@ func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, 
 			Search: f.Search, Tags: tags, TagsAll: normalizeTagFilter(f.TagsAll), TagsNone: normalizeTagFilter(f.TagsNone),
 			AuthorIDs: f.AuthorIDs, Statuses: statuses, Archived: pageArchived,
 			DifficultyMin: difficultyBound(f.DifficultyMin), DifficultyMax: difficultyBound(f.DifficultyMax),
-			SortBy: sortBy, SortDir: sortDir, Limit: int32(limit), Offset: int32(offset), Visibility: visibility,
+			Difficulties: difficultyLevels(f.Difficulties),
+			SortBy:       sortBy, SortDir: sortDir, Limit: int32(limit), Offset: int32(offset), Visibility: visibility,
 		}
 		exercises, err := u.exercises.ListPage(ctx, params)
 		if err != nil {
@@ -380,6 +381,17 @@ func normalizeTagFilter(tags []string) []string {
 }
 
 // difficultyBound keeps a difficulty level bound within 1..5; anything else is no bound (0).
+// difficultyLevels keeps the levels that exist.
+func difficultyLevels(levels []int) []int32 {
+	var out []int32
+	for _, level := range levels {
+		if l := difficultyBound(level); l > 0 {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 func difficultyBound(level int) int32 {
 	if level < 1 || level > 5 {
 		return 0

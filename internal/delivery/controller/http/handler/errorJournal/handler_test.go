@@ -143,7 +143,7 @@ func TestListParsesFiltersAndReturnsGroups(t *testing.T) {
 	w := call(r, http.MethodGet, "/api/admin/errors?kind=panic,http_403&kind=job&status=open&q=boom&request=0198C1F2&from=2026-10-01T00:00:00Z&limit=20&offset=40", "")
 	require.Equal(t, 200, w.Code, w.Body.String())
 	assert.Equal(t, []errorJournalModel.Kind{"panic", "http_403", "job"}, uc.filter.Kinds)
-	assert.Equal(t, errorJournalModel.StatusOpen, uc.filter.Status)
+	assert.Equal(t, []errorJournalModel.Status{errorJournalModel.StatusOpen}, uc.filter.Statuses)
 	assert.Equal(t, "boom", uc.filter.Query)
 	assert.Equal(t, "0198C1F2", uc.filter.Request)
 	assert.Equal(t, 20, uc.filter.Limit)
@@ -152,6 +152,9 @@ func TestListParsesFiltersAndReturnsGroups(t *testing.T) {
 	assert.Nil(t, uc.filter.To)
 	body := data(t, w)
 	assert.EqualValues(t, 1, body["Total"])
+
+	require.Equal(t, 200, call(r, http.MethodGet, "/api/admin/errors?status=open&status=ignored", "").Code)
+	assert.Equal(t, []errorJournalModel.Status{"open", "ignored"}, uc.filter.Statuses)
 	item := body["Items"].([]any)[0].(map[string]any)
 	assert.Equal(t, "panic", item["Kind"])
 	assert.EqualValues(t, 3, item["Occurrences"])

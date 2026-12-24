@@ -556,10 +556,10 @@ func (h *Handler) testEventSMTP(ctx *gin.Context) {
 // @Tags     event-mail
 // @Produce  json
 // @Param    id         path   string  true   "Event ID"
-// @Param    type       query  string  false  "notification type"
-// @Param    channel    query  string  false  "target channel (email, in_app)"
-// @Param    result     query  string  false  "target status (done, skipped, deferred, error)"
-// @Param    transport  query  string  false  "email route (event, platform, env)"
+// @Param    type       query  []string  false  "notification type (repeat: any of them)"  collectionFormat(multi)
+// @Param    channel    query  []string  false  "target channel (email, in_app) (repeat: any of them)"  collectionFormat(multi)
+// @Param    result     query  []string  false  "target status (done, skipped, deferred, error) (repeat: any of them)"  collectionFormat(multi)
+// @Param    transport  query  []string  false  "email route (event, platform, env) (repeat: any of them)"  collectionFormat(multi)
 // @Param    limit      query  int     false  "page size (default 50)"
 // @Param    cursor     query  string  false  "last dispatch ID from the previous page; with sortBy the NextCursor of the previous page"
 // @Param    sortBy     query  string  false  "time | recipient | type | status | attempts | transport (of the target of channel)"
@@ -613,9 +613,10 @@ func (h *Handler) sortedEventJournal(ctx *gin.Context, eventID uuid.UUID) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	channel := f.Channel
-	if channel == "" {
-		channel = "email"
+	// The sorted columns show one channel: the only chosen one, else email.
+	channel := "email"
+	if len(f.Channels) == 1 {
+		channel = f.Channels[0]
 	}
 	rows, total, next, err := h.useCase.ListEventMailJournalSorted(ctx.Request.Context(), eventID, f,
 		dispatchModel.EventSort{By: sortBy, Desc: sortDir != "asc", Channel: channel, WithAddress: private, Cursor: ctx.Query("cursor")})

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -191,7 +192,7 @@ func TestEventCRUDHTTPContractForAdmin(t *testing.T) {
 	}
 	page := eventRequest(t, router, http.MethodGet, base+"?page=2&pageSize=25&sortBy=status&sortDir=asc&status=published", "")
 	if u.listFilter.Page != 2 || u.listFilter.PageSize != 25 || u.listFilter.SortBy != "status" ||
-		u.listFilter.SortDir != "asc" || u.listFilter.Status != "published" ||
+		u.listFilter.SortDir != "asc" || !slices.Equal(u.listFilter.Statuses, []string{"published"}) ||
 		!strings.Contains(string(page["Data"]), `"Page":2`) {
 		t.Fatalf("offset list contract: filter=%+v data=%s", u.listFilter, page["Data"])
 	}

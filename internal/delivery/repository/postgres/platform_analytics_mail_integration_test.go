@@ -98,7 +98,7 @@ func TestPlatformAnalytics_MailSummary(t *testing.T) {
 		t.Fatalf("with tests: failed=%d types=%+v", failed, withTests.Types)
 	}
 
-	inApp, err := repo.MailSummary(ctx, from, to, platformAnalyticsRepo.MailFilter{Channel: "in_app"})
+	inApp, err := repo.MailSummary(ctx, from, to, platformAnalyticsRepo.MailFilter{Channels: []string{"in_app"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,23 +110,28 @@ func TestPlatformAnalytics_MailSummary(t *testing.T) {
 	if inAppSent != 1 || inAppFailed != 1 || len(inApp.Transports) != 0 || len(inApp.Channels) != 1 || inApp.Channels[0].Key != "in_app" || len(inApp.Types) != 1 {
 		t.Fatalf("in_app filter = %+v", inApp)
 	}
-	email, err := repo.MailSummary(ctx, from, to, platformAnalyticsRepo.MailFilter{Channel: "email"})
+	email, err := repo.MailSummary(ctx, from, to, platformAnalyticsRepo.MailFilter{Channels: []string{"email"}})
 	if err != nil || len(email.Channels) != 1 || email.Channels[0].Key != "email" || len(email.Transports) != 3 {
 		t.Fatalf("email filter = %+v err=%v", email, err)
 	}
 	// A transport belongs to email: it leaves the in-app deliveries out even with no channel filter.
-	byPlatform, err := repo.MailSummary(ctx, from, to, platformAnalyticsRepo.MailFilter{Transport: "platform"})
+	byPlatform, err := repo.MailSummary(ctx, from, to, platformAnalyticsRepo.MailFilter{Transports: []string{"platform"}})
 	if err != nil || len(byPlatform.Channels) != 1 || byPlatform.Channels[0].Key != "email" {
 		t.Fatalf("transport filter must exclude in_app: %+v err=%v", byPlatform, err)
 	}
 
-	byTransport, err := repo.MailSummary(ctx, from, to, platformAnalyticsRepo.MailFilter{Transport: "event"})
+	byTransport, err := repo.MailSummary(ctx, from, to, platformAnalyticsRepo.MailFilter{Transports: []string{"event"}})
 	if err != nil || len(byTransport.Transports) != 1 || byTransport.Transports[0].Sent != 1 {
 		t.Fatalf("transport filter = %+v err=%v", byTransport, err)
 	}
-	byType, err := repo.MailSummary(ctx, from, to, platformAnalyticsRepo.MailFilter{Type: "event.reminder"})
+	byType, err := repo.MailSummary(ctx, from, to, platformAnalyticsRepo.MailFilter{Types: []string{"event.reminder"}})
 	if err != nil || len(byType.Types) != 1 || byType.Types[0].Sent != 2 {
 		t.Fatalf("type filter = %+v err=%v", byType, err)
+	}
+
+	two, err := repo.MailSummary(ctx, from, to, platformAnalyticsRepo.MailFilter{Transports: []string{"platform", "event"}, Channels: []string{"email", "in_app"}})
+	if err != nil || len(two.Transports) != 2 {
+		t.Fatalf("two transports give their union: %+v err=%v", two, err)
 	}
 
 	empty, err := repo.MailSummary(ctx, from.AddDate(0, -3, 0), to.AddDate(0, -3, 0), platformAnalyticsRepo.MailFilter{})
@@ -177,18 +182,18 @@ func TestPlatformAnalytics_MailOptions(t *testing.T) {
 	paiSeedMail(t, db)
 	from, to := paiBase, paiBase.Add(48*time.Hour)
 
-	got, err := repo.MailOptions(ctx, from, to, "", false)
+	got, err := repo.MailOptions(ctx, from, to, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Join(got.Transports, ",") != "event,platform,unknown" || strings.Join(got.Types, ",") != "event.reminder,user.welcome" {
 		t.Fatalf("options = %+v", got)
 	}
-	inAppOptions, err := repo.MailOptions(ctx, from, to, "in_app", false)
+	inAppOptions, err := repo.MailOptions(ctx, from, to, []string{"in_app"}, false)
 	if err != nil || len(inAppOptions.Transports) != 0 || strings.Join(inAppOptions.Types, ",") != "user.welcome" {
 		t.Fatalf("in_app options = %+v err=%v", inAppOptions, err)
 	}
-	withTests, err := repo.MailOptions(ctx, from, to, "", true)
+	withTests, err := repo.MailOptions(ctx, from, to, nil, true)
 	if err != nil || strings.Join(withTests.Transports, ",") != "env,event,platform,unknown" || strings.Join(withTests.Types, ",") != "event.reminder,smtp_test,user.welcome" {
 		t.Fatalf("options with tests = %+v err=%v", withTests, err)
 	}

@@ -100,7 +100,7 @@ CROSS JOIN LATERAL (
         ELSE ARRAY[]::text[] END) AS value) v
 WHERE ($3::text = '' OR tag ILIKE '%' || $3::text || '%'
     OR internal_name ILIKE '%' || $3::text || '%')
-  AND ($4::text = '' OR
+  AND (coalesce(cardinality($4::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= $2::timestamptz THEN 'archived'
          WHEN available_from > $2::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > $2::timestamptz THEN 'not_published'
@@ -108,10 +108,10 @@ WHERE ($3::text = '' OR tag ILIKE '%' || $3::text || '%'
          WHEN NOT event_started(start_at, start_mode, started_at, $2::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $2::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= $2::timestamptz) THEN 'finished'
-         ELSE 'started' END = $4::text)
+         ELSE 'started' END = ANY ($4::text[]))
   AND ($5::timestamptz IS NULL OR start_at >= $5::timestamptz)
   AND ($6::timestamptz IS NULL OR start_at < $6::timestamptz)
-  AND ($7::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = $7::uuid))
+  AND (coalesce(cardinality($7::uuid[]), 0) = 0 OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = ANY ($7::uuid[])))
   AND ($8::text = '' OR infrastructure_allowed = ($8::text = 'true'))
   AND ($9::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > $2::timestamptz)
@@ -126,10 +126,10 @@ type CountEventsFacetParams struct {
 	Field            string             `json:"field"`
 	Now              time.Time          `json:"now"`
 	Search           string             `json:"search"`
-	Status           string             `json:"status"`
+	Statuses         []string           `json:"statuses"`
 	StartFrom        pgtype.Timestamptz `json:"start_from"`
 	StartTo          pgtype.Timestamptz `json:"start_to"`
-	OrganizerID      uuid.NullUUID      `json:"organizer_id"`
+	OrganizerIds     []uuid.UUID        `json:"organizer_ids"`
 	Infrastructure   string             `json:"infrastructure"`
 	NeedsReservation string             `json:"needs_reservation"`
 }
@@ -146,10 +146,10 @@ func (q *Queries) CountEventsFacet(ctx context.Context, arg CountEventsFacetPara
 		arg.Field,
 		arg.Now,
 		arg.Search,
-		arg.Status,
+		arg.Statuses,
 		arg.StartFrom,
 		arg.StartTo,
-		arg.OrganizerID,
+		arg.OrganizerIds,
 		arg.Infrastructure,
 		arg.NeedsReservation,
 	)
@@ -177,7 +177,7 @@ FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
   AND (NOT $2::boolean OR id = ANY ($3::uuid[]))
-  AND ($4::text = '' OR
+  AND (coalesce(cardinality($4::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 'archived'
          WHEN available_from > $5::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 'not_published'
@@ -185,10 +185,10 @@ WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
          WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= $5::timestamptz) THEN 'finished'
-         ELSE 'started' END = $4::text)
+         ELSE 'started' END = ANY ($4::text[]))
   AND ($6::timestamptz IS NULL OR start_at >= $6::timestamptz)
   AND ($7::timestamptz IS NULL OR start_at < $7::timestamptz)
-  AND ($8::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = $8::uuid))
+  AND (coalesce(cardinality($8::uuid[]), 0) = 0 OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = ANY ($8::uuid[])))
   AND ($9::text = '' OR infrastructure_allowed = ($9::text = 'true'))
   AND ($10::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > $5::timestamptz)
@@ -201,11 +201,11 @@ type CountEventsPageParams struct {
 	Search           string             `json:"search"`
 	Narrowed         bool               `json:"narrowed"`
 	OnlyIds          []uuid.UUID        `json:"only_ids"`
-	Status           string             `json:"status"`
+	Statuses         []string           `json:"statuses"`
 	Now              time.Time          `json:"now"`
 	StartFrom        pgtype.Timestamptz `json:"start_from"`
 	StartTo          pgtype.Timestamptz `json:"start_to"`
-	OrganizerID      uuid.NullUUID      `json:"organizer_id"`
+	OrganizerIds     []uuid.UUID        `json:"organizer_ids"`
 	Infrastructure   string             `json:"infrastructure"`
 	NeedsReservation string             `json:"needs_reservation"`
 }
@@ -215,11 +215,11 @@ func (q *Queries) CountEventsPage(ctx context.Context, arg CountEventsPageParams
 		arg.Search,
 		arg.Narrowed,
 		arg.OnlyIds,
-		arg.Status,
+		arg.Statuses,
 		arg.Now,
 		arg.StartFrom,
 		arg.StartTo,
-		arg.OrganizerID,
+		arg.OrganizerIds,
 		arg.Infrastructure,
 		arg.NeedsReservation,
 	)
@@ -890,7 +890,7 @@ FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
   AND (NOT $2::boolean OR id = ANY ($3::uuid[]))
-  AND ($4::text = '' OR
+  AND (coalesce(cardinality($4::text[]), 0) = 0 OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 'archived'
          WHEN available_from > $5::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 'not_published'
@@ -898,10 +898,10 @@ WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
          WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= $5::timestamptz) THEN 'finished'
-         ELSE 'started' END = $4::text)
+         ELSE 'started' END = ANY ($4::text[]))
   AND ($6::timestamptz IS NULL OR start_at >= $6::timestamptz)
   AND ($7::timestamptz IS NULL OR start_at < $7::timestamptz)
-  AND ($8::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = $8::uuid))
+  AND (coalesce(cardinality($8::uuid[]), 0) = 0 OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = ANY ($8::uuid[])))
   AND ($9::text = '' OR infrastructure_allowed = ($9::text = 'true'))
   AND ($10::text = '' OR (infrastructure_allowed AND lifecycle_configured
        AND (archive_at IS NULL OR archive_at > $5::timestamptz)
@@ -953,11 +953,11 @@ type ListEventsPageParams struct {
 	Search           string             `json:"search"`
 	Narrowed         bool               `json:"narrowed"`
 	OnlyIds          []uuid.UUID        `json:"only_ids"`
-	Status           string             `json:"status"`
+	Statuses         []string           `json:"statuses"`
 	Now              time.Time          `json:"now"`
 	StartFrom        pgtype.Timestamptz `json:"start_from"`
 	StartTo          pgtype.Timestamptz `json:"start_to"`
-	OrganizerID      uuid.NullUUID      `json:"organizer_id"`
+	OrganizerIds     []uuid.UUID        `json:"organizer_ids"`
 	Infrastructure   string             `json:"infrastructure"`
 	NeedsReservation string             `json:"needs_reservation"`
 	SortBy           string             `json:"sort_by"`
@@ -971,11 +971,11 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 		arg.Search,
 		arg.Narrowed,
 		arg.OnlyIds,
-		arg.Status,
+		arg.Statuses,
 		arg.Now,
 		arg.StartFrom,
 		arg.StartTo,
-		arg.OrganizerID,
+		arg.OrganizerIds,
 		arg.Infrastructure,
 		arg.NeedsReservation,
 		arg.SortBy,

@@ -240,14 +240,14 @@ func (r *Repository) AssignTeam(ctx context.Context, p participantModel.Particip
 }
 
 // List returns a keyset page ordered by (created_at, user_id) DESC.
-// statusFilter < 0 means "any status"; kind narrows to one moderation tab;
+// empty statusFilters means "any status"; kind narrows to one moderation tab;
 // a non-empty search matches name, email or pseudonym; fieldFilters is a JSON
 // array of registration answer filters.
 // List is a keyset page of the moderation list; hideEmails keeps the addresses out of the search (an observer).
-func (r *Repository) List(ctx context.Context, eventID uuid.UUID, statusFilter int32, kind Kind, search string, fieldFilters []byte, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32, hideEmails bool) ([]Listed, error) {
+func (r *Repository) List(ctx context.Context, eventID uuid.UUID, statusFilters []int32, kind Kind, search string, fieldFilters []byte, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32, hideEmails bool) ([]Listed, error) {
 	rows, err := r.q.ListEventParticipantsDetailed(ctx, postgres.ListEventParticipantsDetailedParams{
 		EventID:         eventID,
-		StatusFilter:    statusFilter,
+		StatusFilters:   statusFilters,
 		Kind:            string(kind),
 		Search:          search,
 		FieldFilters:    jsonArray(fieldFilters),
@@ -293,9 +293,9 @@ func listedFromRow(row postgres.ListEventParticipantsDetailedRow) Listed {
 	}
 }
 
-// Count mirrors List's statusFilter and kind semantics.
-func (r *Repository) Count(ctx context.Context, eventID uuid.UUID, statusFilter int32, kind Kind) (int64, error) {
-	return r.CountMatching(ctx, eventID, statusFilter, kind, "", nil, false)
+// Count mirrors List's statusFilters and kind semantics.
+func (r *Repository) Count(ctx context.Context, eventID uuid.UUID, statusFilters []int32, kind Kind) (int64, error) {
+	return r.CountMatching(ctx, eventID, statusFilters, kind, "", nil, false)
 }
 
 // jsonArray defaults a missing filter list to an empty JSON array.
@@ -306,15 +306,15 @@ func jsonArray(raw []byte) []byte {
 	return raw
 }
 
-// CountMatching mirrors List's statusFilter, kind, search and field filters.
-func (r *Repository) CountMatching(ctx context.Context, eventID uuid.UUID, statusFilter int32, kind Kind, search string, fieldFilters []byte, hideEmails bool) (int64, error) {
+// CountMatching mirrors List's statusFilters, kind, search and field filters.
+func (r *Repository) CountMatching(ctx context.Context, eventID uuid.UUID, statusFilters []int32, kind Kind, search string, fieldFilters []byte, hideEmails bool) (int64, error) {
 	return r.q.CountEventParticipants(ctx, postgres.CountEventParticipantsParams{
-		EventID:      eventID,
-		StatusFilter: statusFilter,
-		Kind:         string(kind),
-		Search:       search,
-		FieldFilters: jsonArray(fieldFilters),
-		HideEmails:   hideEmails,
+		EventID:       eventID,
+		StatusFilters: statusFilters,
+		Kind:          string(kind),
+		Search:        search,
+		FieldFilters:  jsonArray(fieldFilters),
+		HideEmails:    hideEmails,
 	})
 }
 
@@ -485,16 +485,16 @@ func (r *Repository) SetInvitedTeam(ctx context.Context, eventID, userID, teamID
 // and SortKey one of its keys; WithAnswers loads registration answers into
 // the document (needed only when a filter or the sort uses a form field).
 type TableQuery struct {
-	EventID      uuid.UUID
-	StatusFilter int32
-	Kind         Kind
-	Search       string
-	Filters      []byte
-	WithAnswers  bool
-	SortKey      string
-	SortDesc     bool
-	Limit        int32
-	Offset       int32
+	EventID       uuid.UUID
+	StatusFilters []int32
+	Kind          Kind
+	Search        string
+	Filters       []byte
+	WithAnswers   bool
+	SortKey       string
+	SortDesc      bool
+	Limit         int32
+	Offset        int32
 	// HideEmails: the caller does not see the addresses in full (an observer); the search skips them and the
 	// columns that hold one carry it masked.
 	HideEmails bool
@@ -509,7 +509,7 @@ func sortDir(desc bool) string {
 
 func (r *Repository) ListTable(ctx context.Context, q TableQuery) ([]Listed, error) {
 	rows, err := r.q.ListEventParticipantsTable(ctx, postgres.ListEventParticipantsTableParams{
-		WithAnswers: q.WithAnswers, EventID: q.EventID, StatusFilter: q.StatusFilter, Kind: string(q.Kind),
+		WithAnswers: q.WithAnswers, EventID: q.EventID, StatusFilters: q.StatusFilters, Kind: string(q.Kind),
 		Search: q.Search, Filters: jsonArray(q.Filters), SortDir: sortDir(q.SortDesc), SortKey: q.SortKey,
 		OffsetVal: q.Offset, LimitVal: q.Limit, HideEmails: q.HideEmails,
 	})
@@ -526,7 +526,7 @@ func (r *Repository) ListTable(ctx context.Context, q TableQuery) ([]Listed, err
 // CountTable mirrors ListTable's filters.
 func (r *Repository) CountTable(ctx context.Context, q TableQuery) (int64, error) {
 	return r.q.CountEventParticipantsTable(ctx, postgres.CountEventParticipantsTableParams{
-		WithAnswers: q.WithAnswers, EventID: q.EventID, StatusFilter: q.StatusFilter, Kind: string(q.Kind),
+		WithAnswers: q.WithAnswers, EventID: q.EventID, StatusFilters: q.StatusFilters, Kind: string(q.Kind),
 		Search: q.Search, Filters: jsonArray(q.Filters), HideEmails: q.HideEmails,
 	})
 }

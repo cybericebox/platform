@@ -89,7 +89,7 @@ WHERE id = sqlc.arg(id) AND status = 0;
 SELECT c.*, e.name AS event_name, e.tag AS event_tag
 FROM resource_change_requests c
 JOIN events e ON e.id = c.event_id
-WHERE (sqlc.narg(status)::smallint IS NULL OR c.status = sqlc.narg(status)::smallint)
+WHERE (coalesce(cardinality(sqlc.arg(statuses)::smallint[]), 0) = 0 OR c.status = ANY (sqlc.arg(statuses)::smallint[]))
   AND (sqlc.narg(event_id)::uuid IS NULL OR c.event_id = sqlc.narg(event_id)::uuid)
 ORDER BY c.requested_at DESC, c.id;
 

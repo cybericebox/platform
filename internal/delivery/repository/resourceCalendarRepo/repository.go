@@ -300,10 +300,10 @@ func (r *Repository) DecideChangeRequest(ctx context.Context, c *calModel.Change
 }
 
 // ListChangeRequests lists requests newest first; status and event narrow it.
-func (r *Repository) ListChangeRequests(ctx context.Context, status *calModel.ChangeStatus, eventID *uuid.UUID) ([]calModel.NamedChangeRequest, error) {
+func (r *Repository) ListChangeRequests(ctx context.Context, statuses []calModel.ChangeStatus, eventID *uuid.UUID) ([]calModel.NamedChangeRequest, error) {
 	arg := postgres.ListResourceChangeRequestsParams{EventID: nullUUID(eventID)}
-	if status != nil {
-		arg.Status = pgtype.Int2{Int16: changeStatusCode(*status), Valid: true}
+	for _, status := range statuses {
+		arg.Statuses = append(arg.Statuses, changeStatusCode(status))
 	}
 	rows, err := r.q.ListResourceChangeRequests(ctx, arg)
 	if err != nil {

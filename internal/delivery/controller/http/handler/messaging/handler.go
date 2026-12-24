@@ -59,13 +59,13 @@ type (
 		ListBroadcastDeliveries(
 			ctx context.Context,
 			id uuid.UUID,
-			status string,
+			statuses []string,
 			limit, offset int32,
 		) ([]broadcastModel.Delivery, int64, error)
 		ExportBroadcastDeliveries(
 			ctx context.Context,
 			id uuid.UUID,
-			status string,
+			statuses []string,
 			emit func(broadcastModel.Delivery) error,
 		) error
 		CancelBroadcast(

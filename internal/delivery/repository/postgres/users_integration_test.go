@@ -66,7 +66,7 @@ func TestUsersPage_SortsAcrossPagesAndCountsFilteredRows(t *testing.T) {
 	for i, name := range []string{"Charlie", "Alice", "Bob"} {
 		_, err := db.Queries.CreateUser(ctx, postgres.CreateUserParams{
 			ID: uuid.Must(uuid.NewV7()), Email: name + "@page.test", FirstName: name,
-			Status: string(userModel.UserStatusActive),
+			Status:    string(userModel.UserStatusActive),
 			CreatedAt: time.Date(2026, 1, i+1, 0, 0, 0, 0, time.UTC),
 		})
 		if err != nil {
@@ -74,7 +74,7 @@ func TestUsersPage_SortsAcrossPagesAndCountsFilteredRows(t *testing.T) {
 		}
 	}
 	params := postgres.ListUsersPageParams{
-		Search: "@page.test", Roles: []string{}, Status: string(userModel.UserStatusActive),
+		Search: "@page.test", Roles: []string{}, Statuses: []string{string(userModel.UserStatusActive), string(userModel.UserStatusBlocked)},
 		SortBy: "name", SortDir: "asc", LimitVal: 2,
 	}
 	first, err := db.Queries.ListUsersPage(ctx, params)
@@ -90,7 +90,7 @@ func TestUsersPage_SortsAcrossPagesAndCountsFilteredRows(t *testing.T) {
 		len(second) != 1 || second[0].FirstName != "Charlie" {
 		t.Fatalf("name sort across pages: first=%+v second=%+v", first, second)
 	}
-	total, err := db.Queries.CountUsers(ctx, postgres.CountUsersParams{Search: "@page.test", Roles: []string{}, Status: string(userModel.UserStatusActive)})
+	total, err := db.Queries.CountUsers(ctx, postgres.CountUsersParams{Search: "@page.test", Roles: []string{}, Statuses: []string{string(userModel.UserStatusActive)}})
 	if err != nil || total != 3 {
 		t.Fatalf("filtered total=%d err=%v", total, err)
 	}
@@ -151,11 +151,11 @@ func TestUsersCount_NilRolesCountsEveryAccount(t *testing.T) {
 			t.Fatalf("CreateUser: %v", err)
 		}
 	}
-	total, err := repo.Count(ctx, "", nil, "")
+	total, err := repo.Count(ctx, "", nil, nil)
 	if err != nil || total != 3 {
 		t.Fatalf("Count without filters = %d, %v, want 3", total, err)
 	}
-	admins, err := repo.Count(ctx, "", []string{string(rbac.RoleAdmin)}, "")
+	admins, err := repo.Count(ctx, "", []string{string(rbac.RoleAdmin)}, nil)
 	if err != nil || admins != 0 {
 		t.Fatalf("Count of a role nobody has = %d, %v, want 0", admins, err)
 	}

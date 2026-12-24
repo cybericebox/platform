@@ -100,10 +100,10 @@ type Group struct {
 	Roles []string
 }
 
-// Filter narrows the list of groups. MemberID keeps only the groups the person is in.
+// Filter narrows the list of groups. MemberIDs keeps only the groups any of these people is in.
 type Filter struct {
 	IncludeArchived bool
-	MemberID        *uuid.UUID
+	MemberIDs       []uuid.UUID
 }
 
 // Member is one member of a group.
@@ -201,11 +201,11 @@ func (u *Groups) ListGroups(ctx context.Context, f Filter) ([]Group, error) {
 	}
 	manages := access.Active.Has(rights.GroupsManage)
 	arg := postgres.ListAccessGroupsParams{IncludeArchived: f.IncludeArchived}
-	if f.MemberID != nil {
+	if len(f.MemberIDs) > 0 {
 		if !manages {
 			return []Group{}, nil
 		}
-		arg.MemberID = nullID(*f.MemberID)
+		arg.MemberIds = f.MemberIDs
 	}
 	rows, err := u.repo.ListAccessGroups(ctx, arg)
 	if err != nil {

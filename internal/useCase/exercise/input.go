@@ -44,17 +44,19 @@ type ExercisesFilter struct {
 	// DifficultyMin/Max: the rounded average difficulty level 1..5, inclusive; 0 = no bound (page lists only).
 	DifficultyMin int
 	DifficultyMax int
-	Archived      string // "only"; anything else = "exclude"
-	Cursor        uuid.UUID
-	Page          int
-	PageSize      int
-	SortBy        string
-	SortDir       string
+	// Difficulties: the rounded average level is any of them, 1..5 (page lists only).
+	Difficulties []int
+	Archived     string // "only"; anything else = "exclude"
+	Cursor       uuid.UUID
+	Page         int
+	PageSize     int
+	SortBy       string
+	SortDir      string
 	// W4 visibility filters: Scope '' | catalog | event; EventIDs keeps what
 	// is relevant to ANY of the events; Infrastructure '' | yes | no.
 	Scope          string
 	EventIDs       []uuid.UUID
 	Infrastructure string
-	// Fit: competition, mixed or not_for_events (by the published version); anything else does not filter.
-	Fit string
+	// Fits: any of competition, mixed or not_for_events (by the published version); other values do not filter.
+	Fits []string
 }

@@ -218,7 +218,7 @@ func TestChangeApprovalThatDoesNotFitNeedsTheAdminToAllowIt(t *testing.T) {
 	_, err = h.uc.DecideResourceChangeRequest(ctx, v.ID, true, "", uuid.Nil, false)
 	assert.True(t, is(err, calModel.ErrReservationConflict), "%v", err)
 	pending := calModel.ChangePending
-	list, _ := h.uc.ListResourceChangeRequests(ctx, &pending, nil)
+	list, _ := h.uc.ListResourceChangeRequests(ctx, []calModel.ChangeStatus{pending}, nil)
 	assert.Len(t, list, 1, "still pending after the refused approval")
 	_, err = h.uc.DecideResourceChangeRequest(ctx, v.ID, true, "", uuid.Nil, true)
 	require.NoError(t, err)

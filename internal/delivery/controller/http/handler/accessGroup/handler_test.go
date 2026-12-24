@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -25,8 +26,12 @@ type fakeUC struct {
 
 func (f *fakeUC) note(s string) { f.calls = append(f.calls, s) }
 func (f *fakeUC) ListGroups(_ context.Context, filter accessGroupUseCase.Filter) ([]accessGroupUseCase.Group, error) {
-	if filter.MemberID != nil {
-		f.note("list of " + filter.MemberID.String())
+	if len(filter.MemberIDs) > 0 {
+		ids := make([]string, len(filter.MemberIDs))
+		for i, id := range filter.MemberIDs {
+			ids[i] = id.String()
+		}
+		f.note("list of " + strings.Join(ids, ","))
 		return nil, f.err
 	}
 	f.note("list")
@@ -84,6 +89,7 @@ func TestEveryRouteReachesItsUseCase(t *testing.T) {
 	}{
 		{http.MethodGet, "", "", "list"},
 		{http.MethodGet, "?member=" + u, "", "list of " + u},
+		{http.MethodGet, "?member=" + u + "&member=" + g, "", "list of " + u + "," + g},
 		{http.MethodGet, "/" + g, "", "get"},
 		{http.MethodGet, "/" + g + "/grants", "", "grants"},
 		{http.MethodPost, "", `{"Name":"Jury"}`, "create Jury"},

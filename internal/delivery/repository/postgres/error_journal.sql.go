@@ -35,7 +35,7 @@ SELECT count(*)::bigint
 FROM error_groups
 WHERE (kind = ANY ($1::text[])
     OR (cardinality($1::text[]) = 0 AND ($2::text <> '' OR kind NOT IN ('http_403', 'http_429'))))
-  AND ($3::text = '' OR status = $3::text)
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR status = ANY ($3::text[]))
   AND ($4::timestamptz IS NULL OR last_seen_at >= $4::timestamptz)
   AND ($5::timestamptz IS NULL OR last_seen_at <= $5::timestamptz)
   AND ($6::timestamptz IS NULL OR first_seen_at >= $6::timestamptz)
@@ -50,7 +50,7 @@ WHERE (kind = ANY ($1::text[])
 type CountErrorGroupsParams struct {
 	Kinds    []string           `json:"kinds"`
 	Request  string             `json:"request"`
-	Status   string             `json:"status"`
+	Statuses []string           `json:"statuses"`
 	FromAt   pgtype.Timestamptz `json:"from_at"`
 	ToAt     pgtype.Timestamptz `json:"to_at"`
 	NewSince pgtype.Timestamptz `json:"new_since"`
@@ -62,7 +62,7 @@ func (q *Queries) CountErrorGroups(ctx context.Context, arg CountErrorGroupsPara
 	row := q.db.QueryRow(ctx, countErrorGroups,
 		arg.Kinds,
 		arg.Request,
-		arg.Status,
+		arg.Statuses,
 		arg.FromAt,
 		arg.ToAt,
 		arg.NewSince,
@@ -180,7 +180,7 @@ SELECT id, fingerprint, kind, source, title, status, occurrences, first_seen_at,
 FROM error_groups
 WHERE (kind = ANY ($1::text[])
     OR (cardinality($1::text[]) = 0 AND ($2::text <> '' OR kind NOT IN ('http_403', 'http_429'))))
-  AND ($3::text = '' OR status = $3::text)
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR status = ANY ($3::text[]))
   AND ($4::timestamptz IS NULL OR last_seen_at >= $4::timestamptz)
   AND ($5::timestamptz IS NULL OR last_seen_at <= $5::timestamptz)
   AND ($6::timestamptz IS NULL OR first_seen_at >= $6::timestamptz)
@@ -197,7 +197,7 @@ LIMIT $9 OFFSET $8
 type ListErrorGroupsParams struct {
 	Kinds     []string           `json:"kinds"`
 	Request   string             `json:"request"`
-	Status    string             `json:"status"`
+	Statuses  []string           `json:"statuses"`
 	FromAt    pgtype.Timestamptz `json:"from_at"`
 	ToAt      pgtype.Timestamptz `json:"to_at"`
 	NewSince  pgtype.Timestamptz `json:"new_since"`
@@ -211,7 +211,7 @@ func (q *Queries) ListErrorGroups(ctx context.Context, arg ListErrorGroupsParams
 	rows, err := q.db.Query(ctx, listErrorGroups,
 		arg.Kinds,
 		arg.Request,
-		arg.Status,
+		arg.Statuses,
 		arg.FromAt,
 		arg.ToAt,
 		arg.NewSince,

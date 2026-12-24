@@ -91,8 +91,15 @@ func TestExerciseFit(t *testing.T) {
 	events := eventExerciseRepo.New(db.Queries)
 	organiser := mustSeedUser(t, db, "fit-organiser@test.test")
 	mustUseEveryModule(t, db, organiser)
+	two := exerciseRepo.PageParams{SortBy: "name", SortDir: "asc", Archived: "exclude", Limit: 50, Visibility: exerciseRepo.Visibility{Fits: []string{"competition", "mixed"}}}
+	if total, err := repo.CountPage(ctx, two); err != nil || total != 3 {
+		t.Fatalf("two fits give their union: %d %v", total, err)
+	}
 	for fit, want := range map[string]int{"competition": 1, "mixed": 2, "not_for_events": 1, "": 5} {
-		page := exerciseRepo.PageParams{SortBy: "name", SortDir: "asc", Archived: "exclude", Limit: 50, Visibility: exerciseRepo.Visibility{Fit: fit}}
+		page := exerciseRepo.PageParams{SortBy: "name", SortDir: "asc", Archived: "exclude", Limit: 50}
+		if fit != "" {
+			page.Visibility.Fits = []string{fit}
+		}
 		rows, err := repo.ListPage(ctx, page)
 		if err != nil {
 			t.Fatal(err)

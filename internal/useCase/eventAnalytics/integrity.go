@@ -3,6 +3,7 @@ package eventAnalytics
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -64,13 +65,14 @@ const (
 	ReviewedNotYet ReviewedFilter = "no"
 )
 
-// IntegrityFilter narrows the list of flagged solves. A nil ID or an empty
-// value means no filter.
+// IntegrityFilter narrows the list of flagged solves. An empty
+// value means no filter; several values of one are alternatives.
 type IntegrityFilter struct {
-	Signal      eventAnalyticsModel.IntegrityKind
-	TeamID      uuid.UUID
-	ChallengeID uuid.UUID
-	Reviewed    ReviewedFilter
+	// Signals keeps the solves with any of them.
+	Signals      []eventAnalyticsModel.IntegrityKind
+	TeamIDs      []uuid.UUID
+	ChallengeIDs []uuid.UUID
+	Reviewed     ReviewedFilter
 }
 
 type (
@@ -263,7 +265,7 @@ func (u *EventAnalyticsUseCase) GetEventAnalyticsIntegrity(ctx context.Context, 
 		for _, s := range f.Signals {
 			view.Counts[s.Kind]++
 		}
-		if filter.Signal != "" && !hasSignal(f, filter.Signal) {
+		if len(filter.Signals) > 0 && !slices.ContainsFunc(filter.Signals, func(k eventAnalyticsModel.IntegrityKind) bool { return hasSignal(f, k) }) {
 			continue
 		}
 		view.Total++
@@ -281,8 +283,8 @@ func (u *EventAnalyticsUseCase) GetEventAnalyticsIntegrity(ctx context.Context, 
 
 func (f IntegrityFilter) matchesExceptSignal(s eventAnalyticsModel.FlaggedSolve, reviewed bool) bool {
 	switch {
-	case f.TeamID != uuid.Nil && s.Team.ID != f.TeamID,
-		f.ChallengeID != uuid.Nil && s.ChallengeID != f.ChallengeID,
+	case len(f.TeamIDs) > 0 && !slices.Contains(f.TeamIDs, s.Team.ID),
+		len(f.ChallengeIDs) > 0 && !slices.Contains(f.ChallengeIDs, s.ChallengeID),
 		f.Reviewed == ReviewedOnly && !reviewed,
 		f.Reviewed == ReviewedNotYet && reviewed:
 		return false

@@ -367,15 +367,15 @@ SELECT g.id, g.name, g.description, g.created_by, g.created_at, g.updated_at, g.
              ORDER BY held.role_key)::text[] AS roles
 FROM access_groups g
 WHERE ($1::boolean OR g.archived_at IS NULL)
-  AND ($2::uuid IS NULL
-    OR EXISTS (SELECT 1 FROM access_group_members m WHERE m.group_id = g.id AND m.user_id = $2::uuid))
+  AND (coalesce(cardinality($2::uuid[]), 0) = 0
+    OR EXISTS (SELECT 1 FROM access_group_members m WHERE m.group_id = g.id AND m.user_id = ANY ($2::uuid[])))
 ORDER BY lower(g.name), g.id
 LIMIT 500
 `
 
 type ListAccessGroupsParams struct {
-	IncludeArchived bool          `json:"include_archived"`
-	MemberID        uuid.NullUUID `json:"member_id"`
+	IncludeArchived bool        `json:"include_archived"`
+	MemberIds       []uuid.UUID `json:"member_ids"`
 }
 
 type ListAccessGroupsRow struct {
@@ -392,7 +392,7 @@ type ListAccessGroupsRow struct {
 
 // roles: the keys of the roles the group holds now, on everything, at an event or at a module.
 func (q *Queries) ListAccessGroups(ctx context.Context, arg ListAccessGroupsParams) ([]ListAccessGroupsRow, error) {
-	rows, err := q.db.Query(ctx, listAccessGroups, arg.IncludeArchived, arg.MemberID)
+	rows, err := q.db.Query(ctx, listAccessGroups, arg.IncludeArchived, arg.MemberIds)
 	if err != nil {
 		return nil, err
 	}

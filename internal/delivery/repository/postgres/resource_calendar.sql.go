@@ -713,14 +713,14 @@ const listResourceChangeRequests = `-- name: ListResourceChangeRequests :many
 SELECT c.id, c.reservation_id, c.event_id, c.requested_by, c.requested_at, c.size_cpu_millicores, c.size_memory_bytes, c.dynamic_cpu_millicores, c.dynamic_memory_bytes, c.window_start, c.window_end, c.reason, c.status, c.decided_by, c.decided_at, c.decision_note, c.size_snapshot_quota_bytes, c.dynamic_snapshot_quota_bytes, e.name AS event_name, e.tag AS event_tag
 FROM resource_change_requests c
 JOIN events e ON e.id = c.event_id
-WHERE ($1::smallint IS NULL OR c.status = $1::smallint)
+WHERE (coalesce(cardinality($1::smallint[]), 0) = 0 OR c.status = ANY ($1::smallint[]))
   AND ($2::uuid IS NULL OR c.event_id = $2::uuid)
 ORDER BY c.requested_at DESC, c.id
 `
 
 type ListResourceChangeRequestsParams struct {
-	Status  pgtype.Int2   `json:"status"`
-	EventID uuid.NullUUID `json:"event_id"`
+	Statuses []int16       `json:"statuses"`
+	EventID  uuid.NullUUID `json:"event_id"`
 }
 
 type ListResourceChangeRequestsRow struct {
@@ -748,7 +748,7 @@ type ListResourceChangeRequestsRow struct {
 
 // Newest first; status and event narrow it (a null argument matches everything).
 func (q *Queries) ListResourceChangeRequests(ctx context.Context, arg ListResourceChangeRequestsParams) ([]ListResourceChangeRequestsRow, error) {
-	rows, err := q.db.Query(ctx, listResourceChangeRequests, arg.Status, arg.EventID)
+	rows, err := q.db.Query(ctx, listResourceChangeRequests, arg.Statuses, arg.EventID)
 	if err != nil {
 		return nil, err
 	}

@@ -8,7 +8,6 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
-	userModel "github.com/cybericebox/backend/internal/model/user"
 	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
 )
 
@@ -39,7 +38,7 @@ func (h *Handler) facets(ctx *gin.Context) {
 		)
 		return
 	}
-	emailConfirmed, signIn, inactiveDays, err := parseUserFilters(ctx)
+	emailConfirmed, signIns, inactiveDays, err := parseUserFilters(ctx)
 	if err != nil {
 		response.AbortWithBadRequest(ctx, err)
 		return
@@ -55,9 +54,9 @@ func (h *Handler) facets(ctx *gin.Context) {
 			"search",
 		),
 		Roles:          rbac.RolesFromStrings(ctx.QueryArray("role")),
-		Status:         userModel.UserStatus(ctx.Query("status")),
+		Statuses:       parseUserStatuses(ctx),
 		EmailConfirmed: emailConfirmed,
-		SignIn:         signIn,
+		SignIns:        signIns,
 		InactiveDays:   inactiveDays,
 	})
 	if err != nil {

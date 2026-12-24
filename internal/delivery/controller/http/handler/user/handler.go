@@ -210,6 +210,8 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 // @Param    search  query     string  false  "search term"
 // @Param    role    query     string  false  "role filter (repeatable)"
 // @Param    cursor  query     string  false  "opaque pagination cursor"
+// @Param    status  query     []string  false  "account status, any of them"  collectionFormat(multi)
+// @Param    signIn  query     []string  false  "password | google | passkey, any of them (page-number mode)"  collectionFormat(multi)
 // @Param    pageSize  query     int     false  "page size (default 20)"
 // @Param    group   query     []string  false  "access group ids, any of them, not archived (repeatable); needs the right to see groups"  collectionFormat(multi)
 // @Param    event   query     []string  false  "event ids (repeatable); needs the right to see each of them"  collectionFormat(multi)
@@ -227,7 +229,7 @@ func (h *Handler) listUsers(ctx *gin.Context) {
 			response.AbortWithBadRequest(ctx, err)
 			return
 		}
-		emailConfirmed, signIn, inactiveDays, err := parseUserFilters(ctx)
+		emailConfirmed, signIns, inactiveDays, err := parseUserFilters(ctx)
 		if err != nil {
 			response.AbortWithBadRequest(ctx, err)
 			return
@@ -240,9 +242,9 @@ func (h *Handler) listUsers(ctx *gin.Context) {
 		res, err := h.useCase.ListUsers(ctx.Request.Context(), authUseCase.UsersFilter{
 			PeopleFilter: people,
 			Search:       ctx.Query("search"), Roles: rbac.RolesFromStrings(ctx.QueryArray("role")),
-			Status: userModel.UserStatus(ctx.Query("status")), Page: page.Page,
+			Statuses: parseUserStatuses(ctx), Page: page.Page,
 			PageSize: page.PageSize, SortBy: ctx.Query("sortBy"), SortDir: ctx.Query("sortDir"),
-			EmailConfirmed: emailConfirmed, SignIn: signIn, InactiveDays: inactiveDays,
+			EmailConfirmed: emailConfirmed, SignIns: signIns, InactiveDays: inactiveDays,
 		})
 		if err != nil {
 			response.AbortWithError(ctx, err)
@@ -285,7 +287,7 @@ func (h *Handler) listUsers(ctx *gin.Context) {
 		PeopleFilter: people,
 		Search:       ctx.Query("search"),
 		Roles:        rbac.RolesFromStrings(ctx.QueryArray("role")),
-		Status:       userModel.UserStatus(ctx.Query("status")),
+		Statuses:     parseUserStatuses(ctx),
 		Cursor:       page.Cursor,
 		PageSize:     page.PageSize,
 	})

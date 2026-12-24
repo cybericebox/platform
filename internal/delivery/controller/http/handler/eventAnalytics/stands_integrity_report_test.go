@@ -117,8 +117,12 @@ func TestIntegrityIsSensitiveAndReadsThresholdsAndFilter(t *testing.T) {
 	want.BruteForceAttempts, want.BruteForceWindow, want.FollowGap = 9, 45*time.Second, 20*time.Second
 	require.Equal(t, want, uc.thresholds)
 	require.Equal(t, eventAnalyticsUseCase.IntegrityFilter{
-		Signal: eventAnalyticsModel.IntegrityTooFast, TeamID: team, ChallengeID: task, Reviewed: eventAnalyticsUseCase.ReviewedNotYet,
+		Signals: []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityTooFast}, TeamIDs: []uuid.UUID{team}, ChallengeIDs: []uuid.UUID{task}, Reviewed: eventAnalyticsUseCase.ReviewedNotYet,
 	}, uc.filter)
+
+	uc = &sectionsUseCase{}
+	require.Equal(t, http.StatusOK, serveSections(t, uc, sectionsURL("integrity?signal=too_fast&signal=no_access")).Code)
+	require.Equal(t, []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityTooFast, eventAnalyticsModel.IntegrityNoAccess}, uc.filter.Signals)
 
 	// No parameters: the defaults and no filter.
 	uc = &sectionsUseCase{}

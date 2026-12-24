@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/gofrs/uuid"
@@ -75,9 +76,9 @@ func (f *fakeElevations) ListElevations(
 ) ([]resourcesModel.ElevationListed, error) {
 	var out []resourcesModel.ElevationListed
 	for _, it := range f.items {
-		if (filter.Status == nil || *filter.Status == it.Status) &&
+		if (len(filter.Statuses) == 0 || slices.Contains(filter.Statuses, it.Status)) &&
 			(!filter.ExerciseID.Valid || filter.ExerciseID.UUID == it.ExerciseID) &&
-			(!filter.RequestedBy.Valid || filter.RequestedBy == it.RequestedBy) {
+			(len(filter.RequestedBy) == 0 || slices.Contains(filter.RequestedBy, it.RequestedBy.UUID)) {
 			out = append(out, resourcesModel.ElevationListed{Elevation: it, ExerciseName: "Web"})
 		}
 	}

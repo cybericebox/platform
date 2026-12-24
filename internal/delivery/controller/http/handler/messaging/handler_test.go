@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -68,7 +69,7 @@ func (f *fakeUseCase) GetBroadcast(context.Context, uuid.UUID, *uuid.UUID) (broa
 func (f *fakeUseCase) ListBroadcastDeliveries(
 	context.Context,
 	uuid.UUID,
-	string,
+	[]string,
 	int32,
 	int32,
 ) ([]broadcastModel.Delivery, int64, error) {
@@ -78,7 +79,7 @@ func (f *fakeUseCase) ListBroadcastDeliveries(
 func (f *fakeUseCase) ExportBroadcastDeliveries(
 	_ context.Context,
 	_ uuid.UUID,
-	_ string,
+	_ []string,
 	emit func(broadcastModel.Delivery) error,
 ) error {
 	for _, d := range f.deliveries {
@@ -340,12 +341,16 @@ func TestBroadcastHistoryPageNumberMode(t *testing.T) {
 	}
 	f := uc.pageFilter
 	if f.Scope != "platform" || f.Limit != 10 || f.Offset != 10 || f.Search != "news" ||
-		f.Status != "done" ||
+		!slices.Equal(f.Statuses, []string{"done"}) ||
 		f.SortBy != "recipients" ||
 		f.SortDir != "desc" {
 		t.Fatalf("filter = %+v", f)
 	}
-	for _, bad := range []string{"?page=1&status=bogus", "?page=1&sortBy=password", "?page=1&sortBy=subject&sortDir=up", "?page=1&pageSize=99999"} {
+	if w = do(t, uc, http.MethodGet, "/api/notifications/broadcasts?page=1&status=done&status=failed", string(rbac.PermNotificationsBroadcast), ""); w.Code != http.StatusOK ||
+		!slices.Equal(uc.pageFilter.Statuses, []string{"done", "failed"}) {
+		t.Fatalf("several statuses: %d %+v", w.Code, uc.pageFilter)
+	}
+	for _, bad := range []string{"?page=1&status=done&status=bogus", "?page=1&status=bogus", "?page=1&sortBy=password", "?page=1&sortBy=subject&sortDir=up", "?page=1&pageSize=99999"} {
 		if w = do(
 			t,
 			uc,

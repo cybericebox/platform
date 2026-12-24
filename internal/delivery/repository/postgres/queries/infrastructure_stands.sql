@@ -1,6 +1,6 @@
 -- name: ListPlatformStands :many
--- Stands of every event. statuses is NULL for all statuses; kind is '' for all
--- kinds, 'event' for event teams or 'moderators' for the moderators team.
+-- Stands of every event. An empty filter keeps everything; several values of one filter are alternatives. kinds:
+-- 'event' for event teams or 'moderators' for the moderators team.
 SELECT s.event_id, e.name AS event_name, e.tag AS event_tag, s.event_team_id, t.moderators,
        event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS team_name,
        s.status, COALESCE(s.reason, '')::text AS reason, s.updated_at, s.status_changed_at, s.generation,
@@ -8,9 +8,9 @@ SELECT s.event_id, e.name AS event_name, e.tag AS event_tag, s.event_team_id, t.
 FROM event_team_stands s
 JOIN events e ON e.id = s.event_id
 JOIN event_teams t ON t.id = s.event_team_id
-WHERE (sqlc.narg(event_id)::uuid IS NULL OR s.event_id = sqlc.narg(event_id)::uuid)
+WHERE (coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 OR s.event_id = ANY (sqlc.arg(event_ids)::uuid[]))
   AND (sqlc.narg(statuses)::smallint[] IS NULL OR s.status = ANY(sqlc.narg(statuses)::smallint[]))
-  AND (sqlc.arg(kind)::text = '' OR (sqlc.arg(kind)::text = 'moderators') = t.moderators)
+  AND (coalesce(cardinality(sqlc.arg(kinds)::text[]), 0) = 0 OR (CASE WHEN t.moderators THEN 'moderators' ELSE 'event' END) = ANY (sqlc.arg(kinds)::text[]))
   AND (sqlc.arg(search)::text = ''
     OR e.name ILIKE '%' || sqlc.arg(search)::text || '%'
     OR e.tag ILIKE '%' || sqlc.arg(search)::text || '%'
@@ -63,9 +63,9 @@ FROM (SELECT CASE sqlc.arg(field)::text
       FROM event_team_stands s
                JOIN events e ON e.id = s.event_id
                JOIN event_teams t ON t.id = s.event_team_id
-      WHERE (sqlc.arg(field)::text = 'event' OR sqlc.narg(event_id)::uuid IS NULL OR s.event_id = sqlc.narg(event_id)::uuid)
+      WHERE (sqlc.arg(field)::text = 'event' OR coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 OR s.event_id = ANY (sqlc.arg(event_ids)::uuid[]))
         AND (sqlc.arg(field)::text = 'status' OR sqlc.narg(statuses)::smallint[] IS NULL OR s.status = ANY(sqlc.narg(statuses)::smallint[]))
-        AND (sqlc.arg(field)::text = 'kind' OR sqlc.arg(kind)::text = '' OR (sqlc.arg(kind)::text = 'moderators') = t.moderators)
+        AND (sqlc.arg(field)::text = 'kind' OR coalesce(cardinality(sqlc.arg(kinds)::text[]), 0) = 0 OR (CASE WHEN t.moderators THEN 'moderators' ELSE 'event' END) = ANY (sqlc.arg(kinds)::text[]))
         AND (sqlc.arg(search)::text = ''
           OR e.name ILIKE '%' || sqlc.arg(search)::text || '%'
           OR e.tag ILIKE '%' || sqlc.arg(search)::text || '%'

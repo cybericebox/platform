@@ -10,6 +10,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 )
@@ -76,7 +77,13 @@ const maxEventFilter = 100
 func applyVisibilityQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) bool {
 	f.Scope = ctx.Query("scope")
 	f.Infrastructure = ctx.Query("infrastructure")
-	f.Fit = ctx.Query("suitability")
+	f.Fits = queryList(ctx, "suitability")
+	for _, fit := range f.Fits {
+		if !exerciseModel.Fit(fit).Valid() {
+			response.AbortWithBadRequest(ctx, errors.New("suitability must be competition, mixed or not_for_events"))
+			return false
+		}
+	}
 	seen := map[uuid.UUID]bool{}
 	for _, value := range ctx.QueryArray("event") {
 		for raw := range strings.SplitSeq(value, ",") {
@@ -122,8 +129,8 @@ func queryList(ctx *gin.Context, name string) []string {
 }
 
 // applyTableQuery reads the catalog table filters of an offset page: statuses (status, repeated), tags with all
-// of (withTag) and none of (withoutTag), authors (author ids) and the average difficulty range (difficultyMin,
-// difficultyMax: levels 1..5).
+// of (withTag) and none of (withoutTag), authors (author ids), the average difficulty range (difficultyMin,
+// difficultyMax: levels 1..5) and levels (difficulty, any of them).
 func applyTableQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) bool {
 	f.Statuses = queryList(ctx, "status")
 	f.TagsAll = queryList(ctx, "withTag")
@@ -140,6 +147,14 @@ func applyTableQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) bool 
 			return false
 		}
 		f.AuthorIDs = append(f.AuthorIDs, id)
+	}
+	for _, raw := range queryList(ctx, "difficulty") {
+		level, err := strconv.Atoi(raw)
+		if err != nil || level < 1 || level > 5 {
+			response.AbortWithBadRequest(ctx, errors.New("difficulty must be a difficulty level from 1 to 5"))
+			return false
+		}
+		f.Difficulties = append(f.Difficulties, level)
 	}
 	for _, bound := range []struct {
 		name  string

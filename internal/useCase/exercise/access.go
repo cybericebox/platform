@@ -486,15 +486,17 @@ func (u *ExerciseUseCase) AuthorizeFileDownload(ctx context.Context, actor Actor
 // visibilityFor turns list filters into repository visibility: seesAll lists every module, anyone else only what is
 // readable by them (exercise_readable_by).
 func visibilityFor(seesAll bool, viewer uuid.UUID, f ExercisesFilter) exerciseRepo.Visibility {
-	v := exerciseRepo.Visibility{Scope: f.Scope, Infrastructure: f.Infrastructure, Fit: f.Fit}
+	v := exerciseRepo.Visibility{Scope: f.Scope, Infrastructure: f.Infrastructure}
 	if v.Scope != "catalog" && v.Scope != "event" {
 		v.Scope = ""
 	}
 	if v.Infrastructure != "yes" && v.Infrastructure != "no" {
 		v.Infrastructure = ""
 	}
-	if !exerciseModel.Fit(v.Fit).Valid() {
-		v.Fit = ""
+	for _, fit := range f.Fits {
+		if exerciseModel.Fit(fit).Valid() {
+			v.Fits = append(v.Fits, fit)
+		}
 	}
 	v.EventIDs = f.EventIDs
 	if !seesAll {

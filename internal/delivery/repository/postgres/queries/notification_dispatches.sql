@@ -37,18 +37,18 @@ WHERE d.id = $1;
 
 -- name: ListDispatches :many
 -- Journal page. channel/result/transport filter on the per-channel targets:
--- a dispatch matches when one of its targets matches all of them. The
--- transport filter is one value or a comma-separated list.
+-- a dispatch matches when one of its targets matches all of them. Several
+-- values of one filter are alternatives.
 SELECT d.*, COALESCE(u.email, '')::text AS recipient_email,
        COALESCE(btrim(u.first_name || ' ' || u.last_name), '')::text AS recipient_name,
        COALESCE(e.name, '')::text AS event_name
 FROM notification_dispatches d
 LEFT JOIN users u ON u.id = d.recipient_user_id
 LEFT JOIN events e ON e.id = d.scope_event_id
-WHERE (sqlc.arg(type_filter)::text = '' OR d.notification_type = sqlc.arg(type_filter)::text)
-  AND (sqlc.arg(status_filter)::text = '' OR d.status = sqlc.arg(status_filter)::text)
+WHERE (coalesce(cardinality(sqlc.arg(type_filters)::text[]), 0) = 0 OR d.notification_type = ANY (sqlc.arg(type_filters)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::text[]), 0) = 0 OR d.status = ANY (sqlc.arg(status_filters)::text[]))
   AND (sqlc.arg(user_filter)::text = '' OR d.recipient_user_id = sqlc.arg(user_filter)::uuid)
-  AND (sqlc.arg(event_filter)::text = '' OR d.scope_event_id = NULLIF(sqlc.arg(event_filter)::text, '')::uuid)
+  AND (coalesce(cardinality(sqlc.arg(event_filters)::uuid[]), 0) = 0 OR d.scope_event_id = ANY (sqlc.arg(event_filters)::uuid[]))
   AND (sqlc.arg(from_filter)::text = '' OR d.created_at >= NULLIF(sqlc.arg(from_filter)::text, '')::timestamptz)
   AND (sqlc.arg(to_filter)::text = '' OR d.created_at < NULLIF(sqlc.arg(to_filter)::text, '')::timestamptz)
   AND (sqlc.arg(recipient_filter)::text = '' OR EXISTS (
@@ -56,12 +56,12 @@ WHERE (sqlc.arg(type_filter)::text = '' OR d.notification_type = sqlc.arg(type_f
     WHERE ru.id = d.recipient_user_id
       AND (strpos(lower(ru.email), lower(sqlc.arg(recipient_filter)::text)) > 0
            OR strpos(lower(btrim(ru.first_name || ' ' || ru.last_name)), lower(sqlc.arg(recipient_filter)::text)) > 0)))
-  AND (sqlc.arg(channel_filter)::text = '' AND sqlc.arg(result_filter)::text = '' AND sqlc.arg(transport_filter)::text = ''
+  AND (coalesce(cardinality(sqlc.arg(channel_filters)::text[]), 0) = 0 AND coalesce(cardinality(sqlc.arg(result_filters)::text[]), 0) = 0 AND coalesce(cardinality(sqlc.arg(transport_filters)::text[]), 0) = 0
        OR EXISTS (SELECT 1 FROM notification_dispatch_targets t
                   WHERE t.dispatch_id = d.id
-                    AND (sqlc.arg(channel_filter)::text = '' OR t.channel = sqlc.arg(channel_filter)::text)
-                    AND (sqlc.arg(result_filter)::text = '' OR t.status = sqlc.arg(result_filter)::text)
-                    AND (sqlc.arg(transport_filter)::text = '' OR t.transport = ANY(string_to_array(sqlc.arg(transport_filter)::text, ',')))))
+                    AND (coalesce(cardinality(sqlc.arg(channel_filters)::text[]), 0) = 0 OR t.channel = ANY (sqlc.arg(channel_filters)::text[]))
+                    AND (coalesce(cardinality(sqlc.arg(result_filters)::text[]), 0) = 0 OR t.status = ANY (sqlc.arg(result_filters)::text[]))
+                    AND (coalesce(cardinality(sqlc.arg(transport_filters)::text[]), 0) = 0 OR t.transport = ANY (sqlc.arg(transport_filters)::text[]))))
   AND (sqlc.arg(cursor_filter)::text = '' OR (d.created_at, d.id) < (
     SELECT created_at, id FROM notification_dispatches WHERE id = NULLIF(sqlc.arg(cursor_filter)::text, '')::uuid
   ))
@@ -101,8 +101,8 @@ FROM (
     LEFT JOIN users u ON u.id = d.recipient_user_id
     LEFT JOIN notification_dispatch_targets shown ON shown.dispatch_id = d.id AND shown.channel = sqlc.arg(shown_channel)::text
     WHERE d.scope_event_id = sqlc.arg(event_id)::uuid
-      AND (sqlc.arg(type_filter)::text = '' OR d.notification_type = sqlc.arg(type_filter)::text)
-      AND (sqlc.arg(status_filter)::text = '' OR d.status = sqlc.arg(status_filter)::text)
+      AND (coalesce(cardinality(sqlc.arg(type_filters)::text[]), 0) = 0 OR d.notification_type = ANY (sqlc.arg(type_filters)::text[]))
+      AND (coalesce(cardinality(sqlc.arg(status_filters)::text[]), 0) = 0 OR d.status = ANY (sqlc.arg(status_filters)::text[]))
       AND (sqlc.arg(user_filter)::text = '' OR d.recipient_user_id = sqlc.arg(user_filter)::uuid)
       AND (sqlc.arg(from_filter)::text = '' OR d.created_at >= NULLIF(sqlc.arg(from_filter)::text, '')::timestamptz)
       AND (sqlc.arg(to_filter)::text = '' OR d.created_at < NULLIF(sqlc.arg(to_filter)::text, '')::timestamptz)
@@ -111,12 +111,12 @@ FROM (
         WHERE ru.id = d.recipient_user_id
           AND (strpos(lower(ru.email), lower(sqlc.arg(recipient_filter)::text)) > 0
                OR strpos(lower(btrim(ru.first_name || ' ' || ru.last_name)), lower(sqlc.arg(recipient_filter)::text)) > 0)))
-      AND (sqlc.arg(channel_filter)::text = '' AND sqlc.arg(result_filter)::text = '' AND sqlc.arg(transport_filter)::text = ''
+      AND (coalesce(cardinality(sqlc.arg(channel_filters)::text[]), 0) = 0 AND coalesce(cardinality(sqlc.arg(result_filters)::text[]), 0) = 0 AND coalesce(cardinality(sqlc.arg(transport_filters)::text[]), 0) = 0
            OR EXISTS (SELECT 1 FROM notification_dispatch_targets t
                       WHERE t.dispatch_id = d.id
-                        AND (sqlc.arg(channel_filter)::text = '' OR t.channel = sqlc.arg(channel_filter)::text)
-                        AND (sqlc.arg(result_filter)::text = '' OR t.status = sqlc.arg(result_filter)::text)
-                        AND (sqlc.arg(transport_filter)::text = '' OR t.transport = ANY(string_to_array(sqlc.arg(transport_filter)::text, ',')))))
+                        AND (coalesce(cardinality(sqlc.arg(channel_filters)::text[]), 0) = 0 OR t.channel = ANY (sqlc.arg(channel_filters)::text[]))
+                        AND (coalesce(cardinality(sqlc.arg(result_filters)::text[]), 0) = 0 OR t.status = ANY (sqlc.arg(result_filters)::text[]))
+                        AND (coalesce(cardinality(sqlc.arg(transport_filters)::text[]), 0) = 0 OR t.transport = ANY (sqlc.arg(transport_filters)::text[]))))
 ) page
 WHERE sqlc.arg(first_page)::bool
    OR (sqlc.arg(descending)::bool AND (page.sort_key, page.id) < (sqlc.arg(after_key)::text, sqlc.arg(after_id)::uuid))
@@ -130,10 +130,10 @@ LIMIT sqlc.arg(limit_val);
 -- name: CountDispatches :one
 SELECT count(*)
 FROM notification_dispatches d
-WHERE (sqlc.arg(type_filter)::text = '' OR d.notification_type = sqlc.arg(type_filter)::text)
-  AND (sqlc.arg(status_filter)::text = '' OR d.status = sqlc.arg(status_filter)::text)
+WHERE (coalesce(cardinality(sqlc.arg(type_filters)::text[]), 0) = 0 OR d.notification_type = ANY (sqlc.arg(type_filters)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(status_filters)::text[]), 0) = 0 OR d.status = ANY (sqlc.arg(status_filters)::text[]))
   AND (sqlc.arg(user_filter)::text = '' OR d.recipient_user_id = sqlc.arg(user_filter)::uuid)
-  AND (sqlc.arg(event_filter)::text = '' OR d.scope_event_id = NULLIF(sqlc.arg(event_filter)::text, '')::uuid)
+  AND (coalesce(cardinality(sqlc.arg(event_filters)::uuid[]), 0) = 0 OR d.scope_event_id = ANY (sqlc.arg(event_filters)::uuid[]))
   AND (sqlc.arg(from_filter)::text = '' OR d.created_at >= NULLIF(sqlc.arg(from_filter)::text, '')::timestamptz)
   AND (sqlc.arg(to_filter)::text = '' OR d.created_at < NULLIF(sqlc.arg(to_filter)::text, '')::timestamptz)
   AND (sqlc.arg(recipient_filter)::text = '' OR EXISTS (
@@ -141,12 +141,12 @@ WHERE (sqlc.arg(type_filter)::text = '' OR d.notification_type = sqlc.arg(type_f
     WHERE ru.id = d.recipient_user_id
       AND (strpos(lower(ru.email), lower(sqlc.arg(recipient_filter)::text)) > 0
            OR strpos(lower(btrim(ru.first_name || ' ' || ru.last_name)), lower(sqlc.arg(recipient_filter)::text)) > 0)))
-  AND (sqlc.arg(channel_filter)::text = '' AND sqlc.arg(result_filter)::text = '' AND sqlc.arg(transport_filter)::text = ''
+  AND (coalesce(cardinality(sqlc.arg(channel_filters)::text[]), 0) = 0 AND coalesce(cardinality(sqlc.arg(result_filters)::text[]), 0) = 0 AND coalesce(cardinality(sqlc.arg(transport_filters)::text[]), 0) = 0
        OR EXISTS (SELECT 1 FROM notification_dispatch_targets t
                   WHERE t.dispatch_id = d.id
-                    AND (sqlc.arg(channel_filter)::text = '' OR t.channel = sqlc.arg(channel_filter)::text)
-                    AND (sqlc.arg(result_filter)::text = '' OR t.status = sqlc.arg(result_filter)::text)
-                    AND (sqlc.arg(transport_filter)::text = '' OR t.transport = ANY(string_to_array(sqlc.arg(transport_filter)::text, ',')))));
+                    AND (coalesce(cardinality(sqlc.arg(channel_filters)::text[]), 0) = 0 OR t.channel = ANY (sqlc.arg(channel_filters)::text[]))
+                    AND (coalesce(cardinality(sqlc.arg(result_filters)::text[]), 0) = 0 OR t.status = ANY (sqlc.arg(result_filters)::text[]))
+                    AND (coalesce(cardinality(sqlc.arg(transport_filters)::text[]), 0) = 0 OR t.transport = ANY (sqlc.arg(transport_filters)::text[]))));
 
 -- name: ListDispatchTargets :many
 SELECT *
@@ -213,13 +213,13 @@ FROM (SELECT d.id,
                LEFT JOIN users u ON u.id = d.recipient_user_id
                LEFT JOIN notification_dispatch_targets t
                          ON t.dispatch_id = d.id
-                             AND (sqlc.arg(field)::text = 'channel' OR sqlc.arg(channel_filter)::text = '' OR t.channel = sqlc.arg(channel_filter)::text)
-                             AND (sqlc.arg(field)::text = 'result' OR sqlc.arg(result_filter)::text = '' OR t.status = sqlc.arg(result_filter)::text)
-                             AND (sqlc.arg(field)::text = 'transport' OR sqlc.arg(transport_filter)::text = '' OR t.transport = ANY(string_to_array(sqlc.arg(transport_filter)::text, ',')))
-      WHERE (sqlc.arg(field)::text = 'type' OR sqlc.arg(type_filter)::text = '' OR d.notification_type = sqlc.arg(type_filter)::text)
-        AND (sqlc.arg(field)::text = 'status' OR sqlc.arg(status_filter)::text = '' OR d.status = sqlc.arg(status_filter)::text)
+                             AND (sqlc.arg(field)::text = 'channel' OR coalesce(cardinality(sqlc.arg(channel_filters)::text[]), 0) = 0 OR t.channel = ANY (sqlc.arg(channel_filters)::text[]))
+                             AND (sqlc.arg(field)::text = 'result' OR coalesce(cardinality(sqlc.arg(result_filters)::text[]), 0) = 0 OR t.status = ANY (sqlc.arg(result_filters)::text[]))
+                             AND (sqlc.arg(field)::text = 'transport' OR coalesce(cardinality(sqlc.arg(transport_filters)::text[]), 0) = 0 OR t.transport = ANY (sqlc.arg(transport_filters)::text[]))
+      WHERE (sqlc.arg(field)::text = 'type' OR coalesce(cardinality(sqlc.arg(type_filters)::text[]), 0) = 0 OR d.notification_type = ANY (sqlc.arg(type_filters)::text[]))
+        AND (sqlc.arg(field)::text = 'status' OR coalesce(cardinality(sqlc.arg(status_filters)::text[]), 0) = 0 OR d.status = ANY (sqlc.arg(status_filters)::text[]))
   AND (sqlc.arg(user_filter)::text = '' OR d.recipient_user_id = sqlc.arg(user_filter)::uuid)
-  AND (sqlc.arg(field)::text = 'event' OR sqlc.arg(event_filter)::text = '' OR d.scope_event_id = NULLIF(sqlc.arg(event_filter)::text, '')::uuid)
+  AND (sqlc.arg(field)::text = 'event' OR coalesce(cardinality(sqlc.arg(event_filters)::uuid[]), 0) = 0 OR d.scope_event_id = ANY (sqlc.arg(event_filters)::uuid[]))
         AND (sqlc.arg(from_filter)::text = '' OR d.created_at >= NULLIF(sqlc.arg(from_filter)::text, '')::timestamptz)
         AND (sqlc.arg(to_filter)::text = '' OR d.created_at < NULLIF(sqlc.arg(to_filter)::text, '')::timestamptz)
         AND (sqlc.arg(recipient_filter)::text = '' OR EXISTS (
@@ -228,9 +228,9 @@ FROM (SELECT d.id,
             AND (strpos(lower(ru.email), lower(sqlc.arg(recipient_filter)::text)) > 0
                  OR strpos(lower(btrim(ru.first_name || ' ' || ru.last_name)), lower(sqlc.arg(recipient_filter)::text)) > 0)))
         -- A target filter that is on needs a target that meets it (the join already narrowed the targets).
-        AND ((sqlc.arg(field)::text = 'channel' OR sqlc.arg(channel_filter)::text = '')
-             AND (sqlc.arg(field)::text = 'result' OR sqlc.arg(result_filter)::text = '')
-             AND (sqlc.arg(field)::text = 'transport' OR sqlc.arg(transport_filter)::text = '')
+        AND ((sqlc.arg(field)::text = 'channel' OR coalesce(cardinality(sqlc.arg(channel_filters)::text[]), 0) = 0)
+             AND (sqlc.arg(field)::text = 'result' OR coalesce(cardinality(sqlc.arg(result_filters)::text[]), 0) = 0)
+             AND (sqlc.arg(field)::text = 'transport' OR coalesce(cardinality(sqlc.arg(transport_filters)::text[]), 0) = 0)
              OR t.dispatch_id IS NOT NULL)) x
 WHERE x.key IS NOT NULL
 GROUP BY x.key;

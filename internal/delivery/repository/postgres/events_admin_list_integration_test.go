@@ -109,8 +109,8 @@ func TestEventsAdminList_CountersFiltersAndSorting(t *testing.T) {
 		[]uuid.UUID{small.ID},
 		page(
 			eventRepo.PageParams{
-				Search:      search,
-				OrganizerID: uuid.NullUUID{UUID: owner, Valid: true},
+				Search:       search,
+				OrganizerIDs: []uuid.UUID{owner, uuid.Must(uuid.NewV7())},
 			},
 		),
 		"organizer",
@@ -239,6 +239,19 @@ func TestEventsFacetsAndOrganizers(t *testing.T) {
 		total += n
 	}
 	require.EqualValues(t, 1, total, "the other filters apply to the status facet")
+
+	// Two values of a filter are alternatives, and the facet of the field still leaves them out.
+	two := base
+	for value := range status {
+		two.Statuses = append(two.Statuses, value)
+	}
+	two.Statuses = append(two.Statuses, "no_such_status")
+	chosen, err := repo.CountPage(ctx, two)
+	require.NoError(t, err)
+	all, err := repo.CountPage(ctx, base)
+	require.NoError(t, err)
+	require.Positive(t, chosen)
+	require.LessOrEqual(t, chosen, all)
 
 	organizers, err := repo.Facet(ctx, "organizer", base)
 	require.NoError(t, err)

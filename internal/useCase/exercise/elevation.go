@@ -2,6 +2,7 @@ package exercise
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -208,41 +209,31 @@ func (u *ExerciseUseCase) GetElevation(ctx context.Context, id uuid.UUID) (Eleva
 	return u.toElevationView(ctx, e, name), nil
 }
 
-// ListElevations is the platform admin's list of requests; status is pending, approved, rejected or empty for
-// all, author (when not nil) keeps the requests one person made. Route gate: exercises.elevations.read.
+// ListElevations is the platform admin's list of requests; statuses are pending, approved, rejected or decided
+// (approved or rejected), any of them; empty (or only unknown ones) lists all. authors (when not empty) keeps the requests any of these people made. Route gate: exercises.elevations.read.
 func (u *ExerciseUseCase) ListElevations(
 	ctx context.Context,
-	status string,
-	author uuid.UUID,
+	statuses []string,
+	authors []uuid.UUID,
 ) ([]ElevationView, error) {
 	if u.elevations == nil {
 		return []ElevationView{}, nil
 	}
-	var filter *resourcesModel.ElevationStatus
-	decidedOnly := status == "decided"
+	var filter []resourcesModel.ElevationStatus
 	for _, s := range []resourcesModel.ElevationStatus{resourcesModel.ElevationPending, resourcesModel.ElevationApproved, resourcesModel.ElevationRejected} {
-		if s.String() == status {
-			filter = &s
+		if slices.Contains(statuses, s.String()) || (s != resourcesModel.ElevationPending && slices.Contains(statuses, "decided")) {
+			filter = append(filter, s)
 		}
 	}
 	rows, err := u.elevations.ListElevations(
 		ctx,
 		resourcesModel.ElevationFilter{
-			Status:      filter,
-			RequestedBy: uuid.NullUUID{UUID: author, Valid: author != uuid.Nil},
+			Statuses:    filter,
+			RequestedBy: authors,
 		},
 	)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the resource elevation requests").Err()
-	}
-	if decidedOnly {
-		kept := rows[:0]
-		for _, r := range rows {
-			if r.Status != resourcesModel.ElevationPending {
-				kept = append(kept, r)
-			}
-		}
-		rows = kept
 	}
 	return u.elevationViews(ctx, rows), nil
 }
@@ -377,7 +368,7 @@ func (u *ExerciseUseCase) pendingElevations(ctx context.Context, exerciseID uuid
 	rows, err := u.elevations.ListElevations(
 		ctx,
 		resourcesModel.ElevationFilter{
-			Status:     &pending,
+			Statuses:   []resourcesModel.ElevationStatus{pending},
 			ExerciseID: uuid.NullUUID{UUID: exerciseID, Valid: true},
 		},
 	)

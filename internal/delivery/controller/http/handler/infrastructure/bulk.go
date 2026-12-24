@@ -12,6 +12,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	infrastructureUseCase "github.com/cybericebox/backend/internal/useCase/infrastructure"
@@ -74,27 +75,25 @@ func validSort(by, dir string, columns ...string) bool {
 func testLabsFilter(q testLabsQuery) (infrastructureUseCase.TestLabsFilter, error) {
 	filter := infrastructureUseCase.TestLabsFilter{
 		Search:   strings.TrimSpace(q.Search),
-		Status:   q.Status,
+		Statuses: utils.NonEmpty(q.Status),
 		SortBy:   q.SortBy,
 		SortDir:  q.SortDir,
 		Page:     q.Page,
 		PageSize: q.PageSize,
 	}
-	if q.Status != "" && q.Status != "active" && q.Status != "expired" {
-		return filter, errors.New("status must be active or expired")
+	for _, status := range filter.Statuses {
+		if status != "active" && status != "expired" {
+			return filter, errors.New("status must be active or expired")
+		}
 	}
 	if !validSort(q.SortBy, q.SortDir, "exercise", "author", "variant", "status", "createdAt", "expiresAt") {
 		return filter, errInvalidSort
 	}
-	for raw, target := range map[string]*uuid.NullUUID{q.Author: &filter.AuthorID, q.Exercise: &filter.ExerciseID} {
-		if raw == "" {
-			continue
-		}
-		id, parseErr := uuid.FromString(raw)
-		if parseErr != nil {
-			return filter, errors.New("author and exercise must be ids")
-		}
-		*target = uuid.NullUUID{UUID: id, Valid: true}
+	var authorErr, exerciseErr error
+	filter.AuthorIDs, authorErr = utils.ParseIDs(q.Author)
+	filter.ExerciseIDs, exerciseErr = utils.ParseIDs(q.Exercise)
+	if authorErr != nil || exerciseErr != nil {
+		return filter, errors.New("author and exercise must be ids")
 	}
 	return filter, nil
 }

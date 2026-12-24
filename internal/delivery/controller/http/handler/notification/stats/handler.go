@@ -12,6 +12,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
@@ -214,13 +215,13 @@ func (h *Handler) getStats(ctx *gin.Context) {
 // @Summary  List notification dispatches (log)
 // @Tags     notification-stats
 // @Produce  json
-// @Param    type    query  string  false  "filter by notification type"
-// @Param    status  query  string  false  "filter by dispatch status"
+// @Param    type    query  []string  false  "filter by notification type (repeat: any of them)"  collectionFormat(multi)
+// @Param    status  query  []string  false  "filter by dispatch status (repeat: any of them)"  collectionFormat(multi)
 // @Param    user    query  string  false  "filter by recipient user id (must be a valid UUID)"
-// @Param    event      query  string  false  "filter by Event id"
-// @Param    channel    query  string  false  "target channel (email, in_app)"
-// @Param    result     query  string  false  "target status (done, skipped, deferred, error)"
-// @Param    transport  query  string  false  "email route (event, platform, env)"
+// @Param    event      query  []string  false  "filter by Event id (repeat: any of them)"  collectionFormat(multi)
+// @Param    channel    query  []string  false  "target channel (email, in_app) (repeat: any of them)"  collectionFormat(multi)
+// @Param    result     query  []string  false  "target status (done, skipped, deferred, error) (repeat: any of them)"  collectionFormat(multi)
+// @Param    transport  query  []string  false  "email route (event, platform, env) (repeat: any of them)"  collectionFormat(multi)
 // @Param    recipient  query  string  false  "part of the recipient email or name"
 // @Param    from       query  string  false  "created at or after (RFC 3339)"
 // @Param    to         query  string  false  "created before (RFC 3339)"
@@ -267,13 +268,25 @@ func ParseJournalFilter(ctx *gin.Context) (dispatchModel.ListDispatchesFilter, i
 
 // ParseJournalFields is ParseJournalFilter without the cursor: a sorted journal has an opaque cursor of its own.
 func ParseJournalFields(ctx *gin.Context) (dispatchModel.ListDispatchesFilter, int, bool) {
-	for _, key := range []string{"user", "event"} {
-		if raw := ctx.Query(key); raw != "" {
-			if _, err := uuid.FromString(raw); err != nil {
-				response.AbortWithBadRequest(ctx, fmt.Errorf("invalid %s: %w", key, err))
-				return dispatchModel.ListDispatchesFilter{}, 0, false
-			}
+	if raw := ctx.Query("user"); raw != "" {
+		if _, err := uuid.FromString(raw); err != nil {
+			response.AbortWithBadRequest(ctx, fmt.Errorf("invalid user: %w", err))
+			return dispatchModel.ListDispatchesFilter{}, 0, false
 		}
+	}
+	var eventIDs []uuid.UUID
+	for _, raw := range utils.QueryValues(ctx, "event") {
+		id, err := uuid.FromString(raw)
+		if err != nil {
+			response.AbortWithBadRequest(ctx, fmt.Errorf("invalid event: %w", err))
+			return dispatchModel.ListDispatchesFilter{}, 0, false
+		}
+		eventIDs = append(eventIDs, id)
+	}
+	// transport also takes a comma-separated list, as before it repeated.
+	var transports []string
+	for _, raw := range utils.QueryValues(ctx, "transport") {
+		transports = append(transports, strings.Split(raw, ",")...)
 	}
 	for _, key := range []string{"from", "to"} {
 		if raw := ctx.Query(key); raw != "" {
@@ -289,17 +302,17 @@ func ParseJournalFields(ctx *gin.Context) (dispatchModel.ListDispatchesFilter, i
 		return dispatchModel.ListDispatchesFilter{}, 0, false
 	}
 	return dispatchModel.ListDispatchesFilter{
-		Type:      ctx.Query("type"),
-		Status:    ctx.Query("status"),
-		User:      ctx.Query("user"),
-		Event:     ctx.Query("event"),
-		Recipient: strings.TrimSpace(ctx.Query("recipient")),
-		From:      ctx.Query("from"),
-		To:        ctx.Query("to"),
-		Channel:   ctx.Query("channel"),
-		Result:    ctx.Query("result"),
-		Transport: ctx.Query("transport"),
-		Limit:     int32(limit + 1), // one extra row reveals whether a next page exists
+		Types:      utils.QueryValues(ctx, "type"),
+		Statuses:   utils.QueryValues(ctx, "status"),
+		User:       ctx.Query("user"),
+		EventIDs:   eventIDs,
+		Recipient:  strings.TrimSpace(ctx.Query("recipient")),
+		From:       ctx.Query("from"),
+		To:         ctx.Query("to"),
+		Channels:   utils.QueryValues(ctx, "channel"),
+		Results:    utils.QueryValues(ctx, "result"),
+		Transports: transports,
+		Limit:      int32(limit + 1), // one extra row reveals whether a next page exists
 	}, limit, true
 }
 

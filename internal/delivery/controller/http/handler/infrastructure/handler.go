@@ -14,6 +14,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
 	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -265,11 +266,12 @@ type (
 
 	standsQuery struct {
 		pagination.OffsetParams
-		EventID string `form:"eventId"`
-		Status  string `form:"status"`
-		// Kind is event (event teams) or moderators (the moderators team); empty for both.
-		Kind   string `form:"kind"`
-		Search string `form:"search"`
+		// EventID, Status and Kind repeat: any of the values. Kind is event (event teams) or moderators (the
+		// moderators team).
+		EventID []string `form:"eventId"`
+		Status  []string `form:"status"`
+		Kind    []string `form:"kind"`
+		Search  string   `form:"search"`
 		// SortBy is event, team, status, updatedAt, statusChangedAt or generation; SortDir asc or desc.
 		SortBy  string `form:"sortBy"`
 		SortDir string `form:"sortDir"`
@@ -278,10 +280,10 @@ type (
 	testLabsQuery struct {
 		pagination.OffsetParams
 		Search string `form:"search"`
-		// Status is active (the lease runs) or expired; Author and Exercise are ids.
-		Status   string `form:"status"`
-		Author   string `form:"author"`
-		Exercise string `form:"exercise"`
+		// Status is active (the lease runs) or expired; Author and Exercise are ids. All three repeat.
+		Status   []string `form:"status"`
+		Author   []string `form:"author"`
+		Exercise []string `form:"exercise"`
 		// SortBy is exercise, author, createdAt or expiresAt; SortDir asc or desc.
 		SortBy  string `form:"sortBy"`
 		SortDir string `form:"sortDir"`
@@ -427,7 +429,7 @@ func (h *Handler) currentLabMonitoring(ctx *gin.Context) {
 //	@Description	Returns immutable secret-free resource and access observations (snapshots and deltas), newest first, as a cursor page. Requires infrastructure.read (super_admin only).
 //	@Tags		infrastructure
 //	@Produce	json
-//	@Param		eventId		query	string	false	"event ID"
+//	@Param		eventId		query	[]string	false	"event ID (repeat: any of them)"  collectionFormat(multi)
 //	@Param		teamId		query	string	false	"event team ID"
 //	@Param		from		query	string	false	"RFC3339 lower time bound"
 //	@Param		to			query	string	false	"RFC3339 upper time bound"
@@ -508,9 +510,9 @@ func (h *Handler) listCapacityMonitoring(ctx *gin.Context) {
 //	@Description	Platform-wide stand table with event and team names. status is creating, ready, failed, removed or active (creating + ready). Requires infrastructure.read (super_admin only).
 //	@Tags		infrastructure
 //	@Produce	json
-//	@Param		eventId		query	string	false	"event ID"
-//	@Param		status		query	string	false	"creating | ready | failed | removed | active"
-//	@Param		kind		query	string	false	"event | moderators"
+//	@Param		eventId		query	[]string	false	"event ID (repeat: any of them)"  collectionFormat(multi)
+//	@Param		status		query	[]string	false	"creating | ready | failed | removed | active (repeat: any of them)"  collectionFormat(multi)
+//	@Param		kind		query	[]string	false	"event | moderators (repeat: any of them)"  collectionFormat(multi)
 //	@Param		search		query	string	false	"event name or tag, team name"
 //	@Param		sortBy		query	string	false	"event | team | status | reason | cpu | memory | updatedAt | statusChangedAt | generation"
 //	@Param		sortDir		query	string	false	"asc | desc"
@@ -634,9 +636,9 @@ func (h *Handler) recreateStand(ctx *gin.Context) {
 //	@Tags		infrastructure
 //	@Produce	json
 //	@Param		search		query	string	false	"exercise name, author name or email"
-//	@Param		status		query	string	false	"active | expired"
-//	@Param		author		query	string	false	"author user ID"
-//	@Param		exercise	query	string	false	"exercise ID"
+//	@Param		status		query	[]string	false	"active | expired (repeat: any of them)"  collectionFormat(multi)
+//	@Param		author		query	[]string	false	"author user ID, any of them"  collectionFormat(multi)
+//	@Param		exercise	query	[]string	false	"exercise ID, any of them"  collectionFormat(multi)
 //	@Param		sortBy		query	string	false	"exercise | author | variant | status | createdAt | expiresAt"
 //	@Param		sortDir		query	string	false	"asc | desc"
 //	@Param		page		query	int		false	"1-based page"
@@ -746,8 +748,6 @@ func parseObservationWindow(ctx *gin.Context) (observationWindow, bool) {
 
 func parseStatuses(value string) ([]eventStandModel.Status, error) {
 	switch value {
-	case "":
-		return nil, nil
 	case "active":
 		return []eventStandModel.Status{eventStandModel.StatusCreating, eventStandModel.StatusReady}, nil
 	case "creating":
@@ -1018,23 +1018,25 @@ func standsFilter(query standsQuery) (infrastructureUseCase.StandsFilter, error)
 	if !validSort(query.SortBy, query.SortDir, "event", "team", "status", "reason", "cpu", "memory", "updatedAt", "statusChangedAt", "generation") {
 		return filter, errInvalidSort
 	}
-	if query.EventID != "" {
-		id, err := uuid.FromString(query.EventID)
+	for _, raw := range utils.NonEmpty(query.EventID) {
+		id, err := uuid.FromString(raw)
 		if err != nil {
 			return filter, err
 		}
-		filter.EventID = uuid.NullUUID{UUID: id, Valid: true}
+		filter.EventIDs = append(filter.EventIDs, id)
 	}
-	statuses, err := parseStatuses(query.Status)
-	if err != nil {
-		return filter, err
+	for _, raw := range utils.NonEmpty(query.Status) {
+		statuses, err := parseStatuses(raw)
+		if err != nil {
+			return filter, err
+		}
+		filter.Statuses = append(filter.Statuses, statuses...)
 	}
-	filter.Statuses = statuses
-	switch query.Kind {
-	case "", platformStandKindEvent, platformStandKindModerators:
-		filter.Kind = query.Kind
-	default:
-		return filter, errInvalidKind
+	for _, kind := range utils.NonEmpty(query.Kind) {
+		if kind != platformStandKindEvent && kind != platformStandKindModerators {
+			return filter, errInvalidKind
+		}
+		filter.Kinds = append(filter.Kinds, kind)
 	}
 	return filter, nil
 }

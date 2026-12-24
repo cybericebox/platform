@@ -125,19 +125,19 @@ func TestGetEventAnalyticsIntegrity_ListsFlaggedSolves(t *testing.T) {
 
 	t.Run("filters", func(t *testing.T) {
 		got, err := f.uc.GetEventAnalyticsIntegrity(ctx, f.eventID, nil, nil, eventAnalyticsModel.DefaultIntegrityThresholds(),
-			eventAnalytics.IntegrityFilter{Signal: eventAnalyticsModel.IntegrityNoAccess})
+			eventAnalytics.IntegrityFilter{Signals: []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityNoAccess}})
 		require.NoError(t, err)
 		require.Len(t, got.Items, 1)
 		require.Equal(t, 1, got.Counts[eventAnalyticsModel.IntegrityTooFast], "chips keep counting the other signals")
 
 		got, err = f.uc.GetEventAnalyticsIntegrity(ctx, f.eventID, nil, nil, eventAnalyticsModel.DefaultIntegrityThresholds(),
-			eventAnalytics.IntegrityFilter{TeamID: f.teamA})
+			eventAnalytics.IntegrityFilter{TeamIDs: []uuid.UUID{f.teamA}})
 		require.NoError(t, err)
 		require.Len(t, got.Items, 1)
 		require.Equal(t, f.noAccess, got.Items[0].TeamChallengeID)
 
 		got, err = f.uc.GetEventAnalyticsIntegrity(ctx, f.eventID, nil, nil, eventAnalyticsModel.DefaultIntegrityThresholds(),
-			eventAnalytics.IntegrityFilter{ChallengeID: f.taskCrypto})
+			eventAnalytics.IntegrityFilter{ChallengeIDs: []uuid.UUID{f.taskCrypto}})
 		require.NoError(t, err)
 		require.Empty(t, got.Items)
 		require.Equal(t, 0, got.Total)

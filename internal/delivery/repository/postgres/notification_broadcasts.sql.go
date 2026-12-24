@@ -35,17 +35,17 @@ SELECT count(*)
 FROM notification_dispatches d
 LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id
 WHERE d.broadcast_id = $1
-  AND ($2::text = ''
-       OR COALESCE(NULLIF(t.status, ''), 'waiting') = $2::text)
+  AND (coalesce(cardinality($2::text[]), 0) = 0
+       OR COALESCE(NULLIF(t.status, ''), 'waiting') = ANY ($2::text[]))
 `
 
 type CountBroadcastDeliveriesParams struct {
-	BroadcastID  uuid.NullUUID `json:"broadcast_id"`
-	StatusFilter string        `json:"status_filter"`
+	BroadcastID   uuid.NullUUID `json:"broadcast_id"`
+	StatusFilters []string      `json:"status_filters"`
 }
 
 func (q *Queries) CountBroadcastDeliveries(ctx context.Context, arg CountBroadcastDeliveriesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countBroadcastDeliveries, arg.BroadcastID, arg.StatusFilter)
+	row := q.db.QueryRow(ctx, countBroadcastDeliveries, arg.BroadcastID, arg.StatusFilters)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -62,17 +62,17 @@ WHERE ($1::text = ''
     OR strpos(lower(b.subject), lower($2::text)) > 0
     OR strpos(lower(b.inapp_title), lower($2::text)) > 0
     OR strpos(lower(COALESCE(e.name, '')), lower($2::text)) > 0)
-  AND ($3::text = '' OR b.status = $3::text)
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR b.status = ANY ($3::text[]))
 `
 
 type CountNotificationBroadcastsParams struct {
-	ScopeFilter  string `json:"scope_filter"`
-	Search       string `json:"search"`
-	StatusFilter string `json:"status_filter"`
+	ScopeFilter   string   `json:"scope_filter"`
+	Search        string   `json:"search"`
+	StatusFilters []string `json:"status_filters"`
 }
 
 func (q *Queries) CountNotificationBroadcasts(ctx context.Context, arg CountNotificationBroadcastsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countNotificationBroadcasts, arg.ScopeFilter, arg.Search, arg.StatusFilter)
+	row := q.db.QueryRow(ctx, countNotificationBroadcasts, arg.ScopeFilter, arg.Search, arg.StatusFilters)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -316,17 +316,17 @@ FROM notification_dispatches d
 LEFT JOIN users u ON u.id = d.recipient_user_id
 LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id
 WHERE d.broadcast_id = $1
-  AND ($2::text = ''
-       OR COALESCE(NULLIF(t.status, ''), 'waiting') = $2::text)
+  AND (coalesce(cardinality($2::text[]), 0) = 0
+       OR COALESCE(NULLIF(t.status, ''), 'waiting') = ANY ($2::text[]))
 ORDER BY (t.status = 'error') DESC NULLS LAST, d.created_at, d.id, t.channel
 LIMIT $4 OFFSET $3
 `
 
 type ListBroadcastDeliveriesParams struct {
-	BroadcastID  uuid.NullUUID `json:"broadcast_id"`
-	StatusFilter string        `json:"status_filter"`
-	OffsetVal    int32         `json:"offset_val"`
-	LimitVal     int32         `json:"limit_val"`
+	BroadcastID   uuid.NullUUID `json:"broadcast_id"`
+	StatusFilters []string      `json:"status_filters"`
+	OffsetVal     int32         `json:"offset_val"`
+	LimitVal      int32         `json:"limit_val"`
 }
 
 type ListBroadcastDeliveriesRow struct {
@@ -345,7 +345,7 @@ type ListBroadcastDeliveriesRow struct {
 func (q *Queries) ListBroadcastDeliveries(ctx context.Context, arg ListBroadcastDeliveriesParams) ([]ListBroadcastDeliveriesRow, error) {
 	rows, err := q.db.Query(ctx, listBroadcastDeliveries,
 		arg.BroadcastID,
-		arg.StatusFilter,
+		arg.StatusFilters,
 		arg.OffsetVal,
 		arg.LimitVal,
 	)
@@ -509,7 +509,7 @@ WHERE ($1::text = ''
     OR strpos(lower(b.subject), lower($3::text)) > 0
     OR strpos(lower(b.inapp_title), lower($3::text)) > 0
     OR strpos(lower(COALESCE(e.name, '')), lower($3::text)) > 0)
-  AND ($4::text = '' OR b.status = $4::text)
+  AND (coalesce(cardinality($4::text[]), 0) = 0 OR b.status = ANY ($4::text[]))
 ORDER BY
   CASE WHEN $5::text = 'subject' AND $6::text = 'asc' THEN lower(b.subject) END ASC,
   CASE WHEN $5::text = 'subject' AND $6::text = 'desc' THEN lower(b.subject) END DESC,
@@ -533,14 +533,14 @@ LIMIT $8 OFFSET $7
 `
 
 type ListNotificationBroadcastsParams struct {
-	ScopeFilter  string `json:"scope_filter"`
-	CursorFilter string `json:"cursor_filter"`
-	Search       string `json:"search"`
-	StatusFilter string `json:"status_filter"`
-	SortBy       string `json:"sort_by"`
-	SortDir      string `json:"sort_dir"`
-	OffsetVal    int32  `json:"offset_val"`
-	LimitVal     int32  `json:"limit_val"`
+	ScopeFilter   string   `json:"scope_filter"`
+	CursorFilter  string   `json:"cursor_filter"`
+	Search        string   `json:"search"`
+	StatusFilters []string `json:"status_filters"`
+	SortBy        string   `json:"sort_by"`
+	SortDir       string   `json:"sort_dir"`
+	OffsetVal     int32    `json:"offset_val"`
+	LimitVal      int32    `json:"limit_val"`
 }
 
 type ListNotificationBroadcastsRow struct {
@@ -574,7 +574,7 @@ func (q *Queries) ListNotificationBroadcasts(ctx context.Context, arg ListNotifi
 		arg.ScopeFilter,
 		arg.CursorFilter,
 		arg.Search,
-		arg.StatusFilter,
+		arg.StatusFilters,
 		arg.SortBy,
 		arg.SortDir,
 		arg.OffsetVal,

@@ -282,7 +282,7 @@ func (u *EventUseCase) listEvents(ctx context.Context, f ListEventsFilter) (Even
 		}
 		params := eventRepo.PageParams{
 			Search:           f.Search,
-			Status:           f.Status,
+			Statuses:         f.Statuses,
 			SortBy:           sortBy,
 			SortDir:          sortDir,
 			Now:              now,
@@ -293,7 +293,7 @@ func (u *EventUseCase) listEvents(ctx context.Context, f ListEventsFilter) (Even
 			Infrastructure:   f.Infrastructure,
 			NeedsReservation: f.NeedsReservation,
 			Only:             only,
-			OrganizerID:      uuid.NullUUID{UUID: f.OrganizerID, Valid: f.OrganizerID != uuid.Nil},
+			OrganizerIDs:     f.OrganizerIDs,
 		}
 		rows, err := u.events.ListPage(ctx, params)
 		if err != nil {
@@ -627,22 +627,19 @@ func (u *EventUseCase) EventFacets(
 	}
 	switch field {
 	case fieldStatus:
-		f.Status = ""
+		f.Statuses = nil
 	case "infrastructure":
 		f.Infrastructure = ""
 	case "organizer":
-		f.OrganizerID = uuid.Nil
+		f.OrganizerIDs = nil
 	}
 	counts, err := u.events.Facet(ctx, field, eventRepo.PageParams{
-		Search:    f.Search,
-		Status:    f.Status,
-		Now:       time.Now(),
-		StartFrom: f.StartFrom,
-		StartTo:   f.StartTo,
-		OrganizerID: uuid.NullUUID{
-			UUID:  f.OrganizerID,
-			Valid: f.OrganizerID != uuid.Nil,
-		},
+		Search:           f.Search,
+		Statuses:         f.Statuses,
+		Now:              time.Now(),
+		StartFrom:        f.StartFrom,
+		StartTo:          f.StartTo,
+		OrganizerIDs:     f.OrganizerIDs,
 		Infrastructure:   f.Infrastructure,
 		NeedsReservation: f.NeedsReservation,
 	})

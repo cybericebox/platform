@@ -31,8 +31,8 @@ WITH e AS (
       AND d.created_at >= $2::timestamptz
       AND d.created_at < $3::timestamptz
       AND ($4::boolean OR d.notification_type <> 'smtp_test')
-      AND ($5::text = '' OR COALESCE(NULLIF(t.transport, ''), 'unknown') = $5::text)
-      AND ($6::text = '' OR d.notification_type = $6::text)
+      AND (coalesce(cardinality($5::text[]), 0) = 0 OR COALESCE(NULLIF(t.transport, ''), 'unknown') = ANY ($5::text[]))
+      AND (coalesce(cardinality($6::text[]), 0) = 0 OR d.notification_type = ANY ($6::text[]))
 )
 SELECT e.code::text                 AS code,
        e.message::text              AS message,
@@ -45,12 +45,12 @@ LIMIT $1
 `
 
 type ListPlatformMailErrorsParams struct {
-	LimitVal         int32     `json:"limit_val"`
-	FromAt           time.Time `json:"from_at"`
-	ToAt             time.Time `json:"to_at"`
-	IncludeTests     bool      `json:"include_tests"`
-	Transport        string    `json:"transport"`
-	NotificationType string    `json:"notification_type"`
+	LimitVal          int32     `json:"limit_val"`
+	FromAt            time.Time `json:"from_at"`
+	ToAt              time.Time `json:"to_at"`
+	IncludeTests      bool      `json:"include_tests"`
+	Transports        []string  `json:"transports"`
+	NotificationTypes []string  `json:"notification_types"`
 }
 
 type ListPlatformMailErrorsRow struct {
@@ -71,8 +71,8 @@ func (q *Queries) ListPlatformMailErrors(ctx context.Context, arg ListPlatformMa
 		arg.FromAt,
 		arg.ToAt,
 		arg.IncludeTests,
-		arg.Transport,
-		arg.NotificationType,
+		arg.Transports,
+		arg.NotificationTypes,
 	)
 	if err != nil {
 		return nil, err
@@ -105,7 +105,7 @@ WITH tg AS (
     JOIN notification_dispatches d ON d.id = t.dispatch_id
     WHERE d.created_at >= $1::timestamptz
       AND d.created_at < $2::timestamptz
-      AND ($3::text = '' OR t.channel = $3::text)
+      AND (coalesce(cardinality($3::text[]), 0) = 0 OR t.channel = ANY ($3::text[]))
       AND ($4::boolean OR d.notification_type <> 'smtp_test')
 )
 SELECT 'transport'::text AS kind, transport::text AS value FROM tg WHERE transport IS NOT NULL GROUP BY transport
@@ -117,7 +117,7 @@ ORDER BY 1, 2
 type ListPlatformMailOptionsParams struct {
 	FromAt       time.Time `json:"from_at"`
 	ToAt         time.Time `json:"to_at"`
-	Channel      string    `json:"channel"`
+	Channels     []string  `json:"channels"`
 	IncludeTests bool      `json:"include_tests"`
 }
 
@@ -133,7 +133,7 @@ func (q *Queries) ListPlatformMailOptions(ctx context.Context, arg ListPlatformM
 	rows, err := q.db.Query(ctx, listPlatformMailOptions,
 		arg.FromAt,
 		arg.ToAt,
-		arg.Channel,
+		arg.Channels,
 		arg.IncludeTests,
 	)
 	if err != nil {
@@ -167,10 +167,10 @@ WITH tg AS (
     JOIN notification_dispatches d ON d.id = t.dispatch_id
     WHERE d.created_at >= $1::timestamptz
       AND d.created_at < $2::timestamptz
-      AND ($3::text = '' OR t.channel = $3::text)
+      AND (coalesce(cardinality($3::text[]), 0) = 0 OR t.channel = ANY ($3::text[]))
       AND ($4::boolean OR d.notification_type <> 'smtp_test')
-      AND ($5::text = '' OR (t.channel = 'email' AND COALESCE(NULLIF(t.transport, ''), 'unknown') = $5::text))
-      AND ($6::text = '' OR d.notification_type = $6::text)
+      AND (coalesce(cardinality($5::text[]), 0) = 0 OR (t.channel = 'email' AND COALESCE(NULLIF(t.transport, ''), 'unknown') = ANY ($5::text[])))
+      AND (coalesce(cardinality($6::text[]), 0) = 0 OR d.notification_type = ANY ($6::text[]))
 )
 SELECT (CASE WHEN GROUPING(day) = 0 THEN 'day' WHEN GROUPING(transport) = 0 THEN 'transport' WHEN GROUPING(channel) = 0 THEN 'channel' ELSE 'type' END)::text AS dimension,
        COALESCE(day AT TIME ZONE 'UTC', 'epoch'::timestamptz)::timestamptz AS day,
@@ -185,12 +185,12 @@ HAVING GROUPING(transport) = 1 OR transport IS NOT NULL
 `
 
 type ListPlatformMailSummaryParams struct {
-	FromAt           time.Time `json:"from_at"`
-	ToAt             time.Time `json:"to_at"`
-	Channel          string    `json:"channel"`
-	IncludeTests     bool      `json:"include_tests"`
-	Transport        string    `json:"transport"`
-	NotificationType string    `json:"notification_type"`
+	FromAt            time.Time `json:"from_at"`
+	ToAt              time.Time `json:"to_at"`
+	Channels          []string  `json:"channels"`
+	IncludeTests      bool      `json:"include_tests"`
+	Transports        []string  `json:"transports"`
+	NotificationTypes []string  `json:"notification_types"`
 }
 
 type ListPlatformMailSummaryRow struct {
@@ -206,7 +206,7 @@ type ListPlatformMailSummaryRow struct {
 // Platform analytics, "Notifications" (docs/EVENT-ANALYTICS.md §8): delivery health
 // of the notification channels. One row of notification_dispatch_targets is one
 // delivery: status 'done' is sent, 'error' is failed, 'deferred' is held back by
-// the SMTP send limit. The channel filter (” = all, 'email', 'in_app') narrows
+// the SMTP send limit. The channel filter (empty = all; 'email', 'in_app') narrows
 // the counts; the transport (event / platform / env) exists for email targets
 // only, so the transport grouping, the transport filter and the failure reasons
 // are email-scoped. Older email rows have no transport and read as 'unknown'. SMTP test sends are journaled as dispatches of kind
@@ -222,10 +222,10 @@ func (q *Queries) ListPlatformMailSummary(ctx context.Context, arg ListPlatformM
 	rows, err := q.db.Query(ctx, listPlatformMailSummary,
 		arg.FromAt,
 		arg.ToAt,
-		arg.Channel,
+		arg.Channels,
 		arg.IncludeTests,
-		arg.Transport,
-		arg.NotificationType,
+		arg.Transports,
+		arg.NotificationTypes,
 	)
 	if err != nil {
 		return nil, err

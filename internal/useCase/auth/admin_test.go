@@ -247,7 +247,7 @@ func TestAdminUpdateUserRole_DemoteSuperAdmin_LastOne(t *testing.T) {
 	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin)}, nil)
 	// only 1 super_admin exists
-	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Status: "active"}).Return(int64(1), nil)
+	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Statuses: []string{"active"}}).Return(int64(1), nil)
 
 	err := uc.UpdateUserRole(ctx, uid, rbac.RoleAdmin)
 	if !errors.Is(err, authModel.ErrLastSuperAdmin.Err()) {
@@ -296,7 +296,7 @@ func TestAdminDeleteUser_LastSuperAdminBlocked(t *testing.T) {
 
 	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin)}, nil)
-	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Status: "active"}).Return(int64(1), nil)
+	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Statuses: []string{"active"}}).Return(int64(1), nil)
 
 	err := uc.DeleteUser(ctx, uid)
 	if !errors.Is(err, authModel.ErrLastSuperAdmin.Err()) {
@@ -504,7 +504,7 @@ func TestAdminUpdateUserStatus_BlockLastActiveSuperAdminRefused(t *testing.T) {
 	uid := uuid.Must(uuid.NewV7())
 	holdsRole(uid, rbac.RoleSuperAdmin)
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(rbac.RoleSuperAdmin), Status: "active"}, nil)
-	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Status: "active"}).Return(int64(1), nil)
+	repo.EXPECT().CountUsers(gomock.Any(), postgres.CountUsersParams{Roles: []string{string(rbac.RoleSuperAdmin)}, Statuses: []string{"active"}}).Return(int64(1), nil)
 	// no UpdateUser, no session revocation
 
 	if err := uc.UpdateUserStatus(ctx, uid, userModel.UserStatusBlocked); !errors.Is(err, authModel.ErrLastSuperAdmin.Err()) {

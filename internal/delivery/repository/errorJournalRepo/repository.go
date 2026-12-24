@@ -198,17 +198,21 @@ func (r *Repository) ListGroups(ctx context.Context, f errorJournalUseCase.Group
 	for _, k := range f.Kinds {
 		kinds = append(kinds, string(k))
 	}
+	statuses := make([]string, 0, len(f.Statuses))
+	for _, s := range f.Statuses {
+		statuses = append(statuses, string(s))
+	}
 	query := likeEscape(f.Query)
 	from, to, newSince := tsPtr(f.From), tsPtr(f.To), tsPtr(f.NewSince)
 	rows, err := r.q.ListErrorGroups(ctx, postgres.ListErrorGroupsParams{
-		Kinds: kinds, Status: string(f.Status), FromAt: from, ToAt: to, NewSince: newSince, Query: query, Request: f.Request,
+		Kinds: kinds, Statuses: statuses, FromAt: from, ToAt: to, NewSince: newSince, Query: query, Request: f.Request,
 		LimitVal: safeconv.Int32(f.Limit), OffsetVal: safeconv.Int32(f.Offset),
 	})
 	if err != nil {
 		return nil, 0, err
 	}
 	total, err := r.q.CountErrorGroups(ctx, postgres.CountErrorGroupsParams{
-		Kinds: kinds, Status: string(f.Status), FromAt: from, ToAt: to, NewSince: newSince, Query: query, Request: f.Request,
+		Kinds: kinds, Statuses: statuses, FromAt: from, ToAt: to, NewSince: newSince, Query: query, Request: f.Request,
 	})
 	if err != nil {
 		return nil, 0, err

@@ -21,12 +21,12 @@ type MailQueries interface {
 }
 
 type (
-	// MailFilter narrows the report: empty Channel / Transport / Type mean all.
+	// MailFilter narrows the report to any of the values of a field; empty means all.
 	// Channel is email or in_app; Transport applies to email targets only.
 	MailFilter struct {
-		Channel      string
-		Transport    string
-		Type         string
+		Channels     []string
+		Transports   []string
+		Types        []string
 		IncludeTests bool
 	}
 
@@ -77,7 +77,7 @@ type (
 // [from, to) in one statement.
 func (r *Repository) MailSummary(ctx context.Context, from, to time.Time, f MailFilter) (MailSummary, error) {
 	rows, err := r.q.ListPlatformMailSummary(ctx, postgres.ListPlatformMailSummaryParams{
-		FromAt: from, ToAt: to, IncludeTests: f.IncludeTests, Channel: f.Channel, Transport: f.Transport, NotificationType: f.Type,
+		FromAt: from, ToAt: to, IncludeTests: f.IncludeTests, Channels: f.Channels, Transports: f.Transports, NotificationTypes: f.Types,
 	})
 	if err != nil {
 		return MailSummary{}, err
@@ -102,7 +102,7 @@ func (r *Repository) MailSummary(ctx context.Context, from, to time.Time, f Mail
 // MailErrors reads the top failure reasons.
 func (r *Repository) MailErrors(ctx context.Context, from, to time.Time, f MailFilter, limit int32) ([]MailError, error) {
 	rows, err := r.q.ListPlatformMailErrors(ctx, postgres.ListPlatformMailErrorsParams{
-		FromAt: from, ToAt: to, IncludeTests: f.IncludeTests, Transport: f.Transport, NotificationType: f.Type, LimitVal: limit,
+		FromAt: from, ToAt: to, IncludeTests: f.IncludeTests, Transports: f.Transports, NotificationTypes: f.Types, LimitVal: limit,
 	})
 	if err != nil {
 		return nil, err
@@ -116,8 +116,8 @@ func (r *Repository) MailErrors(ctx context.Context, from, to time.Time, f MailF
 
 // MailOptions reads the email transports and the types seen in the period on
 // the channel (empty: all).
-func (r *Repository) MailOptions(ctx context.Context, from, to time.Time, channel string, includeTests bool) (MailOptions, error) {
-	rows, err := r.q.ListPlatformMailOptions(ctx, postgres.ListPlatformMailOptionsParams{FromAt: from, ToAt: to, Channel: channel, IncludeTests: includeTests})
+func (r *Repository) MailOptions(ctx context.Context, from, to time.Time, channels []string, includeTests bool) (MailOptions, error) {
+	rows, err := r.q.ListPlatformMailOptions(ctx, postgres.ListPlatformMailOptionsParams{FromAt: from, ToAt: to, Channels: channels, IncludeTests: includeTests})
 	if err != nil {
 		return MailOptions{}, err
 	}

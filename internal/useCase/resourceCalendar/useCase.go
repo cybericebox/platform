@@ -41,7 +41,7 @@ type (
 		CreateChangeRequest(ctx context.Context, c *calModel.ChangeRequest) error
 		GetChangeRequest(ctx context.Context, id uuid.UUID) (*calModel.ChangeRequest, error)
 		DecideChangeRequest(ctx context.Context, c *calModel.ChangeRequest) (bool, error)
-		ListChangeRequests(ctx context.Context, status *calModel.ChangeStatus, eventID *uuid.UUID) ([]calModel.NamedChangeRequest, error)
+		ListChangeRequests(ctx context.Context, statuses []calModel.ChangeStatus, eventID *uuid.UUID) ([]calModel.NamedChangeRequest, error)
 		CountPendingChangeRequests(ctx context.Context) (int64, error)
 		GetOpenAlarm(ctx context.Context, kind calModel.AlarmKind, reservationID uuid.UUID, agentID *uuid.UUID) (*calModel.Alarm, error)
 		CreateAlarm(ctx context.Context, a *calModel.Alarm) error

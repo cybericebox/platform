@@ -158,8 +158,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "only the groups this person is in; for a holder of access.groups.manage",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "only the groups any of these people is in; for a holder of access.groups.manage",
                         "name": "member",
                         "in": "query"
                     }
@@ -509,20 +513,32 @@ const docTemplate = `{
                 "summary": "The journal of the roles given and taken back, newest first",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "one event",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "events; with moduleID one filter, any of them",
                         "name": "eventID",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "one module",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "modules; with eventID one filter, any of them",
                         "name": "moduleID",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "one person",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "people, any of them",
                         "name": "personID",
                         "in": "query"
                     },
@@ -533,8 +549,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "one role",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "role keys, any of them",
                         "name": "role",
                         "in": "query"
                     }
@@ -1345,8 +1365,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "open, resolved or ignored",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "open, resolved or ignored (repeat: any of them)",
                         "name": "status",
                         "in": "query"
                     },
@@ -2230,20 +2254,32 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "email | in_app; absent = all",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "email | in_app; absent = all (repeat: any of them)",
                         "name": "channel",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "platform | event | env | unknown (email only)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "platform | event | env | unknown (email only) (repeat: any of them)",
                         "name": "transport",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "notification type",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "notification type (repeat: any of them)",
                         "name": "type",
                         "in": "query"
                     },
@@ -2306,20 +2342,32 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "email | in_app; absent = all",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "email | in_app; absent = all (repeat: any of them)",
                         "name": "channel",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "platform | event | env | unknown (email only)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "platform | event | env | unknown (email only) (repeat: any of them)",
                         "name": "transport",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "notification type",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "notification type (repeat: any of them)",
                         "name": "type",
                         "in": "query"
                     },
@@ -5244,6 +5292,26 @@ const docTemplate = `{
                         "description": "only the events the caller may copy",
                         "name": "copySource",
                         "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "lifecycle status, any of them (page-number mode)",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "user ids who manage the event, any of them (page-number mode)",
+                        "name": "organizer",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -6904,20 +6972,32 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "only solves with this signal",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "only solves with this signal (repeat: any of them)",
                         "name": "signal",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "only this team",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "only this team (repeat: any of them)",
                         "name": "teamId",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "only this task",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "only this task (repeat: any of them)",
                         "name": "challengeId",
                         "in": "query"
                     },
@@ -8798,8 +8878,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "sending | done | failed | canceled (page-number mode)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "sending | done | failed | canceled (page-number mode) (repeat: any of them)",
                         "name": "status",
                         "in": "query"
                     },
@@ -9042,8 +9126,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "string",
-                        "description": "error | done | waiting",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "error | done | waiting (repeat: any of them)",
                         "name": "status",
                         "in": "query"
                     },
@@ -9100,8 +9188,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "string",
-                        "description": "error | done | waiting",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "error | done | waiting (repeat: any of them)",
                         "name": "status",
                         "in": "query"
                     }
@@ -14508,26 +14600,42 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "string",
-                        "description": "notification type",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "notification type (repeat: any of them)",
                         "name": "type",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "target channel (email, in_app)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "target channel (email, in_app) (repeat: any of them)",
                         "name": "channel",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "target status (done, skipped, deferred, error)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "target status (done, skipped, deferred, error) (repeat: any of them)",
                         "name": "result",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "email route (event, platform, env)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "email route (event, platform, env) (repeat: any of them)",
                         "name": "transport",
                         "in": "query"
                     },
@@ -21600,8 +21708,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "integer",
-                        "description": "participant status filter",
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "participant status filter, any of them",
                         "name": "status",
                         "in": "query"
                     },
@@ -23875,6 +23987,16 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "rounded average difficulty level 1..5, repeated or comma-separated: any of them (offset pages only)",
+                        "name": "difficulty",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "description": "id of the last row of the previous page",
                         "name": "cursor",
@@ -23943,8 +24065,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "competition, mixed or not_for_events (by the published version)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "competition, mixed or not_for_events (by the published version), repeated or comma-separated: any of them",
                         "name": "suitability",
                         "in": "query"
                     }
@@ -24750,14 +24876,22 @@ const docTemplate = `{
                 "summary": "Resource elevation requests (platform admin)",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "pending | decided (approved or rejected) | approved | rejected; empty lists all",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "pending | decided (approved or rejected) | approved | rejected (repeat: any of them); empty lists all",
                         "name": "status",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "user ID: only the requests this person made (their history)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "user IDs: only the requests these people made",
                         "name": "author",
                         "in": "query"
                     }
@@ -29326,8 +29460,12 @@ const docTemplate = `{
                 "summary": "Resource change requests",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "pending, approved or rejected",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "pending, approved or rejected (repeat: any of them)",
                         "name": "status",
                         "in": "query"
                     },
@@ -29911,8 +30049,12 @@ const docTemplate = `{
                 "summary": "List Laboratory resource observations",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "event ID",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "event ID (repeat: any of them)",
                         "name": "eventId",
                         "in": "query"
                     },
@@ -29981,20 +30123,32 @@ const docTemplate = `{
                 "summary": "List team stands across events",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "event ID",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "event ID (repeat: any of them)",
                         "name": "eventId",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "creating | ready | failed | removed | active",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "creating | ready | failed | removed | active (repeat: any of them)",
                         "name": "status",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "event | moderators",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "event | moderators (repeat: any of them)",
                         "name": "kind",
                         "in": "query"
                     },
@@ -30463,20 +30617,32 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "active | expired",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "active | expired (repeat: any of them)",
                         "name": "status",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "author user ID",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "author user ID, any of them",
                         "name": "author",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "exercise ID",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "exercise ID, any of them",
                         "name": "exercise",
                         "in": "query"
                     },
@@ -31444,8 +31610,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "sending | done | failed | canceled (page-number mode)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "sending | done | failed | canceled (page-number mode) (repeat: any of them)",
                         "name": "status",
                         "in": "query"
                     },
@@ -31688,8 +31858,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "string",
-                        "description": "error | done | waiting",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "error | done | waiting (repeat: any of them)",
                         "name": "status",
                         "in": "query"
                     },
@@ -31746,8 +31920,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "string",
-                        "description": "error | done | waiting",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "error | done | waiting (repeat: any of them)",
                         "name": "status",
                         "in": "query"
                     }
@@ -31773,14 +31951,22 @@ const docTemplate = `{
                 "summary": "List notification dispatches (log)",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "filter by notification type",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "filter by notification type (repeat: any of them)",
                         "name": "type",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "filter by dispatch status",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "filter by dispatch status (repeat: any of them)",
                         "name": "status",
                         "in": "query"
                     },
@@ -31791,26 +31977,42 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "filter by Event id",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "filter by Event id (repeat: any of them)",
                         "name": "event",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "target channel (email, in_app)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "target channel (email, in_app) (repeat: any of them)",
                         "name": "channel",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "target status (done, skipped, deferred, error)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "target status (done, skipped, deferred, error) (repeat: any of them)",
                         "name": "result",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "email route (event, platform, env)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "email route (event, platform, env) (repeat: any of them)",
                         "name": "transport",
                         "in": "query"
                     },
@@ -35314,6 +35516,26 @@ const docTemplate = `{
                         "type": "string",
                         "description": "opaque pagination cursor",
                         "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "account status, any of them",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "password | google | passkey, any of them (page-number mode)",
+                        "name": "signIn",
                         "in": "query"
                     },
                     {

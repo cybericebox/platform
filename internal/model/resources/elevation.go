@@ -157,7 +157,7 @@ type ElevationListed struct {
 
 // ElevationFilter narrows a list of elevation requests; a zero field does not filter.
 type ElevationFilter struct {
-	Status      *ElevationStatus
+	Statuses    []ElevationStatus
 	ExerciseID  uuid.NullUUID
-	RequestedBy uuid.NullUUID
+	RequestedBy []uuid.UUID
 }

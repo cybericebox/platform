@@ -138,11 +138,11 @@ func (u *EventUseCase) GetEventContent(ctx context.Context, eventID uuid.UUID) (
 	if err != nil {
 		return EventContentView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count approved event teams").Err()
 	}
-	participantCount, err := u.participants.Count(ctx, eventID, -1, participantRepo.KindAll)
+	participantCount, err := u.participants.Count(ctx, eventID, nil, participantRepo.KindAll)
 	if err != nil {
 		return EventContentView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count event participants").Err()
 	}
-	approvedParticipantCount, err := u.participants.Count(ctx, eventID, int32(participantModel.StatusApproved), participantRepo.KindAll)
+	approvedParticipantCount, err := u.participants.Count(ctx, eventID, []int32{int32(participantModel.StatusApproved)}, participantRepo.KindAll)
 	if err != nil {
 		return EventContentView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count approved event participants").Err()
 	}

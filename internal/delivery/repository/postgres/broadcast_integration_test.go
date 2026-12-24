@@ -208,7 +208,7 @@ func TestBroadcast_DispatchesLinkAndCounters(t *testing.T) {
 	if err != nil || !queued[a] || !queued[b] {
 		t.Fatalf("queued = %v err %v", queued, err)
 	}
-	deliveries, err := repo.Deliveries(ctx, bc.ID, "", 10, 0)
+	deliveries, err := repo.Deliveries(ctx, bc.ID, nil, 10, 0)
 	if err != nil || len(deliveries) != 4 || deliveries[0].TargetStatus != "error" || deliveries[0].Error != "mailbox full" {
 		t.Fatalf("deliveries = %+v err %v (failures must come first)", deliveries, err)
 	}
@@ -429,7 +429,7 @@ func TestBroadcast_HistoryPageNumberMode(t *testing.T) {
 		t.Fatalf("search is case-insensitive: %v", got)
 	}
 	if got := subjects(
-		broadcastModel.ListFilter{Status: "canceled"},
+		broadcastModel.ListFilter{Statuses: []string{"canceled"}},
 	); len(got) != 1 ||
 		got[0] != "Alpha news" {
 		t.Fatalf("status filter: %v", got)
@@ -437,8 +437,11 @@ func TestBroadcast_HistoryPageNumberMode(t *testing.T) {
 	if n := count(broadcastModel.ListFilter{Search: "news"}); n != 2 {
 		t.Fatalf("count follows the search: %d", n)
 	}
-	if n := count(broadcastModel.ListFilter{Status: "sending"}); n != 1 {
+	if n := count(broadcastModel.ListFilter{Statuses: []string{"sending"}}); n != 1 {
 		t.Fatalf("count follows the status: %d", n)
+	}
+	if n := count(broadcastModel.ListFilter{Statuses: []string{"sending", "canceled"}}); n != 2 {
+		t.Fatalf("two statuses give their union: %d", n)
 	}
 	if n := count(broadcastModel.ListFilter{Scope: "platform"}); n != 3 {
 		t.Fatalf("count follows the scope: %d", n)

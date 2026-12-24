@@ -154,21 +154,22 @@ type Stats struct {
 
 // ListDispatchesFilter is the dispatch-log query filter.
 type ListDispatchesFilter struct {
-	Type   string
-	Status string
-	User   string // UUID string; "" = no filter
-	Event  string // UUID string; "" = no filter
+	// Types, Statuses, EventIDs, Channels, Results and Transports: any of the values; empty does not filter.
+	Types    []string
+	Statuses []string
+	User     string // UUID string; "" = no filter
+	EventIDs []uuid.UUID
 	// Recipient is a case-insensitive part of the recipient's email or name; "" = no filter.
 	Recipient string
 	// From (inclusive) and To (exclusive) bound the dispatch creation time, RFC 3339; "" = open.
 	From string
 	To   string
-	// Channel, Result (target status) and Transport match a single target.
-	Channel   string
-	Result    string
-	Transport string
-	Cursor    string // last dispatch ID from the previous page; "" = first page
-	Limit     int32
+	// Channels, Results (target status) and Transports match a single target.
+	Channels   []string
+	Results    []string
+	Transports []string
+	Cursor     string // last dispatch ID from the previous page; "" = first page
+	Limit      int32
 	// SortBy is type, recipient, event, status or created ("": newest first); SortDir asc or desc. Offset skips
 	// rows for the page-number mode; the cursor and a sort do not go together.
 	SortBy, SortDir string

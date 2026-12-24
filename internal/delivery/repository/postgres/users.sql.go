@@ -80,11 +80,11 @@ WHERE deleted_at IS NULL
                SELECT 1 FROM access_holdings h
                WHERE h.user_id = users.id AND h.event_id = ANY($4::uuid[]))))
   AND ($6::int = 0 OR last_seen >= now() - make_interval(days => $6::int))
-  AND ($7::text = '' OR status = $7::text)
+  AND (coalesce(cardinality($7::text[]), 0) = 0 OR status = ANY ($7::text[]))
   AND ($8::text = '' OR email_confirmed = ($8::text = 'true'))
-  AND ($9::text = ''
-       OR ($9::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
-       OR ($9::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
+  AND (coalesce(cardinality($9::text[]), 0) = 0
+       OR ('password' = ANY ($9::text[]) AND hashed_password IS NOT NULL AND hashed_password <> '')
+       OR ('google' = ANY ($9::text[]) AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
   AND ($10::int = 0 OR last_seen < now() - make_interval(days => $10::int))
 `
 
@@ -95,9 +95,9 @@ type CountUsersParams struct {
 	EventIds       []uuid.UUID `json:"event_ids"`
 	EventPart      string      `json:"event_part"`
 	ActiveDays     int32       `json:"active_days"`
-	Status         string      `json:"status"`
+	Statuses       []string    `json:"statuses"`
 	EmailConfirmed string      `json:"email_confirmed"`
-	SignIn         string      `json:"sign_in"`
+	SignIns        []string    `json:"sign_ins"`
 	InactiveDays   int32       `json:"inactive_days"`
 }
 
@@ -109,9 +109,9 @@ func (q *Queries) CountUsers(ctx context.Context, arg CountUsersParams) (int64, 
 		arg.EventIds,
 		arg.EventPart,
 		arg.ActiveDays,
-		arg.Status,
+		arg.Statuses,
 		arg.EmailConfirmed,
-		arg.SignIn,
+		arg.SignIns,
 		arg.InactiveDays,
 	)
 	var count int64
@@ -238,11 +238,11 @@ WHERE deleted_at IS NULL
                SELECT 1 FROM access_holdings h
                WHERE h.user_id = users.id AND h.event_id = ANY($5::uuid[]))))
   AND ($7::int = 0 OR last_seen >= now() - make_interval(days => $7::int))
-  AND ($8::text = '' OR status = $8::text)
+  AND (coalesce(cardinality($8::text[]), 0) = 0 OR status = ANY ($8::text[]))
   AND ($9::text = '' OR email_confirmed = ($9::text = 'true'))
-  AND ($10::text = ''
-       OR ($10::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
-       OR ($10::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
+  AND (coalesce(cardinality($10::text[]), 0) = 0
+       OR ('password' = ANY ($10::text[]) AND hashed_password IS NOT NULL AND hashed_password <> '')
+       OR ('google' = ANY ($10::text[]) AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
   AND ($11::int = 0 OR last_seen < now() - make_interval(days => $11::int))
 GROUP BY v.value
 ORDER BY v.value
@@ -256,9 +256,9 @@ type CountUsersFacetParams struct {
 	EventIds       []uuid.UUID `json:"event_ids"`
 	EventPart      string      `json:"event_part"`
 	ActiveDays     int32       `json:"active_days"`
-	Status         string      `json:"status"`
+	Statuses       []string    `json:"statuses"`
 	EmailConfirmed string      `json:"email_confirmed"`
-	SignIn         string      `json:"sign_in"`
+	SignIns        []string    `json:"sign_ins"`
 	InactiveDays   int32       `json:"inactive_days"`
 }
 
@@ -278,9 +278,9 @@ func (q *Queries) CountUsersFacet(ctx context.Context, arg CountUsersFacetParams
 		arg.EventIds,
 		arg.EventPart,
 		arg.ActiveDays,
-		arg.Status,
+		arg.Statuses,
 		arg.EmailConfirmed,
-		arg.SignIn,
+		arg.SignIns,
 		arg.InactiveDays,
 	)
 	if err != nil {
@@ -605,7 +605,7 @@ WHERE deleted_at IS NULL
                SELECT 1 FROM access_holdings h
                WHERE h.user_id = users.id AND h.event_id = ANY($4::uuid[]))))
   AND ($6::int = 0 OR last_seen >= now() - make_interval(days => $6::int))
-  AND ($7::text = '' OR status = $7::text)
+  AND (coalesce(cardinality($7::text[]), 0) = 0 OR status = ANY ($7::text[]))
   AND (created_at, id) < ($8::timestamptz, $9::uuid)
 ORDER BY created_at DESC, id DESC LIMIT $10
 `
@@ -617,7 +617,7 @@ type ListUsersCursorParams struct {
 	EventIds        []uuid.UUID `json:"event_ids"`
 	EventPart       string      `json:"event_part"`
 	ActiveDays      int32       `json:"active_days"`
-	Status          string      `json:"status"`
+	Statuses        []string    `json:"statuses"`
 	CursorCreatedAt time.Time   `json:"cursor_created_at"`
 	CursorID        uuid.UUID   `json:"cursor_id"`
 	LimitVal        int32       `json:"limit_val"`
@@ -631,7 +631,7 @@ func (q *Queries) ListUsersCursor(ctx context.Context, arg ListUsersCursorParams
 		arg.EventIds,
 		arg.EventPart,
 		arg.ActiveDays,
-		arg.Status,
+		arg.Statuses,
 		arg.CursorCreatedAt,
 		arg.CursorID,
 		arg.LimitVal,
@@ -695,11 +695,11 @@ WHERE deleted_at IS NULL
                SELECT 1 FROM access_holdings h
                WHERE h.user_id = users.id AND h.event_id = ANY($4::uuid[]))))
   AND ($6::int = 0 OR last_seen >= now() - make_interval(days => $6::int))
-  AND ($7::text = '' OR status = $7::text)
+  AND (coalesce(cardinality($7::text[]), 0) = 0 OR status = ANY ($7::text[]))
   AND ($8::text = '' OR email_confirmed = ($8::text = 'true'))
-  AND ($9::text = ''
-       OR ($9::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
-       OR ($9::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
+  AND (coalesce(cardinality($9::text[]), 0) = 0
+       OR ('password' = ANY ($9::text[]) AND hashed_password IS NOT NULL AND hashed_password <> '')
+       OR ('google' = ANY ($9::text[]) AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
   AND ($10::int = 0 OR last_seen < now() - make_interval(days => $10::int))
 ORDER BY
   CASE WHEN $11::text = 'name' AND $12::text = 'asc' THEN lower(coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email)) END ASC,
@@ -727,9 +727,9 @@ type ListUsersPageParams struct {
 	EventIds       []uuid.UUID `json:"event_ids"`
 	EventPart      string      `json:"event_part"`
 	ActiveDays     int32       `json:"active_days"`
-	Status         string      `json:"status"`
+	Statuses       []string    `json:"statuses"`
 	EmailConfirmed string      `json:"email_confirmed"`
-	SignIn         string      `json:"sign_in"`
+	SignIns        []string    `json:"sign_ins"`
 	InactiveDays   int32       `json:"inactive_days"`
 	SortBy         string      `json:"sort_by"`
 	SortDir        string      `json:"sort_dir"`
@@ -747,9 +747,9 @@ func (q *Queries) ListUsersPage(ctx context.Context, arg ListUsersPageParams) ([
 		arg.EventIds,
 		arg.EventPart,
 		arg.ActiveDays,
-		arg.Status,
+		arg.Statuses,
 		arg.EmailConfirmed,
-		arg.SignIn,
+		arg.SignIns,
 		arg.InactiveDays,
 		arg.SortBy,
 		arg.SortDir,

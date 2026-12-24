@@ -18,6 +18,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/sse"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/limits"
 	errorJournalModel "github.com/cybericebox/backend/internal/model/errorJournal"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -274,7 +275,7 @@ func settingsOf(v errorJournalUseCase.SettingsView) settingsResponse {
 // @Tags     error-journal
 // @Produce  json
 // @Param    kind    query  []string  false  "kinds (repeat or comma separated): http_5xx, panic, http_403, http_429, job, queue, mail, lab_agent_offline, lab_deploy, lab_cert_expiry, lab_component, lab_readiness, security. Without kinds the refusals (http_403, http_429) are left out, unless a request id is searched"
-// @Param    status  query  string    false  "open, resolved or ignored"
+// @Param    status  query  []string  false  "open, resolved or ignored (repeat: any of them)"  collectionFormat(multi)
 // @Param    from    query  string    false  "last seen at or after (RFC 3339)"
 // @Param    to      query  string    false  "last seen at or before (RFC 3339)"
 // @Param    newSince query string    false  "only groups first seen at or after this time (RFC 3339); with limit=1 the Total is the new-items counter"
@@ -286,7 +287,10 @@ func settingsOf(v errorJournalUseCase.SettingsView) settingsResponse {
 // @Failure  403  {object}  response.Response
 // @Router   /admin/errors [get]
 func (h *Handler) list(c *gin.Context) {
-	f := errorJournalUseCase.GroupFilter{Status: errorJournalModel.Status(c.Query("status")), Query: c.Query("q"), Request: c.Query("request")}
+	f := errorJournalUseCase.GroupFilter{Query: c.Query("q"), Request: c.Query("request")}
+	for _, s := range utils.QueryValues(c, "status") {
+		f.Statuses = append(f.Statuses, errorJournalModel.Status(s))
+	}
 	for _, raw := range c.QueryArray("kind") {
 		for _, k := range strings.Split(raw, ",") {
 			if k = strings.TrimSpace(k); k != "" {
