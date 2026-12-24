@@ -590,7 +590,7 @@ type (
 		// LeadMargin is added before the stand deploy lead: the capacity must be connected that much earlier.
 		LeadMargin time.Duration `env:"LEAD_MARGIN" envDefault:"30m"`
 		// SearchHorizon is how far ahead the nearest free window of a test laboratory is looked for.
-		SearchHorizon time.Duration `env:"SEARCH_HORIZON" envDefault:"168h"`
+		SearchHorizon time.Duration `env:"SEARCH_HORIZON" envDefault:"48h"`
 		// AgentFresh is how recent the capacity read of an agent must be for it to count as connected (agents
 		// are read at least every 5 minutes).
 		AgentFresh time.Duration `env:"AGENT_FRESH" envDefault:"15m"`
