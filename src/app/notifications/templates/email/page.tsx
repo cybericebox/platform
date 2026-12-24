@@ -137,7 +137,7 @@ function EmailTemplateList() {
 
       {/* Empty state */}
       {list.length === 0 && customShown.length === 0 ? (
-        <div className="rounded-lg border border-border bg-background"><EmptyState message={t("admin.notif.list.empty")} /></div>
+        <div className="rounded-lg border border-border bg-background"><EmptyState picture="list" message={t(canCustom || canWrite ? "admin.notif.list.empty" : "admin.notif.list.emptyReadonly")} /></div>
       ) : (
         /* Grouped version table */
         <div role="region" tabIndex={0} aria-label={t("admin.notif.list.title")} className="max-w-full overflow-auto rounded-lg border border-border bg-background">

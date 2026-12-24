@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
+import type { EmptyKind } from "@/components/state-pictures/StatePicture"
 import { cn } from "@/utils/cn"
 
 // DS table kit (components/table/table.css, T7). The header is always rendered; loading, empty and error
@@ -25,10 +26,12 @@ export function TableWrap({ label, rows = 6, minHeight, fill, scrollRef, classNa
 export type TableStateKind = "loading" | "empty" | "error"
 
 /** The state body of a table: one full-width cell under the header, centred. */
-export function TableState({ colSpan, kind, message, error, onRetry, loadingLabel }: {
+export function TableState({ colSpan, kind, message, picture, error, onRetry, loadingLabel }: {
   colSpan: number
   kind: TableStateKind
   message?: string
+  /** A whole section with nothing in it yet; leave out for a search or filter without results. */
+  picture?: EmptyKind
   error?: unknown
   onRetry?: () => void
   loadingLabel?: string
@@ -38,7 +41,7 @@ export function TableState({ colSpan, kind, message, error, onRetry, loadingLabe
   return <tbody className="ib-table__state"><tr><td colSpan={colSpan}><div className={cls}>
     {kind === "loading" && <LoadingArea label={loadingLabel ?? t("admin.loading")} />}
     {kind === "error" && <LoadError className="w-full" message={message} error={error} onRetry={onRetry} />}
-    {kind === "empty" && <EmptyState className="w-full" message={message ?? t("admin.platformAnalytics.table.empty")} />}
+    {kind === "empty" && <EmptyState className="w-full" picture={picture} message={message ?? t("admin.platformAnalytics.table.empty")} />}
   </div></td></tr></tbody>
 }
 

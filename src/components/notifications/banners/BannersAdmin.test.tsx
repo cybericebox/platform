@@ -27,7 +27,7 @@ describe("banners admin page", () => {
   it("shows the empty state", async () => {
     api.list.mockResolvedValue([])
     render(<BannersAdmin />)
-    expect(await screen.findByText("Банерів ще немає")).toBeInTheDocument()
+    expect(await screen.findByText(/^Банерів ще немає/)).toBeInTheDocument()
   })
 
   it("shows a load error with retry", async () => {

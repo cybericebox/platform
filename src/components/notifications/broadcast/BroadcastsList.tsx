@@ -58,7 +58,7 @@ export function BroadcastsList() {
     <div className="ib-index">
       <IndexTable<Broadcast>
         list={list} columns={columns} identity="message" title={t("admin.notif.broadcast.title")} rowId={(row) => row.ID} rowLabel={broadcastHeading}
-        defs={defs} searchLabel={t("admin.notif.broadcast.search")} emptyLabel={t("admin.notif.broadcast.emptyFiltered")} emptyInitialLabel={t("admin.notif.broadcast.empty")} errorLabel={t("admin.notif.broadcast.loadError")}
+        defs={defs} searchLabel={t("admin.notif.broadcast.search")} emptyLabel={t("admin.notif.broadcast.emptyFiltered")} emptyInitialLabel={t(canSend ? "admin.notif.broadcast.empty" : "admin.notif.broadcast.emptyReadonly")} errorLabel={t("admin.notif.broadcast.loadError")}
         actionsLabel={t("admin.notif.logs.actions")}
         actions={canSend ? <Button asChild><Link href="/notifications/broadcasts/new">{t("admin.notif.broadcast.send")}</Link></Button> : undefined}
       />

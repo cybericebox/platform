@@ -100,7 +100,7 @@ export function Journal() {
       <TableWrap label={t("admin.nav.accessJournal")} rows={10} className="min-h-0">
         <table aria-label={t("admin.nav.accessJournal")} className="ib-table ib-table--cards">
           <thead><tr>{COLUMNS.map((column) => <Th key={column}>{t(`admin.access.journal.${column}`)}</Th>)}</tr></thead>
-          {state ? <TableState colSpan={COLUMNS.length} kind={state} message={t(state === "error" ? "admin.access.journal.loadError" : filtered ? "admin.access.journal.emptyFiltered" : "admin.access.journal.empty")}
+          {state ? <TableState colSpan={COLUMNS.length} kind={state} message={t(state === "error" ? "admin.access.journal.loadError" : filtered ? "admin.access.journal.emptyFiltered" : "admin.access.journal.empty")} picture={filtered ? undefined : "table"}
             error={failure?.cause} onRetry={() => { setFailure(null); setReload((n) => n + 1) }} /> : (
             <tbody>{rows!.map((entry) => (
               <tr key={entry.ID}>

@@ -102,7 +102,7 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
 
     {error && data === null ? <LoadError className={BLOCK} message={t("admin.resources.timeline.loadError")} error={error} onRetry={() => void refresh(true)} />
       : data === null ? <LoadingArea className={BLOCK} label={t("admin.loading")} />
-      : empty ? <EmptyState className={BLOCK} message={t("admin.resources.timeline.empty")} />
+      : empty ? <EmptyState className={BLOCK} picture="area" message={t("admin.resources.timeline.empty")} />
       : <>
         <Legend items={[
           { label: t("admin.resources.timeline.kindEvent"), color: "var(--ib-s1)" },

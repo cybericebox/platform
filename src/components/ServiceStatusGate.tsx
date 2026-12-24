@@ -3,7 +3,7 @@
 import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 
-import { CREST_SRC } from "@/components/brand/Logo"
+import { ServerDownPicture } from "@/components/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 import { apiOrigin } from "@/lib/origins"
 import { getServiceStatus, probeService, reportServiceAvailable, startOutageGrace, subscribeServiceStatus } from "@/lib/serviceStatus"
@@ -71,8 +71,7 @@ function OutageDialog({ onCheck }: { onCheck: () => Promise<void> }) {
   return <div className="ib-service-down">
     <div className="ib-service-down__card" role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descId}
       onKeyDown={(event) => { if (event.key === "Escape") event.preventDefault() }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="ib-service-down__crest" src={CREST_SRC} alt="" width={36} height={36} />
+      <ServerDownPicture />
       <h2 className="ib-service-down__title" id={titleId}>{t("serviceGate.title")}</h2>
       <p className="ib-service-down__text" id={descId}>{t("serviceGate.body")}</p>
       <p className="ib-service-down__status" role="status" aria-live="polite">{checking ? t("serviceGate.checking") : t("serviceGate.nextTry", { seconds })}</p>

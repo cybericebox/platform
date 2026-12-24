@@ -13,7 +13,7 @@ describe("ErrorPage", () => {
     const html = renderToStaticMarkup(<ErrorPage mode="page" status={500} title="Не вдалося завантажити сторінку" text="Текст" onRetry={noop} />)
     expect(html).toContain("ib-error--page")
     expect(html).toContain("<h1")
-    expect(html).toContain(">500<")
+    expect(html).toContain('data-state-picture="torn"')
     expect(html).toContain("<footer")
     expect(html).toContain("Cyber ICE Box")
     expect(html).toContain("crest-128.png")
@@ -75,7 +75,7 @@ describe("ErrorPage", () => {
   it("NotFoundBlock: 404 with the default or a context title", () => {
     const html = renderToStaticMarkup(<NotFoundBlock />)
     expect(html).toContain("Сторінку не знайдено")
-    expect(html).toContain(">404<")
+    expect(html).toContain('data-state-picture="notfound"')
     expect(renderToStaticMarkup(<NotFoundBlock title="Шаблон не знайдено" />)).toContain("Шаблон не знайдено")
   })
 

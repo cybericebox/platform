@@ -89,7 +89,7 @@ export function ChangeRequestsTab({ canWrite, version, onDecided }: { canWrite: 
         <thead><tr><Th>{t("admin.resources.col.event")}</Th><Th>{t("admin.resources.requests.asked")}</Th><Th>{t("admin.resources.requests.reason")}</Th><Th>{t("admin.resources.col.state")}</Th><Th className="w-44"><span className="sr-only">{t("admin.resources.col.actions")}</span></Th></tr></thead>
         {error && data === null ? <TableState colSpan={5} kind="error" message={t("admin.resources.requests.loadError")} error={error} onRetry={() => void refresh(true)} />
           : data === null ? <TableState colSpan={5} kind="loading" />
-          : rows.length === 0 ? <TableState colSpan={5} kind="empty" message={t(query || status !== "all" ? "admin.resources.requests.emptyFiltered" : "admin.resources.requests.empty")} />
+          : rows.length === 0 ? <TableState colSpan={5} kind="empty" message={t(query || status !== "all" ? "admin.resources.requests.emptyFiltered" : "admin.resources.requests.empty")} picture={query || status !== "all" ? undefined : "table"} />
           : <tbody>{rows.map((request) => <tr key={request.ID} data-testid={`request-${request.ID}`}>
             <td><span className="block font-medium leading-tight">{request.EventName || request.EventTag}</span><span className="text-xs text-muted-foreground"><TimeText iso={request.RequestedAt}>{formatDateTime(request.RequestedAt, { dateStyle: "short", timeStyle: "short" })}</TimeText></span></td>
             <td className="!whitespace-normal py-1"><Asked request={request} /></td>

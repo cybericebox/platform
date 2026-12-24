@@ -202,7 +202,7 @@ export function AuditLogPage() {
         <table aria-label={t("admin.audit.table")} aria-busy={refreshing} className="ib-table min-w-[960px]">
           <thead><tr>{COLUMNS.map(sortHeader)}</tr></thead>
           {state ? <TableState colSpan={COLUMNS.length} kind={state}
-            message={state === "error" ? t("admin.audit.loadError") : t(filtered ? "admin.audit.emptyFiltered" : "admin.audit.empty")}
+            message={state === "error" ? t("admin.audit.loadError") : t(filtered ? "admin.audit.emptyFiltered" : "admin.audit.empty")} picture={filtered ? undefined : "table"}
             error={failed?.cause} onRetry={() => setReload((value) => value + 1)} /> : (
             <tbody>
               {rows.map((row) => {
