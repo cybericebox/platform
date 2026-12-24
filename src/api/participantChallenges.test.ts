@@ -56,6 +56,12 @@ describe("getChallengeSolves", () => {
 });
 
 describe("openLabLink", () => {
+    it("asks for the screen of a virtual machine by the access kind, without a port", async () => {
+        const {openLabLink} = await import("./participantChallenges");
+        fetchMock.mockResolvedValue(reply({Data: {URL: "https://pc-x--vnc.labs.test/_auth", Grant: "g", ExpiresAt: "2026-09-30T13:00:00Z"}}));
+        await openLabLink("e1", "c1", "pc", 0, false, undefined, true);
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({Device: "pc", Access: "vnc"});
+    });
     it("retains exact link identity and decimal revision for a known Lab", async () => {
         const {openLabLink} = await import("./participantChallenges");
         fetchMock.mockResolvedValue(reply({Data: linkResponse}));

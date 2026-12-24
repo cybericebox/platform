@@ -26,6 +26,16 @@ describe("MachineList", () => {
         fireEvent.click(screen.getByRole("button", {name: "Відкрити"}));
         expect(onOpen).toHaveBeenCalledWith("portal", 443);
     });
+    it("names the kind of access and opens the screen of a virtual machine, or says it is still starting", () => {
+        const onOpen = vi.fn();
+        const {rerender} = render(<MachineList onOpen={onOpen} access={[{Device: "desktop", Port: 0, Protocol: "vnc", URL: "https://desktop-x--vnc.lab.test/"}]} />);
+        expect(screen.getByText("Екран", {selector: "span"})).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", {name: "Екран"}));
+        expect(onOpen).toHaveBeenCalledWith("desktop", 0, true);
+        rerender(<MachineList onOpen={onOpen} access={[{Device: "desktop", Port: 0, Protocol: "vnc", URL: ""}]} />);
+        expect(screen.queryByRole("button", {name: "Екран"})).toBeNull();
+        expect(screen.getByRole("status").textContent).toBe("Ще запускається…");
+    });
     it("offers the VPN in the header only while it is not connected, and keeps the columns when a cell is empty", () => {
         const connect = vi.fn();
         const {container, rerender} = render(<MachineList onOpen={vi.fn()} connectVpn={connect} access={[

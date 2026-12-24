@@ -42,6 +42,7 @@
 .event-machine{display:grid;grid-template-columns:120px minmax(0,1.2fr) minmax(0,1fr) 112px;align-items:center;gap:var(--ib-3);min-height:44px;border-bottom:1px solid var(--ib-line);font-size:var(--ib-fs-14)}
 .event-machine>:last-child{justify-self:end}
 .event-machine__name{font-family:var(--ib-mono);font-weight:var(--ib-w-medium);color:var(--ib-ink)}
+.event-machine__type{color:var(--ib-ink-2);font-size:var(--ib-fs-13);white-space:nowrap}
 .event-machine__value{display:inline-flex;align-items:center;gap:var(--ib-1);min-width:0;overflow-wrap:anywhere}
 .event-machine__value .ib-icon-btn svg{width:14px;height:14px}
 @media (max-width:760px){
