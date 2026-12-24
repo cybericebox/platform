@@ -2,10 +2,10 @@ package eventself
 
 import (
 	"context"
-	"github.com/gofrs/uuid"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
@@ -90,6 +90,9 @@ func (h *Handler) publicPage(ctx *gin.Context) {
 // MaxContentHold is the longest a page read is held for its moment: it stays inside the write timeout of the server.
 const MaxContentHold = 8 * time.Second
 
+// sharedReadLimit is the longest one read made for many guests may take.
+const sharedReadLimit = 10 * time.Second
+
 // holdMargin puts the read just past the moment, so the event clock has reached it.
 const holdMargin = 20 * time.Millisecond
 
@@ -134,8 +137,10 @@ func (h *Handler) readPublicPage(ctx *gin.Context, eventID uuid.UUID, key string
 	if access.UserID != nil {
 		return h.useCase.GetPublicEventPage(ctx, eventID, slug, access)
 	}
-	shared := context.WithoutCancel(ctx.Request.Context())
+	// The read is shared, so it does not end with the reader who began it, only with its own limit.
 	view, err, _ := h.pageReads.Do(eventID.String()+"|"+slug+"|"+key, func() (any, error) {
+		shared, cancel := context.WithTimeout(context.WithoutCancel(ctx.Request.Context()), sharedReadLimit)
+		defer cancel()
 		return h.useCase.GetPublicEventPage(shared, eventID, slug, access)
 	})
 	if err != nil {

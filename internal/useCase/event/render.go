@@ -28,6 +28,8 @@ type EventRenderManifestView struct {
 	Audience   string
 	Page       RenderPageInfo
 	CacheUntil int64
+	// passed is the moment the revision was counted from.
+	passed time.Time
 }
 type EventRenderPageView struct {
 	Images    map[string]RenderImageDimensions
@@ -40,9 +42,33 @@ type EventRenderPageView struct {
 	NextChangeAt *time.Time
 }
 
-func renderRevision(revision string, phase eventModel.LifecycleStatus) string {
-	hash := sha256.Sum256([]byte(fmt.Sprintf("%s:%d", revision, phase)))
+// renderRevision names one exact content: the published source, the phase of the event and, within a phase, the last
+// moment passed at which blocks change (a date of the event, or one a block is set to appear at).
+func renderRevision(revision string, phase eventModel.LifecycleStatus, passed time.Time) string {
+	hash := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%d", revision, phase, passed.UnixNano())))
 	return hex.EncodeToString(hash[:])
+}
+
+// renderMoments are the moments at which the content of a page of the event may change by the clock.
+func renderMoments(l eventModel.Lifecycle, showFrom []time.Time) []time.Time {
+	out := append([]time.Time{l.PublishAt, l.StartAt}, showFrom...)
+	for _, at := range []*time.Time{l.FinishAt, l.ManualFinishAt, l.WithdrawAt} {
+		if at != nil {
+			out = append(out, *at)
+		}
+	}
+	return out
+}
+
+// lastPassed is the latest of the moments that has come; zero when none has.
+func lastPassed(moments []time.Time, now time.Time) time.Time {
+	var out time.Time
+	for _, at := range moments {
+		if !at.After(now) && at.After(out) {
+			out = at
+		}
+	}
+	return out
 }
 
 // GetEventRenderManifest is intentionally independent of GetEventInfo (which
@@ -88,16 +114,18 @@ func (u *EventUseCase) GetEventRenderManifest(ctx context.Context, eventID uuid.
 		}
 	}
 	until := now.Add(time.Second)
-	for _, at := range []*time.Time{&e.Lifecycle.PublishAt, &e.Lifecycle.StartAt, e.Lifecycle.EffectiveFinishAt(), e.Lifecycle.WithdrawAt, &e.AvailableFrom, &e.ArchiveAt} {
-		if at != nil && at.After(now) && at.Before(until) {
-			until = *at
+	moments := renderMoments(e.Lifecycle, meta.ShowFrom)
+	for _, at := range append([]time.Time{e.AvailableFrom, e.ArchiveAt}, moments...) {
+		if at.After(now) && at.Before(until) {
+			until = at
 		}
 	}
 	audience := "public"
 	if preview {
 		audience = "staff"
 	}
-	return EventRenderManifestView{Event: info, Revision: renderRevision(meta.Revision, phase), Audience: audience, Page: RenderPageInfo{Slug: meta.Slug, Title: meta.Title}, CacheUntil: until.UnixMilli()}, nil
+	passed := lastPassed(moments, now)
+	return EventRenderManifestView{passed: passed, Event: info, Revision: renderRevision(meta.Revision, phase, passed), Audience: audience, Page: RenderPageInfo{Slug: meta.Slug, Title: meta.Title}, CacheUntil: until.UnixMilli()}, nil
 }
 
 func (u *EventUseCase) GetEventRenderPage(ctx context.Context, eventID uuid.UUID, slug, revision string, preview bool, now time.Time) (EventRenderPageView, error) {
@@ -115,7 +143,7 @@ func (u *EventUseCase) GetEventRenderPage(ctx context.Context, eventID uuid.UUID
 	if !meta.Allowed {
 		return EventRenderPageView{}, eventModel.ErrEventNotFound.Err()
 	}
-	if renderRevision(meta.Revision, before.Event.Status) != revision {
+	if renderRevision(meta.Revision, before.Event.Status, before.passed) != revision {
 		return EventRenderPageView{}, ErrRenderRevisionChanged
 	}
 	if err = validateContentAudience(document, eventContentModel.PageVisibilityPublic); err != nil {

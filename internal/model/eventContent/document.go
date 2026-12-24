@@ -27,10 +27,10 @@ func validContentHref(raw string) bool {
 type BlockType string
 
 const (
-	BlockSection   BlockType = "section"
+	BlockSection BlockType = "section"
 	// BlockPending holds the place of a block whose time has not come. Only the public answers carry it: it is never
 	// saved.
-	BlockPending BlockType = "pending"
+	BlockPending   BlockType = "pending"
 	BlockText      BlockType = "text"
 	BlockField     BlockType = "field"
 	BlockFacts     BlockType = "facts"

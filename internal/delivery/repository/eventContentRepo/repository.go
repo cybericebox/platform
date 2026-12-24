@@ -220,11 +220,33 @@ func timePtr(value pgtype.Timestamptz) *time.Time {
 type RenderMetadata struct {
 	Revision, Slug, Title string
 	Allowed               bool
+	// ShowFrom are the moments blocks of the page are set to appear at.
+	ShowFrom []time.Time
 }
 
 func (r *Repository) RenderMetadata(ctx context.Context, eventID uuid.UUID, slug string) (RenderMetadata, error) {
 	row, err := r.q.GetEventRenderMetadata(ctx, postgres.GetEventRenderMetadataParams{EventID: eventID, PageSlug: slug})
-	return RenderMetadata{Revision: row.Revision, Slug: row.Slug, Title: row.Title, Allowed: row.Allowed}, err
+	if err != nil {
+		return RenderMetadata{}, err
+	}
+	var dates []string
+	if len(row.ShowDates) > 0 {
+		if err = json.Unmarshal(row.ShowDates, &dates); err != nil {
+			return RenderMetadata{}, err
+		}
+	}
+	return RenderMetadata{Revision: row.Revision, Slug: row.Slug, Title: row.Title, Allowed: row.Allowed, ShowFrom: moments(dates)}, nil
+}
+
+// moments reads the dates that are dates; a block with another value has no moment.
+func moments(dates []string) []time.Time {
+	var out []time.Time
+	for _, date := range dates {
+		if at, err := time.Parse(time.RFC3339, date); err == nil {
+			out = append(out, at)
+		}
+	}
+	return out
 }
 
 // RenderDocument reads only the published common document with its atomic revision.
@@ -237,5 +259,9 @@ func (r *Repository) RenderDocument(ctx context.Context, eventID uuid.UUID, slug
 	if row.Allowed {
 		err = json.Unmarshal(row.Document, &doc)
 	}
-	return RenderMetadata{Revision: row.Revision, Slug: row.Slug, Title: row.Title, Allowed: row.Allowed}, doc, err
+	var dates []string
+	for _, block := range doc.Blocks {
+		dates = append(dates, block.ShowFromDate)
+	}
+	return RenderMetadata{Revision: row.Revision, Slug: row.Slug, Title: row.Title, Allowed: row.Allowed, ShowFrom: moments(dates)}, doc, err
 }
