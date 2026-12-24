@@ -15,7 +15,7 @@ afterEach(() => setLang("uk"))
 
 describe("a language switch in the editor", () => {
   it("keeps the same text field of the theory, its unsaved inserts and what was typed", async () => {
-    const theory = { ...flagTask("task_1", "Read"), Kind: "theory" as const, Content: [contentToForm({ Type: "embed", Url: "" }, 0)] }
+    const theory = { ...flagTask("task_1", "Read"), Kind: "theory" as const, Content: [contentToForm({ Type: "embed" }, 0)] }
     const { values } = renderInEditor(<TasksView />, { variants: [{ tasks: [theory] }] })
     // The editor takes its document a tick after it mounts.
     await act(async () => {})
