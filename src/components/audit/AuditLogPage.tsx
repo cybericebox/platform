@@ -76,7 +76,6 @@ function ExportMenu({ filters, disabled }: { filters: AuditFilters; disabled: bo
 
 /** The objects of an entry by their kept names; only what still exists is a link. */
 function AuditTargets({ targets }: { targets: AuditRecord["Targets"] }) {
-  const t = useT()
   if (!targets?.length) return <span className="text-muted-foreground">—</span>
   return <ul className="flex min-w-0 flex-col gap-0.5">{targets.map((target) => {
     const kind = kindName(target.Kind)
