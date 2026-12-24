@@ -53,9 +53,12 @@ describe('TopologyDiagram', () => {
     const ready = container.querySelector('[data-testid="node-d1"] [data-node-status="ready"]')!
     expect(ready).toHaveAttribute('aria-label', 'ed.c.diagram.status.ready')
     expect(ready.querySelector('title')).toHaveTextContent('ed.c.diagram.status.ready')
-    expect(ready.querySelector('svg')).not.toBeNull()
-    expect(container.querySelector('[data-testid="node-d2"] [data-node-status="failed"]')).not.toBeNull()
-    expect(container.querySelector('[data-testid="node-d1"] [data-selection-outline]')).toHaveClass('stroke-[var(--ib-ok)]')
+    // A ready node has its bar, a failed one a «!» and the danger colour; the outline stays the selection's.
+    expect(ready.querySelector('line')).not.toBeNull()
+    const failed = container.querySelector('[data-testid="node-d2"] [data-node-status="failed"]')!
+    expect(failed).toHaveTextContent('!')
+    expect(container.querySelector('[data-testid="node-d2"] [data-topology-glyph]')).toHaveClass('text-destructive')
+    expect(container.querySelector('[data-testid="node-d1"] [data-selection-outline]')).toHaveClass('stroke-transparent')
   })
 
   it('draws no status mark without a status, and no port labels below the minimum scale', () => {
@@ -388,9 +391,9 @@ describe('TopologyDiagram', () => {
     expect(Number(host.querySelector('[data-selection-outline]')?.getAttribute('width'))).toBeLessThan(34)
     expect(host.querySelector('[data-selection-outline]')).toHaveClass('stroke-primary')
     expect(host.querySelector('[data-icon-hitbox]')).toHaveClass('stroke-transparent')
-    const internetTopology = { ...topology, Devices: [...topology.Devices, internetGateway] }
-    const round = render(<TopologyDiagram topology={internetTopology} selectedNodes={['internet']} />)
-    expect(Number(round.container.querySelector('[data-testid="node-internet"] circle[data-selection-outline]')?.getAttribute('r'))).toBeLessThan(19)
+    const routerTopology = { ...topology, VisualRender: { version: 1, icons: { d1: 'router' } } }
+    const round = render(<TopologyDiagram topology={routerTopology} selectedNodes={['d1']} />)
+    expect(Number(round.container.querySelector('[data-testid="node-d1"] circle[data-selection-outline]')?.getAttribute('r'))).toBeLessThan(19)
   })
 
   it('uses a visual-only pictogram override without changing the device type', () => {
@@ -457,7 +460,7 @@ describe('TopologyDiagram', () => {
       VisualRender: { version: 1, positions: { d1: { x: 0.2, y: 0.4 }, internet: { x: 0.8, y: 0.4 } } },
     }
     const { container } = render(<TopologyDiagram topology={connected} />)
-    expect(container.querySelector('[data-edge="e0"]')).toHaveAttribute('d', 'M 204.67 224 L 752.56 224')
+    expect(container.querySelector('[data-edge="e0"]')).toHaveAttribute('d', 'M 203.08 224 L 751.38 224')
     expect(container.querySelector('[data-edge="e0"]')?.parentElement?.querySelectorAll('circle')).toHaveLength(0)
   })
 

@@ -9,9 +9,8 @@ import { LoadingArea } from "@/components/ui/spinner"
 import type { SelectMenuOption } from "@/components/ui/select-menu"
 import { MAX_DEVICE_NAME_LEN, type DraftFormValues } from "@/lib/exerciseSchemas"
 import { resourcesFor, selectedPreset } from "@/lib/deviceResources"
-import { TOPOLOGY_ICONS, topologyIconFor, type TopologyIconKey } from "@/lib/topologyIcons"
-import { SelectMenu } from "@/components/ui/select-menu"
-import { TopologyGlyph } from "../../../TopologyGlyph"
+import { topologyIconFor } from "@/lib/topologyIcons"
+import { IconPicker } from "../IconPicker"
 import { fieldProps } from "../../fieldErrors"
 import { DeviceImageField } from "../../../ImageUpload"
 import { ResourceSelect } from "../../../ResourceSelect"
@@ -60,23 +59,18 @@ export function MainSection({ variantIndex, deviceIndex, disabled, linkedBaseInd
     if (renameDeviceOpponentsInForm({ getValues, setValue }, variantIndex, deviceId, from, getValues(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Name`) ?? "")) editStart.current = null
   }
   const visual = useWatch({ control, name: `Variants.${variantIndex}.Topology.VisualRender` })
-  const icon = topologyIconFor({ ID: deviceId, Type: "node" }, visual ?? null)
   /** The pictogram of the device on the schema is the editor's own (VisualRender.icons), not a field of the device. */
   function setIcon(next: string) {
     const current = getValues(`Variants.${variantIndex}.Topology.VisualRender`) ?? {}
     const icons = current.icons && typeof current.icons === "object" && !Array.isArray(current.icons) ? current.icons as Record<string, unknown> : {}
     setValue(`Variants.${variantIndex}.Topology.VisualRender`, { ...current, version: 1, icons: { ...icons, [deviceId]: next } }, { shouldDirty: true })
   }
-  const iconOptions = (Object.keys(TOPOLOGY_ICONS) as TopologyIconKey[]).map((key) => ({
-    value: key, label: t(`admin.exTopo.icon.${key}`),
-    content: <span className="flex items-center gap-2"><TopologyGlyph kind={key} className="h-5 w-5 shrink-0" /><span className="whitespace-nowrap">{t(`admin.exTopo.icon.${key}`)}</span></span>,
-    triggerContent: <span className="flex items-center gap-2"><TopologyGlyph kind={key} className="h-5 w-5 shrink-0" />{t(`admin.exTopo.icon.${key}`)}</span>,
-  }))
   const profile = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Profile` })
   const preset = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.ResourcePreset` })
 
   const system = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.System` }) ?? "linux"
   const vm = profile === "vm"
+  const icon = topologyIconFor({ ID: deviceId, Type: "node", Profile: profile }, visual ?? null)
   // What the new profile cannot have is dropped from the device at once.
   function changeProfile(next: string) {
     const device = getValues(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}`)
@@ -125,7 +119,7 @@ export function MainSection({ variantIndex, deviceIndex, disabled, linkedBaseInd
       help={{ intro: t("ed.c.h.security"), items: [{ term: t("admin.exTopo.security.standard"), text: t("ed.c.h.securityStandard") }, { term: t("admin.exTopo.security.extended"), text: t("ed.c.h.securityExtended") }] }} />}
     <div className="min-w-0">
       <FieldLabel as="span" className="mb-1" text={t("ed.c.main.icon")} help={{ intro: t("ed.c.main.iconHelp"), default: t("ed.c.main.iconDefault") }} />
-      <SelectMenu {...fieldProps(`${dp}.Icon`, undefined)} ariaLabel={t("ed.c.main.icon")} value={icon} disabled={disabled} options={iconOptions} onChange={setIcon} className="w-full" menuClassName="max-h-72 overflow-y-auto" />
+      <IconPicker id={fieldProps(`${dp}.Icon`, undefined).id} ariaLabel={t("ed.c.main.icon")} value={icon} disabled={disabled} onChange={setIcon} />
     </div>
     {vm && <details className="min-w-0 @md:col-span-2">
       <summary className="w-fit cursor-pointer text-sm font-medium text-primary">{t("ed.c.vm.advanced")}</summary>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import * as PopoverPrimitive from "@radix-ui/react-popover"
-import { Cable, Check, ChevronDown, Clock, Globe, Hourglass, Maximize, Pencil, Power, Settings2, Trash2, TriangleAlert, X, ZoomIn, ZoomOut } from "lucide-react"
+import { Cable, ChevronDown, Globe, Maximize, Pencil, Settings2, Trash2, TriangleAlert, ZoomIn, ZoomOut } from "lucide-react"
 import { cn } from "@/utils/cn"
 import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
@@ -28,10 +28,8 @@ import { TopologyContextMenu, type TopologyMenuEntry } from "./TopologyContextMe
 
 /** The stage of a node in a running lab (the test lab view): shown as an outline and a mark with a title, so it reads without colour. */
 export type TopologyNodeStatus = "pending" | "starting" | "initializing" | "ready" | "failed"
-const STATUS_ICON = { pending: Clock, starting: Power, initializing: Hourglass, ready: Check, failed: X } as const
-const STATUS_OUTLINE: Record<TopologyNodeStatus, string> = {
-  pending: "stroke-[var(--ib-warn)]", starting: "stroke-[var(--ib-warn)]", initializing: "stroke-[var(--ib-warn)]", ready: "stroke-[var(--ib-ok)]", failed: "stroke-destructive",
-}
+/** How a node looks in a running lab: waiting is faded on a dashed pad, starting half faded, a failed one in the danger colour. */
+const STATUS_GLYPH: Record<TopologyNodeStatus, string> = { pending: "text-foreground opacity-40", starting: "text-foreground opacity-60", initializing: "text-foreground opacity-60", ready: "text-foreground", failed: "text-destructive" }
 
 type NodeKind = "device" | "forwarding" | "vpn" | "internet"
 type DiagramNode = { key: string; label: string; kind: NodeKind; icon?: TopologyIconKey; external?: boolean }
@@ -49,18 +47,17 @@ const DEFAULT_SIZE = { width: 960, height: 560 }
 const ICON_SIZE = 56
 const GLYPH_SIZE = 38
 const GLYPH_UNIT = GLYPH_SIZE / 24
+/** Half sizes of each drawing on the 24-unit grid: where a link ends and what the selection outlines. */
+const extent = (halfX: number, halfY: number, radius?: number) => ({ halfX: halfX * GLYPH_UNIT, halfY: halfY * GLYPH_UNIT, ...(radius ? { radius: radius * GLYPH_UNIT } : {}) })
 const GLYPH_BOUNDS: Record<TopologyGlyphKind, { halfX: number; halfY: number; radius?: number }> = {
-  host: { halfX: 8 * GLYPH_UNIT, halfY: 10 * GLYPH_UNIT },
-  switch: { halfX: 10 * GLYPH_UNIT, halfY: 10 * GLYPH_UNIT },
-  "switch-l3": { halfX: 10 * GLYPH_UNIT, halfY: 10 * GLYPH_UNIT },
-  hub: { halfX: 10 * GLYPH_UNIT, halfY: 8 * GLYPH_UNIT },
-  router: { halfX: 10 * GLYPH_UNIT, halfY: 10 * GLYPH_UNIT, radius: 10 * GLYPH_UNIT },
-  firewall: { halfX: 9 * GLYPH_UNIT, halfY: 10.5 * GLYPH_UNIT },
-  vpn: { halfX: 8.75 * GLYPH_UNIT, halfY: 10.75 * GLYPH_UNIT },
-  internet: { halfX: 9.75 * GLYPH_UNIT, halfY: 9.75 * GLYPH_UNIT, radius: 9.75 * GLYPH_UNIT },
+  router: extent(10, 10, 10), switch: extent(10, 10), "switch-l3": extent(10.5, 10.5), hub: extent(10, 7.5), wifi: extent(8, 9), proxy: extent(10, 8), internet: extent(10.5, 7),
+  host: extent(7, 9.5), vm: extent(10, 10), web: extent(9.5, 8.5), mail: extent(9.5, 7), dns: extent(11, 7), database: extent(8, 9.5), files: extent(9, 8), dc: extent(9.5, 8),
+  workstation: extent(9.5, 8.5), laptop: extent(10, 7.5), phone: extent(5.5, 9.5), printer: extent(9, 9),
+  firewall: extent(9.5, 8), vpn: extent(8, 10), ids: extent(10, 6.5), ips: extent(8.5, 10), siem: extent(10, 9), attacker: extent(10.5, 10.5),
+  camera: extent(8, 8.5), plc: extent(11, 8),
 }
-/** The shield of the VPN pictogram on its 24-unit grid (half width 8, half height 10 around 12,12). */
-const SHIELD_PATH = "M12 2 20 5v6c0 5-3.1 8.3-8 11-4.9-2.7-8-6-8-11V5z"
+/** The shield of the VPN pictogram on its 24-unit grid. */
+const SHIELD_PATH = "M12 2.5 20 5.5v5.5c0 5-3.2 8.3-8 10.5-4.8-2.2-8-5.5-8-10.5V5.5Z"
 const OUTLINE_GAP = 4
 const LABEL_GAP = 17
 const PORT_LABEL_DISTANCE = 32
@@ -331,8 +328,7 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
     }
   }, [])
   const closeContext = useCallback(() => setContext(null), [])
-  const outlineClass = (key: string) => nodeStatus?.[key] ? STATUS_OUTLINE[nodeStatus[key]!]
-    : selectedNodes.includes(key) ? "stroke-primary" : "stroke-transparent group-hover:stroke-primary/60 group-focus-visible:stroke-primary"
+  const outlineClass = (key: string) => selectedNodes.includes(key) ? "stroke-primary" : "stroke-transparent group-hover:stroke-primary/60 group-focus-visible:stroke-primary"
   const { nodes, edges } = useMemo(() => {
     const nodes: DiagramNode[] = topology.Devices.map((d, index) => ({
       key: d.ID,
@@ -801,7 +797,7 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
               event.preventDefault()
               commitPosition(node.key, { x: p.x + delta[0], y: p.y + delta[1] })
             }}>
-            <TopologyGlyph kind={glyph} x={p.x - GLYPH_SIZE / 2} y={p.y - GLYPH_SIZE / 2} width={GLYPH_SIZE} height={GLYPH_SIZE} className="text-foreground" />
+            <TopologyGlyph kind={glyph} x={p.x - GLYPH_SIZE / 2} y={p.y - GLYPH_SIZE / 2} width={GLYPH_SIZE} height={GLYPH_SIZE} className={nodeStatus?.[node.key] ? STATUS_GLYPH[nodeStatus[node.key]!] : "text-foreground"} />
             {node.external && <g data-external-badge role="img" aria-label={t("admin.exTopo.externalAccess")} className="text-foreground">
               <title>{t("admin.exTopo.externalAccess")}</title>
               <circle cx={p.x + GLYPH_SIZE / 2 - 2} cy={p.y - GLYPH_SIZE / 2 + 2} r={8} className="fill-background stroke-border" />
@@ -819,7 +815,7 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
               : <rect data-selection-outline x={p.x - glyphBounds.halfX - 2} y={p.y - glyphBounds.halfY - 2}
                   width={(glyphBounds.halfX + 2) * 2} height={(glyphBounds.halfY + 2) * 2} rx={3} fill="none" strokeWidth={1.5}
                   pointerEvents="none" className={outlineClass(node.key)} />}
-            {nodeStatus?.[node.key] && <StatusMark status={nodeStatus[node.key]!} x={p.x + GLYPH_SIZE / 2 - 2} y={p.y + GLYPH_SIZE / 2 - 2} />}
+            {nodeStatus?.[node.key] && <StatusMark status={nodeStatus[node.key]!} x={p.x} y={p.y} />}
             {editingLabel?.key === node.key ? <foreignObject data-node-rename
               x={Math.max(8, Math.min(W - 248, labelX - 120))} y={labelY - 22} width={240} height={editingLabel.error ? 64 : 40}
               onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}
@@ -944,11 +940,14 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
 
 /** A small mark at the node's corner: an icon per stage and a title, never colour alone. */
 function StatusMark({ status, x, y }: { status: TopologyNodeStatus; x: number; y: number }) {
-  const Icon = STATUS_ICON[status]
   const label = t(`ed.c.diagram.status.${status}`)
-  return <g data-node-status={status} role="img" aria-label={label}>
+  const half = GLYPH_SIZE / 2
+  const bar = (from: number, to: number, className: string) => <line x1={x + from} x2={x + to} y1={y + half + 3} y2={y + half + 3} strokeWidth={3} strokeLinecap="round" className={className} />
+  return <g data-node-status={status} role="img" aria-label={label} pointerEvents="none">
     <title>{label}</title>
-    <circle cx={x} cy={y} r={8} className="fill-background stroke-border" />
-    <Icon aria-hidden="true" x={x - 6} y={y - 6} width={12} height={12} className={status === "failed" ? "text-destructive" : status === "ready" ? "text-[var(--ib-ok)]" : "text-[var(--ib-warn)]"} />
+    {status === "ready" && bar(-9, 9, "stroke-[var(--ib-ok)]")}
+    {(status === "starting" || status === "initializing") && <>{bar(-9, 9, "stroke-border")}{bar(-9, -1, "stroke-[var(--ib-ok)] motion-safe:animate-pulse")}</>}
+    {status === "pending" && <rect x={x - half - 3} y={y - half - 3} width={GLYPH_SIZE + 6} height={GLYPH_SIZE + 6} rx={9} fill="none" strokeDasharray="3 3" className="stroke-muted-foreground" />}
+    {status === "failed" && <><circle cx={x + half - 2} cy={y - half + 2} r={7} className="fill-destructive" /><text x={x + half - 2} y={y - half + 5.5} textAnchor="middle" fontSize={10} fontWeight={700} className="fill-background">!</text></>}
   </g>
 }

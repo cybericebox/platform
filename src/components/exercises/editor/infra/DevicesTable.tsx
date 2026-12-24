@@ -20,7 +20,7 @@ import { parsePlatformRef } from "../../ImageUpload"
 
 function accessWords(access: DraftFormValues["Variants"][number]["Topology"]["Devices"][number]["Access"]): string {
   if (access.length === 0) return t("ed.c.devices.accessNone")
-  return access.map((entry) => entry.Kind === "http" ? t("ed.c.devices.accessWeb") : entry.Kind === "terminal" ? t("ed.c.devices.accessTerminal") : entry.Kind.toUpperCase()).join(", ")
+  return access.map((entry) => entry.Kind === "http" ? t("ed.c.devices.accessWeb") : entry.Kind === "terminal" ? t("ed.c.devices.accessTerminal") : entry.Kind === "vnc" ? t("ed.c.vm.screen") : entry.Kind.toUpperCase()).join(", ")
 }
 
 /** “Devices”: every node of the schema in one table; the name shows it on the schema, the row actions open the editor or remove it. */
