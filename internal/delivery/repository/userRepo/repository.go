@@ -74,7 +74,6 @@ type Queries interface {
 	MarkUserInvitationSent(ctx context.Context, arg postgres.MarkUserInvitationSentParams) (int64, error)
 }
 
-// ListParams is the keyset-page + role-filter query for the admin user list.
 // PeopleFilter narrows people by access group, event and last sign-in. Every
 // field that is set narrows; the values of one field add up. Zero means any.
 type PeopleFilter struct {
@@ -88,6 +87,7 @@ type PeopleFilter struct {
 	ActiveDays int32
 }
 
+// ListParams is the keyset-page + role-filter query for the admin user list.
 type ListParams struct {
 	PeopleFilter
 	Search          string
@@ -169,7 +169,6 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]userModel.Us
 	return out, nil
 }
 
-// Count returns the number of users matching the search/roles filter.
 // Choosable counts which of the events and groups a filter names exist; an
 // archived group does not count.
 func (r *Repository) Choosable(ctx context.Context, eventIDs, groupIDs []uuid.UUID) (events, groups int, err error) {
@@ -190,6 +189,7 @@ func (r *Repository) Choosable(ctx context.Context, eventIDs, groupIDs []uuid.UU
 	return events, groups, nil
 }
 
+// Count returns the number of users matching the search/roles filter.
 func (r *Repository) Count(ctx context.Context, search string, roles []string, status string) (int64, error) {
 	return r.q.CountUsers(ctx, postgres.CountUsersParams{Search: search, Roles: roles, Status: status})
 }
