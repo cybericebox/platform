@@ -9,6 +9,10 @@
 @import '../styles/touch.css';
 @import '../styles/cfg.css';
 @import '../styles/module-cover.css';
+@import '../styles/ds-table.css';
+@import '../styles/ds-page-header.css';
+@import '../styles/ds-pagination.css';
+@import '../styles/ds-table-app.css';
 @import '../styles/panel.css';
 
 /* Viewing an exercise (no edit mode, a version, a read-only catalog task): the values are read, not typed, so a

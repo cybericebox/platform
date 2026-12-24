@@ -41,3 +41,12 @@ export function localizedError(err: unknown): string {
   if (err instanceof ApiError && isOverloadError(err)) return t("error.overloaded")
   return t("error.generic")
 }
+
+/** The catalog text of the error, or the page's own words when it has none. */
+export function errorOr(err: unknown, fallback: string): string {
+  if (err instanceof ApiError && (err.code != null || err.status === 429 || isOverloadError(err))) {
+    const message = localizedError(err)
+    if (message !== t("error.generic")) return message
+  }
+  return fallback
+}

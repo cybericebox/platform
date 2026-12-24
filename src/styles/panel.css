@@ -20,3 +20,5 @@
 
 /* A working tool: its body text is one step smaller than on the public sites. */
 :root { --ib-fs-14: 13px; }
+/* The page is grey, its blocks are white, as in the admin panel. */
+.general-section, .general-facts { background: var(--card); }
