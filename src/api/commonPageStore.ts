@@ -75,7 +75,9 @@ export class CommonPageStore {
                     if (response.status!==200) throw new RenderReadError(response.status,response.requestId);
                     const value=z.object({Data:bundleSchema}).parse(response.body).Data;
                     if (value.Revision!==manifest.Revision || value.Event.EventID!==manifest.Event.EventID || value.Page.Slug!==slug) throw new RenderReadError(409);
-                    return {value:project(value)};
+                    // A page that changes at a moment is not reused past it.
+                    const changes=value.NextChangeAt ? Date.parse(value.NextChangeAt):NaN;
+                    return {value:project(value),...(changes>this.now() ? {validUntil:changes}:{})};
                 });
                 if (!this.alive(context)) return null;
                 // A slow fill must not outlive visibility, event binding or the reader's grant.

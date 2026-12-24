@@ -27,7 +27,7 @@ export function usePartNamesAtTheirTime({queryKey, screen, readAt, read, lostOn,
         ask: async (at, signal) => {
             try {
                 const next = await read(at, signal);
-                return {serverNow: Date.parse(next.ServerNow ?? ""), apply: () => { queryClient.setQueryData(queryKey, next); }};
+                return {serverNow: Date.parse(next.ServerNow ?? ""), next: next.NextChangeAt ?? null, apply: () => { queryClient.setQueryData(queryKey, next); }};
             } catch (error) {
                 if (lostOn(error)) return "lost";
                 throw error;

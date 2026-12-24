@@ -77,6 +77,21 @@ it("asks again when the answer came before the moment", async () => {
     expect(view.getByRole("heading", {name: "Secret"})).toBeTruthy();
 });
 
+it("takes a moved moment from an answer that came before the old one", async () => {
+    const moved = new Date(first + 120_000).toISOString();
+    const fetcher = vi.fn()
+        .mockImplementationOnce(async () => answer(first + 26_000, [section("open", "Open"), stub], moved))
+        .mockImplementation(async () => answer(first + 120_020, [section("open", "Open"), section("secret", "Secret")], null));
+    vi.stubGlobal("fetch", fetcher);
+    const view = render(page());
+    await wait(60_000);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await wait(60_000);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect((fetcher.mock.calls[1] as unknown as [string])[0]).toContain(encodeURIComponent(moved));
+    expect(view.getByRole("heading", {name: "Secret"})).toBeTruthy();
+});
+
 it("tries again after a failure and reads the whole page anew when the block reads keep failing", async () => {
     const fetcher = vi.fn().mockRejectedValue(new TypeError("offline"));
     vi.stubGlobal("fetch", fetcher);

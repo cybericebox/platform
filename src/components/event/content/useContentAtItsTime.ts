@@ -57,8 +57,9 @@ export function useContentAtItsTime({eventID, slug, source, initial, onLost}: {
             if (!response.ok) throw new Error(`Page unavailable: ${response.status}`);
             const data = answerSchema.parse(await response.json()).Data;
             const serverNow = Date.parse(data.ServerNow ?? "");
-            return {serverNow, apply: async ({clockOffset, stopped}) => {
-                const next = data.NextChangeAt && Date.parse(data.NextChangeAt) > Date.parse(at) ? data.NextChangeAt : null;
+            return {serverNow, next: data.NextChangeAt ?? null, apply: async ({clockOffset, stopped}) => {
+                // A moment already past is not waited for again; a moved one (earlier or later) is taken as it is.
+                const next = data.NextChangeAt && Date.parse(data.NextChangeAt) > serverNow ? data.NextChangeAt : null;
                 const previous = content!.document;
                 const change = blockChange(previous, data.Page.Document);
                 await preloadPictures(change.added);

@@ -13,6 +13,8 @@ const ATTEMPTS = 5;
 export type MomentAnswer = {
     // The server's clock of the answer.
     serverNow: number;
+    // The moment the answer announces next.
+    next: string | null;
     // Shows the answer. clockOffset is the server clock minus this one, taken when it arrived; stopped tells that the
     // page moved on meanwhile.
     apply: (next: {clockOffset: number; stopped: () => boolean}) => void | Promise<void>;
@@ -72,8 +74,8 @@ export function useAtItsMoment({moment, source, clockOffset, ask, onLost}: {
                 }
                 if (!Number.isFinite(answer.serverNow)) throw new Error("Answer without the server clock");
                 const received = answer.serverNow - Date.now();
-                if (answer.serverNow < at) {
-                    // Asked too early for the server to hold: its clock is the one to count by.
+                if (answer.serverNow < at && answer.next === moment) {
+                    // Answered before the moment (the server did not hold the read): its clock is the one to count by.
                     offset = received;
                     arm(Math.max(left() - AHEAD_MIN_MS, RETRY_MS));
                     return;
