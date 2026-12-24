@@ -1029,6 +1029,7 @@
   "exercises.grants.loadError": "Не вдалося завантажити доступ",
   "exercises.grants.nameAuthor": "Призначити автора",
   "exercises.grants.noName": "Без імені",
+  "exercises.grants.handedOver": "Автор модуля тепер {email}",
   "exercises.grants.handOver": "Передати",
   "exercises.grants.handOverTitle": "Передати авторство?",
   "exercises.grants.handOverDescription": "Роздавати доступ зможе лише новий автор.",

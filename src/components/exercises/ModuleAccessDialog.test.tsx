@@ -12,13 +12,16 @@ vi.mock("@/api/exercises/grants", async (orig) => ({
 }))
 
 import { ApiError } from "@/api/client"
+import { toast } from "@/components/ui/toast"
 import { changeModuleRole, giveModuleAccess, listGroupOptions, listModuleGrants, setModuleAuthor, takeModuleAccess, type ModuleGrant } from "@/api/exercises/grants"
 import { ModuleAccessDialog } from "./ModuleAccessDialog"
 
 const grant = (ID: string, SubjectID: string, Role: string, extra: Partial<ModuleGrant> = {}): ModuleGrant =>
   ({ ID, SubjectType: "user", SubjectID, SubjectName: SubjectID, SubjectEmail: `${SubjectID}@example.test`, Role, ExpiresAt: null, AttachedEvents: 0, ...extra })
 const LIST = [grant("g0", "author", "module_owner"), grant("g1", "olena", "module_uses", { AttachedEvents: 3 }), grant("g2", "andrii", "module_export")]
-const open = () => render(<ModuleAccessDialog moduleId="m1" onClose={vi.fn()} onAuthorChanged={vi.fn()} />)
+const onClose = vi.fn()
+const onHandedOver = vi.fn()
+const open = () => render(<ModuleAccessDialog moduleId="m1" onClose={onClose} onAuthorChanged={vi.fn()} onHandedOver={onHandedOver} />)
 const choose = async (trigger: string, option: RegExp) => {
   fireEvent.keyDown(screen.getByRole("button", { name: trigger }), { key: "ArrowDown" })
   fireEvent.click(await screen.findByRole("menuitemradio", { name: option }))
@@ -87,6 +90,12 @@ describe("module access: the author", () => {
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "next@example.test" } })
     fireEvent.click(within(dialog).getByRole("button", { name: "exercises.grants.handOver" }))
     await waitFor(() => expect(setModuleAuthor).toHaveBeenCalledWith("m1", "next@example.test"))
+    // Both dialogs close with a word on who the author is; the list, no longer theirs to read, is not read again.
+    await waitFor(() => expect(onHandedOver).toHaveBeenCalled())
+    expect(onClose).toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledWith('exercises.grants.handedOver {"email":"next@example.test"}')
+    expect(listModuleGrants).toHaveBeenCalledTimes(1)
+    expect(toast.error).not.toHaveBeenCalled()
   })
 })
 

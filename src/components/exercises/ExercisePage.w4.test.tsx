@@ -6,13 +6,14 @@ import type { Version } from "@/api/exercises/versions"
 
 const h = vi.hoisted(() => ({
   push: vi.fn(),
+  replace: vi.fn(),
   access: null as ExerciseAccess | null,
   returnUrl: null as string | null,
 }))
 
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { ID: "user-1" }, isLoading: false, can: () => false }) }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: h.push, replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: h.push, replace: h.replace }), useSearchParams: () => new URLSearchParams() }))
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }))
@@ -31,6 +32,7 @@ vi.mock("@/api/exercises/deploy", () => ({ checkDeployFlag: vi.fn(), getTestRunL
   destroyDeploy: vi.fn().mockResolvedValue(undefined), openDeployLink: vi.fn(),
 }))
 vi.mock("@/api/exercises/proposals", () => ({ proposeExercise: vi.fn() }))
+vi.mock("@/api/exercises/grants", async (orig) => ({ ...(await orig<typeof import("@/api/exercises/grants")>()), listModuleGrants: vi.fn(), setModuleAuthor: vi.fn(), listGroupOptions: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/api/events/list", () => ({ listEventOptions: vi.fn().mockResolvedValue([{ ID: "ev9", Name: "Spring Cup", Tag: "spring" }]), listNearestEvents: vi.fn().mockResolvedValue([{ ID: "ev9", Name: "Spring Cup", Tag: "spring" }]), getEventOption: vi.fn().mockRejectedValue(new Error("missing")) }))
 vi.mock("@/api/exercises/versions", () => ({
   EMPTY_VERSION_ID: "00000000-0000-0000-0000-000000000000",
@@ -42,6 +44,8 @@ vi.mock("@/api/exercises/versions", () => ({
 import { createExercise, getExercise } from "@/api/exercises/catalog"
 import { deployVariant, listDeploys } from "@/api/exercises/deploy"
 import { proposeExercise } from "@/api/exercises/proposals"
+import { listModuleGrants, setModuleAuthor } from "@/api/exercises/grants"
+import { ApiError } from "@/api/client"
 import { getDraft, getVersion, listVersions, saveDraft } from "@/api/exercises/versions"
 import { OWNERSHIP } from "@/test/exerciseFixtures"
 import { ExercisePage } from "./ExercisePage"
@@ -187,6 +191,23 @@ describe("exercise editor — W4 rights", () => {
     fireEvent.click(screen.getByRole("button", { name: "admin.exPage.test.open" }))
     expect(h.push).toHaveBeenCalledWith("/test?exercise=ex-1&deploy=run-1")
     expect(deployVariant).not.toHaveBeenCalled()
+  })
+
+  it("goes to the catalog after a hand-over that leaves the module closed to the former author", async () => {
+    h.access = adminAccess
+    vi.mocked(getExercise).mockResolvedValueOnce({ ...base, Permissions: all }).mockRejectedValue(new ApiError(403, null))
+    vi.mocked(listModuleGrants).mockResolvedValue([{ ID: "g0", SubjectType: "user", SubjectID: "user-1", SubjectName: "Me", SubjectEmail: "me@example.test", Role: "module_owner", ExpiresAt: null, AttachedEvents: 0 }])
+    vi.mocked(setModuleAuthor).mockResolvedValue(undefined)
+    render(<ExercisePage exerciseId="ex-1" versionId={null} />)
+    await screen.findByRole("heading", { level: 1 })
+    fireEvent.keyDown(screen.getByRole("button", { name: "admin.exPage.action.more" }), { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("menuitem", { name: "exercises.grants.menu" }))
+    fireEvent.click(await screen.findByRole("button", { name: "exercises.grants.handOver" }))
+    const dialog = await screen.findByRole("dialog", { name: "exercises.grants.handOverTitle" })
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "next@example.test" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "exercises.grants.handOver" }))
+    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/"))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
   it("lets full access open the access list of a catalog module it did not write", async () => {

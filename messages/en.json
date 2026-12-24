@@ -1029,6 +1029,7 @@
   "exercises.grants.loadError": "Could not load the access list",
   "exercises.grants.nameAuthor": "Name the author",
   "exercises.grants.noName": "No name",
+  "exercises.grants.handedOver": "{email} is now the author of the module",
   "exercises.grants.handOver": "Hand over",
   "exercises.grants.handOverTitle": "Hand the module over?",
   "exercises.grants.handOverDescription": "Only the new author will be able to give access.",

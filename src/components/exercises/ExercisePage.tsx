@@ -59,6 +59,7 @@ import { useExerciseLeaveGuard } from "@/lib/useExerciseLeaveGuard"
 import { useRole } from "@/lib/useRole"
 import { useExerciseAccess } from "@/components/shell/AccessContext"
 import { getExercise } from "@/api/exercises/catalog"
+import { ApiError } from "@/api/client"
 import { toastApiError } from "@/components/ui/toastApiError"
 import { headerStatus } from "@/lib/catalogList"
 import { useReturnContext } from "@/components/shell/ReturnContext"
@@ -173,6 +174,16 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   }, [replacementJob, editor, dialog, replacementError])
   const saveStatus = editor.autosave.status
   // A new task without a name is not on the server: only this browser holds it.
+  // What the person holds on the module changed: read it again, or leave when it is not theirs to open any more.
+  async function refreshExercise(id: string) {
+    try {
+      editor.setExercise(await getExercise(id))
+    } catch (error) {
+      if (!(error instanceof ApiError && (error.status === 403 || error.status === 404))) { toastApiError(error); return }
+      leave.allowNavigation()
+      router.replace("/")
+    }
+  }
   const leave = useExerciseLeaveGuard(
     () => editing && (exercise !== null ? (saveStatus === "pending" || saveStatus === "saving" || saveStatus === "error") : editor.hasLocalDraft()),
     () => editing && exercise === null && editor.hasLocalDraft(),
@@ -481,7 +492,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
       onClose={() => setDialog(null)} prepareReplacement={editor.prepareImportReplacement} cancelReplacement={editor.cancelImportReplacement}
       recordDispatch={editor.recordImportDispatch} onReconcile={editor.reconcileImportReplacement} />}
     {dialog === "export" && exercise && <ExportDialog exerciseIds={[exercise.ID]} onClose={() => setDialog(null)} />}
-    {dialog === "access" && exercise && <ModuleAccessDialog moduleId={exercise.ID} onClose={() => setDialog(null)} onAuthorChanged={() => void getExercise(exercise.ID).then(editor.setExercise).catch(toastApiError)} />}
+    {dialog === "access" && exercise && <ModuleAccessDialog moduleId={exercise.ID} onClose={() => setDialog(null)} onAuthorChanged={() => void refreshExercise(exercise.ID)}
+      onHandedOver={() => void refreshExercise(exercise.ID)} />}
     {dialog === "duplicate" && exercise && <DuplicateDialog module={{ ID: exercise.ID, Name: exercise.Name }} onClose={() => setDialog(null)} />}
     {dialog === "propose" && exercise && <ProposeDialog exerciseId={exercise.ID} onClose={() => setDialog(null)}
       onProposed={(proposal) => { editor.setExercise({ ...exercise, PendingProposalID: proposal.ID }); setDialog(null) }} />}
