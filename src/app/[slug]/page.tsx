@@ -25,5 +25,5 @@ export default async function ContentPage({params}: {params: Promise<{slug: stri
     // This server-only request snapshot becomes the client's deterministic initial clock.
     // eslint-disable-next-line react-hooks/purity
     const initialNow = Date.now();
-    return <><LiveContentBlocks initialNow={initialNow} imageDimensions={bundle.Images} revision={bundle.Revision} eventID={event.EventID} document={content.Page.Document} initialVariables={content.Variables} title={content.Page.Title} coverImage={event.PreviewPicture} page={slug} /><PageConfirmGate eventID={event.EventID} slug={slug} /></>;
+    return <><LiveContentBlocks initialNow={initialNow} nextChangeAt={bundle.NextChangeAt} imageDimensions={bundle.Images} revision={bundle.Revision} eventID={event.EventID} document={content.Page.Document} initialVariables={content.Variables} title={content.Page.Title} coverImage={event.PreviewPicture} page={slug} /><PageConfirmGate eventID={event.EventID} slug={slug} /></>;
 }

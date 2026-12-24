@@ -14,6 +14,8 @@ import {EventLoading} from "../EventLoading";
 import {NotFoundScreen} from "../NotFoundScreen";
 import {requireApiOrigin} from "@/utils/origins";
 import {t} from "@/i18n/t";
+import {useContentAtItsTime} from "./useContentAtItsTime";
+import {BlocksAnnouncement} from "./BlocksAnnouncement";
 
 async function getVisiblePage(eventID: string, slug: string): Promise<EventPageContent | null> {
     const api = requireApiOrigin();
@@ -57,6 +59,14 @@ export function ClientContentPage({slug, publicEventID}: {slug: string; publicEv
         enabled: !!eventID,
         retry: false,
     });
+    const read = page.data;
+    const serverNow = read && "ServerNow" in read ? Date.parse(read.ServerNow ?? "") : NaN;
+    const timed = useContentAtItsTime({
+        eventID: eventID ?? "", slug, source: `${slug}|${page.dataUpdatedAt}`,
+        initial: read ? {document: read.Page.Document, variables: read.Variables, serverNow, nextChangeAt: "NextChangeAt" in read ? read.NextChangeAt ?? null : null,
+            clockOffset: Number.isFinite(serverNow) ? serverNow - page.dataUpdatedAt : undefined} : null,
+        onLost: () => void page.refetch(),
+    });
     if (!eventID || page.isPending) return <EventLoading event={privateEvent} label={t("content.page.loading")} />;
     if (page.isError) {
         const missing = page.error instanceof ManageApiError && [403, 404].includes(page.error.status);
@@ -64,6 +74,9 @@ export function ClientContentPage({slug, publicEventID}: {slug: string; publicEv
         return <NotFoundScreen block title={t("content.page.missing")} body={t("content.page.missingDescription")} />;
     }
     const awaits = !preview.active && "AwaitsConfirmation" in page.data && page.data.AwaitsConfirmation === true;
-    const blocks = <ContentBlocks document={page.data.Page.Document} variables={page.data.Variables} title={page.data.Page.Title} coverImage={privateEvent?.PreviewPicture} eventID={eventID} page={slug} />;
+    const blocks = <>
+        <ContentBlocks document={timed.content!.document} variables={timed.content!.variables} title={page.data.Page.Title} coverImage={privateEvent?.PreviewPicture} eventID={eventID} page={slug} />
+        <BlocksAnnouncement announced={timed.announced} />
+    </>;
     return awaits ? <>{blocks}<BlockingPageConfirm eventID={eventID} slug={slug} /></> : blocks;
 }

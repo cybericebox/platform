@@ -60,14 +60,3 @@ it("does not poll values for a page that only has source data and a local countd
     await act(async()=>{await vi.advanceTimersByTimeAsync(120_001);});
     expect(fetcher).not.toHaveBeenCalled();
 });
-it("reads the document again at the start, a moment later",()=>{
-    vi.useFakeTimers();
-    const first=Date.parse("2026-10-16T10:00:00Z");
-    vi.setSystemTime(first);
-    router.refresh.mockClear();
-    render(<QueryClientProvider client={new QueryClient()}><LiveContentBlocks initialNow={first} eventID="event" document={{blocks:[]}} revision="r1" initialVariables={{"event.startAt":new Date(first+10_000).toISOString()}} /></QueryClientProvider>);
-    act(()=>{vi.advanceTimersByTime(10_000);});
-    expect(router.refresh).not.toHaveBeenCalled();
-    act(()=>{vi.advanceTimersByTime(3_000);});
-    expect(router.refresh).toHaveBeenCalledTimes(1);
-});

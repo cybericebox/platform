@@ -489,6 +489,7 @@
   "common.busy.returning": "Returning…",
   "common.busy.copying": "Copying…",
   "common.busy.disbanding": "Disbanding…",
+  "content.blocks.added": "New content has appeared on the page",
   "content.banner.alt": "Event banner",
   "content.countdown.days.few": "days",
   "content.countdown.days.many": "days",

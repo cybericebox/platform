@@ -489,6 +489,7 @@
   "common.busy.returning": "Повертаємо…",
   "common.busy.copying": "Створюємо копію…",
   "common.busy.disbanding": "Розпускаємо…",
+  "content.blocks.added": "На сторінці зʼявився новий вміст",
   "content.banner.alt": "Банер заходу",
   "content.countdown.days.few": "дні",
   "content.countdown.days.many": "днів",
