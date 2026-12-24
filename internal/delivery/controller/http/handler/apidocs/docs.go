@@ -41150,6 +41150,14 @@ const docTemplate = `{
                 "Device"
             ],
             "properties": {
+                "Access": {
+                    "description": "Access is http (default) or vnc: the screen of a vm device, for which Port is ignored.",
+                    "type": "string",
+                    "enum": [
+                        "http",
+                        "vnc"
+                    ]
+                },
                 "Device": {
                     "type": "string"
                 },
@@ -41877,6 +41885,14 @@ const docTemplate = `{
         "event.previewProxyRequest": {
             "type": "object",
             "properties": {
+                "Access": {
+                    "description": "Access is http (default) or vnc: the screen of a vm device, for which Port is ignored.",
+                    "type": "string",
+                    "enum": [
+                        "http",
+                        "vnc"
+                    ]
+                },
                 "Device": {
                     "type": "string"
                 },
@@ -47896,6 +47912,14 @@ const docTemplate = `{
                 "Device"
             ],
             "properties": {
+                "Access": {
+                    "description": "Access is http (default) or vnc: the screen of a vm device, for which Port is ignored.",
+                    "type": "string",
+                    "enum": [
+                        "http",
+                        "vnc"
+                    ]
+                },
                 "Device": {
                     "type": "string"
                 },
@@ -50487,6 +50511,14 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "Guest": {
+                    "description": "Guest (a vm device only) says which agents run in its guest; absent until the laboratory has said.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/labview.GuestResponse"
+                        }
+                    ]
+                },
                 "Limit": {
                     "description": "Limit is the code of a resource limit the device hits (\"device_cpu_limit\": more than half of its CPU periods\nare throttled; the frontend says «device hits the CPU limit»); absent when none. Only the test run reports it.",
                     "type": "string"
@@ -50537,11 +50569,12 @@ const docTemplate = `{
             ],
             "properties": {
                 "Access": {
-                    "description": "Access is http (default) or terminal: the console of the device. For terminal Port is ignored and the link opens the\ndevice's own console host (the url of its terminal access entry). 404 (33518) when the lab cannot give a console link.",
+                    "description": "Access is http (default), terminal (the console of the device) or vnc (the screen of a vm device). For the last two\nPort is ignored and the link opens the device's own host of that access. 404 (33518) when the lab cannot give it.",
                     "type": "string",
                     "enum": [
                         "http",
-                        "terminal"
+                        "terminal",
+                        "vnc"
                     ]
                 },
                 "Device": {
@@ -50972,7 +51005,7 @@ const docTemplate = `{
                     }
                 },
                 "System": {
-                    "description": "System (linux|windows) and Hardware (fast|compatible) are reserved for the vm profile.",
+                    "description": "System (linux, the default, or windows) and Hardware (fast|compatible, stored only) belong to the vm profile.",
                     "type": "string",
                     "enum": [
                         "linux",
@@ -50982,6 +51015,14 @@ const docTemplate = `{
                 "Type": {
                     "description": "Type is node, unmanaged-switch, hub, vpn_gateway or internet_gateway; the former value container is still read as a\nnode with the container profile.",
                     "type": "string"
+                },
+                "VM": {
+                    "description": "VM (a vm node only) holds the firmware, the disk size and the clipboard agent; absent means the defaults.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.vmDTO"
+                        }
+                    ]
                 },
                 "WaitReadyFile": {
                     "description": "WaitReadyFile: the device counts as ready only once the application creates /run/ready inside it. A port\npublished through the web proxy is checked automatically either way. Container devices only.",
@@ -53414,6 +53455,26 @@ const docTemplate = `{
                 }
             }
         },
+        "exercise.vmDTO": {
+            "type": "object",
+            "properties": {
+                "ClipboardAgent": {
+                    "type": "boolean"
+                },
+                "DiskSizeGiB": {
+                    "description": "DiskSizeGiB is how much the guest may write over the image disk, 0..1024; 0 is the laboratory's default.",
+                    "type": "integer"
+                },
+                "Firmware": {
+                    "description": "Firmware is bios (the default when empty) or uefi.",
+                    "type": "string",
+                    "enum": [
+                        "bios",
+                        "uefi"
+                    ]
+                }
+            }
+        },
         "exerciseModel.AccessKind": {
             "type": "string",
             "enum": [
@@ -55833,6 +55894,17 @@ const docTemplate = `{
                 },
                 "ReverseConnections": {
                     "description": "ReverseConnections (a VPN gateway, organizers and authors only): the exercise lets devices of the lab start connections\nto the VPN clients through this gateway.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "labview.GuestResponse": {
+            "type": "object",
+            "properties": {
+                "ClipboardAgent": {
+                    "type": "boolean"
+                },
+                "GuestAgent": {
                     "type": "boolean"
                 }
             }

@@ -3785,6 +3785,13 @@ definitions:
     type: object
   event.moderatorsLabLinkRequest:
     properties:
+      Access:
+        description: 'Access is http (default) or vnc: the screen of a vm device,
+          for which Port is ignored.'
+        enum:
+        - http
+        - vnc
+        type: string
       Device:
         type: string
       Port:
@@ -4300,6 +4307,13 @@ definitions:
     type: object
   event.previewProxyRequest:
     properties:
+      Access:
+        description: 'Access is http (default) or vnc: the screen of a vm device,
+          for which Port is ignored.'
+        enum:
+        - http
+        - vnc
+        type: string
       Device:
         type: string
       Port:
@@ -8486,6 +8500,13 @@ definitions:
     type: object
   eventself.labLinkRequest:
     properties:
+      Access:
+        description: 'Access is http (default) or vnc: the screen of a vm device,
+          for which Port is ignored.'
+        enum:
+        - http
+        - vnc
+        type: string
       Device:
         type: string
       Port:
@@ -10315,6 +10336,11 @@ definitions:
         description: |-
           Bootstrap is the device's bootstrap (Phase pending, done or failed, its attempts and the author's reason); absent for a
           device without one.
+      Guest:
+        allOf:
+        - $ref: '#/definitions/labview.GuestResponse'
+        description: Guest (a vm device only) says which agents run in its guest;
+          absent until the laboratory has said.
       Limit:
         description: |-
           Limit is the code of a resource limit the device hits ("device_cpu_limit": more than half of its CPU periods
@@ -10349,11 +10375,12 @@ definitions:
     properties:
       Access:
         description: |-
-          Access is http (default) or terminal: the console of the device. For terminal Port is ignored and the link opens the
-          device's own console host (the url of its terminal access entry). 404 (33518) when the lab cannot give a console link.
+          Access is http (default), terminal (the console of the device) or vnc (the screen of a vm device). For the last two
+          Port is ignored and the link opens the device's own host of that access. 404 (33518) when the lab cannot give it.
         enum:
         - http
         - terminal
+        - vnc
         type: string
       Device:
         type: string
@@ -10692,8 +10719,8 @@ definitions:
           $ref: '#/definitions/exercise.serialPortDTO'
         type: array
       System:
-        description: System (linux|windows) and Hardware (fast|compatible) are reserved
-          for the vm profile.
+        description: System (linux, the default, or windows) and Hardware (fast|compatible,
+          stored only) belong to the vm profile.
         enum:
         - linux
         - windows
@@ -10703,6 +10730,11 @@ definitions:
           Type is node, unmanaged-switch, hub, vpn_gateway or internet_gateway; the former value container is still read as a
           node with the container profile.
         type: string
+      VM:
+        allOf:
+        - $ref: '#/definitions/exercise.vmDTO'
+        description: VM (a vm node only) holds the firmware, the disk size and the
+          clipboard agent; absent means the defaults.
       WaitReadyFile:
         description: |-
           WaitReadyFile: the device counts as ready only once the application creates /run/ready inside it. A port
@@ -12440,6 +12472,21 @@ definitions:
           $ref: '#/definitions/exercise.variantStatsResponse'
         type: array
       VersionID:
+        type: string
+    type: object
+  exercise.vmDTO:
+    properties:
+      ClipboardAgent:
+        type: boolean
+      DiskSizeGiB:
+        description: DiskSizeGiB is how much the guest may write over the image disk,
+          0..1024; 0 is the laboratory's default.
+        type: integer
+      Firmware:
+        description: Firmware is bios (the default when empty) or uefi.
+        enum:
+        - bios
+        - uefi
         type: string
     type: object
   exerciseModel.AccessKind:
@@ -14182,6 +14229,13 @@ definitions:
         description: |-
           ReverseConnections (a VPN gateway, organizers and authors only): the exercise lets devices of the lab start connections
           to the VPN clients through this gateway.
+        type: boolean
+    type: object
+  labview.GuestResponse:
+    properties:
+      ClipboardAgent:
+        type: boolean
+      GuestAgent:
         type: boolean
     type: object
   labview.ParticipantLabResponse:
