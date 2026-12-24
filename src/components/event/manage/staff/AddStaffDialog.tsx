@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState, type FormEvent} from "react";
 import {toast} from "react-hot-toast";
 import {errorDetailCode} from "@/api/apiErrors";
@@ -11,7 +12,6 @@ import {isoOf} from "@/components/event/manage/stagesModel";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {hasEnd, roleLabel} from "./staffModel";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -19,6 +19,7 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // «Додати»: an address, a role and, where the role has one, the end. The answer is the same for an address that has an account and
 // for one that has not, so the page says only that it is added; the row says the rest.
 export function AddStaffDialog({eventID, roles, onClose, onAdded}: {eventID: string; roles: string[]; onClose: () => void; onAdded: () => Promise<void> | void}) {
+    const t = useT()
     const [email, setEmail] = useState("");
     const [role, setRole] = useState(roles[0] ?? "");
     const [until, setUntil] = useState("");

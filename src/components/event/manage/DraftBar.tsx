@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {RotateCcw, Send} from "lucide-react";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
@@ -38,6 +39,7 @@ export function DraftBar({state, busy, canManage, invalid, onSave, onPublish, on
     onRevertLocal: () => void;
     onDiscardDraft?: () => Promise<string | null>;
 }) {
+    const t = useT()
     const [confirmDiscard, setConfirmDiscard] = useState(false);
     const [discardError, setDiscardError] = useState("");
     // “Cancel” drops every unsaved edit, so it asks first.

@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {BoardStage, OwnChallenge} from "@/api/participantChallenges";
 import {t, tPlural} from "@/i18n/t";
 
@@ -29,7 +30,7 @@ export function formatFileSize(bytes: number): string {
 export function formatClock(iso: string, seconds = false): string {
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleTimeString("uk-UA", {hour: "2-digit", minute: "2-digit", ...(seconds ? {second: "2-digit"} : {}), hour12: false});
+    return date.toLocaleTimeString(getLocale(), {hour: "2-digit", minute: "2-digit", ...(seconds ? {second: "2-digit"} : {}), hour12: false});
 }
 
 export function difficultyLabel(difficulty: OwnChallenge["Snapshot"]["difficulty"]): string {

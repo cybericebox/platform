@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode} from "react";
 import Link from "next/link";
 import {usePathname} from "next/navigation";
@@ -8,7 +9,6 @@ import {Bell, ChevronLeft, ChevronRight, ClipboardList, FileText, Flag, Menu, Tr
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {getNavigationPages} from "@/api/navigationPages";
 import {getPendingEventForms} from "@/api/participantEventForms";
-import {t} from "@/i18n/t";
 import {useScrollMemory} from "./useScrollMemory";
 import {STORAGE_TOWER_COLLAPSED} from "@/utils/storageKeys";
 import {EventBrandLogo} from "./EventBrandLogo";
@@ -37,6 +37,7 @@ export function towerClock(event: Pick<PublicEventInfo, "StartTime" | "FinishTim
 }
 
 function TowerClock({event}: {event: PublicEventInfo}) {
+    const t = useT()
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
         const id = setInterval(() => setNow(Date.now()), 1000);
@@ -69,6 +70,7 @@ function useCollapsed(): [boolean, (next: boolean) => void] {
 // that opens from under the top bar (AGENTS.md «Mobile menu»): the bar stays, the page behind is inert, and
 // Esc, a tap outside or a link closes it.
 export function ParticipantFrame({event, participant, children}: {event: PublicEventInfo; participant: ParticipantContextValue; children: ReactNode}) {
+    const t = useT()
     const path = usePathname() ?? "";
     const eventOnly = useEventOnly();
     // another account starts its bell from nothing
@@ -158,6 +160,7 @@ export function ParticipantFrame({event, participant, children}: {event: PublicE
 }
 
 function MobileClock({event}: {event: PublicEventInfo}) {
+    const t = useT()
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
         const id = setInterval(() => setNow(Date.now()), 1000);

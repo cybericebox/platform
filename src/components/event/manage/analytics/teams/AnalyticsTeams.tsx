@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {Fragment, useState} from "react";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
 import {ChevronDown, ChevronRight} from "lucide-react";
@@ -9,7 +11,6 @@ import {getAnalyticsUsage} from "@/api/manageAnalyticsUsage";
 import {LiveStatus} from "@/components/event/manage/LiveStatus";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {ManageTable, type ManageTableState} from "@/components/event/manage/ManageTable";
-import {t} from "@/i18n/t";
 import {SortHeader, TableToolbar} from "../../TableFilters";
 import type {FilterSpec} from "../../tableFilterModel";
 import {useTableState} from "../../useTableState";
@@ -30,7 +31,7 @@ import "./teams.css";
 
 export const TEAMS_POLL_SECONDS = 15;
 
-const number = new Intl.NumberFormat("uk-UA");
+const number = () => new Intl.NumberFormat(getLocale());
 const statuses: StandStatus[] = ["failed", "creating", "not_deployed", "ready", "removed"];
 const statusTone: Record<StandStatus, string> = {ready: "ib-tag--ok", failed: "ib-tag--danger", creating: "ib-tag--warn", not_deployed: "", removed: ""};
 const noMatrix: AnalyticsMatrix = {Tasks: [], Teams: [], Cells: [], Period: {From: "", To: ""}};
@@ -38,6 +39,7 @@ const noMatrix: AnalyticsMatrix = {Tasks: [], Teams: [], Cells: [], Period: {Fro
 // «Команди» (in an individual event «Учасники»): the stands and the usage of the old pages, one row per team. The table
 // comes first: on the day it is what one looks for; the totals follow.
 export function AnalyticsTeams() {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const {teamMode, tm} = useModeText();
@@ -89,8 +91,8 @@ export function AnalyticsTeams() {
                     <tr>
                         <td><button className="ib-icon-btn ib-icon-btn--sm" type="button" aria-expanded={expanded} aria-label={t("manage.analytics.usage.toggle", {name: row.name})} onClick={() => setOpen(expanded ? null : row.id)}><Chevron size={16} aria-hidden="true" /></button></td>
                         <td><strong>{row.name}</strong></td>
-                        <td className="ib-num">{row.points === null ? noValue : number.format(row.points)}</td>
-                        <td className="ib-num">{row.solved === null ? noValue : number.format(row.solved)}</td>
+                        <td className="ib-num">{row.points === null ? noValue : number().format(row.points)}</td>
+                        <td className="ib-num">{row.solved === null ? noValue : number().format(row.solved)}</td>
                         {filter.task && <td>{row.task === "untouched" || !row.task ? <span className="event-manage-table__dim">{t("manage.analytics.progress.matrix.untouched")}</span>
                             : <span className={`ib-tag ib-tag--sm ${row.task === "solved" ? "ib-tag--ok" : "ib-tag--warn"}`}>{t(`manage.analytics.teams.task.${row.task}`)}</span>}</td>}
                         <td className="event-manage-table__nowrap">{activity(row)}</td>

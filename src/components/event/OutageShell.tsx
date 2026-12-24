@@ -1,14 +1,15 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {PublicEventInfo} from "@/types/publicEventInfo";
 import {EventBrandLogo} from "./EventBrandLogo";
-import {t} from "@/i18n/t";
 
 // The shell frame without data, shown while the API is unreachable: the guest
 // navbar, or the /manage sidebar and top bar, around an empty content area. The
 // outage modal sits on top of it. Without event data it carries the platform
 // crest and name.
 export function OutageShell({manage = false, event = null}: {manage?: boolean; event?: PublicEventInfo | null}) {
+    const t = useT()
     const name = event?.Name || t("meta.brand");
     if (manage) {
         return <div className="event-manage-frame">

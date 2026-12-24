@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useQuery} from "@tanstack/react-query";
 import {getManageEmailTemplates} from "@/api/manageEmailTemplates";
 import {getManageNotificationSubscriptions, channelSignals} from "@/api/manageNotifications";
@@ -7,10 +8,10 @@ import {useManager} from "@/components/event/manage/ManagerShell";
 import {TemplateList} from "@/components/event/manage/notifications/TemplateList";
 import {CustomTemplateCreate, useCustomTemplates} from "@/components/event/manage/notifications/CustomTemplateCreate";
 import {useSubscriptionToggle} from "@/components/event/manage/notifications/useSubscriptionToggle";
-import {t} from "@/i18n/t";
 
 // “Emails”: the emails of the event, like admin's template list.
 export default function ManageEmailPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const subscriptions = useQuery({queryKey: ["event-manage-notification-subscriptions", eventID], queryFn: () => getManageNotificationSubscriptions(eventID), refetchOnWindowFocus: false});

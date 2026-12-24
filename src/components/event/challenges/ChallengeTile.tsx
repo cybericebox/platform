@@ -1,9 +1,9 @@
+import { useT } from "@/i18n/useT"
 import type {CSSProperties} from "react";
 import {BookOpen, Check, Network} from "lucide-react";
 import type {OwnChallenge} from "@/api/participantChallenges";
 import {EventBrandLogo} from "@/components/event/EventBrandLogo";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 import {awardedPoints, difficultyLabel, isDone, isTheory, isUnscored, lockedLabel} from "./challengeBoardModel";
 import {pointsLabel} from "./hintModel";
 
@@ -13,6 +13,7 @@ export function ChallengeTile({challenge, showDifficulty = true, accepted = fals
     accepted?: boolean;
     onOpen: (challenge: OwnChallenge, tile: HTMLButtonElement) => void;
 }) {
+    const t = useT()
     const name = challenge.Snapshot.name;
     const theory = isTheory(challenge);
     const unscored = isUnscored(challenge);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useEffect} from "react";
@@ -31,6 +32,7 @@ function changeSummary(change: ResourceChange): string {
 }
 
 export function ResourcesPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const query = useQuery({queryKey: ["event-management-resources", eventID], queryFn: () => getManageResources(eventID), refetchInterval: 30_000, refetchOnWindowFocus: false, placeholderData: previous => previous});

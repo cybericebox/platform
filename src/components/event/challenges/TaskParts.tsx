@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {Copy, ExternalLink, Monitor, Shield} from "lucide-react";
 import type {LabRuntime} from "@/api/manageLabs";
@@ -17,6 +18,7 @@ const accessTypeLabel = (protocol: string) => protocol === "vnc" ? t("challenges
 // The machines of the task as a list: the name, the address and the login with a copy button each. A web entry, a
 // terminal and a screen open through the lab proxy (the button); without an address the row names the kind of access.
 export function MachineList({access, onOpen, connectVpn}: {access: LabRuntime["Access"]; onOpen: (device: string, port: number, screen?: boolean) => void; connectVpn?: () => void}) {
+    const t = useT()
     if (access.length === 0) return null;
     return <section className="event-machines" aria-label={t("challenges.machines")}>
         {connectVpn && <div className="event-machines__head"><button type="button" className="ib-btn ib-btn--sm ib-btn--ghost" onClick={connectVpn}><Shield aria-hidden="true" />{t("challenges.machines.connect")}</button></div>}
@@ -38,6 +40,7 @@ export function MachineList({access, onOpen, connectVpn}: {access: LabRuntime["A
 }
 
 function CopyValue({value, plain = false}: {value: string; plain?: boolean}) {
+    const t = useT()
     const [done, setDone] = useState(false);
     return <span className="event-machine__value">
         <span className={plain ? undefined : "ib-num"}>{value}</span>
@@ -49,6 +52,7 @@ function CopyValue({value, plain = false}: {value: string; plain?: boolean}) {
 
 // «Розвʼязали: 11 команд» under the question's name; the list of who solved it opens on a click. Nobody yet: nothing.
 export function TaskSolves({challenge, eventID, teamMode, moderators, isPreview}: {challenge: OwnChallenge; eventID: string; teamMode: boolean; moderators: boolean; isPreview: boolean}) {
+    const t = useT()
     const [open, setOpen] = useState(false);
     const count = challenge.SolveCount;
     if (count === 0) return null;

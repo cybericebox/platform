@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {AnalyticsInactive, AnalyticsMatrix} from "@/api/manageAnalyticsTasks";
 import type {AnalyticsStands, StandTeam} from "@/api/manageAnalyticsStands";
 import type {UsageUser} from "@/api/manageAnalyticsUsage";
@@ -52,10 +53,10 @@ const taskOrder: MatrixCellKind[] = ["solved", "tried", "untouched"];
 
 // The server order (by rank) until a column is chosen.
 export function selectTeams(rows: TeamRow[], team: string | null, search: string, filters: TableFilter[], sort: TableSort): TeamRow[] {
-    const needle = search.trim().toLocaleLowerCase("uk");
+    const needle = search.trim().toLocaleLowerCase(getLocale());
     const statuses = filters.flatMap(filter => filter.Key === "status" && filter.Op === "any" ? filter.Values : []);
     const kept = rows.filter(row => (!team || row.id === team)
-        && (!needle || [row.name, ...row.users.map(user => user.UserName)].some(value => value.toLocaleLowerCase("uk").includes(needle)))
+        && (!needle || [row.name, ...row.users.map(user => user.UserName)].some(value => value.toLocaleLowerCase(getLocale()).includes(needle)))
         && (!statuses.length || (!!row.stand && statuses.includes(row.stand.Status))));
     return sortRows(kept, sort, (row, key) => {
         switch (key) {

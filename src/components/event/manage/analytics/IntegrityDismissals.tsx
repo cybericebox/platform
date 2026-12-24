@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -12,7 +13,6 @@ import {
 import {ManageTable, type ManageTableState} from "@/components/event/manage/ManageTable";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
-import {t} from "@/i18n/t";
 import {useModeText} from "./modeText";
 import {formatDateTime} from "./analyticsFormat";
 import {integrityDismissalsKey, integrityFlagsKey, integrityKey, kindLabel} from "./integrityModel";
@@ -30,6 +30,7 @@ export function integrityErrorMessage(error: unknown, fallback: string): string 
 export type DismissDraft = {item: IntegrityItem; kind: IntegrityKind; keyValue: string; scope: DismissScope; note: string; busy: boolean; error: string | null; noteError?: string | null};
 
 export function DismissDialog({draft, onChange, onClose, onDone}: {draft: DismissDraft | null; onChange: (patch: Partial<DismissDraft>) => void; onClose: () => void; onDone: () => void}) {
+    const t = useT()
     const {teamMode} = useModeText();
     const {event} = useManager();
     const queryClient = useQueryClient();
@@ -80,6 +81,7 @@ export function DismissDialog({draft, onChange, onClose, onDone}: {draft: Dismis
 }
 
 export function DismissalsPanel() {
+    const t = useT()
     const {teamMode} = useModeText();
     const {event, canManage} = useManager();
     const eventID = event.EventID;

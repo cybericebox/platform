@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState, type FormEvent, type ReactNode} from "react";
@@ -14,7 +15,6 @@ import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {exerciseListKey} from "@/components/event/manage/exercises/useBoardSets";
@@ -22,6 +22,7 @@ import {exerciseListKey} from "@/components/event/manage/exercises/useBoardSets"
 
 // `after`: what stands under the form. It comes with the form, so that it is not pushed down when the form arrives.
 export function RegistrationSettings({after}: {after?: ReactNode} = {}) {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();

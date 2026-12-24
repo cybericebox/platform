@@ -1,11 +1,12 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {ReactNode} from "react";
 import {ChevronDown} from "lucide-react";
-import {t} from "@/i18n/t";
 
 // The one required mark: the star is decoration, the screen reader hears “Required question”.
 export function RequiredMark() {
+    const t = useT()
     return <span className="ib-field__req"><span aria-hidden="true">*</span><span className="ib-sr"> {t("forms.field.required")}</span></span>;
 }
 
@@ -48,6 +49,7 @@ export function QuestionSelect({value, onChange, options, ...rest}: {
     onChange: (value: string) => void;
     options: readonly string[];
 } & ReturnType<typeof questionControlProps>) {
+    const t = useT()
     return <span className="ib-select">
         <select {...rest} className="ib-input" value={value} onChange={event => onChange(event.target.value)}>
             <option value="">{t("common.chooseOption")}</option>

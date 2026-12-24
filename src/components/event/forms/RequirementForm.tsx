@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useRef, useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -17,7 +18,7 @@ import {EventButton} from "@/components/ui/EventButton";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
 import {FormQuestion, QuestionSelect, focusFirstInvalid, questionControlProps} from "@/components/event/FormQuestion";
 import {DateAnswerInput} from "@/components/event/DateAnswerInput";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 
 function visible(condition: {fieldKey: string; operator: string; value: string | number | boolean} | undefined, answers: EventFormAnswers): boolean {
     if (!condition) return true;
@@ -34,6 +35,7 @@ function present(value: EventFormAnswers[string] | undefined): boolean {
 // One delivered form: its questions (or the line that it waits for the organiser), the organiser's words when it came back,
 // the send. Used by the forms page and by the window of a requirement; `onSent` runs after a send that went through.
 export function RequirementForm({eventID, event, item, onSent, hideTitle = false, focusFirst = false}: {eventID: string; event: PublicEventInfo; item: PendingEventForm; onSent?: () => void; hideTitle?: boolean; focusFirst?: boolean}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const selected = item;
     const activeID = item.Form.ID;

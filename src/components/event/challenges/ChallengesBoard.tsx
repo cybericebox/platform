@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EmptyState} from "@/components/ui/EmptyState";
@@ -38,7 +39,7 @@ import {BlockedPage} from "./BlockedPage";
 import {buildBigTasks, hasIntro, lockLabel, storyLine} from "./bigTaskModel";
 import {ChallengeModal, type BoardMode} from "./ChallengeModal";
 import type {HintChargeMode} from "./hintModel";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 import {
     applyBoardFilters, boardStatus, boardFilterSearch, DEFAULT_BOARD_FILTERS, formatClock, missingMembers,
     parseBoardFilters, type BoardFilters, isTheory,
@@ -121,13 +122,15 @@ function useOpenTask(): [string | null, (key: string | null) => void] {
 
 // A failed background poll with data on screen is a toast; the board and an open modal stay (only the first load shows LoadError).
 function useRefreshFailedToast(failed: boolean, at: number) {
+    const t = useT()
     useEffect(() => {
         if (failed) toast.error(t("challenges.refreshFailed"), {id: "event-challenges-refresh"});
-    }, [failed, at]);
+    }, [t, failed, at]);
 }
 
 // The page has no visible title (the menu already says where we are) and no points or place: those are on the result screens.
 function Page({banners, countdown, children}: {banners?: ReactNode; countdown?: ReactNode; children?: ReactNode}) {
+    const t = useT()
     return <div className="event-challenges">
         {banners && <div className="ib-banner-stack event-challenges__banners">{banners}</div>}
         <h1 className="ib-sr">{t("challenges.title")}</h1>
@@ -144,6 +147,7 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
     partCountdown?: string | null; waiting?: boolean; onClockZero?: () => void;
     showDifficulty: boolean; showHints: boolean; hintChargeMode?: HintChargeMode; onRefresh: () => void; onSolved?: (challengeID: string, result: ChallengeSubmission | ModeratorSubmission) => void; banners?: ReactNode; countdown?: ReactNode;
 }) {
+    const t = useT()
     const [selectedID, setSelectedID] = useState<string | null>(null);
     const [preparingID, setPreparingID] = useState<string | null>(null);
     const openingChanged = useCallback((id: string, preparing: boolean) => setPreparingID(current => preparing ? id : current === id ? null : current), []);
@@ -154,7 +158,8 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
         return () => window.clearTimeout(timer);
     }, [acceptedID]);
     const [filters, setFilters] = useBoardFilters();
-    const tasks = useMemo(() => buildBigTasks(challenges, bigTasks), [challenges, bigTasks]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    const tasks = useMemo(() => buildBigTasks(challenges, bigTasks), [t, challenges, bigTasks]);
     const visible = useMemo(() => applyBoardFilters(challenges, filters, stages), [challenges, filters, stages]);
     const staged = useMemo(() => applyBoardFilters(challenges, {...filters, status: ""}, stages), [challenges, filters, stages]);
     const selected = challenges.find(item => item.EventChallengeID === selectedID) ?? null;
@@ -205,6 +210,7 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
 }
 
 function PreviewBoard({event}: {event: PublicEventInfo}) {
+    const t = useT()
     const preview = useParticipantPreview(event.EventID);
     const queryClient = useQueryClient();
     const board = useQuery({queryKey: previewBoardKey(event.EventID), queryFn: () => getPreviewBoard(event.EventID), retry: false, refetchInterval: 10000});
@@ -228,6 +234,7 @@ function PreviewBoard({event}: {event: PublicEventInfo}) {
 }
 
 function ModeratorsBoard({event, finished}: {event: PublicEventInfo; finished: boolean}) {
+    const t = useT()
     const preview = useParticipantPreview(event.EventID);
     const queryClient = useQueryClient();
     const access = useQuery({queryKey: ["event-management-access", event.EventID], queryFn: () => getManageAccess(event.EventID), retry: false, refetchOnWindowFocus: false});
@@ -256,6 +263,7 @@ function ModeratorsBoard({event, finished}: {event: PublicEventInfo; finished: b
 }
 
 export function ChallengesBoard() {
+    const t = useT()
     const queryClient = useQueryClient();
     const participant = useParticipantContext();
     const guestEvent = useGuestEvent();

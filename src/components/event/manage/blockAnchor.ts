@@ -1,5 +1,6 @@
 // Readable block anchors: lowercase latin letters, digits and hyphens (the
 // backend rule), unique on the page and different from other block ids.
+import {getLocale} from "@/utils/language";
 import {t} from "@/i18n/t";
 
 export const anchorPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -13,7 +14,7 @@ const letters: Record<string, string> = {
 };
 
 export function anchorFromText(text: string): string {
-    const latin = [...text.toLocaleLowerCase("uk").replace(/\{\{[^}]*\}\}/g, " ")].map(char => letters[char] ?? char).join("");
+    const latin = [...text.toLocaleLowerCase(getLocale()).replace(/\{\{[^}]*\}\}/g, " ")].map(char => letters[char] ?? char).join("");
     return latin.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, maxAnchorLength).replace(/-+$/, "");
 }
 

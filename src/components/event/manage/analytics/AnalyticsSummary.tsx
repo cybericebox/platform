@@ -1,11 +1,11 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useQuery} from "@tanstack/react-query";
 import {getAnalyticsCommunications} from "@/api/manageAnalyticsPeople";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
 import {useManager} from "@/components/event/manage/ManagerShell";
-import {t} from "@/i18n/t";
 import {AnalyticsFunnels} from "./AnalyticsFunnels";
 import {AnalyticsPage} from "./AnalyticsPage";
 import {ParticipantsSections} from "./AnalyticsParticipants";
@@ -23,6 +23,7 @@ function Funnels() {
 // «Підсумки»: who came and where they stopped, and after the finish the places, the tasks and the export. About the
 // whole event, so without the filter row.
 export function AnalyticsSummary() {
+    const t = useT()
     const {event} = useManager();
     const report = useReport();
     const data = report.data;

@@ -1,17 +1,18 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {extendRun, type RunState} from "@/api/manageRun";
 import {DialogModal} from "@/components/event/DialogModal";
 import {EventButton} from "@/components/ui/EventButton";
 import {toastFailure} from "@/components/ui/toastApiError";
-import {t} from "@/i18n/t";
 import {addMinutes, timeLabel} from "./nowModel";
 
 const MINUTES = [15, 30, 60, 120];
 
 // «Продовжити на…»: the end of the part moves later for everybody; the new end shows before it is confirmed.
 export function ExtendDialog({eventID, partID, end, now, onClose, onDone}: {eventID: string; partID: string | null; end: string; now: number; onClose: () => void; onDone: (state: RunState) => void}) {
+    const t = useT()
     const [minutes, setMinutes] = useState(30);
     const [busy, setBusy] = useState(false);
     const next = addMinutes(end, minutes);

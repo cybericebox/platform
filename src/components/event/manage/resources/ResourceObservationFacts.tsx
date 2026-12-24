@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/useT"
 import type {AllocationView, ComputeView, ResourceObservation} from "@/api/labObservations";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {t} from "@/i18n/t";
@@ -10,6 +11,7 @@ const positive = (value: ComputeView) => value.CPUMillicores !== "0" || value.Me
 
 export function AllocationFacts({resources, current = false}: {resources: AllocationView; current?: boolean}) {
     // Configured amounts and retained nonzero allocations remain readable during an observation gap.
+    const t = useT()
     const observed = current && resources.RuntimeState !== "Unknown" && resources.ObservedAt !== null && Number.isFinite(Date.parse(resources.ObservedAt));
     return <dl className="event-resources__facts">
         <div><dt>{t("manage.resources.observation.configuredRequests")}</dt><dd>{computeText(resources.ConfiguredRequests)}</dd></div>
@@ -25,6 +27,7 @@ export function AllocationFacts({resources, current = false}: {resources: Alloca
 }
 
 export function ResourceObservationFacts({observation, stale = false}: {observation: ResourceObservation | null; stale?: boolean}) {
+    const t = useT()
     if (!observation) return <EmptyState compact message={unknown()} />;
     const observed = !stale && observation.ObservedAt !== null && Number.isFinite(Date.parse(observation.ObservedAt));
     const complete = observation.Complete && observed;

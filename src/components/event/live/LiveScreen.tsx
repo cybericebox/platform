@@ -1,6 +1,8 @@
 "use client";
 
-import {useCallback, useEffect, useState, type CSSProperties, type ReactNode} from "react";
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
+import {useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode} from "react";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {CircleHelp, Maximize, Minimize, MonitorCheck} from "lucide-react";
@@ -38,6 +40,7 @@ export function LiveState({event, children}: {event?: PublicEventInfo | null; ch
 // A failed load: the shared error block, retried by itself. `retryIn` is the
 // seconds before the next try (0 while it runs).
 export function LiveFailure({event, message, error, retryIn, onRetry}: {event?: PublicEventInfo | null; message: string; error: unknown; retryIn: number | null; onRetry: () => void}) {
+    const t = useT()
     const hint = retryIn ? t("live.retry.in", {seconds: retryIn}) : t("live.retry.now");
     return <LiveState event={event}><EventLoadError message={message} error={error} hint={hint} onRetry={onRetry} /></LiveState>;
 }
@@ -47,6 +50,7 @@ export function LiveFailure({event, message, error, retryIn, onRetry}: {event?: 
 // Before any event data arrived the screen has no event colours: it uses the
 // platform's neutral error page (crest in the footer) instead of a half-themed one.
 export function LiveLinkClosed({event}: {event?: PublicEventInfo | null}) {
+    const t = useT()
     if (!event) return <LiveNeutralPage code={403} title={t("live.link.closedTitle")} text={t("live.link.closedText")} />;
     return <LiveState event={event}><ErrorPage mode="block" role="alert" code={403} title={t("live.link.closedTitle")} text={t("live.link.closedText")} /></LiveState>;
 }
@@ -55,6 +59,7 @@ export function LiveLinkClosed({event}: {event?: PublicEventInfo | null}) {
 // yet. One message for both, as for any event the visitor cannot open, and no
 // visible retry: the screen re-checks quietly and opens once it is published.
 export function LiveLinkNotFound() {
+    const t = useT()
     return <LiveNeutralPage code={404} title={[t("live.link.notFound.line1"), t("live.link.notFound.line2")]} text={t("live.link.notFound.body")} />;
 }
 
@@ -77,6 +82,7 @@ function staffDenied(error: unknown): 401 | 403 | null {
 // the chosen safe area; the panel shows the actual window size and the text
 // floors of the screen.
 function LiveScreenTest({layout}: {layout: LiveLayout}) {
+    const t = useT()
     const size = useWindowSize();
     const [windowSize, ratio] = size.split("@");
     const anchored = layout.screen.anchor === "top-left";
@@ -86,7 +92,7 @@ function LiveScreenTest({layout}: {layout: LiveLayout}) {
     return <div className="live-test" role="status" aria-label={t("live.test.title")}>
         <span className="live-test__corner">0,0</span><span className="live-test__corner">{area.split("×")[0]}</span><span className="live-test__corner">{area.split("×")[1]}</span><span className="live-test__corner">{area}</span>
         <span className="live-test__safe" style={{inset: "5%"}} aria-hidden="true"><b>{t("live.test.safeLine", {value: 5})}</b></span>
-        {safe > 0 && safe !== 5 && <span className="live-test__safe" style={{inset: `${safe}%`}} aria-hidden="true"><b>{t("live.test.safeLine", {value: safe.toLocaleString("uk-UA")})}</b></span>}
+        {safe > 0 && safe !== 5 && <span className="live-test__safe" style={{inset: `${safe}%`}} aria-hidden="true"><b>{t("live.test.safeLine", {value: safe.toLocaleString(getLocale())})}</b></span>}
         <div className="live-test__panel">
             <strong>{area}</strong>
             <dl>
@@ -94,7 +100,7 @@ function LiveScreenTest({layout}: {layout: LiveLayout}) {
                 <dt>{t("live.test.density")}</dt><dd>{ratio ? t("live.test.ratio", {ratio}) : t("live.test.unknown")}</dd>
                 <dt>{t("live.test.layout")}</dt><dd>{t("live.test.layoutValue", {size: `${layout.screen.width}×${layout.screen.height}`, anchor: anchored ? t("live.test.anchorTopLeft") : t("live.test.anchorFull")})}</dd>
                 <dt>{t("live.test.grid")}</dt><dd>{t("live.test.gridValue", {cols: layout.grid.cols, rows: layout.grid.rows, scale: Math.round(layout.screen.textScale * 100)})}</dd>
-                <dt>{t("live.test.safe")}</dt><dd>{t("live.test.safeValue", {value: safe.toLocaleString("uk-UA")})}</dd>
+                <dt>{t("live.test.safe")}</dt><dd>{t("live.test.safeValue", {value: safe.toLocaleString(getLocale())})}</dd>
             </dl>
             <div className="live-test__samples">
                 <span style={{fontSize: floors.caption}}>{t("live.test.sampleCaption", {size: floors.caption})}</span>
@@ -156,6 +162,7 @@ export function liveScreenPreview(params: URLSearchParams): boolean {
 }
 
 export function LiveScreen({event, token, link, serverNow}: {event: PublicEventInfo; token?: string; link?: LiveScreenByLink; serverNow?: number}) {
+    const t = useT()
     const eventID = event.EventID;
     const queryClient = useQueryClient();
     const staff = !token;
@@ -163,7 +170,10 @@ export function LiveScreen({event, token, link, serverNow}: {event: PublicEventI
     const [screenID] = useState(() => typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("screen"));
     // ?preview: the same screen and link, filled with the editor's sample results instead of the event's own.
     const [preview] = useState(() => typeof window !== "undefined" && liveScreenPreview(new URLSearchParams(window.location.search)));
-    const [sampleResults] = useState(() => preview ? liveSampleResults(Date.now()) : undefined);
+    const [openedAt] = useState(() => Date.now());
+    // made again after a language switch: its names are texts
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    const sampleResults = useMemo(() => preview ? liveSampleResults(openedAt) : undefined, [t, preview, openedAt]);
     const layoutQuery = useQuery({
         queryKey: ["event-live-screen-layout", eventID, screenID], queryFn: () => getPublishedLiveLayout(eventID, screenID),
         enabled: staff, retry: false, refetchOnWindowFocus: false,

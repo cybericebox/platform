@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState} from "react";
@@ -23,7 +24,6 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {useSubscriptionToggle} from "./useSubscriptionToggle";
-import {t} from "@/i18n/t";
 import {EmailStylingEditor} from "../EmailStylingEditor";
 import {ManageFieldLabel} from "../ManageFieldLabel";
 import {BlockEditor} from "./editor/BlockEditor";
@@ -54,6 +54,7 @@ function inputOf(template: ManageEmailTemplate): ManageEmailTemplateInput {
 // preview on the right. The platform template is shown read-only until the
 // event makes its own copy.
 export function EmailTemplatePage({signal, versionID}: {signal: string; versionID?: string}) {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const router = useRouter();

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {ReactNode} from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import {ArrowDown, ArrowUp, ArrowUpDown, SlidersHorizontal, X} from "lucide-react";
@@ -9,13 +10,13 @@ import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
 import {EventTimePicker} from "@/components/ui/EventTimePicker";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {filterChips, nextSort, NUMBER_OPS, TEXT_OPS, withoutFilter, type FilterDraft, type FilterDrafts, type FilterSpec, type TableSort} from "./tableFilterModel";
-import {t} from "@/i18n/t";
 import "./tableFilters.css";
 import {ManageTableSearch} from "./ManageTable";
 import type {useTableState} from "./useTableState";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 
 function FilterControl({spec, draft, onChange}: {spec: FilterSpec; draft: FilterDraft; onChange: (draft: FilterDraft) => void}) {
+    const t = useT()
     switch (spec.kind) {
     case "contains": {
         const op = draft.op ?? "contains";
@@ -61,6 +62,7 @@ function FilterControl({spec, draft, onChange}: {spec: FilterSpec; draft: Filter
 
 // “Filters”: one popover for every column of the table, by column type.
 export function TableFiltersButton({specs, drafts, onChange, active}: {specs: FilterSpec[]; drafts: FilterDrafts; onChange: (drafts: FilterDrafts) => void; active: number}) {
+    const t = useT()
     return <PopoverPrimitive.Root>
         <PopoverPrimitive.Trigger asChild>
             <button className="ib-btn event-manage-table__tool" type="button" aria-label={active ? t("manage.table.filters.buttonActive", {count: active}) : undefined}>
@@ -81,6 +83,7 @@ export function TableFiltersButton({specs, drafts, onChange, active}: {specs: Fi
 
 // Active filters above the table as removable chips, plus “Reset filters”.
 export function TableFilterChips({specs, drafts, onChange, onReset, extra}: {specs: FilterSpec[]; drafts: FilterDrafts; onChange: (drafts: FilterDrafts) => void; onReset: () => void; extra?: {key: string; text: string; onRemove: () => void}[]}) {
+    const t = useT()
     const chips = [...(extra ?? []), ...filterChips(specs, drafts).map(chip => ({...chip, onRemove: () => onChange(withoutFilter(drafts, chip.key))}))];
     if (chips.length === 0) return null;
     return <div className="event-table-filters__chips" role="group" aria-label={t("manage.table.filters.active")}>
@@ -94,6 +97,7 @@ export function TableFilterChips({specs, drafts, onChange, onReset, extra}: {spe
 // The one toolbar of a filtered table: search (when the rows have text to search), “Filters”, the page's own actions
 // and the active filters as chips.
 export function TableToolbar({table, specs, searchLabel, children}: {table: ReturnType<typeof useTableState>; specs: FilterSpec[]; searchLabel?: string; children?: ReactNode}) {
+    const t = useT()
     const search = table.search.trim();
     return <>
         {searchLabel && <ManageTableSearch value={table.search} onChange={table.setSearch} label={searchLabel} />}

@@ -7,7 +7,7 @@ import {InAppPreview} from "./InAppPreview";
 afterEach(cleanup);
 
 const template: ManageInAppTemplateInput = {
-    NotificationType: "participant.event.start_reminder", Title: "Скоро старт {{.event_name}}", Body: "Починаємо <strong>{{.start_at}}</strong>",
+    NotificationType: "participant.event.start_reminder", Title: "Скоро старт {{.event_name}}", Body: "Починаємо <strong>{{.start_at}}</strong>", TitleEn: "", BodyEn: "",
     Link: "/", Icon: "calendar", Tone: "info", AccentColor: "", Surface: "inbox", AutoDismissMs: 6000,
     Actions: [{label: "До заходу", href: "https://example.com"}], Dismissible: true,
 };

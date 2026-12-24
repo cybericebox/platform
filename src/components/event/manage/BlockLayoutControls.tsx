@@ -1,15 +1,16 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId} from "react";
 import type {ContentBlock} from "@/types/eventContent";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {EventSwitch} from "@/components/ui/EventSwitch";
-import {t} from "@/i18n/t";
 import {blockLayoutProblems} from "./blockLayoutValidation";
 
 type Props = {block: ContentBlock; disabled: boolean; errors?: Record<string, string>; onUpdate: (block: ContentBlock) => void};
 
 export function BlockLayoutControls({block, disabled, errors, onUpdate}: Props) {
+    const t = useT()
     const id = useId();
     const problems = {...Object.fromEntries(blockLayoutProblems(block).map(issue => [issue.field, issue.message])), ...errors};
     const hasErrors = Object.keys(problems).some(field => field.startsWith("spacing.") || ["maxWidth", "contentAlign", "textColumns", "mobileFullWidth"].includes(field));

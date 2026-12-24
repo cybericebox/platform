@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState} from "react";
@@ -20,7 +21,6 @@ import {EventSwitch} from "@/components/ui/EventSwitch";
 import {ApiErrorCode, apiErrorMessage} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
 import {useSubscriptionToggle} from "./useSubscriptionToggle";
-import {t} from "@/i18n/t";
 import {useManager} from "../ManagerShell";
 import {InAppEditor} from "./InAppEditor";
 import {NotificationPreview} from "./NotificationPreview";
@@ -37,6 +37,7 @@ const BASE = "/manage/notifications";
 function inputOf(template: ManageInAppTemplate): ManageInAppTemplateInput {
     return {
         NotificationType: template.NotificationType, Title: template.Title, Body: template.Body,
+        TitleEn: template.TitleEn, BodyEn: template.BodyEn,
         Link: template.Link, Icon: template.Icon, Tone: template.Tone, AccentColor: template.AccentColor,
         Surface: template.Surface, AutoDismissMs: template.AutoDismissMs,
         Actions: template.Actions, Dismissible: template.Dismissible,
@@ -47,6 +48,7 @@ function inputOf(template: ManageInAppTemplate): ManageInAppTemplateInput {
 // with the actions, versions, the fields on the left and the live preview on
 // the right. The platform template is read-only until the event copies it.
 export function InAppTemplatePage({signal, versionID}: {signal: string; versionID?: string}) {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const router = useRouter();
@@ -57,6 +59,8 @@ export function InAppTemplatePage({signal, versionID}: {signal: string; versionI
     const [drafts, setDrafts] = useSessionDraftState<Record<string, ManageInAppTemplateInput>>(`in-app-templates-${signal}`, {});
     const [busy, setBusy] = useState(false);
     const [saving, setSaving] = useState(false);
+    // Which language of the two text fields is shown (and previewed).
+    const [textLang, setTextLang] = useState<"uk" | "en">("uk");
     const href = (id?: string) => `${BASE}/${encodeURIComponent(signal)}${id ? `?id=${id}` : ""}`;
 
     const rows = (subscriptions.data ?? []).filter(row => row.Channel === "in_app");
@@ -140,11 +144,11 @@ export function InAppTemplatePage({signal, versionID}: {signal: string; versionI
         {label.description && <p className="event-template-page__intro">{label.description}</p>}
         {template && draft ? <div className="event-template-grid">
             <div className="event-template-grid__fields">
-                <InAppEditor draft={draft} disabled={!editable} variables={toVariableDefs(type?.Variables ?? [])} onChange={next => setDrafts(current => ({...current, [template.ID]: next}))} />
+                <InAppEditor draft={draft} textLang={textLang} onTextLang={setTextLang} disabled={!editable} variables={toVariableDefs(type?.Variables ?? [])} onChange={next => setDrafts(current => ({...current, [template.ID]: next}))} />
             </div>
             <div className="event-template-grid__preview">
                 <h2>{t("manage.notifications.preview")}</h2>
-                <NotificationPreview inApp={{template: draft, values: sampleValues(type, event.Name)}} />
+                <NotificationPreview inApp={{template: textLang === "en" ? {...draft, Title: draft.TitleEn || draft.Title, Body: draft.BodyEn || draft.Body} : draft, values: sampleValues(type, event.Name)}} />
                 <small>{t("manage.notifications.previewHint")}</small>
             </div>
         </div> : <EmptyState message={t("manage.notifications.noTemplate")} />}

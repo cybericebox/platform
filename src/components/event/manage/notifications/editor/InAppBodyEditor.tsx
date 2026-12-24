@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useId, useRef, useState } from "react"
 import DOMPurify from "isomorphic-dompurify"
 import { Bold, Braces, ChevronDown, Italic } from "lucide-react"
-import { t } from "@/i18n/t"
 import { INVALID_PILL_CLASS, VARIABLE_TOKEN, unknownVariableHint, type VariableDef } from "./variableUtils"
 import { VariablePickerMenu } from "./VariablePickerMenu"
 import { historyDirection, placeCaretAtEnd, TemplateFieldHistory } from "./templateFieldHistory"
@@ -90,6 +90,7 @@ function decorateVariables(editor: HTMLElement, variables: VariableDef[]) {
 type Props = { value: string; onChange: (value: string) => void; variables: VariableDef[]; disabled?: boolean; error?: string }
 
 export function InAppBodyEditor({ value, onChange, variables, disabled = false, error }: Props) {
+  const t = useT()
   const errorID = useId()
   const editorRef = useRef<HTMLDivElement>(null)
   const savedRange = useRef<Range | null>(null)

@@ -7,8 +7,8 @@ import {liveAutosaveDelay, liveAutosaveRetryDelay, useLiveAutosave} from "./useL
 const save = vi.hoisted(() => vi.fn());
 vi.mock("@/api/manageLive", async importOriginal => ({...await importOriginal<typeof import("@/api/manageLive")>(), saveLiveScreenDraft: save}));
 
-const saved = JSON.stringify(defaultLiveLayout);
-const changed: LiveLayout = {...defaultLiveLayout, theme: "light"};
+const saved = JSON.stringify(defaultLiveLayout());
+const changed: LiveLayout = {...defaultLiveLayout(), theme: "light"};
 
 function setup(layout: LiveLayout, valid = true) {
     const onSaved = vi.fn();
@@ -21,7 +21,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("live autosave", () => {
     it("does nothing while the layout matches the saved draft", async () => {
-        const {result} = setup(defaultLiveLayout);
+        const {result} = setup(defaultLiveLayout());
         await act(async () => {vi.advanceTimersByTime(liveAutosaveDelay * 2);});
         expect(save).not.toHaveBeenCalled();
         expect(result.current.status).toBe("saved");

@@ -11,13 +11,13 @@ import {t} from "@/i18n/t";
 // u = screen height / 36 × text scale, never below the floors of the screen
 // profile. live.css reads the same numbers through liveTextVars, so the
 // editor warnings match the rendered screen.
-export const liveTextRoles = {
+export const liveTextRoles = () => ({
     display: {k: 1.07, label: t("live.text.role.display")},
     timer: {k: 1.87, label: t("live.text.role.timer")},
     body: {k: 0.87, label: t("live.text.role.body")},
     caption: {k: 0.8, label: t("live.text.role.caption")},
-} as const;
-export type LiveTextRole = keyof typeof liveTextRoles;
+} as const);
+export type LiveTextRole = keyof ReturnType<typeof liveTextRoles>;
 
 // Floors per screen profile, in px. «led»: a fixed area of an LED wall
 // (anchor top-left), large pixels read from afar. «projector»: a projector
@@ -60,7 +60,7 @@ export function liveUnit(height: number, textScale: number, width: number = Numb
 }
 
 export function liveTextSize(role: LiveTextRole, height: number, textScale: number, width?: number, profile: LiveTextProfile = "projector", stacked = false): {natural: number; effective: number} {
-    const {k} = liveTextRoles[role];
+    const {k} = liveTextRoles()[role];
     const unit = stacked && width ? width / liveStackUnits * textScale : liveUnit(height, textScale, width);
     const natural = Math.round(unit * k * 10) / 10;
     return {natural, effective: Math.max(liveTextFloors[profile][role], natural)};
@@ -80,7 +80,7 @@ export function liveStackHeight(widget: LiveWidget, rows: number): number {
 }
 export function liveTextVars(textScale: number, profile: LiveTextProfile = "projector", stacked = false): Record<string, string> {
     const vars: Record<string, string> = {"--live-u": stacked ? `calc(100cqw / ${liveStackUnits} * ${textScale})` : `calc(min(100cqh, 100cqw * 9 / 16) / 36 * ${textScale})`};
-    for (const [role, {k}] of Object.entries(liveTextRoles)) vars[`--live-fs-${role}`] = `max(${liveTextFloors[profile][role as LiveTextRole]}px, calc(var(--live-u) * ${k}))`;
+    for (const [role, {k}] of Object.entries(liveTextRoles())) vars[`--live-fs-${role}`] = `max(${liveTextFloors[profile][role as LiveTextRole]}px, calc(var(--live-u) * ${k}))`;
     return vars;
 }
 
@@ -181,7 +181,7 @@ export function liveTextWarnings(layout: LiveLayout, eventName = t("live.text.sa
         const low = widgetRoles[item.type].filter(role => size(role).natural < floors[role]);
         if (low.length) {
             warnings.push({id: item.id, kind: "floor", text: t("live.text.warning", {name, problem: t("live.text.belowFloor", {
-                sizes: low.map(role => t("live.text.roleSize", {role: liveTextRoles[role].label, size: Math.floor(size(role).natural)})).join(", "),
+                sizes: low.map(role => t("live.text.roleSize", {role: liveTextRoles()[role].label, size: Math.floor(size(role).natural)})).join(", "),
                 floors: low.map(role => t("live.text.px", {size: floors[role]})).join(" / "),
             })})});
         }

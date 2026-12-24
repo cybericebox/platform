@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import {
@@ -12,7 +13,6 @@ import {
 } from "./variableUtils";
 import { HoverTooltip } from "./HoverTooltip";
 import { cn } from "@/utils/cn";
-import { t } from "@/i18n/t";
 import DOMPurify from "isomorphic-dompurify";
 import { Braces, ChevronDown } from "lucide-react";
 import { VariablePickerMenu } from "./VariablePickerMenu";
@@ -44,6 +44,7 @@ export function VariableRichText({
   ariaLabel,
   error,
 }: Props) {
+  const t = useT()
   const errorID = useId();
   const divRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);

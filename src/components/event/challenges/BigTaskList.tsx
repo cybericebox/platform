@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {Check, Lock} from "lucide-react";
 import {blockingOf, BLOCKS_VIEW, type BoardBlocking} from "@/api/participantChallenges";
 import {BlockedLines} from "./BlockedPage";
 import {AutoCover} from "@/components/event/AutoCover";
-import {t} from "@/i18n/t";
 import {closingLabel, lockLabel, storyLine, type BigTask} from "./bigTaskModel";
 
 // The list of big tasks: a cover, the name with its completion in per cent, the story, a plain progress bar; on the
@@ -14,6 +14,7 @@ export function BigTaskList({tasks, eventFinish, onOpen, blocking = []}: {tasks:
 }
 
 function BigTaskRow({task, eventFinish, onOpen, blocking}: {task: BigTask; eventFinish: string | null; onOpen: (task: BigTask) => void; blocking: BoardBlocking[]}) {
+    const t = useT()
     const story = storyLine(task);
     const closing = task.lock || task.over ? "" : closingLabel(task, eventFinish);
     const body = <>

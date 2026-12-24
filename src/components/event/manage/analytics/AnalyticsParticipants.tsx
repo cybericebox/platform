@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useState} from "react";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
 import {getAnalyticsParticipants, type AnalyticsDropOff, type AnalyticsParticipants as Participants} from "@/api/manageAnalyticsPeople";
@@ -9,7 +11,6 @@ import {SortHeader} from "@/components/event/manage/TableFilters";
 import {sortRows} from "@/components/event/manage/tableFilterModel";
 import {useTableState} from "@/components/event/manage/useTableState";
 import {zoneLabel} from "@/components/ui/dateTimePicker";
-import {t} from "@/i18n/t";
 import type {ChartState} from "./analyticsModel";
 import {AnalyticsBlock, AnalyticsTableExport} from "./AnalyticsBlock";
 import {AnalyticsChart} from "./AnalyticsChart";
@@ -24,8 +25,8 @@ import {
 // keep coming before and during the event.
 export const PARTICIPANTS_POLL_SECONDS = 30;
 
-const number = new Intl.NumberFormat("uk-UA");
-const dateTime = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
+const number = () => new Intl.NumberFormat(getLocale());
+const dateTime = () => new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
 
 // Rows of the drop-off list matching the search (name, email or team).
 export function filterDropOff(rows: AnalyticsDropOff[], search: string): AnalyticsDropOff[] {
@@ -39,6 +40,7 @@ function chartState(pending: boolean, data: unknown, hasData: boolean): ChartSta
 }
 
 function DropOffTable({data, state, onRetry, error, period, eventID}: {error?: unknown; data?: Participants["DropOff"]; state: "loading" | "error" | "ready"; onRetry: () => void; period: AnalyticsPeriod; eventID: string}) {
+    const t = useT()
     const {event} = useManager();
     const {teamMode, tm} = useModeText();
     const [search, setSearch] = useState("");
@@ -75,9 +77,9 @@ function DropOffTable({data, state, onRetry, error, period, eventID}: {error?: u
                 <tbody>{rows.map(row => <tr key={row.UserID}>
                     <td><div className="event-manage-table__person"><strong>{row.Name || row.Email}</strong>{row.Name && <small>{row.Email}</small>}</div></td>
                     {teamMode && <td>{row.TeamName || <span className="event-manage-table__dim">{t("manage.analytics.people.dropoff.noTeam")}</span>}</td>}
-                    <td className="event-manage-table__nowrap"><time dateTime={row.RegisteredAt}>{dateTime.format(new Date(row.RegisteredAt))}</time></td>
-                    <td className="event-manage-table__nowrap">{row.ApprovedAt ? <time dateTime={row.ApprovedAt}>{dateTime.format(new Date(row.ApprovedAt))}</time> : <span className="event-manage-table__dim">—</span>}</td>
-                    <td className="ib-num">{number.format(row.OpenedTasks)}</td>
+                    <td className="event-manage-table__nowrap"><time dateTime={row.RegisteredAt}>{dateTime().format(new Date(row.RegisteredAt))}</time></td>
+                    <td className="event-manage-table__nowrap">{row.ApprovedAt ? <time dateTime={row.ApprovedAt}>{dateTime().format(new Date(row.ApprovedAt))}</time> : <span className="event-manage-table__dim">—</span>}</td>
+                    <td className="ib-num">{number().format(row.OpenedTasks)}</td>
                 </tr>)}</tbody>
             </ManageTable>
         </div>
@@ -85,6 +87,7 @@ function DropOffTable({data, state, onRetry, error, period, eventID}: {error?: u
 }
 
 function IncompleteTeamsTable({data, state, onRetry, error}: {error?: unknown; data?: Participants["Teams"]; state: "loading" | "error" | "ready"; onRetry: () => void}) {
+    const t = useT()
     const {event} = useManager();
     const table = useTableState([], {key: "order", desc: false}, {prefix: "incomplete."});
     const rows = sortRows(data?.Incomplete ?? [], table.sort, (row, key) => key === "name" ? row.Name : key === "members" ? row.Members : key === "pending" ? row.PendingInvitees : null);
@@ -101,7 +104,7 @@ function IncompleteTeamsTable({data, state, onRetry, error}: {error?: unknown; d
             <tbody>{rows.map(row => <tr key={row.ID}>
                 <td>{row.Name}</td>
                 <td className="ib-num">{t("manage.analytics.people.fill.members", {count: row.Members, min: data?.MinSize ?? 0})}</td>
-                <td className="ib-num">{number.format(row.PendingInvitees)}</td>
+                <td className="ib-num">{number().format(row.PendingInvitees)}</td>
             </tr>)}</tbody>
         </ManageTable>
     </div>;
@@ -114,6 +117,7 @@ function IncompleteTeamsTable({data, state, onRetry, error}: {error?: unknown; d
 const blank = "\u00a0";
 
 export function ParticipantsSections({tiles}: {tiles: boolean}) {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const period = wholeEvent;
@@ -139,10 +143,10 @@ export function ParticipantsSections({tiles}: {tiles: boolean}) {
     return <>
         {/* The counters stand from the start (a space for the number), so the blocks under them do not move. */}
         {tiles && <AnalyticsStatGrid label={t("manage.analytics.stats.label")}>
-            <AnalyticsStat label={t("manage.analytics.stat.registered")} value={data ? number.format(registered) : blank} hint={t("manage.analytics.stat.registeredHint")} />
-            <AnalyticsStat label={t("manage.analytics.stat.approved")} value={data ? number.format(approved) : blank} hint={t("manage.analytics.stat.approvedHint")} />
-            {teamMode && <AnalyticsStat label={t("manage.analytics.people.stat.teams")} value={data ? number.format(data.Teams.Total) : blank} note={data ? t("manage.analytics.people.stat.teamsNote", {incomplete: data.Teams.Incomplete.length}) : blank} hint={t("manage.analytics.stat.teamsHint")} />}
-            <AnalyticsStat label={t("manage.analytics.people.stat.dropoff")} value={data ? number.format(data.DropOff.Total) : blank} hint={t("manage.analytics.people.dropoff.hint")} />
+            <AnalyticsStat label={t("manage.analytics.stat.registered")} value={data ? number().format(registered) : blank} hint={t("manage.analytics.stat.registeredHint")} />
+            <AnalyticsStat label={t("manage.analytics.stat.approved")} value={data ? number().format(approved) : blank} hint={t("manage.analytics.stat.approvedHint")} />
+            {teamMode && <AnalyticsStat label={t("manage.analytics.people.stat.teams")} value={data ? number().format(data.Teams.Total) : blank} note={data ? t("manage.analytics.people.stat.teamsNote", {incomplete: data.Teams.Incomplete.length}) : blank} hint={t("manage.analytics.stat.teamsHint")} />}
+            <AnalyticsStat label={t("manage.analytics.people.stat.dropoff")} value={data ? number().format(data.DropOff.Total) : blank} hint={t("manage.analytics.people.dropoff.hint")} />
         </AnalyticsStatGrid>}
 
         <div className="event-analytics__columns">

@@ -1,12 +1,12 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {DialogModal} from "@/components/event/DialogModal";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
 import {EventNumberInput} from "@/components/ui/EventNumberInput";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {localDateTime} from "../stagesModel";
 import {SHOWING, untilOf, type Showing, type Until} from "./showingModel";
 
@@ -19,6 +19,7 @@ export function ShowingDialog({initial, subject, inPart, busy, error, onCancel, 
     initial: Showing; subject: string; inPart: boolean; busy: boolean; error?: string;
     onCancel: () => void; onSave: (showing: Showing) => void;
 }) {
+    const t = useT()
     const [mode, setMode] = useState(initial.OpenMode);
     const [openAt, setOpenAt] = useState(localDateTime(initial.OpenAt));
     const [openAfter, setOpenAfter] = useState(minutesText(initial.OpenAfterSeconds));

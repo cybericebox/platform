@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {ApiErrorCode, errorDetailCode} from "@/api/apiErrors";
@@ -8,11 +9,11 @@ import {getManageStages, updateManageStage, type ManageStage} from "@/api/manage
 import {EventNumberInput} from "@/components/ui/EventNumberInput";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
-import {t} from "@/i18n/t";
 
 // The weight of every part in the overall rating, set where the rating is switched on. Only with two parts or more: one
 // part is the whole rating. A change of a part that has begun moves the places, so the server asks for a confirmation.
 export function LiveRatingWeights({eventID, disabled}: {eventID: string; disabled: boolean}) {
+    const t = useT()
     const stages = useQuery({queryKey: ["event-management-stages", eventID], queryFn: () => getManageStages(eventID), refetchOnWindowFocus: false});
     if (!stages.data || stages.data.length < 2) return null;
     return <div className="event-live-field">
@@ -22,6 +23,7 @@ export function LiveRatingWeights({eventID, disabled}: {eventID: string; disable
 }
 
 function WeightRow({eventID, stage, disabled}: {eventID: string; stage: ManageStage; disabled: boolean}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const inputID = useId();
     const [draft, setDraft] = useState<string | null>(null);

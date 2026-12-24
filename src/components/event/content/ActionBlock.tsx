@@ -1,5 +1,6 @@
 "use client";
 
+import { useLang } from "@/i18n/useT"
 import {useOptionalRouter} from "@/utils/useOptionalRouter";
 import {BlockContent} from "./BlockContent";
 import type {BlockLayoutProps} from "./blockLayout";
@@ -99,6 +100,7 @@ export function ActionBlock({layoutProps, id, title, text, variant, alignment, s
     finishAt: string;
     eventID: string;
 }) {
+    useLang()
     const participantPreview = useParticipantPreview(eventID);
     const router = useOptionalRouter();
     const hasJoin = actions.some(action => action.kind === "join_event");

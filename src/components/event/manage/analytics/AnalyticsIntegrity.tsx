@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRememberedState} from "@/utils/rememberedState";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
@@ -30,7 +31,6 @@ import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {useModeText} from "./modeText";
 import {formatCount, formatDateTime} from "./analyticsFormat";
 import {AnalyticsPage} from "./AnalyticsPage";
@@ -51,6 +51,7 @@ const reviewedOptions: IntegrityReviewedFilter[] = ["no", "yes", "all"];
 export type IntegrityInitialFilters = {teamId?: string; challengeId?: string};
 
 function ThresholdsPanel({defaults, applied, onApply, onReset}: {defaults: IntegrityThresholds; applied: IntegrityThresholds; onApply: (value: IntegrityThresholds) => void; onReset: () => void}) {
+    const t = useT()
     const {tm} = useModeText();
     const id = useId();
     const [open, setOpen] = useState(false);
@@ -98,6 +99,7 @@ function ThresholdsPanel({defaults, applied, onApply, onReset}: {defaults: Integ
 }
 
 function ExportButton({eventID, period, filters, thresholds, disabled}: {eventID: string; period: {from: string | null; to: string | null}; filters: IntegrityFilters; thresholds: IntegrityThresholds | null; disabled: boolean}) {
+    const t = useT()
     const canExport = useCanExport();
     const [busy, setBusy] = useState(false);
     async function download() {
@@ -113,6 +115,7 @@ function ExportButton({eventID, period, filters, thresholds, disabled}: {eventID
 type ReviewDraft = {mode: "review" | "unreview"; item: IntegrityItem; note: string; busy: boolean; error: string | null; noteError?: string | null};
 
 function ReviewDialog({draft, onChange, onClose, onConfirm}: {draft: ReviewDraft | null; onChange: (patch: Partial<ReviewDraft>) => void; onClose: () => void; onConfirm: () => void}) {
+    const t = useT()
     const id = useId();
     const review = draft?.mode === "review";
     const subject = draft ? t("manage.analytics.integrity.review.subject", {team: draft.item.TeamName, task: draft.item.ChallengeName}) : undefined;
@@ -131,6 +134,7 @@ function ReviewDialog({draft, onChange, onClose, onConfirm}: {draft: ReviewDraft
 }
 
 function SignalChip({signal}: {signal: IntegritySignal}) {
+    const t = useT()
     const {teamMode} = useModeText();
     const tone = signal.Kind === "cross_flag" ? "ib-tag--danger" : signal.Info ? "" : "ib-tag--warn";
     const label = signal.Info ? t("manage.analytics.integrity.infoKind", {kind: kindLabel(signal.Kind, teamMode)}) : kindLabel(signal.Kind, teamMode);
@@ -138,6 +142,7 @@ function SignalChip({signal}: {signal: IntegritySignal}) {
 }
 
 function Evidence({item, canManage, onDismiss}: {item: IntegrityItem; canManage: boolean; onDismiss: (item: IntegrityItem, kind: IntegrityKind, key: string) => void}) {
+    const t = useT()
     const {teamMode} = useModeText();
     const review = item.Review;
     return <div className="event-integrity__evidence">
@@ -166,6 +171,7 @@ function Evidence({item, canManage, onDismiss}: {item: IntegrityItem; canManage:
 // for a person to review, never a verdict. Only for viewers with the sensitive
 // level; no IP or device data is used.
 export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: IntegrityInitialFilters}) {
+    const t = useT()
     const {teamMode, tm} = useModeText();
     const {event, canManage} = useManager();
     const eventID = event.EventID;

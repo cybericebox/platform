@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {isValidElement, useEffect, useState} from "react";
 import {createPortal} from "react-dom";
 import {CheckCircle2, CircleAlert, TriangleAlert, X} from "lucide-react";
 import toast, {Toaster, resolveValue, type Toast} from "react-hot-toast";
-import {t} from "@/i18n/t";
 
 export type ToastAction = {label: string; onClick: () => void};
 
@@ -19,6 +19,7 @@ export function toastErrorWithAction(text: string, action: ToastAction): string 
 }
 
 function ActionToast({item}: {item: Toast}) {
+    const t = useT()
     const tone = item.type === "success" ? "success" : item.type === "error" ? "error" : "warning";
     const Icon = tone === "success" ? CheckCircle2 : tone === "error" ? CircleAlert : TriangleAlert;
     const withAction = isValidElement<{text: string; action: ToastAction}>(item.message) && item.message.type === ActionMessage ? item.message.props : null;

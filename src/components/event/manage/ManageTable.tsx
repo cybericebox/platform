@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from "react";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {Search} from "lucide-react";
@@ -8,7 +9,6 @@ import {EventBrandLogo} from "@/components/event/EventBrandLogo";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import "./manageTable.css";
 
 // The admin table pattern for manage lists: a toolbar, a fixed-height scroll
@@ -149,6 +149,7 @@ export function ManageTablePagination({event, page, pageSize, total, hasNext, bu
     onNext: () => void;
     onPageSize: (size: number) => void;
 }) {
+    const t = useT()
     const pages = Math.max(1, Math.ceil(total / pageSize));
     return <div className="event-manage-table__footer">
         <div className="event-manage-table__meta">

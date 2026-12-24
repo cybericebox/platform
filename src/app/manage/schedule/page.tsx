@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useMemo, useState, type FormEvent} from "react";
@@ -16,7 +17,6 @@ import {ManageDateField} from "@/components/event/manage/ManageDateField";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
-import {t} from "@/i18n/t";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {EventSelect} from "@/components/ui/EventSelect";
@@ -70,6 +70,7 @@ function lifecycleDateTime(value: string, saved: string | null): string | null {
 }
 
 export default function ManageSchedulePage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const queryClient = useQueryClient();
     const eventID = event.EventID;
@@ -104,7 +105,7 @@ export default function ManageSchedulePage() {
             if (draft.WithdrawAt && (withdraw === null || (finish !== null && withdraw <= finish))) errors.WithdrawAt = t("manage.schedule.validation.withdrawAfterFinish");
         }
         return errors;
-    }, [draft]);
+    }, [t, draft]);
     const validation = Object.values(fieldErrors).some(Boolean);
     const showValidation = !!draft && !!(draft.PublishAt || draft.StartAt || draft.FinishAt || draft.WithdrawAt);
     const scheduleValue = (value: ScheduleDraft) => ({...value, FinishAt: value.ScheduledEnd ? value.FinishAt : "", WithdrawAt: value.ScheduledEnd ? value.WithdrawAt : ""});

@@ -28,7 +28,7 @@ const event = {
     EventID: "01900000-0000-7000-8000-000000000001", Name: "Кібер-захід", StartTime: new Date(now - 3600_000).toISOString(), FinishTime: new Date(now + 5025_000).toISOString(),
     Participation: 1, LogoURL: "", Theme: {Brand: "#211A52", Accent: "", AccentLight: "#211A52", AccentDark: "#E6E6EE", AccentLive: "#FFFFFF", Version: 1},
 } as unknown as PublicEventInfo;
-const only = (widget: Partial<LiveWidget> & Pick<LiveWidget, "type">): LiveLayout => ({...defaultLiveLayout, widgets: [{id: "w", x: 1, y: 1, w: 4, h: 2, props: {}, ...widget}]});
+const only = (widget: Partial<LiveWidget> & Pick<LiveWidget, "type">): LiveLayout => ({...defaultLiveLayout(), widgets: [{id: "w", x: 1, y: 1, w: 4, h: 2, props: {}, ...widget}]});
 
 async function mount(layout: LiveLayout, sample = false, {results, stages, on = event}: {results?: ManageResultsSnapshot; stages?: LiveStage[]; on?: PublicEventInfo} = {}) {
     vi.useFakeTimers({now});
@@ -62,7 +62,7 @@ describe("live canvas widgets", () => {
     });
 
     it("fills the table, recent solves and logos with sample data", async () => {
-        const layout: LiveLayout = {...defaultLiveLayout, widgets: [
+        const layout: LiveLayout = {...defaultLiveLayout(), widgets: [
             {id: "t", type: "table", x: 1, y: 1, w: 4, h: 4, props: {rowsPerPage: 5}},
             {id: "s", type: "solves", x: 5, y: 1, w: 4, h: 4, props: {rows: 3}},
             {id: "l", type: "logos", x: 1, y: 5, w: 4, h: 1, props: {mode: "fixed"}},
@@ -148,11 +148,11 @@ describe("live canvas widgets", () => {
 
     it("shows the freeze badge at the timer, or in the title without a timer", async () => {
         const frozen = board(3, new Date(now - 600_000).toISOString());
-        const withTimer = await mount({...defaultLiveLayout}, false, {results: frozen});
+        const withTimer = await mount({...defaultLiveLayout()}, false, {results: frozen});
         expect(withTimer.container.querySelector(".live-timer .live-freeze")?.textContent).toMatch(/^Заморожено о \d\d:\d\d$/);
         expect(withTimer.container.querySelector(".live-title .live-freeze")).toBeNull();
         cleanup();
-        const noTimer = await mount({...defaultLiveLayout, widgets: defaultLiveLayout.widgets.filter(item => item.type !== "timer")}, false, {results: frozen});
+        const noTimer = await mount({...defaultLiveLayout(), widgets: defaultLiveLayout().widgets.filter(item => item.type !== "timer")}, false, {results: frozen});
         expect(noTimer.container.querySelector(".live-title .live-freeze")).not.toBeNull();
     });
 
@@ -273,7 +273,7 @@ describe("live canvas blocks of step 2", () => {
     });
 
     it("scales the text of one block by its own size", async () => {
-        const {container} = await mount({...defaultLiveLayout, widgets: [
+        const {container} = await mount({...defaultLiveLayout(), widgets: [
             {id: "big", type: "table", x: 1, y: 1, w: 4, h: 4, props: {textSize: "xl"}},
             {id: "plain", type: "table", x: 5, y: 1, w: 4, h: 4, props: {}},
         ]}, false, {results: board(3)});
@@ -310,7 +310,7 @@ describe("live canvas blocks of step 2", () => {
 
     it("paints the initials circles in the team colours of the chart; teams below the top 15 are «others»", async () => {
         stubBoxes(1200, 2400);
-        const layout: LiveLayout = {...defaultLiveLayout, widgets: [
+        const layout: LiveLayout = {...defaultLiveLayout(), widgets: [
             {id: "c", x: 1, y: 1, w: 4, h: 2, type: "chart", props: {lines: 15}},
             {id: "t", x: 5, y: 1, w: 4, h: 6, type: "table", props: {showInitials: true, rowsPerPage: 20}},
         ]};
@@ -337,7 +337,7 @@ describe("live canvas blocks of step 2", () => {
 
     it("moves the chart and counts the points up to new results", async () => {
         stubBoxes(1200, 800);
-        const layout: LiveLayout = {...defaultLiveLayout, widgets: [
+        const layout: LiveLayout = {...defaultLiveLayout(), widgets: [
             {id: "c", type: "chart", x: 1, y: 1, w: 8, h: 6, props: {lines: 5}},
             {id: "t", type: "table", x: 9, y: 1, w: 4, h: 6, props: {}},
         ]};
@@ -437,7 +437,7 @@ describe("a screen brand", () => {
 describe("a phone", () => {
     it("stacks the blocks in reading order and sizes them by the width", async () => {
         stubBoxes(390, 2000);
-        const layout: LiveLayout = {...defaultLiveLayout, widgets: [
+        const layout: LiveLayout = {...defaultLiveLayout(), widgets: [
             {id: "b", type: "table", x: 9, y: 2, w: 4, h: 6, props: {}},
             {id: "a", type: "title", x: 1, y: 1, w: 9, h: 1, props: {}},
             {id: "c", type: "chart", x: 1, y: 2, w: 8, h: 6, props: {}},

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useCallback, useContext, useEffect, useRef, useState, type ReactNode} from "react";
 import {isJuryView, JURY_HOME, ManagerContext} from "./managerContext";
 import {EventErrorScreen} from "@/components/event/EventErrorScreen";
@@ -24,7 +25,6 @@ import {useDrawerContract} from "./useDrawerContract";
 import {managerCrumbs} from "./managerNavigation";
 import {loadFailure} from "@/utils/loadFailure";
 import {SECOND_FACTOR_ENROLMENT_REQUIRED} from "@/utils/signInRedirect";
-import {t} from "@/i18n/t";
 import {SkipLink} from "@/components/ui/SkipLink";
 
 import {ParticipantPreviewEntry} from "../ParticipantPreview";
@@ -41,6 +41,7 @@ export function useManager() {
 
 
 export function ManagerShell({event, children, onSection}: {event: PublicEventInfo; children: ReactNode; onSection?: (title: string | null) => void}) {
+    const t = useT()
     const pathname = usePathname();
     const router = useRouter();
     const [drawerOpen, setDrawerOpen] = useState(false);

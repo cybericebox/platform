@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useId, useState} from "react";
 import {ApiErrorCode, apiErrorText, errorDetailCode} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
@@ -8,13 +10,13 @@ import {EventButton} from "@/components/ui/EventButton";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
 import {EventNumberInput} from "@/components/ui/EventNumberInput";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 
 type Rule = "top" | "min";
 
 // Who goes on from the rating: the first N places, or everybody from a minimal rating, of the whole event or of a part. The
 // list is shown first; the teams equal at the border are named and can be added by hand.
 export function StageRatingPick({eventID, stage, parts, busy, onApply}: {eventID: string; stage: ManageStage; parts: ManageStage[]; busy: boolean; onApply: (teamIDs: string[]) => void}) {
+    const t = useT()
     const id = useId();
     const [from, setFrom] = useState("event");
     const [rule, setRule] = useState<Rule>("top");
@@ -64,12 +66,12 @@ export function StageRatingPick({eventID, stage, parts, busy, onApply}: {eventID
         {preview && <div className="event-stage__rating-list">
             {preview.ResultsFrozen && <p className="event-stage__lead">{t("manage.stages.rating.frozen")}</p>}
             {preview.Teams.length === 0 ? <p className="event-stage__lead">{t("manage.stages.rating.nobody")}</p>
-                : <ol aria-label={t("manage.stages.rating.list")}>{preview.Teams.map(team => <li key={team.TeamID}><span>{team.Place}</span><span>{team.Name}</span><b>{team.Rating.toLocaleString("uk-UA", {minimumFractionDigits: 1, maximumFractionDigits: 1})}</b></li>)}</ol>}
+                : <ol aria-label={t("manage.stages.rating.list")}>{preview.Teams.map(team => <li key={team.TeamID}><span>{team.Place}</span><span>{team.Name}</span><b>{team.Rating.toLocaleString(getLocale(), {minimumFractionDigits: 1, maximumFractionDigits: 1})}</b></li>)}</ol>}
             {preview.TiedAtBoundary.length > 0 && <>
                 <p className="event-stage__lead">{t("manage.stages.rating.tied")}</p>
                 <ul className="event-stage__team-list" aria-label={t("manage.stages.rating.tied")}>{preview.TiedAtBoundary.map(team => <li key={team.TeamID}>
                     <EventCheckbox checked={ticked.includes(team.TeamID)} onCheckedChange={on => setTicked(items => on ? [...items, team.TeamID] : items.filter(item => item !== team.TeamID))}
-                        label={`${team.Place}. ${team.Name} · ${team.Rating.toLocaleString("uk-UA", {minimumFractionDigits: 1, maximumFractionDigits: 1})}`} />
+                        label={`${team.Place}. ${team.Name} · ${team.Rating.toLocaleString(getLocale(), {minimumFractionDigits: 1, maximumFractionDigits: 1})}`} />
                 </li>)}</ul>
             </>}
             <EventButton className="ib-btn" type="button" disabled={chosen.length === 0} busy={busy} busyLabel={t("common.busy.saving")} onClick={() => onApply(chosen)}>{t("manage.stages.rating.apply", {count: chosen.length})}</EventButton>

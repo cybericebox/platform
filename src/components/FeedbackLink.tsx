@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ComponentPropsWithRef } from "react"
 import { usePathname } from "next/navigation"
-import { t } from "@/i18n/t"
 import { feedbackHref } from "@/utils/feedback"
 import "./feedback-link.css"
 
@@ -11,6 +11,7 @@ import "./feedback-link.css"
 // `app` overrides the app name in the subject (event sites pass the event name); the rest of the props pass through,
 // so a menu item can wrap it with `asChild` (className, ref, role, children).
 export function FeedbackLink({ app, children, ...rest }: { app?: string } & Omit<ComponentPropsWithRef<"a">, "href">) {
+  const t = useT()
   const pathname = usePathname() || "/"
   const subject = t("feedback.subject", { app: app ?? t("feedback.app"), page: pathname })
   return (

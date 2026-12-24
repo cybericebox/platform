@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState, type FormEvent} from "react";
 import {apiErrorText} from "@/api/apiErrors";
 import {changeInvitationEmail, replaceTeamMember} from "@/api/managePeople";
 import {EventButton} from "@/components/ui/EventButton";
-import {t} from "@/i18n/t";
 import {ManageDialog} from "../invites/ManageDialog";
 import type {Person, Team} from "./peopleModel";
 
@@ -13,6 +13,7 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Correct the address of an invitation: the invitation moves to the new address (team and captaincy stay) and the mail goes
 // again at once; the old link stops working. One field, one button.
 export function ChangeEmailDialog({eventID, person, onClose, onDone}: {eventID: string; person: Person; onClose: () => void; onDone: () => Promise<void>}) {
+    const t = useT()
     const id = useId();
     const [email, setEmail] = useState(person.email);
     const [error, setError] = useState("");
@@ -49,6 +50,7 @@ export function ChangeEmailDialog({eventID, person, onClose, onDone}: {eventID: 
 // Replace a person in a team: who goes out is fixed, the address of who comes in is the one field. The place, the captain's
 // seat and the team's limits stay; the one who goes out loses the stands and the VPN of the event at once.
 export function ReplaceMemberDialog({eventID, team, person, onClose, onDone}: {eventID: string; team: Team; person: Person; onClose: () => void; onDone: () => Promise<void>}) {
+    const t = useT()
     const id = useId();
     const [email, setEmail] = useState("");
     const [first, setFirst] = useState("");

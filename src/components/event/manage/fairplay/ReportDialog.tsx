@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState, type FormEvent} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -28,6 +29,7 @@ export const machinesLine = (report: Report): string => {
 // A report of a team: the words of the team, what the platform knows (the task, the state of the machines), one answer.
 // A problem is answered by an organizer, an appeal by the jury; «Відкрити випадок» makes a case of it.
 export function ReportDialog({report, taskNames, canDecide, canProblem, onCase, onClose}: {report: Report; taskNames: Record<string, string>; canDecide: boolean; canProblem: boolean; onCase: (caseID: string) => void; onClose: () => void}) {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();

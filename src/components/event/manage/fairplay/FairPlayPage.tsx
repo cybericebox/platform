@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRememberedState} from "@/utils/rememberedState";
 import {useMemo, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
@@ -7,7 +8,6 @@ import {CASE_RULES, CASE_STATUSES, getCases, getReports, getTasks, type CaseItem
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {ManageTable} from "@/components/event/manage/ManageTable";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {CaseDialog} from "./CaseDialog";
 import {ReportDialog, machinesLine} from "./ReportDialog";
 import {levelLabel, outcomeLabel, ruleLabel, when} from "./fairplayModel";
@@ -18,6 +18,7 @@ const all = "all";
 
 // «Чесна гра»: the cases (facts about one or two teams, one decision with a reason) and the reports of the teams.
 export function FairPlayPage() {
+    const t = useT()
     const {event, canManage, keys} = useManager();
     const eventID = event.EventID;
     // The decision is the jury's (event.verdicts.decide); an organiser with the sensitive level only reads the facts.
@@ -42,6 +43,7 @@ export function FairPlayPage() {
 }
 
 function CasesTab({eventID, onOpen}: {eventID: string; onOpen: (id: string) => void}) {
+    const t = useT()
     const {event} = useManager();
     const [status, setStatus] = useState<CaseStatus>("open");
     const [rule, setRule] = useState<string>(all);
@@ -65,6 +67,7 @@ function CasesTab({eventID, onOpen}: {eventID: string; onOpen: (id: string) => v
 }
 
 function ReportsTab({eventID, onOpen}: {eventID: string; onOpen: (report: Report) => void}) {
+    const t = useT()
     const {event} = useManager();
     const [kind, setKind] = useState<string>(all);
     const [status, setStatus] = useState<string>("open");

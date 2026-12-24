@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {UsageUser} from "@/api/manageAnalyticsUsage";
 import {t} from "@/i18n/t";
 import {formatCount, formatDateTime, formatDuration, noValue} from "../analyticsFormat";
@@ -14,6 +15,7 @@ export const memberName = (user: UsageUser) => user.UserName || t("manage.analyt
 
 // The last VPN sessions of one participant and the laboratory of each task they reached.
 export function MemberDetail({user}: {user: UsageUser}) {
+    const t = useT()
     return <div className="event-usage__detail">
         <section aria-label={t("manage.analytics.usage.detail.sessions")}>
             <h3>{t("manage.analytics.usage.detail.sessions")}</h3>

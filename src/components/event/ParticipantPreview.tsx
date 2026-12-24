@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {createContext, useContext, useEffect, useMemo, useSyncExternalStore, useRef, useState, type ReactNode} from "react";
 import {useQuery, useQueryClient, type QueryClient} from "@tanstack/react-query";
 import {toastFailure} from "@/components/ui/toastApiError";
@@ -18,7 +19,6 @@ import {answerFileSchema, type AnswerFile} from "@/api/answerFiles";
 import {z} from "zod";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {Eye, LogOut, MoreHorizontal, RotateCcw} from "lucide-react";
-import {t} from "@/i18n/t";
 import type {JoinOutcome} from "./join/joinPreviewModel";
 import {readPreviewCookie, setPreviewCookie} from "@/utils/previewCookie";
 import {clearParticipantPreview, migratePreviewSnapshot, readPreviewSnapshot as snapshot, subscribePreviewSnapshot as subscribe, writePreviewSnapshot} from "@/utils/previewStorage";
@@ -98,6 +98,7 @@ export function useParticipantPreview(eventID?: string) {
 // This is UI-only state. Never seed auth, participant or team query caches from it.
 // Actual task operations use isolated per-user preview APIs with the real session.
 export function ParticipantPreviewProvider({children, serverCookie = null}: {children: ReactNode; serverCookie?: string | null}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [resetting, setResetting] = useState(false);
     const [exiting, setExiting] = useState(false);
@@ -232,6 +233,7 @@ async function stopPreviewLabs(queryClient: QueryClient, eventID: string, curren
 // While the switch is on, launches the labs of the dynamic test tasks that have no run, once per task: a lease that
 // ended is not relaunched by itself, and a failed launch is told once, not retried in a loop.
 function PreviewInfrastructure({owner, stopping, onBusy}: {owner: ParticipantPreviewState; stopping: boolean; onBusy: (busy: "starting" | null) => void}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const eventID = owner.eventID;
     const mounted = useRef(true);
@@ -270,11 +272,12 @@ function PreviewInfrastructure({owner, stopping, onBusy}: {owner: ParticipantPre
             } catch (failure) {if (current()) toastFailure(failure, t("participantPreview.infra.startFailed"));}
             finally {working.current = false; if (current()) onBusy(null); scope.dispose();}
         })();
-    }, [data, stopping, eventID, owner, queryClient, key, onBusy]);
+    }, [t, data, stopping, eventID, owner, queryClient, key, onBusy]);
     return null;
 }
 
 export function ParticipantPreviewEntry({eventID, registration}: {eventID: string; registration?: number}) {
+    const t = useT()
     const preview = useParticipantPreview();
     // On a phone the top bar keeps only the icon; the label stays the accessible name.
     return <EventButton type="button" className="ib-btn ib-btn--sm event-preview-entry" busy={preview.exiting || preview.resetting || preview.infraBusy === "stopping"} busyLabel={t(preview.exiting ? "participantPreview.exiting" : preview.resetting ? "participantPreview.resetting" : "participantPreview.infra.stopping")} onClick={() => preview.start(eventID, registration)}><Eye size={16} aria-hidden="true" /><span className="event-preview-entry__label">{t("participantPreview.enter")}</span></EventButton>;
@@ -298,6 +301,7 @@ export function previewResultsAvailability(base: import("@/types/resultsAvailabi
 // Also rendered inside registration's native dialog: global controls outside
 // the top layer are inert. The dropdown must portal into that same dialog.
 export function ParticipantPreviewMenu() {
+    const t = useT()
     const preview = useContext(PreviewContext);
     const pathname = usePathname();
     const trigger = useRef<HTMLButtonElement>(null);

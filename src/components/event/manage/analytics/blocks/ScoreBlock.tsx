@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
 import {X} from "lucide-react";
@@ -7,7 +8,6 @@ import type {AnalyticsPeriod} from "@/api/manageAnalytics";
 import {getAnalyticsScores} from "@/api/manageAnalyticsTasks";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {AnalyticsChart} from "../AnalyticsChart";
 import {useModeText} from "../modeText";
 import {DEFAULT_TOP, MAX_CHOSEN_TEAMS, pickableTeams, scoreChartOption, scoresHaveData, TOP_OPTIONS} from "../progress/progressModel";
@@ -19,6 +19,7 @@ export const PROGRESS_POLL_SECONDS = 30;
 
 // The score over time: the leaders and the teams added to them, or only the one team the page is filtered by.
 export function ScoreBlock({period, team}: {period: AnalyticsPeriod; team: string | null}) {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const {tm} = useModeText();

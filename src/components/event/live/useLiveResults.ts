@@ -1,5 +1,6 @@
 "use client";
 
+import { useLang } from "@/i18n/useT"
 import {useEffect} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {getManageResults, resultsLiveURL, type ManageResultsSnapshot, type ResultsBlockRef} from "@/api/manageResults";
@@ -16,6 +17,7 @@ import {nextFreezeBoundary} from "@/utils/resultsFreeze";
 // it reads the reader's board, as view=live is for the staff only. `refreshSeconds` (the layout setting, 2–30 s) is the stream's
 // server poll and the fallback poll.
 export function useLiveResults(eventID: string, enabled = true, {token, block, reader = false, refreshSeconds = 10}: {token?: string; block?: ResultsBlockRef; reader?: boolean; refreshSeconds?: number} = {}) {
+    useLang()
     const queryClient = useQueryClient();
     const view = reader ? "page" : "live";
     const queryKey = ["event-live-results", eventID, token ? "link" : block ? `block:${block.page}:${block.block}` : reader ? "builtin" : "staff"];

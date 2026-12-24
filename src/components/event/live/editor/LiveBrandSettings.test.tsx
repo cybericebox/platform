@@ -10,7 +10,7 @@ afterEach(cleanup);
 
 const event = {EventID: "e", Theme: {Brand: "#211A52", Accent: "", AccentLight: "#211A52", AccentDark: "#E6E6EE", AccentLive: "#FFFFFF", Version: 1}} as unknown as PublicEventInfo;
 
-function mount(layout = defaultLiveLayout, props: {canApplyAll?: boolean; onApplyAll?: () => Promise<void>} = {}) {
+function mount(layout = defaultLiveLayout(), props: {canApplyAll?: boolean; onApplyAll?: () => Promise<void>} = {}) {
     const onChange = vi.fn<(layout: LiveLayout) => void>(), onApplyAll = vi.fn(props.onApplyAll ?? (async () => undefined));
     render(<LiveBrandSettings eventID="e" event={event} layout={layout} disabled={false} canApplyAll={props.canApplyAll ?? true} onChange={onChange} onApplyAll={onApplyAll} />);
     return {onChange, onApplyAll};
@@ -24,21 +24,21 @@ describe("LiveBrandSettings", () => {
     });
 
     it("warns when the text is hard to read", () => {
-        mount({...defaultLiveLayout, brand: {background: "#101010", text: "#202020"}});
+        mount({...defaultLiveLayout(), brand: {background: "#101010", text: "#202020"}});
         expect(screen.getByText(t("manage.live.brand.warnText"))).toBeTruthy();
     });
 
     it("applies the look to all screens, only when there are others", async () => {
-        const {onApplyAll} = mount({...defaultLiveLayout, brand: {background: "#101010"}});
+        const {onApplyAll} = mount({...defaultLiveLayout(), brand: {background: "#101010"}});
         fireEvent.click(screen.getByRole("button", {name: t("manage.live.brand.applyAll")}));
         await waitFor(() => expect(onApplyAll).toHaveBeenCalledTimes(1));
         cleanup();
-        mount(defaultLiveLayout, {canApplyAll: false});
+        mount(defaultLiveLayout(), {canApplyAll: false});
         expect(screen.queryByRole("button", {name: t("manage.live.brand.applyAll")})).toBeNull();
     });
 
     it("resets the brand", () => {
-        const {onChange} = mount({...defaultLiveLayout, brand: {background: "#101010"}});
+        const {onChange} = mount({...defaultLiveLayout(), brand: {background: "#101010"}});
         fireEvent.click(screen.getByRole("button", {name: t("manage.live.brand.reset")}));
         expect(onChange.mock.calls[0][0].brand).toBeUndefined();
     });

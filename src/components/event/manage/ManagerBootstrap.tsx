@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useState, type ReactNode} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {getClientEventInfo} from "@/api/clientEventInfo";
@@ -11,9 +12,9 @@ import {useEventFavicon} from "../useEventFavicon";
 import {OutageShell} from "../OutageShell";
 import {EventUnavailableScreen} from "../EventUnavailableScreen";
 import {loadFailure} from "@/utils/loadFailure";
-import {t} from "@/i18n/t";
 
 export function ManagerBootstrap({children}: {children: ReactNode}) {
+    const t = useT()
     const event = useQuery({
         queryKey: ["event-manager-public-info"],
         queryFn: getClientEventInfo,
@@ -45,7 +46,7 @@ export function ManagerBootstrap({children}: {children: ReactNode}) {
         const observer = new MutationObserver(apply);
         observer.observe(document.head, {subtree: true, childList: true, characterData: true});
         return () => observer.disconnect();
-    }, [eventName, section]);
+    }, [t, eventName, section]);
 
     if (event.isPending) return <EventLoading full label={t("manage.shell.loadingEvent")} />;
     if (event.isError) {

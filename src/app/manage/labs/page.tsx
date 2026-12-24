@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {eventVpnFileName} from "@/utils/wireguard";
@@ -25,7 +27,7 @@ import {queueLineStaff, reservationLine, standQueueLabs} from "@/components/even
 import {noWebText} from "@/components/event/manage/labGateways";
 import {StandDetailDialog} from "@/components/event/manage/StandDetailDialog";
 import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
@@ -37,8 +39,8 @@ import {selectStands, standFilterSpecs} from "@/components/event/manage/standsTa
 import type {PublicEventInfo} from "@/types/publicEventInfo";
 import "@/components/event/manage/stands.css";
 
-const timeFormat = new Intl.DateTimeFormat("uk-UA", {dateStyle: "medium", timeStyle: "short"});
-const formatTime = (value: string | null) => value ? timeFormat.format(new Date(value)) : null;
+const timeFormat = () => new Intl.DateTimeFormat(getLocale(), {dateStyle: "medium", timeStyle: "short"});
+const formatTime = (value: string | null) => value ? timeFormat().format(new Date(value)) : null;
 function StatusBadge({label, tone}: {label: string; tone: StatusTone}) {
     return <span className={`event-stands__status is-${tone}`}>{label}</span>;
 }
@@ -57,6 +59,7 @@ function inRange(value: number, range: {min: number; max: number}): boolean {
 }
 
 function ScheduleSection({eventID, labs, canManage}: {eventID: string; labs: ManageLabs; canManage: boolean}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [edit, setEdit] = useSessionDraftState<{delay: number} | null>("lab-schedule", null);
     const [saving, setSaving] = useState(false);
@@ -91,6 +94,7 @@ function ScheduleSection({eventID, labs, canManage}: {eventID: string; labs: Man
 
 // A screen is never a bare link: it opens with a grant asked for on the click.
 function ModeratorScreen({eventID, challengeID, device, ready}: {eventID: string; challengeID: string; device: string; ready: boolean}) {
+    const t = useT()
     const link = useLabLink(eventID, challengeID, true);
     if (!ready) return <span role="status">{t("challenges.machines.starting")}</span>;
     return <>
@@ -100,6 +104,7 @@ function ModeratorScreen({eventID, challengeID, device, ready}: {eventID: string
 }
 
 function ModeratorChallengesDialog({eventID, open, onClose}: {eventID: string; open: boolean; onClose: () => void}) {
+    const t = useT()
     const challenges = useQuery({queryKey: ["event-management-labs-moderator-challenges", eventID], queryFn: () => getModeratorChallenges(eventID), enabled: open, refetchOnWindowFocus: false});
     const [runtime, setRuntime] = useState<Record<string, LabRuntime | "loading" | "error">>({});
 
@@ -119,8 +124,8 @@ function ModeratorChallengesDialog({eventID, open, onClose}: {eventID: string; o
             : <ul className="event-stands__challenges">{challenges.data.map(challenge => {
                 const lab = runtime[challenge.ChallengeID];
                 return <li key={challenge.ChallengeID}>
-                    <div className="event-stands__challenge-head"><strong>{challenge.Name || challenge.ChallengeID.slice(0, 8)}</strong><small>{readinessLabel[challenge.Readiness]}</small></div>
-                    {challenge.Lab ? <div className="event-stands__challenge-lab"><StatusBadge label={labStatusLabel[challenge.Lab.Status]} tone={labStatusTone[challenge.Lab.Status]} />{challenge.Lab.Status === "ready" && lab === undefined && <button className="ib-btn ib-btn--sm" type="button" onClick={() => void loadLab(challenge.ChallengeID)}>{t("manage.labs.moderators.showAddresses")}</button>}</div> : <small className="event-participants-table__dim">{t("manage.labs.moderators.noLab")}</small>}
+                    <div className="event-stands__challenge-head"><strong>{challenge.Name || challenge.ChallengeID.slice(0, 8)}</strong><small>{readinessLabel()[challenge.Readiness]}</small></div>
+                    {challenge.Lab ? <div className="event-stands__challenge-lab"><StatusBadge label={labStatusLabel()[challenge.Lab.Status]} tone={labStatusTone[challenge.Lab.Status]} />{challenge.Lab.Status === "ready" && lab === undefined && <button className="ib-btn ib-btn--sm" type="button" onClick={() => void loadLab(challenge.ChallengeID)}>{t("manage.labs.moderators.showAddresses")}</button>}</div> : <small className="event-participants-table__dim">{t("manage.labs.moderators.noLab")}</small>}
                     {lab === "loading" && <EventLoading compact label={t("manage.labs.moderators.addressesLoading")} />}
                     {lab === "error" && <small className="event-stands__error">{t("manage.labs.moderators.labFailed")} <button className="ib-btn ib-btn--sm" type="button" onClick={() => void loadLab(challenge.ChallengeID)}>{t("common.retry")}</button></small>}
                     {lab && typeof lab === "object" && (lab.Access.length === 0 ? <small className="event-participants-table__dim">{noWebText(lab.Gateways)}</small> : <ul className="event-stands__access">{lab.Access.map(entry => <li key={`${entry.Device}-${entry.Protocol}-${entry.Port}`}><span>{entry.Protocol === "terminal" ? t("manage.labs.moderators.accessTerminal", {device: entry.Device}) : entry.Protocol === "vnc" ? t("manage.labs.moderators.accessScreen", {device: entry.Device}) : `${entry.Device}:${entry.Port}`}</span>{entry.Protocol === "vnc" ? <ModeratorScreen eventID={eventID} challengeID={challenge.ChallengeID} device={entry.Device} ready={!!entry.URL} /> : entry.URL ? <a href={entry.URL} target="_blank" rel="noreferrer">{entry.URL}</a> : <span>{entry.Protocol}</span>}</li>)}</ul>)}
@@ -130,6 +135,7 @@ function ModeratorChallengesDialog({eventID, open, onClose}: {eventID: string; o
 }
 
 function StandsTable({event, items, expanded, row, detail}: {event: PublicEventInfo; items: ManageStand[]; expanded: string | null; row: (stand: ManageStand) => ReactNode; detail: (stand: ManageStand, open: boolean) => ReactNode}) {
+    const t = useT()
     const specs = standFilterSpecs(items);
     const table = useTableState(specs, {key: "order", desc: false});
     const rows = selectStands(items, table.debounced, table.appliedFilters, table.sort);
@@ -143,6 +149,7 @@ function StandsTable({event, items, expanded, row, detail}: {event: PublicEventI
 }
 
 export default function ManageLabsPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();
@@ -192,8 +199,8 @@ export default function ManageLabsPage() {
         const open = expanded === stand.TeamID;
         return stand.Labs.length > 0 ? <button className="event-stands__reason" type="button" aria-expanded={open} onClick={() => setExpanded(open ? null : stand.TeamID)}><span>{stand.Reason ? standReasonLabel(stand.Reason) : t("manage.labs.labCount", {count: stand.Labs.length})}</span><ChevronDown size={14} aria-hidden="true" /></button> : <span className="event-participants-table__dim">{stand.Reason ? standReasonLabel(stand.Reason) : "—"}</span>;
     };
-    const statusCell = (stand: ManageStand) => <><StatusBadge label={standStatusLabel[stand.Status]} tone={standStatusTone[stand.Status]} />{queueLineStaff(stand.Queue) && <small className="event-stands__queue" role="status">{queueLineStaff(stand.Queue)}{standQueueLabs(stand.Queue) > 1 ? ` ${t("manage.labs.queue.labs", {count: standQueueLabs(stand.Queue)})}` : ""}</small>}{stand.ImageWarning && <small className="event-stands__queue">{t("manage.labs.imageWarning")}</small>}{reservationLine(stand) && <small className="event-stands__queue" role="status">{reservationLine(stand)}</small>}</>;
-    const labList = (stand: ManageStand) => <ul>{stand.Labs.map(lab => <li key={lab.ChallengeID}><span>{lab.ChallengeName || lab.ChallengeID.slice(0, 8)}</span><StatusBadge label={labStatusLabel[lab.Status]} tone={labStatusTone[lab.Status]} />{lab.Reason && <small className="event-stands__error">{standReasonLabel(lab.Reason)}</small>}</li>)}</ul>;
+    const statusCell = (stand: ManageStand) => <><StatusBadge label={standStatusLabel()[stand.Status]} tone={standStatusTone[stand.Status]} />{queueLineStaff(stand.Queue) && <small className="event-stands__queue" role="status">{queueLineStaff(stand.Queue)}{standQueueLabs(stand.Queue) > 1 ? ` ${t("manage.labs.queue.labs", {count: standQueueLabs(stand.Queue)})}` : ""}</small>}{stand.ImageWarning && <small className="event-stands__queue">{t("manage.labs.imageWarning")}</small>}{reservationLine(stand) && <small className="event-stands__queue" role="status">{reservationLine(stand)}</small>}</>;
+    const labList = (stand: ManageStand) => <ul>{stand.Labs.map(lab => <li key={lab.ChallengeID}><span>{lab.ChallengeName || lab.ChallengeID.slice(0, 8)}</span><StatusBadge label={labStatusLabel()[lab.Status]} tone={labStatusTone[lab.Status]} />{lab.Reason && <small className="event-stands__error">{standReasonLabel(lab.Reason)}</small>}</li>)}</ul>;
     // “Details” is a read: the viewer opens it too (device actions inside stay with managers).
     const standActions = (stand: ManageStand) => <>
         {stand.Status !== "not_deployed" && <button className="ib-btn ib-btn--sm" type="button" onClick={() => setDetailTeam(stand.TeamID)}><Layers size={14} aria-hidden="true" />{t("manage.labs.detail.open")}</button>}
@@ -244,6 +251,7 @@ export default function ManageLabsPage() {
  * each set says which image and why.
  */
 function PrewarmLine({prewarm}: {prewarm: Prewarm}) {
+    const t = useT()
     const unavailable = Math.min(prewarm.Unavailable, prewarm.Total);
     const warmable = prewarm.Total - unavailable;
     return <p className="event-stands__prewarm" role="status">

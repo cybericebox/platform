@@ -1,10 +1,11 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import Link from "next/link";
 import {useQuery} from "@tanstack/react-query";
 import {Info, TriangleAlert} from "lucide-react";
 import {getModuleShowing} from "@/api/manageChallenges";
-import {t} from "@/i18n/t";
 import {moduleShowingKey} from "./exercises/taskFlagKeys";
 
 /**
@@ -12,12 +13,13 @@ import {moduleShowingKey} from "./exercises/taskFlagKeys";
  * show is planned, a calm line saying when.
  */
 export function ModulesBar({eventID}: {eventID: string}) {
+    const t = useT()
     const query = useQuery({queryKey: moduleShowingKey(eventID), queryFn: () => getModuleShowing(eventID), refetchInterval: 30_000, retry: false});
     const data = query.data;
     if (!data || !data.Started || data.Finished || data.Visible > 0) return null;
 
     const planned = data.NextShowAt
-        ? t("manage.modulesBar.next", {time: new Date(data.NextShowAt).toLocaleString("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"})})
+        ? t("manage.modulesBar.next", {time: new Date(data.NextShowAt).toLocaleString(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"})})
         : data.AwaitingButton ? t("manage.modulesBar.button") : "";
     return <div className={`ib-banner ${planned ? "ib-banner--info" : "ib-banner--warning"} event-modules-bar`} role={planned ? "status" : "alert"}>
         <span className="ib-banner__icon">{planned ? <Info aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}</span>

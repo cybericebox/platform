@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link";
 import {useQuery} from "@tanstack/react-query";
 import {getManageLifecycle} from "@/api/manage";
-import {t} from "@/i18n/t";
 import {useSetup} from "./useSetup";
 import "./setup.css";
 
@@ -17,6 +17,7 @@ export function SetupChip({eventID}: {eventID: string}) {
 }
 
 function PreparationChip({eventID}: {eventID: string}) {
+    const t = useT()
     const setup = useSetup(eventID);
     if (!setup) return null;
     const {done, total, blocked, complete} = setup.summary;

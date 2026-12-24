@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useMemo, useRef, useState} from "react";
 import Link from "next/link";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
@@ -16,7 +17,7 @@ import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {toastApiError} from "@/components/ui/toastApiError";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 import {CreateTeamDialog} from "../CreateTeamDialog";
 import {InviteParticipantsDialog} from "../InviteParticipantsDialog";
 import {formatDateTime} from "@/utils/dateTime";
@@ -50,6 +51,7 @@ const label = (person: Person) => person.name || person.email;
 // Only what is not normal is said: a letter that failed, one still in the queue, an invitation without a letter. A letter the
 // mail server took says nothing (and nothing says it was read).
 function MailStatus({person}: {person: Person}) {
+    const t = useT()
     if (person.state !== "invited") return null;
     if (person.mail === "failed") return <Status tone="bad" icon="alert">{t("manage.people.mail.failed")}</Status>;
     if (person.mail === "waiting" || person.mail === "deferred") return <Status tone="dim" icon="clock">{t("manage.people.mail.waiting")}</Status>;
@@ -59,6 +61,7 @@ function MailStatus({person}: {person: Person}) {
 
 // Only the departure from normal is said: a member says nothing.
 function StateStatus({person}: {person: Person}) {
+    const t = useT()
     if (person.state === "member") return null;
     if (person.state === "invited") return <Status tone="warn" icon="clock">{t("manage.people.state.invited")}</Status>;
     return <Status tone="dim" icon="clock">{t("manage.people.state.application")}</Status>;
@@ -68,6 +71,7 @@ const reasonText = (reason: AdmissionReason) => tPlural("manage.people.admission
 
 // An admitted team says nothing; one that is not says why, in one line, from what the server returned.
 function AdmissionStatus({team}: {team: Team}) {
+    const t = useT()
     const admission = teamAdmission(team);
     // The jury's decision about the team stands beside its admission.
     const standing = team.standing ? <Status tone="warn" icon="lock">{t(`manage.people.standing.${team.standing}`)}</Status> : null;
@@ -78,6 +82,7 @@ function AdmissionStatus({team}: {team: Team}) {
 }
 
 export function PeopleManager() {
+    const t = useT()
     const {event} = useManager();
     const has = useHasKey();
     // What a person may do is what the keys of the routes behind the buttons say; without a key the button is not there.
@@ -195,7 +200,8 @@ export function PeopleManager() {
     }
 
     const state = query.isPending ? "loading" : query.isError && !query.data ? "error" : "ready";
-    const listed = useMemo(() => sortAndFilter(people, teams, filter), [people, teams, filter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    const listed = useMemo(() => sortAndFilter(people, teams, filter), [t, people, teams, filter]);
     const foundPeople = useMemo(() => people.filter(person => matchPerson(person, query_)), [people, query_]);
     const foundTeams = useMemo(() => teams.filter(team => matchTeam(team, query_)), [teams, query_]);
     const countAtt = (f: PeopleFilter) => sortAndFilter(people, teams, f).length;
@@ -344,6 +350,7 @@ function PersonPanel({onCode, eventID, onSaved, person, team, teams, busy, teamM
     onCode?: () => void; eventID: string; onSaved: () => Promise<void>; person: Person; team: Team | null; teams: Team[]; busy: boolean; teamMode: boolean; may: May; onApprove: () => void; onReject: () => void; onClose: () => void; onResend: () => void; onEmail: () => void; onMove: (teamID: string) => void;
     onAccept: () => void; onRevoke: () => void; onCaptain: (team: Team) => void; onRemove: (team: Team) => void; onReplace: (team: Team) => void;
 }) {
+    const t = useT()
     const invited = person.state === "invited";
     const abnormalMail = invited && (person.mail === "failed" || person.mail === "waiting" || person.mail === "deferred" || person.mail === "none");
     const options = teams.filter(item => item.id !== person.teamID).map(item => ({value: item.id, label: item.name}));
@@ -387,6 +394,7 @@ function PersonPanel({onCode, eventID, onSaved, person, team, teams, busy, teamM
 function TeamPanel({eventID, team, busy, may, onHidden, onSaved, onDelete, onForm, onClose, onOpenPerson, onAdd, onAdmit, onCaptain, onReplace}: {
     eventID: string; team: Team; busy: string[]; may: May; onHidden: (hidden: boolean) => void; onSaved: () => Promise<void>; onDelete: () => void; onForm: () => void; onClose: () => void; onOpenPerson: (id: string) => void; onAdd: () => void; onAdmit: (manually: boolean) => void; onCaptain: (person: Person) => void; onReplace: (person: Person) => void;
 }) {
+    const t = useT()
     const admission = teamAdmission(team);
     return <>
         <div className="people-panel__head"><div><h2>{team.name}</h2><small>{tPlural("manage.people.seats", team.seats)}{team.min !== null ? ` · ${t("manage.people.min", {count: team.min})}` : ""}</small></div>

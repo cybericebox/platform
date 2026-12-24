@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useLayoutEffect, useRef, useState, type FormEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {RotateCcw, X} from "lucide-react";
@@ -14,9 +15,9 @@ import {EventButton} from "@/components/ui/EventButton";
 import {PreviewTaskPicker} from "@/components/event/manage/exercises/PreviewTaskPicker";
 import {getPublishedExercisePreview} from "@/api/manageChallenges";
 import type {PreviewSelection} from "@/api/managePreviewSettings";
-import {t} from "@/i18n/t";
 
 export function PreviewSettingsPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const client = useQueryClient();
@@ -84,6 +85,7 @@ export function PreviewSettingsPage() {
 }
 
 function PreviewExerciseDetails({eventID, item}: {eventID: string; item: PreviewSelection}) {
+    const t = useT()
     const [open, setOpen] = useState(false);
     const preview = useQuery({queryKey: ["event-exercise-preview", eventID, item.ExerciseVersionID, item.VariantPosition ?? 0], queryFn: () => getPublishedExercisePreview(eventID, item.ExerciseVersionID, item.VariantPosition ?? 0), enabled: open});
     return <div><button className="ib-link" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{item.Name || item.ExerciseVersionID}</button>

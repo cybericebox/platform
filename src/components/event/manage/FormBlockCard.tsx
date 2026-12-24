@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {ReactNode} from "react";
 import {ArrowDown, ArrowUp, ChevronDown, Copy, EyeOff, GitBranch, GripVertical, PencilLine, Trash2} from "lucide-react";
 import type {FormBlock, FormField} from "@/api/manageParticipantForm";
@@ -16,7 +17,7 @@ import {t} from "@/i18n/t";
 
 export type FieldsScope = "participant" | "team";
 
-const inputOptions: {value: FormField["input"]; label: string}[] = [
+const inputOptions = (): {value: FormField["input"]; label: string}[] => [
     {value: "text", label: t("manage.fields.input.text")},
     {value: "long_text", label: t("manage.fields.input.longText")},
     {value: "number", label: t("manage.fields.input.number")},
@@ -42,6 +43,7 @@ function CardIcon({label, children}: {label: string; children: ReactNode}) {
 }
 
 function CardTitle({block, scope}: {block: FormBlock; scope: FieldsScope}) {
+    const t = useT()
     if (!isFormField(block)) {
         const summary = block.type === "section" ? block.label : block.type === "text" ? richTextPlainText(block.richText) : "";
         return <><strong>{blockKind(block)}</strong>{summary && <span className="event-content-editor__block-summary">{summary}</span>}</>;
@@ -77,6 +79,7 @@ export function FormBlockCard({blocks, index, scope, canEdit, disabled, open, se
     onDuplicate: () => void;
     onDelete: () => void;
 }) {
+    const t = useT()
     const block = blocks[index];
     const errors = formBlockErrors(blocks, index);
     const fieldError = (field: string) => errors[field] && <span className="event-content-editor__field-error" id={`${block.id}-${field}-error`} role="alert">{errors[field]}</span>;
@@ -108,7 +111,7 @@ export function FormBlockCard({blocks, index, scope, canEdit, disabled, open, se
         {open && <div className="event-content-editor__block-body" id={bodyID}>{isFormField(block) ? <>
             <div className="event-form-card__main">
                 <label className="event-manage-field"><span>{t("manage.fields.block.question")}<span className="event-field-required">*</span></span><input {...errorProps("label")} className="event-manage-input" value={block.label} onChange={e => update({...block, label: e.target.value})} disabled={disabled} placeholder={t("manage.fields.editor.questionPlaceholder")} />{fieldError("label")}</label>
-                <div className="event-manage-field" role={errors.input ? "group" : undefined} aria-label={errors.input ? t("manage.fields.editor.answerTypeFor", {n}) : undefined} {...errorProps("input")}><span>{t("manage.fields.editor.answerType")}</span><EventSelect ariaLabel={t("manage.fields.editor.answerTypeFor", {n})} value={block.input} options={block.staffOnly ? inputOptions.filter(option => option.value !== "file") : inputOptions} disabled={disabled} onValueChange={value => onChange(changeInput(blocks, index, value as FormField["input"]))} />{fieldError("input")}</div>
+                <div className="event-manage-field" role={errors.input ? "group" : undefined} aria-label={errors.input ? t("manage.fields.editor.answerTypeFor", {n}) : undefined} {...errorProps("input")}><span>{t("manage.fields.editor.answerType")}</span><EventSelect ariaLabel={t("manage.fields.editor.answerTypeFor", {n})} value={block.input} options={block.staffOnly ? inputOptions().filter(option => option.value !== "file") : inputOptions()} disabled={disabled} onValueChange={value => onChange(changeInput(blocks, index, value as FormField["input"]))} />{fieldError("input")}</div>
                 <div className="event-form-card__switches">
                     {!block.staffOnly && <EventSwitch className="event-manage-form__switch" checked={!!block.required} onCheckedChange={checked => update({...block, required: checked})} disabled={disabled} label={t("manage.fields.editor.answerRequired")} />}
                     {!block.staffOnly && <EventSwitch className="event-manage-form__switch" checked={!!block.editable} onCheckedChange={checked => update({...block, editable: checked || undefined})} disabled={disabled} label={scope === "team" ? t("manage.fields.editor.editableTeam") : t("manage.fields.editor.editableParticipant")} />}

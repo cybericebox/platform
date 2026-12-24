@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {FirstSolveBadge} from "@/components/event/challenges/FirstSolveBadge";
 import {Fragment, useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
@@ -31,17 +33,17 @@ import {t} from "@/i18n/t";
 import "@/components/event/manage/results.css";
 
 const RESULTS_POLL_SECONDS = 30;
-const number = new Intl.NumberFormat("uk-UA");
+const number = () => new Intl.NumberFormat(getLocale());
 
-const dayLabel = new Intl.DateTimeFormat("uk-UA", {day: "numeric", month: "long"});
+const dayLabel = () => new Intl.DateTimeFormat(getLocale(), {day: "numeric", month: "long"});
 const sameDay = (left: Date, right: Date) => left.toDateString() === right.toDateString();
 // “at 21:05” today, “Oct 20 at 21:05” on another day.
 const atLabel = (value: string, now: number) => sameDay(new Date(value), new Date(now))
     ? t("manage.results.freeze.at", {time: clockLabel(value)})
-    : t("manage.results.freeze.atDate", {date: dayLabel.format(new Date(value)), time: clockLabel(value)});
+    : t("manage.results.freeze.atDate", {date: dayLabel().format(new Date(value)), time: clockLabel(value)});
 const momentLabel = (value: string, now: number) => sameDay(new Date(value), new Date(now))
     ? clockLabel(value)
-    : t("manage.results.freeze.moment", {date: dayLabel.format(new Date(value)), time: clockLabel(value)});
+    : t("manage.results.freeze.moment", {date: dayLabel().format(new Date(value)), time: clockLabel(value)});
 
 // `now` is the snapshot time, so the text follows the data, not the render.
 function freezeStatus(freeze: ModeratorResults["Freeze"], now: number): string {
@@ -53,6 +55,7 @@ function freezeStatus(freeze: ModeratorResults["Freeze"], now: number): string {
 }
 
 function TeamName({team}: {team: ModeratorResultsTeam}) {
+    const t = useT()
     return <span className="event-manage-table__person">
         <span className="event-results-table__title"><strong>{teamLabel(team)}</strong>{team.Moderators ? <HiddenMark moderators /> : team.Hidden && <span className="ib-tag ib-tag--sm">{t("manage.results.hidden")}</span>}{!team.Admitted && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.results.notAdmitted")}</span>}</span>
         {team.Individual && (team.RealName !== team.Name || team.Pseudonym) && <small>{team.RealName}{team.Pseudonym ? ` · ${t("manage.results.pseudonym", {pseudonym: team.Pseudonym})}` : ""}</small>}
@@ -60,6 +63,7 @@ function TeamName({team}: {team: ModeratorResultsTeam}) {
 }
 
 function SolveDetails({team}: {team: ModeratorResultsTeam}) {
+    const t = useT()
     if (team.Solves.length === 0) return <EmptyState compact message={t("manage.results.detail.empty")} />;
     return <table className="event-results-table__solves">
         <thead><tr>
@@ -70,14 +74,15 @@ function SolveDetails({team}: {team: ModeratorResultsTeam}) {
         </tr></thead>
         <tbody>{team.Solves.map(solve => <tr key={solve.ChallengeID}>
             <td>{solve.ChallengeName || t("manage.attempts.challenge")}</td>
-            <td className="event-manage-table__nowrap"><time dateTime={solve.SolvedAt}>{journalTime.format(new Date(solve.SolvedAt))}</time></td>
-            <td className="ib-num">{number.format(solve.Points)}</td>
+            <td className="event-manage-table__nowrap"><time dateTime={solve.SolvedAt}>{journalTime().format(new Date(solve.SolvedAt))}</time></td>
+            <td className="ib-num">{number().format(solve.Points)}</td>
             <td>{solve.FirstBlood && <FirstSolveBadge />}</td>
         </tr>)}</tbody>
     </table>;
 }
 
 export default function ManageResultsPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const canExport = useCanExport();
     const eventID = event.EventID;
@@ -211,10 +216,10 @@ export default function ManageResultsPage() {
                         </button></td>
                         <td className="event-results-table__rank">{team.Rank ?? "—"}</td>
                         <td><TeamName team={team} /></td>
-                        <td className="ib-num event-results-table__points">{number.format(team.Points)}</td>
-                        <td className="ib-num">{number.format(team.Solved)}</td>
-                        <td className="event-manage-table__nowrap event-manage-table__dim">{team.LastSolveAt ? <time dateTime={team.LastSolveAt}>{journalTime.format(new Date(team.LastSolveAt))}</time> : "—"}</td>
-                        {withHints && <td className="ib-num">{team.Hints > 0 ? t("manage.results.hintsValue", {count: team.Hints, points: number.format(team.HintPoints)}) : "—"}</td>}
+                        <td className="ib-num event-results-table__points">{number().format(team.Points)}</td>
+                        <td className="ib-num">{number().format(team.Solved)}</td>
+                        <td className="event-manage-table__nowrap event-manage-table__dim">{team.LastSolveAt ? <time dateTime={team.LastSolveAt}>{journalTime().format(new Date(team.LastSolveAt))}</time> : "—"}</td>
+                        {withHints && <td className="ib-num">{team.Hints > 0 ? t("manage.results.hintsValue", {count: team.Hints, points: number().format(team.HintPoints)}) : "—"}</td>}
                     </tr>
                     {open && <tr id={detailID} className="event-results-table__detail"><td colSpan={columns}><SolveDetails team={team} /></td></tr>}
                 </Fragment>;

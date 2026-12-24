@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {getParticipationStats, ParticipationStatsError} from "@/api/participationStats";
 import type {ChartState} from "@/components/event/manage/analytics/analyticsModel";
@@ -8,7 +9,6 @@ import {useParticipantPreview} from "../ParticipantPreview";
 import {getPreviewBoard, previewBoardKey} from "@/api/participantPreview";
 import {previewProgress} from "./previewProgress";
 import type {CurrentUser} from "@/api/clientAuth";
-import {t} from "@/i18n/t";
 
 const POLL_MS = 30_000;
 
@@ -16,6 +16,7 @@ const POLL_MS = 30_000;
 // (`preview`) reads the real moderators team instead; `unavailable` means the event
 // has no owner to lead it (409), so there is nothing to show. `notMember` (403) is staff outside the moderators team.
 export function useParticipationStats(eventID: string | undefined, {preview, enabled}: {preview: boolean; enabled: boolean}) {
+    const t = useT()
     const simulation = useParticipantPreview(eventID);
     const client = useQueryClient();
     const board = useQuery({queryKey: previewBoardKey(eventID), queryFn: () => getPreviewBoard(eventID!), enabled: simulation.active && !!eventID && enabled, retry: false, refetchOnWindowFocus: false, refetchInterval: POLL_MS});

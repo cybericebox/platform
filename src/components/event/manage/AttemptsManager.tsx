@@ -1,5 +1,7 @@
 "use client";
 
+import { useLang, useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useEffect, useState, type FormEvent, type KeyboardEvent} from "react";
@@ -37,7 +39,7 @@ import {EventButton} from "@/components/ui/EventButton";
 import "./journal.css";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 
-const points = new Intl.NumberFormat("uk-UA");
+const points = () => new Intl.NumberFormat(getLocale());
 
 function attemptStatus(attempt: ManageAttempt) {
     if (attempt.Decision === "accepted") return t("manage.attempts.status.acceptedManually");
@@ -46,11 +48,13 @@ function attemptStatus(attempt: ManageAttempt) {
 }
 
 function ResultTag({attempt}: {attempt: ManageAttempt}) {
+    useLang()
     return <span className={`ib-tag ib-tag--sm ${attempt.Correct ? "ib-tag--ok" : "ib-tag--danger"}`}>{attemptStatus(attempt)}</span>;
 }
 
 // “Attempts log”: solution attempts and opened hints, one view at a time.
 export function AttemptsManager({initialView = "attempts"}: {initialView?: JournalView}) {
+    const t = useT()
     const router = useRouter();
     const [view, setView] = useState<JournalView>(initialView);
     const {event} = useManager();
@@ -93,6 +97,7 @@ export function AttemptsManager({initialView = "attempts"}: {initialView?: Journ
 // a flagged solve, or a submission of another team's flag. Links to the
 // integrity page on that team and task; the tooltip names the reasons only.
 function IntegrityMarker({kinds, attempt}: {kinds: string[]; attempt: ManageAttempt}) {
+    useLang()
     const text = markerTooltip(kinds, useManager().event.Participation === 1);
     return <EventTooltip content={text}>{id => <Link className="event-journal__flag" href={integrityPageHref({TeamID: attempt.EventTeamID, ChallengeID: attempt.EventChallengeID})} aria-label={text} aria-describedby={id}
         onClick={click => click.stopPropagation()} onKeyDown={key => key.stopPropagation()}><TriangleAlert size={16} aria-hidden="true" /></Link>}</EventTooltip>;
@@ -110,6 +115,7 @@ const sortColumns = ["time", "team", "participant", "challenge", "result", "poin
 export type JournalLive = {stream: StreamMode; aliveAt: number};
 
 function AttemptsLog({live: {stream, aliveAt}, onStatus}: {live: JournalLive; onStatus: (status: {freshness: DataFreshness; updatedAt: number}) => void}) {
+    const t = useT()
     const {event, canManage} = useManager();
     const canExport = useCanExport();
     const eventID = event.EventID;
@@ -231,24 +237,24 @@ function AttemptsLog({live: {stream, aliveAt}, onStatus}: {live: JournalLive; on
             </tr>}
             footer={<ManageTablePagination event={event} page={pages.page} pageSize={pages.pageSize} total={pageQuery.data?.Total ?? 0} hasNext={!!pageQuery.data?.NextCursor} busy={busy} onPrevious={pages.previous} onNext={() => pages.next(pageQuery.data?.NextCursor)} onPageSize={pages.setPageSize} />}>
             <tbody>{items.map(attempt => <tr key={attempt.ID} className="is-clickable" tabIndex={0} aria-label={t("manage.attempts.openAttempt", {challenge: attempt.ChallengeName || t("manage.attempts.challenge"), name: who(attempt)})} onClick={() => open(attempt)} onKeyDown={keyEvent => rowKey(keyEvent, attempt)}>
-                <td className="event-manage-table__nowrap"><time dateTime={attempt.ReceivedAt}>{journalTime.format(new Date(attempt.ReceivedAt))}</time></td>
+                <td className="event-manage-table__nowrap"><time dateTime={attempt.ReceivedAt}>{journalTime().format(new Date(attempt.ReceivedAt))}</time></td>
                 <td><span className="event-manage-table__person"><strong>{who(attempt)}</strong>{teamMode && attempt.ParticipantName && <small>{attempt.ParticipantName}</small>}</span></td>
                 <td>{attempt.ChallengeName || t("manage.attempts.challenge")}</td>
                 <td><span className="event-journal__result"><ResultTag attempt={attempt} /><MarkerFor flags={flags} attempt={attempt} /></span></td>
-                <td className="ib-num">{attempt.Points === null ? <span className="event-manage-table__dim">{t("manage.attempts.noPoints")}</span> : points.format(attempt.Points)}</td>
+                <td className="ib-num">{attempt.Points === null ? <span className="event-manage-table__dim">{t("manage.attempts.noPoints")}</span> : points().format(attempt.Points)}</td>
                 <td className="ib-num">{attempt.AttemptsAllowed === null ? <span className="event-manage-table__dim">{t("manage.attempts.unlimited")}</span> : t("manage.attempts.usedOf", {used: attempt.AttemptsUsed, allowed: attempt.AttemptsAllowed})}</td>
                 {canManage && <td><EventTooltip content={attempt.Answer} className="event-manage-table__answer-tip" truncated>{() => <code className="event-manage-table__answer event-journal__answer">{attempt.Answer}</code>}</EventTooltip></td>}
             </tr>)}</tbody>
         </ManageTable>
         {filters.challengeID && <QuestionCorrectionDialog eventID={eventID} challengeID={filters.challengeID} challengeName={challengeName} open={correcting} onClose={() => setCorrecting(false)} />}
         <DialogModal open={!!selected} onClose={close} size="md" title={selected ? selected.ChallengeName || t("manage.attempts.challenge") : t("manage.attempts.detail")}
-            description={selected ? t("manage.attempts.detailMeta", {name: teamMode && selected.ParticipantName ? t("manage.attempts.teamWithRealName", {name: who(selected), realName: selected.ParticipantName}) : who(selected), time: journalTime.format(new Date(selected.ReceivedAt)), offset}) : undefined}>
+            description={selected ? t("manage.attempts.detailMeta", {name: teamMode && selected.ParticipantName ? t("manage.attempts.teamWithRealName", {name: who(selected), realName: selected.ParticipantName}) : who(selected), time: journalTime().format(new Date(selected.ReceivedAt)), offset}) : undefined}>
             {selected && <div className="event-attempts-manager__detail">
                 <dl className="event-attempts-manager__facts">
                     {selected.Answer !== null && <div><dt>{t("manage.attempts.answer")}</dt><dd><code>{selected.Answer}</code></dd></div>}
                     <div><dt>{t("manage.attempts.automaticCheck")}</dt><dd>{selected.AutomaticCorrect ? t("manage.attempts.right") : t("manage.attempts.wrong")}</dd></div>
                     <div><dt>{t("manage.attempts.currentResult")}</dt><dd><ResultTag attempt={selected} /></dd></div>
-                    <div><dt>{t("manage.attempts.col.points")}</dt><dd>{selected.Points === null ? t("manage.attempts.noPoints") : points.format(selected.Points)}</dd></div>
+                    <div><dt>{t("manage.attempts.col.points")}</dt><dd>{selected.Points === null ? t("manage.attempts.noPoints") : points().format(selected.Points)}</dd></div>
                     <div><dt>{t("manage.attempts.col.attempts")}</dt><dd>{selected.AttemptsAllowed === null ? t("manage.attempts.unlimited") : t("manage.attempts.usedOf", {used: selected.AttemptsUsed, allowed: selected.AttemptsAllowed})}</dd></div>
                 </dl>
                 {selected.ExpectedFlag !== null && <div className="event-attempts-manager__expected"><button className="ib-btn ib-btn--sm" type="button" onClick={() => setShowExpected(value => !value)}>{showExpected ? t("manage.attempts.hideExpected") : t("manage.attempts.showExpected")}</button>{showExpected && <code>{selected.ExpectedFlag}</code>}</div>}

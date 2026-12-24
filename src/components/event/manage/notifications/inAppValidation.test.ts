@@ -3,7 +3,7 @@ import type {ManageInAppTemplateInput} from "@/api/manageNotifications";
 import {inAppValidation, validActionHref} from "./inAppValidation";
 
 const draft: ManageInAppTemplateInput = {
-    NotificationType: "x", Title: "Заголовок", Body: "Текст", Link: "", Icon: "bell", Tone: "info", AccentColor: "", Surface: "inbox",
+    NotificationType: "x", Title: "Заголовок", Body: "Текст", TitleEn: "", BodyEn: "", Link: "", Icon: "bell", Tone: "info", AccentColor: "", Surface: "inbox",
     AutoDismissMs: null, Actions: [], Dismissible: true,
 };
 

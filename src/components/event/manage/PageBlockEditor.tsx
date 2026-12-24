@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useEffect, useId, useRef, useState, type ChangeEvent} from "react";
 import * as Popover from "@radix-ui/react-popover";
 import Image from "next/image";
@@ -132,13 +134,14 @@ function EditorTextField({label, value, placeholder, multiline, compact, require
     onInsertVariable: (variable: ContentVariableDefinition, next: string) => void;
     onChangeValue: (value: string) => void;
 }) {
+    const t = useT()
     const id = useId();
     const inputRef = useRef<HTMLDivElement | null>(null);
     const selection = useRef<Range | null>(null);
     const lastEmitted = useRef(value);
     const [variableOpen, setVariableOpen] = useState(false);
     const [variableSearch, setVariableSearch] = useState("");
-    const filteredVariables = catalog.filter(variable => insertableContentVariable(variable) && (!variableFormats || variableFormats.includes(variable.format)) && (!variableNames || variableNames.includes(variable.name)) && `${variable.label} ${variable.name}`.toLocaleLowerCase("uk").includes(variableSearch.toLocaleLowerCase("uk")));
+    const filteredVariables = catalog.filter(variable => insertableContentVariable(variable) && (!variableFormats || variableFormats.includes(variable.format)) && (!variableNames || variableNames.includes(variable.name)) && `${variable.label} ${variable.name}`.toLocaleLowerCase(getLocale()).includes(variableSearch.toLocaleLowerCase(getLocale())));
     useEffect(() => {
         if (!inputRef.current || value === lastEmitted.current) return;
         renderBadges(inputRef.current, value);
@@ -212,6 +215,7 @@ function EditorTextField({label, value, placeholder, multiline, compact, require
 
 // The screen a results block shows: one of the event's live screens.
 function ResultsScreenField({eventID, value, disabled, error, onChange}: {eventID: string; value: string; disabled: boolean; error?: string; onChange: (screenId: string) => void}) {
+    const t = useT()
     const screens = useQuery({queryKey: ["event-live-screens", eventID], queryFn: () => getLiveScreens(eventID), retry: false});
     const options = (screens.data?.Screens ?? []).map(screen => ({value: screen.ID, label: screen.Name}));
     const label = t("manage.blocks.results.screen");
@@ -229,11 +233,12 @@ function EditorLinkField({eventID, label, value, placeholder, required, help, er
     onInsertVariable: (variable: ContentVariableDefinition, next: string) => void;
     onChangeValue: (value: string) => void;
 }) {
+    const t = useT()
     const {options, pagesError} = useEventLinkOptions(eventID, values);
     const preset = options.some(option => option.value === value) ? value : "custom";
     return <div className="event-content-editor__link-target">
         <div className="event-manage-field"><FieldLabel label={label} required={required} help={help} /><EventSelect ariaLabel={t("manage.blocks.link.targetAria", {label})} value={preset} options={[...options, {value: "custom", label: t("manage.blocks.link.custom")}]} disabled={disabled} onValueChange={next => onChangeValue(next === "custom" ? "" : next)} /></div>
-        {preset === "custom" && <EditorTextField label={t("manage.blocks.link.addressFor", {label: label.toLocaleLowerCase("uk")})} value={value} placeholder={placeholder} multiline={false} compact={false} required={required} error={error} disabled={disabled} catalog={catalog} values={values} variableNames={["event.tag"]} hideLabel onInsertVariable={onInsertVariable} onChangeValue={onChangeValue} />}
+        {preset === "custom" && <EditorTextField label={t("manage.blocks.link.addressFor", {label: label.toLocaleLowerCase(getLocale())})} value={value} placeholder={placeholder} multiline={false} compact={false} required={required} error={error} disabled={disabled} catalog={catalog} values={values} variableNames={["event.tag"]} hideLabel onInsertVariable={onInsertVariable} onChangeValue={onChangeValue} />}
         {preset !== "custom" && error && <p className="event-content-editor__field-error" role="alert">{error}</p>}
         {pagesError && <small className="event-content-editor__hint">{t("manage.blocks.link.pagesError")}</small>}
     </div>;
@@ -262,6 +267,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
     onDuplicate?: () => void;
     onDelete: () => void;
 }) {
+    const t = useT()
     const sortable = useSortableItem(block.id, !canEdit);
     const [rulesOpen, setRulesOpen] = useState(!!block.visibility?.length);
     const [uploadingImage, setUploadingImage] = useState(false);
@@ -271,7 +277,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
     const anchorProblem = anchorError(block.anchor ?? "", anchorsInUse);
     const contentVariableByName = new Map(catalog.map(variable => [variable.name, variable]));
     const errorField = error ? blockValidationField(error, block) : null;
-    const messageText = (message: string | undefined) => message?.replace(/^[^:\d]+ \d+: /, "").replace(/^./, first => first.toLocaleUpperCase("uk"));
+    const messageText = (message: string | undefined) => message?.replace(/^[^:\d]+ \d+: /, "").replace(/^./, first => first.toLocaleUpperCase(getLocale()));
     const errorMessage = messageText(error);
     const fieldErrors = errors ?? (errorField && error ? {[errorField]: error} : {});
     const errorIsInline = !!error && Object.values(fieldErrors).includes(error);
@@ -449,7 +455,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
         const example = currentDate && (format !== "custom" || validDatePattern(item.datePattern ?? "")) ? formatDateTime(currentDate, format, item.datePattern) : "";
         const updateItem = (update: Partial<typeof item>) => ({...block, items: (block.items ?? []).map((entry, position) => position === itemIndex ? {...entry, ...update} : entry)});
         return <div className="event-content-editor__timeline-format">
-            <div className="event-manage-field"><FieldLabel label={t("manage.blocks.timeline.format")} required help={t("manage.blocks.timeline.formatHelp")} /><EventSelect ariaLabel={t("manage.blocks.timeline.formatAria", {n: itemIndex + 1})} value={format} options={[...dateDisplayOptions]} disabled={!canEdit} onValueChange={value => onUpdate(updateItem({dateFormat: value as typeof format}))} /></div>
+            <div className="event-manage-field"><FieldLabel label={t("manage.blocks.timeline.format")} required help={t("manage.blocks.timeline.formatHelp")} /><EventSelect ariaLabel={t("manage.blocks.timeline.formatAria", {n: itemIndex + 1})} value={format} options={[...dateDisplayOptions()]} disabled={!canEdit} onValueChange={value => onUpdate(updateItem({dateFormat: value as typeof format}))} /></div>
             {format === "custom" && <div className={"event-manage-field" + (fieldProblem(`item:${itemIndex}:datePattern`) ? " is-invalid" : "")}><FieldLabel label={t("manage.blocks.timeline.customFormat")} required help={t("manage.blocks.timeline.customFormatHelp")} /><input {...fieldProps(`item:${itemIndex}:datePattern`)} className={"event-manage-input" + (fieldProblem(`item:${itemIndex}:datePattern`) ? " is-invalid" : "")} aria-label={t("manage.blocks.timeline.customFormatAria", {n: itemIndex + 1})} value={item.datePattern ?? ""} placeholder="dd.MM.yyyy HH:mm:ss" disabled={!canEdit} onChange={event => onUpdate(updateItem({datePattern: event.target.value}))} />{fieldIssue(`item:${itemIndex}:datePattern`)}</div>}
             {example && <small className="event-content-editor__hint">{t("manage.blocks.timeline.example", {example})}</small>}
         </div>;
@@ -471,7 +477,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
         setRulesOpen(true);
     }
 
-    const blockLabel = blockPalette.find(item => item.type === block.type)?.label ?? block.type;
+    const blockLabel = blockPalette().find(item => item.type === block.type)?.label ?? block.type;
     const rawSummary = block.type === "section" ? block.label : block.title || (block.type === "text" ? richTextPlainText(block.richText, values) : "");
     const summaryField = block.type === "section" ? "label" : "title";
     const blockSummary = block.type === "text" && !block.title ? rawSummary ?? "" : replaceVariables(rawSummary ?? "", values, new Map((block.variables ?? []).map(variable => [variable.name, variable.format])), false, block.dateDisplays?.[summaryField]);

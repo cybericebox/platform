@@ -1,11 +1,11 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {Fragment, useState} from "react";
 import {ChevronDown, ChevronRight} from "lucide-react";
 import type {AnalyticsPeriod} from "@/api/manageAnalytics";
 import type {StandTeam} from "@/api/manageAnalyticsStands";
 import type {UsageUser} from "@/api/manageAnalyticsUsage";
-import {t} from "@/i18n/t";
 import {formatBytes, formatCount, formatCpu, formatDateTime, formatDuration, noValue} from "../analyticsFormat";
 import {ScoreBlock} from "../blocks/ScoreBlock";
 import {LastActivity} from "../../LastActivity";
@@ -16,6 +16,7 @@ import type {TeamRow} from "./teamsModel";
 
 // The stand of one team over the period: deploy, failures and recovery, resource peaks and the VPN.
 function StandFacts({stand}: {stand: StandTeam}) {
+    const t = useT()
     const facts: [string, string][] = [
         [t("manage.analytics.stands.col.deploy"), `${formatDuration(stand.DeploySeconds)}${stand.Generations > 1 ? ` ${t("manage.analytics.stands.redeploys", {count: stand.Generations - 1})}` : ""}`],
         [t("manage.analytics.stands.col.recovery"), stand.RecoveryAvgSeconds === null ? noValue : t("manage.analytics.stands.recoveryCell", {avg: formatDuration(stand.RecoveryAvgSeconds), max: formatDuration(stand.RecoveryMaxSeconds)})],
@@ -36,6 +37,7 @@ function StandFacts({stand}: {stand: StandTeam}) {
 }
 
 function Members({users}: {users: UsageUser[]}) {
+    const t = useT()
     const [open, setOpen] = useState<string | null>(null);
     return <section aria-label={t("manage.analytics.teams.members")}>
         <h3>{t("manage.analytics.teams.members")}</h3>

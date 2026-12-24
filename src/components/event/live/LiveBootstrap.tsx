@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useState, useSyncExternalStore} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {ClientEventInfoError, getClientEventInfo} from "@/api/clientEventInfo";
@@ -42,6 +43,7 @@ function linkStatus(error: unknown): number | null {
 // a missing event is final. A temporary failure is retried here by itself
 // (nobody presses a button on a projector).
 function LiveLinkBootstrap({token, start}: {token: string; start?: LiveScreenStart}) {
+    const t = useT()
     const final = start?.kind === "closed" || start?.kind === "notFound";
     // A missing or unpublished event re-checks quietly once a minute and opens by itself once it is published.
     const [checking, setChecking] = useState(!final);
@@ -97,6 +99,7 @@ function useFragmentMigration(): boolean {
 }
 
 export function LiveBootstrap({link}: {link?: {token: string; start: LiveScreenStart}}) {
+    const t = useT()
     const migrating = useFragmentMigration();
     if (link) return <LiveLinkBootstrap token={link.token} start={link.start} />;
     if (migrating) return <LiveState><EventLoading label={t("live.link.checking")} /></LiveState>;
@@ -108,6 +111,7 @@ export function LiveBootstrap({link}: {link?: {token: string; start: LiveScreenS
 // read through the browser session (works before publication). Participants
 // and guests have the results page instead.
 function LiveStaffBootstrap() {
+    const t = useT()
     const event = useQuery({queryKey: ["event-live-info"], queryFn: getClientEventInfo, retry: false, refetchOnWindowFocus: false, refetchInterval: liveEventRefreshMs});
     const access = useQuery({
         queryKey: ["event-management-access", event.data?.EventID], queryFn: () => getManageAccess(event.data!.EventID),

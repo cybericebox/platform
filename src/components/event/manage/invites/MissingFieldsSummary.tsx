@@ -1,8 +1,10 @@
-import {t, tPlural} from "@/i18n/t";
+import { useT } from "@/i18n/useT"
+import { tPlural } from "@/i18n/t";
 
 // The import preview: who still has required questions to answer. It never
 // blocks the import — those people fill them in on first login.
 export function MissingFieldsSummary({rows}: {rows: Array<{name: string; missing: string[]}>}) {
+    const t = useT()
     const gaps = rows.filter(row => row.missing.length > 0);
     if (gaps.length === 0) return null;
     return <div className="event-modal__gaps" role="status">

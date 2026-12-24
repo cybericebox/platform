@@ -1,11 +1,11 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, type FormEvent, type ReactNode} from "react";
 import {toast} from "react-hot-toast";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {Upload, X} from "lucide-react";
 import {useFileDragOverlay} from "./useFileDragOverlay";
-import {t} from "@/i18n/t";
 import "../eventModal.css";
 import "./invites.css";
 
@@ -24,6 +24,7 @@ export function ManageDialog({open, onOpenChange, title, description, footer, ch
     size?: "sm" | "md";
     fileDrop?: {label: string; onDrop: (files: File[]) => void; disabled?: boolean};
 }) {
+    const t = useT()
     const drag = useFileDragOverlay(files => fileDrop?.onDrop(files), !!fileDrop && !fileDrop.disabled);
     // A toast of the step before would sit over the title and the close button of a tall dialog on a phone.
     useEffect(() => { if (open) toast.dismiss?.(); }, [open]);

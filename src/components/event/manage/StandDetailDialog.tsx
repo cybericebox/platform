@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
 import {RotateCcw, TriangleAlert} from "lucide-react";
@@ -21,10 +22,10 @@ import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 import {formatDateTime} from "@/utils/dateTime";
 
 function Failure({device}: {device: LiveDevice}) {
+    const t = useT()
     const failure = device.Scheduling?.Failure;
     if (!failure) return null;
     return <div className="event-stands__failure" role="alert">
@@ -37,6 +38,7 @@ function Failure({device}: {device: LiveDevice}) {
 // Rescue answers at once and saves through a queue, so quick changes never race and nothing is
 // disabled while a save is pending; a failure rolls the switch back and shows a toast.
 function DeviceRow({eventID, teamID, challengeID, device, canManage, target}: {eventID: string; teamID: string; challengeID: string; device: LiveDevice; canManage: boolean; target: string}) {
+    const t = useT()
     const snapshot = device.Snapshot;
     const latest = useRef({canManage, target});
     useLayoutEffect(() => {
@@ -113,6 +115,7 @@ function DeviceRow({eventID, teamID, challengeID, device, canManage, target}: {e
 }
 
 export function ManagedLabFacts({lab, stale = false}: {lab: ManagedLabView; stale?: boolean}) {
+    const t = useT()
     const current = !stale && hasCurrentLabObservation(lab);
     return <section data-lab-id={lab.ID} aria-label={t("manage.labs.lifecycle.title")}>
         {lab.ClosedAt && <p role="status">{t(`manage.labs.lifecycle.closed.${lab.CloseReason ?? "event"}`)}</p>}
@@ -130,6 +133,7 @@ export function ManagedLabFacts({lab, stale = false}: {lab: ManagedLabView; stal
 }
 
 export function ManagedGroupFacts({group, stale = false}: {group: ManagedGroupView; stale?: boolean}) {
+    const t = useT()
     const current = !stale && group.Revision === group.ObservedRevision && group.AgentUID.trim() !== "" && group.ObservedAt !== null && Number.isFinite(Date.parse(group.ObservedAt));
     return <section data-group-name={group.Name} aria-label={t("manage.labs.group.title")}>
         <h3>{t("manage.labs.group.title")}</h3>
@@ -146,13 +150,14 @@ export function ManagedGroupFacts({group, stale = false}: {group: ManagedGroupVi
 }
 
 function LabBlock({eventID, teamID, lab, canManage, stale}: {eventID: string; teamID: string; lab: StandDetailLab; canManage: boolean; stale: boolean}) {
+    const t = useT()
     const live = lab.Live;
     const actionsAllowed = canManage && lab.Lab?.ClosedAt == null;
     const target = JSON.stringify([eventID, teamID, lab.ChallengeID, lab.Lab?.ID, lab.Lab?.AgentUID, lab.Lab?.Revision]);
     const queue = queueLineStaff(live?.Queue);
     const warnings = [live?.ImageWarning, live?.GroupImageWarning].filter(Boolean).join(", ");
     return <li className="event-stands__lab-block">
-        <div className="event-stands__challenge-head"><strong>{lab.ChallengeName || lab.ChallengeID.slice(0, 8)}</strong><span className={`event-stands__status is-${labStatusTone[lab.Status]}`}>{labStatusLabel[lab.Status]}</span></div>
+        <div className="event-stands__challenge-head"><strong>{lab.ChallengeName || lab.ChallengeID.slice(0, 8)}</strong><span className={`event-stands__status is-${labStatusTone[lab.Status]}`}>{labStatusLabel()[lab.Status]}</span></div>
         {lab.Questions && <ul aria-label={t("manage.labs.lifecycle.questions")}>{lab.Questions.map(question => <li key={question.EventChallengeID}>{question.Name}</li>)}</ul>}
         {lab.Lab && <ManagedLabFacts lab={lab.Lab} stale={stale} />}
         {lab.Reason && <small className="event-stands__error">{standReasonText(lab.Reason)}</small>}
@@ -164,6 +169,7 @@ function LabBlock({eventID, teamID, lab, canManage, stale}: {eventID: string; te
 }
 
 export function StandDetailDialog({eventID, teamID, canManage, onClose}: {eventID: string; teamID: string | null; canManage: boolean; onClose: () => void}) {
+    const t = useT()
     const detail = useQuery<StandDetail>({
         queryKey: ["event-management-stand-detail", eventID, teamID], queryFn: () => getStandDetail(eventID, teamID!),
         enabled: teamID !== null, refetchInterval: 10_000, refetchOnWindowFocus: false, retry: (count, error) => !isOverloadOrRateLimit(error) && count < 1, placeholderData: keepPreviousData,

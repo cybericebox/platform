@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {type AriaAttributes, useState, type KeyboardEvent} from "react";
 import {X} from "lucide-react";
 import {stepTime, timePart} from "./dateTimePicker";
-import {t} from "@/i18n/t";
 import "./eventDateTimePicker.css";
 
 type Part = "hour" | "minute";
@@ -20,6 +20,7 @@ export function EventTimePicker({value, onChange, ariaLabel, id, disabled = fals
     disabled?: boolean;
     allowClear?: boolean;
 } & Pick<AriaAttributes, "aria-invalid" | "aria-describedby">) {
+    const t = useT()
     const match = /^(\d{2}):(\d{2})$/.exec(value);
     const time = match ? {hour: Number(match[1]), minute: Number(match[2])} : null;
     const [drafts, setDrafts] = useState<Record<Part, string> | null>(null);

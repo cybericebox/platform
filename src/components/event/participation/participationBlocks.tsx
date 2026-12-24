@@ -1,5 +1,7 @@
 "use client";
 
+import { useLang, useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useState, type ReactNode} from "react";
 import {FirstSolveBadge} from "@/components/event/challenges/FirstSolveBadge";
 import type {ParticipationSolve} from "@/api/participationStats";
@@ -42,8 +44,8 @@ export function StatTiles({label, tiles}: {label: string; tiles: Tile[]}) {
     return <AnalyticsStatGrid label={label}>{tiles.map(tile => <AnalyticsStat key={tile.key} label={tile.label} value={tile.value} hint={tile.hint} note={tile.note} />)}</AnalyticsStatGrid>;
 }
 
-const numberFormat = new Intl.NumberFormat("uk-UA");
-export const formatNumber = (value: number) => numberFormat.format(value);
+const numberFormat = () => new Intl.NumberFormat(getLocale());
+export const formatNumber = (value: number) => numberFormat().format(value);
 
 // Event settings decide whether the hints counter is relevant.
 // The points are not a tile: the header above already shows them.
@@ -62,6 +64,7 @@ const pointsAria = (name: string) => name;
 export function PointsChartCard({event, title, state, series, window, error, onRetry, ariaLabel}: {
     event: PublicEventInfo; title: string; state: ChartState; series: PointsSeries[]; window: {from: number; to: number}; error?: unknown; onRetry?: () => void; ariaLabel?: string;
 }) {
+    const t = useT()
     return <Card title={title} flush>
         <AnalyticsChart event={event} state={state} option={state === "ready" ? pointsChartOption(series, window) : undefined} height={300} ariaLabel={pointsAria(ariaLabel ?? title)}
             loadingLabel={t("participation.chart.loading")} errorMessage={t("participation.chart.failed")} emptyMessage={t("participation.chart.points.empty")} onRetry={onRetry} error={error} />
@@ -69,6 +72,7 @@ export function PointsChartCard({event, title, state, series, window, error, onR
 }
 
 export function CategoryChartCard({event, state, solves, color, error, onRetry}: {event: PublicEventInfo; state: ChartState; solves: ParticipationSolve[]; color: string; error?: unknown; onRetry?: () => void}) {
+    const t = useT()
     const shares = categoryBreakdown(solves);
     return <Card title={t("participation.chart.group.title")} flush>
         <AnalyticsChart event={event} state={state} option={state === "ready" ? categoryChartOption(shares, color) : undefined} height={300} ariaLabel={t("participation.chart.group.title")}
@@ -78,6 +82,7 @@ export function CategoryChartCard({event, state, solves, color, error, onRetry}:
 
 // Solves vs wrong attempts: only the counts, never the answers.
 export function RatioBar({correct, attempts}: {correct: number; attempts: number}) {
+    const t = useT()
     const wrong = wrongAttempts(correct, attempts);
     const okShare = attempts > 0 ? (correct / attempts) * 100 : 0;
     const rate = successRate(correct, attempts);
@@ -94,6 +99,7 @@ export function RatioBar({correct, attempts}: {correct: number; attempts: number
 }
 
 export function TimeCell({iso, now}: {iso: string; now: number}) {
+    useLang()
     return <EventTooltip content={exactTime(iso)}>{id => <time className="event-pp-time" dateTime={iso} aria-describedby={id} tabIndex={0}>{relativeTime(iso, now)}</time>}</EventTooltip>;
 }
 
@@ -103,6 +109,7 @@ const PAGE = 10;
 export function SolvesTable({event, state, solves, now, showSolver, error, onRetry, title}: {
     event: PublicEventInfo; state: BlockState; solves: ParticipationSolve[]; now: number; showSolver: boolean; error?: unknown; onRetry?: () => void; title: string;
 }) {
+    const t = useT()
     const [shown, setShown] = useState(PAGE);
     const rows = [...solves].sort((a, b) => Date.parse(b.SolvedAt) - Date.parse(a.SolvedAt));
     return <Card title={title} note={state === "ready" ? t("participation.solves.count", {count: solves.length}) : undefined} flush>

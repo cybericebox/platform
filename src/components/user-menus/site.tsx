@@ -4,17 +4,21 @@
 // between the frontends; it keeps the same exports everywhere.
 
 import { cloneElement, type ReactElement } from "react"
+import { useRouter } from "next/navigation"
 
 import { getInbox, getInboxSince, markInboxAllRead, markInboxRead, resolveInboxRequest } from "@/api/inbox"
 import { EventLoadError } from "@/components/event/EventLoadError"
 import { EventLoading } from "@/components/event/EventLoading"
+import { LANGUAGE_OPTIONS, preloadLanguage } from "@/components/event/LanguageSwitch"
 import { useDraftNavigation } from "@/components/event/manage/manualDraft"
 import { useThemeChoice as useSiteThemeChoice } from "@/components/event/ThemeToggle"
 import { EmptyState } from "@/components/ui/EmptyState"
 import { EventTooltip } from "@/components/ui/EventTooltip"
 import { apiErrorText } from "@/i18n/apiError"
 import { keepBrand } from "@/i18n/brand"
-import { t } from "@/i18n/t"
+import { switchLanguage } from "@/i18n/switchLanguage"
+import { useLang, useT } from "@/i18n/useT"
+import { getLocale, type Lang } from "@/utils/language"
 import { functionalAllowed } from "@/utils/consent"
 import { pulseNow as pulseEventNow, subscribePulse } from "@/utils/pulse"
 import { STORAGE_INBOX_READ } from "@/utils/storageKeys"
@@ -30,7 +34,8 @@ export function useThemeChoice(): readonly [string | null, (value: string) => vo
 }
 
 export function useHeaderText() {
-  return { t: t as (key: string, vars?: Record<string, string | number>) => string, locale: "uk-UA", keepBrand, errorText: (error: unknown): string => apiErrorText(error) }
+  useLang()
+  return { t: useT() as (key: string, vars?: Record<string, string | number>) => string, locale: getLocale(), keepBrand, errorText: (error: unknown): string => apiErrorText(error) }
 }
 
 // The event site reads the inbox through its own validated client (api/inbox).
@@ -82,5 +87,14 @@ export function useLanguageChoice(): null | {
   choose: (value: string) => void
   preload: () => void
 } {
-  return null
+  const t = useT()
+  const lang = useLang()
+  const router = useRouter()
+  return {
+    label: t("lang.label"),
+    value: lang,
+    options: LANGUAGE_OPTIONS.map(({ value, label }) => ({ value, label: t(label) })),
+    choose: (value) => { if (value !== lang) void switchLanguage(value as Lang, router.refresh) },
+    preload: () => preloadLanguage(lang === "uk" ? "en" : "uk"),
+  }
 }

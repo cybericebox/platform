@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useQueryClient} from "@tanstack/react-query";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {setModulesShowing, updateEventBoardChallenge, type EventBoardChallenge, type EventExerciseAttachment} from "@/api/manageChallenges";
-import {t} from "@/i18n/t";
 import {attachmentActionError} from "./attachmentModel";
 import type {BoardSet} from "./challengeOrder";
 import type {Showing} from "./showingModel";
@@ -21,6 +21,7 @@ const boardsKey = (eventID: string) => ["event-exercise-boards", eventID];
 // server answer is applied only when it differs and no newer save waits, and a
 // failure refetches the board and shows a toast.
 export function useBoardMutations(eventID: string) {
+    const t = useT()
     const queryClient = useQueryClient();
 
     function patchSets(change: (set: BoardSet) => BoardSet) {

@@ -1,8 +1,8 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from "react";
 import {Monitor, Smartphone, Tablet} from "lucide-react";
-import {t} from "@/i18n/t";
 
 const viewports = [
     {key: "desktop", width: 1024, icon: Monitor},
@@ -22,6 +22,7 @@ const narrowViewport = () => window.innerWidth <= 680;
 // Scale the sheet, not its viewport: media queries and wrapping still see the
 // selected device width, while the iframe scrolls inside the available canvas.
 export function EmailPreviewViewport({html, children, viewport}: {html?: string; children?: ReactNode; viewport?: EmailViewportControl}) {
+    const t = useT()
     const narrow = useSyncExternalStore(subscribeViewport, narrowViewport, () => false);
     const [selected, setSelected] = useState<EmailPreviewDevice | null>(null);
     const device = (viewport ? viewport.device : selected) ?? (narrow ? "mobile" : "desktop");

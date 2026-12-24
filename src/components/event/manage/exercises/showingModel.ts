@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import {t} from "@/i18n/t";
 
 /** When a module shows: 0 at the start (of its part or the event), 1 at a date, 2 by the button, 3 after the start, 4 not chosen. */
@@ -15,7 +16,7 @@ export const showingOf = (source: Source): Showing => ({
 
 export const untilOf = (showing: Showing): Until => showing.CloseAt ? "at" : showing.CloseAfterSeconds ? "after" : "end";
 
-const moment = (iso: string) => new Date(iso).toLocaleString("uk-UA", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
+const moment = (iso: string) => new Date(iso).toLocaleString(getLocale(), {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
 const minutes = (seconds: number) => Math.round(seconds / 60);
 
 /** The setting in one line: when it shows and, when not to the end, until when. */

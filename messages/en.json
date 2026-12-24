@@ -1,4 +1,9 @@
 {
+  "manage.notifications.textLanguage": "Text language",
+  "manage.notifications.englishHint": "Optional: without English text everyone sees the Ukrainian one.",
+  "lang.label": "Language",
+  "lang.uk": "Українська",
+  "lang.en": "English",
   "challenges.answers.chooseOne": "Choose one option",
   "challenges.answers.chooseMany": "Choose all that apply",
   "challenges.answers.item": "Item",
@@ -3410,7 +3415,7 @@
   "consent.saveChoice": "Save choice",
   "accountMenu.profile": "Profile",
   "accountMenu.admin": "Platform panel",
-  "accountMenu.exercises": "Module catalog",
+  "accountMenu.exercises": "Exercise catalog",
   "accountMenu.signOut": "Sign out",
   "consent.menuLabel": "Cookies",
   "consent.settings": "Cookie settings",

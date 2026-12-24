@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
 import {MoreHorizontal, Plus} from "lucide-react";
@@ -12,7 +13,6 @@ import {ManageTable} from "@/components/event/manage/ManageTable";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EventButton} from "@/components/ui/EventButton";
 import {toastFailure} from "@/components/ui/toastApiError";
-import {t} from "@/i18n/t";
 import {AddStaffDialog} from "./AddStaffDialog";
 import {ChangeUntilDialog} from "./ChangeUntilDialog";
 import {PassHeadDialog} from "./PassHeadDialog";
@@ -23,6 +23,7 @@ export const staffKey = (eventID: string) => ["event-management-staff", eventID]
 
 // «Персонал»: who holds which role at the event, until when, and the invitations that wait. One list, one «Додати», a menu on a row.
 export function StaffPage() {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();

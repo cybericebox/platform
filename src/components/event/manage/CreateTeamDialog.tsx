@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useCallback, useId, useMemo, useRef, useState, type FormEvent} from "react";
@@ -62,6 +63,7 @@ export function CreateTeamDialog({eventID, open, onOpenChange, onCreated}: {
     onOpenChange: (open: boolean) => void;
     onCreated: () => Promise<void>;
 }) {
+    const t = useT()
     const id = useId();
     const [mode, setMode] = useSessionDraftState<Mode>("create-team-mode", "manual", {dirty: () => false});
     const csvPicker = useRef<FilePickerHandle | null>(null);

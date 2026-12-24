@@ -1,7 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
-import {t} from "@/i18n/t";
 import {liveLogoURL} from "./liveLayout";
 import type {LiveMarker} from "./liveColors";
 
@@ -9,6 +9,7 @@ import type {LiveMarker} from "./liveColors";
 // cup or the organizer's own picture; other places always as a number. The
 // mark sits centred in a box of one width, so places 1–3 and 4+ line up.
 export function LivePlaceMark({place, marker, images}: {place: number; marker: LiveMarker; images: string[] | null}) {
+    const t = useT()
     const top = place >= 1 && place <= 3;
     if (!top || marker === "numbers") return <span className="live-mark live-mark--number">{place}</span>;
     const label = t("live.place", {place});

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useLayoutEffect, useMemo, useRef, useState, type MouseEvent} from "react";
 import Link from "next/link";
 import {usePathname, useRouter} from "next/navigation";
@@ -58,6 +59,7 @@ function identityHref(path: string, event: PublicEventInfo) {
 
 // tower: the trigger of the participant sidebar (avatar, name and the team name under it) and the menu opens upward.
 export function AccountMenu({event, approved, pinned, theme, tower}: Required<Pick<Props, "event" | "approved">> & {pinned: boolean; theme: boolean; tower?: {team: string | null}}) {
+    const t = useT()
     const [signOutError, setSignOutError] = useState(false);
     const router = useRouter();
     const navigate = useDraftNavigation();
@@ -136,6 +138,7 @@ function PinnedLink({href, label}: {href: string; label: string}) {
 // pinned: the participant's items sit in the bar (VPN, “My participation”) instead of the account menu.
 // Theme selection lives in the account menu on every authenticated page.
 export function EventHeaderActions({onSignIn, event, authenticated, approved = false, pinned = false, theme = true, inbox = true}: Pick<Props, "event" | "authenticated" | "approved"> & {pinned?: boolean; theme?: boolean; inbox?: boolean; onSignIn?: (event: MouseEvent<HTMLAnchorElement>) => void}) {
+    const t = useT()
     const preview = useParticipantPreview(event.EventID);
     const eventOnly = useEventOnly();
     // another account starts its bell from nothing
@@ -162,6 +165,7 @@ function withResults(before: {href: string; label: string}[], after: {href: stri
 }
 
 export function EventNavbar({event, authenticated, approved = false, pending = false}: Props) {
+    const t = useT()
     const path = usePathname();
     const preview = useParticipantPreview(event.EventID);
     const [open, setOpen] = useState(false);
@@ -195,7 +199,7 @@ export function EventNavbar({event, authenticated, approved = false, pending = f
         // Managers check tasks on the same board as the hidden moderators team.
         ...(approved || !preview.active && managementAccess.data?.CanManage ? [{href: "/challenges", label: t("nav.challenges")}] : []),
         ...navigationPages.filter(page => page.NavigationOrder < 0 && !beforeChallenges(page.NavigationOrder)).map(page => ({href: `/${page.Slug}`, label: page.Title})),
-    ], navigationPages.filter(page => page.NavigationOrder >= 0).map(page => ({href: `/${page.Slug}`, label: page.Title})), results), [pending, approved, navigationPages, managementAccess.data, preview.active, results]);
+    ], navigationPages.filter(page => page.NavigationOrder >= 0).map(page => ({href: `/${page.Slug}`, label: page.Title})), results), [t, pending, approved, navigationPages, managementAccess.data, preview.active, results]);
 
     useLayoutEffect(() => {
         const nav = navRef.current;

@@ -1,11 +1,11 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState, type ReactNode} from "react";
 import {useRouter} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
 import {signInHref} from "@/utils/signInRedirect";
-import {t} from "@/i18n/t";
 import {EventLoading} from "@/components/event/EventLoading";
 import {GuestShell} from "@/components/event/GuestShell";
 import {SignInRedirect} from "@/components/event/SignInRedirect";
@@ -20,6 +20,7 @@ export function SignInGate({event}: {event: PublicEventInfo}) {
 
 // The same for a page that is already inside the site frame: no frame of its own.
 export function SignInPrompt({event, frame = content => content}: {event: PublicEventInfo; frame?: (content: ReactNode) => ReactNode}) {
+    const t = useT()
     const router = useRouter();
     const status = useQuery(signInCodeStatus);
     if (status.isPending) return <EventLoading event={event} full label={t("auth.signInRedirect")} />;

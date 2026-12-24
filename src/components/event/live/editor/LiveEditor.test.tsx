@@ -29,11 +29,11 @@ const event = {
     PreviewDescription: "", PreviewPicture: "", LogoURL: "", FaviconURL: "",
     Theme: {Brand: "#211A52", Accent: "", AccentLight: "#211A52", AccentDark: "#E6E6EE", AccentLive: "#FFFFFF", Version: 1},
 } as unknown as PublicEventInfo;
-const data: LiveEditorData = {Published: defaultLiveLayout, Draft: null};
+const data: LiveEditorData = {Published: defaultLiveLayout(), Draft: null};
 // Separate screens per event state: the board, a pre-start screen and the finale.
-const separate: LiveEditorData = {Published: applyLiveTemplate(applyLiveTemplate(withLiveSceneMode(defaultLiveLayout, "separate"), "prestart", "before"), "finale", "finished"), Draft: null};
+const separate: LiveEditorData = {Published: applyLiveTemplate(applyLiveTemplate(withLiveSceneMode(defaultLiveLayout(), "separate"), "prestart", "before"), "finale", "finished"), Draft: null};
 // The default layout fills its grid; without the partners row there is room.
-const roomy: LiveEditorData = {Published: {...defaultLiveLayout, widgets: defaultLiveLayout.widgets.filter(item => item.id !== "partners")}, Draft: null};
+const roomy: LiveEditorData = {Published: {...defaultLiveLayout(), widgets: defaultLiveLayout().widgets.filter(item => item.id !== "partners")}, Draft: null};
 
 const screens: LiveScreens = {Max: 10, LinksVisible: true, Screens: [
     {ID: "screen-1", Name: "Екран 1", Position: 0, Version: 1, HasDraft: false, UpdatedAt: "2026-10-22T10:00:00Z", Link: null},
@@ -232,7 +232,7 @@ describe("live editor", () => {
     });
 
     it("lists problems and notes under one legend, each in its own colour", () => {
-        const crowded: LiveEditorData = {Published: {...defaultLiveLayout, widgets: defaultLiveLayout.widgets.map(item => item.type === "table" ? {...item, props: {rowsPerPage: 40}} : item)}, Draft: null};
+        const crowded: LiveEditorData = {Published: {...defaultLiveLayout(), widgets: defaultLiveLayout().widgets.map(item => item.type === "table" ? {...item, props: {rowsPerPage: 40}} : item)}, Draft: null};
         mount(true, crowded);
         fireEvent.click(document.querySelector(".event-live-editor__warnings-toggle")!);
         const list = document.getElementById("live-warnings")!;
@@ -321,7 +321,7 @@ describe("live editor", () => {
 
     it("stops at 48 widgets on a scene with a clear message instead of a failing save", () => {
         const full = Array.from({length: 48}, (_, index) => ({id: `q${index}`, type: "qr" as const, x: index % 12 + 1, y: Math.floor(index / 12) + 1, w: 1, h: 1, props: {value: "/"}}));
-        mount(true, {Published: {...defaultLiveLayout, scenes: undefined, widgets: full}, Draft: null});
+        mount(true, {Published: {...defaultLiveLayout(), scenes: undefined, widgets: full}, Draft: null});
         fireEvent.click(openPalette("QR-код"));
         expect(screen.getByRole("alert").textContent).toBe("На одному екрані може бути не більше 48 блоків. Приберіть зайвий блок.");
         expect(document.querySelectorAll(".event-live-editor__native .live-widget")).toHaveLength(48);

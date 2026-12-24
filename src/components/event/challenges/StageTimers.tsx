@@ -1,15 +1,16 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useRef, useState} from "react";
 import type {OwnBoard} from "@/api/participantChallenges";
 import {CountdownClock} from "@/components/event/EventCountdown";
-import {t} from "@/i18n/t";
 import {formatClock} from "./challengeBoardModel";
 
 // The stage timers of the board header, next to the event timer: inside a stage whose countdown is visible,
 // “Stage … · Time left in the stage”; during a break, “Break until …”. They count against the server's clock
 // (ServerNow, carried by the offset), never the browser's own.
 export function StageTimers({board, offset, onZero}: {board: Pick<OwnBoard, "CurrentStage" | "NextOpensAt">; offset: number; onZero: () => void}) {
+    const t = useT()
     const stage = board.CurrentStage;
     const target = stage?.EndsAt ?? board.NextOpensAt;
     const targetMs = target ? Date.parse(target) : NaN;

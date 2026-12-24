@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState, type ComponentProps} from "react";
 import {Maximize2} from "lucide-react";
 import {DialogModal} from "@/components/event/DialogModal";
-import {t} from "@/i18n/t";
 import {EmailPreview} from "./EmailPreview";
 import {InAppPreview} from "./InAppPreview";
 import type {EmailPreviewDevice} from "./EmailPreviewViewport";
@@ -13,6 +13,7 @@ type Channel = "email" | "inbox" | "toast";
 
 /** The same channel switcher for templates, composition and sent messages. */
 export function NotificationPreview({email, inApp}: Props) {
+    const t = useT()
     const [selected, setSelected] = useState<Channel>(email ? "email" : "inbox");
     const [expanded, setExpanded] = useState(false);
     const [emailDevice, setEmailDevice] = useState<EmailPreviewDevice | null>(null);

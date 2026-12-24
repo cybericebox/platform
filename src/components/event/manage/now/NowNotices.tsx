@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link";
 import {Megaphone, TriangleAlert} from "lucide-react";
 import {useQuery} from "@tanstack/react-query";
@@ -7,7 +8,6 @@ import {getManageBanners} from "@/api/manageBanners";
 import {getManageConfig} from "@/api/manage";
 import {getEventExerciseAttachments, getModuleShowing} from "@/api/manageChallenges";
 import {moduleShowingKey} from "../exercises/taskFlagKeys";
-import {t} from "@/i18n/t";
 import {bannerShowState} from "../broadcasts/bannerModel";
 import {infrastructureMismatch} from "../exercises/attachmentModel";
 
@@ -16,6 +16,7 @@ export const bannersKey = (eventID: string) => ["event-now-banners", eventID];
 // What is unusual whatever the part of the event: modules that never show, a banner that is on the site now, and tasks that need stands the event
 // is not allowed to have. Nothing while loading, without the right to read it, or when all is as usual.
 export function NowNotices({eventID, now}: {eventID: string; now: number}) {
+    const t = useT()
     const banners = useQuery({queryKey: bannersKey(eventID), queryFn: () => getManageBanners(eventID), retry: false, refetchInterval: 30_000});
     const config = useQuery({queryKey: ["event-management-config", eventID], queryFn: () => getManageConfig(eventID), retry: false});
     const attachments = useQuery({queryKey: ["event-exercise-attachments", eventID], queryFn: () => getEventExerciseAttachments(eventID), retry: false, enabled: config.data?.InfrastructureAllowed === false});

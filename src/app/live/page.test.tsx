@@ -5,6 +5,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {defaultLiveLayout} from "@/api/manageLive";
 
 const start = vi.hoisted(() => vi.fn());
+vi.mock("next/headers", () => ({cookies: async () => ({get: () => undefined})}));
 vi.mock("@/api/liveScreenServer", () => ({getLiveScreenStart: start}));
 vi.mock("@/components/event/live/LiveQR", () => ({LiveQR: () => null}));
 
@@ -25,7 +26,7 @@ async function html(token?: string) {
 
 describe("the /live page on the server", () => {
     it("renders the screen in the event's style in the first HTML", async () => {
-        start.mockResolvedValue({kind: "ok", screen: {Event: event, Layout: defaultLiveLayout, Stages: []}, serverNow: Date.now()});
+        start.mockResolvedValue({kind: "ok", screen: {Event: event, Layout: defaultLiveLayout(), Stages: []}, serverNow: Date.now()});
         const out = await html("tok");
         expect(out).toContain("--ev-brand:#7A1F3D");
         expect(out).toContain("--ev-accent-live:#FFD166");
@@ -49,7 +50,7 @@ describe("the /live page on the server", () => {
     it("is dynamic, uncached, and asks for no referrer", async () => {
         expect(page.dynamic).toBe("force-dynamic");
         expect(page.fetchCache).toBe("force-no-store");
-        start.mockResolvedValue({kind: "ok", screen: {Event: event, Layout: defaultLiveLayout, Stages: []}, serverNow: Date.now()});
+        start.mockResolvedValue({kind: "ok", screen: {Event: event, Layout: defaultLiveLayout(), Stages: []}, serverNow: Date.now()});
         const metadata = await page.generateMetadata({searchParams: Promise.resolve({token: "tok"})});
         expect(metadata.referrer).toBe("no-referrer");
         expect(metadata.title).toBe("Результати наживо · Kharkiv Regional CTF");

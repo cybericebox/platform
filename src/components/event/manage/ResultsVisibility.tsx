@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRef} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import {toastFailure} from "@/components/ui/toastApiError";
@@ -26,6 +27,7 @@ const choices = (): Choice[] => [
 // cache shows it before the server answers, the saves go one after another, and no control waits for a save. A failed save
 // brings the saved state back and says so.
 export function ResultsVisibilityChoices({eventID, settings, disabled}: {eventID: string; settings: ResultsSettings; disabled: boolean}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const queue = useRef<Promise<void>>(Promise.resolve());
     const version = useRef(0);

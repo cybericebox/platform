@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState, type FormEvent} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -7,13 +8,13 @@ import {ManageApiError} from "@/api/manage";
 import {MAX_REPORT_BODY, reportError, sendReport, TEAM_STANDING_CODES} from "@/api/participantFairplay";
 import {DialogModal} from "@/components/event/DialogModal";
 import {EventButton} from "@/components/ui/EventButton";
-import {t} from "@/i18n/t";
 
 export const reportsKey = (eventID: string) => ["event-fairplay-own-reports", eventID];
 
 // A problem (about a task or the event, goes to the organisers) or an appeal (against the latest decision about the team, goes to the jury).
 // One text; the answer comes back once, in the list of the reports.
 export function ReportDialog({eventID, kind, challengeID, challengeName, onClose}: {eventID: string; kind: "problem" | "appeal"; challengeID?: string; challengeName?: string; onClose: () => void}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [body, setBody] = useState("");
     const [fieldError, setFieldError] = useState("");

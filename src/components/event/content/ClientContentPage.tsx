@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useParticipantPreview} from "../ParticipantPreview";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {EventLoadError} from "@/components/event/EventLoadError";
@@ -13,7 +14,6 @@ import {BlockingPageConfirm} from "../BlockingPageConfirm";
 import {EventLoading} from "../EventLoading";
 import {NotFoundScreen} from "../NotFoundScreen";
 import {requireApiOrigin} from "@/utils/origins";
-import {t} from "@/i18n/t";
 import {useContentAtItsTime} from "./useContentAtItsTime";
 import {BlocksAnnouncement} from "./BlocksAnnouncement";
 
@@ -29,6 +29,7 @@ async function getVisiblePage(eventID: string, slug: string): Promise<EventPageC
 }
 
 export function ClientContentPage({slug, publicEventID}: {slug: string; publicEventID?: string}) {
+    const t = useT()
     const privateEvent = usePrivateEvent();
     const eventID = publicEventID ?? privateEvent?.EventID;
     const preview = useParticipantPreview(eventID);

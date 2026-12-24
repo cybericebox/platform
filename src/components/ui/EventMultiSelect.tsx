@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useRef, useState, type ReactNode} from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {ChevronDown} from "lucide-react";
-import {t} from "@/i18n/t";
 
 // `hint` is shown beside the option in the list only (a count), never on the trigger.
 export type MultiOption = {value: string; label: string; hint?: string};
@@ -23,6 +23,7 @@ export function EventMultiSelect({ariaLabel, label, emptyLabel, options, value, 
     state?: ReactNode;
     className?: string; disabled?: boolean;
 }) {
+    const t = useT()
     const [query, setQuery] = useState("");
     const searchID = useId();
     const triggerRef = useRef<HTMLButtonElement>(null);

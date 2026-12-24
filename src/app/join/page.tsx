@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useEffect, useEffectEvent, useRef, useState} from "react";
@@ -15,7 +16,6 @@ import {ParticipationStatusEnum} from "@/types/event";
 import {useGuestEvent} from "@/components/event/GuestShell";
 import {useParticipantContext} from "@/components/event/ParticipantShell";
 import {consumeJoinIntent} from "@/utils/joinIntent";
-import {t} from "@/i18n/t";
 import {EventLoading} from "@/components/event/EventLoading";
 import {SignInRedirect} from "@/components/event/SignInRedirect";
 import {JoinDialog} from "@/components/event/join/JoinDialog";
@@ -27,6 +27,7 @@ import {JoinPreview} from "@/components/event/join/JoinPreview";
 import {useStaffAccess} from "@/components/event/useStaffAccess";
 
 export default function JoinPage() {
+    const t = useT()
     const router = useRouter();
     const queryClient = useQueryClient();
     const guestEvent = useGuestEvent();

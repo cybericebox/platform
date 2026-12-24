@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useRef, useState, type FormEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -26,6 +28,7 @@ const retryDelay = (retryAfter: number | undefined) => Math.min(Math.max(retryAf
 // «Виправити питання»: two steps in one window. First what to do (accept one more answer, withdraw the question, undo an
 // earlier correction); then what changes (the table of places) with the reason and the confirmation.
 export function QuestionCorrectionDialog({eventID, challengeID, challengeName, open, onClose}: {eventID: string; challengeID: string; challengeName: string; open: boolean; onClose: () => void}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [kind, setKind] = useState<CorrectionKind>("answer");
     const [answer, setAnswer] = useState("");
@@ -162,7 +165,7 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
             </fieldset>}
             {kind === "undo" && <fieldset className={`event-correction__undo${errors.answer ? " is-invalid" : ""}`}>
                 <legend className="event-manage-visually-hidden">{t("manage.corrections.kind.undo")}</legend>
-                <div className="event-manage-choice-group">{earlier.map(item => <label key={item.ID}><input type="radio" name="correction-undo" checked={undoID === item.ID} onChange={() => {setUndoID(item.ID); setErrors({});}} /><span><strong>{correctionLine(item, variants)}</strong><small>{[new Date(item.CreatedAt).toLocaleString("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}), item.Reason].filter(Boolean).join(" · ")}</small></span></label>)}</div>
+                <div className="event-manage-choice-group">{earlier.map(item => <label key={item.ID}><input type="radio" name="correction-undo" checked={undoID === item.ID} onChange={() => {setUndoID(item.ID); setErrors({});}} /><span><strong>{correctionLine(item, variants)}</strong><small>{[new Date(item.CreatedAt).toLocaleString(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}), item.Reason].filter(Boolean).join(" · ")}</small></span></label>)}</div>
                 {errors.answer && <p className="ib-field__error" role="alert">{errors.answer}</p>}
             </fieldset>}
         </form> : <form id="correction-confirm" className="event-correction" onSubmit={event => void confirm(event)} noValidate>
@@ -188,6 +191,7 @@ export function correctionLine(item: Pick<Correction, "Kind" | "Answer" | "Choic
 }
 
 function PreviewBody({preview, notify}: {preview: CorrectionPreview; notify: boolean}) {
+    const t = useT()
     const facts = previewFacts(notify ? preview : {...preview, TeamsInformed: 0});
     return <>
         {facts.length > 0 ? <ul className="event-correction__facts">{facts.map(fact => <li key={fact}>{fact}</li>)}</ul> : <p className="event-correction__nothing">{t("manage.corrections.nothing")}</p>}

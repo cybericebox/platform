@@ -28,7 +28,7 @@ function mount(props: {page?: string; preview?: boolean} = {page: "results"}) {
 
 describe("ResultsBlock", () => {
     it("draws the screen of the block with its brand and reads results through the block", async () => {
-        const answer: LiveScreenByLink = {Event: event, Layout: {...defaultLiveLayout, brand: {background: "#102030"}}, Screen: {ID: "s", Name: "Main"}, Stages: []};
+        const answer: LiveScreenByLink = {Event: event, Layout: {...defaultLiveLayout(), brand: {background: "#102030"}}, Screen: {ID: "s", Name: "Main"}, Stages: []};
         api.screen.mockResolvedValue(answer);
         api.useResults.mockReturnValue({results: {data: liveSampleResults(Date.now()), isError: false}, stream: "open"});
         mount();
@@ -40,7 +40,7 @@ describe("ResultsBlock", () => {
     });
 
     it("shows loading, not an empty board, while the data is cut for another state of the event", async () => {
-        const answer: LiveScreenByLink = {Event: event, Layout: defaultLiveLayout, Screen: {ID: "s", Name: "Main"}, Stages: []};
+        const answer: LiveScreenByLink = {Event: event, Layout: defaultLiveLayout(), Screen: {ID: "s", Name: "Main"}, Stages: []};
         api.screen.mockResolvedValue(answer);
         api.useResults.mockReturnValue({results: {data: {...liveSampleResults(Date.now()), Scene: "before"}, isError: false}, stream: "open"});
         mount();
@@ -60,7 +60,7 @@ describe("ResultsBlock", () => {
     });
 
     it("says the same calm line when the table itself is 404 before the results are opened", async () => {
-        api.screen.mockResolvedValue({Event: event, Layout: defaultLiveLayout, Screen: {ID: "s", Name: "Main"}, Stages: []});
+        api.screen.mockResolvedValue({Event: event, Layout: defaultLiveLayout(), Screen: {ID: "s", Name: "Main"}, Stages: []});
         api.useResults.mockReturnValue({results: {data: undefined, isError: true, error: new ManageApiError(404, 31111)}, stream: "connecting"});
         mount();
         await waitFor(() => expect(screen.getByText(t("content.results.closed"))).toBeTruthy());
@@ -68,7 +68,7 @@ describe("ResultsBlock", () => {
     });
 
     it("draws the built-in page without a page or a block", async () => {
-        api.builtin.mockResolvedValue({Event: event, Layout: defaultLiveLayout, Stages: []});
+        api.builtin.mockResolvedValue({Event: event, Layout: defaultLiveLayout(), Stages: []});
         api.useResults.mockReturnValue({results: {data: liveSampleResults(Date.now()), isError: false}, stream: "open"});
         render(<QueryClientProvider client={new QueryClient()}><ResultsBlock eventID="e" builtin /></QueryClientProvider>);
         expect(await screen.findByTestId("canvas")).toBeTruthy();

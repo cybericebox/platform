@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import {t} from "@/i18n/t";
 type FreezeTimes = {FrozenAt: string | null; FinishAt: string | null};
 
@@ -13,7 +14,7 @@ export function frozenBannerTitle(freeze: FreezeTimes): string {
 }
 
 export function clockLabel(value: string | number | Date, timeZone?: string): string {
-    return new Intl.DateTimeFormat("uk-UA", {hour: "2-digit", minute: "2-digit", timeZone}).format(new Date(value));
+    return new Intl.DateTimeFormat(getLocale(), {hour: "2-digit", minute: "2-digit", timeZone}).format(new Date(value));
 }
 
 // “from 17:30” for the banner meta; the viewer's local time.

@@ -1,6 +1,6 @@
 "use client"
 
-import { t } from "@/i18n/t"
+import { useT } from "@/i18n/useT"
 import { EventSelect } from "@/components/ui/EventSelect"
 import { ManageFieldLabel } from "../../ManageFieldLabel"
 import type { BlockPreset } from "./emailBlocks"
@@ -19,6 +19,7 @@ type Props = {
  * sent and is part of the preview.
  */
 export function EmailFooterEditor({ presetId, presets, readOnly, onSelect }: Props) {
+  const t = useT()
   return <section className="rounded-lg border border-(--ib-line) bg-(--ib-surface) p-4">
     <ManageFieldLabel title={t("manage.tpl.editor.footer")} help={t("manage.tpl.editor.footerHelp")} />
     <div className="mt-2">

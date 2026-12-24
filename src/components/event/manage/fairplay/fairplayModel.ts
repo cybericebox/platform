@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {CaseFact, CaseItem, Outcome} from "@/api/manageFairplay";
 import {t} from "@/i18n/t";
 
@@ -8,7 +9,7 @@ export const outcomeLabel = (outcome: number | null) => outcome === null ? "" : 
 export const outcomeAction = (outcome: Outcome) => t(`manage.fairplay.action.${outcome}`);
 export const levelLabel = (level: CaseItem["Level"]) => t(level === "strong" ? "manage.fairplay.level.strong" : "manage.fairplay.level.check");
 
-export const when = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleString("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "";
+export const when = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleString(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "";
 
 export function durationText(seconds: number | null): string {
     if (seconds === null) return "";

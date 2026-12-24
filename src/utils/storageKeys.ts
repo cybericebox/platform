@@ -21,6 +21,8 @@ export const EVENT_LOGO_CACHE_PREFIX = "cib:event-logo:";
 export const EVENT_FAVICON_CACHE_PREFIX = "cib:event-favicon:";
 // Sign-in hint on the parent domain (set by the backend, only with functional consent).
 export const COOKIE_SIGNED_IN = "cib_signed_in";
+// The interface language the visitor picked (utils/language), shared by the sites of the platform. Necessary: their own choice, like the theme.
+export const COOKIE_LANGUAGE = "cib_lang";
 // Functional category (conveniences): written only with functional consent, removed when it is withdrawn. Form drafts
 // (STORAGE_MANUAL_DRAFT_PREFIX) are not here: the person typed that text, refusing cookies must not lose it.
 export const FUNCTIONAL_STORAGE = {

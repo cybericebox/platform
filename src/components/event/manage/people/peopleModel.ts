@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {ManageParticipant} from "@/api/manageParticipants";
 import type {ManageTeam} from "@/api/manageTeams";
 
@@ -122,7 +123,7 @@ export function sortAndFilter(people: Person[], teams: Team[], filter: PeopleFil
         : filter === "attention" ? personHasAttention(person, byTeam)
             : filter === "noTeam" ? !person.teamID
                 : !!person.teamID && byTeam.has(person.teamID) && teamAdmission(byTeam.get(person.teamID)!) === "not";
-    const collator = new Intl.Collator("uk");
+    const collator = new Intl.Collator(getLocale());
     const nameOf = (person: Person) => person.name || person.email;
     return people.filter(keep).sort((a, b) => {
         if (!a.teamName !== !b.teamName) return a.teamName ? -1 : 1;

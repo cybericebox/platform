@@ -153,7 +153,7 @@ describe("per-block text size and caption", () => {
 
     it("warns when a smaller size drops a block below the floors, and when a larger one does not fit", () => {
         // 1600×900: M reads above the projector floors, S falls under them.
-        const table = {...defaultLiveLayout, screen: {...defaultLiveLayout.screen, width: 1600, height: 900}, widgets: [{id: "t", type: "table" as const, x: 1, y: 1, w: 4, h: 6, props: {textSize: "s"}}]};
+        const table = {...defaultLiveLayout(), screen: {...defaultLiveLayout().screen, width: 1600, height: 900}, widgets: [{id: "t", type: "table" as const, x: 1, y: 1, w: 4, h: 6, props: {textSize: "s"}}]};
         expect(liveTextWarnings(table).some(item => item.kind === "floor")).toBe(true);
         expect(liveTextWarnings({...table, widgets: [{...table.widgets[0], props: {textSize: "m"}}]})).toEqual([]);
         const crowded = livePreviewLayout({...table, widgets: [{...table.widgets[0], h: 3, props: {textSize: "xl", rowsPerPage: 8}}]}, "720");
@@ -175,7 +175,7 @@ describe("stages block fit (I3)", () => {
     const stagesOf = (count: number, name = (i: number) => `Частина ${i + 1}`) => Array.from({length: count}, (_, i) => ({
         Name: name(i), OpensAt: new Date(base + i * hour).toISOString(), ClosesAt: new Date(base + (i + 0.9) * hour).toISOString(),
     }));
-    const stageLayout = (w: number, h: number) => livePreviewLayout({...defaultLiveLayout, widgets: [{id: "s", type: "stages", x: 1, y: 2, w, h, props: {}}]}, "720");
+    const stageLayout = (w: number, h: number) => livePreviewLayout({...defaultLiveLayout(), widgets: [{id: "s", type: "stages", x: 1, y: 2, w, h, props: {}}]}, "720");
     const fits = (layout: ReturnType<typeof stageLayout>, stages: ReturnType<typeof stagesOf>) => liveTextWarnings(layout, "CTF", stages).filter(item => item.kind === "fit");
 
     it("is quiet for three stages in the template block", () => {
@@ -219,7 +219,7 @@ describe("timer and table minors", () => {
     });
 
     it("warns about a timer in words that cannot fit", () => {
-        const layout = livePreviewLayout({...defaultLiveLayout, widgets: [{id: "t", type: "timer", x: 1, y: 1, w: 3, h: 1, props: {digits: "words"}}]}, "720");
+        const layout = livePreviewLayout({...defaultLiveLayout(), widgets: [{id: "t", type: "timer", x: 1, y: 1, w: 3, h: 1, props: {digits: "words"}}]}, "720");
         expect(liveTextWarnings(layout).some(item => item.kind === "fit")).toBe(true);
         expect(liveTextWarnings({...layout, widgets: [{...layout.widgets[0], props: {}}]}).some(item => item.kind === "fit")).toBe(false);
     });

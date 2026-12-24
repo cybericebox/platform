@@ -1,11 +1,11 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link";
 import {useQuery} from "@tanstack/react-query";
 import {CircleHelp, Send} from "lucide-react";
 import {getEventBroadcasts, type Broadcast} from "@/api/manageBroadcasts";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 import {formatDateTime, zoneOffset} from "@/utils/dateTime";
 import {useManager} from "../ManagerShell";
 import {ManageTable, useCursorPages} from "../ManageTable";
@@ -17,12 +17,14 @@ export function formatBroadcastTime(value: string): string {
 }
 
 export function BroadcastStatus({status}: {status: Broadcast["Status"]}) {
+    const t = useT()
     return <span className={`event-manage-participants__status ${status === "done" ? "is-2" : status === "failed" ? "is-3" : "is-1"}`}>{t(`manage.broadcasts.status.${status}`)}</span>;
 }
 
 // “Broadcasts”: the history of the messages sent to the event's people, newest
 // first, and the way to send a new one (owners and moderators with write access).
 export function BroadcastHistory() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const pages = useCursorPages();

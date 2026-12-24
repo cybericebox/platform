@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useLayoutEffect, useRef, useState, type FormEvent} from "react";
 import {useSessionDraftState} from "../manualDraft";
 import Link from "next/link";
@@ -33,12 +35,13 @@ const difficultyFilters: CatalogDifficulty[] = ["elementary", "trivial", "easy",
 
 const difficulties = new Set(["elementary", "trivial", "easy", "medium", "hard", "insane"]);
 
-const monthYear = new Intl.DateTimeFormat("uk-UA", {month: "long", year: "numeric"});
+const monthYear = () => new Intl.DateTimeFormat(getLocale(), {month: "long", year: "numeric"});
 
 // «Вже показували: N разів, востаннє <month year>»; only the caller's own events are named.
 function ShownBefore({choice}: {choice: PublishedExerciseChoice}) {
+    const t = useT()
     if (!choice.ShownCount || !choice.LastShownAt) return null;
-    const when = monthYear.format(new Date(choice.LastShownAt)).replace(/\s*р\.$/, "");
+    const when = monthYear().format(new Date(choice.LastShownAt)).replace(/\s*р\.$/, "");
     return <span className="event-exercise-picker__shown">
         {tPlural("manage.exercises.attachDialog.shown", choice.ShownCount, {when})}
         {choice.ShownEventNames.length > 0 && <> · {t("manage.exercises.attachDialog.shownOwn", {names: choice.ShownEventNames.join(", ")})}</>}
@@ -63,6 +66,7 @@ const emptyDraft: AttachDraft = {selected: [], variant: 0, variantMode: 0};
 export function AttachExerciseDialog({eventID, infrastructureAllowed, published = false, categories = true, open, onClose, onAttached}: {
     eventID: string; infrastructureAllowed: boolean; published?: boolean; categories?: boolean; open: boolean; onClose: () => void; onAttached: () => Promise<unknown>;
 }) {
+    const t = useT()
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
     const [infrastructure, setInfrastructure] = useState<InfrastructureFilter>(infrastructureAllowed ? "all" : "no");

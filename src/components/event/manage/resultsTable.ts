@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {ModeratorResultsTeam} from "@/api/manageResults";
 import {t} from "@/i18n/t";
 import type {TableFilter, TableSort} from "./tableFilterModel";
@@ -18,7 +19,7 @@ export function teamLabel(team: ModeratorResultsTeam): string {
 }
 
 function searchText(team: ModeratorResultsTeam): string {
-    return [teamLabel(team), team.RealName, team.Pseudonym ?? ""].join(" ").toLocaleLowerCase("uk-UA");
+    return [teamLabel(team), team.RealName, team.Pseudonym ?? ""].join(" ").toLocaleLowerCase(getLocale());
 }
 
 function inRange(value: number, filter: Extract<TableFilter, {Op: "range"}>): boolean {
@@ -40,7 +41,7 @@ function numberOf(team: ModeratorResultsTeam, key: string): number | null {
 }
 
 export function matchesResultsFilter(team: ModeratorResultsTeam, filter: TableFilter): boolean {
-    if (filter.Op === "contains") return searchText(team).includes(filter.Value.toLocaleLowerCase("uk-UA"));
+    if (filter.Op === "contains") return searchText(team).includes(filter.Value.toLocaleLowerCase(getLocale()));
     if (filter.Op === "any") return filter.Key === "@status" ? filter.Values.includes(resultsStatus(team)) : true;
     if (filter.Op === "bool" || filter.Op === "present") {
         if (filter.Key === "@firstBlood") return team.Solves.some(solve => solve.FirstBlood) === filter.Value;
@@ -54,12 +55,12 @@ export function matchesResultsFilter(team: ModeratorResultsTeam, filter: TableFi
 // Rows in server order (by points) keep that order for «@rank»: unranked
 // teams stay where their points put them.
 export function selectResults(teams: ModeratorResultsTeam[], search: string, filters: TableFilter[], sort: TableSort): ModeratorResultsTeam[] {
-    const query = search.trim().toLocaleLowerCase("uk-UA");
+    const query = search.trim().toLocaleLowerCase(getLocale());
     const order = new Map(teams.map((team, index) => [team.TeamID, index]));
     const rows = teams.filter(team => (!query || searchText(team).includes(query)) && filters.every(filter => matchesResultsFilter(team, filter)));
     const direction = sort.desc ? -1 : 1;
     const compare = (a: ModeratorResultsTeam, b: ModeratorResultsTeam): number => {
-        if (sort.key === "@name") return teamLabel(a).localeCompare(teamLabel(b), "uk-UA");
+        if (sort.key === "@name") return teamLabel(a).localeCompare(teamLabel(b), getLocale());
         if (sort.key === "@rank") return order.get(a.TeamID)! - order.get(b.TeamID)!;
         const left = numberOf(a, sort.key), right = numberOf(b, sort.key);
         // Empty values («—») always go last, whatever the direction.

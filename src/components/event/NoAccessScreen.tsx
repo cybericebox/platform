@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {signOut} from "@/api/authAPI";
@@ -20,6 +21,7 @@ import {clearManualDrafts} from "./manage/manualDraft";
 // The three callers today (live, live bootstrap, manager shell) pass `homeHref="/"`, which stays; the default is for a caller with no event home of its own.
 // `homeLabel` names the way out when it is not "home"; `noSwitch` drops the other-account button for a person who does have the panel (a juror on a page that is not theirs).
 export function NoAccessScreen({title = t("auth.noAccess.title"), homeHref, homeLabel, noSwitch}: {title?: string; homeHref?: string; homeLabel?: string; noSwitch?: boolean}) {
+    const t = useT()
     const user = useQuery({queryKey: ["event-current-user"], queryFn: getCurrentUser, retry: false});
     const [working, setWorking] = useState(false);
     const [failed, setFailed] = useState(false);

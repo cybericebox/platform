@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRef} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {getManageConfig, manageConfigInput, putManageConfig, type ManageConfig} from "@/api/manage";
@@ -8,7 +9,6 @@ import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {isVersionConflict} from "@/api/versionConflict";
 import {toastFailure} from "@/components/ui/toastApiError";
-import {t} from "@/i18n/t";
 import {BigTaskOrder} from "./BigTaskOrder";
 import "./challengesManage.css";
 
@@ -17,6 +17,7 @@ const views: BoardViewName[] = ["list", "tiles"];
 
 // «Вигляд і порядок»: how the participant board is drawn, and the order of its modules, the same in both views.
 export function BoardViewPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();

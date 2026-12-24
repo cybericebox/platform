@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {TriangleAlert} from "lucide-react";
 import {t} from "@/i18n/t";
 import {overloadedMessage} from "@/i18n/apiError";
@@ -25,6 +26,7 @@ export function EventLoadError({message = t("error.load.title"), onRetry, error,
     compact?: boolean;
     className?: string;
 }) {
+    const t = useT()
     const code = errorCode(error);
     return <div data-load-error role="alert" className={`event-block-state${compact ? " event-block-state--compact" : ""} ib-empty ib-empty--error${className ? ` ${className}` : ""}`}>
         <span className="ib-empty__icon"><TriangleAlert aria-hidden="true" /></span>

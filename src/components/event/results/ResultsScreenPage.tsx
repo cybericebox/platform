@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect} from "react";
 import {useRouter} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
 import {getCurrentUser} from "@/api/clientAuth";
-import {t} from "@/i18n/t";
 import {ResultsBlock} from "../content/ResultsBlock";
 import {EventLoading} from "../EventLoading";
 import {useGuestEvent} from "../GuestShell";
@@ -19,6 +19,7 @@ import {useViewerAvailability} from "./useViewerAvailability";
 // The built-in results page, /scoreboard: the address of the menu item and of the letter about the results. With the
 // organizers' own results page it leads there. One who may not see the results gets the usual screens, no empty table.
 export function ResultsScreenPage() {
+    const t = useT()
     const router = useRouter();
     const event = useGuestEvent();
     const participant = useParticipantContext();

@@ -61,7 +61,7 @@ const organizers = (id: string): LiveWidget => ({id, type: "logos", x: 1, y: 8, 
 const partners = (id: string): LiveWidget => ({id, type: "logos", x: 4, y: 8, w: 9, h: 1, props: {mode: "carousel", title: t("manage.live.defaultPartners")}});
 
 // The same as the daemon default: one screen for all event states.
-export const defaultLiveLayout: LiveLayout = {
+export const defaultLiveLayout = (): LiveLayout => ({
     version: 1, theme: "dark", aspect: "16:9", refreshSeconds: liveRefreshDefault, screen: {width: 1920, height: 1080, anchor: "full", textScale: 1, safeArea: 2.5},
     grid: {cols: 12, rows: 8}, widgets: [
         {id: "title", type: "title", x: 1, y: 1, w: 9, h: 1, props: {}},
@@ -71,7 +71,7 @@ export const defaultLiveLayout: LiveLayout = {
         partners("partners"),
         {id: "timer", type: "timer", x: 10, y: 1, w: 3, h: 1, props: {}},
     ],
-};
+});
 
 
 // Separate screens: every state has one; a state missing from a stored

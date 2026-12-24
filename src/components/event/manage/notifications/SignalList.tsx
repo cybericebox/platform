@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {CircleHelp, RotateCcw} from "lucide-react";
 import {signalGroups, signalLabel, type ManageNotificationSubscription} from "@/api/manageNotifications";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 
 // The left column of a notification page: signals by group, each row with the
 // plain on/off switch of sending it for this event. A required signal (the
@@ -19,6 +19,7 @@ export function SignalList({signals, rows, selected, canManage, busy, ariaLabel,
     onSelect: (signal: string) => void;
     onToggle: (signal: string, enabled: boolean) => void;
 }) {
+    const t = useT()
     return <nav className="event-manage-section event-manage-notifications__list" aria-label={ariaLabel}>
         {signalGroups(signals).map(({group, signals: items}) => <div className="event-manage-notifications__group" key={group}>
             <h2>{group}</h2>
@@ -47,6 +48,7 @@ export function SignalHead({signal, row, canManage, busy, help, requiredHelp, on
     onToggle: (enabled: boolean) => void;
     onReset: () => void;
 }) {
+    const t = useT()
     const label = signalLabel(signal);
     return <div className="event-manage-notifications__signal-head">
         <div className="event-manage-section__head"><h2>{label.title}</h2>{label.description && <p>{label.description}</p>}</div>

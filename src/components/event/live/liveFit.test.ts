@@ -62,7 +62,7 @@ describe("live fit", () => {
 
 // The default layout's table on a real screen edge to edge (no safe area), with 15 teams.
 function tableAt(width: number, height: number) {
-    const layout: LiveLayout = {...defaultLiveLayout, screen: {...defaultLiveLayout.screen, width, height, safeArea: 0}};
+    const layout: LiveLayout = {...defaultLiveLayout(), screen: {...defaultLiveLayout().screen, width, height, safeArea: 0}};
     const table = layout.widgets.find(item => item.type === "table")!;
     const box = liveWidgetBox(layout, table);
     const geometry = liveListFit(layout, table);
@@ -109,7 +109,7 @@ describe("live safe area", () => {
         expect(liveSafeInsets(1280, 720, 0)).toEqual({x: 0, y: 0});
         expect(liveSafeInsets(1280, 720, 2.5)).toEqual({x: 32, y: 18});
         expect(liveSafeInsets(1920, 1080, 5)).toEqual({x: 96, y: 54});
-        const layout: LiveLayout = {...defaultLiveLayout, screen: {...defaultLiveLayout.screen, safeArea: 5}};
+        const layout: LiveLayout = {...defaultLiveLayout(), screen: {...defaultLiveLayout().screen, safeArea: 5}};
         expect(liveCanvasSize(layout)).toEqual({width: 1728, height: 972});
         // Unknown values count as no margin.
         expect(liveCanvasSize({...layout, screen: {...layout.screen, safeArea: 7}})).toEqual({width: 1920, height: 1080});

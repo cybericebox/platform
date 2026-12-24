@@ -1,16 +1,17 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRef} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {getManageConfig, manageConfigInput, putManageConfig, type ManageConfig} from "@/api/manage";
 import {isVersionConflict} from "@/api/versionConflict";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {EventSwitch} from "@/components/ui/EventSwitch";
-import {t} from "@/i18n/t";
 
 // Whether parts are named before they open. Saved at once: the switch shows the choice before the server answers,
 // saves go one after another, and a failed one brings the saved state back.
 export function PartNamesSetting({eventID, disabled}: {eventID: string; disabled: boolean}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const queue = useRef<Promise<void>>(Promise.resolve());
     const version = useRef(0);

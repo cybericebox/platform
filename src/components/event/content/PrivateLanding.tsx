@@ -1,14 +1,15 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useQuery} from "@tanstack/react-query";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {getManageContent} from "@/api/manage";
 import {usePrivateEvent} from "@/components/event/PrivateEventBootstrap";
 import {ContentBlocks} from "./ContentBlocks";
 import {EventLoading} from "../EventLoading";
-import {t} from "@/i18n/t";
 
 export function PrivateLanding() {
+    const t = useT()
     const event = usePrivateEvent();
     const content = useQuery({
         queryKey: ["event-management-content", event?.EventID],

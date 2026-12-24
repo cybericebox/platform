@@ -1,10 +1,10 @@
+import { useT } from "@/i18n/useT"
 import type {CSSProperties, ReactNode} from "react";
 import {formatDateTime} from "./dateDisplay";
 import type {ContentRichText} from "./richTextState";
 import {matchesProxyDestination} from "./proxyDestination";
 import {CopyBlock} from "./CopyBlock";
 import {ContentLink} from "@/components/ui/ContentLink";
-import {t} from "@/i18n/t";
 import {safeLinkHref} from "@/utils/safeUrl";
 
 type Node = Record<string, unknown>;
@@ -51,6 +51,7 @@ export function EventRichTextView({value, variables = {}, links = {}, dateDispla
     emptyFallback?: ReactNode;
     openVariables?: Record<string, (destinationURL?: string) => void>;
 }) {
+    const t = useT()
     const root = asNode(asNode(value)?.root);
     if (root?.type !== "root" || !Array.isArray(root.children) || !root.children.length) return <>{emptyFallback ?? null}</>;
     function variableText(node: Node): string {

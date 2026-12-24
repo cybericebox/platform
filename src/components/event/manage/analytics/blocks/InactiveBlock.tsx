@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useState} from "react";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
 import {getAnalyticsInactive, inactiveExportPath} from "@/api/manageAnalyticsTasks";
@@ -9,7 +11,6 @@ import {SortHeader} from "@/components/event/manage/TableFilters";
 import {sortRows} from "@/components/event/manage/tableFilterModel";
 import {useTableState} from "@/components/event/manage/useTableState";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {useModeText} from "../modeText";
 import {CsvButton} from "../progress/CsvButton";
 import {DEFAULT_INACTIVE_MINUTES, INACTIVE_OPTIONS, inactiveMinutesLabel} from "../progress/progressModel";
@@ -18,11 +19,12 @@ import {formatDuration} from "../tasks/tasksModel";
 import {PROGRESS_POLL_SECONDS} from "./ScoreBlock";
 import "../tasks/tasks.css";
 
-const number = new Intl.NumberFormat("uk-UA");
-const stamp = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
+const number = () => new Intl.NumberFormat(getLocale());
+const stamp = () => new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
 
 // Who has been doing nothing for longer than the threshold while the event runs.
 export function InactiveBlock({team}: {team: string | null}) {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const {tm} = useModeText();
@@ -54,8 +56,8 @@ export function InactiveBlock({team}: {team: string | null}) {
                 </tr>}>
                 <tbody>{idleRows.map(team => <tr key={team.TeamID}>
                     <td>{team.Name}</td>
-                    <td className="ib-num">{number.format(team.Points)}</td>
-                    <td className="event-manage-table__nowrap">{team.LastActivityAt ? <time dateTime={team.LastActivityAt}>{stamp.format(new Date(team.LastActivityAt))}</time> : <span className="event-analytics-tasks__dim">{t("manage.analytics.progress.inactive.never")}</span>}</td>
+                    <td className="ib-num">{number().format(team.Points)}</td>
+                    <td className="event-manage-table__nowrap">{team.LastActivityAt ? <time dateTime={team.LastActivityAt}>{stamp().format(new Date(team.LastActivityAt))}</time> : <span className="event-analytics-tasks__dim">{t("manage.analytics.progress.inactive.never")}</span>}</td>
                     <td className="ib-num">{formatDuration(team.IdleMinutes * 60)}</td>
                 </tr>)}</tbody>
             </ManageTable>

@@ -1,16 +1,17 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {Download} from "lucide-react";
 import {csvFileName, downloadManageCSV} from "@/api/csvDownload";
 import {EventButton} from "@/components/ui/EventButton";
 import {useCanExport} from "@/components/event/manage/managerContext";
-import {t} from "@/i18n/t";
 
 // The CSV of one table of a section, in a block heading. `path` is the API path
 // under /manage (with its query), `name` the file name prefix.
 export function CsvButton({eventID, path, name, disabled = false}: {eventID: string; path: string; name: string; disabled?: boolean}) {
+    const t = useT()
     const canExport = useCanExport();
     const [busy, setBusy] = useState(false);
     async function download() {

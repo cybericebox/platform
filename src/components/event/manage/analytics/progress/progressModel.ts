@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {AnalyticsInactive, AnalyticsMatrix, AnalyticsScores} from "@/api/manageAnalyticsTasks";
 import {t} from "@/i18n/t";
 import {holdPoints} from "@/components/event/charts/holdPoints";
@@ -58,8 +59,8 @@ export function matrixIndex(matrix: AnalyticsMatrix): (teamID: string, challenge
 }
 
 export function filterMatrixTeams(teams: AnalyticsMatrix["Teams"], search: string): AnalyticsMatrix["Teams"] {
-    const needle = search.trim().toLocaleLowerCase("uk");
-    return needle ? teams.filter(team => team.Name.toLocaleLowerCase("uk").includes(needle)) : teams;
+    const needle = search.trim().toLocaleLowerCase(getLocale());
+    return needle ? teams.filter(team => team.Name.toLocaleLowerCase(getLocale()).includes(needle)) : teams;
 }
 
 // Ascending: who solved it first, then who only tried (fewer attempts first); untouched always last.

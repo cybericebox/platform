@@ -117,7 +117,7 @@ const single = (key: LiveSceneTemplate, scene: LiveSceneKey): LiveTemplate => ({
     label: t(`live.template.${key}`), description: t(`live.template.${key}Description`), scene, build: () => ({[scene]: scenes[key]()}),
 });
 
-export const liveTemplates = {
+export const liveTemplates = () => ({
     show: {label: t("live.template.show"), description: t("live.template.showDescription"), scene: "all", build: () => ({before: scenes.prestart(), running: scenes.scoreboard(), finished: scenes.finale()})},
     scoreboard: single("scoreboard", "running"),
     bigboard: single("bigboard", "running"),
@@ -134,15 +134,15 @@ export const liveTemplates = {
     break: single("break", "running"),
     classic: single("classic", "running"),
     empty: single("empty", "running"),
-} satisfies Record<string, LiveTemplate>;
-export type LiveTemplateKey = keyof typeof liveTemplates;
+}) satisfies Record<string, LiveTemplate>;
+export type LiveTemplateKey = keyof ReturnType<typeof liveTemplates>;
 
 // Applies a template: “Full show” replaces every scene (“Frozen”
 // gets a copy of the board); any other one replaces the canvas of `scene`, the
 // scene being edited. Screen settings stay; custom shapes of a replaced
 // canvas are dropped, as their placements belong to the old widgets.
 export function applyLiveTemplate(layout: LiveLayout, key: LiveTemplateKey, scene: LiveSceneKey): LiveLayout {
-    const template: LiveTemplate = liveTemplates[key];
+    const template: LiveTemplate = liveTemplates()[key];
     const built = template.build();
     if (template.scene === "all") {
         const running = built.running ?? scenes.classic();
@@ -156,7 +156,7 @@ export function applyLiveTemplate(layout: LiveLayout, key: LiveTemplateKey, scen
 
 // The canvas a template card shows: its own scene, or «running» for the show.
 export function liveTemplatePreview(layout: LiveLayout, key: LiveTemplateKey): LiveLayout {
-    const template: LiveTemplate = liveTemplates[key];
+    const template: LiveTemplate = liveTemplates()[key];
     const built = template.build();
     const scene = template.scene === "all" ? "running" : template.scene;
     const canvasOf = built[scene] ?? scenes.empty();

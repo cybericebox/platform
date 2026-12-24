@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useMemo, useRef, useState} from "react";
@@ -14,7 +15,6 @@ import {collectFormAnswers, lockedFieldKeys, ParticipantFormFields} from "@/comp
 import {ParticipationStatusEnum} from "@/types/event";
 import {useGuestEvent} from "@/components/event/GuestShell";
 import {useParticipantContext} from "@/components/event/ParticipantShell";
-import {t} from "@/i18n/t";
 import {EventLoading} from "@/components/event/EventLoading";
 import {SignInRedirect} from "@/components/event/SignInRedirect";
 import {EventButton} from "@/components/ui/EventButton";
@@ -26,6 +26,7 @@ import {JoinPreview} from "@/components/event/join/JoinPreview";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 
 export default function InvitePage() {
+    const t = useT()
     const router = useRouter();
     const queryClient = useQueryClient();
     const guestEvent = useGuestEvent();

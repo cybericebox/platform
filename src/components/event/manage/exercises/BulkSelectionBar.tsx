@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import {Clock, SlidersHorizontal, Unlink, X} from "lucide-react";
@@ -14,7 +15,7 @@ import {withTimeDecayFloor} from "@/components/event/manage/scoringFloor";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 import {runBulk, type BulkOutcome} from "./bulkModel";
 import type {BoardSet} from "./challengeOrder";
 import {DEFAULT_PROFILE, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, type DynamicProfile, type ScoringMode} from "./scoringModel";
@@ -37,6 +38,7 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
     eventID: string; sets: BoardSet[]; selected: string[]; scoringForced: boolean; lifecycle: ManageLifecycle;
     onClear: () => void; onRemoved: (ids: string[]) => void;
 }) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [busy, setBusy] = useState<{kind: Kind; done: number; total: number} | null>(null);
     const [dialog, setDialog] = useState<"showing" | "scoring" | "detach" | null>(null);

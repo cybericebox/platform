@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useState} from "react";
 import Link from "next/link";
 import {Clock, Flag, Megaphone, TriangleAlert} from "lucide-react";
@@ -17,7 +18,6 @@ import {EventButton} from "@/components/ui/EventButton";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {apiErrorText} from "@/api/apiErrors";
-import {t} from "@/i18n/t";
 import {AnnounceDialog} from "./AnnounceDialog";
 import {bannersKey, NowNotices} from "./NowNotices";
 import {ExtendDialog} from "./ExtendDialog";
@@ -31,10 +31,12 @@ export const runKey = (eventID: string) => ["event-management-run", eventID];
 type PeopleIssues = {notRegistered: number; mailFailed: number};
 
 function RoomConflict() {
+    const t = useT()
     return <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/schedule"><b>{t("manage.now.issue.room")}</b></Link></div></div>;
 }
 
 function Problems({readiness, people, room = false}: {readiness: RunReadiness; people?: PeopleIssues; room?: boolean}) {
+    const t = useT()
     return <>
         {room && <RoomConflict />}
         {readiness.UnpublishedTasks > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/exercises"><b>{t("manage.now.issue.tasks", {count: readiness.UnpublishedTasks})}</b></Link>{readiness.UnpublishedTaskNames.length > 0 && <small>{readiness.UnpublishedTaskNames.join(", ")}</small>}</div></div>}
@@ -46,6 +48,7 @@ function Problems({readiness, people, room = false}: {readiness: RunReadiness; p
 
 // «Зараз»: before the start, the countdown, the running event. The current part is large, the next one is one line.
 export function NowPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const queryClient = useQueryClient();
     const eventID = event.EventID;

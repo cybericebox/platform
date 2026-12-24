@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import {ManageApiError} from "@/api/manage";
 import {ResourceErrorCode, type Amount, type ChangeRequestInput} from "@/api/manageResources";
 import {apiErrorText} from "@/api/apiErrors";
@@ -5,17 +6,17 @@ import {localToISO} from "@/components/ui/dateTimePicker";
 import {t} from "@/i18n/t";
 import {formatBytes} from "../analytics/analyticsFormat";
 
-const cpuNumber = new Intl.NumberFormat("uk-UA", {maximumFractionDigits: 2});
-const plural = new Intl.PluralRules("uk");
+const cpuNumber = () => new Intl.NumberFormat(getLocale(), {maximumFractionDigits: 2});
+const plural = () => new Intl.PluralRules(getLocale());
 
 // Below one core it reads in milli-cores with Ukrainian plural forms, from one core in vCPU.
 export function formatCpu(millicores: number): string {
     if (millicores > 0 && millicores < 1000) {
-        const category = plural.select(Math.round(millicores));
+        const category = plural().select(Math.round(millicores));
         const form = category === "one" || category === "few" ? category : "many";
-        return t(`manage.resources.unit.mcpu.${form}`, {value: cpuNumber.format(millicores)});
+        return t(`manage.resources.unit.mcpu.${form}`, {value: cpuNumber().format(millicores)});
     }
-    return t("manage.resources.unit.vcpu", {value: cpuNumber.format(millicores / 1000)});
+    return t("manage.resources.unit.vcpu", {value: cpuNumber().format(millicores / 1000)});
 }
 
 // Memory in the same units the analytics use (MiB, GiB with a decimal comma).
@@ -29,10 +30,10 @@ export function amountText(amount: Amount): string {
 const GIB = 1024 ** 3;
 // The platform ties CPU to memory: 250 millicores per GiB (the backend's milliCPUPerGiB).
 const MILLICPU_PER_GIB = 250;
-const gbNumber = new Intl.NumberFormat("uk-UA", {maximumFractionDigits: 1});
+const gbNumber = () => new Intl.NumberFormat(getLocale(), {maximumFractionDigits: 1});
 
 // Memory in GB, the only unit of the reserve: “3,4 GB”. CPU is not shown here.
-export const formatGB = (bytes: number) => t("manage.resources.gb", {value: gbNumber.format(bytes / GIB)});
+export const formatGB = (bytes: number) => t("manage.resources.gb", {value: gbNumber().format(bytes / GIB)});
 
 // What the event uses beyond its reserve, in bytes; 0 while the usage fits.
 export const shortageBytes = (resources: {Allocated: Amount; InUse: Amount}) => Math.max(0, resources.InUse.MemoryBytes - resources.Allocated.MemoryBytes);

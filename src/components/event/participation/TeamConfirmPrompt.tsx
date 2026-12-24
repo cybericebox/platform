@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -7,7 +8,6 @@ import {formEventTeam, TeamRole} from "@/api/eventTeams";
 import {EventBanner} from "@/components/event/EventBanner";
 import {useParticipantContext} from "@/components/event/ParticipantShell";
 import {EventButton} from "@/components/ui/EventButton";
-import {t} from "@/i18n/t";
 import {errorText, TeamConfirm, type Confirm} from "./participationParts";
 import {reasonText, useParticipation} from "./participationRules";
 
@@ -15,6 +15,7 @@ import {reasonText, useParticipation} from "./participationRules";
 // confirm the roster, the members are told they wait for the captain. Everywhere else it renders nothing, so
 // an event whose start forms every team never mentions the confirmation.
 export function TeamConfirmPrompt({eventID}: {eventID: string}) {
+    const t = useT()
     const participant = useParticipantContext();
     const ownTeam = participant?.ownTeam ?? null;
     const queryClient = useQueryClient();

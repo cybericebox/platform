@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import {Eye, Plus} from "lucide-react";
 import toast from "react-hot-toast";
@@ -10,7 +11,7 @@ import {PageBlockEditor} from "./PageBlockEditor";
 import {blockPalette, createPageBlock, duplicatePageBlock} from "./blockPalette";
 import {blockValidationIndex, landingProblems} from "./validatePageBlocks";
 import {EditedDocumentContext} from "./useEventLinkOptions";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 import {currentPreviewPhase, defaultPreviewRegistration, previewPageAccess, previewPhases, previewRegistrations, previewValues, previewViewers, type PreviewPhase, type PreviewRegistration, type PreviewViewer} from "./previewScenario";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {Sortable} from "@/components/ui/Sortable";
@@ -40,6 +41,7 @@ export function BlockStackEditor({editorKey, eventID, coverImage, document, cata
     before?: ReactNode;
     onChange: (update: (document: ContentDocument) => ContentDocument) => void;
 }) {
+    const t = useT()
     const [selected, setSelected] = useState<{key: string; blockID: string} | null>(null);
     // Open blocks by id, so moving a block keeps its state. While a block is
     // dragged every block renders collapsed; the set itself is kept and restored.
@@ -129,26 +131,26 @@ export function BlockStackEditor({editorKey, eventID, coverImage, document, cata
     }
 
     // After registration closes the switch is disabled; the group carries the reason (a disabled button cannot take focus).
-    const registrationSwitch = (hintID?: string) => <div className="ib-seg ib-seg--sm" role="group" aria-label={t("manage.blocks.preview.registration")} aria-describedby={hintID}>{previewRegistrations.map(item => <button key={item.value} type="button" aria-pressed={activeRegistration === item.value} disabled={activePhase === "after"} onClick={() => setRegistration(item.value)}>{item.label}</button>)}</div>;
+    const registrationSwitch = (hintID?: string) => <div className="ib-seg ib-seg--sm" role="group" aria-label={t("manage.blocks.preview.registration")} aria-describedby={hintID}>{previewRegistrations().map(item => <button key={item.value} type="button" aria-pressed={activeRegistration === item.value} disabled={activePhase === "after"} onClick={() => setRegistration(item.value)}>{item.label}</button>)}</div>;
 
     return <EditedDocumentContext.Provider value={edited}><div className="event-manage-content__layout">
         <div className="event-content-editor">
             {before}
             <div className="event-content-editor__top"><div><h2>{t("manage.blocks.stack.title")}</h2><p>{t("manage.blocks.stack.hint")}</p></div><span>{tPlural("manage.blocks.count", document.blocks.length)}</span></div>
             {document.blocks.length === 0 && <EmptyState message={t("manage.blocks.stack.emptyMessage")} />}
-            <Sortable ids={document.blocks.map(block => block.id)} itemName={id => {const type = document.blocks.find(block => block.id === id)?.type; return blockPalette.find(item => item.type === type)?.label ?? type ?? "";}} onMove={(from, to) => {moveBlock(from, to); select(document.blocks[from].id);}} onDragStateChange={setDragging}>
+            <Sortable ids={document.blocks.map(block => block.id)} itemName={id => {const type = document.blocks.find(block => block.id === id)?.type; return blockPalette().find(item => item.type === type)?.label ?? type ?? "";}} onMove={(from, to) => {moveBlock(from, to); select(document.blocks[from].id);}} onDragStateChange={setDragging}>
             <div className="event-content-editor__stack">{document.blocks.map((block, index) => <PageBlockEditor key={block.id} eventID={eventID} coverImage={coverImage} block={block} index={index} count={document.blocks.length} anchorsInUse={document.blocks.filter(item => item.id !== block.id).flatMap(item => [item.id, item.anchor ?? ""])} values={values} catalog={catalog} canEdit={canEdit} selected={selectedBlockID === block.id} open={!dragging && openIDs.includes(block.id)} error={problems.find(problem => problem.index === index)?.message ?? (invalidBlockIndex === index ? validation ?? undefined : undefined)} errors={Object.fromEntries(problems.filter(problem => problem.index === index && problem.field).map(problem => [problem.field!, problem.message]))}
                 onSelect={() => select(block.id)} onToggle={() => setBlockOpen(block.id, !openIDs.includes(block.id))} onUpdate={value => updateBlock(block.id, value)} onMove={direction => moveBlock(index, index + direction)} onDuplicate={() => duplicateBlock(block)} onDelete={() => deleteBlock(block, index)} />)}</div>
             </Sortable>
-            {canEdit && <div className="event-content-editor__add" aria-label={t("manage.blocks.stack.add")}>{blockPalette.filter(item => (item.type !== "hero" || !document.blocks.some(block => block.type === "hero")) && (item.type !== "results" || !landing)).map(item => <button className="ib-btn" type="button" key={item.type} onClick={() => addBlock(item.type)}><Plus size={16} /> {item.label}</button>)}</div>}
+            {canEdit && <div className="event-content-editor__add" aria-label={t("manage.blocks.stack.add")}>{blockPalette().filter(item => (item.type !== "hero" || !document.blocks.some(block => block.type === "hero")) && (item.type !== "results" || !landing)).map(item => <button className="ib-btn" type="button" key={item.type} onClick={() => addBlock(item.type)}><Plus size={16} /> {item.label}</button>)}</div>}
             {validation && invalidBlockIndex === null && <p className="event-manage-validation" role="alert">{validation}</p>}
         </div>
 
         <aside className="event-manage-content__preview" aria-label={t("manage.blocks.preview.aria")}>
             <div className="event-manage-content__preview-head"><Eye size={17} /><div><h2>{t("manage.blocks.preview.title")}</h2><p>{selectedHidden ? t("manage.blocks.preview.selectedHidden") : t("manage.blocks.preview.hint")}</p></div></div>
             <div className="event-preview-switches">
-                <div className="ib-seg ib-seg--sm" role="group" aria-label={t("manage.blocks.preview.viewer")}>{previewViewers.map(item => <button key={item.value} type="button" aria-pressed={viewer === item.value} onClick={() => setViewer(item.value)}>{item.label}</button>)}</div>
-                <div className="ib-seg ib-seg--sm" role="group" aria-label={t("manage.blocks.preview.phase")}>{previewPhases.map(item => <button key={item.value} type="button" aria-pressed={activePhase === item.value} onClick={() => {setPhase(item.value); setRegistration(null);}}>{item.label}</button>)}</div>
+                <div className="ib-seg ib-seg--sm" role="group" aria-label={t("manage.blocks.preview.viewer")}>{previewViewers().map(item => <button key={item.value} type="button" aria-pressed={viewer === item.value} onClick={() => setViewer(item.value)}>{item.label}</button>)}</div>
+                <div className="ib-seg ib-seg--sm" role="group" aria-label={t("manage.blocks.preview.phase")}>{previewPhases().map(item => <button key={item.value} type="button" aria-pressed={activePhase === item.value} onClick={() => {setPhase(item.value); setRegistration(null);}}>{item.label}</button>)}</div>
                 {activePhase === "after" ? <EventTooltip content={t("manage.blocks.preview.registrationAfter")}>{id => registrationSwitch(id)}</EventTooltip> : registrationSwitch()}
             </div>
             <div className="event-manage-content__preview-window" ref={previewRef}>

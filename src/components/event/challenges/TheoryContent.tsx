@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useCallback, useEffect, useRef, useState, type ReactNode} from "react";
 import {Play} from "lucide-react";
 import type {ContentBlock} from "@/api/participantChallenges";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
-import {t} from "@/i18n/t";
 import {cfg} from "@/utils/settings";
 import {AttachmentDownload} from "./AttachmentDownload";
 import {embedProvider, embedSrc} from "./embed";
@@ -21,6 +21,7 @@ export function TheoryContent({blocks, mediaUrl, fileUrl, sizes, onSeen}: {
     fileUrl: (fileID: string) => string;
     onSeen?: () => void;
 }) {
+    const t = useT()
     const [seen, setSeen] = useState<ReadonlySet<number>>(new Set());
     const see = useCallback((index: number) => setSeen(current => current.has(index) ? current : new Set(current).add(index)), []);
     // Until every picture has its height the blocks under it stand higher than they will: nothing is watched before.
@@ -92,6 +93,7 @@ function SeenMark({onSeen}: {onSeen: () => void}) {
 
 // A video of a provider: nothing is asked from the provider until the person asks for the video.
 function Embed({block, poster, onOpen}: {block: Extract<ContentBlock, {type: "embed"}>; poster?: string; onOpen: () => void}) {
+    const t = useT()
     const [loaded, setLoaded] = useState(false);
     const src = embedSrc(block);
     const provider = embedProvider(block);

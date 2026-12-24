@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useParticipantPreview, previewAnswerFile} from "../ParticipantPreview";
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
@@ -18,7 +19,6 @@ import {EventButton} from "@/components/ui/EventButton";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 import {answerGroups, hasChangeable, isChangeable, isDirty, isEmptyAnswer, missingRequired} from "./answersModel";
 import {Card} from "./participationBlocks";
 import {AnswerValue} from "./participationParts";
@@ -26,6 +26,7 @@ import {AnswerValue} from "./participationParts";
 const asText = (value: ParticipantAnswer | undefined) => typeof value === "string" || typeof value === "number" ? String(value) : "";
 
 function Control({field, id, value, onChange, disabled, upload, invalid}: {field: FormField; id: string; value: ParticipantAnswer | undefined; onChange: (value: ParticipantAnswer) => void; disabled: boolean; upload: (key: string, file: File) => Promise<AnswerFile>; invalid?: boolean}) {
+    const t = useT()
     const aria = {"aria-invalid": invalid || undefined, "aria-describedby": invalid ? `${id}-error` : undefined};
     switch (field.input) {
         case "file": return <AnswerFileInput id={id} field={field} value={isFileAnswer(value) ? value : undefined} upload={file => upload(field.key, file)} onChange={next => onChange(next ?? "")} disabled={disabled} />;
@@ -50,6 +51,7 @@ function AnswersForm({form, saved, fillable, erased, scope, error, onCancel, onS
     form: ParticipantForm; saved: ParticipantAnswers; fillable: readonly string[]; erased: readonly string[]; scope: "participant" | "team"; error: string;
     onCancel: () => void; onSave: (draft: ParticipantAnswers) => Promise<void>;
 }) {
+    const t = useT()
     const [edited, setEdited] = useSessionDraftState<ParticipantAnswers | null>(`participation-answers-${scope}`, null);
     const draft = edited ?? saved;
     const latestDraft = useRef(draft);
@@ -125,6 +127,7 @@ function GroupRows({title, children}: {title: string | null; children: ReactNode
 }
 
 function FieldRowRead({field, value, owed, erased}: {field: FormField; value: ParticipantAnswer | undefined; owed: boolean; erased: boolean}) {
+    const t = useT()
     return <>
         <dt>{field.label}{field.help && <EventTooltip help content={field.help}>{tip => <button type="button" className="event-brand-help" aria-label={t("manage.fields.aboutField", {title: field.label})} aria-describedby={tip}><CircleHelp size={14} /></button>}</EventTooltip>}</dt>
         <dd>{erased && isEmptyAnswer(value) ? t("forms.erased") : owed && isEmptyAnswer(value) ? <span className="ib-tag ib-tag--warn">{t("participation.missing.badge")}</span> : <AnswerValue field={field} value={value} />}</dd>
@@ -137,6 +140,7 @@ export function AnswersCard({title, note, form, answers, missing, erased, canEdi
     title: string; note?: string; form: ParticipantForm; answers: ParticipantAnswers; missing: readonly string[]; erased?: readonly string[] | null; canEdit: boolean; whyReadOnly?: string; scope: "participant" | "team";
     onSave: (draft: ParticipantAnswers) => Promise<void>;
 }) {
+    const t = useT()
     const [editing, setEditing] = useSessionDraftState(`answers-editing-${scope}`, false, {dirty: () => false});
     const [error, setError] = useState("");
     const editable = canEdit && hasChangeable(form, missing);

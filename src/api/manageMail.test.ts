@@ -88,7 +88,7 @@ describe("mail journal", () => {
 
 describe("event mail transports", () => {
     it("offers only the event SMTP and the platform; the env fallback is the platform", () => {
-        expect(Object.keys(mailTransportLabels)).toEqual(["event", "platform"]);
+        expect(Object.keys(mailTransportLabels())).toEqual(["event", "platform"]);
         expect(mailTransportLabel("env")).toBe(mailTransportLabel("platform"));
     });
 });

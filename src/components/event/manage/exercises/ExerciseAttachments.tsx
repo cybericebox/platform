@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useState, useSyncExternalStore} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {ChevronRight, TriangleAlert} from "lucide-react";
@@ -84,6 +86,7 @@ export function flagRepeatText(repeat: EventExerciseAttachment["FlagsRepeat"], n
 
 // The count comes from the board (it follows the toggle at once); before the start nothing is on the participants' board yet.
 export function ExerciseAttachments() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const returnURL = useReturnURL();
@@ -266,7 +269,7 @@ export function ExerciseAttachments() {
             {detached.map(attachment => <article className="event-exercise-set is-detached" key={attachment.ID} aria-label={t("manage.exercises.detachedLabel", {name: attachment.ExerciseName})}>
                 <header className="event-exercise-set__head">
                     <div className="event-exercise-set__title"><h3>{attachment.ExerciseName || t("manage.exercises.set")}</h3><span className="ib-tag ib-tag--sm">{t("manage.exercises.detached")}</span></div>
-                    <p className="event-exercise-set__meta">{attachment.DetachedAt ? t("manage.exercises.detachedAtNote", {date: new Intl.DateTimeFormat("uk-UA", {dateStyle: "medium"}).format(new Date(attachment.DetachedAt))}) : t("manage.exercises.detachedNote")}</p>
+                    <p className="event-exercise-set__meta">{attachment.DetachedAt ? t("manage.exercises.detachedAtNote", {date: new Intl.DateTimeFormat(getLocale(), {dateStyle: "medium"}).format(new Date(attachment.DetachedAt))}) : t("manage.exercises.detachedNote")}</p>
                 </header>
             </article>)}
         </section>

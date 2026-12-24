@@ -1,11 +1,11 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {Check, Lock} from "lucide-react";
 import {EmptyState} from "@/components/ui/EmptyState";
 import type {OwnChallenge} from "@/api/participantChallenges";
 import {ChallengeTile} from "./ChallengeTile";
-import {t} from "@/i18n/t";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 
 /** One module on the tiles board: its name, a short legend and the tiles of its tasks. */
@@ -20,6 +20,7 @@ export type TileSection = {
 type BoardProps = {sections: TileSection[]; acceptedID: string | null; showDifficulty: boolean; onOpen: (challenge: OwnChallenge, tile: HTMLButtonElement) => void; toolbar?: React.ReactNode; emptyMessage: string; onResetFilters?: () => void};
 
 export function TilesBoard({sections, acceptedID, showDifficulty, onOpen, toolbar, emptyMessage, onResetFilters}: BoardProps) {
+    const t = useT()
     return <div className="ib-board event-board">
         <div className="ib-board__bar">{toolbar}</div>
         <div className="ib-board__body">
@@ -40,6 +41,7 @@ export function TilesBoard({sections, acceptedID, showDifficulty, onOpen, toolba
 
 // The legend in two lines; a press shows it whole. The link leads to the intro of the module (files, stand).
 function Legend({item}: {item: TileSection}) {
+    const t = useT()
     const [open, setOpen] = useState(false);
     if (!item.legend && !item.onIntro) return null;
     return <div className="event-board__legend">

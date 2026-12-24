@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState, type FormEvent} from "react";
 import {toast} from "react-hot-toast";
 import {apiErrorText} from "@/api/apiErrors";
@@ -8,11 +9,11 @@ import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
 import {isoOf, localDateTime} from "@/components/event/manage/stagesModel";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
-import {t} from "@/i18n/t";
 import {roleLabel, whoOf} from "./staffModel";
 
 // «Змінити термін»: a new end, or none (the picker is cleared).
 export function ChangeUntilDialog({eventID, item, onClose, onChanged}: {eventID: string; item: StaffItem; onClose: () => void; onChanged: () => Promise<void> | void}) {
+    const t = useT()
     const [until, setUntil] = useState(localDateTime(item.Until));
     const [invalid, setInvalid] = useState(false);
     const [saving, setSaving] = useState(false);

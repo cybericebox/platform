@@ -141,7 +141,7 @@ export function emailPreviewInput(draft: BroadcastMessage): ManageEmailTemplateI
 }
 
 export function inAppPreviewInput(draft: Pick<BroadcastDraft, "InAppTitle" | "InAppBody" | "InAppLink">): ManageInAppTemplateInput {
-    return {NotificationType: "broadcast", Title: draft.InAppTitle, Body: draft.InAppBody, Link: draft.InAppLink, Icon: "bell", Tone: "neutral", AccentColor: "", Surface: "", AutoDismissMs: null, Actions: [], Dismissible: true};
+    return {NotificationType: "broadcast", Title: draft.InAppTitle, Body: draft.InAppBody, TitleEn: "", BodyEn: "", Link: draft.InAppLink, Icon: "bell", Tone: "neutral", AccentColor: "", Surface: "", AutoDismissMs: null, Actions: [], Dismissible: true};
 }
 
 export function channelLabel(channel: string): string {

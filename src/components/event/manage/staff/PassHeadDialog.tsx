@@ -1,17 +1,18 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {toast} from "react-hot-toast";
 import {apiErrorText} from "@/api/apiErrors";
 import {passHead} from "@/api/manageStaff";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
-import {t} from "@/i18n/t";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // «Передати захід»: the owner names the next one and leaves the team; everybody else keeps their rights. An address
 // without an account is invited and nothing changes until it signs in.
 export function PassHeadDialog({eventID, ownerEmail, onClose, onPassed, onInvited}: {eventID: string; ownerEmail: string; onClose: () => void; onPassed: () => void; onInvited: () => Promise<void> | void}) {
+    const t = useT()
     const [email, setEmail] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");

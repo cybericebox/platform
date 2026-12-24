@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {LabStatus, ManageStand, StandStatus} from "@/api/manageLabs";
 import {standReasonLabel, standStatusLabel, standTeamName} from "./standStatus";
 import {sortRows, type FilterSpec, type TableFilter, type TableSort} from "./tableFilterModel";
@@ -12,18 +13,18 @@ const labStandStatus: Record<LabStatus, StandStatus> = {pending: "creating", rea
 export function standFilterSpecs(stands: ManageStand[]): FilterSpec[] {
     const tasks = new Map(stands.flatMap(stand => stand.Labs.map(lab => [lab.ChallengeID, lab.ChallengeName || lab.ChallengeID.slice(0, 8)] as const)));
     return [
-        {key: "status", label: t("manage.labs.column.status"), kind: "any", param: "status", options: statusOrder.map(value => ({value, label: standStatusLabel[value]}))},
+        {key: "status", label: t("manage.labs.column.status"), kind: "any", param: "status", options: statusOrder.map(value => ({value, label: standStatusLabel()[value]}))},
         {key: "task", label: t("manage.labs.filter.task"), kind: "one", param: "task", options: sortRows([...tasks], {key: "name", desc: false}, task => task[1]).map(([value, label]) => ({value, label}))},
     ];
 }
 
 // With a task chosen, the status filter speaks of that task's lab in the stand, not of the stand as a whole.
 export function selectStands(stands: ManageStand[], search: string, filters: TableFilter[], sort: TableSort): ManageStand[] {
-    const query = search.trim().toLocaleLowerCase("uk-UA");
+    const query = search.trim().toLocaleLowerCase(getLocale());
     const values = (key: string) => filters.flatMap(filter => filter.Key === key && filter.Op === "any" ? filter.Values : []);
     const statuses = values("status"), task = values("task")[0];
     const rows = stands.filter(stand => {
-        if (query && !standTeamName(stand).toLocaleLowerCase("uk-UA").includes(query)) return false;
+        if (query && !standTeamName(stand).toLocaleLowerCase(getLocale()).includes(query)) return false;
         const lab = task ? stand.Labs.find(item => item.ChallengeID === task) : undefined;
         if (task && !lab) return false;
         return !statuses.length || statuses.includes(lab ? labStandStatus[lab.Status] : stand.Status);

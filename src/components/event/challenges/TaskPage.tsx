@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRef, useState} from "react";
 import {BookOpen, Check, ChevronLeft} from "lucide-react";
 import type {BoardStage, OwnChallenge} from "@/api/participantChallenges";
-import {t} from "@/i18n/t";
 import {ChallengeModal} from "./ChallengeModal";
 import {isDone, isTheory, isUnscored} from "./challengeBoardModel";
 import {hasIntro, type BigTask} from "./bigTaskModel";
@@ -15,6 +15,7 @@ const INTRO = "intro";
 // A big task is an exercise, a question is its task. Left: the questions with their points and a check when solved;
 // right: the open question (text, files, hints, the answer field, the machines). On a phone one of the two shows.
 export function TaskPage({task, stages, modal, onBack}: {task: BigTask; stages: BoardStage[]; modal: TaskModalProps; onBack: () => void}) {
+    const t = useT()
     const first = task.challenges.find(item => !isDone(item) && !item.Locked) ?? task.challenges[0];
     // A task page opened by a link may name its question (?q=…); the choice is kept there for a reload.
     const [chosen, setChosen] = useState<string | null>(() => {

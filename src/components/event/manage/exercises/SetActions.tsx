@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {ArrowUpCircle, GitFork, Pencil, RotateCcw, Unlink, type LucideIcon} from "lucide-react";
 import type {EventExerciseAttachment} from "@/api/manageChallenges";
 import {EventTooltip} from "@/components/ui/EventTooltip";
@@ -51,5 +52,6 @@ export function SetActions({attachment, kind, name, editURL, busy, broken = fals
     attachment: EventExerciseAttachment; kind: AttachmentKind; name: string; editURL: string | null; busy: boolean; broken?: boolean;
     onAction: (action: SetActionKind) => void;
 }) {
+    const t = useT()
     return <RowActions label={t("manage.challenges.set.more", {name})} busy={busy} actions={setRowActions({attachment, kind, editURL, broken, onAction})} />;
 }

@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId} from "react";
 import {inAppFieldErrors} from "./inAppValidation";
 import { Plus, Trash2 } from "lucide-react";
 import type { ManageInAppTemplateInput } from "@/api/manageNotifications";
-import { t } from "@/i18n/t";
 import { ManageFieldLabel } from "../ManageFieldLabel";
 import { InAppBodyEditor } from "./editor/InAppBodyEditor";
 import { NotificationAppearancePicker } from "./editor/NotificationAppearancePicker";
@@ -14,9 +14,10 @@ import type { VariableDef } from "./editor/variableUtils";
 
 // The full editor of an event's in-app template: the fields of the admin
 // template editor (title, text, link, appearance, pop-in time, button).
-export function InAppEditor({ draft, disabled, variables, onChange }: {
-    draft: ManageInAppTemplateInput; disabled: boolean; variables: VariableDef[]; onChange: (draft: ManageInAppTemplateInput) => void;
+export function InAppEditor({ draft, textLang, onTextLang, disabled, variables, onChange }: {
+    draft: ManageInAppTemplateInput; textLang: "uk" | "en"; onTextLang: (lang: "uk" | "en") => void; disabled: boolean; variables: VariableDef[]; onChange: (draft: ManageInAppTemplateInput) => void;
 }) {
+    const t = useT()
     const id = useId();
     const errors = disabled ? {title: "", body: "", action: "", popIn: ""} : inAppFieldErrors(draft);
     const action = draft.Actions[0];
@@ -24,15 +25,34 @@ export function InAppEditor({ draft, disabled, variables, onChange }: {
     const inert = disabled ? { inert: true } : {};
 
     return <div className="event-manage-notifications__fields">
-        <div className={disabled ? "opacity-60" : undefined} {...inert}>
+        {/* Title and text, in Ukrainian and (optionally) in English. Both stay mounted: an editor keeps its text and undo history. */}
+        <div className="ib-seg ib-seg--sm" role="tablist" aria-label={t("manage.notifications.textLanguage")}>
+            {(["uk", "en"] as const).map(lang => <button key={lang} type="button" role="tab" id={`${id}-tab-${lang}`} aria-controls={`${id}-text-${lang}`} aria-selected={textLang === lang} onClick={() => onTextLang(lang)}>{t(`lang.${lang}`)}</button>)}
+        </div>
+        <div className="event-manage-notifications__fields" role="tabpanel" id={`${id}-text-uk`} aria-labelledby={`${id}-tab-uk`} hidden={textLang !== "uk"}>
+            <div className={disabled ? "opacity-60" : undefined} {...inert}>
+                <div className="event-manage-field">
+                    <ManageFieldLabel title={t("manage.notifications.field.title")} help={t("manage.notifications.field.titleHelp")} required />
+                    <VariableRichText value={draft.Title} onChange={Title => onChange({ ...draft, Title })} variables={variables} placeholder={t("manage.notifications.field.title")} dotted error={errors.title} />
+                </div>
+            </div>
             <div className="event-manage-field">
-                <ManageFieldLabel title={t("manage.notifications.field.title")} help={t("manage.notifications.field.titleHelp")} required />
-                <VariableRichText value={draft.Title} onChange={Title => onChange({ ...draft, Title })} variables={variables} placeholder={t("manage.notifications.field.title")} dotted error={errors.title} />
+                <ManageFieldLabel title={t("manage.notifications.field.body")} help={t("manage.notifications.field.bodyHelp")} required />
+                <InAppBodyEditor value={draft.Body} onChange={Body => onChange({ ...draft, Body })} variables={variables} disabled={disabled} error={errors.body} />
             </div>
         </div>
-        <div className="event-manage-field">
-            <ManageFieldLabel title={t("manage.notifications.field.body")} help={t("manage.notifications.field.bodyHelp")} required />
-            <InAppBodyEditor value={draft.Body} onChange={Body => onChange({ ...draft, Body })} variables={variables} disabled={disabled} error={errors.body} />
+        <div className="event-manage-notifications__fields" role="tabpanel" id={`${id}-text-en`} aria-labelledby={`${id}-tab-en`} hidden={textLang !== "en"}>
+            <p className="ib-field__hint">{t("manage.notifications.englishHint")}</p>
+            <div className={disabled ? "opacity-60" : undefined} {...inert}>
+                <div className="event-manage-field">
+                    <ManageFieldLabel title={t("manage.notifications.field.title")} help={t("manage.notifications.field.titleHelp")} />
+                    <VariableRichText value={draft.TitleEn} onChange={TitleEn => onChange({ ...draft, TitleEn })} variables={variables} placeholder={t("manage.notifications.field.title")} dotted />
+                </div>
+            </div>
+            <div className="event-manage-field">
+                <ManageFieldLabel title={t("manage.notifications.field.body")} help={t("manage.notifications.field.bodyHelp")} />
+                <InAppBodyEditor value={draft.BodyEn} onChange={BodyEn => onChange({ ...draft, BodyEn })} variables={variables} disabled={disabled} />
+            </div>
         </div>
         <div className={disabled ? "opacity-60" : undefined} {...inert}>
             <div className="event-manage-field">

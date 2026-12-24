@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useParticipantPreview} from "../ParticipantPreview";
 import {JoinResultCard} from "../join/JoinResultCard";
 import {PreviewParticipation} from "./PreviewParticipation";
@@ -13,7 +14,6 @@ import {useGuestEvent} from "@/components/event/GuestShell";
 import {useParticipantContext} from "@/components/event/ParticipantShell";
 import {useStaffAccess} from "@/components/event/useStaffAccess";
 import {EventLoading} from "@/components/event/EventLoading";
-import {t} from "@/i18n/t";
 import {defaultParticipationTab, participationTabFromParam, participationTabHref, type ParticipationTab} from "./participationModel";
 import {useLinkCode} from "./participationParts";
 import {ProfileTab} from "./ProfileTab";
@@ -25,6 +25,7 @@ import {FairPlayReports} from "@/components/event/fairplay/FairPlayReports";
 import {TeamNotice} from "@/components/event/fairplay/TeamNotice";
 
 function Heading({sub}: {sub?: string}) {
+    const t = useT()
     return <header className="ib-page-header"><div className="ib-page-header__top"><div className="ib-page-header__heading">
         <h1 className="ib-page-header__title">{t("participation.title")}</h1>
         {sub && <p className="ib-page-header__sub">{sub}</p>}
@@ -33,6 +34,7 @@ function Heading({sub}: {sub?: string}) {
 
 // “My participation”: the profile and, in team mode, the team as two tabs (?tab=team is deep-linkable).
 export function ParticipationPage() {
+    const t = useT()
     const access = useParticipantContext();
     const guest = useGuestEvent();
     const staff = useStaffAccess(guest?.EventID);

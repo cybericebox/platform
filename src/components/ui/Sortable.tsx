@@ -1,12 +1,12 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {closestCenter, defaultDropAnimationSideEffects, DndContext, DragOverlay, KeyboardSensor, MeasuringStrategy, PointerSensor, useDndContext, useSensor, useSensors, type Announcements, type CollisionDetection, type DropAnimation, type DragEndEvent, type DragStartEvent, type Modifier, type PointerSensorOptions, type PointerSensorProps, type UniqueIdentifier} from "@dnd-kit/core";
 import {SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy} from "@dnd-kit/sortable";
 import {CSS} from "@dnd-kit/utilities";
 import {dropMove} from "./sortableOrder";
-import {t} from "@/i18n/t";
 import "./sortable.css";
 
 // Controls inside an item never start a drag; only the item or its handle does.
@@ -93,6 +93,7 @@ export function Sortable({ids, itemName, onMove, onDragStateChange, children}: {
     onDragStateChange?: (dragging: boolean) => void;
     children: ReactNode;
 }) {
+    const t = useT()
     const [activeID, setActiveID] = useState<string | null>(null);
     const reducedMotion = useReducedMotion();
     const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -170,6 +171,7 @@ function ActiveClone() {
  * disabled item neither moves nor takes a drop (a locked first column).
  */
 export function useSortableItem(id: string, disabled = false) {
+    const t = useT()
     const reducedMotion = useReducedMotion();
     const {attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging} = useSortable({
         id, disabled: {draggable: disabled, droppable: disabled}, attributes: {roleDescription: t("ui.sortable.roleDescription")},

@@ -1,13 +1,14 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useRef, useState} from "react";
 import {EmptyState} from "@/components/ui/EmptyState";
-import {t} from "@/i18n/t";
 import {waitingClock} from "./WaitingPage";
 
 // The board when a part is about to begin (the organizer pressed its button: only the moment is known, no name and no task)
 // or is open without the team (the team is not in it). The clock is the one of the start of the event.
 export function PartWaiting({startsAt, waiting, onZero}: {startsAt: string | null; waiting: boolean; onZero: () => void}) {
+    const t = useT()
     const [now, setNow] = useState(() => Date.now());
     const fired = useRef(false);
     const target = startsAt ? Date.parse(startsAt) : null;

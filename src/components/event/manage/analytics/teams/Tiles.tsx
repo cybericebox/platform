@@ -1,13 +1,14 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {AnalyticsStands as Stands} from "@/api/manageAnalyticsStands";
 import type {AnalyticsUsage as Usage} from "@/api/manageAnalyticsUsage";
-import {t} from "@/i18n/t";
 import {formatCount, formatDuration} from "../analyticsFormat";
 import {AnalyticsStat, AnalyticsStatGrid} from "../AnalyticsStat";
 
 // The totals of the stands and of the connections, above the table.
 export function UsageTiles({usage}: {usage: Usage}) {
+    const t = useT()
     const s = usage.Summary;
     return <AnalyticsStatGrid label={t("manage.analytics.usage.stats.label")}>
         <AnalyticsStat label={t("manage.analytics.usage.stat.online")} value={formatCount(s.OnlineNow)} note={t("manage.analytics.usage.stat.onlineNote", {users: s.Users})} hint={t("manage.analytics.usage.stat.onlineHint")} />
@@ -17,6 +18,7 @@ export function UsageTiles({usage}: {usage: Usage}) {
 }
 
 export function StandsTiles({stands, teamMode}: {stands: Stands; teamMode: boolean}) {
+    const t = useT()
     const s = stands.Summary;
     const median = s.DeployMedianSeconds;
     return <AnalyticsStatGrid label={t("manage.analytics.stands.stats.label")}>

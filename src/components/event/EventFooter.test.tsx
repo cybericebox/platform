@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import {afterEach, expect, it} from "vitest";
+import {afterEach, expect, it, vi} from "vitest";
 import {cleanup, render, screen} from "@testing-library/react";
 import {EventFooter} from "./EventFooter";
+
+vi.mock("next/navigation", async original => ({...await original<object>(), useRouter: () => ({refresh: vi.fn()})}));
 
 afterEach(cleanup);
 

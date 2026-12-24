@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -11,18 +13,18 @@ import {DialogModal} from "@/components/event/DialogModal";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
-import {t} from "@/i18n/t";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 
-const dateFormat = new Intl.DateTimeFormat("uk-UA", {dateStyle: "medium", timeStyle: "short"});
+const dateFormat = () => new Intl.DateTimeFormat(getLocale(), {dateStyle: "medium", timeStyle: "short"});
 
 // “Live view links”: one link per screen for a projector or LED
 // PC that is not signed in; it opens that screen only. The full URL is shown
 // once, right after it is created or regenerated (only its hash is stored).
 export function LiveScreenLinksDialog({open, event, screenID, onClose}: {open: boolean; event: PublicEventInfo; screenID: string; onClose: () => void}) {
+    const t = useT()
     const eventID = event.EventID;
     const queryClient = useQueryClient();
     const queryKey = ["event-live-screen-link", eventID, screenID];
@@ -61,7 +63,7 @@ export function LiveScreenLinksDialog({open, event, screenID, onClose}: {open: b
     const inlineError = !confirm && error ? <p className="event-manage-validation" role="alert">{error}</p> : null;
     const freshURL = fresh?.Token ? liveScreenURL(window.location.origin, fresh.Token) : "";
     const current = link.data;
-    const expires = (value: string | null) => value ? dateFormat.format(new Date(value)) : t("manage.live.links.noExpiry");
+    const expires = (value: string | null) => value ? dateFormat().format(new Date(value)) : t("manage.live.links.noExpiry");
     return <DialogModal open={open} onClose={close} size="md" title={t("manage.live.links.title")} description={t("manage.live.links.description")}
         footer={<button className="ib-btn" type="button" onClick={close}>{t("common.close")}</button>}>
         <div className="event-live-links">
@@ -79,7 +81,7 @@ export function LiveScreenLinksDialog({open, event, screenID, onClose}: {open: b
                             onClick={() => void run("issue", () => issueLiveScreenLink(eventID, screenID, expiry), t("manage.live.links.created"))}><Link2 size={16} /> {t("manage.live.links.create")}</EventButton>
                     </div>
                         : <section className="event-live-links__state" aria-label={t("manage.live.links.active")}>
-                            <p className="event-live-links__status">{t("manage.live.links.row", {created: dateFormat.format(new Date(current.CreatedAt)), expires: expires(current.ExpiresAt)})}</p>
+                            <p className="event-live-links__status">{t("manage.live.links.row", {created: dateFormat().format(new Date(current.CreatedAt)), expires: expires(current.ExpiresAt)})}</p>
                             <p className="event-live-links__hidden">{t("manage.live.links.screens")}</p>
                             {fresh ? <div className="event-live-links__fresh" role="status">
                                 <ManageFieldLabel title={t("manage.live.links.fresh")} help={t("manage.live.links.freshHelp")} htmlFor="live-screen-link-url" />

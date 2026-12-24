@@ -1,5 +1,6 @@
 "use client";
 
+import { useLang, useT } from "@/i18n/useT"
 import {useEffect, useRef, useState} from "react";
 import {useInfiniteQuery} from "@tanstack/react-query";
 import {ApiErrorCode} from "@/api/apiErrors";
@@ -11,7 +12,6 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {exactTime, relativeTime} from "@/components/event/participation/participationStatsModel";
 import {FirstSolveBadge} from "./FirstSolveBadge";
-import {t} from "@/i18n/t";
 import {getPreviewSolves} from "@/api/participantPreview";
 import type {OwnChallenge} from "@/api/participantChallenges";
 import {useParticipantPreview} from "../ParticipantPreview";
@@ -36,10 +36,12 @@ export function solvesWindow(total: number, scrollTop: number): {start: number; 
 }
 
 function SolveTime({iso, now}: {iso: string; now: number}) {
+    useLang()
     return <EventTooltip content={exactTime(iso)}>{id => <time className="ib-solvers__time" dateTime={iso} aria-describedby={id} tabIndex={0}>{relativeTime(iso, now)}</time>}</EventTooltip>;
 }
 
 function SolveRow({row, index, now}: {row: ChallengeSolve; index: number; now: number}) {
+    const t = useT()
     return <li className={`ib-solvers__row${row.Own ? " is-own" : ""}`} style={{top: index * SOLVE_ROW_HEIGHT, height: SOLVE_ROW_HEIGHT}}>
         <span className="ib-solvers__n">{index + 1}</span>
         <span className="ib-solvers__name">
@@ -54,6 +56,7 @@ function SolveRow({row, index, now}: {row: ChallengeSolve; index: number; now: n
 // “Solves” tab of the challenge modal: who solved it, first solves on top.
 // Pages load as the list reaches its end (IntersectionObserver on a sentinel).
 export function ChallengeSolvesTab({eventID, challengeID, moderators, enabled, previewTask}: {eventID: string; challengeID: string; moderators: boolean; enabled: boolean; previewTask?: OwnChallenge}) {
+    const t = useT()
     const preview = useParticipantPreview(eventID);
     const query = useInfiniteQuery({
         queryKey: ["event-challenge-solves", previewTask ? "preview" : moderators ? "moderators" : "participant", eventID, challengeID, previewTask?.PreviewSelectionID],

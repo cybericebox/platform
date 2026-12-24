@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {Network} from "lucide-react";
 import type {ManageScoring} from "@/api/manage";
 import type {EventBoardChallenge, TaskResources} from "@/api/manageChallenges";
@@ -11,6 +12,7 @@ import type {StandReadiness} from "./taskRowModel";
 // The infrastructure mark of a set card: the catalog's three-node icon; a click or tap opens the lab's resources
 // (CPU, memory, devices over the variants) and the stand state.
 export function InfrastructurePopover({resources, stand}: {resources: TaskResources | null; stand: StandReadiness | null}) {
+    const t = useT()
     const ranges = hasResources(resources) ? resourceRanges(resources) : null;
     return <InfoPopover label={t("manage.exercises.infra.open")} title={t("manage.exercises.infra.title")} triggerClassName={`event-exercise-infra-trigger${stand === "notReady" ? " is-warn" : ""}`}
         trigger={<Network size={16} aria-hidden="true" />}>
@@ -42,6 +44,7 @@ export function scoringBadge(tasks: EventBoardChallenge[], scoring: ManageScorin
 
 // The scoring badge of a set card; a click or tap opens the details: the event's scoring, and every task's own one.
 export function ScoringPopover({tasks, scoring}: {tasks: EventBoardChallenge[]; scoring: ManageScoring}) {
+    const t = useT()
     const badge = scoringBadge(tasks, scoring);
     const own = scoring.ForceEventScoring ? [] : tasks.filter(task => task.ScoringOverride);
     const eventDecay = decayText(scoring.Mode);
