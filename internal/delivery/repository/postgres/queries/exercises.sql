@@ -99,7 +99,7 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
 -- event) — for the others a catalog exercise is simply "published".
 -- tags: any of them; tags_all: every one of them; tags_none: none of them.
 -- statuses: any of them (empty: every status). archived: exclude | only | any.
--- difficulty_min/max: the rounded average level 1..6, inclusive (0: no bound).
+-- difficulty_min/max: the rounded average level 1..5, inclusive (0: no bound).
 WITH listed AS (SELECT e.id,
                        COALESCE(version.name, e.name)::text AS visible_name,
                        COALESCE(version.description, e.description)::text AS visible_description,

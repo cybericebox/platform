@@ -70,8 +70,8 @@ var schemaRequired = map[string][]string{
 // schemaEnums are the spellings of the named string types of the document, from the domain's own constants.
 var schemaEnums = map[reflect.Type][]string{
 	reflect.TypeFor[exerciseModel.Difficulty](): {
-		string(exerciseModel.DifficultyElementary), string(exerciseModel.DifficultyTrivial), string(exerciseModel.DifficultyEasy),
-		string(exerciseModel.DifficultyMedium), string(exerciseModel.DifficultyHard), string(exerciseModel.DifficultyInsane),
+		string(exerciseModel.DifficultyElementary), string(exerciseModel.DifficultyEasy),
+		string(exerciseModel.DifficultyMedium), string(exerciseModel.DifficultyHard), string(exerciseModel.DifficultyExpert),
 	},
 	reflect.TypeFor[exerciseModel.HintLevel](): {
 		string(exerciseModel.HintLevelNudge), string(exerciseModel.HintLevelDirection), string(exerciseModel.HintLevelSteps), string(exerciseModel.HintLevelNearSolution),

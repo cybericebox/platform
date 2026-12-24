@@ -688,7 +688,7 @@ type EventCatalogItem struct {
 	// approved elevation holds a device above the platform frame.
 	Resources     resourcesModel.Range
 	ResourceHeavy bool
-	// The published version's first variant: the average difficulty (1 elementary … 6 insane; nil: none), the
+	// The published version's first variant: the average difficulty (1 elementary … 5 expert; nil: none), the
 	// subtask count (nil: no variant) and the subtask names in order (what the preview shows anyway).
 	AvgDifficulty *float64
 	TaskCount     *int

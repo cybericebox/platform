@@ -101,6 +101,6 @@ func scoringFacts(p eventModel.ScoringProfile, forced bool, bonus [3]int32, tabl
 	return eventJournalModel.Facts{"mode": int(p.Mode), "min_percent": int(p.MinPercent),
 		"floor_percent": int(p.FloorAtPercent), "forced": forced,
 		"bonus_first": int(bonus[0]), "bonus_second": int(bonus[1]), "bonus_third": int(bonus[2]),
-		"points_elementary": int(table.Elementary), "points_trivial": int(table.Trivial), "points_easy": int(table.Easy),
-		"points_medium": int(table.Medium), "points_hard": int(table.Hard), "points_insane": int(table.Insane)}
+		"points_elementary": int(table.Elementary), "points_easy": int(table.Easy),
+		"points_medium": int(table.Medium), "points_hard": int(table.Hard), "points_expert": int(table.Expert)}
 }

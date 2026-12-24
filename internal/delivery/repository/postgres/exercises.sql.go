@@ -1143,7 +1143,7 @@ type ListExercisesPageRow struct {
 // event) — for the others a catalog exercise is simply "published".
 // tags: any of them; tags_all: every one of them; tags_none: none of them.
 // statuses: any of them (empty: every status). archived: exclude | only | any.
-// difficulty_min/max: the rounded average level 1..6, inclusive (0: no bound).
+// difficulty_min/max: the rounded average level 1..5, inclusive (0: no bound).
 func (q *Queries) ListExercisesPage(ctx context.Context, arg ListExercisesPageParams) ([]ListExercisesPageRow, error) {
 	rows, err := q.db.Query(ctx, listExercisesPage,
 		arg.Statuses,

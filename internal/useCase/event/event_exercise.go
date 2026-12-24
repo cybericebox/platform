@@ -300,8 +300,8 @@ func normalizeCatalogTags(tags []string) []string {
 
 // catalogDifficultyLevels maps a difficulty filter value to the rounded average level (0: no difficulty).
 var catalogDifficultyLevels = map[string]int32{
-	"none": 0, string(exerciseModel.DifficultyElementary): 1, string(exerciseModel.DifficultyTrivial): 2, string(exerciseModel.DifficultyEasy): 3,
-	string(exerciseModel.DifficultyMedium): 4, string(exerciseModel.DifficultyHard): 5, string(exerciseModel.DifficultyInsane): 6,
+	"none": 0, string(exerciseModel.DifficultyElementary): 1, string(exerciseModel.DifficultyEasy): 2,
+	string(exerciseModel.DifficultyMedium): 3, string(exerciseModel.DifficultyHard): 4, string(exerciseModel.DifficultyExpert): 5,
 }
 
 // ValidCatalogDifficulty reports whether value is a difficulty filter value (a level or "none").

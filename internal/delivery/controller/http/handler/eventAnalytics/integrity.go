@@ -192,11 +192,10 @@ type (
 // @Param challengeId query string false "only this task"
 // @Param reviewed query string false "yes or no; default both"
 // @Param floorElementary query int false "shortest plausible time from the first open, seconds (0-3600, default 0 = off)"
-// @Param floorTrivial query int false "same for trivial (default 5)"
 // @Param floorEasy query int false "same for easy (default 20)"
 // @Param floorMedium query int false "same for medium (default 60)"
 // @Param floorHard query int false "same for hard (default 120)"
-// @Param floorInsane query int false "same for insane (default 240)"
+// @Param floorExpert query int false "same for expert (default 240)"
 // @Param bruteForceAttempts query int false "attempts making a brute_force (3-1000, default 15)"
 // @Param bruteForceWindow query int false "brute_force window, seconds (10-3600, default 60)"
 // @Param followGap query int false "follows_solve gap, seconds (5-3600, default 60)"
@@ -294,8 +293,8 @@ func toThresholdsResponse(t eventAnalyticsModel.IntegrityThresholds) integrityTh
 
 // floorParams maps a level to its query parameter.
 var floorParams = map[string]string{
-	"elementary": "floorElementary", "trivial": "floorTrivial", "easy": "floorEasy",
-	"medium": "floorMedium", "hard": "floorHard", "insane": "floorInsane",
+	"elementary": "floorElementary", "easy": "floorEasy",
+	"medium": "floorMedium", "hard": "floorHard", "expert": "floorExpert",
 }
 
 // parseThresholds reads the optional threshold parameters over the defaults;

@@ -244,7 +244,7 @@ WHERE ex.published_version_id IS NOT NULL
     OR exercise_has_infrastructure(ex.id) = (sqlc.arg(infrastructure)::text = 'yes'))
   AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(ex.published_version_id) = sqlc.arg(fit)::text)
   AND (coalesce(cardinality(sqlc.arg(tags)::text[]), 0) = 0 OR published.tags && sqlc.arg(tags)::text[])
-  -- difficulties: the rounded average level 1..6 (as the catalog filter rounds it), 0 for a set without one; any of
+  -- difficulties: the rounded average level 1..5 (as the catalog filter rounds it), 0 for a set without one; any of
   -- them (union); empty means no difficulty filter.
   AND (coalesce(cardinality(sqlc.arg(difficulties)::int[]), 0) = 0
     OR COALESCE(round(published.avg_difficulty)::int, 0) = ANY (sqlc.arg(difficulties)::int[]))

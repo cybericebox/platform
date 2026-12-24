@@ -123,7 +123,7 @@ func queryList(ctx *gin.Context, name string) []string {
 
 // applyTableQuery reads the catalog table filters of an offset page: statuses (status, repeated), tags with all
 // of (withTag) and none of (withoutTag), authors (author ids) and the average difficulty range (difficultyMin,
-// difficultyMax: levels 1..6).
+// difficultyMax: levels 1..5).
 func applyTableQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) bool {
 	f.Statuses = queryList(ctx, "status")
 	f.TagsAll = queryList(ctx, "withTag")
@@ -150,8 +150,8 @@ func applyTableQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) bool 
 			continue
 		}
 		level, err := strconv.Atoi(raw)
-		if err != nil || level < 1 || level > 6 {
-			response.AbortWithBadRequest(ctx, fmt.Errorf("%s must be a difficulty level from 1 to 6", bound.name))
+		if err != nil || level < 1 || level > 5 {
+			response.AbortWithBadRequest(ctx, fmt.Errorf("%s must be a difficulty level from 1 to 5", bound.name))
 			return false
 		}
 		*bound.value = level

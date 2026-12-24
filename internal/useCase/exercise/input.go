@@ -41,7 +41,7 @@ type ExercisesFilter struct {
 	Statuses []string
 	// AuthorIDs: authored by any of them (page lists only).
 	AuthorIDs []uuid.UUID
-	// DifficultyMin/Max: the rounded average difficulty level 1..6, inclusive; 0 = no bound (page lists only).
+	// DifficultyMin/Max: the rounded average difficulty level 1..5, inclusive; 0 = no bound (page lists only).
 	DifficultyMin int
 	DifficultyMax int
 	Archived      string // "only"; anything else = "exclude"

@@ -52,7 +52,7 @@ attachment {file (path in the task folder), name?}
 
 * **What the importer requires** (parse and `validateImportContent`, `archive.go:222`): `schema`, `exercise.name` (the platform's name
   and description limits apply), at least one version (`versions: at least one version is required`), enum values spelled as above
-  (`difficulty`: `elementary|trivial|easy|medium|hard|insane`), a `name` on every task and a `name` and `type` on every device,
+  (`difficulty`: `elementary|easy|medium|hard|expert`), a `name` on every task and a `name` and `type` on every device,
   device names unique inside a variant, every linked file present in the archive, every device and task a connection,
   placeholder or condition names resolving to something in the document. Nothing else is needed: an incomplete **draft** imports.
 * **What the author is held to at publish, not at import** (`ValidateForPublish`, `internal/model/exercise/version.go`): exactly one of

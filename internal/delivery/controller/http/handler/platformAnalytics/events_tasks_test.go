@@ -189,7 +189,7 @@ func TestTasksResponseAndCSV(t *testing.T) {
 	dead := platformAnalyticsUseCase.TaskRowView{Exercise: "Misc", Task: "Dead", Categories: []string{}, EventsUsed: 1, Calibration: "unknown"}
 	uc := &catalogUseCase{tasks: platformAnalyticsUseCase.TasksView{
 		Totals:     platformAnalyticsUseCase.TasksTotals{TasksUsed: 2, NeverSolved: 1},
-		Categories: []string{"sql", "web"}, Levels: []string{"trivial", "easy"},
+		Categories: []string{"sql", "web"}, Levels: []string{"elementary", "easy"},
 		Tasks: []platformAnalyticsUseCase.TaskRowView{row, dead}, TasksTotal: 2, TasksLimit: 200,
 		Unsolved: []platformAnalyticsUseCase.TaskRowView{dead}, UnsolvedTotal: 1,
 	}}

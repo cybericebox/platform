@@ -31,8 +31,8 @@ type TasksStore interface {
 // taskLevels are the difficulties of a task, easiest first: the options of
 // the level filter.
 var taskLevels = []exerciseModel.Difficulty{
-	exerciseModel.DifficultyElementary, exerciseModel.DifficultyTrivial, exerciseModel.DifficultyEasy, exerciseModel.DifficultyMedium,
-	exerciseModel.DifficultyHard, exerciseModel.DifficultyInsane,
+	exerciseModel.DifficultyElementary, exerciseModel.DifficultyEasy, exerciseModel.DifficultyMedium,
+	exerciseModel.DifficultyHard, exerciseModel.DifficultyExpert,
 }
 
 // GetTasks is the "Task catalog" report: how catalog tasks are used and
