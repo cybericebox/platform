@@ -26,7 +26,7 @@ const memberName = (m: GroupMember) => `${m.FirstName ?? ""} ${m.LastName ?? ""}
 export function GroupDetail({ groupID }: { groupID: string }) {
   const router = useRouter()
   const { me } = useRole()
-  const { has } = useAccess()
+  const { has, act } = useAccess()
   const [group, setGroup] = useState<Detail | null>(null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reload, setReload] = useState(0)
@@ -74,7 +74,7 @@ export function GroupDetail({ groupID }: { groupID: string }) {
       setBusy(false)
     }
   }
-  const open = (next: "rename" | "add" | "archive") => { setActionError(null); setDialog(next) }
+  const open = (next: "rename" | "add" | "archive") => act("groups.manage", () => { setActionError(null); setDialog(next) })
 
   if (error && !group) {
     const missing = (error.cause as { status?: number } | null)?.status === 404
@@ -112,7 +112,7 @@ export function GroupDetail({ groupID }: { groupID: string }) {
                 <tr key={member.UserID}>
                   <td className="ib-table__primary"><Link href={`/users/detail?id=${encodeURIComponent(member.UserID)}`} className="ib-table__name block py-1 hover:underline">{memberName(member)}</Link></td>
                   <td className="ib-table__dim" data-label={t("admin.users.col.email")}>{member.Email}</td>
-                  <td className="ib-table__actions">{canManage && <Button variant="outline" size="sm" onClick={() => { setActionError(null); setRemoving(member) }}>{t("admin.access.groups.remove")}</Button>}</td>
+                  <td className="ib-table__actions">{canManage && <Button variant="outline" size="sm" onClick={() => act("groups.manage", () => { setActionError(null); setRemoving(member) })}>{t("admin.access.groups.remove")}</Button>}</td>
                 </tr>
               ))}</tbody>
             )}

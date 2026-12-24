@@ -5,6 +5,8 @@ import { TriangleAlert } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { t } from "@/i18n/t"
+import { idOrigin } from "@/lib/origins"
+import { openSecurity, SECOND_FACTOR_NEEDED } from "@/lib/secondFactorNeeded"
 import { onServiceRestored } from "@/lib/serviceStatus"
 import { cn } from "@/utils/cn"
 
@@ -32,8 +34,19 @@ export function LoadError({ message = t("error.load.title"), onRetry, error, com
   const code = errorCode(error)
   // A block that failed during an outage reads again when the service is back; the rest of the page is left alone.
   useEffect(() => (onRetry ? onServiceRestored(onRetry) : undefined), [onRetry])
+  const box = cn("flex w-full flex-col items-center justify-center px-4 text-center", compact ? "min-h-24 gap-2 py-4" : "min-h-40 gap-3 py-8", className)
+  // Not a failure: the block opens once the account has a second factor, so there is nothing to try again.
+  if (code === SECOND_FACTOR_NEEDED) {
+    return (
+      <div data-load-error role="alert" className={box}>
+        <TriangleAlert size={compact ? 20 : 24} className="text-destructive" aria-hidden />
+        <p className="text-sm font-medium text-foreground">{t("stepUp.factor.title")}</p>
+        <Button variant="outline" size={compact ? "sm" : "default"} onClick={() => openSecurity(idOrigin)}>{t("stepUp.factor.open")}</Button>
+      </div>
+    )
+  }
   return (
-    <div data-load-error role="alert" className={cn("flex w-full flex-col items-center justify-center px-4 text-center", compact ? "min-h-24 gap-2 py-4" : "min-h-40 gap-3 py-8", className)}>
+    <div data-load-error role="alert" className={box}>
       <TriangleAlert size={compact ? 20 : 24} className="text-destructive" aria-hidden />
       <p className="text-sm font-medium text-foreground">{message}</p>
       {!compact && <p className="max-w-sm text-sm text-muted-foreground">{t("error.load.body")}</p>}

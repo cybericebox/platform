@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { getMyAccess, getRights, listRoles, type AccessRole, type Mine, type RightInfo } from "@/api/access"
 import { assignableRoles, canManageAccount } from "@/lib/assignableRoles"
 import { givenOnEverything, mayGive } from "@/lib/accessModel"
+import { needSecondFactor } from "@/lib/secondFactorNeeded"
 import { useRole } from "@/lib/useRole"
 
 // What the signed-in person holds by the new access model. A server without it answers 404: then the status is «old»
@@ -18,11 +19,13 @@ export interface AccessState {
   /** Rights held on everything, the sleeping ones (no second factor yet) included: the server asks for the factor. */
   held: ReadonlySet<string>
   has: (right: string) => boolean
+  /** Runs what the person asked for; a right that sleeps without a second factor says so instead. */
+  act: (right: string, run: () => void) => void
   reload: () => void
 }
 
 const nothing: ReadonlySet<string> = new Set()
-const AccessContext = createContext<AccessState>({ status: "old", mine: null, rights: [], roles: [], held: nothing, has: () => false, reload: () => {} })
+const AccessContext = createContext<AccessState>({ status: "old", mine: null, rights: [], roles: [], held: nothing, has: () => false, act: (_, run) => run(), reload: () => {} })
 
 export function AccessProvider({ children }: { children: React.ReactNode }) {
   const { identity } = useRole()
@@ -54,7 +57,8 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
     const own = state.for === identity && identity !== ""
     const mine = own ? state.mine : null
     const held = mine ? new Set([...mine.All.Active, ...mine.All.Inactive]) : nothing
-    return { status: own ? state.status : "loading", mine, rights: own ? state.rights : [], roles: own ? state.roles : [], held, has: (right) => held.has(right), reload }
+    return { status: own ? state.status : "loading", mine, rights: own ? state.rights : [], roles: own ? state.roles : [], held, has: (right) => held.has(right), reload,
+      act: (right, run) => { if (mine?.All.Inactive.includes(right)) needSecondFactor(); else run() } }
   }, [state, identity, reload])
 
   return <AccessContext.Provider value={value}>{children}</AccessContext.Provider>

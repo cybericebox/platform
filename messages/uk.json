@@ -3452,5 +3452,10 @@
   "admin.access.roles.inUse": "Роль видана: людей {people}, груп {groups}, обʼєктів {objects}, запрошень {invitations}. Спершу заберіть її.",
   "admin.access.journal.clearRole": "Прибрати фільтр за роллю",
   "admin.access.journal.added": "+{count}",
-  "admin.access.journal.removed": "−{count}"
+  "admin.access.journal.removed": "−{count}",
+  "admin.access.roles.appliesTo": "Діє на: {kind}",
+  "admin.access.journal.system": "Система",
+  "admin.access.journal.deletedEvent": "Видалений захід",
+  "admin.access.journal.deletedModule": "Видалений модуль",
+  "admin.access.journal.invitation": "Запрошення"
 }

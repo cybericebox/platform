@@ -12,7 +12,7 @@ import { toast } from "@/components/ui/toast"
 import { errorOr, localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
-import { givenOnEverything, mayGive, roleName } from "@/lib/accessModel"
+import { givenOnEverything, mayGive, roleName, sortRoles } from "@/lib/accessModel"
 import { formatListDateTime } from "@/lib/locale"
 
 export type GrantRow = {
@@ -40,7 +40,7 @@ export function GrantsSection({ headingID, subject, rows, error, onRetry, onChan
   /** The signed-in person's own card or group: nobody changes their own rights. */
   ownID?: boolean
 }) {
-  const { has, held, rights, roles } = useAccess()
+  const { has, held, rights, roles, act } = useAccess()
   const canGrant = has("roles.grant") && !ownID
   const person = subject.type === "user"
   const [adding, setAdding] = useState(false)
@@ -75,7 +75,7 @@ export function GrantsSection({ headingID, subject, rows, error, onRetry, onChan
     <section aria-labelledby={headingID} className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <h2 id={headingID} className="text-base font-semibold text-foreground">{t("admin.nav.roles")}</h2>
-        {canGrant && <Button variant="outline" size="sm" onClick={() => setAdding(true)}>{t("admin.access.grants.add")}</Button>}
+        {canGrant && <Button variant="outline" size="sm" onClick={() => act("roles.grant", () => setAdding(true))}>{t("admin.access.grants.add")}</Button>}
       </div>
       <TableWrap label={t("admin.nav.roles")} rows={3}>
         <table aria-labelledby={headingID} className="ib-table ib-table--cards">
@@ -91,7 +91,7 @@ export function GrantsSection({ headingID, subject, rows, error, onRetry, onChan
                 <td data-label={t("admin.access.grants.object")}>{objectCell(row)}</td>
                 <td className="ib-table__dim" data-label={t("admin.access.grants.until")}>{row.ExpiresAt ? <time dateTime={row.ExpiresAt}>{formatListDateTime(row.ExpiresAt)}</time> : t("admin.access.grants.noEnd")}</td>
                 {person && <td data-label={row.GroupID ? t("admin.access.grants.via") : undefined} className={row.GroupID ? undefined : "max-md:hidden"}>{row.GroupID && <Link href={`/access/groups/detail?id=${encodeURIComponent(row.GroupID)}`} className="hover:underline">{row.GroupName}</Link>}</td>}
-                <td className="ib-table__actions">{canGrant && !(person && row.GroupID) && <Button variant="outline" size="sm" onClick={() => { setTakeError(null); setTaking(row) }}>{t("admin.access.grants.take")}</Button>}</td>
+                <td className="ib-table__actions">{canGrant && !(person && row.GroupID) && <Button variant="outline" size="sm" onClick={() => act("roles.grant", () => { setTakeError(null); setTaking(row) })}>{t("admin.access.grants.take")}</Button>}</td>
               </tr>
             ))}</tbody>
           )}
@@ -148,7 +148,7 @@ function GrantRoleDialog({ subject, roles, onClose, onGiven }: {
           <div className="space-y-1.5">
             <span className="block text-sm font-medium">{t("admin.access.grants.role")}</span>
             <SelectMenu ariaLabel={t("admin.access.grants.role")} value={role} onChange={setRole} disabled={busy} className="w-full" placeholder={t("admin.access.grants.choose")}
-              options={[...roles].sort((a, b) => ["platform", "event", "module"].indexOf(a.Kind) - ["platform", "event", "module"].indexOf(b.Kind))
+              options={sortRoles(roles)
                 .map((r) => ({ value: r.Key, label: roleName(r.Key, r.Name), group: t(`admin.access.scope.${r.Kind}`) }))} />
           </div>
           <div className="space-y-1.5">

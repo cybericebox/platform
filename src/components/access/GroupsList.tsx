@@ -8,10 +8,12 @@ import { TableState, TableWrap, Th } from "@/components/common/DsTable"
 import { PageHeader } from "@/components/ui/page-header"
 import { Button } from "@/components/ui/button"
 import { t } from "@/i18n/t"
+import { useAccess } from "@/lib/access"
 import { useCachedState } from "@/lib/pageCache"
 
 export function GroupsList() {
   const router = useRouter()
+  const { act } = useAccess()
   const [groups, setGroups] = useCachedState<Group[] | null>("access:groups", null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reload, setReload] = useState(0)
@@ -27,7 +29,7 @@ export function GroupsList() {
 
   return (
     <div className="flex min-h-full min-w-0 flex-col gap-4 md:h-full md:min-h-0">
-      <PageHeader title={t("admin.nav.groups")} actions={<Button className="h-10 shrink-0" onClick={() => setCreating(true)}>{t("admin.access.groups.create")}</Button>} />
+      <PageHeader title={t("admin.nav.groups")} actions={<Button className="h-10 shrink-0" onClick={() => act("groups.manage", () => setCreating(true))}>{t("admin.access.groups.create")}</Button>} />
       <TableWrap label={t("admin.nav.groups")} rows={8} className="min-h-0">
         <table aria-label={t("admin.nav.groups")} className="ib-table ib-table--cards">
           <thead><tr><Th>{t("admin.access.groups.name")}</Th><Th>{t("admin.access.groups.description")}</Th><Th className="ib-table__num">{t("admin.access.groups.members")}</Th></tr></thead>

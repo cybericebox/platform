@@ -291,17 +291,17 @@ function Detail() {
             )}
             {canStatus && (
               user.Status === "blocked" ? (
-                <Button variant="outline" onClick={() => setStatus("active")}>{t("admin.userDetail.unblock")}</Button>
+                <Button variant="outline" onClick={() => access.act("users.status", () => setStatus("active"))}>{t("admin.userDetail.unblock")}</Button>
               ) : (
-                <Button variant="outline" onClick={() => ask({ kind: "block" })}>{t("admin.userDetail.block")}</Button>
+                <Button variant="outline" onClick={() => access.act("users.status", () => ask({ kind: "block" }))}>{t("admin.userDetail.block")}</Button>
               )
             )}
-            {canSessions && <Button variant="outline" onClick={() => { setSessionsError(null); setEndingSessions(true) }}>{t("admin.userDetail.endSessions")}</Button>}
+            {canSessions && <Button variant="outline" onClick={() => access.act("users.status", () => { setSessionsError(null); setEndingSessions(true) })}>{t("admin.userDetail.endSessions")}</Button>}
             {canResend && <Button variant="outline" busy={resendBusy} busyLabel={t("busy.sending")} onClick={() => void resend()}>{t("admin.userDetail.resendInvitation")}</Button>}
           </div>}
 
           {canDelete && (
-            <Button variant="destructive" onClick={() => { setDeleteError(null); setDeleting(true) }}>{t("admin.userDetail.delete")}</Button>
+            <Button variant="destructive" onClick={() => access.act("users.delete", () => { setDeleteError(null); setDeleting(true) })}>{t("admin.userDetail.delete")}</Button>
           )}
         </div>
       )}

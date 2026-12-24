@@ -8,11 +8,23 @@ const api = vi.hoisted(() => ({
     EventID: null, ModuleID: null, ObjectName: "", SubjectType: "user", SubjectID: "s", SubjectName: "Андрій Шевчук", GroupID: "g1", GroupName: "Викладачі", AddedRights: null, RemovedRights: null, Role: "", RoleName: "", Reason: "" }] })),
 }))
 vi.mock("@/api/access", () => api)
+vi.mock("@/lib/pageCache", async () => { const { useState } = await import("react"); return { useCachedState: (_key: string, value: unknown) => useState(value) } })
 vi.mock("@/lib/access", () => ({ useAccess: () => ({ has: () => true, roles: [] }) }))
 vi.mock("@/components/audit/AuditUserFilter", () => ({ AuditUserFilter: () => null }))
 
 describe("access journal", () => {
   afterEach(cleanup)
+  it("says who changed it when nobody did, what is gone and who is only invited", async () => {
+    api.listJournal.mockResolvedValueOnce({ More: false, Entries: [{ ID: 3, At: "2026-12-23T09:41:00Z", ActorID: null, ActorName: "", Action: "invite", Scope: "event",
+      EventID: "99999999-0000-4000-8000-000000000000", ModuleID: null, ObjectName: "", SubjectType: "invitation", SubjectID: "a5694b69-0000-4000-8000-000000000000", SubjectName: "",
+      GroupID: null, GroupName: "", AddedRights: null, RemovedRights: null, Role: "event_observer", RoleName: "Observer", Reason: "" }] as never })
+    render(<Journal />)
+    expect(await screen.findByText("Система")).toBeInTheDocument()
+    expect(screen.getByText("Видалений захід")).toBeInTheDocument()
+    expect(screen.getByText("Запрошення")).toBeInTheDocument()
+    expect(screen.queryByText(/a5694b69|99999999/)).not.toBeInTheDocument()
+  })
+
   it("names the group a person was added to", async () => {
     render(<Journal />)
     expect(await screen.findByRole("link", { name: "Викладачі" })).toHaveAttribute("href", "/access/groups/detail?id=g1")

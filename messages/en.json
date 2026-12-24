@@ -3452,5 +3452,10 @@
   "admin.access.roles.inUse": "The role is given: {people} people, {groups} groups, {objects} objects, {invitations} invitations. Take it back first.",
   "admin.access.journal.clearRole": "Clear the role filter",
   "admin.access.journal.added": "+{count}",
-  "admin.access.journal.removed": "−{count}"
+  "admin.access.journal.removed": "−{count}",
+  "admin.access.roles.appliesTo": "Applies to: {kind}",
+  "admin.access.journal.system": "System",
+  "admin.access.journal.deletedEvent": "Deleted event",
+  "admin.access.journal.deletedModule": "Deleted module",
+  "admin.access.journal.invitation": "Invitation"
 }

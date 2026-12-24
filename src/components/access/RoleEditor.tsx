@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/ui/page-header"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
+import { SECOND_FACTOR_NEEDED } from "@/lib/secondFactorNeeded"
 import { errorOr, localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
@@ -87,6 +88,8 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
   onDeleted: () => void
 }) {
   const creating = mode !== "edit"
+  const { act } = useAccess()
+  const router = useRouter()
   // What the form started from, moved forward by a save: the button works only for a change.
   const [base, setBase] = useState(() => ({
     name: mode === "copy" && source ? t("admin.access.roles.copyName", { name: roleName(source.Key, source.Name) }) : mode === "edit" && source ? roleName(source.Key, source.Name) : "",
@@ -145,7 +148,7 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
   const title = creating ? t("admin.access.roles.newTitle") : base.name
   const holderNames = (holders ?? []).map(holderName).join(", ")
   const saveButton = (className: string) => !readOnly && (
-    <Button className={className} disabled={!dirty} onClick={() => void save()} busy={busy} busyLabel={t("busy.saving")}>{t("admin.access.roles.save")}</Button>
+    <Button className={className} disabled={!dirty} onClick={() => act("roles.manage", () => void save())} busy={busy} busyLabel={t("busy.saving")}>{t("admin.access.roles.save")}</Button>
   )
   // The counts cover every object; the list only the grants on everything.
   const holding = creating || !source ? { people: 0, groups: 0 } : { people: source.HoldersPeople, groups: source.HoldersGroups }
@@ -154,32 +157,31 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
   return (
     <div className="space-y-6">
       <PageHeader onTitleLine="always" title={title} crumbs={[crumb(), { label: title }]}
-        sub={source?.Builtin && !creating ? t("admin.access.roles.fixed") : own && !creating ? t("admin.access.roles.own") : undefined}
+        sub={creating ? undefined : [t("admin.access.roles.appliesTo", { kind: t(`admin.access.kind.${kind}`) }),
+          source?.Builtin ? t("admin.access.roles.fixed") : own ? t("admin.access.roles.own") : ""].filter(Boolean).join(" · ")}
         actions={canCopy || canDelete || !readOnly ? <>
           {(canCopy || canDelete) && <DropdownMenu>
             <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" className="!w-10" aria-label={t("admin.access.roles.actions")}><MoreHorizontal aria-hidden="true" className="h-4 w-4" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {canCopy && <DropdownMenuItem asChild><Link href={`/access/role?copy=${encodeURIComponent(source!.Key)}`}>{t("admin.access.roles.copy")}</Link></DropdownMenuItem>}
-              {canDelete && <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { setDeleteError(null); setDeleting(true) }}>{t("admin.access.roles.delete")}</DropdownMenuItem>}
+              {canCopy && <DropdownMenuItem onSelect={() => act("roles.manage", () => router.push(`/access/role?copy=${encodeURIComponent(source!.Key)}`))}>{t("admin.access.roles.copy")}</DropdownMenuItem>}
+              {canDelete && <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => act("roles.manage", () => { setDeleteError(null); setDeleting(true) })}>{t("admin.access.roles.delete")}</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>}
           {saveButton("max-md:hidden")}
         </> : undefined} />
 
-      <div className="flex flex-wrap items-start gap-4">
+      {(creating || !readOnly) && <div className="flex flex-wrap items-start gap-4">
         {!readOnly && <div className="w-full max-w-sm space-y-1.5">
           <label htmlFor="role-name" className="block text-sm font-medium">{t("admin.access.roles.name")}</label>
           <Input id="role-name" value={name} maxLength={100} aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "role-name-error" : undefined}
             onChange={(event) => { setName(event.target.value); setNameError("") }} />
           {nameError && <p id="role-name-error" role="alert" className="text-xs font-medium text-destructive">{nameError}</p>}
         </div>}
-        <div className="space-y-1.5">
+        {creating && <div className="space-y-1.5">
           <span className="block text-sm font-medium">{t("admin.access.roles.kind")}</span>
-          {creating
-            ? <SelectMenu ariaLabel={t("admin.access.roles.kind")} value={kind} onChange={(value) => setKind(value as RoleKind)} options={KINDS.map((k) => ({ value: k, label: t(`admin.access.kind.${k}`) }))} className="w-48" />
-            : <span className="flex h-10 items-center text-sm text-muted-foreground">{t(`admin.access.kind.${kind}`)}</span>}
-        </div>
-      </div>
+          <SelectMenu ariaLabel={t("admin.access.roles.kind")} value={kind} onChange={(value) => setKind(value as RoleKind)} options={KINDS.map((k) => ({ value: k, label: t(`admin.access.kind.${k}`) }))} className="w-48" />
+        </div>}
+      </div>}
 
       <RightsPicker key={kind} kind={kind} catalogue={catalogue} chosen={chosen} held={held} readOnly={readOnly}
         onChange={setChosen} />
@@ -201,12 +203,15 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
 const holderName = (holder: Grant) => holder.SubjectName || holder.SubjectEmail || holder.SubjectID.slice(0, 8)
 
 function Holders({ holders, counts, error, onRetry }: { holders: Grant[] | null; counts: { people: number; groups: number }; error: unknown; onRetry: () => void }) {
+  // Who may see roles but not the grants keeps the counts; a list that waits for a second factor says so.
+  const refused = error as { status?: number; code?: number } | null
+  const hidden = refused?.status === 403 && refused.code !== SECOND_FACTOR_NEEDED
   const state = error && !holders ? "error" : !holders ? "loading" : holders.length === 0 ? "empty" : null
   return (
     <section aria-labelledby="role-holders" className="space-y-3">
       <h2 id="role-holders" className="text-base font-semibold text-foreground">{t("admin.access.roles.holders")}
         <span className="font-normal text-muted-foreground"> · {t("admin.access.roles.counts", counts)}</span></h2>
-      <TableWrap label={t("admin.access.roles.holders")} rows={3}>
+      {!hidden && <TableWrap label={t("admin.access.roles.holders")} rows={3}>
         <table aria-labelledby="role-holders" className="ib-table ib-table--cards">
           <thead><tr><Th>{t("admin.access.roles.holder")}</Th><Th>{t("admin.access.roles.holderType")}</Th><Th>{t("admin.access.grants.until")}</Th></tr></thead>
           {state ? <TableState colSpan={3} kind={state} message={t(state === "error" ? "admin.access.grants.loadError" : counts.people + counts.groups > 0 ? "admin.access.roles.heldElsewhere" : "admin.access.roles.noHolders")} error={error} onRetry={onRetry} /> : (
@@ -222,7 +227,7 @@ function Holders({ holders, counts, error, onRetry }: { holders: Grant[] | null;
             ))}</tbody>
           )}
         </table>
-      </TableWrap>
+      </TableWrap>}
     </section>
   )
 }
