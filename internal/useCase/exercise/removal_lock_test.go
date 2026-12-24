@@ -45,6 +45,7 @@ func lockFixture(t *testing.T, groupExists bool) (*exercise.ExerciseUseCase, *po
 	t.Helper()
 	now := fixedNow()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := fixedID(3), fixedID(5)
 	row := postgres.ExerciseTestDeployment{ID: id, GroupName: "tu-x", LabName: "l-x", CreatedBy: owner, ExpiresAt: now.Add(-time.Minute)}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).AnyTimes()

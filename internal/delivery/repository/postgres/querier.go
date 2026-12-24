@@ -1915,6 +1915,8 @@ type Querier interface {
 	// everyone else.
 	ListModeratorsParticipationMembers(ctx context.Context, arg ListModeratorsParticipationMembersParams) ([]ListModeratorsParticipationMembersRow, error)
 	ListModeratorsTeamChallenges(ctx context.Context, eventID uuid.UUID) ([]ListModeratorsTeamChallengesRow, error)
+	// Who owns each of the catalog modules now; a module left without an author has no row.
+	ListModuleAuthors(ctx context.Context, exerciseIds []uuid.UUID) ([]ListModuleAuthorsRow, error)
 	ListNewInboxSince(ctx context.Context, arg ListNewInboxSinceParams) ([]ListNewInboxSinceRow, error)
 	// scope_filter: 'platform' = platform templates, otherwise the Event id.
 	// Recently edited first.

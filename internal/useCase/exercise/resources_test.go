@@ -231,6 +231,7 @@ func elevationUC(t *testing.T, working []exerciseModel.Variant) (*ExerciseUseCas
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	exerciseID, draftID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID, Name: "Web"}, nil).AnyTimes()
 	body := mustJSON(t, working)
@@ -355,6 +356,7 @@ func TestDeleteExerciseWithdrawsItsPendingElevationRequests(t *testing.T) {
 	ctx := context.Background()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	exerciseID, other := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	pending := resourcesModel.Elevation{ID: uuid.Must(uuid.NewV7()), ExerciseID: exerciseID, Status: resourcesModel.ElevationPending}
 	decided := resourcesModel.Elevation{ID: uuid.Must(uuid.NewV7()), ExerciseID: exerciseID, Status: resourcesModel.ElevationRejected}
@@ -375,6 +377,7 @@ func TestDeleteExerciseThatFailsWithdrawsNothing(t *testing.T) {
 	ctx := context.Background()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	exerciseID := uuid.Must(uuid.NewV7())
 	store := &fakeElevations{items: []resourcesModel.Elevation{{ID: uuid.Must(uuid.NewV7()), ExerciseID: exerciseID, Status: resourcesModel.ElevationPending}}}
 	inbox := &fakeElevationInbox{}

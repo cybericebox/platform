@@ -83,6 +83,7 @@ func TestAuthorizeFileDownload_AdminsReadOnlyExerciseFiles(t *testing.T) {
 	}
 	newUCFor := func(t *testing.T) (*exercise.ExerciseUseCase, *postgresMocks.MockQuerier) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		return exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()}), q
 	}
 

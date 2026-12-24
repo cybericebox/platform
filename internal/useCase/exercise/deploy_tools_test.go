@@ -22,6 +22,7 @@ import (
 func toolsFixture(t *testing.T) (*postgresMocks.MockQuerier, uuid.UUID, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	vpn := exerciseModel.Device{ID: uuid.Must(uuid.NewV7()), Name: "vpn", Type: exerciseModel.DeviceTypeVPNGateway, DHCP: true, DHCPRanges: []exerciseModel.DHCPRange{{Start: 100, End: 200}}}
@@ -127,6 +128,7 @@ func TestAnEventPreviewDeployNeverHasAToolsDeviceOrAControlGateway(t *testing.T)
 func TestControlAddressAndTheBotPolicyFollowTheToolsIndex(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(graderRow(owner, deployID), nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()

@@ -48,6 +48,7 @@ func editSampleArchive(t *testing.T) []byte {
 		}
 	}
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectExport(t, q, exportExerciseID, "Експорт", versions)
 	// The sample is the export of the working copy itself, as it was at this revision.
 	q.EXPECT().GetDraftRevision(gomock.Any(), exportExerciseID).Return(postgres.GetDraftRevisionRow{ID: versions[0].ID, UpdatedAt: time.Date(2026, 11, 16, 10, 0, 0, 123456000, time.UTC)}, nil)

@@ -111,13 +111,20 @@ WITH listed AS (SELECT e.id,
                 -- The whole actor-visible snapshot: working for full readers, published for public readers.
                 LEFT JOIN exercise_versions version ON version.id = CASE WHEN $2::uuid IS NULL OR e.scope = 1
                     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
-                LEFT JOIN users author ON author.id = e.created_by
+                -- The author of a catalog module is who owns it now (its creator stays history); a module of an event keeps
+                -- the one who created it.
+                LEFT JOIN users author ON author.id = CASE WHEN e.scope = 0
+                    THEN (SELECT g.subject_id
+                          FROM module_access_grants g
+                          WHERE g.exercise_id = e.id AND g.role_key = 'module_owner' AND g.subject_type = 'user'
+                          LIMIT 1)
+                    ELSE e.created_by END
                 WHERE ($3::text = '' OR COALESCE(version.name, e.name) ILIKE '%' || $3::text || '%'
                     OR COALESCE(version.description, e.description) ILIKE '%' || $3::text || '%')
                   AND (coalesce(cardinality($4::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) && $4::text[])
                   AND (coalesce(cardinality($5::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) @> $5::text[])
                   AND (coalesce(cardinality($6::text[]), 0) = 0 OR NOT COALESCE(version.tags, e.tags) && $6::text[])
-                  AND (coalesce(cardinality($7::uuid[]), 0) = 0 OR e.created_by = ANY ($7::uuid[]))
+                  AND (coalesce(cardinality($7::uuid[]), 0) = 0 OR author.id = ANY ($7::uuid[]))
                   AND (CASE $8::text
                            WHEN 'only' THEN e.archived_at IS NOT NULL
                            WHEN 'any' THEN true
@@ -504,7 +511,12 @@ SELECT author.id,
        COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS name,
        count(*)::bigint                                                             AS exercise_count
 FROM exercises e
-JOIN users author ON author.id = e.created_by
+JOIN users author ON author.id = CASE WHEN e.scope = 0
+    THEN (SELECT g.subject_id
+          FROM module_access_grants g
+          WHERE g.exercise_id = e.id AND g.role_key = 'module_owner' AND g.subject_type = 'user'
+          LIMIT 1)
+    ELSE e.created_by END
 WHERE ($1::text = ''
     OR concat_ws(' ', author.first_name, author.last_name) ILIKE '%' || $1::text || '%')
   AND (coalesce(cardinality($2::uuid[]), 0) = 0 OR author.id = ANY ($2::uuid[]))
@@ -991,18 +1003,26 @@ WITH listed AS (SELECT e.id,
                                       ORDER BY task.position), '{}')::text[] AS task_names,
                        -- How many variants the visible snapshot has; NULL without a snapshot.
                        CASE WHEN jsonb_typeof(version.variants) = 'array' THEN jsonb_array_length(version.variants) END AS variant_count,
-                       COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS author_name
+                       COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS author_name,
+                       author.id AS author_id
                 FROM exercises e
                 -- The whole actor-visible snapshot: working for full readers, published for public readers.
                 LEFT JOIN exercise_versions version ON version.id = CASE WHEN $6::uuid IS NULL OR e.scope = 1
                     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
-                LEFT JOIN users author ON author.id = e.created_by
+                -- The author of a catalog module is who owns it now (its creator stays history); a module of an event keeps
+                -- the one who created it.
+                LEFT JOIN users author ON author.id = CASE WHEN e.scope = 0
+                    THEN (SELECT g.subject_id
+                          FROM module_access_grants g
+                          WHERE g.exercise_id = e.id AND g.role_key = 'module_owner' AND g.subject_type = 'user'
+                          LIMIT 1)
+                    ELSE e.created_by END
                 WHERE ($7::text = '' OR COALESCE(version.name, e.name) ILIKE '%' || $7::text || '%'
                     OR COALESCE(version.description, e.description) ILIKE '%' || $7::text || '%')
                   AND (coalesce(cardinality($8::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) && $8::text[])
                   AND (coalesce(cardinality($9::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) @> $9::text[])
                   AND (coalesce(cardinality($10::text[]), 0) = 0 OR NOT COALESCE(version.tags, e.tags) && $10::text[])
-                  AND (coalesce(cardinality($11::uuid[]), 0) = 0 OR e.created_by = ANY ($11::uuid[]))
+                  AND (coalesce(cardinality($11::uuid[]), 0) = 0 OR author.id = ANY ($11::uuid[]))
                   AND (CASE $12::text
                            WHEN 'only' THEN e.archived_at IS NOT NULL
                            WHEN 'any' THEN true
@@ -1021,7 +1041,7 @@ WITH listed AS (SELECT e.id,
                   AND ($17::int = 0 OR round(version.avg_difficulty) <= $17::int)
                   AND ($18::text = '' OR exercise_version_fit(e.published_version_id) = $18::text)
                   AND ($6::uuid IS NULL OR exercise_readable_by(e.id, $6::uuid)))
-SELECT exercises.id, exercises.name, exercises.description, exercises.tags, exercises.created_at, exercises.created_by, exercises.updated_at, exercises.updated_by, exercises.draft_version_id, exercises.published_version_id, exercises.archived_at, exercises.scope, exercises.owner_event_id, exercises.access_level, exercises.origin_event_id, exercises.forked_from_exercise_id, exercises.forked_from_version_id, listed.status, listed.author_name,
+SELECT exercises.id, exercises.name, exercises.description, exercises.tags, exercises.created_at, exercises.created_by, exercises.updated_at, exercises.updated_by, exercises.draft_version_id, exercises.published_version_id, exercises.archived_at, exercises.scope, exercises.owner_event_id, exercises.access_level, exercises.origin_event_id, exercises.forked_from_exercise_id, exercises.forked_from_version_id, listed.status, listed.author_name, listed.author_id,
        listed.visible_name, listed.visible_description, listed.visible_tags,
        -- NULL scans badly into float64: the flag says whether there is one.
        (listed.avg_difficulty IS NOT NULL)::boolean AS has_avg_difficulty,
@@ -1082,19 +1102,20 @@ type ListExercisesPageParams struct {
 }
 
 type ListExercisesPageRow struct {
-	Exercise           Exercise `json:"exercise"`
-	Status             string   `json:"status"`
-	AuthorName         string   `json:"author_name"`
-	VisibleName        string   `json:"visible_name"`
-	VisibleDescription string   `json:"visible_description"`
-	VisibleTags        []string `json:"visible_tags"`
-	HasAvgDifficulty   bool     `json:"has_avg_difficulty"`
-	AvgDifficulty      float64  `json:"avg_difficulty"`
-	HasTaskCount       bool     `json:"has_task_count"`
-	TaskCount          int32    `json:"task_count"`
-	TaskNames          []string `json:"task_names"`
-	HasVariantCount    bool     `json:"has_variant_count"`
-	VariantCount       int32    `json:"variant_count"`
+	Exercise           Exercise      `json:"exercise"`
+	Status             string        `json:"status"`
+	AuthorName         string        `json:"author_name"`
+	AuthorID           uuid.NullUUID `json:"author_id"`
+	VisibleName        string        `json:"visible_name"`
+	VisibleDescription string        `json:"visible_description"`
+	VisibleTags        []string      `json:"visible_tags"`
+	HasAvgDifficulty   bool          `json:"has_avg_difficulty"`
+	AvgDifficulty      float64       `json:"avg_difficulty"`
+	HasTaskCount       bool          `json:"has_task_count"`
+	TaskCount          int32         `json:"task_count"`
+	TaskNames          []string      `json:"task_names"`
+	HasVariantCount    bool          `json:"has_variant_count"`
+	VariantCount       int32         `json:"variant_count"`
 }
 
 // status is the single derived catalog status (exercise_status); the working
@@ -1151,6 +1172,7 @@ func (q *Queries) ListExercisesPage(ctx context.Context, arg ListExercisesPagePa
 			&i.Exercise.ForkedFromVersionID,
 			&i.Status,
 			&i.AuthorName,
+			&i.AuthorID,
 			&i.VisibleName,
 			&i.VisibleDescription,
 			&i.VisibleTags,
@@ -1261,6 +1283,40 @@ func (q *Queries) ListFileOwners(ctx context.Context, ids []uuid.UUID) ([]ListFi
 	for rows.Next() {
 		var i ListFileOwnersRow
 		if err := rows.Scan(&i.ID, &i.CreatedBy); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listModuleAuthors = `-- name: ListModuleAuthors :many
+SELECT exercise_id, subject_id AS user_id
+FROM module_access_grants
+WHERE exercise_id = ANY ($1::uuid[])
+  AND role_key = 'module_owner'
+  AND subject_type = 'user'
+`
+
+type ListModuleAuthorsRow struct {
+	ExerciseID uuid.UUID `json:"exercise_id"`
+	UserID     uuid.UUID `json:"user_id"`
+}
+
+// Who owns each of the catalog modules now; a module left without an author has no row.
+func (q *Queries) ListModuleAuthors(ctx context.Context, exerciseIds []uuid.UUID) ([]ListModuleAuthorsRow, error) {
+	rows, err := q.db.Query(ctx, listModuleAuthors, exerciseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListModuleAuthorsRow{}
+	for rows.Next() {
+		var i ListModuleAuthorsRow
+		if err := rows.Scan(&i.ExerciseID, &i.UserID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

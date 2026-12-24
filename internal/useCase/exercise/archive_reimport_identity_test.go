@@ -44,6 +44,7 @@ func TestReimportRefusesOversizedBootstrapFile(t *testing.T) {
 	sources := newFakeSources()
 	sources.stage(archiveUpID, importer, archive, mediaModel.UploadPurposeExerciseArchive)
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
 	actor := exercise.Actor{UserID: importer}

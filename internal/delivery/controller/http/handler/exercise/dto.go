@@ -141,8 +141,9 @@ type proposeRequest struct {
 }
 
 type approveProposalRequest struct {
-	Name        string      `json:"Name"`
-	AccessLevel string      `json:"AccessLevel" enums:"selected,own,none"`
+	Name string `json:"Name"`
+	// AccessLevel and EventIDs are accepted and not used: events hold no access to modules.
+	AccessLevel string      `json:"AccessLevel"`
 	EventIDs    []uuid.UUID `json:"EventIDs"`
 	Note        string      `json:"Note"`
 }
@@ -183,7 +184,7 @@ type exerciseListItemResponse struct {
 	ArchivedAt *time.Time `json:"ArchivedAt"`
 	CreatedAt  time.Time  `json:"CreatedAt"`
 	UpdatedAt  time.Time  `json:"UpdatedAt"`
-	// AuthorID created the task (null when the account is gone); AuthorName is their first and last name, "" when
+	// AuthorID owns a catalog module now, or created a module of an event (null: none); AuthorName is their first and last name, "" when
 	// unknown (offset pages only).
 	AuthorID   *uuid.UUID `json:"AuthorID"`
 	AuthorName string     `json:"AuthorName"`

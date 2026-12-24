@@ -85,6 +85,7 @@ func summaryVersion(t *testing.T) (exerciseModel.ExerciseVersion, uuid.UUID) {
 
 func TestImportSummaryCanonicalizesGeneratedReferencesFilesAndOpenedSecrets(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, err := secret.New(strings.Repeat("11", 32))
 	require.NoError(t, err)
 	u := &ExerciseUseCase{exercises: exerciseRepo.New(q), cipher: cipher}
@@ -139,6 +140,7 @@ func TestImportSummaryCountsPairedStructureAndUniqueEmbeddedImages(t *testing.T)
 
 func TestImportSummaryRebuildsLinkedVariantsAndNormalizesImageNames(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	u := &ExerciseUseCase{exercises: exerciseRepo.New(q)}
 	source, sourceFile := summaryVersion(t)
 	target, targetFile := summaryVersion(t)

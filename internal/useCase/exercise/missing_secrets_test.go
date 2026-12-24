@@ -21,6 +21,7 @@ import (
 func TestSaveDraftWithAnEmptySecretMarksItMissingAndEnteringTheValueClearsIt(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, _ := secret.New(testKey)
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
@@ -69,6 +70,7 @@ func TestAnArchiveWithAnEmptySecretNeedsNoPasswordAndParses(t *testing.T) {
 func TestGetVersionListsTheMissingSecrets(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID, vID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	for name, c := range map[string]struct {

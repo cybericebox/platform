@@ -74,6 +74,7 @@ func TestSaveDraft_RefusesAnInvalidRevisionBeforeWritingAnything(t *testing.T) {
 
 func TestSaveDraft_AStaleRevisionIsA409WithTheCurrentRevisionAndWhoSavedIt(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	saver := uuid.Must(uuid.NewV7())
 	current := revisionAt.Add(5 * time.Minute)
@@ -96,6 +97,7 @@ func TestSaveDraft_AStaleRevisionIsA409WithTheCurrentRevisionAndWhoSavedIt(t *te
 
 func TestSaveDraft_AStaleWriteToADiscardedCopyNamesNoRevision(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	q.EXPECT().GetExerciseByID(gomock.Any(), saveExerciseID).Return(postgres.Exercise{ID: saveExerciseID}, nil).AnyTimes()
 	q.EXPECT().GetDraftVersion(gomock.Any(), saveExerciseID).Return(postgres.ExerciseVersion{}, errNoRows()).AnyTimes()
@@ -111,6 +113,7 @@ func TestSaveDraft_AStaleWriteToADiscardedCopyNamesNoRevision(t *testing.T) {
 
 func TestDiscardDraft_SendsTheRevisionAndRefusesAStaleOne(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID := uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)
@@ -132,6 +135,7 @@ func TestDiscardDraft_SendsTheRevisionAndRefusesAStaleOne(t *testing.T) {
 
 func TestDiscardDraft_RefusesAnInvalidRevision(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	err := uc.DiscardDraft(context.Background(), uuid.Must(uuid.NewV7()), "nonsense")
 	require.ErrorIs(t, err, exerciseModel.ErrDraftRevisionInvalid.Err())
@@ -139,6 +143,7 @@ func TestDiscardDraft_RefusesAnInvalidRevision(t *testing.T) {
 
 func TestUpdateExerciseIdentity_SendsTheRevisionAndAStaleOneIsA409(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID := uuid.Must(uuid.NewV7())
 	expectEditableExercise(q, exID)

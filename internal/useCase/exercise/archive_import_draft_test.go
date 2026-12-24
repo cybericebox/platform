@@ -25,6 +25,7 @@ func importAsWritten(t *testing.T, archive []byte) (importedRows, error) {
 	t.Helper()
 	var rows importedRows
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	expectFilesAdoptedAsIs(q)
 	q.EXPECT().CreateExercise(gomock.Any(), gomock.Any()).DoAndReturn(

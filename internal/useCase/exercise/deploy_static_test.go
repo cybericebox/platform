@@ -23,6 +23,7 @@ import (
 func staticFixture(t *testing.T, tasks []exerciseModel.Task, existing []postgres.ExerciseTestDeployment) (*postgresMocks.MockQuerier, uuid.UUID, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(existing, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Tasks: tasks}})
@@ -193,6 +194,7 @@ func TestDeployVariantTest_StaticRowsDoNotMakeOrBlockTheGroup(t *testing.T) {
 	for name, expires := range map[string]time.Time{"active": time.Now().Add(time.Hour), "expired": time.Now().Add(-time.Hour)} {
 		t.Run(name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return([]postgres.ExerciseTestDeployment{staticRow(ownerID, expires)}, nil).AnyTimes()
 			variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}}}}})
@@ -222,6 +224,7 @@ func TestDeployVariantTest_StaticRowsDoNotMakeOrBlockTheGroup(t *testing.T) {
 
 func TestDestroyDeployTest_LabNextToStaticDestroysTheGroup(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: deployID, GroupName: "tu-group", LabName: "l-one", CreatedBy: userID}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
@@ -256,6 +259,7 @@ func TestDeployTestStatus_StaticIsReadyAtOnceWithoutAgent(t *testing.T) {
 	}{"live": {time.Now().Add(time.Hour), false}, "expired": {time.Now().Add(-time.Hour), true}} {
 		t.Run(name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{
 				ID: deployID, CreatedBy: userID, ExpiresAt: tc.expires, Solved: []byte(`["` + t1.String() + `"]`),
 			}, nil)
@@ -277,6 +281,7 @@ func TestDeployTestStatus_StaticIsReadyAtOnceWithoutAgent(t *testing.T) {
 func TestDeployTestStatus_LabRowWithNilInfra_Unavailable(t *testing.T) {
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{
 		ID: deployID, CreatedBy: userID, GroupName: "g", LabName: "l", ExpiresAt: time.Now().Add(time.Hour),
 	}, nil)
@@ -296,6 +301,7 @@ func TestCheckTestFlag_Static(t *testing.T) {
 		}
 	}
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q})
 
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row(time.Now().Add(time.Hour)), nil).Times(2)
@@ -319,6 +325,7 @@ func TestExtendTestDeploy_StaticCappedAtMax(t *testing.T) {
 	createdAt := now.Add(-7*time.Hour - 30*time.Minute)
 	row := postgres.ExerciseTestDeployment{ID: deployID, CreatedBy: userID, CreatedAt: createdAt, ExpiresAt: now.Add(time.Minute)}
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
 	q.EXPECT().ExtendOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.ExtendOwnedExerciseTestDeployParams) (postgres.ExerciseTestDeployment, error) {
@@ -343,6 +350,7 @@ func TestExtendTestDeploy_StaticCappedAtMax(t *testing.T) {
 func TestOpenTestDeployLink_And_DeviceActions_RefuseStatic(t *testing.T) {
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{
 		ID: deployID, CreatedBy: userID, ExpiresAt: time.Now().Add(time.Hour),
 	}, nil).Times(3)
@@ -368,6 +376,7 @@ func TestDestroyDeployTest_StaticDeletesTheRowAtOnce(t *testing.T) {
 	for name, withInfra := range map[string]bool{"with agent": true, "no infra": false} {
 		t.Run(name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			row := postgres.ExerciseTestDeployment{ID: deployID, CreatedBy: userID, ExpiresAt: time.Now().Add(time.Hour)}
 			q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
@@ -395,6 +404,7 @@ func TestEndExpiredTestDeploy_StaticRemovedWithoutAgent(t *testing.T) {
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	run := func(t *testing.T, row *postgres.ExerciseTestDeployment, deletes int) error {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		if row == nil {
 			q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{}, pgx.ErrNoRows)
 		} else {
@@ -425,6 +435,7 @@ func TestEndExpiredTestDeploy_StaticRemovedWithoutAgent(t *testing.T) {
 
 func TestCleanupExpiredTestDeploys_StaticAndLabWithNilInfra(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID := uuid.Must(uuid.NewV7())
 	static := postgres.ExerciseTestDeployment{ID: uuid.Must(uuid.NewV7()), CreatedBy: userID, ExpiresAt: time.Now().Add(-time.Hour)}
 	lab := postgres.ExerciseTestDeployment{ID: uuid.Must(uuid.NewV7()), CreatedBy: userID, GroupName: "tu-x", LabName: "l-1", ExpiresAt: time.Now().Add(-time.Hour)}
@@ -445,6 +456,7 @@ func TestCleanupExpiredTestDeploys_StaticAndLabWithNilInfra(t *testing.T) {
 
 func TestEndTestLab_LabRowWhoseVariantHasNoDevicesStillTearsDownTheLab(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: deployID, CreatedBy: userID, GroupName: "tu-x", LabName: "l-1", ExpiresAt: time.Now().Add(-time.Minute)}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
@@ -463,6 +475,7 @@ func TestEndTestLab_LabRowWhoseVariantHasNoDevicesStillTearsDownTheLab(t *testin
 func TestCheckTestDeployRemoved_StaticDropsTheRow(t *testing.T) {
 	now := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: deployID, CreatedBy: userID, ExpiresAt: now.Add(-time.Minute)}, nil)
 	q.EXPECT().DeleteOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(int64(1), nil).Times(1)

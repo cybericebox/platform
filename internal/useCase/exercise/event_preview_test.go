@@ -58,6 +58,7 @@ func (g *eventPreviewGate) ExtendEventTestLab(context.Context, uuid.UUID, uuid.U
 // A preview lab started before previews ran on the author's lease keeps its event path until it ends.
 func TestLegacyEventPreviewCleanupNeverTouchesAuthorsOtherGroup(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, eventID, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	preview := postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, EventID: uuid.NullUUID{UUID: eventID, Valid: true}, GroupName: legacyPreviewGroup(eventID, owner), LabName: "preview", ExpiresAt: time.Now().Add(time.Hour)}
 	author := postgres.ExerciseTestDeployment{ID: uuid.Must(uuid.NewV7()), CreatedBy: owner, GroupName: "tu-author", LabName: "author", ExpiresAt: time.Now().Add(time.Hour)}
@@ -82,6 +83,7 @@ func TestLegacyEventPreviewCleanupNeverTouchesAuthorsOtherGroup(t *testing.T) {
 }
 func TestLegacyEventPreviewRenewFailsClosedWithoutEventAllocation(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, eventID, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, EventID: uuid.NullUUID{UUID: eventID, Valid: true}, GroupName: legacyPreviewGroup(eventID, owner), ExpiresAt: time.Now().Add(time.Hour)}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).Times(2)
@@ -117,6 +119,7 @@ func (i *eventPreviewPresenceInfra) LabGroupExists(context.Context, string) (boo
 
 func TestStaticEventPreviewEligibilityNeedsNoInfrastructureOrCalendar(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	eventID, version, variant := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	encoded, _ := json.Marshal([]exerciseModel.Variant{{ID: variant}})
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), version).Return(postgres.ExerciseVersion{ID: version, Variants: encoded}, nil)
@@ -131,6 +134,7 @@ func (g *eventPreviewGate) EventPreviewCleanupCandidates(context.Context) ([]cal
 }
 func TestLegacyEventPreviewReleaseFailureRetainsDeploymentForRetry(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, eventID, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, EventID: uuid.NullUUID{UUID: eventID, Valid: true}, GroupName: legacyPreviewGroup(eventID, owner), ExpiresAt: time.Now().Add(-time.Hour)}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).Times(2)
@@ -180,6 +184,7 @@ func TestEventPreviewOrphanHoldCleanupProtectsLiveSiblingAndRetries(t *testing.T
 	for _, sibling := range []bool{false, true} {
 		t.Run(fmt.Sprint(sibling), func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			eventID, owner, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			groupHash := sha256.Sum256(append(eventID.Bytes(), owner.Bytes()...))
 			group := fmt.Sprintf("tp-%x", groupHash[:16])
@@ -244,6 +249,7 @@ func (w previewCommitFailureWorker) UnitOfWork(ctx context.Context) (context.Con
 }
 func TestEventPreviewOrphanSweepLeavesCommittedDeploymentAlone(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	eventID, owner, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	hash := sha256.Sum256(append(eventID.Bytes(), owner.Bytes()...))
 	group := fmt.Sprintf("tp-%x", hash[:16])
@@ -311,6 +317,7 @@ func TestEventPreviewDeployWithoutRoomSaysNoFreeResources(t *testing.T) {
 // The preview lease ends like a studio test run: the lab is removed and the run's room is released.
 func TestEventPreviewLeaseEndRemovesTheLabAndReleasesTheRun(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, eventID, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, EventID: uuid.NullUUID{UUID: eventID, Valid: true}, GroupName: "tu-" + owner.String(), LabName: "preview", ExpiresAt: time.Now().Add(-time.Minute)}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).AnyTimes()
@@ -331,6 +338,7 @@ func TestTestLabCapNamesTheRunningLabAndRemovesNothing(t *testing.T) {
 	for _, previewRunning := range []bool{false, true} {
 		t.Run(fmt.Sprintf("preview running %v", previewRunning), func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			owner, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			variantID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			device := exerciseModel.Device{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}

@@ -63,6 +63,7 @@ func (c caseRights) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
 func rightsUseCase(t *testing.T, tc rightsCase) (*exercise.ExerciseUseCase, *postgresMocks.MockQuerier) {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListExerciseEventsByIDs(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ids []uuid.UUID) ([]postgres.ListExerciseEventsByIDsRow, error) {
 		out := make([]postgres.ListExerciseEventsByIDsRow, len(ids))
 		for i, id := range ids {

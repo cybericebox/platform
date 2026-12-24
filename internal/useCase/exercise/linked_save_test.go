@@ -76,6 +76,7 @@ type linkedSave struct {
 func newLinkedSave(t *testing.T, stored []exerciseModel.Variant) *linkedSave {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, err := secret.New(testKey)
 	require.NoError(t, err)
 	s := &linkedSave{q: q, cipher: cipher, written: &postgres.UpsertExerciseDraftParams{}}
@@ -280,6 +281,7 @@ func TestSaveDraft_CopyOfKeepsSecret(t *testing.T) {
 // a secret gets its own ciphertext (no extra inheritance needed there).
 func TestImportExerciseArchive_LinkedVariantGetsOwnSecretCiphertext(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, err := secret.New(testKey)
 	require.NoError(t, err)
 	doc := `{"schema":"cib-exercise/1.0","exercise":{"name":"Linked"},"versions":[{"status":"draft","variants":[

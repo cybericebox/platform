@@ -2,8 +2,6 @@ package exercise
 
 import (
 	"github.com/gofrs/uuid"
-
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 )
 
 type CreateExerciseInput struct {
@@ -18,10 +16,8 @@ type CreateExerciseInput struct {
 
 // ApproveProposalInput: Name overrides the copy's name (empty = source name).
 type ApproveProposalInput struct {
-	Name        string
-	AccessLevel exerciseModel.AccessLevel
-	EventIDs    []uuid.UUID
-	Note        string
+	Name string
+	Note string
 }
 
 type UpdateExerciseInput struct {
@@ -43,7 +39,7 @@ type ExercisesFilter struct {
 	Status   string
 	// Statuses: any of them, Status included (page lists only); archived among them lists archived tasks too.
 	Statuses []string
-	// AuthorIDs: created by any of them (page lists only).
+	// AuthorIDs: authored by any of them (page lists only).
 	AuthorIDs []uuid.UUID
 	// DifficultyMin/Max: the rounded average difficulty level 1..6, inclusive; 0 = no bound (page lists only).
 	DifficultyMin int

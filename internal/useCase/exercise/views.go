@@ -53,7 +53,8 @@ type ExerciseListItem struct {
 	ArchivedAt *time.Time
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
-	// AuthorID created the task; AuthorName is their first and last name (page lists only; "" when unknown).
+	// AuthorID is the author of the module: who owns a catalog one now, who created one of an event (nil: none).
+	// AuthorName is their first and last name (page lists only; "" when unknown).
 	AuthorID   *uuid.UUID
 	AuthorName string
 	// AvgDifficulty is the mean level (1 elementary … 6 insane) of the subtasks of the first variant of the
@@ -262,7 +263,7 @@ func toExerciseListItem(e exerciseModel.Exercise, status exerciseModel.CatalogSt
 	return ExerciseListItem{
 		ID: e.ID, Name: e.Name, Description: e.Description, Tags: e.Tags,
 		HasDraft: e.DraftVersionID.Valid, HasPublished: e.PublishedVersionID.Valid, Status: string(status),
-		ArchivedAt: e.ArchivedAt, CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt, AuthorID: uuidPtr(e.CreatedBy),
+		ArchivedAt: e.ArchivedAt, CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt,
 		ExerciseScopeView: toScopeView(e),
 	}
 }

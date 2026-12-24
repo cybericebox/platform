@@ -88,6 +88,7 @@ func expectUserNames(q *postgresMocks.MockQuerier) {
 func TestCreateExercise_WritesDomainRow(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	uc := newUC(q, newFakeMedia())
 	adminID := uuid.Must(uuid.NewV7())
@@ -119,6 +120,7 @@ func TestCreateExercise_WritesDomainRow(t *testing.T) {
 func TestCreateExercise_DuplicateName(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 
 	q.EXPECT().CreateExercise(gomock.Any(), gomock.Any()).
@@ -133,6 +135,7 @@ func TestCreateExercise_DuplicateName(t *testing.T) {
 func TestUpdateExerciseIdentity_ConflictDiscrimination(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetDraftRevision(gomock.Any(), gomock.Any()).Return(postgres.GetDraftRevisionRow{}, pgx.ErrNoRows).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	id := uuid.Must(uuid.NewV7())
@@ -167,6 +170,7 @@ func TestUpdateExerciseIdentity_ConflictDiscrimination(t *testing.T) {
 func TestDeleteExercise_CleansReferences(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	m := newFakeMedia()
 	uc := newUC(q, m)
 	id := uuid.Must(uuid.NewV7())
@@ -187,6 +191,7 @@ func TestDeleteExercise_CleansReferences(t *testing.T) {
 func TestDeleteExercise_RejectsUsedExercise(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	id := uuid.Must(uuid.NewV7())
 	q.EXPECT().ListExerciseUsageEvents(gomock.Any(), gomock.Any()).Return([]postgres.ListExerciseUsageEventsRow{
@@ -201,6 +206,7 @@ func TestDeleteExercise_RejectsUsedExercise(t *testing.T) {
 func TestDeleteExercise_ForeignKeyRaceReportsInUse(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	id := uuid.Must(uuid.NewV7())
 	q.EXPECT().ListExerciseUsageEvents(gomock.Any(), gomock.Any()).Return([]postgres.ListExerciseUsageEventsRow{}, nil)
@@ -218,6 +224,7 @@ func TestDeleteExercise_ForeignKeyRaceReportsInUse(t *testing.T) {
 func TestGetExerciseUsage_MapsEvents(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	id, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id}, nil)
@@ -240,6 +247,7 @@ func TestListExercises_ArchivedFilter(t *testing.T) {
 		t.Run("cursor/"+tc.in, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			uc := newUC(q, newFakeMedia())
 			q.EXPECT().ListExercisesCursor(gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, arg postgres.ListExercisesCursorParams) ([]postgres.ListExercisesCursorRow, error) {
@@ -265,6 +273,7 @@ func TestListExercises_ArchivedFilter(t *testing.T) {
 	t.Run("page/only", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		q := postgresMocks.NewMockQuerier(ctrl)
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		uc := newUC(q, newFakeMedia())
 		q.EXPECT().ListExercisesPage(gomock.Any(), gomock.Any()).DoAndReturn(
 			func(_ context.Context, arg postgres.ListExercisesPageParams) ([]postgres.Exercise, error) {
@@ -304,6 +313,7 @@ func TestGetExercise_HasChangesAndArchivedAt(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().GetDraftRevision(gomock.Any(), gomock.Any()).Return(postgres.GetDraftRevisionRow{}, pgx.ErrNoRows).AnyTimes()
 			uc := newUC(q, newFakeMedia())
 			exID := uuid.Must(uuid.NewV7())

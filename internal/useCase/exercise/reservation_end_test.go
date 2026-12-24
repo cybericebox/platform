@@ -36,6 +36,7 @@ func (n *labNotices) TestLabEnded(_ context.Context, _, id uuid.UUID, _ string) 
 // The ending notice of a run's reservation is recorded for the lab page and told to the author once.
 func TestTestRunEndingRecordedAndToldOnce(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	endsAt := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	versionID, exerciseID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -67,6 +68,7 @@ func TestTestRunEndingRecordedAndToldOnce(t *testing.T) {
 // A lab whose end failed is not reported as ended: the author hears of it when it really goes.
 func TestFailedEndIsNotToldAsEnded(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, GroupName: "tu-1", LabName: "l-1", ExpiresAt: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
@@ -86,6 +88,7 @@ func TestFailedEndIsNotToldAsEnded(t *testing.T) {
 // only while the lab runs, so the run gets its chosen length from now, the reservation follows, and no notice goes out.
 func TestTestRunEndingOfAWaitingLabMovesTheEnd(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	row := postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, GroupName: "tu-1", LabName: "l-1", CreatedAt: now.Add(-25 * time.Minute),

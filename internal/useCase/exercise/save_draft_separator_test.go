@@ -25,6 +25,7 @@ func TestSaveDraft_RefusesTheSeparatorInANameBeforeWritingAnything(t *testing.T)
 		t.Run(name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			cipher, _ := secret.New(testKey)
 			uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 			exID := uuid.Must(uuid.NewV7())

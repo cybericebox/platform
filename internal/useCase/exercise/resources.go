@@ -76,6 +76,38 @@ func (u *ExerciseUseCase) versionView(ctx context.Context, v exerciseModel.Exerc
 	return view
 }
 
+// moduleAuthors says who the author of each module is: who owns a catalog module now, and who created a module of an
+// event. A module left without an author is not in the map. Best effort, as the names are.
+func (u *ExerciseUseCase) moduleAuthors(ctx context.Context, modules ...exerciseModel.Exercise) map[uuid.UUID]uuid.NullUUID {
+	out := make(map[uuid.UUID]uuid.NullUUID, len(modules))
+	var catalog []uuid.UUID
+	for _, m := range modules {
+		if m.IsEventScoped() {
+			out[m.ID] = m.CreatedBy
+			continue
+		}
+		catalog = append(catalog, m.ID)
+	}
+	if len(catalog) == 0 {
+		return out
+	}
+	owners, err := u.exercises.AuthorsOf(ctx, catalog)
+	if err != nil {
+		log.Warn().Err(err).Msg("module authors unavailable")
+		return out
+	}
+	for id, owner := range owners {
+		out[id] = uuid.NullUUID{UUID: owner, Valid: true}
+	}
+	return out
+}
+
+// moduleAuthorName is the first and last name of the author of the module; "" without one.
+func (u *ExerciseUseCase) moduleAuthorName(ctx context.Context, e exerciseModel.Exercise) string {
+	author := u.moduleAuthors(ctx, e)[e.ID]
+	return u.authorNames(ctx, author)[author.UUID]
+}
+
 // authorNames resolves the first and last names of the given authors (never an email). Best effort: a failed
 // lookup leaves the names empty rather than failing the read they decorate.
 func (u *ExerciseUseCase) authorNames(ctx context.Context, authors ...uuid.NullUUID) map[uuid.UUID]string {

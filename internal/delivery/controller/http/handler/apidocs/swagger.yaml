@@ -9941,10 +9941,8 @@ definitions:
   exercise.approveProposalRequest:
     properties:
       AccessLevel:
-        enum:
-        - selected
-        - own
-        - none
+        description: 'AccessLevel and EventIDs are accepted and not used: events hold
+          no access to modules.'
         type: string
       EventIDs:
         items:
@@ -11038,7 +11036,7 @@ definitions:
         type: string
       AuthorID:
         description: |-
-          AuthorID created the task (null when the account is gone); AuthorName is their first and last name, "" when
+          AuthorID owns a catalog module now, or created a module of an event (null: none); AuthorName is their first and last name, "" when
           unknown (offset pages only).
         type: string
       AuthorName:

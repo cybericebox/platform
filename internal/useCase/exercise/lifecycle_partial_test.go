@@ -27,6 +27,7 @@ func TestSaveDraft_AcceptsIncompleteWorkingCopy(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			uc := newUC(q, newFakeMedia())
 			exID := uuid.Must(uuid.NewV7())
 			q.EXPECT().GetDraftVersion(gomock.Any(), exID).Return(postgres.ExerciseVersion{}, errNoRows()).AnyTimes()
@@ -50,6 +51,7 @@ func TestGetWorkingCopy(t *testing.T) {
 	t.Run("draft row wins", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		q := postgresMocks.NewMockQuerier(ctrl)
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		uc := newUC(q, newFakeMedia())
 		exID, draftID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 		q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID, DraftVersionID: uuid.NullUUID{UUID: draftID, Valid: true}}, nil).AnyTimes()
@@ -62,6 +64,7 @@ func TestGetWorkingCopy(t *testing.T) {
 	t.Run("no draft row: published content", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		q := postgresMocks.NewMockQuerier(ctrl)
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		uc := newUC(q, newFakeMedia())
 		exID, publishedID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 		q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID, PublishedVersionID: uuid.NullUUID{UUID: publishedID, Valid: true}}, nil).AnyTimes()
@@ -80,6 +83,7 @@ func TestGetWorkingCopy(t *testing.T) {
 	t.Run("nothing saved nor published: empty copy", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		q := postgresMocks.NewMockQuerier(ctrl)
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		uc := newUC(q, newFakeMedia())
 		exID := uuid.Must(uuid.NewV7())
 		q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID}, nil).AnyTimes()
@@ -92,6 +96,7 @@ func TestGetWorkingCopy(t *testing.T) {
 	t.Run("missing exercise", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		q := postgresMocks.NewMockQuerier(ctrl)
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		uc := newUC(q, newFakeMedia())
 		exID := uuid.Must(uuid.NewV7())
 		q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{}, errNoRows()).AnyTimes()

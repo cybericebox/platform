@@ -20,6 +20,7 @@ import (
 func TestIdentityPatchSavesWorkingMetadataWithoutUpdatingPublishedIdentity(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetDraftRevision(gomock.Any(), gomock.Any()).Return(postgres.GetDraftRevisionRow{}, pgx.ErrNoRows).AnyTimes()
 	exID, draftID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	before := time.Now().Add(-time.Hour)
@@ -42,6 +43,7 @@ func TestExerciseMetadataCardProjectsWorkingSnapshotOnlyForFullReaders(t *testin
 		t.Run(string(role), func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().GetDraftRevision(gomock.Any(), gomock.Any()).Return(postgres.GetDraftRevisionRow{}, pgx.ErrNoRows).AnyTimes()
 			exID, draftID, publishedID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			entry := postgres.Exercise{ID: exID, Name: "Published", Tags: []string{"web"}, DraftVersionID: uuid.NullUUID{UUID: draftID, Valid: true}, PublishedVersionID: uuid.NullUUID{UUID: publishedID, Valid: true}}
@@ -77,6 +79,7 @@ func TestExerciseMetadataCardProjectsWorkingSnapshotOnlyForFullReaders(t *testin
 func TestArchiveRejectsInvalidMetadataOfTheImportedVersionBeforeAnyTaskWrite(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	archive := mustExerciseArchive(t, `{"name":"Valid root identity"}`, `[{"status":"draft","exercise":{"name":"ab","description":"invalid snapshot name"},"variants":[]},{"status":"checkpoint","variants":[]}]`)
 	_, err := newUC(q, newFakeMedia()).ImportExerciseArchive(context.Background(), exercise.ImportExerciseInput{Archive: archive})
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseNameInvalid.Err())
@@ -92,6 +95,7 @@ func TestArchiveIgnoresMetadataOfVersionsTheImportLeavesOut(t *testing.T) {
 
 func TestPublishMetadataNameCollisionStaysWithTheNameField(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	id := uuid.Must(uuid.NewV7())
 	variants := []exerciseModel.Variant{{ID: uuid.Must(uuid.NewV7()), Tasks: []exerciseModel.Task{
 		{

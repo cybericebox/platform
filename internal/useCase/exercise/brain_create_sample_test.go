@@ -117,6 +117,7 @@ func TestBrainCreateSampleIsAnImportableNewTask(t *testing.T) {
 	assert.Equal(t, []exerciseModel.MissingSecret{{Variant: 1, Device: "web", Key: "DB_PASSWORD"}, {Variant: 2, Device: "web", Key: "DB_PASSWORD"}}, version.MissingSecrets())
 
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: exportFixtureMedia()})
 	target, err := uc.EditedArchiveTarget(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7())}, archive, exercise.DefaultLimits())
 	require.NoError(t, err)

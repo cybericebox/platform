@@ -602,7 +602,7 @@ func (u *ExerciseUseCase) GetWorkingCopy(ctx context.Context, exerciseID uuid.UU
 		Variants:    []exerciseModel.Variant{},
 		CreatedAt:   e.CreatedAt,
 		CreatedBy:   uuidPtr(e.CreatedBy),
-		AuthorName:  u.authorNames(ctx, e.CreatedBy)[e.CreatedBy.UUID],
+		AuthorName:  u.moduleAuthorName(ctx, e),
 	}, nil
 }
 

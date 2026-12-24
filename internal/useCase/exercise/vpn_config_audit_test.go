@@ -31,6 +31,7 @@ func (s *auditSpy) AppendOnce(_ context.Context, a eventActivityModel.Activity, 
 func auditedDeploy(t *testing.T, eventID uuid.NullUUID, spy *auditSpy) (*exercise.ExerciseUseCase, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{
 		ID: deployID, GroupName: "t-group", CreatedBy: userID, EventID: eventID,

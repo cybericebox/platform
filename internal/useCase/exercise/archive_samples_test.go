@@ -21,6 +21,7 @@ func TestSampleArchive_StaticImports(t *testing.T) {
 	require.NoError(t, err)
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	expectFilesAdoptedAsIs(q)
 	media := newFakeMedia()

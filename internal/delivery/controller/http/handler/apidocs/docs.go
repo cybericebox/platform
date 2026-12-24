@@ -49949,12 +49949,8 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "AccessLevel": {
-                    "type": "string",
-                    "enum": [
-                        "selected",
-                        "own",
-                        "none"
-                    ]
+                    "description": "AccessLevel and EventIDs are accepted and not used: events hold no access to modules.",
+                    "type": "string"
                 },
                 "EventIDs": {
                     "type": "array",
@@ -51474,7 +51470,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "AuthorID": {
-                    "description": "AuthorID created the task (null when the account is gone); AuthorName is their first and last name, \"\" when\nunknown (offset pages only).",
+                    "description": "AuthorID owns a catalog module now, or created a module of an event (null: none); AuthorName is their first and last name, \"\" when\nunknown (offset pages only).",
                     "type": "string"
                 },
                 "AuthorName": {

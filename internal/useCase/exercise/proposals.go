@@ -76,7 +76,7 @@ func (u *ExerciseUseCase) ListProposals(ctx context.Context, status string) ([]P
 }
 
 // ApproveProposal copies the source's published version into a new catalog
-// exercise with the chosen access level (the event keeps its own exercise),
+// exercise owned by the author of the source (the event keeps its own exercise),
 // then marks the proposal approved. A failure after the copy was created
 // removes the copy again.
 func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, proposalID uuid.UUID, in ApproveProposalInput) (ProposalView, error) {
@@ -96,13 +96,12 @@ func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, prop
 		return ProposalView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get proposed version").Err()
 	}
 	now := time.Now()
-	eventIDs := uniqueIDs(in.EventIDs)
 	// The copy belongs to the author of the module it is made from: they give access to it, not who approved it.
 	author := actor.UserID
 	if source.CreatedBy.Valid {
 		author = source.CreatedBy.UUID
 	}
-	copyEntity, err := exerciseModel.NewCatalogCopy(source.WithVersionMetadata(published), in.Name, in.AccessLevel, len(eventIDs) > 0, author, now)
+	copyEntity, err := exerciseModel.NewCatalogCopy(source.WithVersionMetadata(published), in.Name, exerciseModel.AccessNone, false, author, now)
 	if err != nil {
 		return ProposalView{}, err
 	}
@@ -115,11 +114,6 @@ func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, prop
 			return ProposalView{}, errors.Join(cause, deleteErr)
 		}
 		return ProposalView{}, cause
-	}
-	if in.AccessLevel == exerciseModel.AccessSelectedEvents {
-		if err = u.exercises.ReplaceAccessEvents(ctx, created.ID, eventIDs); err != nil {
-			return rollback(model.ErrPlatform.WithError(err).WithMessage("Failed to save exercise access").Err())
-		}
 	}
 	version := exerciseModel.ExerciseVersion{
 		ID: uuid.Must(uuid.NewV7()), ExerciseID: created.ID, Status: exerciseModel.VersionStatusPublished,

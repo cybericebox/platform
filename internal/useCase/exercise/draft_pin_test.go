@@ -133,6 +133,7 @@ var (
 func newPublishFixture(t *testing.T, image string) *publishFixture {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	f := &publishFixture{images: &draftImages{}}
 	f.uc = newUC(q, newFakeMedia())
 	f.uc.SetImageAccess(f.images)

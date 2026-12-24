@@ -20,6 +20,7 @@ import (
 func TestListExercisesFor_AdminGetsStatusAndAccessEvents(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	eventA, eventB := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	selected := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), AccessLevel: 1}
@@ -95,6 +96,7 @@ func TestListExercisesFor_ManagerSeesNoCatalogWorkingCopy(t *testing.T) {
 func TestListExercises_StatusArchivedListsArchived(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	q.EXPECT().ListExercisesPage(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.ListExercisesPageParams) ([]postgres.ListExercisesPageRow, error) {
@@ -124,6 +126,7 @@ func TestListExercises_StatusArchivedListsArchived(t *testing.T) {
 func TestListExerciseTags_TopTagsAndViewer(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	managerID := uuid.Must(uuid.NewV7())
 
@@ -146,6 +149,7 @@ func TestListExerciseTags_TopTagsAndViewer(t *testing.T) {
 func TestListExercisesFor_ItemsCarryTheTotalResourcesOfThePublishedVersion(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	published := uuid.NullUUID{UUID: uuid.Must(uuid.NewV7()), Valid: true}
 	with := postgres.Exercise{ID: uuid.Must(uuid.NewV7()), PublishedVersionID: published}
@@ -214,6 +218,7 @@ func TestListExercises_TableFilters(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 			tc.filter.Page = 1
 			tc.filter.TagsAll, tc.filter.TagsNone, tc.filter.AuthorIDs = []string{" Web ", ""}, []string{"Legacy"}, []uuid.UUID{author}
@@ -262,6 +267,7 @@ func TestListExercises_TableFilters(t *testing.T) {
 func TestListExerciseAuthors_ViewerAndLimit(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	managerID, authorID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 

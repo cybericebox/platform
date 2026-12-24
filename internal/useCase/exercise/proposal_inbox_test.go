@@ -36,6 +36,7 @@ func TestRejectProposal_ReportsDecisionToInbox(t *testing.T) {
 	for _, inboxErr := range []error{nil, errors.New("dispatch down")} {
 		ctrl := gomock.NewController(t)
 		q := postgresMocks.NewMockQuerier(ctrl)
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		proposalID, exerciseID, proposer, admin := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 		q.EXPECT().GetExerciseProposal(gomock.Any(), proposalID).Return(postgres.ExerciseProposal{
 			ID: proposalID, ExerciseID: exerciseID, ProposedBy: uuid.NullUUID{UUID: proposer, Valid: true},
