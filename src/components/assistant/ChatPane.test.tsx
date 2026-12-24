@@ -90,6 +90,21 @@ describe("ChatPane", () => {
     expect(screen.getByText("exercises.assistant.notice")).toBeInTheDocument()
   })
 
+  it("says that the description is ready when it came without words", () => {
+    const messages = [{ id: "u1", role: "user" as const, text: "make it", writing: false }]
+    setup({ specReady: true, messages })
+    expect(screen.getByText("exercises.assistant.specReady")).toBeInTheDocument()
+  })
+
+  it.each([
+    ["the assistant answered in words", { specReady: true, messages: [{ id: "a1", role: "assistant" as const, text: "done", writing: false }] }],
+    ["the description is not ready", { messages: [{ id: "u1", role: "user" as const, text: "make it", writing: false }] }],
+    ["the reply failed", { specReady: true, failure: "boom", messages: [{ id: "u1", role: "user" as const, text: "make it", writing: false }] }],
+  ])("does not say so when %s", (_name, over) => {
+    setup(over)
+    expect(screen.queryByText("exercises.assistant.specReady")).not.toBeInTheDocument()
+  })
+
   it("takes nothing once the session is closed", () => {
     const { field } = setup({ closed: true, canSend: false })
     expect(field).toBeDisabled()

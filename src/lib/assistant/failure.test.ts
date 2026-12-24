@@ -10,6 +10,7 @@ const KNOWN: [string, string][] = [
   ["the pipeline is not available", "stage"],
   ["offload refused", "stage"],
   ["the exploit did not validate", "exploit"],
+  ["the task cannot be exported to the import format", "export"],
   ["agree on a task first", "noSpec"],
   ["wait for the current answer", "busy"],
   ["editing existing tasks is not supported", "source"],

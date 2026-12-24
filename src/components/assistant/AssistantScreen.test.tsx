@@ -48,6 +48,7 @@ describe("AssistantScreen", () => {
     render(<AssistantScreen />)
     expect(await screen.findByText("exercises.assistant.demo.notice")).toBeInTheDocument()
     expect(screen.getByRole("radio", { name: "exercises.assistant.demo.fail" })).toBeChecked()
+    for (const name of ["static", "auto", "live", "trivial"]) expect(screen.getByRole("radio", { name: `exercises.assistant.demo.${name}` })).not.toBeChecked()
   })
 
   it("opens a session with the first message and puts it in the address", async () => {

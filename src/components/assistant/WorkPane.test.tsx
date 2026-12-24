@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import type { AssistantEvent, AssistantEventBody } from "@/api/assistant/types"
 import { applyEvent, EMPTY_SESSION } from "@/lib/assistant/session"
 import { WorkPane } from "./WorkPane"
@@ -24,7 +24,7 @@ describe("WorkPane", () => {
     const ready = session([{ type: "spec", spec: SPEC }, { type: "status", status: "ready" }])
     const { rerender } = render(<WorkPane state={ready} {...NOOP} />)
     expect(screen.getByRole("button", { name: "exercises.assistant.start" })).toBeEnabled()
-    const working = session([{ type: "spec", spec: SPEC }, { type: "status", status: "working" }, { type: "plan", steps: ["measure"] }])
+    const working = session([{ type: "spec", spec: SPEC }, { type: "status", status: "working" }, { type: "plan", steps: ["solve"] }])
     rerender(<WorkPane state={working} {...NOOP} />)
     expect(screen.getByRole("button", { name: "exercises.assistant.stop" })).toBeEnabled()
     expect(screen.queryByRole("button", { name: "exercises.assistant.start" })).toBeNull()
@@ -43,15 +43,15 @@ describe("WorkPane", () => {
   })
 
   it("draws only the stages the plan names", () => {
-    const state = session([{ type: "spec", spec: SPEC }, { type: "plan", steps: ["measure"] }])
+    const state = session([{ type: "spec", spec: SPEC }, { type: "plan", steps: ["solve"] }])
     render(<WorkPane state={state} {...NOOP} />)
     expect(screen.getAllByRole("listitem")).toHaveLength(1)
-    expect(screen.getByText("exercises.assistant.step.measure")).toBeInTheDocument()
+    expect(screen.getByText("exercises.assistant.step.solve")).toBeInTheDocument()
   })
 
   it("marks a run that broke for an outside reason as not counted, not as an outcome", () => {
     const state = session([
-      { type: "spec", spec: SPEC }, { type: "plan", steps: ["test"] }, { type: "step", key: "test", status: "running", at: 1 },
+      { type: "spec", spec: SPEC }, { type: "plan", steps: ["solve"] }, { type: "step", key: "solve", status: "running", at: 1 },
       { type: "run", run: 1, total: 2 }, { type: "action", run: 1, n: 1, summary: "GET /", deadEnd: false },
       { type: "run", run: 1, total: 2, verdict: "excluded" },
     ])
@@ -60,16 +60,27 @@ describe("WorkPane", () => {
     expect(screen.queryByText(/verdict\.(stalled|gave_up|out_of_budget)/)).toBeNull()
   })
 
-  it("shows the measurement open, with the estimate note, the warning and the tester version", () => {
-    const state = session([
-      { type: "spec", spec: SPEC }, { type: "plan", steps: ["measure"] }, { type: "step", key: "measure", status: "done", at: 1 },
-      { type: "measure", measure: { runs: 3, solved: 3, actionsMedian: 2, band: "foundation", calibrated: false, trivial: true, solverVersion: "v7" } },
-    ])
-    render(<WorkPane state={state} {...NOOP} />)
+  const measured = (trivial: boolean) => session([
+    { type: "spec", spec: SPEC }, { type: "plan", steps: ["solve"] }, { type: "step", key: "solve", status: "running", at: 1 },
+    { type: "run", run: 1, total: 1 }, { type: "run", run: 1, total: 1, verdict: "solved", actions: 2 },
+    { type: "measure", measure: { runs: 3, solved: 3, actionsMedian: 2, band: "foundation", calibrated: false, trivial, solverVersion: "v7" } },
+    { type: "step", key: "solve", status: "done", at: 2 },
+  ])
+
+  it("opens the measurement at the solve stage when the level is in doubt, with the runs under it", () => {
+    render(<WorkPane state={measured(true)} {...NOOP} />)
     expect(screen.getByText("foundation")).toBeVisible()
     expect(screen.getByText("v7")).toBeVisible()
     expect(screen.getByText("exercises.assistant.measure.provisional")).toBeVisible()
     expect(screen.getByRole("status")).toHaveTextContent("exercises.assistant.measure.trivial")
+    expect(screen.getByText(/exercises\.assistant\.verdict\.solved/)).toBeVisible()
+  })
+
+  it("keeps a measurement without doubt one click away", () => {
+    render(<WorkPane state={measured(false)} {...NOOP} />)
+    expect(screen.queryByText("foundation")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: /exercises\.assistant\.step\.solve/ }))
+    expect(screen.getByText("foundation")).toBeVisible()
   })
 
   it("offers the archive when there is one", () => {
@@ -91,7 +102,7 @@ describe("WorkPane", () => {
   })
 
   it("shows a stage it has no name for by its key", () => {
-    const state = session([{ type: "spec", spec: SPEC }, { type: "plan", steps: ["measure", "lab_check"] }])
+    const state = session([{ type: "spec", spec: SPEC }, { type: "plan", steps: ["solve", "lab_check"] }])
     render(<WorkPane state={state} {...NOOP} />)
     expect(screen.getByText("lab_check")).toBeInTheDocument()
   })
