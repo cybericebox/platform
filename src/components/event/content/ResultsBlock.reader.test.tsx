@@ -16,7 +16,7 @@ vi.mock("@/utils/eventStream", () => ({useEventStream: () => "live"}));
 vi.mock("../live/LiveCanvas", () => ({LiveCanvas: ({results}: {results?: unknown}) => <div data-testid="table" data-results={String(!!results)} />}));
 
 function answer() {
-    return {Event: {EventID: "e", Name: "Захід", StartTime: new Date(Date.now() - 3600_000).toISOString(), FinishTime: null, Theme: {Brand: "#211A52"}}, Layout: defaultLiveLayout, Stages: []};
+    return {Event: {EventID: "e", Name: "Захід", StartTime: new Date(Date.now() - 3600_000).toISOString(), FinishTime: null, Theme: {Brand: "#211A52"}}, Layout: defaultLiveLayout(), Stages: []};
 }
 
 afterEach(() => {cleanup(); vi.clearAllMocks();});

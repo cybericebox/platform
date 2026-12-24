@@ -18,7 +18,7 @@ const event = {EventID: "01900000-0000-7000-8000-000000000001", Name: "Захі�
 function mount(widget: LiveWidget, onProp = vi.fn(), others: LiveWidget[] = []) {
     api.settings.mockResolvedValue({FreezeEnabled: false, Freeze: {FrozenAt: null}});
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    const layout = {...defaultLiveLayout, widgets: [widget, ...others]};
+    const layout = {...defaultLiveLayout(), widgets: [widget, ...others]};
     render(<QueryClientProvider client={client}><LiveWidgetSettings event={event} layout={layout} widget={widget} disabled={false} onPlace={vi.fn()} onProp={onProp} onProps={vi.fn()} onDistribute={vi.fn()} onRemove={vi.fn()} /></QueryClientProvider>);
     return onProp;
 }
@@ -71,7 +71,7 @@ describe("live widget settings", () => {
 
     it("warns when the rows would be unreadable and recommends a page time", () => {
         const widget: LiveWidget = {id: "t", type: "table", x: 9, y: 2, w: 4, h: 6, props: {rowsPerPage: 40, pageSeconds: 5}};
-        const max = liveListFit({...defaultLiveLayout, widgets: [widget]}, widget).maxRows;
+        const max = liveListFit({...defaultLiveLayout(), widgets: [widget]}, widget).maxRows;
         mount(widget);
         expect(screen.getByText(`Забагато рядків: текст стане задрібним. Для цього розміру — не більше ${max}.`)).toBeTruthy();
         expect(screen.getByText(/Рекомендовано не менше ~\d+ с для 40 рядків/)).toBeTruthy();

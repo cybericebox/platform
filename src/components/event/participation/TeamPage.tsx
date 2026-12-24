@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useParticipantPreview, participantPreviewForm} from "../ParticipantPreview";
@@ -47,6 +48,7 @@ function TeamHeader({info, team, rosterOpen, captain, captainName, stats, previe
     info: ParticipantEventInfo | null; team: OwnTeam; rosterOpen: boolean; captain: boolean; captainName: string;
     stats: {rank: number; points: number} | null; preview: boolean; onRename: (name: string) => Promise<void>;
 }) {
+    const t = useT()
     const [renaming, setRenaming] = useSessionDraftState("team-renaming", false, {dirty: () => false});
     const [nameEdit, setName] = useSessionDraftState<string | null>("team-name", null);
     const name = nameEdit ?? team.Name;
@@ -111,6 +113,7 @@ export function moderatorsTeam(stats: ParticipationStats): OwnTeam {
 function TeamSection({event, info, team, participation, rosterOpen, finished, preview, now}: {
     event: PublicEventInfo; info: ParticipantEventInfo | null; team: OwnTeam; participation: Participation | null; rosterOpen: boolean; finished: boolean; preview: boolean; now: number;
 }) {
+    const t = useT()
     const simulation = useParticipantPreview(event.EventID);
     const queryClient = useQueryClient();
     const accent = useEventAccent();
@@ -217,6 +220,7 @@ function TeamSection({event, info, team, participation, rosterOpen, finished, pr
 // Team formation: only where the team waits for its captain (late join) does the captain get the confirm action
 // here; the start forms every other team, and nothing about formation is shown.
 export function FormationCard({captain, formed, needsConfirmation, form, onForm}: {team: OwnTeam; captain: boolean; formed: boolean; needsConfirmation: boolean; form: Participation["FormTeam"] | undefined; onForm: () => void}) {
+    const t = useT()
     if (formed || !captain || !needsConfirmation) return null;
     const reason = form && !form.Allowed ? reasonText(form.Reason) : "";
     return <section className="event-pp-card event-pp-danger" aria-label={t("participation.team.formTitle")}>
@@ -227,6 +231,7 @@ export function FormationCard({captain, formed, needsConfirmation, form, onForm}
 
 // The “Team” tab of “My participation”: the roster, the team's results and, for the captain, the join link and the roster management.
 export function TeamTab() {
+    const t = useT()
     const access = useParticipantContext();
     const guest = useGuestEvent();
     const staff = useStaffAccess(guest?.EventID);

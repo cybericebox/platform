@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRememberedState} from "@/utils/rememberedState";
 import {useMemo, useState} from "react";
 import {useInfiniteQuery} from "@tanstack/react-query";
@@ -10,7 +11,6 @@ import {localFromISO, zoneLabel} from "@/components/ui/dateTimePicker";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {ManageTable} from "@/components/event/manage/ManageTable";
 import {journalTime, PeriodFilters} from "@/components/event/manage/journalShared";
-import {t} from "@/i18n/t";
 import {actionLabel, changeText, groupLabel, journalChanges, JOURNAL_GROUPS, missingObject, type Labels} from "./journalModel";
 import "@/components/event/manage/journal.css";
 
@@ -28,6 +28,7 @@ function periodBounds(period: Exclude<Period, "custom">): {from: string; to: str
 // The log of the organizers' actions: who, when, what, from what to what, and why. One component for the whole page and
 // for a slice of it (a person or a team): `fixed` pins the object, the filter bar then shows only the open filters.
 export function EventJournal({fixed = {}, bar = true, initial = {}}: {fixed?: Partial<Pick<JournalFilters, "objectType" | "objectID" | "actorID" | "group">>; bar?: boolean; initial?: Partial<JournalFilters>}) {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const [chosen, setChosen] = useRememberedState<JournalFilters>(`journal ${JSON.stringify([fixed, initial])}`, () => ({...emptyJournalFilters, ...initial}));
@@ -87,7 +88,7 @@ export function EventJournal({fixed = {}, bar = true, initial = {}}: {fixed?: Pa
         <tbody>{items.map(entry => {
             const changes = journalChanges(entry);
             return <tr key={entry.ID}>
-                <td className="event-manage-table__nowrap"><time dateTime={entry.At}>{journalTime.format(new Date(entry.At))}</time></td>
+                <td className="event-manage-table__nowrap"><time dateTime={entry.At}>{journalTime().format(new Date(entry.At))}</time></td>
                 <td>{who(entry)}</td>
                 <td><span className="event-manage-table__person"><strong>{actionLabel(entry.Action)}</strong><small>{objectName(entry)}</small></span></td>
                 <td className="event-journal__changecell">{changes.length > 0 && <ul className="event-journal__changes">{changes.map(item => <li key={item.key}>{changeText(item, labels)}</li>)}</ul>}{entry.Reason && <p className="event-journal__reason">{t("manage.eventJournal.reason", {reason: entry.Reason})}</p>}</td>

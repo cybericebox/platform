@@ -2,7 +2,7 @@ import type {ContentBlock, PageBlockType} from "@/types/eventContent";
 import {emptyRichText} from "../content/richTextState";
 import {t} from "@/i18n/t";
 
-export const blockPalette: {type: PageBlockType; label: string}[] = [
+export const blockPalette = (): {type: PageBlockType; label: string}[] => [
     {type: "section", label: t("manage.blocks.type.section")},
     {type: "text", label: t("manage.blocks.type.text")},
     {type: "hero", label: t("manage.blocks.type.hero")},

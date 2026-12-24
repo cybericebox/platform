@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "../manualDraft";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {getManageConfig, getManageLifecycle} from "@/api/manage";
@@ -9,10 +10,10 @@ import {AttachExerciseDialog} from "./AttachExerciseDialog";
 import {ExerciseAttachments, useReturnURL} from "./ExerciseAttachments";
 import {exercisesAppURL} from "./attachmentModel";
 import {exercisesOrigin} from "@/utils/origins";
-import {t} from "@/i18n/t";
 import "./challengesManage.css";
 
 export function ExercisesSection() {
+    const t = useT()
     const {event, canManage} = useManager();
     const queryClient = useQueryClient();
     const returnURL = useReturnURL();

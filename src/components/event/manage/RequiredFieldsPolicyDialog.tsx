@@ -1,10 +1,11 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import type {FormField} from "@/api/manageParticipantForm";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EventSwitch} from "@/components/ui/EventSwitch";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 import type {FieldsScope} from "./FormBlockCard";
 import {newRegistrationsOnly, type PolicyChoice} from "./requiredFieldsPolicy";
 
@@ -19,6 +20,7 @@ export function RequiredFieldsPolicyDialog({scope, fields, answered, busy, onCan
     onCancel: () => void;
     onConfirm: (choice: PolicyChoice) => void;
 }) {
+    const t = useT()
     const [choice, setChoice] = useState<PolicyChoice>(newRegistrationsOnly);
     const team = scope === "team";
     const names = fields.map(field => field.label.trim() || t("manage.fields.editor.untitledQuestion")).join(", ");

@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 import {MAX_FLAG_ATTEMPTS} from "@/api/attemptLimit";
-import {t} from "@/i18n/t";
 import {parseAttemptLimit} from "./attemptLimitModel";
 
 // A flag attempt limit (event or task). The field types freely and saves on leaving it or on Enter, only when the
@@ -12,6 +12,7 @@ export function AttemptLimitField({id, title, help, value, placeholder, disabled
     id: string; title: string; help: string; value: number | null; placeholder: string; disabled: boolean; onCommit: (value: number | null) => void;
 }) {
     // null follows the saved value; a string is what the manager is typing.
+    const t = useT()
     const [draft, setDraft] = useState<string | null>(null);
     const text = draft ?? (value === null ? "" : String(value));
     const parsed = parseAttemptLimit(text);

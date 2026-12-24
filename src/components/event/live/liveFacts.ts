@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {LiveWidget} from "@/api/manageLive";
 import type {ManageResultsSnapshot} from "@/api/manageResults";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
@@ -69,6 +70,6 @@ function multiDay(event: Pick<PublicEventInfo, "StartTime" | "FinishTime">): boo
 
 export function liveFactMoment(value: string, withDate: boolean): string {
     if (!withDate) return clockLabel(value);
-    const date = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit"}).format(new Date(value));
+    const date = new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit"}).format(new Date(value));
     return t("live.facts.dateTime", {date, time: clockLabel(value)});
 }

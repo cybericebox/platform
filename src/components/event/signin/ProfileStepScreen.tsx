@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useRef, useState, type FormEvent} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {completeProfileStep, EntryCodeError, getProfileStep, type ProfileStep} from "@/api/entryCode";
@@ -10,7 +11,7 @@ import {DialogModal} from "@/components/event/DialogModal";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventButton} from "@/components/ui/EventButton";
-import {t, tRich} from "@/i18n/t";
+import { tRich } from "@/i18n/t";
 import {cfg, type SettingName} from "@/utils/settings";
 
 // The documents a person may be asked to accept, with the address the installation gives for each.
@@ -22,6 +23,7 @@ const DOCUMENTS: Record<string, {label: string; setting: SettingName}> = {
 // The one step of an account that has not been set up: a name where it is empty and the documents, then the page the
 // person wanted. Until then the event shows nothing else and only signing out leaves.
 export function ProfileStepScreen({event}: {event: PublicEventInfo}) {
+    const t = useT()
     const step = useQuery({queryKey: ["event-profile-step"], queryFn: getProfileStep, retry: false, refetchOnWindowFocus: false, gcTime: 0});
     const [leaving, setLeaving] = useState(false);
     const [leaveError, setLeaveError] = useState("");
@@ -49,6 +51,7 @@ export function ProfileStepScreen({event}: {event: PublicEventInfo}) {
 }
 
 function StepForm({step}: {step: ProfileStep}) {
+    const t = useT()
     const [firstName, setFirstName] = useState(step.FirstName);
     const [lastName, setLastName] = useState(step.LastName);
     const [errors, setErrors] = useState<{first?: string; last?: string}>({});

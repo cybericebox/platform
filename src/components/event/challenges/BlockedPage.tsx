@@ -1,16 +1,17 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link";
 import {useQuery} from "@tanstack/react-query";
 import {blockingHref, type BoardBlocking} from "@/api/participantChallenges";
 import {getPendingEventForms} from "@/api/participantEventForms";
 import {useParticipantContext} from "@/components/event/ParticipantShell";
-import {t} from "@/i18n/t";
 import {richMessage} from "./richMessage";
 
 // What is missing, by what it is: a form is filled in («Спершу заповніть»), a page is confirmed («Спершу підтвердьте»);
 // a form already sent waits for the organiser's check («Відповідь на перевірці»).
 function Line({item, className, keyName}: {item: BoardBlocking; className: string; keyName: string}) {
+    const t = useT()
     return <p className={className}>{richMessage(t(keyName), {name: <Link className="ib-link" href={blockingHref(item)}>{item.Title}</Link>})}</p>;
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLang, useT } from "@/i18n/useT"
 import { useRovingToolbar } from "../../useRovingToolbar";
 import {
   createContext,
@@ -122,7 +123,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { EventTooltip } from "@/components/ui/EventTooltip";
-import { t } from "@/i18n/t";
 import { VARIABLE_TOKEN, type VariableDef } from "./variableUtils";
 import { VariablePickerMenu } from "./VariablePickerMenu";
 import * as DropdownPrimitive from "@radix-ui/react-dropdown-menu";
@@ -261,6 +261,7 @@ export class VariableNode extends DecoratorNode<JSX.Element> {
 }
 
 function VariablePreview({ name, formats }: { name: string; formats: TextFormatType[] }): JSX.Element {
+  const t = useT()
   const { definitions, unavailableLabels, onEdit, highlight, showNames } = useContext(VariablePreviewContext);
   const definition = definitions.get(name);
   const missing = name.startsWith("ph_") && !definition;
@@ -353,6 +354,7 @@ function ToolbarPlugin({
   highlightVariables: boolean;
   onToggleVariableHighlight: () => void;
 }): JSX.Element {
+  const t = useT()
   const [editor] = useLexicalComposerContext();
   const [formats, setFormats] = useState<Set<FormatType>>(new Set());
   const [blockType, setBlockType] = useState<string>("paragraph");
@@ -746,6 +748,7 @@ interface VariablePluginProps {
 }
 
 function VariablePlugin({ variables }: VariablePluginProps): JSX.Element | null {
+  useLang()
   const [editor] = useLexicalComposerContext();
   const { showNames } = useContext(VariablePreviewContext);
   const [queryString, setQueryString] = useState<string | null>(null);
@@ -949,6 +952,7 @@ export function $convertVariableTokens(): boolean {
 }
 
 function VariableTokenPlugin({ enabled }: { enabled: boolean }): null {
+  useLang()
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
@@ -1010,6 +1014,7 @@ function variableTransformer(known: Set<string>): TextMatchTransformer {
 }
 
 function MarkdownPastePlugin({ variables }: { variables: VariableDef[] }): null {
+  useLang()
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
@@ -1081,6 +1086,7 @@ export function RichTextEditor({
   disabled = false,
   showVariableNames = false,
 }: RichTextEditorProps): JSX.Element {
+  useLang()
   const [highlightVariables, setHighlightVariables] = useState(!onInsertVariable);
   const lastEmitted = useRef<string | null>(null);
   const initialConfig = {

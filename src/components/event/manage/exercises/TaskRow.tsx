@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState} from "react";
@@ -20,7 +21,6 @@ import {EventButton} from "@/components/ui/EventButton";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 import {attachmentActionError, hintCostChanges, hintCostDraftValid} from "./attachmentModel";
 import {descriptionFirstLine} from "./challengeOrder";
 import {DEFAULT_PROFILE, MAX_TASK_POINTS, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, scoringSummary, staticPointsValid, type DynamicProfile, type ScoringMode} from "./scoringModel";
@@ -58,6 +58,7 @@ function TaskScoring({eventID, attachmentID, challenge, scoring, lifecycle, disa
     eventID: string; attachmentID: string; challenge: EventBoardChallenge; scoring: ManageScoring; lifecycle: ManageLifecycle;
     disabled: boolean; onSaved: () => Promise<unknown>;
 }) {
+    const t = useT()
     const [edit, setDraft] = useSessionDraftState<ScoringDraft | null>(`task-score-${attachmentID}-${challenge.ID}`, null);
     const draft = edit ?? scoringDraftOf(challenge);
     const [saving, setSaving] = useState(false);
@@ -144,6 +145,7 @@ function TaskScoring({eventID, attachmentID, challenge, scoring, lifecycle, disa
 function TaskHints({eventID, attachmentID, challenge, priced, disabled, onSaved, onHintsEnabled}: {
     eventID: string; attachmentID: string; challenge: EventBoardChallenge; priced: boolean; disabled: boolean; onSaved: () => Promise<unknown>; onHintsEnabled: (enabled: boolean) => void;
 }) {
+    const t = useT()
     const [drafts, setDrafts] = useSessionDraftState<Record<string, string>>(`task-hints-${attachmentID}-${challenge.ID}`, {});
     const [saving, setSaving] = useState(false);
     const changes = hintCostChanges(challenge.Hints, drafts);
@@ -194,6 +196,7 @@ function TaskHints({eventID, attachmentID, challenge, priced, disabled, onSaved,
 function TaskAttempts({challenge, eventAttempts, disabled, onMaxAttempts}: {
     challenge: EventBoardChallenge; eventAttempts: number | null; disabled: boolean; onMaxAttempts: (limit: number | null) => void;
 }) {
+    const t = useT()
     const placeholder = eventAttempts === null ? t("manage.challenges.task.attemptsPlaceholderNone") : t("manage.challenges.task.attemptsPlaceholderLimit", {limit: eventAttempts});
     return <section className="event-task__section" aria-labelledby={`task-attempts-${challenge.ID}`}>
         <h4 id={`task-attempts-${challenge.ID}`}>{t("manage.challenges.task.attemptsTitle")}</h4>
@@ -219,6 +222,7 @@ export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, sta
     stand: StandReadiness | null; canManage: boolean; eventAttempts: number | null; onSaved: () => Promise<unknown>;
     onHintsEnabled: (challengeID: string, enabled: boolean) => void; onMaxAttempts: (challengeID: string, limit: number | null) => void;
 }) {
+    const t = useT()
     const [open, setOpen] = useSessionDraftState(`task-open-${attachment.ID}-${challenge.ID}`, false, {dirty: () => false});
     const toggle = () => setOpen(current => !current);
     const hints = hintIndicator(challenge);

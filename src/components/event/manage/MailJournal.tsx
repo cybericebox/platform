@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRememberedState} from "@/utils/rememberedState";
 import {useState} from "react";
 import Link from "next/link";
@@ -11,7 +12,6 @@ import {
 } from "@/api/manageMail";
 import {signalLabel, signalLabels} from "@/api/manageNotifications";
 import {DialogModal} from "@/components/event/DialogModal";
-import {t} from "@/i18n/t";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {DetailRecipient, MailErrorText, MailRecipient} from "./MailJournalParts";
 import {useManager} from "./ManagerShell";
@@ -29,6 +29,7 @@ const typeTitle = (type: string) => mailJournalTypeLabel(type, value => signalLa
 // “Sending log”: every message the platform tried to send for this
 // event, in the same table as the other manage journals.
 export function MailJournal() {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const [filters, setFilters] = useRememberedState<MailJournalFilters>("mail-journal.filters", emptyMailJournalFilters);
@@ -57,10 +58,10 @@ export function MailJournal() {
     }
 
     const channelOptions = [{value: "email", label: t("manage.mail.channel.email")}, {value: "in_app", label: t("manage.mail.channel.inApp")}];
-    const typeOptions = [{value: all, label: t("manage.mail.journal.allTypes")}, ...mailJournalTypes(Object.keys(signalLabels)).map(type => ({value: type, label: typeTitle(type)}))];
-    const transportOptions = [{value: all, label: t("manage.mail.journal.allTransports")}, ...Object.entries(mailTransportLabels).map(([value, label]) => ({value, label}))];
+    const typeOptions = [{value: all, label: t("manage.mail.journal.allTypes")}, ...mailJournalTypes(Object.keys(signalLabels())).map(type => ({value: type, label: typeTitle(type)}))];
+    const transportOptions = [{value: all, label: t("manage.mail.journal.allTransports")}, ...Object.entries(mailTransportLabels()).map(([value, label]) => ({value, label}))];
     const statusOptions = [{value: all, label: t("manage.mail.journal.allStatuses")}, ...mailDispatchStatuses.map(value => ({value, label: t(`manage.mail.journal.status.${value}`)}))];
-    const resultOptions = [{value: all, label: t("manage.mail.journal.allResults")}, ...(["done", "error", "deferred"] as const).map(value => ({value, label: mailResultLabels[value]}))];
+    const resultOptions = [{value: all, label: t("manage.mail.journal.allResults")}, ...(["done", "error", "deferred"] as const).map(value => ({value, label: mailResultLabels()[value]}))];
 
     const head = (column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={sort} onSort={table.setSort} />;
 
@@ -96,7 +97,7 @@ export function MailJournal() {
                     <td><MailRecipient {...targetRecipient(item, target)} /></td>
                     <td>{item.BroadcastID ? <Link className="ib-link" href={`/manage/broadcasts/${item.BroadcastID}`}>{typeTitle(item.NotificationType)}</Link> : typeTitle(item.NotificationType)}{item.NotificationType === mailTestType && <> <span className="event-manage-participants__status is-1">{t("manage.mail.journal.testBadge")}</span></>}</td>
                     <td><div className="event-participants-table__person">
-                        <span className={`event-manage-participants__status ${status === "done" ? "is-2" : status === "error" ? "is-3" : "is-1"}`}>{status ? mailResultLabels[status] : t("manage.mail.journal.pending")}</span>
+                        <span className={`event-manage-participants__status ${status === "done" ? "is-2" : status === "error" ? "is-3" : "is-1"}`}>{status ? mailResultLabels()[status] : t("manage.mail.journal.pending")}</span>
                         {target?.Error && (status === "deferred" ? <small>{target.Error}</small> : <MailErrorText className="event-manage-mail__error event-mail-note" kind={target.ErrorKind} code={target.ErrorCode} raw={target.Error} />)}
                         {target?.FallbackError && <MailErrorText className="event-mail-note" kind={target.FallbackErrorKind} code={target.FallbackErrorCode} raw={target.FallbackError} wrapKey="manage.mail.journal.fallbackError" />}
                     </div></td>
@@ -119,7 +120,7 @@ export function MailJournal() {
                 {detail.Targets.length === 0 ? <p className="event-manage-table__dim">{t("manage.mail.journal.detail.noTargets")}</p>
                     : <ul>{detail.Targets.map(target => <li key={target.Channel}>
                         <div className="event-mail-detail__head"><strong>{t(target.Channel === "email" ? "manage.mail.channel.email" : "manage.mail.channel.inApp")}</strong>
-                            <span className={`event-manage-participants__status ${target.Status === "done" ? "is-2" : target.Status === "error" ? "is-3" : "is-1"}`}>{targetResult(target) ? mailResultLabels[targetResult(target)!] : t("manage.mail.journal.pending")}</span></div>
+                            <span className={`event-manage-participants__status ${target.Status === "done" ? "is-2" : target.Status === "error" ? "is-3" : "is-1"}`}>{targetResult(target) ? mailResultLabels()[targetResult(target)!] : t("manage.mail.journal.pending")}</span></div>
                         <dl className="event-mail-detail__facts">
                             <div><dt>{t("manage.mail.journal.col.attempts")}</dt><dd>{target.Attempts}</dd></div>
                             {target.Transport && <div><dt>{t("manage.mail.journal.col.transport")}</dt><dd>{mailTransportLabel(target.Transport)}</dd></div>}

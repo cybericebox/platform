@@ -1,14 +1,15 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {BANNER_TEXT_MAX, createManageBanner} from "@/api/manageBanners";
 import {DialogModal} from "@/components/event/DialogModal";
 import {EventButton} from "@/components/ui/EventButton";
 import {toastFailure} from "@/components/ui/toastApiError";
-import {t} from "@/i18n/t";
 
 // «Оголосити»: a banner for the participants of the event (the existing announcements), from the running event.
 export function AnnounceDialog({eventID, initialText, onClose, onDone}: {eventID: string; initialText: string; onClose: () => void; onDone: () => void}) {
+    const t = useT()
     const [text, setText] = useState(initialText);
     const [busy, setBusy] = useState(false);
     const empty = !text.trim();

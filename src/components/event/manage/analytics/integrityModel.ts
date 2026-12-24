@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {IntegrityFlag, IntegrityLevel, IntegritySignal} from "@/api/manageAnalyticsIntegrity";
 import {integrityKinds} from "@/api/manageAnalyticsIntegrity";
 import {t} from "@/i18n/t";
@@ -19,8 +20,8 @@ export const levelLabel = (level: IntegrityLevel) => t(`challenges.difficulty.${
 // The precise reason of a kind, one short phrase (chip titles, journal tooltip).
 export const kindReason = (kind: string, teamMode = true) => (integrityKinds as readonly string[]).includes(kind) ? t(modeKey(teamMode, `manage.analytics.integrity.reason.${kind}`)) : kind;
 
-const clock = new Intl.DateTimeFormat("uk-UA", {hour: "2-digit", minute: "2-digit", second: "2-digit"});
-export const formatClock = (iso: string) => clock.format(new Date(iso));
+const clock = () => new Intl.DateTimeFormat(getLocale(), {hour: "2-digit", minute: "2-digit", second: "2-digit"});
+export const formatClock = (iso: string) => clock().format(new Date(iso));
 
 const teamNames = (signal: IntegritySignal) => signal.Teams.map(team => team.Name).join(", ") || noValue;
 

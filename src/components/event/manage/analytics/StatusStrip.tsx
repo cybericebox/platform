@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useState} from "react";
 import type {AnalyticsOverview as Overview} from "@/api/manageAnalytics";
 import {t} from "@/i18n/t";
@@ -37,6 +38,7 @@ function Progress({value, label}: {value: number; label: string}) {
 // down and shows the registration; while running it shows elapsed / remaining
 // with a progress bar; after the finish it shows the duration.
 export function StatusStrip({overview}: {overview: Overview}) {
+    const t = useT()
     const {Markers: markers, Participants: people} = overview;
     // A final report does not move; any other event ticks (the phase follows the clock).
     const now = useNow(!overview.Final);

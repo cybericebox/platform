@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId} from "react";
 import {inAppFieldErrors} from "./inAppValidation";
 import { Plus, Trash2 } from "lucide-react";
 import type { ManageInAppTemplateInput } from "@/api/manageNotifications";
-import { t } from "@/i18n/t";
 import { ManageFieldLabel } from "../ManageFieldLabel";
 import { InAppBodyEditor } from "./editor/InAppBodyEditor";
 import { NotificationAppearancePicker } from "./editor/NotificationAppearancePicker";
@@ -17,6 +17,7 @@ import type { VariableDef } from "./editor/variableUtils";
 export function InAppEditor({ draft, textLang, onTextLang, disabled, variables, onChange }: {
     draft: ManageInAppTemplateInput; textLang: "uk" | "en"; onTextLang: (lang: "uk" | "en") => void; disabled: boolean; variables: VariableDef[]; onChange: (draft: ManageInAppTemplateInput) => void;
 }) {
+    const t = useT()
     const id = useId();
     const errors = disabled ? {title: "", body: "", action: "", popIn: ""} : inAppFieldErrors(draft);
     const action = draft.Actions[0];

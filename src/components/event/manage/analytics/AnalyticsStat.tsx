@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {type CSSProperties} from "react";
 import {CircleHelp} from "lucide-react";
 import Link from "next/link";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 import {statRowSizes} from "./statRows";
 import "./analytics.css";
 
@@ -12,6 +12,7 @@ import "./analytics.css";
 // the hint (?) that explains what is counted. With `href` the whole tile links
 // to the section that has the detail. `icon` (decorative) goes before the label.
 export function AnalyticsStat({label, value, note, hint, href, icon}: {label: string; value: string; note?: string; hint: string; href?: string; icon?: React.ReactNode}) {
+    const t = useT()
     return <div className={`event-analytics-stat${href ? " event-analytics-stat--link" : ""}`}>
         <div className="event-analytics-stat__label">
             {icon}

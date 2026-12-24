@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {CircleHelp} from "lucide-react";
 import type {AnalyticsFunnels as Funnels} from "@/api/manageAnalyticsPeople";
 import {EventTooltip} from "@/components/ui/EventTooltip";
@@ -46,6 +47,7 @@ export function funnelCards(funnels: Funnels, teamMode = true): FunnelCard[] {
 }
 
 export function AnalyticsFunnels({funnels, teamMode = true}: {funnels: Funnels; teamMode?: boolean}) {
+    const t = useT()
     return <AnalyticsStatGrid label={t("manage.analytics.funnels.label")}>
         {funnelCards(funnels, teamMode).map(card => <div key={card.key} className="event-analytics-stat event-analytics-funnel" data-testid={`funnel-${card.key}`}>
             <div className="event-analytics-stat__label">

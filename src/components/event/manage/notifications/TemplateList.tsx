@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useRememberedState} from "@/utils/rememberedState";
 import {useState} from "react";
 import Link from "next/link";
@@ -8,7 +10,6 @@ import type {BroadcastTemplateRecord} from "@/api/manageBroadcastTemplates";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {EventSwitch} from "@/components/ui/EventSwitch";
-import {t} from "@/i18n/t";
 import {ManageTable, ManageTableSearch, type ManageTableState} from "../ManageTable";
 import {channelsLabel} from "../broadcasts/broadcastModel";
 import {listStatus, orderedVersions} from "./notificationModel";
@@ -38,6 +39,7 @@ export function TemplateList({event, state, onRetry, error, loadingLabel, errorM
     onToggle: (signal: string, enabled: boolean) => void;
     custom?: BroadcastTemplateRecord[];
 }) {
+    const t = useT()
     const [search, setSearch] = useState("");
     const [kind, setKind] = useRememberedState<TemplateKindFilter>(`templates.kind ${window.location.pathname}`, "all");
     const withKinds = custom !== undefined;
@@ -73,7 +75,7 @@ export function TemplateList({event, state, onRetry, error, loadingLabel, errorM
                 {withKinds && <td><span className="ib-tag">{t("manage.customTemplates.kind.triggered")}</span></td>}
                 <td><div className="event-template-list__status"><TemplateStatusTag status={status} />{draftPending && <span className="ib-tag ib-tag--warn">{t("manage.notifications.list.draftPending")}</span>}
                     {ownVersions > 1 && <Link href={href}>{t("manage.notifications.list.versions", {count: ownVersions})}</Link>}</div></td>
-                <td className="event-manage-table__nowrap">{effective && effective.Source === "event" ? new Date(effective.UpdatedAt).toLocaleDateString("uk-UA") : <span className="event-manage-table__dim">—</span>}</td>
+                <td className="event-manage-table__nowrap">{effective && effective.Source === "event" ? new Date(effective.UpdatedAt).toLocaleDateString(getLocale()) : <span className="event-manage-table__dim">—</span>}</td>
                 <td className="event-manage-table__sticky-end">{row ? <EventSwitch checked={row.Enabled} disabled={!canManage || row.Required} ariaLabel={t("manage.notifications.switchLabel", {title: label.title})} onCheckedChange={checked => onToggle(signal, checked)} /> : <span className="event-manage-table__dim">—</span>}</td>
             </tr>;
         })}
@@ -83,7 +85,7 @@ export function TemplateList({event, state, onRetry, error, loadingLabel, errorM
                 <td><div className="event-manage-table__person"><Link className="event-template-list__name" href={href}>{item.Name}</Link><small>{t("manage.customTemplates.channels", {channels: channelsLabel(item.Channels)})}</small></div></td>
                 <td><span className="ib-tag ib-tag--ok">{t("manage.customTemplates.kind.custom")}</span></td>
                 <td><span className="event-manage-table__dim">{t("manage.customTemplates.manualOnly")}</span></td>
-                <td className="event-manage-table__nowrap">{new Date(item.UpdatedAt).toLocaleDateString("uk-UA")}</td>
+                <td className="event-manage-table__nowrap">{new Date(item.UpdatedAt).toLocaleDateString(getLocale())}</td>
                 <td className="event-manage-table__sticky-end"><span className="event-manage-table__dim">—</span></td>
             </tr>;
         })}</tbody>

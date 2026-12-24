@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState, type FormEvent} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -15,7 +16,6 @@ import {EventButton} from "@/components/ui/EventButton";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
 import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {audienceReady} from "./requirementsModel";
 import {ruleRefusal, signalTriggers, triggersFor, type RuleSlot} from "./ruleTriggers";
 
@@ -26,6 +26,7 @@ const opOptions: AnswerOp[] = ["equals", "not_equals", "present", "any"];
 
 // “New rule” of a requirement: when it appears, for whom, what it holds back, who checks it and until when.
 export function RuleDialog({eventID, formID, running, teamEvent, registrationMode, onClose, onCreated}: {eventID: string; formID: string; running: boolean; teamEvent: boolean; registrationMode: number; onClose: () => void; onCreated: () => Promise<void> | void}) {
+    const t = useT()
     const [trigger, setTrigger] = useState<Trigger>("manual");
     const [at, setAt] = useState("");
     const [kind, setKind] = useState<AudienceKind>("all_participants");

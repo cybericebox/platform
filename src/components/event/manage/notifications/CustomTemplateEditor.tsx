@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useDraftRouter as useRouter} from "@/components/event/manage/manualDraft";
 import {useRevealFirstError} from "@/components/event/manage/useRevealFirstError";
 
@@ -18,7 +19,6 @@ import {EventLoadError} from "@/components/event/EventLoadError";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
-import {t} from "@/i18n/t";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
 import {ManageFieldLabel} from "../ManageFieldLabel";
 import {useManager} from "../ManagerShell";
@@ -41,6 +41,7 @@ const pages: Record<Channel, {basePath: string; title: string}> = {
 // the broadcast composer, with the channels of a broadcast and no action or trigger settings. `templateID` undefined
 // is a new template; `channel` is the templates page it belongs to.
 export function CustomTemplateEditor({templateID, channel}: {templateID?: string; channel: Channel}) {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const page = pages[channel];
@@ -57,6 +58,7 @@ export function CustomTemplateEditor({templateID, channel}: {templateID?: string
 }
 
 function TemplateForm({event, back, basePath, channel, saved: loaded}: {event: PublicEventInfo; back: React.ReactNode; basePath: string; channel: Channel; saved: BroadcastTemplateRecord | null}) {
+    const t = useT()
     const eventID = event.EventID;
     const router = useRouter();
     const queryClient = useQueryClient();

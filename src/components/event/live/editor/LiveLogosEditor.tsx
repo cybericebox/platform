@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useRef, useState} from "react";
 import {GripVertical, Moon, X} from "lucide-react";
 import {imageUploadMessage} from "@/api/apiErrors";
@@ -7,7 +8,6 @@ import {fitImage, fitImageMaxSide} from "@/utils/fitImage";
 import {imageIsOpaque} from "@/utils/imageOpacity";
 import {liveLogoAccept, liveLogoMaxBytes, uploadLiveLogo} from "@/api/manageLive";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
-import {t} from "@/i18n/t";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventFilePicker} from "@/components/ui/EventFilePicker";
 import {EventTooltip} from "@/components/ui/EventTooltip";
@@ -22,6 +22,7 @@ function LogoRow({item, index, disabled, busy, onDark, onClearDark, onRemove, er
     error?: string; errorID: string;
     onDark: () => void; onClearDark: () => void; onRemove: () => void;
 }) {
+    const t = useT()
     const sortable = useSortableItem(item.key, disabled);
     const src = liveLogoURL(item.src);
     const dark = item.dark ? liveLogoURL(item.dark) : null;
@@ -43,6 +44,7 @@ function LogoRow({item, index, disabled, busy, onDark, onClearDark, onRemove, er
 // WebP), reordered with the shared Sortable, each with an optional file for
 // the dark theme.
 export function LiveLogosEditor({eventID, items, disabled, onChange}: {eventID: string; items: LiveLogoItem[]; disabled: boolean; onChange: (items: LiveLogoItem[]) => void}) {
+    const t = useT()
     const pickerID = useId();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);

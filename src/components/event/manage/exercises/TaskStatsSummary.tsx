@@ -1,14 +1,16 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {Network} from "lucide-react";
 import type {ManageStage} from "@/api/manageStages";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 import {AnalyticsStat, AnalyticsStatGrid} from "../analytics/AnalyticsStat";
 import {formatCount} from "../analytics/analyticsFormat";
 import type {BoardSet} from "./challengeOrder";
 import {taskStats, type StatBucket} from "./taskStatsModel";
 
 function ChipRow<K>({label, buckets, name}: {label: string; buckets: StatBucket<K>[]; name: (key: K) => string}) {
+    const t = useT()
     if (buckets.length === 0) return null;
     return <div className="event-task-stats__row" role="group" aria-label={label}>
         <span className="event-task-stats__row-label">{label}</span>
@@ -23,6 +25,7 @@ function ChipRow<K>({label, buckets, name}: {label: string; buckets: StatBucket<
 // data as the sets (no loader of its own; a refetch keeps the previous figures) and stays hidden without sets.
 // `categories`: the tiles view shows categories; the list view does not.
 export function TaskStatsSummary({sets, stages, categories = true}: {sets: BoardSet[]; stages: ManageStage[]; categories?: boolean}) {
+    const t = useT()
     if (sets.length === 0) return null;
     const stageNames = new Map(stages.map(stage => [stage.ID, stage.Name]));
     const stats = taskStats(sets, {stageOrder: stages.map(stage => stage.ID)});

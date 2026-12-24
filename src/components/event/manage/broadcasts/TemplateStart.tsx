@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useQuery} from "@tanstack/react-query";
 import {broadcastTemplatesKey, getBroadcastTemplates} from "@/api/manageBroadcastTemplates";
 import {getManageEmailTemplates} from "@/api/manageEmailTemplates";
@@ -8,13 +9,13 @@ import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {EventBrandLogo} from "@/components/event/EventBrandLogo";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
-import {t} from "@/i18n/t";
 import {ManageFieldLabel} from "../ManageFieldLabel";
 import {broadcastTemplates, savedBroadcastTemplates, type BroadcastTemplate} from "./broadcastTemplates";
 
 // “Template”: the event's saved broadcast templates first, then the published notification templates. Picking one
 // hands it to the composer, which fills itself from it; the template itself does not change.
 export function TemplateStart({event, onPick}: {event: PublicEventInfo; onPick: (template: BroadcastTemplate) => void}) {
+    const t = useT()
     const eventID = event.EventID;
     const saved = useQuery({queryKey: broadcastTemplatesKey(eventID), queryFn: () => getBroadcastTemplates(eventID), refetchOnWindowFocus: false, placeholderData: previous => previous});
     const emails = useQuery({queryKey: ["event-manage-email-templates", eventID], queryFn: () => getManageEmailTemplates(eventID), refetchOnWindowFocus: false});

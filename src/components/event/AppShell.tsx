@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {type ReactNode, useState, useSyncExternalStore} from "react";
 import {EventErrorScreen} from "@/components/event/EventErrorScreen";
 import {useQuery} from "@tanstack/react-query";
@@ -27,7 +28,6 @@ import {commonPageSlug} from "@/utils/commonPagePath";
 import {eventStarted, useLiveSchedule} from "./useLiveSchedule";
 import {isEventGone, subscribeEventGone} from "@/utils/eventGone";
 import {ManualDraftProvider} from "./manage/manualDraft";
-import {t} from "@/i18n/t";
 
 type Props = {
     children: ReactNode;
@@ -60,6 +60,7 @@ export function AppShell(props: Props) {
 }
 
 function ShellContent({children, event, privateEvent, unavailable, failure, signedIn = false}: Props) {
+    const t = useT()
     const preview = useParticipantPreview(event?.EventID ?? privateEvent?.EventID);
     const pathname = usePathname();
     const router = useRouter();

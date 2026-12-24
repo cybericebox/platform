@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from "react";
 import {usePathname, useRouter} from "next/navigation";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
-import {t} from "@/i18n/t";
 import {manualDraftKey, manualDraftPagePrefix, STORAGE_MANUAL_DRAFT_PREFIX} from "@/utils/storageKeys";
 
 type Registration = {dirty: boolean; changed: boolean; reset: () => void};
@@ -106,6 +106,7 @@ export function useDraftRouter() {
 }
 
 export function ManualDraftProvider({userID, eventID, children}: {userID: string; eventID: string; children: ReactNode}) {
+    const t = useT()
     const pathname = usePathname();
     const router = useRouter();
     const routes = useRef(router);

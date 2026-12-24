@@ -1,5 +1,6 @@
 "use client";
 
+import { useLang } from "@/i18n/useT"
 import {useRef, useState} from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {ChevronDown} from "lucide-react";
@@ -19,6 +20,7 @@ export function EventSelect({value, options, onValueChange, disabled = false, ar
     invalid?: boolean;
     describedBy?: string;
 }) {
+    useLang()
     const selected = options.find(option => option.value === value);
     const triggerRef = useRef<HTMLButtonElement>(null);
     // Inside a native <dialog> (top layer) the menu must render in it, or it opens behind the dialog.

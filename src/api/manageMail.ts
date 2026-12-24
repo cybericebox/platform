@@ -21,12 +21,12 @@ export const tlsModeOptions: {value: MailTLSMode; label: string}[] = [
     {value: "tls", label: "TLS (465)"},
 ];
 export const defaultPortByTLSMode: Record<MailTLSMode, number> = {starttls: 587, tls: 465};
-export const mailTransportLabels: Record<MailTransport, string> = {event: t("manage.mail.transport.event"), platform: t("manage.mail.transport.platform")};
-export const mailResultLabels: Record<MailResult, string> = {done: t("manage.mail.result.done"), error: t("manage.mail.result.error"), deferred: t("manage.mail.result.deferred")};
+export const mailTransportLabels = (): Record<MailTransport, string> => ({event: t("manage.mail.transport.event"), platform: t("manage.mail.transport.platform")});
+export const mailResultLabels = (): Record<MailResult, string> => ({done: t("manage.mail.result.done"), error: t("manage.mail.result.error"), deferred: t("manage.mail.result.deferred")});
 
 export function mailTransportLabel(value: string): string {
-    if (value === "env") return mailTransportLabels.platform;
-    return mailTransportLabels[value as MailTransport] ?? (value || "—");
+    if (value === "env") return mailTransportLabels().platform;
+    return mailTransportLabels()[value as MailTransport] ?? (value || "—");
 }
 
 const smtpSchema = z.object({

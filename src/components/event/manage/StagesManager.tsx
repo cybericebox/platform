@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState, type FormEvent} from "react";
@@ -48,6 +49,7 @@ function StageBoundaryField({id, title, help, value, bound, eventDate, disabled,
     id: string; title: string; help: string; value: string; bound: boolean; eventDate: string | null;
     disabled: boolean; opening: boolean; error?: string; onChange: (value: string) => void; onBoundChange: (bound: boolean) => void;
 }) {
+    const t = useT()
     const missingFinish = !opening && !eventDate && !disabled;
     return <div className="event-stage__boundary">
         <ManageDateField id={id} title={title} help={help} value={value} onChange={onChange} disabled={disabled || bound} required error={error} />
@@ -62,6 +64,7 @@ function StageBoundaryField({id, title, help, value, bound, eventDate, disabled,
 function StageRow({eventID, stage, stages, lifecycle, canManage}: {
     eventID: string; stage: ManageStage; stages: ManageStage[]; lifecycle: ManageLifecycle; canManage: boolean;
 }) {
+    const t = useT()
     const queryClient = useQueryClient();
     const has = useHasKey();
     const locks = stageLocks(stage);
@@ -170,6 +173,7 @@ function StageRow({eventID, stage, stages, lifecycle, canManage}: {
 }
 
 function AddStage({eventID, lifecycle, canManage, onDone}: {eventID: string; lifecycle: ManageLifecycle; canManage: boolean; onDone: () => void}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [name, setName] = useSessionDraftState("new-stage-name", "");
     const [opens, setOpens] = useSessionDraftState("new-stage-opens", "");
@@ -241,6 +245,7 @@ function AddStage({eventID, lifecycle, canManage, onDone}: {eventID: string; lif
 // “Stages” on the schedule page: the ordered stages with what each state allows, “Close now” and delete behind a confirmation, and the form for the next stage.
 export function StagesManager({eventID, lifecycle, canManage}: {eventID: string; lifecycle: ManageLifecycle; canManage: boolean}) {
     // The new-stage form stays behind “Add a stage”; an open draft reopens it after navigation, but being open is not unsaved work.
+    const t = useT()
     const [adding, setAdding] = useSessionDraftState("new-stage-open", false, {dirty: () => false});
     // Labs live only until the reservation window ends: no retention control (the field stays in the API).
     const stages = useQuery({

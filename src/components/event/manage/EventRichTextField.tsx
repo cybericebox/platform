@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import type {ContentValue} from "@/types/eventContent";
 import {insertableContentVariable, type ContentVariableDefinition} from "@/components/event/content/variableCatalog";
@@ -8,7 +9,6 @@ import {EventSelect} from "@/components/ui/EventSelect";
 import {FieldLabel} from "./FieldLabel";
 import {EventRichTextEditor} from "./EventLexicalEditor";
 import {useEventLinkOptions} from "./useEventLinkOptions";
-import {t} from "@/i18n/t";
 
 function validLink(value: string) {
     if (!value || /[\\\r\n\t]/.test(value) || value.startsWith("//")) return false;
@@ -28,6 +28,7 @@ export function EventRichTextField({eventID, label, value, required = true, erro
     dateDisplays?: Record<string, {format: "date-time" | "date" | "time" | "short" | "custom"; pattern?: string}>;
     onChange: (value: ContentRichText) => void;
 }) {
+    const t = useT()
     const {options, pagesError} = useEventLinkOptions(eventID, values);
     const [insertLink, setInsertLink] = useState<((href: string) => void) | null>(null);
     const [linkPreset, setLinkPreset] = useState("custom");

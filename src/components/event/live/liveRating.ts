@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {ManageResultsSnapshot} from "@/api/manageResults";
 import {t} from "@/i18n/t";
 
@@ -37,7 +38,7 @@ export function liveRatingRows(rating: LiveRating, scope: string): LiveRatingRow
 
 // One decimal, the decimal comma of the screen language.
 export function liveRatingText(value: number): string {
-    return value.toLocaleString("uk-UA", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+    return value.toLocaleString(getLocale(), {minimumFractionDigits: 1, maximumFractionDigits: 1});
 }
 
 // A rating for the editor, built from the sample board: two parts, the leader first in both.

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -101,6 +102,7 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     event: PublicEventInfo; canManage: boolean; data: LiveEditorData; screenID: string; screens: LiveScreens;
     onScreenSwitch: (screenID: string) => void; onScreensChanged: (select?: string) => void;
 }) {
+    const t = useT()
     const eventID = event.EventID;
     const queryClient = useQueryClient();
     const {results} = useLiveResults(eventID);
@@ -129,7 +131,9 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     const [keepScene, setKeepScene] = useState<LiveSceneKey | null>(null);
     const [publishing, setPublishing] = useState(false);
     const [openedAt] = useState(() => Date.now());
-    const [sampleResults] = useState(() => liveSampleResults(openedAt));
+    // made again after a language switch: its names are texts
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    const sampleResults = useMemo(() => liveSampleResults(openedAt), [t, openedAt]);
     const [origin, setOrigin] = useState("");
     // Each step keeps the whole layout and the scene the change was made in,
     // so undo and redo can show that scene.
@@ -150,7 +154,9 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     const sceneMode = liveSceneMode(doc);
     const scene: LiveSceneKey = sceneMode === "single" ? "running" : chosenScene;
     const layout = useMemo(() => liveSceneLayout(doc, scene), [doc, scene]);
-    const paletteLayouts = usePaletteLayouts(livePaletteItems, layout.theme, origin);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    const palette = useMemo(() => livePaletteItems(), [t]);
+    const paletteLayouts = usePaletteLayouts(palette, layout.theme, origin);
     const shape = liveFormatTabs(layout).includes(format) ? format : layout.aspect;
     const view = useMemo(() => liveFormatLayout(layout, shape), [layout, shape]);
     const mode = liveFormatMode(layout, shape);
@@ -171,7 +177,8 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     // “Apply the results freeze” off: the hall sees live results, so “Frozen” never shows.
     const resultsSettings = useQuery({queryKey: ["event-management-results-settings", eventID], queryFn: () => getResultsSettings(eventID), refetchOnWindowFocus: false});
     const stagesList = stages.data;
-    const warnings = useMemo(() => liveTextWarnings(shown, event.Name, stagesList), [shown, event.Name, stagesList]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    const warnings = useMemo(() => liveTextWarnings(shown, event.Name, stagesList), [t, shown, event.Name, stagesList]);
     const validation = validationMessage(doc);
     const autosave = useLiveAutosave({
         eventID, screenID, layout: doc, savedJSON: JSON.stringify(data.Draft ?? data.Published), valid: !validation, enabled: canManage,
@@ -196,9 +203,10 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     const editable = !locked && mode !== "auto";
     const paletteGroups = useMemo(() => {
         const query = paletteQuery.trim().toLowerCase();
-        const shown = livePaletteItems.filter(item => !query || `${item.label} ${item.description}`.toLowerCase().includes(query));
+        const shown = livePaletteItems().filter(item => !query || `${item.label} ${item.description}`.toLowerCase().includes(query));
         return livePaletteGroups.map(group => ({group, items: shown.filter(item => item.group === group)})).filter(entry => entry.items.length);
-    }, [paletteQuery]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    }, [t, paletteQuery]);
 
     // Undo keeps the whole layout before each edit; bursts of edits merge into one.
     function remember() {
@@ -299,7 +307,7 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     }
     function drop(dragEvent: DragEvent<HTMLDivElement>) {
         const key = dragEvent.dataTransfer.getData(dragMime);
-        const item = livePaletteItems.find(entry => entry.key === key) ?? dragItem;
+        const item = livePaletteItems().find(entry => entry.key === key) ?? dragItem;
         setGhost(null);
         setDragItem(null);
         if (!item || !editable) return;
@@ -373,7 +381,7 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
         setCustomGrid(null);
         setFormat(doc.aspect);
         // “Full show” fills every scene: the running one is the one to look at first.
-        if (liveTemplates[key].scene === "all") setScene("running");
+        if (liveTemplates()[key].scene === "all") setScene("running");
     }
     function switchScene(key: LiveSceneKey) {
         // Edits in another scene never merge into one undo step.
@@ -527,7 +535,7 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
             <div className="event-live-editor__tool">
                 <ManageFieldLabel title={t("manage.live.templates.label")} help={t("manage.live.templates.help")} />
                 <button className="ib-btn event-live-editor__template" type="button" disabled={locked} onClick={() => setTemplatesOpen(true)}><LayoutTemplate size={16} /> {t("manage.live.templates.open")}</button>
-                {applied && <small className="event-live-editor__applied">{t(layoutKey(doc) === applied.layout ? "manage.live.templates.applied" : "manage.live.templates.appliedChanged", {name: liveTemplates[applied.key].label})}</small>}
+                {applied && <small className="event-live-editor__applied">{t(layoutKey(doc) === applied.layout ? "manage.live.templates.applied" : "manage.live.templates.appliedChanged", {name: liveTemplates()[applied.key].label})}</small>}
             </div>
             {sceneMode === "separate" && <div className="event-live-editor__tool">
                 <ManageFieldLabel title={t("manage.live.scene.copy")} help={t("manage.live.scene.copyHelp", {scene: sceneName(scene)})} />

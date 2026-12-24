@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useParticipantPreview, previewAnswerFile} from "./ParticipantPreview";
 import type {ParticipantForm} from "@/api/manageParticipantForm";
 import type {ParticipantAnswers} from "@/api/participantForm";
@@ -57,6 +58,7 @@ export function ParticipantFormFields({form, answers, onChange, idPrefix = "join
     locked?: ReadonlySet<string>;
     errors?: Readonly<Record<string, string>>;
 }) {
+    const t = useT()
     const preview = useParticipantPreview();
     const shown = visibleFieldKeys(form.Document.blocks, answers);
     return <div className="event-join-form"><h2>{t("forms.field.title")}</h2><p>{form.Required ? t("forms.field.requiredHint") : t("forms.field.optionalHint")}</p>

@@ -7,7 +7,7 @@ const stand = (teamID: string, moderators: boolean) => ({TeamID: teamID, TeamNam
 
 describe("stand status", () => {
     it("labels every status in Ukrainian", () => {
-        expect(Object.values(standStatusLabel)).toEqual(["Не розгорнуто", "Створюється", "Готово", "Помилка", "Видалено"]);
+        expect(Object.values(standStatusLabel())).toEqual(["Не розгорнуто", "Створюється", "Готово", "Помилка", "Видалено"]);
         expect(standStatusTone.failed).toBe("danger");
     });
 

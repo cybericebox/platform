@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import type {AnswerOptions} from "@/api/participantChallenges";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {pairItem, type Choice} from "./answerChoice";
 
 // The answer of the kinds that are chosen, not typed. The order of the items is the server's (it differs by team).
@@ -13,6 +13,7 @@ export function ChoiceAnswer({answer, value, onChange, disabled, name, described
     // Names the radio group and the fields, unique per task on the page.
     name: string; describedBy?: string;
 }) {
+    const t = useT()
     if (answer.type === "match") return <MatchTable answer={answer} value={value} onChange={onChange} disabled={disabled} describedBy={describedBy} />;
     const many = answer.type === "many";
     return <fieldset className="event-choices" aria-describedby={describedBy}>
@@ -30,6 +31,7 @@ export function ChoiceAnswer({answer, value, onChange, disabled, name, described
 
 // A real table, no dragging: each left item is a row header with one list of the right items beside it.
 function MatchTable({answer, value, onChange, disabled, describedBy}: {answer: AnswerOptions; value: Choice; onChange: (value: Choice) => void; disabled: boolean; describedBy?: string}) {
+    const t = useT()
     const left = answer.left ?? [], right = answer.right ?? [];
     const textOf = (id: string) => left.find(item => item.id === id)?.text ?? "";
     // What the screen reader hears when a choice moved away from another row.

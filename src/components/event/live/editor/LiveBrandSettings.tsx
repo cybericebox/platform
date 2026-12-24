@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState} from "react";
 import {X} from "lucide-react";
 import {imageUploadMessage} from "@/api/apiErrors";
@@ -7,7 +8,6 @@ import {fitImage} from "@/utils/fitImage";
 import {uploadManageBannerImage} from "@/api/manage";
 import {liveLogoAccept, liveLogoMaxBytes, uploadLiveLogo, type LiveBrand, type LiveLayout} from "@/api/manageLive";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
-import {t} from "@/i18n/t";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventFilePicker} from "@/components/ui/EventFilePicker";
 import {EventSlider} from "@/components/ui/EventSlider";
@@ -23,6 +23,7 @@ const bannerMaxBytes = 5 * 1024 * 1024;
 // One image of the brand (the background picture or the logo): the file
 // picker while empty, the picture with a remove button once set.
 function BrandImage({label, hint, value, disabled, upload: uploadFile, accept, maxBytes, onChange}: {label: string; hint: string; upload: (file: File) => Promise<string>; accept: string; maxBytes: number; value: string | undefined; disabled: boolean; onChange: (value: string | undefined) => void}) {
+    const t = useT()
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const src = value ? liveLogoURL(value) : null;
@@ -54,6 +55,7 @@ export function LiveBrandSettings({eventID, event, layout, disabled, canApplyAll
     canApplyAll: boolean;
     onChange: (next: LiveLayout) => void; onApplyAll: () => Promise<void>;
 }) {
+    const t = useT()
     const headingID = useId();
     const [busy, setBusy] = useState(false);
     const brand = layout.brand ?? {};

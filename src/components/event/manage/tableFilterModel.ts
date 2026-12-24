@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {FormField} from "@/api/manageParticipantForm";
 import {dateModeOf} from "./participantFormEditor";
 import {localFromISO} from "@/components/ui/dateTimePicker";
@@ -27,8 +28,8 @@ export type TableFilter =
 
 export type TableSort = {key: string; desc: boolean};
 
-const dateLabel = new Intl.DateTimeFormat("uk-UA", {dateStyle: "medium", timeStyle: "short"});
-const dayLabel = new Intl.DateTimeFormat("uk-UA", {dateStyle: "medium"});
+const dateLabel = () => new Intl.DateTimeFormat(getLocale(), {dateStyle: "medium", timeStyle: "short"});
+const dayLabel = () => new Intl.DateTimeFormat(getLocale(), {dateStyle: "medium"});
 
 export function fieldFilterSpecs(fields: FormField[]): FilterSpec[] {
     return fields.map(field => {
@@ -117,8 +118,8 @@ export function filterChips(specs: FilterSpec[], drafts: FilterDrafts): {key: st
         else if ("Values" in filter) value = filter.Values.map(item => spec.options?.find(option => option.value === item)?.label ?? (spec.kind === "one" ? "…" : item)).join(", ");
         else if ("Type" in filter) {
             const show = (bound: number | string | undefined) => bound === undefined ? undefined
-                : filter.Type === "date" && (spec.mode ?? "datetime") === "datetime" ? dateLabel.format(new Date(bound))
-                    : filter.Type === "date" ? dayLabel.format(new Date(`${bound}T00:00`)) : String(bound);
+                : filter.Type === "date" && (spec.mode ?? "datetime") === "datetime" ? dateLabel().format(new Date(bound))
+                    : filter.Type === "date" ? dayLabel().format(new Date(`${bound}T00:00`)) : String(bound);
             value = rangeText(show(filter.From), show(filter.To));
         }
         else if (typeof filter.Value === "string") value = t("manage.table.filters.containsValue", {text: filter.Value});

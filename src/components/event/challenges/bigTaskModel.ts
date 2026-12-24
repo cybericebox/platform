@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {BigTaskInfo, OwnChallenge, SnapshotPlaceholder} from "@/api/participantChallenges";
 import {descriptionValues} from "./descriptionValues";
 import {richTextHasContent, richTextPlainText} from "@/components/event/content/richTextState";
@@ -41,7 +42,7 @@ function progress(all: OwnChallenge[], info?: BigTaskInfo) {
 // A board without them (the organizers' boards) is grouped by the exercise of the questions, the old group naming it.
 export function buildBigTasks(challenges: OwnChallenge[], bigTasks: BigTaskInfo[] = []): BigTask[] {
     const questionsOf = (key: string) => challenges.filter(challenge => challenge.EventExerciseID === key)
-        .sort((a, b) => a.Order - b.Order || a.Snapshot.name.localeCompare(b.Snapshot.name, "uk"));
+        .sort((a, b) => a.Order - b.Order || a.Snapshot.name.localeCompare(b.Snapshot.name, getLocale()));
     if (bigTasks.length) {
         return bigTasks.map(info => {
             const questions = questionsOf(info.ID);
@@ -57,7 +58,7 @@ export function buildBigTasks(challenges: OwnChallenge[], bigTasks: BigTaskInfo[
         keys.set(key, [...(keys.get(key) ?? []), challenge]);
     }
     return Array.from(keys, ([key, list]): BigTask => {
-        const questions = [...list].sort((a, b) => a.Order - b.Order || a.Snapshot.name.localeCompare(b.Snapshot.name, "uk"));
+        const questions = [...list].sort((a, b) => a.Order - b.Order || a.Snapshot.name.localeCompare(b.Snapshot.name, getLocale()));
         const first = questions[0];
         return {
             key, title: first.ModuleName || first.Snapshot.name, story: null, coverURL: null, files: [], challenges: questions,

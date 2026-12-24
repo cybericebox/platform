@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useState} from "react";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
 import {getAnalyticsTasks} from "@/api/manageAnalyticsTasks";
@@ -9,7 +11,6 @@ import {ManageTable, type ManageTableState} from "@/components/event/manage/Mana
 import {SortHeader, TableToolbar} from "@/components/event/manage/TableFilters";
 import {sortRows, type FilterSpec} from "@/components/event/manage/tableFilterModel";
 import {useTableState} from "@/components/event/manage/useTableState";
-import {t} from "@/i18n/t";
 import {useModeText} from "../modeText";
 import {AnalyticsExportButton} from "../AnalyticsExportButton";
 import {AnalyticsPage} from "../AnalyticsPage";
@@ -27,11 +28,12 @@ import "./tasks.css";
 // Polls a little slower than the server's 10 s report cache.
 export const TASKS_POLL_SECONDS = 30;
 
-const number = new Intl.NumberFormat("uk-UA");
-const solveTime = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
+const number = () => new Intl.NumberFormat(getLocale());
+const solveTime = () => new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
 
 // “Task” (§6.3): the per-task table and the module summary; a click on a task opens its drawer.
 export function AnalyticsTasks() {
+    const t = useT()
     const {tm} = useModeText();
     const {event} = useManager();
     const eventID = event.EventID;
@@ -71,8 +73,8 @@ export function AnalyticsTasks() {
 
     return <AnalyticsPage title={t("manage.analytics.section.tasks.title")} description={t("manage.analytics.section.tasks.description")} actions={actions} filter={<AnalyticsFilterRow filters={filter} task />}>
         <AnalyticsStatGrid label={t("manage.analytics.tasks.stats.label")}>
-            <AnalyticsStat label={t("manage.analytics.tasks.stat.tasks")} value={data ? number.format(totals.tasks) : "—"} note={data ? t("manage.analytics.tasks.stat.tasksNote", {solved: totals.solved}) : "\u00a0"} hint={tm("manage.analytics.tasks.stat.tasksHint")} />
-            <AnalyticsStat label={t("manage.analytics.tasks.stat.hints")} value={data ? number.format(totals.hints) : "—"} hint={tm("manage.analytics.tasks.stat.hintsHint")} />
+            <AnalyticsStat label={t("manage.analytics.tasks.stat.tasks")} value={data ? number().format(totals.tasks) : "—"} note={data ? t("manage.analytics.tasks.stat.tasksNote", {solved: totals.solved}) : "\u00a0"} hint={tm("manage.analytics.tasks.stat.tasksHint")} />
+            <AnalyticsStat label={t("manage.analytics.tasks.stat.hints")} value={data ? number().format(totals.hints) : "—"} hint={tm("manage.analytics.tasks.stat.hintsHint")} />
         </AnalyticsStatGrid>
 
         <ManageTable cards event={event} state={tableState} busy={tasks.isPlaceholderData}
@@ -96,14 +98,14 @@ export function AnalyticsTasks() {
                     <span data-overflow-tip={row.Name}>{row.Name}</span><small>{`${row.ModuleName} · `}{t("manage.analytics.tasks.points", {points: row.Points})}</small>
                 </button></td>
                 <td>{difficultyLabel(row.Difficulty)}</td>
-                <td className="ib-num">{number.format(row.Attempts)}</td>
-                <td className="ib-num">{number.format(row.TeamsTried)}</td>
-                <td className="ib-num">{number.format(row.Solves)}</td>
+                <td className="ib-num">{number().format(row.Attempts)}</td>
+                <td className="ib-num">{number().format(row.TeamsTried)}</td>
+                <td className="ib-num">{number().format(row.Solves)}</td>
                 <td className="ib-num">{row.TeamsTried > 0 ? formatPercent(row.SolveRate) : "—"}</td>
                 <td className="ib-num">{formatDuration(row.MedianSinceStartSeconds)}</td>
                 <td className="ib-num">{formatDuration(row.MedianSinceOpenSeconds)}</td>
-                <td>{row.FirstBloodTeam ? <span className="event-analytics-tasks__name"><span data-overflow-tip={row.FirstBloodTeam}>{row.FirstBloodTeam}</span>{row.FirstBloodAt && <small>{solveTime.format(new Date(row.FirstBloodAt))}</small>}</span> : <span className="event-analytics-tasks__dim">—</span>}</td>
-                <td className="ib-num">{row.HintsOpened > 0 ? number.format(row.HintsOpened) : "—"}</td>
+                <td>{row.FirstBloodTeam ? <span className="event-analytics-tasks__name"><span data-overflow-tip={row.FirstBloodTeam}>{row.FirstBloodTeam}</span>{row.FirstBloodAt && <small>{solveTime().format(new Date(row.FirstBloodAt))}</small>}</span> : <span className="event-analytics-tasks__dim">—</span>}</td>
+                <td className="ib-num">{row.HintsOpened > 0 ? number().format(row.HintsOpened) : "—"}</td>
             </tr>)}</tbody>
         </ManageTable>
 
@@ -120,10 +122,10 @@ export function AnalyticsTasks() {
                     </tr>}>
                     <tbody>{moduleRows.map(row => <tr key={row.ModuleID}>
                         <td>{row.ModuleName}</td>
-                        <td className="ib-num">{number.format(row.Tasks)}</td>
-                        <td className="ib-num">{number.format(row.Attempts)}</td>
-                        <td className="ib-num">{number.format(row.TeamsTried)}</td>
-                        <td className="ib-num">{number.format(row.Solves)}</td>
+                        <td className="ib-num">{number().format(row.Tasks)}</td>
+                        <td className="ib-num">{number().format(row.Attempts)}</td>
+                        <td className="ib-num">{number().format(row.TeamsTried)}</td>
+                        <td className="ib-num">{number().format(row.Solves)}</td>
                         <td className="ib-num">{row.TeamsTried > 0 ? formatPercent(row.SolveRate) : "—"}</td>
                     </tr>)}</tbody>
                 </ManageTable>

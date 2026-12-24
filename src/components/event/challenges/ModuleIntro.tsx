@@ -1,12 +1,12 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {ComponentProps} from "react";
 import {moduleFileUrl, type BoardStage} from "@/api/participantChallenges";
 import {previewModuleFileUrl} from "@/api/participantPreview";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
 import {richTextHasContent} from "@/components/event/content/richTextState";
 import {useParticipantPreview} from "@/components/event/ParticipantPreview";
-import {t} from "@/i18n/t";
 import {AutoCover} from "@/components/event/AutoCover";
 import {AttachmentDownload} from "./AttachmentDownload";
 import {labChallenge, type BigTask} from "./bigTaskModel";
@@ -18,6 +18,7 @@ export type TaskModalProps = Omit<ComponentProps<typeof ChallengeModal>, "challe
 // The first screen of a module: its cover, the legend, the files of the whole module and its stand. It is read, not
 // solved: it counts for nothing and holds no task back.
 export function ModuleIntro({task, stages, modal, onStart}: {task: BigTask; stages: BoardStage[]; modal: TaskModalProps; onStart: () => void}) {
+    const t = useT()
     const preview = useParticipantPreview(modal.eventID);
     const isPreview = modal.mode === "preview" || preview.active;
     const lab = labChallenge(task);

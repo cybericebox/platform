@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useQuery, useQueryClient, type QueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
@@ -9,7 +10,6 @@ import {ManageApiError} from "@/api/manage";
 import {getEventExerciseAttachments, type EventExerciseAttachment} from "@/api/manageChallenges";
 import {setExerciseStage, type ManageStage} from "@/api/manageStages";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 
 const WHOLE_EVENT = "";
 
@@ -36,6 +36,7 @@ function enqueue(queryClient: QueryClient, eventID: string, job: () => Promise<v
 // and never disable it, and a refused change rolls back with the reason. Before a stage opens everything is free; once it
 // has opened nothing leaves it, and a closed stage accepts nothing new (the server enforces the same).
 export function SetStageField({eventID, attachment: shownAttachment, stages, canManage}: {eventID: string; attachment: EventExerciseAttachment; stages: ManageStage[]; canManage: boolean}) {
+    const t = useT()
     const queryClient = useQueryClient();
     // A refusal that is about this very choice (a task that waits for another one) stays beside the field, not in a toast.
     const [refusal, setRefusal] = useState("");

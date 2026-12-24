@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {useRouter} from "next/navigation";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
@@ -10,12 +11,12 @@ import {requireApiOrigin} from "@/utils/origins";
 import {confirmPage} from "@/api/pageConfirm";
 import {EventButton} from "@/components/ui/EventButton";
 import {toastFailure} from "@/components/ui/toastApiError";
-import {t} from "@/i18n/t";
 
 // The button at the end of a page the organizer marked «blocks until done»: the page itself says it waits for this
 // person (AwaitsConfirmation), the button confirms it, and afterwards the way goes back to the tasks.
 // Nobody confirms for another person.
 export function BlockingPageConfirm({eventID, slug}: {eventID: string; slug: string}) {
+    const t = useT()
     const router = useRouter();
     const queryClient = useQueryClient();
     const [busy, setBusy] = useState(false);

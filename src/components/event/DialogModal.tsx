@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useNativeDialogLayer} from "@/components/ui/useNativeDialogLayer";
 import {useId, useRef, type ReactNode, useLayoutEffect} from "react";
 import {X} from "lucide-react";
-import {t} from "@/i18n/t";
 
 // ds-v2 modal (components/modal) on a native <dialog>: it lands in the top
 // layer, so it stacks correctly over the challenge window. Esc and a click on
@@ -20,6 +20,7 @@ export function DialogModal({open, onClose, title, description, size = "sm", foo
     closable?: boolean;
     children: ReactNode;
 }) {
+    const t = useT()
     const ref = useRef<HTMLDialogElement>(null);
     const titleID = useId();
     const opener = useRef<Element | null>(null);

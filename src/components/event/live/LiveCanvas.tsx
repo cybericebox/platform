@@ -1,5 +1,6 @@
 "use client";
 
+import { useLang, useT } from "@/i18n/useT"
 import {Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent} from "react";
 import {ChevronLeft, ChevronRight, Coins, Flag, Snowflake, Trophy, WifiOff} from "lucide-react";
 import {EmptyState} from "@/components/ui/EmptyState";
@@ -84,6 +85,7 @@ function useChartTarget(results: ManageResultsSnapshot | undefined, count: numbe
 }
 
 function LiveChart({widget, event, results, now, theme, sample, metrics, suffix}: {widget: LiveWidget; event: PublicEventInfo; results?: ManageResultsSnapshot; now: number; theme: LiveLayout["theme"]; sample: boolean; metrics: LiveMetrics; suffix: string}) {
+    const t = useT()
     const [ref, size] = useElementSize<HTMLDivElement>();
     const [labelRef, labelSize] = useElementSize<HTMLSpanElement>();
     const count = Math.min(liveChartMaxLines, Math.max(1, Number(widget.props.lines) || 5));
@@ -164,6 +166,7 @@ export function liveLogoItems(props: LiveWidget["props"]): LiveLogoItem[] {
 // into 2–3 rows (a sponsors' wall).
 function LiveLogos({widget, edit, sample, theme}: {widget: LiveWidget; edit: boolean; sample: boolean; theme: LiveLayout["theme"]}) {
     // A logo that does not load leaves no empty slot behind.
+    const t = useT()
     const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
     const items = liveLogoItems(widget.props);
     const shown = items.flatMap(item => {
@@ -196,6 +199,7 @@ function LiveLogos({widget, edit, sample, theme}: {widget: LiveWidget; edit: boo
 }
 
 function LiveTimer({widget, event, stages, now, results, note, metrics, named, edit}: {widget: LiveWidget; event: PublicEventInfo; stages: LiveStage[]; now: number; results?: ManageResultsSnapshot; note: LiveNote | null; metrics: LiveMetrics; named: boolean; edit: boolean}) {
+    const t = useT()
     const [ref, size] = useElementSize<HTMLDivElement>();
     const state = liveTimerState(widget.props, event, stages, now, results?.Freeze.FrozenAt ?? null, named);
     const digits = liveTimerDigits(state, now, widget.props.showSeconds !== false, liveTimerDigitMode(widget.props.digits));
@@ -221,6 +225,7 @@ function LiveTimer({widget, event, stages, now, results, note, metrics, named, e
 }
 
 function LiveTitle({widget, event, logo, stages, now, note, metrics}: {widget: LiveWidget; event: PublicEventInfo; logo: string | null; stages: LiveStage[]; now: number; note: LiveNote | null; metrics: LiveMetrics}) {
+    useLang()
     const [ref, size] = useElementSize<HTMLDivElement>();
     const text = typeof widget.props.subtitle === "string" ? widget.props.subtitle.trim() : "";
     // “Current stage”: the running stage (or the next one); the own text otherwise.
@@ -283,6 +288,7 @@ function TableColumn({rows, pinned, own, rating, width, rowHeight, metrics, rank
     barMax: number | null;
     progress: LiveTableProgress;
 }) {
+    const t = useT()
     const medals = highlight === "medals";
     const pointsCell = progress.bars === "points" && barMax !== null;
     const flags = progress.flagsTasks > 0;
@@ -346,6 +352,7 @@ function TableColumn({rows, pinned, own, rating, width, rowHeight, metrics, rank
 }
 // Points count up to a new score instead of jumping.
 function CountedPoints({points, max}: {points: number; max?: number}) {
+    const t = useT()
     const shown = livePoints(useCountTo(points));
     return max === undefined ? shown : t("live.table.pointsOf", {points: shown, max: livePoints(max)});
 }
@@ -356,6 +363,7 @@ const avatarLead = 1.75;
 // “Flags”: the count over a strip of the solved tasks, filled in order. The
 // strip spans the cell in every mode, so the count ends where it ends.
 function LiveFlagsCell({solved, tasks, mode, square, font, pad}: {solved: number; tasks: number; mode: ReturnType<typeof liveFlagsMode>; square: number; font: number; pad: number}) {
+    const t = useT()
     const done = Math.max(0, Math.min(tasks, solved));
     return <td className="live-table__progress" style={{paddingInline: pad}}>
         <span className="live-table__line" style={{fontSize: font}}>
@@ -372,6 +380,7 @@ function LiveFlagsCell({solved, tasks, mode, square, font, pad}: {solved: number
 // “Big tasks”: how many questions of the task the team solved, over a thin strip; the team that finished the task
 // first carries a cup.
 function LiveTaskCell({task, done, first, font, pad}: {task: BigTask; done: number | undefined; first: boolean; font: number; pad: number}) {
+    const t = useT()
     if (done === undefined || task.Total <= 0) return <td className="live-table__progress" style={{paddingInline: pad}} />;
     const solved = Math.max(0, Math.min(task.Total, done));
     return <td className="live-table__progress" style={{paddingInline: pad}}>
@@ -385,6 +394,7 @@ function LiveTaskCell({task, done, first, font, pad}: {task: BigTask; done: numb
 
 // The standing of one team in every part that counts: whose it is, then the rating and the place in each part.
 function RatingPartsBody({rating, entry}: {rating: LiveRating; entry: LiveRating["Entries"][number]}) {
+    const t = useT()
     const name = entry.NameHidden ? t("scoreboard.nameHidden") : entry.TeamName;
     return <div className="live-rating-parts" role="group" aria-label={name} style={{"--live-parts": rating.Scopes.length + 1} as CSSProperties}>
         <h3>{name}</h3>
@@ -426,13 +436,15 @@ function liveTableEmptyKey(teamEvent: boolean, onPodium: boolean): string {
 
 function LiveTable({widget, event, results, now, metrics, edit, suffix, legend, paint}: {widget: LiveWidget; event: PublicEventInfo; results?: ManageResultsSnapshot; now: number; metrics: LiveMetrics; edit: boolean; suffix: string; legend: Map<string, string> | null; paint: Map<string, string>}) {
     // A reader of a page turns the pages by hand and finds the own team; a phone shows the whole list.
+    const t = useT()
     const reader = useContext(LiveReaderContext);
     // The overall rating instead of the points (a table with the switch): for the whole event, or for one part the reader picks.
     const ratingOn = widget.props.rating === true;
     const [scope, setScope] = useState(liveRatingEvent);
     const [picked, setPicked] = useState<string | null>(null);
     const rating = ratingOn ? results?.Rating ?? (edit ? liveSampleRating(results?.Scoreboard ?? []) : undefined) : undefined;
-    const ratingRows = useMemo(() => rating ? liveRatingRows(rating, scope) : [], [rating, scope]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    const ratingRows = useMemo(() => rating ? liveRatingRows(rating, scope) : [], [t, rating, scope]);
     // The editor draws the columns of big tasks from sample tasks: a screen being laid out is not told the real ones.
     const sampleTasks = edit && widget.props.showTasks === true && !results?.BigTasks?.length;
     const teams: LiveTeamRow[] = useMemo(() => {
@@ -539,6 +551,7 @@ export function liveSolvesFont(rowFont: number, width: number, body: number): nu
 }
 
 function LiveSolves({widget, results, metrics, suffix, participation}: {widget: LiveWidget; results?: ManageResultsSnapshot; metrics: LiveMetrics; suffix: string; participation: PublicEventInfo["Participation"]}) {
+    const t = useT()
     const names = new Map((results?.Scoreboard ?? []).map(team => [team.TeamID, team.TeamName]));
     const rows = Math.max(1, Number(widget.props.rows) || 5);
     const first = widget.props.mode === "first";
@@ -573,6 +586,7 @@ function WidgetContent({widget, event, stages, results, now, theme, edit, sample
     // The team colours of the top 15, as on the chart (teams lower down are «others»).
     paint: Map<string, string>;
 }) {
+    const t = useT()
     const logo = resolveEventLogoURL(event.LogoURL);
     if (widget.type === "title") return <LiveTitle widget={widget} event={event} logo={logo} stages={stages} now={now} note={note} metrics={metrics} />;
     if (widget.type === "timer") return <LiveTimer widget={widget} event={event} stages={stages} now={now} results={results} note={note} metrics={metrics} named={named} edit={edit} />;
@@ -580,7 +594,7 @@ function WidgetContent({widget, event, stages, results, now, theme, edit, sample
     if (!edit && !sample && !results && liveResultsBlocks.has(widget.type)) return <EventLoading event={event} compact label={t("live.loading")} />;
     if (widget.type === "chart") return <LiveChart widget={widget} event={event} results={results} now={now} theme={theme} sample={sample} metrics={metrics} suffix={suffix} />;
     // Until Attack-Defense exists the A/D table renders nothing on the screen.
-    if (widget.type === "ad_table") return edit ? <div className="live-retired"><strong>{liveWidgetLabels.ad_table}</strong><span>{t("live.retired")}</span></div> : null;
+    if (widget.type === "ad_table") return edit ? <div className="live-retired"><strong>{liveWidgetLabels().ad_table}</strong><span>{t("live.retired")}</span></div> : null;
     if (widget.type === "table") return <LiveTable widget={widget} event={event} results={results} now={now} metrics={metrics} edit={edit} suffix={suffix} legend={legend} paint={paint} />;
     if (widget.type === "solves") return <LiveSolves widget={widget} results={results} metrics={metrics} suffix={suffix} participation={event.Participation} />;
     if (widget.type === "announcement") return <LiveAnnouncement widget={widget} metrics={metrics} />;
@@ -596,6 +610,7 @@ function WidgetContent({widget, event, stages, results, now, theme, edit, sample
 
 // “Announcement”: the text fills its block, on one line or two.
 function LiveAnnouncement({widget, metrics}: {widget: LiveWidget; metrics: LiveMetrics}) {
+    const t = useT()
     const [ref, size] = useElementSize<HTMLDivElement>();
     const text = typeof widget.props.text === "string" && widget.props.text.trim() || t("live.announcement.placeholder");
     const fit = liveAnnouncementFit({width: size.width, height: size.height, chars: text.length, display: metrics.display});
@@ -636,6 +651,7 @@ export function LiveCanvas({layout, event, stack = false, reader, stages = noSta
     conflicts?: Set<string>; warned?: Set<string>; ghost?: LiveGhost | null;
     onDragOver?: (event: DragEvent<HTMLDivElement>) => void; onDragLeave?: () => void; onDrop?: (event: DragEvent<HTMLDivElement>) => void;
 }) {
+    useLang()
     const [canvasRef, canvasSize] = useElementSize<HTMLDivElement>();
     // Effective text sizes of this canvas: the same numbers as liveText.
     const profile = liveTextProfile(layout.screen);

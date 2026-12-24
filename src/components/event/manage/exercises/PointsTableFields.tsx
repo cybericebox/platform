@@ -1,7 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {POINTS_LEVELS, type PointsTable} from "@/api/manage";
-import {t} from "@/i18n/t";
 import {MAX_TASK_POINTS, numberOf} from "./scoringModel";
 
 const pointsValid = (value: number) => Number.isInteger(value) && value >= 1 && value <= MAX_TASK_POINTS;
@@ -9,6 +9,7 @@ export const tableValid = (table: PointsTable) => POINTS_LEVELS.every(level => p
 
 // The points a task gets by its difficulty: the only source of points (the maximum in dynamic scoring).
 export function PointsTableFields({title, table, onChange, disabled}: {title: string; table: PointsTable; onChange: (next: PointsTable) => void; disabled: boolean}) {
+    const t = useT()
     return <fieldset className="event-challenge-settings__fields" disabled={disabled}>
         <legend>{title}</legend>
         <div className="event-manage-fields-three event-score-table">

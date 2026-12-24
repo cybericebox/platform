@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState, type FormEvent} from "react";
@@ -18,7 +19,6 @@ import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {clockLabel, freezeStartAt} from "@/utils/resultsFreeze";
 import {freezeBannerData} from "@/utils/freezeBanner";
-import {t} from "@/i18n/t";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {ResultsVisibilityChoices} from "@/components/event/manage/ResultsVisibility";
@@ -33,6 +33,7 @@ const chartSizes = Array.from({length: 10}, (_, index) => String(index + 1));
 // “Results settings”: who sees the ranking, the freeze before the
 // final, the chart and the table of the participant results page.
 export default function ResultsSettingsPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {ReactNode} from "react";
 import {useState} from "react";
 import {toastFailure} from "@/components/ui/toastApiError";
@@ -10,7 +11,6 @@ import type {AnalyticsPeriod} from "@/api/manageAnalytics";
 import {EventButton} from "@/components/ui/EventButton";
 import {useCanExport} from "@/components/event/manage/managerContext";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 import "./analytics.css";
 import "./people.css";
 
@@ -24,6 +24,7 @@ export function AnalyticsBlock({title, subtitle, hint, actions, className = "", 
     className?: string;
     children: ReactNode;
 }) {
+    const t = useT()
     return <section className={`event-analytics__block${className ? ` ${className}` : ""}`} aria-label={title}>
         <div className="event-analytics__block-head">
             <div className="event-analytics-people__title">
@@ -45,6 +46,7 @@ export function AnalyticsTableExport({eventID, section, table, period, disabled 
     period: AnalyticsPeriod;
     disabled?: boolean;
 }) {
+    const t = useT()
     const canExport = useCanExport();
     const [busy, setBusy] = useState(false);
     async function download() {

@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import {ROLES_WITHOUT_END, STAFF_ROLES, type StaffItem, type StaffList} from "@/api/manageStaff";
 import {t} from "@/i18n/t";
 
@@ -18,5 +19,5 @@ export function whoOf(item: StaffItem): string {
     return name || item.Email;
 }
 
-const stamp = new Intl.DateTimeFormat("uk-UA", {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"});
-export const untilText = (iso: string) => stamp.format(new Date(iso));
+const stamp = () => new Intl.DateTimeFormat(getLocale(), {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"});
+export const untilText = (iso: string) => stamp().format(new Date(iso));

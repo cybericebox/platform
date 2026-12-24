@@ -1,8 +1,8 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {Menu} from "lucide-react";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
-import {t} from "@/i18n/t";
 import {EventBrandLogo} from "./EventBrandLogo";
 import {EventLoading} from "./EventLoading";
 
@@ -11,6 +11,7 @@ import {EventLoading} from "./EventLoading";
 // ParticipantFrame (ParticipantTower), so nothing moves when that one takes its place. A folded tower is known before
 // the first paint from the mark the theme script leaves on <html>.
 export function ParticipantFramePending({event}: {event: PublicEventInfo}) {
+    const t = useT()
     return <div className="ib-event-shell event-participant-shell event-frame-pending">
         <div className="ib-event-shell__layout">
             <header className="ib-event-shell__mbar ib-mass ib-mass-waves">

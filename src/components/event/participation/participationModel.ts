@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import {sameAnswer} from "./answersModel";
 import type {FormField, ParticipantForm} from "@/api/manageParticipantForm";
 import type {ParticipantAnswer, ParticipantAnswers} from "@/api/participantForm";
@@ -80,15 +81,15 @@ export function forgetJoinCode(): void {
     try { sessionStorage.removeItem(STORAGE_TEAM_JOIN_CODE); } catch { /* storage may be blocked */ }
 }
 
-const expiresFormat = new Intl.DateTimeFormat("uk-UA", {dateStyle: "medium", timeStyle: "short"});
+const expiresFormat = () => new Intl.DateTimeFormat(getLocale(), {dateStyle: "medium", timeStyle: "short"});
 
 // “Valid until” for a link with an expiry, the no-limit line otherwise; an expired link says so.
 export function joinLinkValidity(expiresAt: string | null, now: number): {text: string; expired: boolean} {
     if (!expiresAt) return {text: t("participation.team.link.noExpiry"), expired: false};
     const at = Date.parse(expiresAt);
     if (!Number.isFinite(at)) return {text: t("participation.team.link.noExpiry"), expired: false};
-    if (at <= now) return {text: t("participation.team.link.expired", {date: expiresFormat.format(at)}), expired: true};
-    return {text: t("participation.team.link.validUntil", {date: expiresFormat.format(at)}), expired: false};
+    if (at <= now) return {text: t("participation.team.link.expired", {date: expiresFormat().format(at)}), expired: true};
+    return {text: t("participation.team.link.validUntil", {date: expiresFormat().format(at)}), expired: false};
 }
 
 export type ParticipationTab = "profile" | "team";
@@ -118,7 +119,7 @@ export function teamRedirectHref(search: string): string {
 // The roster line of the invite block: the roster closes with the registration, so both lines carry that one moment.
 export function rosterStatusLine(participation: Participation | null, rosterOpen: boolean): string {
     const closesAt = participation?.RegistrationClosesAt ?? null;
-    const date = closesAt && Number.isFinite(Date.parse(closesAt)) ? expiresFormat.format(Date.parse(closesAt)) : "";
+    const date = closesAt && Number.isFinite(Date.parse(closesAt)) ? expiresFormat().format(Date.parse(closesAt)) : "";
     if (!rosterOpen) {
         if (date) return t("participation.roster.lockedFrom", {date});
         return reasonText(participation?.RosterReason ?? "") || t("participation.roster.locked");

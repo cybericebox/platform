@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useMemo, useState} from "react";
@@ -16,10 +17,10 @@ import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {validateLanding} from "@/components/event/manage/validatePageBlocks";
 import type {ContentDocument} from "@/types/eventContent";
-import {t} from "@/i18n/t";
 import {sameValue} from "@/components/event/manage/notifications/notificationModel";
 
 export default function ManageLandingPage() {
+    const t = useT()
     const {event, canManage} = useManager();
     const queryClient = useQueryClient();
     const eventID = event.EventID;
@@ -42,7 +43,8 @@ export default function ManageLandingPage() {
     const dirty = !!draft && !!saved && !sameValue(draft, saved);
     useDraftDirty("landing", saved ? dirty : undefined);
     const catalog = useMemo(() => (variables.data ?? []).filter(variable => variable.audience === 0), [variables.data]);
-    const validation = useMemo(() => draft && variables.data ? validateLanding(draft, catalog, event.PreviewPicture ?? "") : null, [draft, variables.data, catalog, event.PreviewPicture]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
+    const validation = useMemo(() => draft && variables.data ? validateLanding(draft, catalog, event.PreviewPicture ?? "") : null, [t, draft, variables.data, catalog, event.PreviewPicture]);
     const publicValues = useMemo(() => Object.fromEntries(catalog.map(variable => [variable.name, content.data?.Variables[variable.name] ?? null])), [content.data?.Variables, catalog]);
 
     function failureMessage(error: unknown, fallbackKey: string): string {

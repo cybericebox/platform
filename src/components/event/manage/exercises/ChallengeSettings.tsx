@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useRef, useState, type FormEvent} from "react";
@@ -57,6 +58,7 @@ const revealModes = () => ([
 // “Settings” of the challenges group: event scoring (“Scoring”),
 // hints and what the board shows.
 export function ChallengeSettings() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();

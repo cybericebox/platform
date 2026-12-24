@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useState} from "react";
 import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
 import {MoreHorizontal, Plus} from "lucide-react";
@@ -15,7 +17,7 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {t} from "@/i18n/t";
-const shortDate = (value: string) => new Intl.DateTimeFormat("uk-UA", {day: "numeric", month: "short"}).format(new Date(value));
+const shortDate = (value: string) => new Intl.DateTimeFormat(getLocale(), {day: "numeric", month: "short"}).format(new Date(value));
 import {RuleDialog} from "./RuleDialog";
 import {deliveriesKey, useFormDeliveries} from "./useFormDeliveries";
 
@@ -31,6 +33,7 @@ function ruleTitle(assignment: FormAssignment): string {
 
 // The rules of a requirement: when it appears, for whom, what it holds back. Switching the gates on shows what it would stop.
 export function RulesPanel({eventID, formID, canManage, running, teamEvent, registrationMode, onChanged}: {eventID: string; formID: string; canManage: boolean; running: boolean; teamEvent: boolean; registrationMode: number; onChanged: () => void}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const key = assignmentsKey(eventID, formID);
     const rules = useQuery({queryKey: key, queryFn: () => getFormAssignments(eventID, formID), refetchOnWindowFocus: false, placeholderData: keepPreviousData});

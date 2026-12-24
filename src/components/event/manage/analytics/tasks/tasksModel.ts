@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import {type AnalyticsModuleRow, type AnalyticsTaskRow} from "@/api/manageAnalyticsTasks";
 import {t} from "@/i18n/t";
 
@@ -28,9 +29,9 @@ export const emptyTaskFilters: TaskFilters = {search: "", module: allModules};
 export const taskFiltersActive = (filters: TaskFilters) => filters.search.trim() !== "" || filters.module !== allModules;
 
 export function filterTasks(rows: AnalyticsTaskRow[], filters: TaskFilters): AnalyticsTaskRow[] {
-    const needle = filters.search.trim().toLocaleLowerCase("uk");
+    const needle = filters.search.trim().toLocaleLowerCase(getLocale());
     return rows.filter(row => {
-        if (needle && !row.Name.toLocaleLowerCase("uk").includes(needle)) return false;
+        if (needle && !row.Name.toLocaleLowerCase(getLocale()).includes(needle)) return false;
         if (filters.module !== allModules && row.ModuleID !== filters.module) return false;
         return true;
     });

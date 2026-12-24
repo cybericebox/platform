@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useRef, useState, type KeyboardEvent} from "react";
 import {Monitor, Moon, Sun} from "lucide-react";
 import {readThemeChoice, setThemeChoice, watchSystemTheme, type ThemeChoice} from "@/utils/theme";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 
 const choices: {value: ThemeChoice; label: string; icon: typeof Sun}[] = [
     {value: "light", label: "theme.light", icon: Sun},
@@ -39,6 +39,7 @@ export function useThemeChoice(): [ThemeChoice, (next: ThemeChoice) => void] {
 }
 
 export function ThemeToggle() {
+    const t = useT()
     const [choice, select] = useThemeChoice();
 
     // Radio group with a roving tab stop: one Tab stop, arrows move and select.

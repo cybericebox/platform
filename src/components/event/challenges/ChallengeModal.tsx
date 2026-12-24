@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useNativeDialogLayer} from "@/components/ui/useNativeDialogLayer";
 import {useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode, useLayoutEffect} from "react";
 import {ChallengeSolvesTab} from "./ChallengeSolvesTab";
@@ -68,6 +69,7 @@ const TEST_LAB_LIMIT = 963;
 
 // At the test-lab cap nothing is replaced: the running labs are named, each with its own deliberate “Stop”.
 function TestLabLimit({eventID, labs, onStopped}: {eventID: string; labs: {ID: string; Name: string; EventID?: string}[]; onStopped: () => void}) {
+    const t = useT()
     const [stopping, setStopping] = useState<string | null>(null);
     const [failed, setFailed] = useState<unknown>(null);
     const stop = async (id: string) => {
@@ -115,6 +117,7 @@ function submitMessage(error: unknown): Message {
 
 // What only moderators see, below the task text: how the lab is reached (no links, they live in the text) and the note about answers.
 function ModeratorsBlock({lab, lifecycle, infrastructure}: {lab: LabRuntime | undefined; lifecycle: LabLifecycle | null; infrastructure: boolean}) {
+    const t = useT()
     const access = hasCurrentRuntime(lab, lifecycle) ? lab?.Access ?? [] : [];
     const methods = [
         access.some(item => !item.URL && !/^https?$/i.test(item.Protocol)) && t("challenges.moderators.access.vpn"),
@@ -130,6 +133,7 @@ function ModeratorsBlock({lab, lifecycle, infrastructure}: {lab: LabRuntime | un
 
 // The solved state replaces the answer form: the points the team got (with the hint price), when and by whom.
 function SolvedPanel({challenge, at}: {challenge: OwnChallenge; at: string}) {
+    const t = useT()
     const unscored = isUnscored(challenge);
     const awarded = awardedPoints(challenge);
     const penalty = challenge.HintPenalty ?? 0;
@@ -148,6 +152,7 @@ function SolvedPanel({challenge, at}: {challenge: OwnChallenge; at: string}) {
 // A hint text renders formatted like the description; plain text from older
 // exercises stays a paragraph.
 function HintText({text, variables, links, openVariables, onRetry, runtimeUnavailable = false}: {text: string; variables?: Record<string, string>; links?: Record<string, string>; openVariables?: Record<string, (destinationURL?: string) => void>; onRetry?: () => void; runtimeUnavailable?: boolean}) {
+    const t = useT()
     const document = hintDocument(text);
     const names = [...richTextVariableNames(document)];
     if (names.some(name => variables?.[name] == null || runtimeUnavailable && variables[name] === "—")) return <EventLoadError compact message={t("challenges.lab.unavailable")} onRetry={onRetry} />;
@@ -172,6 +177,7 @@ export function HintsBlock({challenge, eventID, moderators, chargeMode, onUnlock
     links?: Record<string, string>;
     openVariables?: Record<string, (destinationURL?: string) => void>;
 }) {
+    const t = useT()
     const preview = useParticipantPreview(eventID);
     const isPreview = previewMode || preview.active;
     const [localHints, setLocalHints] = useState<Record<string, ChallengeHint>>({});
@@ -267,6 +273,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     onRejected?: () => void;
     onHintUnlocked?: () => void;
 }) {
+    const t = useT()
     const ref = useRef<HTMLDialogElement>(null);
     const opener = useRef<Element | null>(null);
     const titleRef = useRef<HTMLHeadingElement>(null);

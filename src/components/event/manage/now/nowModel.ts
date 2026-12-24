@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {RunPart, RunState} from "@/api/manageRun";
 
 export type NowParts = {current: RunPart; next: RunPart | null};
@@ -33,8 +34,8 @@ export function timeLabel(iso: string | null, now: number): string {
     if (!iso) return "";
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return "";
-    const time = date.toLocaleTimeString("uk-UA", {hour: "2-digit", minute: "2-digit", hour12: false});
-    return date.toDateString() === new Date(now).toDateString() ? time : `${date.toLocaleDateString("uk-UA", {day: "numeric", month: "long"})} ${time}`;
+    const time = date.toLocaleTimeString(getLocale(), {hour: "2-digit", minute: "2-digit", hour12: false});
+    return date.toDateString() === new Date(now).toDateString() ? time : `${date.toLocaleDateString(getLocale(), {day: "numeric", month: "long"})} ${time}`;
 }
 
 export const addMinutes = (iso: string, minutes: number) => new Date(Date.parse(iso) + minutes * 60_000).toISOString();

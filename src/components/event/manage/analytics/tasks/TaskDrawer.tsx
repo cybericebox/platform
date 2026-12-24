@@ -1,5 +1,7 @@
 "use client";
 
+import { useLang, useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {useQuery} from "@tanstack/react-query";
 import {X} from "lucide-react";
@@ -12,7 +14,6 @@ import {ManageTable, type ManageTableState} from "@/components/event/manage/Mana
 import {SortHeader} from "@/components/event/manage/TableFilters";
 import {sortRows, type TableSort} from "@/components/event/manage/tableFilterModel";
 import {useTableState} from "@/components/event/manage/useTableState";
-import {t} from "@/i18n/t";
 import {useModeText} from "../modeText";
 import {AnalyticsStat, AnalyticsStatGrid} from "../AnalyticsStat";
 import {useAnalyticsAccess} from "../useAnalyticsAccess";
@@ -22,18 +23,20 @@ import {difficultyLabel, formatDuration, formatPercent} from "./tasksModel";
 import "../../eventModal.css";
 import "./tasks.css";
 
-const number = new Intl.NumberFormat("uk-UA");
-const stamp = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"});
+const number = () => new Intl.NumberFormat(getLocale());
+const stamp = () => new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"});
 
 // Of those who opened a hint, how many then solved the task and how long after the hint. Nothing when nobody opened one.
 function HintLine({group}: {group: AnalyticsHintGroup}) {
+    useLang()
     const {tm} = useModeText();
     if (group.Teams === 0) return null;
-    const vars = {opened: number.format(group.Teams), solved: number.format(group.Solved), time: formatDuration(group.MedianSeconds)};
+    const vars = {opened: number().format(group.Teams), solved: number().format(group.Solved), time: formatDuration(group.MedianSeconds)};
     return <p className="event-analytics-drawer__section">{tm(group.MedianSeconds === null ? "manage.analytics.tasks.detail.hintLineNoTime" : "manage.analytics.tasks.detail.hintLine", vars)}</p>;
 }
 
 function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: string; period: AnalyticsPeriod}) {
+    const t = useT()
     const {tm} = useModeText();
     const {event} = useManager();
     const access = useAnalyticsAccess(eventID);
@@ -60,8 +63,8 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
     const head = (table: {sort: TableSort; setSort: (sort: TableSort) => void}, column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={table.sort} onSort={table.setSort} />;
     return <>
         <AnalyticsStatGrid label={t("manage.analytics.tasks.detail.stats")}>
-            <AnalyticsStat label={tm("manage.analytics.tasks.col.tried")} value={number.format(task.TeamsTried)} note={t("manage.analytics.tasks.detail.attemptsNote", {attempts: number.format(task.Attempts)})} hint={tm("manage.analytics.tasks.col.triedHint")} />
-            <AnalyticsStat label={t("manage.analytics.tasks.col.solves")} value={number.format(task.Solves)} note={task.TeamsTried > 0 ? t("manage.analytics.tasks.detail.rateNote", {rate: formatPercent(task.SolveRate)}) : undefined} hint={tm("manage.analytics.tasks.col.solvesHint")} />
+            <AnalyticsStat label={tm("manage.analytics.tasks.col.tried")} value={number().format(task.TeamsTried)} note={t("manage.analytics.tasks.detail.attemptsNote", {attempts: number().format(task.Attempts)})} hint={tm("manage.analytics.tasks.col.triedHint")} />
+            <AnalyticsStat label={t("manage.analytics.tasks.col.solves")} value={number().format(task.Solves)} note={task.TeamsTried > 0 ? t("manage.analytics.tasks.detail.rateNote", {rate: formatPercent(task.SolveRate)}) : undefined} hint={tm("manage.analytics.tasks.col.solvesHint")} />
             <AnalyticsStat label={t("manage.analytics.tasks.col.sinceStart")} value={formatDuration(task.MedianSinceStartSeconds)} note={t("manage.analytics.tasks.detail.sinceOpenNote", {time: formatDuration(task.MedianSinceOpenSeconds)})} hint={tm("manage.analytics.tasks.col.sinceStartHint")} />
         </AnalyticsStatGrid>
 
@@ -79,9 +82,9 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
                     </tr>}>
                     <tbody>{failedRows.map(team => <tr key={team.TeamID}>
                         <td>{team.TeamName}</td>
-                        <td className="ib-num">{number.format(team.Attempts)}</td>
-                        <td className="event-manage-table__nowrap"><time dateTime={team.LastAttemptAt}>{stamp.format(new Date(team.LastAttemptAt))}</time></td>
-                        <td className="ib-num">{number.format(team.HintsOpened)}</td>
+                        <td className="ib-num">{number().format(team.Attempts)}</td>
+                        <td className="event-manage-table__nowrap"><time dateTime={team.LastAttemptAt}>{stamp().format(new Date(team.LastAttemptAt))}</time></td>
+                        <td className="ib-num">{number().format(team.HintsOpened)}</td>
                     </tr>)}</tbody>
                 </ManageTable>
             </div>
@@ -105,9 +108,9 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
                     </tr>}>
                     <tbody>{answerRows.map(answer => <tr key={answer.Answer}>
                         <td className="ib-num">{answer.Answer}</td>
-                        <td className="ib-num">{number.format(answer.Attempts)}</td>
-                        <td className="ib-num">{number.format(answer.Teams)}</td>
-                        <td className="event-manage-table__nowrap"><time dateTime={answer.LastAt}>{stamp.format(new Date(answer.LastAt))}</time></td>
+                        <td className="ib-num">{number().format(answer.Attempts)}</td>
+                        <td className="ib-num">{number().format(answer.Teams)}</td>
+                        <td className="event-manage-table__nowrap"><time dateTime={answer.LastAt}>{stamp().format(new Date(answer.LastAt))}</time></td>
                     </tr>)}</tbody>
                 </ManageTable>
             </div>
@@ -119,6 +122,7 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
 // teams that tried and failed and, for the sensitive access, the most common
 // wrong answers. It has its own loading and error states, centred in the panel.
 export function TaskDrawer({eventID, challengeID, period, onClose}: {eventID: string; challengeID: string | null; period: AnalyticsPeriod; onClose: () => void}) {
+    const t = useT()
     const {event} = useManager();
     const detail = useQuery({
         queryKey: ["event-analytics-task", eventID, challengeID, period.from, period.to],

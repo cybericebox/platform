@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState} from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {Copy, MoreHorizontal, Pencil, Plus, Trash2} from "lucide-react";
@@ -30,6 +31,7 @@ export function LiveScreenPicker({eventID, screens, max, currentID, disabled, on
     // The list changed; `select` is the screen to open next (a new or the remaining one).
     onChanged: (select?: string) => void;
 }) {
+    const t = useT()
     const current = screens.find(screen => screen.ID === currentID) ?? screens[0];
     const [busy, setBusy] = useState<"create" | "duplicate" | "rename" | "delete" | null>(null);
     const [renaming, setRenaming] = useState<string | null>(null);

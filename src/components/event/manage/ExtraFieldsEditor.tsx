@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState} from "react";
@@ -21,7 +22,6 @@ import {FormBlockCard, type FieldsScope} from "@/components/event/manage/FormBlo
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {fileRulesText} from "@/components/event/AnswerFileInput";
 import {DateAnswerInput} from "@/components/event/DateAnswerInput";
-import {t} from "@/i18n/t";
 import {sameValue} from "./notifications/notificationModel";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {Sortable} from "@/components/ui/Sortable";
@@ -33,11 +33,13 @@ import {policyQuestion, type PolicyChoice} from "@/components/event/manage/requi
 const emptyForm: ParticipantFormInput = {Enabled: false, Required: false, Document: {blocks: []}};
 
 function AnswerFilePreview({field}: {field: FormField}) {
+    const t = useT()
     return <div className="event-file-picker"><button className="ib-btn ib-btn--sm" type="button" disabled>{t("ui.filePicker.choose")}</button><span className="event-file-picker__name is-empty">{fileRulesText(field)}</span></div>;
 }
 
 function FormPreview({blocks, selectedID, scope}: {blocks: FormBlock[]; selectedID: string | null; scope: "participant" | "team"}) {
     // A staff-only field is filled by the organizers, never by the participant or the team.
+    const t = useT()
     const answerHint = (block: FormBlock) => isFormField(block) && block.staffOnly ? t("manage.fields.preview.staffAnswer")
         : scope === "team" ? t("manage.fields.preview.teamAnswer") : t("manage.fields.preview.participantAnswer");
     return <div className="event-form-preview">{blocks.map(block => <div className={`event-form-preview__block${block.id === selectedID ? " is-selected" : ""}`} key={block.id}>
@@ -57,6 +59,7 @@ function FormPreview({blocks, selectedID, scope}: {blocks: FormBlock[]; selected
 }
 
 export function ExtraFieldsEditor({scope}: {scope: FieldsScope}) {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();

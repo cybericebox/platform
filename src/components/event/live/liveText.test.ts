@@ -2,7 +2,7 @@ import {describe, expect, it} from "vitest";
 import {defaultLiveLayout, type LiveLayout} from "@/api/manageLive";
 import {liveListFit, liveTextProfile, liveTextSize, liveTextVars, liveTextWarnings} from "./liveText";
 
-const led: LiveLayout = {...defaultLiveLayout, aspect: "custom", screen: {width: 1040, height: 624, anchor: "top-left", textScale: 1}};
+const led: LiveLayout = {...defaultLiveLayout(), aspect: "custom", screen: {width: 1040, height: 624, anchor: "top-left", textScale: 1}};
 
 describe("liveTextSize", () => {
     it("scales with the screen height and keeps the floors of the profile", () => {
@@ -32,7 +32,7 @@ describe("liveTextSize", () => {
 
 describe("liveTextWarnings", () => {
     it("is quiet for the classic layout on Full HD", () => {
-        expect(liveTextWarnings(defaultLiveLayout)).toEqual([]);
+        expect(liveTextWarnings(defaultLiveLayout())).toEqual([]);
     });
 
     it("warns about small body text and captions on the 1040×624 LED wall", () => {
@@ -59,15 +59,15 @@ describe("liveTextWarnings", () => {
     });
 
     it("ignores legacy A/D tables", () => {
-        const legacy: LiveLayout = {...defaultLiveLayout, widgets: [{id: "ad", type: "ad_table", x: 1, y: 1, w: 6, h: 4, props: {}}]};
+        const legacy: LiveLayout = {...defaultLiveLayout(), widgets: [{id: "ad", type: "ad_table", x: 1, y: 1, w: 6, h: 4, props: {}}]};
         expect(liveTextWarnings({...legacy, screen: led.screen})).toEqual([]);
     });
 });
 
 describe("liveTextWarnings with the real event name", () => {
     it("checks the title against the event name, not a sample", () => {
-        const short = liveTextWarnings(defaultLiveLayout, "CTF 2026");
-        const long = liveTextWarnings(defaultLiveLayout, "Регіональні змагання з кібербезпеки серед команд закладів вищої освіти Харківщини та сусідніх областей, відкритий кваліфікаційний етап 2026");
+        const short = liveTextWarnings(defaultLiveLayout(), "CTF 2026");
+        const long = liveTextWarnings(defaultLiveLayout(), "Регіональні змагання з кібербезпеки серед команд закладів вищої освіти Харківщини та сусідніх областей, відкритий кваліфікаційний етап 2026");
         expect(short.some(item => item.id === "title")).toBe(false);
         expect(long.some(item => item.id === "title")).toBe(true);
     });

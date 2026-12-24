@@ -1,11 +1,11 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {QuestionChoices, QuestionChoiceVariant} from "@/api/manageCorrections";
 import type {AnswerOptions} from "@/api/participantChallenges";
 import {ChoiceAnswer} from "@/components/event/challenges/ChoiceAnswer";
 import type {Choice} from "@/components/event/challenges/answerChoice";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {choiceWords} from "./choiceWords";
 
 // The same fields the participant answers with, over the items of one variant.
@@ -19,6 +19,7 @@ export function ChoiceCorrection({type, variants, variant, onVariant, value, onC
     type: QuestionChoices["Type"]; variants: QuestionChoiceVariant[]; variant: QuestionChoiceVariant; onVariant: (index: number) => void;
     value: Choice; onChange: (value: Choice) => void; error?: string;
 }) {
+    const t = useT()
     const label = (item: QuestionChoiceVariant) => t("manage.corrections.variantOption", {number: item.VariantIndex + 1, teams: item.Teams});
     const key = choiceWords(variant, variant.Key);
     return <div className={`ib-field${error ? " is-invalid" : ""}`}>

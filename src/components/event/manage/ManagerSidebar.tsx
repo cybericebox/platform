@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {Fragment, useEffect, useState, type RefObject} from "react";
 import Link from "next/link";
 import {
@@ -66,7 +67,7 @@ type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideI
 type Group = {id: string; label: string; icon: LucideIcon; items: Item[]};
 
 // Pause: return it to the navigation once an event pause mechanism exists.
-const groups: Group[] = [
+const groups = (): Group[] => [
     {id: "event", label: t("manage.nav.group.event"), icon: Flag, items: [
         {href: "/manage/now", label: t("manage.nav.now"), icon: Clock},
         {href: "/manage/settings", label: t("manage.nav.settings"), icon: Settings2},
@@ -119,13 +120,13 @@ const groups: Group[] = [
     ]},
 ];
 
-const itemHrefs = groups.flatMap(group => group.items.map(item => item.href));
+const itemHrefs = () => groups().flatMap(group => group.items.map(item => item.href));
 const within = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 // An item is current on its own address and below it, unless a longer item address matches better
 // (“Overview” analytics is not current on “Participants” analytics).
 function isCurrent(pathname: string, href: string) {
-    return within(pathname, href) && !itemHrefs.some(other => other.length > href.length && within(pathname, other));
+    return within(pathname, href) && !itemHrefs().some(other => other.length > href.length && within(pathname, other));
 }
 
 // A cut-off label shows its full text (and page state) in our tooltip on hover.
@@ -155,7 +156,8 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
     onNavigate: () => void;
 }) {
     // The group holding the current page starts open; the reader can open others.
-    const [openGroupID, setOpenGroupID] = useState<string | null>(() => groups.find(group => group.items.some(item => pathname === item.href || pathname.startsWith(`${item.href}/`)))?.id ?? null);
+    const t = useT()
+    const [openGroupID, setOpenGroupID] = useState<string | null>(() => groups().find(group => group.items.some(item => pathname === item.href || pathname.startsWith(`${item.href}/`)))?.id ?? null);
     // A juror who is no organiser sees the page of fair play only.
     const jury = isJuryView(keys);
     const showItem = (item: Item) => jury ? item.href === "/manage/fairplay" : (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive) && (!item.analyticsOnly || !!analytics?.Sections) && (!item.requires || (keys ? keys.includes(item.requires) : canManage));
@@ -178,7 +180,7 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
         </div>
         <nav className="ib-admin-side__nav" aria-label={t("manage.nav.sections")}>
             {!jury && <Link className="ib-admin-side__item" href="/manage" aria-current={pathname === "/manage" ? "page" : undefined} onClick={onNavigate}><LayoutDashboard size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.overview")}</span></Link>}
-            {groups.filter(group => (group.id !== "analytics" || analytics?.Sections) && (!jury || group.items.some(showItem))).map(group => {
+            {groups().filter(group => (group.id !== "analytics" || analytics?.Sections) && (!jury || group.items.some(showItem))).map(group => {
                 const isOpen = jury || openGroupID === group.id;
                 const items = group.items.filter(showItem).map(item => event.Participation === 1 || !item.soloLabel ? item : {...item, label: item.soloLabel, icon: item.soloIcon ?? item.icon});
                 return <section className="ib-admin-side__section" key={group.id}>

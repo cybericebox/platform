@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useMemo, useSyncExternalStore, type ReactNode} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {EventLoadError} from "@/components/event/EventLoadError";
@@ -15,7 +16,6 @@ import {liveSceneLayout} from "@/components/event/live/liveScenes";
 import {livePhoneWidth} from "@/components/event/live/liveText";
 import {useElementSize} from "@/components/event/live/LiveParts";
 import {usePartNamesAtTheirTime} from "@/components/event/live/usePartNamesAtTheirTime";
-import {t} from "@/i18n/t";
 import "./resultsBlock.css";
 
 // The theme of the site, as on <html>: the built-in page follows it (a block keeps the theme of its screen).
@@ -32,6 +32,7 @@ const siteTheme = () => document.documentElement.dataset.theme === "dark" ? "dar
 // part of what the page gets.
 // `builtin` is the results page every event has: the same table without a page or a block.
 export function ResultsBlock({eventID, page, blockID, preview, builtin}: {eventID: string; page?: string; blockID?: string; preview?: boolean; builtin?: boolean}) {
+    const t = useT()
     const ref = page && blockID ? {page, block: blockID} : undefined;
     const readable = builtin || !!ref;
     const screen = useQuery({

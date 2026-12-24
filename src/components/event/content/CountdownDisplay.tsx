@@ -1,7 +1,8 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useState, type CSSProperties} from "react";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 type Unit = "days" | "hours" | "minutes" | "seconds";
@@ -10,6 +11,7 @@ const unit = (value: number, name: Unit) => tPlural(`content.countdown.${name}`,
 export type CountdownDisplay = "segments" | "compact" | "tiles" | "focus" | "dial" | "ledger" | "poster" | "tracks" | "flip" | "ticker" | "stairs" | "orbits" | "matrix" | "ribbon" | "rings";
 
 export function CountdownValue({target, display = "segments", initialNow = 0}: {target: string | null; display?: CountdownDisplay; initialNow?: number}) {
+    const t = useT()
     const [now, setNow] = useState(initialNow);
     useEffect(() => {
         const frame = requestAnimationFrame(() => setNow(Date.now()));

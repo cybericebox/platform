@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRef, useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {getEventHints, setEventHints, type HintsSwitch as Hints} from "@/api/manageChallenges";
@@ -17,6 +18,7 @@ function label({WithHints, Enabled}: Hints): string {
 
 /** The one switch of hints for every task that has them; a single task can still be switched on its own. */
 export function HintsSwitch({eventID, running, canManage, onSwitched}: {eventID: string; running: boolean; canManage: boolean; onSwitched: () => unknown}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const key = hintsSwitchKey(eventID);
     const hints = useQuery({queryKey: key, queryFn: () => getEventHints(eventID), refetchOnWindowFocus: false});

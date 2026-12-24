@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState, type FormEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -14,7 +15,6 @@ import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {useManager} from "@/components/event/manage/ManagerShell";
-import {t} from "@/i18n/t";
 import {durationText, factText, levelLabel, outcomeAction, outcomeLabel, ruleLabel, when} from "./fairplayModel";
 
 type Fields = {outcome?: string; reason?: string; target?: string};
@@ -22,6 +22,7 @@ const code = (error: unknown) => error instanceof ManageApiError ? error.code : 
 
 // A case: the facts, the time line of the two teams side by side, the decisions so far, and one decision with a reason.
 export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: string; taskNames: Record<string, string>; canDecide: boolean; onClose: () => void}) {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();

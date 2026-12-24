@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {getManageStages} from "@/api/manageStages";
@@ -7,7 +8,6 @@ import {useManager} from "@/components/event/manage/ManagerShell";
 import {localFromISO} from "@/components/ui/dateTimePicker";
 import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {useJournalOptions} from "../journalShared";
 import type {AnalyticsFilters} from "./useAnalyticsFilters";
 import "./analytics.css";
@@ -17,6 +17,7 @@ const minute = (iso: string | null) => iso ? Math.floor(Date.parse(iso) / 60_000
 
 // Period (the whole event, one of its stages or a range of one's own), then team or participant, then task.
 export function AnalyticsFilterRow({filters, team = false, task = false}: {filters: AnalyticsFilters; team?: boolean; task?: boolean}) {
+    const t = useT()
     const {event} = useManager();
     const teamMode = event.Participation === 1;
     const options = useJournalOptions();

@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
 import {analyticsExportPath, type AnalyticsPeriod} from "@/api/manageAnalytics";
 import {getAnalyticsMatrix} from "@/api/manageAnalyticsTasks";
@@ -8,7 +10,6 @@ import {ManageTable, ManageTablePagination, ManageTableSearch, type ManageTableS
 import {SortHeader} from "@/components/event/manage/TableFilters";
 import {sortRows} from "@/components/event/manage/tableFilterModel";
 import {useTableState} from "@/components/event/manage/useTableState";
-import {t} from "@/i18n/t";
 import {useModeText} from "../modeText";
 import {CsvButton} from "../progress/CsvButton";
 import {filterMatrixTeams, matrixHasData, matrixIndex, matrixSortValue} from "../progress/progressModel";
@@ -16,12 +17,13 @@ import {SectionBlock} from "../tasks/SectionBlock";
 import {PROGRESS_POLL_SECONDS} from "./ScoreBlock";
 import "../tasks/tasks.css";
 
-const number = new Intl.NumberFormat("uk-UA");
-const stamp = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
-const cellTime = new Intl.DateTimeFormat("uk-UA", {hour: "2-digit", minute: "2-digit"});
+const number = () => new Intl.NumberFormat(getLocale());
+const stamp = () => new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
+const cellTime = () => new Intl.DateTimeFormat(getLocale(), {hour: "2-digit", minute: "2-digit"});
 
 // Who solved and who tried what: a row per team, a column per task, narrowed by the page's filters.
 export function MatrixBlock({period, team, task}: {period: AnalyticsPeriod; team: string | null; task: string | null}) {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const {tm} = useModeText();
@@ -58,12 +60,12 @@ export function MatrixBlock({period, team, task}: {period: AnalyticsPeriod; team
                 footer={<ManageTablePagination event={event} page={current} pageSize={table.pageSize} total={teams.length} hasNext={current < pages} busy={matrix.isPlaceholderData} onPrevious={() => table.setPage(current - 1)} onNext={() => table.setPage(current + 1)} onPageSize={table.setPageSize} />}>
                 <tbody>{pageTeams.map(team => <tr key={team.TeamID}>
                     <td>{team.Name}</td>
-                    <td className="ib-num">{number.format(team.Points)}</td>
+                    <td className="ib-num">{number().format(team.Points)}</td>
                     {tasks.map(task => {
                         const item = cell?.(team.TeamID, task.ChallengeID);
                         if (!item || item.kind === "untouched") return <td key={task.ChallengeID}><span className="event-analytics-tasks__cell event-analytics-tasks__cell--untouched">—</span></td>;
                         return <td key={task.ChallengeID}>{item.kind === "solved" && item.solvedAt
-                            ? <time className="event-analytics-tasks__cell event-analytics-tasks__cell--solved" dateTime={item.solvedAt} role="img" aria-label={t("manage.analytics.progress.matrix.solvedTitle", {time: stamp.format(new Date(item.solvedAt)), attempts: item.attempts})} data-own-tip={t("manage.analytics.progress.matrix.solvedTitle", {time: stamp.format(new Date(item.solvedAt)), attempts: item.attempts})}>{cellTime.format(new Date(item.solvedAt))}</time>
+                            ? <time className="event-analytics-tasks__cell event-analytics-tasks__cell--solved" dateTime={item.solvedAt} role="img" aria-label={t("manage.analytics.progress.matrix.solvedTitle", {time: stamp().format(new Date(item.solvedAt)), attempts: item.attempts})} data-own-tip={t("manage.analytics.progress.matrix.solvedTitle", {time: stamp().format(new Date(item.solvedAt)), attempts: item.attempts})}>{cellTime().format(new Date(item.solvedAt))}</time>
                             : <span className="event-analytics-tasks__cell event-analytics-tasks__cell--tried" role="img" aria-label={t("manage.analytics.progress.matrix.triedTitle", {attempts: item.attempts})} data-own-tip={t("manage.analytics.progress.matrix.triedTitle", {attempts: item.attempts})}>{item.attempts}</span>}</td>;
                     })}
                 </tr>)}</tbody>

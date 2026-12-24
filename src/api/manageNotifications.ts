@@ -10,7 +10,7 @@ const signal = (type: string, group: string) => ({
     description: t(`manage.notifications.signal.${type}.description`),
     group: t(`manage.notifications.group.${group}`),
 });
-export const signalLabels: Record<string, {title: string; description: string; group: string}> = {
+export const signalLabels = (): Record<string, {title: string; description: string; group: string}> => ({
     "participant.approval_registration.submitted": signal("participant.approval_registration.submitted", "registration"),
     "participant.approval_registration.approved": signal("participant.approval_registration.approved", "registration"),
     "participant.approval_registration.rejected": signal("participant.approval_registration.rejected", "registration"),
@@ -23,20 +23,20 @@ export const signalLabels: Record<string, {title: string; description: string; g
     "participant.event.start_reminder": signal("participant.event.start_reminder", "event"),
     "participant.event.finished": signal("participant.event.finished", "event"),
     "participant.event.results_published": signal("participant.event.results_published", "event"),
-};
+});
 
-const otherGroup = t("manage.notifications.group.other");
+const otherGroup = () => t("manage.notifications.group.other");
 
 // Label of a notification type; an unknown type falls back to its raw name.
 export function signalLabel(signal: string): {title: string; description: string; group: string} {
-    return signalLabels[signal] ?? {title: signal, description: "", group: otherGroup};
+    return signalLabels()[signal] ?? {title: signal, description: "", group: otherGroup()};
 }
 
 // Types shown on a channel page come from the subscription rows of that
 // channel (the server omits rows that are never delivered), ordered like the
 // label map; unknown types go last.
 export function channelSignals(rows: {SignalType: string; Channel: string}[], channel: "in_app" | "email"): string[] {
-    const known = Object.keys(signalLabels);
+    const known = Object.keys(signalLabels());
     const rank = (signal: string) => {const index = known.indexOf(signal); return index === -1 ? known.length : index;};
     return [...new Set(rows.filter(row => row.Channel === channel).map(row => row.SignalType))]
         .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));

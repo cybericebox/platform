@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import {SHOWING} from "./showingModel";
 import {taskKind} from "./taskRowModel";
 import type {EventBoardChallenge} from "@/api/manageChallenges";
@@ -72,7 +73,7 @@ export function taskStats(sets: BoardSet[], {stageOrder = [], now = Date.now()}:
     }
     stats.byDifficulty = tally(difficulties, difficultyOrder);
     const byCategory = tally(categories);
-    const named = byCategory.filter(bucket => bucket.key !== null).sort((a, b) => b.count - a.count || a.key!.localeCompare(b.key!, "uk"));
+    const named = byCategory.filter(bucket => bucket.key !== null).sort((a, b) => b.count - a.count || a.key!.localeCompare(b.key!, getLocale()));
     stats.byCategory = [...named, ...byCategory.filter(bucket => bucket.key === null)];
     stats.byStage = tally(stages, stageOrder);
     return stats;

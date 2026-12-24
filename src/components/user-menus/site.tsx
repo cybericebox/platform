@@ -34,6 +34,7 @@ export function useThemeChoice(): readonly [string | null, (value: string) => vo
 }
 
 export function useHeaderText() {
+  useLang()
   return { t: useT() as (key: string, vars?: Record<string, string | number>) => string, locale: getLocale(), keepBrand, errorText: (error: unknown): string => apiErrorText(error) }
 }
 

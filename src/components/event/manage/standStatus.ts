@@ -4,13 +4,13 @@ import {t} from "@/i18n/t";
 
 export type StatusTone = "neutral" | "progress" | "ok" | "danger";
 
-export const standStatusLabel: Record<StandStatus, string> = {
+export const standStatusLabel = (): Record<StandStatus, string> => ({
     not_deployed: t("manage.stand.status.notDeployed"),
     creating: t("manage.stand.status.creating"),
     ready: t("manage.stand.status.ready"),
     failed: t("manage.stand.status.failed"),
     removed: t("manage.stand.status.removed"),
-};
+});
 
 export const standStatusTone: Record<StandStatus, StatusTone> = {
     not_deployed: "neutral",
@@ -20,12 +20,12 @@ export const standStatusTone: Record<StandStatus, StatusTone> = {
     removed: "neutral",
 };
 
-export const labStatusLabel: Record<LabStatus, string> = {
+export const labStatusLabel = (): Record<LabStatus, string> => ({
     pending: t("manage.stand.status.creating"),
     ready: t("manage.stand.status.ready"),
     failed: t("manage.stand.status.failed"),
     removed: t("manage.stand.status.removed"),
-};
+});
 
 export const labStatusTone: Record<LabStatus, StatusTone> = {
     pending: "progress",
@@ -34,7 +34,7 @@ export const labStatusTone: Record<LabStatus, StatusTone> = {
     removed: "neutral",
 };
 
-export const readinessLabel = {preparing: t("manage.stand.readiness.preparing"), ready: t("manage.stand.readiness.ready"), available: t("manage.stand.readiness.available")} as const;
+export const readinessLabel = () => ({preparing: t("manage.stand.readiness.preparing"), ready: t("manage.stand.readiness.ready"), available: t("manage.stand.readiness.available")} as const);
 
 export function standTeamName(stand: Pick<ManageStand, "Moderators" | "TeamName" | "TeamID">): string {
     if (stand.Moderators) return t("manage.stand.moderatorsTeam");

@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {JournalEntry} from "@/api/manageJournal";
 import {t} from "@/i18n/t";
 
@@ -18,7 +19,7 @@ function known(key: string, raw: string): string {
 export const actionLabel = (action: string) => known(`manage.eventJournal.action.${action}`, action);
 export const groupLabel = (group: string) => known(`manage.eventJournal.group.${group}`, group);
 export const objectLabel = (type: string) => known(`manage.eventJournal.object.${type}`, type);
-const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase("uk-UA") + text.slice(1);
+const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase(getLocale()) + text.slice(1);
 export const factLabel = (key: string) => upperFirst(known(`manage.eventJournal.fact.${key}`, key.replaceAll("_", " ")));
 
 // Facts whose value is a code of a closed list, and the codes the backend writes for each: every one has its word in the
@@ -162,7 +163,7 @@ function valueWord(key: string, value: unknown, labels: Labels): string | typeof
         return parts.includes(UNKNOWN) ? UNKNOWN : parts.join(", ");
     }
     if (typeof value === "string" && isoTime.test(value) && !Number.isNaN(Date.parse(value))) {
-        return new Date(value).toLocaleString("uk-UA", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
+        return new Date(value).toLocaleString(getLocale(), {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
     }
     if (typeof value === "string" && isID.test(value)) return labels[value] ?? missingName(key);
     return String(value);

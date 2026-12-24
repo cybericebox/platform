@@ -8,8 +8,8 @@ import {hasBanners} from "@/api/pulse";
 import {CircleAlert, Info, TriangleAlert, X} from "lucide-react";
 import {dismissPersonalBanner, getSiteBanners, type VisibleBanner} from "@/api/siteBanners";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t, tPlural} from "@/i18n/t";
-import {useLang} from "@/i18n/useT";
+import { tPlural } from "@/i18n/t";
+import { useLang, useT } from "@/i18n/useT";
 import { keepBrand } from "@/i18n/brand";
 import "@/styles/event-site-banners.css";
 import {siteBannerDismissedKey} from "@/utils/storageKeys";
@@ -32,6 +32,7 @@ export function safeBannerLink(url: string): boolean {
 // the shared ds-v2 banner (no left accent border, no shadow), used both by the
 // site and by the live preview in the banner editor.
 export function SiteBanner({banner, onDismiss, actions}: {banner: SiteBannerData; onDismiss?: () => void; actions?: ReactNode}) {
+    const t = useT()
     const lang = useLang();
     const Icon = icons[banner.Level];
     const link = safeLinkHref(banner.LinkURL, {schemes: ["https:", "http:"]});
@@ -113,6 +114,7 @@ export function SiteBannerBar({eventID}: {eventID: string}) {
 }
 
 function OtherAnnouncements({banners, onDismiss}: {banners: VisibleBanner[]; onDismiss: (banner: VisibleBanner) => void}) {
+    const t = useT()
     const titleID = useId();
     const titleRef = useRef<HTMLHeadingElement>(null);
     return <Popover.Root modal={false}>

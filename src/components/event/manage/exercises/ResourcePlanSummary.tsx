@@ -1,18 +1,20 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState} from "react";
 import {ChevronRight} from "lucide-react";
 import {useQuery} from "@tanstack/react-query";
 import {getEventResourcePlan, type EventExerciseAttachment} from "@/api/manageChallenges";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 import {NoAgentFitsTag, ResourceHeavyTag} from "./ResourceMarks";
 import {amountText, formatCpu, formatMemory, hasResources} from "./resourceModel";
 
 // The resources the event reserves: per task the largest variant, the lab group's own pods (VPN, gateway)
 // as a separate line, the total per team and for all teams. Shown only when the event has sets with devices.
 export function ResourcePlanSummary({eventID, attachments}: {eventID: string; attachments: EventExerciseAttachment[]}) {
+    const t = useT()
     const needed = attachments.some(attachment => hasResources(attachment.Resources));
     const bodyID = useId();
     const query = useQuery({queryKey: ["event-resource-plan", eventID], queryFn: () => getEventResourcePlan(eventID), enabled: needed, refetchOnWindowFocus: false, retry: false});

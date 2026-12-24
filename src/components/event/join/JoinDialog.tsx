@@ -1,15 +1,16 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {ReactNode} from "react";
 import Link from "next/link";
 import {DialogModal} from "../DialogModal";
 import {joinResultIcons} from "./JoinResultCard";
 import type {JoinOutcome} from "./joinPreviewModel";
-import {t} from "@/i18n/t";
 
 // Registration stays over the event landing. A pending or rejected application
 // can only close the dialog; team navigation requires an approved application.
 export function JoinDialog({outcome, teamMode, onClose, tools, title, resultTitle, resultText, children}: {outcome?: JoinOutcome; teamMode: boolean; onClose: () => void; children?: ReactNode; tools?: ReactNode; title?:string; resultTitle?:string; resultText?:string}) {
+    const t = useT()
     const Icon = outcome ? joinResultIcons[outcome] : null;
     return <DialogModal open onClose={onClose} title={outcome ? resultTitle ?? t(`joinPreview.result.${outcome}.title`) : title ?? t("join.title")} size={outcome ? "sm" : "md"} headerActions={tools}
         footer={outcome ? outcome === "approved"

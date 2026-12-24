@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState, type ReactNode} from "react";
 import {CircleHelp} from "lucide-react";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
-import {t} from "@/i18n/t";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 
@@ -46,6 +46,7 @@ const hexPattern = /^#[0-9a-fA-F]{6}$/;
 export function LiveColorField({label, help, value, disabled, warning, onChange}: {
     label: string; help?: string; value: string; disabled: boolean; warning?: ReactNode; onChange: (value: string) => void;
 }) {
+    const t = useT()
     const [draft, setDraft] = useState<string | null>(null);
     const shown = draft ?? value;
     const error = draft !== null && !hexPattern.test(draft) ? t("manage.live.color.invalid") : null;
@@ -83,6 +84,7 @@ export function LiveSegmented<T extends string>({label, help, value, options, di
 
 // An on/off setting: the switch with its label beside it and the (?) help.
 export function LiveSwitch({label, help, checked, disabled, onChange}: {label: string; help: string; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void}) {
+    const t = useT()
     return <div className="event-live-switch">
         <EventSwitch checked={checked} disabled={disabled} onCheckedChange={onChange} label={label} />
         <EventTooltip help content={<span className="event-brand-tooltip-copy">{help}</span>}>{id => <button className="event-brand-help" type="button" aria-label={t("manage.fields.aboutField", {title: label})} aria-describedby={id}><CircleHelp size={15} /></button>}</EventTooltip>

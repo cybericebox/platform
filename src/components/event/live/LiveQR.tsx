@@ -1,8 +1,8 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useState} from "react";
 import QRCode from "qrcode";
-import {t} from "@/i18n/t";
 
 // Site paths such as /register are not scannable on their own: resolve them
 // against the event site the live screen is served from. Anything else (a
@@ -16,6 +16,7 @@ export function absoluteLiveURL(value: string, origin: string): string {
 // The code is always dark on a white tile with a 4-module quiet zone, so it
 // scans on both themes; the caption goes under it.
 export function LiveQR({value, caption}: {value: string; caption: string}) {
+    const t = useT()
     const [code, setCode] = useState({target: "", image: ""});
     useEffect(() => {
         let active = true;

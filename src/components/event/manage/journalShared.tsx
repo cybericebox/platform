@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useQuery} from "@tanstack/react-query";
 import {getModeratorResults} from "@/api/manageResults";
 import {getManageParticipants, type ManageParticipant} from "@/api/manageParticipants";
@@ -15,7 +17,7 @@ import "./journal.css";
 const all = "all";
 
 // Times are shown in the viewer's own time zone; the table header names it.
-export const journalTime = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit"});
+export const journalTime = () => new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit"});
 
 // Challenge filter options: every active board challenge of the event.
 async function listChallengeOptions(eventID: string) {
@@ -39,6 +41,7 @@ async function listParticipants(eventID: string): Promise<ManageParticipant[]> {
 // Filter options shared by both journal views: teams (or solo participants),
 // team members and tasks.
 export function useJournalOptions() {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const teamMode = event.Participation === 1;
@@ -54,6 +57,7 @@ export function useJournalOptions() {
 
 // Period bounds of a journal toolbar: the date-time picker in local time.
 export function PeriodFilters({from, to, onChange}: {from: string; to: string; onChange: (patch: {from?: string; to?: string}) => void}) {
+    const t = useT()
     return <>
         <div className="event-journal__period"><span>{t("manage.attempts.filter.from")}</span><EventDateTimePicker ariaLabel={t("manage.attempts.filter.from")} value={from} placeholder={t("manage.attempts.filter.anyTime")} allowClear onChange={value => onChange({from: value})} /></div>
         <div className="event-journal__period"><span>{t("manage.attempts.filter.to")}</span><EventDateTimePicker ariaLabel={t("manage.attempts.filter.to")} value={to} placeholder={t("manage.attempts.filter.anyTime")} allowClear onChange={value => onChange({to: value})} /></div>
@@ -62,6 +66,7 @@ export function PeriodFilters({from, to, onChange}: {from: string; to: string; o
 // The filters both journal tables share: team (or solo participant), team member, task and period. They are named
 // in the address as links to the journal have always named them (?teamId=…&challengeId=…&from=…).
 export function useJournalFilterSpecs(): FilterSpec[] {
+    const t = useT()
     const teamMode = useManager().event.Participation === 1;
     const options = useJournalOptions();
     // The first option of each list is “all of them”, which a filter does not need.

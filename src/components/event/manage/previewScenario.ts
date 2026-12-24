@@ -6,19 +6,19 @@ export type PreviewViewer = "guest" | "participant" | "moderator";
 export type PreviewPhase = "before" | "during" | "after";
 export type PreviewRegistration = "open" | "closed";
 
-export const previewViewers: {value: PreviewViewer; label: string}[] = [
+export const previewViewers = (): {value: PreviewViewer; label: string}[] => [
     {value: "guest", label: t("manage.editor.preview.guest")},
     {value: "participant", label: t("manage.editor.preview.participant")},
     {value: "moderator", label: t("manage.editor.preview.moderator")},
 ];
 
-export const previewPhases: {value: PreviewPhase; label: string}[] = [
+export const previewPhases = (): {value: PreviewPhase; label: string}[] => [
     {value: "before", label: t("manage.editor.preview.before")},
     {value: "during", label: t("manage.editor.preview.during")},
     {value: "after", label: t("manage.editor.preview.after")},
 ];
 
-export const previewRegistrations: {value: PreviewRegistration; label: string}[] = [
+export const previewRegistrations = (): {value: PreviewRegistration; label: string}[] => [
     {value: "open", label: t("manage.editor.preview.registrationOpen")},
     {value: "closed", label: t("manage.editor.preview.registrationClosed")},
 ];

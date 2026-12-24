@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {toastFailure} from "@/components/ui/toastApiError";
@@ -13,7 +14,6 @@ import {SortHeader} from "@/components/event/manage/TableFilters";
 import {sortRows, type SortValue} from "@/components/event/manage/tableFilterModel";
 import {useTableState} from "@/components/event/manage/useTableState";
 import {EventButton} from "@/components/ui/EventButton";
-import {t} from "@/i18n/t";
 import {percent} from "./analyticsModel";
 import {formatCount, formatDateTime, formatDuration, noValue} from "./analyticsFormat";
 import {AnalyticsChart} from "./AnalyticsChart";
@@ -23,6 +23,7 @@ import {funnelOption, rankingOption, taskRatesOption} from "./reportCharts";
 import "./analyticsReport.css";
 
 function ChartBlock({title, subtitle, option, ready, height = 300, emptyMessage}: {title: string; subtitle?: string; option: () => object; ready: boolean; height?: number; emptyMessage: string}) {
+    const t = useT()
     const {event} = useManager();
     return <section className="event-analytics__block event-report__block" aria-label={title}>
         <div className="event-analytics__block-head"><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
@@ -32,6 +33,7 @@ function ChartBlock({title, subtitle, option, ready, height = 300, emptyMessage}
 }
 
 function KeyNumbers({report}: {report: Report}) {
+    const t = useT()
     const stands = report.Stands;
     const {teamMode, tm} = useModeText();
     return <AnalyticsStatGrid label={t("manage.analytics.report.numbers.label")}>
@@ -53,6 +55,7 @@ function useSorted<T>(rows: T[], prefix: string, valueOf: (row: T, key: string) 
 }
 
 function RankingTable({rows}: {rows: ReportRank[]}) {
+    const t = useT()
     const {event} = useManager();
     const {tm} = useModeText();
     const {sorted, head} = useSorted(rows, "rank.", (row, key) => key === "rank" ? row.Rank : key === "name" ? row.Name : key === "points" ? row.Points
@@ -79,6 +82,7 @@ function RankingTable({rows}: {rows: ReportRank[]}) {
 }
 
 function TasksTable({rows}: {rows: ReportTask[]}) {
+    const t = useT()
     const {event} = useManager();
     const {tm} = useModeText();
     const {sorted, head} = useSorted(rows, "tasks.", (row, key) => key === "name" ? row.Name : key === "points" ? row.Points : key === "tried" ? row.TeamsAttempted
@@ -117,6 +121,7 @@ export function useReport() {
 }
 
 export function ReportActions({ready}: {ready: boolean}) {
+    const t = useT()
     const eventID = useManager().event.EventID;
     const canExport = useCanExport();
     const [downloading, setDownloading] = useState(false);
@@ -136,6 +141,7 @@ export function ReportActions({ready}: {ready: boolean}) {
 
 // The numbers, places and tasks of a finished event.
 export function ReportSections({report}: {report: Report}) {
+    const t = useT()
     const {teamMode, tm} = useModeText();
     return <>
         <header className="event-report__head">

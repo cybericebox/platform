@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useMemo, useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -21,7 +22,6 @@ import {toastFailure} from "@/components/ui/toastApiError";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
-import {t} from "@/i18n/t";
 import {formatDateTime} from "@/utils/dateTime";
 import {countStates, deadlineMatters, decisionsFor, MAX_REASON, reasonValid, stateTone, type DecisionAction} from "./requirementsModel";
 
@@ -30,6 +30,7 @@ export {deliveriesKey};
 
 // The reason of a return or a waiver: required, with its error beside it (the server's 21333 lands here too).
 function ReasonDialog({action, name, onClose, onSend}: {action: "return" | "waive"; name: string; onClose: () => void; onSend: (reason: string) => Promise<void>}) {
+    const t = useT()
     const [reason, setReason] = useState("");
     const [touched, setTouched] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -61,6 +62,7 @@ function ReasonDialog({action, name, onClose, onSend}: {action: "return" | "waiv
 
 // The answer of one person (or of the member who answered for a team), read-only.
 function AnswerDialog({eventID, formID, row, name, onClose}: {eventID: string; formID: string; row: FormDelivery; name: string; onClose: () => void}) {
+    const t = useT()
     const answers = useQuery({queryKey: ["event-management-generic-form-answers", eventID, formID], queryFn: () => getManageGenericFormAnswers(eventID, formID), refetchOnWindowFocus: false});
     const author = row.AnsweredBy ?? row.UserID;
     const answer = answers.data?.find(item => item.UserID === author);
@@ -73,6 +75,7 @@ function AnswerDialog({eventID, formID, row, name, onClose}: {eventID: string; f
 
 // Who has answered and what the organiser decides. A requirement of a team has one row per team.
 export function DeliveriesPanel({event, formID, canDecide, initialState}: {event: PublicEventInfo; formID: string; canDecide: boolean; initialState?: RequirementState}) {
+    const t = useT()
     const eventID = event.EventID;
     const queryClient = useQueryClient();
     const key = deliveriesKey(eventID, formID);

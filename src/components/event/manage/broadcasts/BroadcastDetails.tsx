@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link";
 import {keepPreviousData, useInfiniteQuery, useQuery} from "@tanstack/react-query";
 import {ArrowLeft} from "lucide-react";
@@ -23,14 +24,15 @@ function deliveryStatus(delivery: BroadcastDelivery): {label: string; className:
     const status = delivery.TargetStatus || delivery.DispatchStatus;
     // Done with a note: deliberately not sent.
     if (status === "done" && delivery.Error) return {label: t("manage.broadcasts.skippedStatus"), className: "is-1"};
-    if (status === "done") return {label: mailResultLabels.done, className: "is-2"};
-    if (status === "error") return {label: mailResultLabels.error, className: "is-3"};
+    if (status === "done") return {label: mailResultLabels().done, className: "is-2"};
+    if (status === "error") return {label: mailResultLabels().error, className: "is-3"};
     return {label: t("manage.mail.journal.pending"), className: "is-1"};
 }
 
 // One broadcast: the facts, the message as it was sent and every recipient with
 // the outcome, failures first.
 export function BroadcastDetails({broadcastID}: {broadcastID: string}) {
+    const t = useT()
     const {event} = useManager();
     const eventID = event.EventID;
     const broadcast = useQuery({

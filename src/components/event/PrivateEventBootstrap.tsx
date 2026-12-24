@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {createContext, useContext, useEffect, type ReactNode} from "react";
 import Link from "next/link";
 import {usePathname} from "next/navigation";
@@ -16,7 +17,6 @@ import {EventBrandProvider} from "./EventBrandLogo";
 import {useEventFavicon} from "./useEventFavicon";
 import {OutageShell} from "./OutageShell";
 import {loadFailure} from "@/utils/loadFailure";
-import {t} from "@/i18n/t";
 
 const PrivateEventContext = createContext<PublicEventInfo | null>(null);
 
@@ -25,6 +25,7 @@ export function usePrivateEvent(): PublicEventInfo | null {
 }
 
 export function PrivateEventBootstrap({children, initialEvent}: {children: ReactNode; initialEvent?: PublicEventInfo}) {
+    const t = useT()
     const pathname = usePathname();
     const identity = useQuery({
         queryKey: ["event-manager-public-info"], queryFn: getClientEventInfo, enabled: !initialEvent,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRememberedState} from "@/utils/rememberedState";
 
 import {EventLoading} from "@/components/event/EventLoading";
@@ -10,9 +11,9 @@ import {SignInCodeSetting} from "./SignInCodeSetting";
 import {registrationTabFromParam, registrationTabHref, registrationTabs, type RegistrationTab} from "./registrationTabs";
 import {useManager} from "./ManagerShell";
 import {ManageTabs, manageTabID, manageTabPanelID} from "./ManageTabs";
-import {t} from "@/i18n/t";
 
 export function RegistrationSection({initialTab}: {initialTab: string | undefined}) {
+    const t = useT()
     const {event} = useManager();
     const teamMode = event.Participation === 1;
     const [selected, setSelected] = useRememberedState<string | undefined>(`registration ${initialTab ?? ""}`, initialTab);

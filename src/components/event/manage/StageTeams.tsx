@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState, type FormEvent} from "react";
 import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -47,6 +48,7 @@ function losingText(names: string[], count: number): string {
 }
 
 export function StageTeamsLine({eventID, stage, others, canRead, canEdit}: {eventID: string; stage: ManageStage; others: ManageStage[]; canRead: boolean; canEdit: boolean}) {
+    const t = useT()
     const [open, setOpen] = useState(false);
     const teams = useQuery({queryKey: stageTeamsKey(eventID, stage.ID), queryFn: () => getStageTeams(eventID, stage.ID), enabled: canRead, refetchOnWindowFocus: false, placeholderData: keepPreviousData});
     if (!canRead) return null;
@@ -60,6 +62,7 @@ export function StageTeamsLine({eventID, stage, others, canRead, canEdit}: {even
 }
 
 function StageTeamsDialog({eventID, stage, others, current, onClose}: {eventID: string; stage: ManageStage; others: ManageStage[]; current: StageTeams; onClose: () => void}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [mode, setMode] = useState(current.Mode === CHOSEN ? CHOSEN : EVERYBODY);
     const [chosen, setChosen] = useState<string[]>(() => current.Teams.map(team => team.TeamID));

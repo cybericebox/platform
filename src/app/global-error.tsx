@@ -1,5 +1,6 @@
 'use client'
 
+import { useT } from "@/i18n/useT"
 import "./globals.css";
 import "@/styles/tokens.css";
 import "@/styles/base.css";
@@ -12,7 +13,6 @@ import {GeistSans} from "geist/font/sans";
 import {GeistMono} from "geist/font/mono";
 import {EventErrorScreen} from "@/components/event/EventErrorScreen";
 import {applyTheme, readThemeChoice, resolveTheme} from "@/utils/theme";
-import {t} from "@/i18n/t";
 import {getLang} from "@/utils/language";
 
 // Root layout failed: this replaces the whole document, so the event data and its brand
@@ -21,6 +21,7 @@ export default function GlobalError({error, retry}: {
     error: Error & {digest?: string}
     retry: () => void
 }) {
+    const t = useT()
     useEffect(() => {
         installChunkRecovery(window).recover(error);
         // hydration keeps a server-rendered data-theme; set the saved theme after mount

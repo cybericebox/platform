@@ -1,16 +1,17 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link";
 import {useQuery} from "@tanstack/react-query";
 import {getManageConfig, getManageLifecycle} from "@/api/manage";
 import {getEventExerciseAttachments} from "@/api/manageChallenges";
-import {t} from "@/i18n/t";
 import {infrastructureMismatch} from "./attachmentModel";
 import "./challengesManage.css";
 
 // Blocking issues of the challenges for the overview: sets that need
 // infrastructure on an event without it. Nothing while loading or fine.
 export function ChallengeBlockers({eventID}: {eventID: string}) {
+    const t = useT()
     const config = useQuery({queryKey: ["event-management-config", eventID], queryFn: () => getManageConfig(eventID), refetchOnWindowFocus: false});
     const lifecycle = useQuery({queryKey: ["event-management-lifecycle", eventID], queryFn: () => getManageLifecycle(eventID), refetchOnWindowFocus: false});
     const attachments = useQuery({queryKey: ["event-exercise-attachments", eventID], queryFn: () => getEventExerciseAttachments(eventID), refetchOnWindowFocus: false});

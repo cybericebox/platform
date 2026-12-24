@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useParticipantPreview} from "../ParticipantPreview";
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
@@ -21,7 +22,6 @@ import {EventButton} from "@/components/ui/EventButton";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {eventRoleLabel} from "@/utils/roles";
-import {t} from "@/i18n/t";
 import {AnswersCard} from "./AnswersCard";
 import {CategoryChartCard, Card, PointsChartCard, SolvesTable, StatTiles, statTiles, formatNumber, type BlockState} from "./participationBlocks";
 import {changedEditableAnswers} from "./participationModel";
@@ -31,6 +31,7 @@ import {useEventAccent} from "./useEventAccent";
 import {useParticipationStats} from "./useParticipationStats";
 
 function PseudonymEditor({info, eventID}: {info: ParticipantEventInfo; eventID: string}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [editing, setEditing] = useSessionDraftState("profile-editing", false, {dirty: () => false});
     const [valueEdit, setValue] = useSessionDraftState<string | null>("profile-pseudonym", null);
@@ -73,6 +74,7 @@ function PseudonymEditor({info, eventID}: {info: ParticipantEventInfo; eventID: 
 }
 
 function VpnCard() {
+    const t = useT()
     const vpn = useEventVpn();
     if (!vpn.available) return null;
     return <Card title={t("participation.vpn.title")}>
@@ -85,6 +87,7 @@ function VpnCard() {
 export function ProfileTab({event, info, team, finished, preview, now, onOpenTeam}: {
     event: PublicEventInfo; info: ParticipantEventInfo | null; team: OwnTeam | null; finished: boolean; preview: boolean; now: number; onOpenTeam: () => void;
 }) {
+    const t = useT()
     const simulation = useParticipantPreview(event.EventID);
     const queryClient = useQueryClient();
     const accent = useEventAccent();

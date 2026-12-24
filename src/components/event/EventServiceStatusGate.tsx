@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent} from "react";
 import {useRouter} from "next/navigation";
 import {useQueryClient} from "@tanstack/react-query";
@@ -14,7 +15,6 @@ import {
     startOutageGrace,
     subscribeServiceStatus,
 } from "@/utils/serviceStatus";
-import {t} from "@/i18n/t";
 import "@/styles/service-down.css";
 
 // The element AppShell wraps around the shell: the overlay dims it and makes it inert.
@@ -32,6 +32,7 @@ function backoff(attempt: number): number {
 }
 
 function OutageOverlay({onCheck}: {onCheck: () => Promise<void>}) {
+    const t = useT()
     const cardRef = useRef<HTMLDivElement>(null);
     const titleId = useId();
     const textId = useId();

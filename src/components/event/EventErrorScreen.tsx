@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {MouseEvent} from "react";
 import {t} from "@/i18n/t";
 import {feedbackHref} from "@/utils/feedback";
@@ -18,6 +19,7 @@ export function goBack() {
 // time are known only in the browser). An API error carries the reference number; a crash carries the
 // trimmed message, the app name and the build version. No personal data beyond what the user types.
 function ReportLink({ticket, message}: {ticket?: string; message: string}) {
+    const t = useT()
     const email = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() ?? "";
     function fill(event: MouseEvent<HTMLAnchorElement>) {
         const common = {url: window.location.href, time: new Date().toISOString()};
@@ -46,6 +48,7 @@ export function EventErrorScreen({onRetry, title = t("error.page.title"), body, 
     page?: boolean;
     error?: unknown;
 }) {
+    const t = useT()
     const code = platformErrorCode(error);
     const fields = error && typeof error === "object" ? error as {status?: unknown; requestId?: unknown} : {};
     const status = fields.status;

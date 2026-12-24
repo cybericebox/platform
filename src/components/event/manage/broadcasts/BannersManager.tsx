@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useRef, useState} from "react";
@@ -38,6 +39,7 @@ function saveErrorMessage(error: unknown): string {
 // The live preview and the fields of one banner. The preview is the very
 // component the site renders.
 function BannerFormFields({form, isNew, onChange, disabled, errors: allErrors}: {form: BannerForm; isNew: boolean; onChange: (form: BannerForm) => void; disabled: boolean; errors: BannerErrors}) {
+    const t = useT()
     const set = (patch: Partial<BannerForm>) => onChange({...form, ...patch});
     // An empty new form is not a mistake yet: the missing text shows once the field is left.
     const [textLeft, setTextLeft] = useState(false);
@@ -103,6 +105,7 @@ function bannerWindow(banner: ManageBanner): string {
 // “Banners”: the site banners of the event. Owners and moderators with write
 // access create, edit, switch and delete them; viewers only read.
 export function BannersManager() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();

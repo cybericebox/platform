@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import Link from "next/link";
 import {useQuery} from "@tanstack/react-query";
@@ -12,7 +13,7 @@ import type {ParticipantAnswers} from "@/api/participantForm";
 import {TeamFieldsInputs} from "@/components/event/TeamFieldsInputs";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 import {AnswersList} from "../FieldColumns";
 import {hasStaffFields, StaffFieldsPanel} from "../StaffFieldsPanel";
 import {formFields} from "../listColumns";
@@ -22,6 +23,7 @@ import type {Person, Team} from "./peopleModel";
 // The answers of the registration form of one person (the staff-only fields have their own panel on the old pages and are
 // not shown here).
 export function PersonAnswers({eventID, person}: {eventID: string; person: Person}) {
+    const t = useT()
     const form = useQuery({queryKey: ["event-management-participant-form", eventID], queryFn: () => getManageParticipantForm(eventID), refetchOnWindowFocus: false});
     const fields = formFields(form.data?.Document.blocks);
     if (fields.filter(field => !field.staffOnly).length === 0) return null;
@@ -44,6 +46,7 @@ export function TeamStaffFields({eventID, team, canManage, onSaved}: {eventID: s
 
 // The result of the team in one line with the link to the results.
 export function TeamResultsLine({eventID, team}: {eventID: string; team: Team}) {
+    const t = useT()
     const profile = useQuery({queryKey: ["event-management-team-profile", eventID, team.id], queryFn: () => getManageTeamProfile(eventID, team.id), refetchOnWindowFocus: false, retry: false});
     const results = profile.data?.Results;
     if (!results) return null;
@@ -61,6 +64,7 @@ const staffKeysOf = (fields: ReturnType<typeof formFields>) => new Set(fields.fi
 // The name, the visibility and the team form of one team. The visibility is an instant control (the list changes before the
 // server answers); the name and the answers are saved by their own button.
 export function TeamEditor({eventID, team, onHidden, onSaved}: {eventID: string; team: Team; onHidden: (hidden: boolean) => void; onSaved: () => Promise<void>}) {
+    const t = useT()
     const formQuery = useQuery({queryKey: ["event-management-team-fields", eventID], queryFn: () => getManageTeamFields(eventID), refetchOnWindowFocus: false});
     const fields = formFields(formQuery.data?.Document.blocks);
     const [name, setName] = useState(team.name);

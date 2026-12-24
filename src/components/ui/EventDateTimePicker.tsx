@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {type AriaAttributes, useEffect, useId, useRef, useState, type KeyboardEvent} from "react";
 import * as Popover from "@radix-ui/react-popover";
 import {CalendarDays, ChevronLeft, ChevronRight} from "lucide-react";
@@ -13,12 +15,12 @@ const weekdays = () => t("ui.datePicker.weekdays").split(",");
 const pad = (value: number) => String(value).padStart(2, "0");
 
 function dateLabel(date: Date): string {
-    return new Intl.DateTimeFormat("uk-UA", {day: "numeric", month: "long", year: "numeric"}).format(date).replace(/\s*р\.$/, "");
+    return new Intl.DateTimeFormat(getLocale(), {day: "numeric", month: "long", year: "numeric"}).format(date).replace(/\s*р\.$/, "");
 }
 
 // «29.09.2026» for narrow fields, where the long month would push the time out.
 function shortDateLabel(date: Date): string {
-    return new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit", year: "numeric"}).format(date);
+    return new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit", year: "numeric"}).format(date);
 }
 
 type Part = "hour" | "minute" | "second";
@@ -45,6 +47,7 @@ function DateTimePicker({value, onChange, disabled = false, ariaLabel, id, allow
     dateOnly?: boolean;
     placeholder?: string;
 } & Pick<AriaAttributes, "aria-invalid" | "aria-describedby">) {
+    const t = useT()
     const chosen = dateOnly ? parseLocalDate(value) : parseLocal(value);
     const [open, setOpen] = useState(false);
     const [focused, setFocused] = useState<Date>(() => chosen ?? new Date());
@@ -154,7 +157,7 @@ function DateTimePicker({value, onChange, disabled = false, ariaLabel, id, allow
                 onOpenAutoFocus={event => { event.preventDefault(); gridRef.current?.querySelector<HTMLButtonElement>("[tabindex='0']")?.focus(); }}>
                 <div className="event-date-picker__month">
                     <button type="button" aria-label={t("ui.datePicker.prevMonth")} onClick={() => changeMonth(-1)}><ChevronLeft size={17} aria-hidden="true" /></button>
-                    <strong aria-live="polite" id={`${calendarId}-month`}>{new Intl.DateTimeFormat("uk-UA", {month: "long", year: "numeric"}).format(month)}</strong>
+                    <strong aria-live="polite" id={`${calendarId}-month`}>{new Intl.DateTimeFormat(getLocale(), {month: "long", year: "numeric"}).format(month)}</strong>
                     <button type="button" aria-label={t("ui.datePicker.nextMonth")} onClick={() => changeMonth(1)}><ChevronRight size={17} aria-hidden="true" /></button>
                 </div>
                 <div className="event-date-picker__weekdays" aria-hidden="true">{weekdays().map(day => <span key={day}>{day}</span>)}</div>

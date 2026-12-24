@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {usePathname} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
@@ -8,7 +9,7 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {DialogModal} from "@/components/event/DialogModal";
 import {SiteBanner} from "@/components/event/SiteBanners";
 import {RequirementForm} from "@/components/event/forms/RequirementForm";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 
 const seenKey = (eventID: string) => `requirement-windows:${eventID}`;
 function readSeen(eventID: string): Set<string> {
@@ -23,6 +24,7 @@ function writeSeen(eventID: string, seen: Set<string>) {
 // rest. A window that holds access back and cannot be dismissed has no way to close it but the send. Not shown on the forms
 // page itself. The list is the one of the forms page (read once, again when the window comes back to focus), no polling.
 export function RequirementPresentations({event}: {event: PublicEventInfo}) {
+    const t = useT()
     const eventID = event.EventID;
     const pathname = usePathname();
     const pending = useQuery({queryKey: ["event-pending-forms", eventID], queryFn: () => getPendingEventForms(eventID), retry: false, staleTime: 30_000, refetchOnWindowFocus: true});

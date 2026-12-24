@@ -1,13 +1,14 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useRef, useState, type KeyboardEvent, type PointerEvent} from "react";
-import {t} from "@/i18n/t";
 
 const INSET = 4;
 const MIN_THUMB = 32;
 
 /** Keeps document scrolling native; only the visual scrollbar is replaced. */
 export function PageScrollbar() {
+    const t = useT()
     const [metrics, setMetrics] = useState({height: 0, thumb: 0, top: 0, max: 0, percent: 0});
     const [visible, setVisible] = useState(false);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

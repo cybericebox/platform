@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {ManageEmailTemplate} from "@/api/manageEmailTemplates";
 import type {ManageInAppTemplate} from "@/api/manageNotifications";
 import {signalLabel} from "@/api/manageNotifications";
@@ -25,7 +26,7 @@ export function savedBroadcastTemplates(records: BroadcastTemplateRecord[]): Bro
             ...(message.email ? {email: {Subject: message.Subject, Preheader: message.Preheader, Body: message.Body, Styling: message.Styling}} : {}),
             ...(message.inApp ? {inApp: {InAppTitle: message.InAppTitle, InAppBody: message.InAppBody, InAppLink: message.InAppLink}} : {}),
         };
-    }).sort((a, b) => a.label.localeCompare(b.label, "uk"));
+    }).sort((a, b) => a.label.localeCompare(b.label, getLocale()));
 }
 
 // The message with the template applied: a saved template sets exactly its channels, a signal template turns on its own.
@@ -54,7 +55,7 @@ export function broadcastTemplates(emails: ManageEmailTemplate[], inApps: Manage
         const published = orderedVersions(inApps, type).find(item => item.Status === "published");
         if (published) entry(type).inApp = {InAppTitle: published.Title, InAppBody: published.Body, InAppLink: published.Link};
     }
-    return [...byType.values()].sort((a, b) => a.label.localeCompare(b.label, "uk"));
+    return [...byType.values()].sort((a, b) => a.label.localeCompare(b.label, getLocale()));
 }
 
 const token = /\{\{\s*\.?\s*([A-Za-z_]\w*)\s*\}\}/g;

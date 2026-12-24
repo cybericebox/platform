@@ -1,11 +1,11 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {createContext, useContext} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {getManageContent, getManagePages} from "@/api/manage";
 import type {ContentDocument, ContentValue} from "@/types/eventContent";
 import {eventOrigin, idOrigin} from "@/utils/origins";
-import {t} from "@/i18n/t";
 
 // The document being edited: its anchors link as "#anchor" (they may not be
 // saved yet). `landing` tells the picker that "/#anchor" is this document.
@@ -21,6 +21,7 @@ export function documentAnchors(document: ContentDocument): {anchor: string; lab
 }
 
 export function useEventLinkOptions(eventID: string, values: Record<string, ContentValue>) {
+    const t = useT()
     const edited = useContext(EditedDocumentContext);
     const pages = useQuery({
         queryKey: ["event-management-pages", eventID],

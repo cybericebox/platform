@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState, type ReactNode} from "react";
 import {teamChartSlots} from "@/components/event/charts/teamColors";
 import {useQuery} from "@tanstack/react-query";
@@ -57,6 +58,7 @@ function Section({title, children}: {title: string; children: ReactNode}) {
 // Rows of a table or recent-solves widget: N rows that fill the widget, a
 // warning when they would be too small to read, and the page time hint.
 function RowsFields({layout, widget, disabled, onProp}: {layout: LiveLayout; widget: LiveWidget; disabled: boolean; onProp: (key: string, value: PropValue) => void}) {
+    const t = useT()
     const table = widget.type === "table";
     const key = table ? "rowsPerPage" : "rows";
     const fit = liveListFit(layout, widget);
@@ -78,6 +80,7 @@ const limitOptions = [0, 3, 5, 8, 10, 15, 20];
 // Table: two columns, “Top N only”, “Start from place 4”, and — only while
 // the places do not fit one page — the page time and the pinned rows.
 function TableFields({widget, rows, disabled, onProp}: {widget: LiveWidget; rows: number; disabled: boolean; onProp: (key: string, value: PropValue) => void}) {
+    const t = useT()
     const offset = Number(widget.props.offset) === 3;
     const limit = Math.max(0, Number(widget.props.limit) || 0);
     const columns = Number(widget.props.columns) === 2 ? 2 : 1;
@@ -99,6 +102,7 @@ function TableFields({widget, rows, disabled, onProp}: {widget: LiveWidget; rows
 }
 
 function PageSecondsField({widget, rows, disabled, onProp}: {widget: LiveWidget; rows: number; disabled: boolean; onProp: (key: string, value: PropValue) => void}) {
+    const t = useT()
     const seconds = numberProp(widget, "pageSeconds", 10);
     const hint = livePageSecondsHint(rows);
     const options = [...new Set([...pageSecondsOptions, seconds])].sort((a, b) => a - b);
@@ -110,6 +114,7 @@ function PageSecondsField({widget, rows, disabled, onProp}: {widget: LiveWidget;
 }
 
 function TimerFields({widget, event, disabled, onProp, onProps}: {widget: LiveWidget; event: PublicEventInfo; disabled: boolean; onProp: (key: string, value: PropValue) => void; onProps: (changes: Record<string, PropValue>) => void}) {
+    const t = useT()
     const settings = useQuery({queryKey: ["event-management-results-settings", event.EventID], queryFn: () => getResultsSettings(event.EventID), refetchOnWindowFocus: false});
     const stages = useQuery({queryKey: ["event-management-stages", event.EventID], queryFn: () => getManageStages(event.EventID), refetchOnWindowFocus: false});
     const source = (textProp(widget, "source") || "auto") as LiveTimerSource;
@@ -168,12 +173,14 @@ function TimerFields({widget, event, disabled, onProp, onProps}: {widget: LiveWi
 
 // “Alignment” of the title, timer, clock and announcement.
 function AlignField({widget, fallback, disabled, onProp}: {widget: LiveWidget; fallback: LiveAlign; disabled: boolean; onProp: (key: string, value: PropValue) => void}) {
+    const t = useT()
     return <LiveSegmented label={t("manage.live.prop.align")} help={t("manage.live.prop.alignHelp")} value={liveAlign(widget, fallback)} disabled={disabled}
         options={(["left", "center", "right"] as const).map(value => ({value, label: t(`manage.live.prop.align.${value}`)}))} onChange={value => onProp("align", value === fallback ? null : value)} />;
 }
 
 // “Facts”: which numbers the block shows, in a fixed order, up to six.
 function FactsFields({widget, disabled, onProp}: {widget: LiveWidget; disabled: boolean; onProp: (key: string, value: PropValue) => void}) {
+    const t = useT()
     const items = liveFactItems(widget);
     const toggle = (key: LiveFactKey) => {
         const next = items.includes(key) ? items.filter(item => item !== key) : liveFactKeys.filter(item => item === key || items.includes(item));
@@ -190,6 +197,7 @@ function FactsFields({widget, disabled, onProp}: {widget: LiveWidget; disabled: 
 
 // The settings every block shares: its text size (K3) and its caption (K4).
 function CommonFields({widget, disabled, onProp}: {widget: LiveWidget; disabled: boolean; onProp: (key: string, value: PropValue) => void}) {
+    const t = useT()
     const sized = liveTextSized(widget.type);
     const captioned = liveHasCaption(widget.type);
     if (!sized && !captioned) return null;
@@ -212,6 +220,7 @@ function CommonFields({widget, disabled, onProp}: {widget: LiveWidget; disabled:
 // number, a medal, a cup or the organizer's picture) and highlighted; their
 // colours are on “Colours”.
 function HighlightFields({eventID, widget, disabled, onProp}: {eventID: string; widget: LiveWidget; disabled: boolean; onProp: (key: string, value: PropValue) => void}) {
+    const t = useT()
     const highlight = liveHighlightOf(widget);
     const marker = liveMarkerOf(widget);
     return <>
@@ -229,6 +238,7 @@ function HighlightFields({eventID, widget, disabled, onProp}: {eventID: string; 
 // screen needs all three, so the pictures are kept here until the third one
 // arrives and then saved together; until then the block shows cups.
 function PlaceImagesField({eventID, widget, disabled, onProp}: {eventID: string; widget: LiveWidget; disabled: boolean; onProp: (key: string, value: PropValue) => void}) {
+    const t = useT()
     const saved = livePlaceImages(widget);
     const [pending, setPending] = useState<string[]>(() => saved ?? ["", "", ""]);
     const images = saved && pending.every(item => !item) ? saved : pending;
@@ -272,6 +282,7 @@ function PlaceImagesField({eventID, widget, disabled, onProp}: {eventID: string;
 
 // The colours of places 1–3 (medals, cups, badges, row tints), on the “Colours” tab of a table or podium.
 function PlaceColorFields({widget, disabled, onProp}: {widget: LiveWidget; disabled: boolean; onProp: (key: string, value: PropValue) => void}) {
+    const t = useT()
     const places = livePlaceColors(widget);
     const custom = Array.isArray(widget.props.placeColors);
     if (liveHighlightOf(widget) !== "medals" && liveMarkerOf(widget) === "numbers") return null;
@@ -290,6 +301,7 @@ const liveAccentBlocks = new Set<LiveWidget["type"]>(["timer", "table", "podium"
 function ColorFields({event, layout, widget, disabled, onProp, onProps}: {
     event: PublicEventInfo; layout: LiveLayout; widget: LiveWidget; disabled: boolean; onProp: (key: string, value: PropValue) => void; onProps: (changes: Record<string, PropValue>) => void;
 }) {
+    const t = useT()
     const fill = liveFillOf(widget);
     const colors = liveBlockColors(widget, event.Theme, layout.theme);
     const fillColor = liveFillColor(widget, event.Theme, layout.theme);
@@ -325,6 +337,7 @@ function ColorFields({event, layout, widget, disabled, onProp, onProps}: {
 }
 
 function LogosFields({eventID, widget, disabled, onProp}: {eventID: string; widget: LiveWidget; disabled: boolean; onProp: (key: string, value: PropValue) => void}) {
+    const t = useT()
     const carousel = widget.props.mode === "carousel";
     const rows = [2, 3].includes(Number(widget.props.rows)) ? Number(widget.props.rows) : 1;
     return <>
@@ -355,6 +368,7 @@ export function LiveWidgetSettings({event, layout, widget, disabled, placeDisabl
     onPlace: (next: LiveWidget) => void; onProp: (key: string, value: PropValue) => void; onProps: (changes: Record<string, PropValue>) => void;
     onDistribute: (axis: DistributeAxis) => void; onRemove: () => void;
 }) {
+    const t = useT()
     const eventID = event.EventID;
     const minimum = liveWidgetMinimums[widget.type];
     // The settings sit on tabs, so each one fits without scrolling: “Appearance”

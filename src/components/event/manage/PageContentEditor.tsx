@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useId, useLayoutEffect, useMemo, useRef, useState} from "react";
@@ -26,7 +27,6 @@ import {beforeChallenges, comparePageOrder} from "../content/pageNavigationOrder
 import {BlockStackEditor} from "./BlockStackEditor";
 import {DraftBar} from "./DraftBar";
 import {useRevealFirstError} from "./useRevealFirstError";
-import {t} from "@/i18n/t";
 import {sameValue} from "./notifications/notificationModel";
 
 const emptyPage: ManagePageInput = {
@@ -47,6 +47,7 @@ function currentPlacement(page: ManagePage | undefined, pages: ManagePage[], sco
 }
 
 export function CustomPageEditor({slug}: {slug?: string}) {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const router = useRouter();

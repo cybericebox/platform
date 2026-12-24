@@ -1,11 +1,11 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import DOMPurify from "isomorphic-dompurify";
 import type {ManageInAppTemplateInput} from "@/api/manageNotifications";
 import {NotificationMessageCard} from "@/components/user-menus/NotificationCard";
 import {NotificationPopIn} from "@/components/user-menus/NotificationPopIn";
 import {popInDuration, safeHref} from "@/components/user-menus/inboxModel";
-import {t} from "@/i18n/t";
 import {fillSamples} from "./notificationModel";
 
 const hrefIsSafe = (value: string) => safeHref(value) !== null;
@@ -14,6 +14,7 @@ const hrefIsSafe = (value: string) => safeHref(value) !== null;
 // row of the inbox list (text only, like the list shows it) and the pop-in
 // banner (with its formatting and button), with the sample variable values.
 export function InAppPreview({template, values, surface}: {template: ManageInAppTemplateInput; values: Record<string, string>; surface?: "inbox" | "toast"}) {
+    const t = useT()
     const title = fillSamples(template.Title, values);
     const body = fillSamples(template.Body, values, true);
     const link = fillSamples(template.Link, values);

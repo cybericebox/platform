@@ -1,3 +1,5 @@
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {BlockContent} from "./BlockContent";
 import {blockLayoutProps} from "./blockLayout";
 import type {ContentImageDimensions} from "@/types/contentImages";
@@ -39,7 +41,7 @@ export function contentBlockVisible(block: ContentBlock, variables: Record<strin
     return (block.visibility ?? []).every(rule => compare(variables[rule.variable], rule.operator, rule.value));
 }
 
-const numberFormat = new Intl.NumberFormat("uk-UA");
+const numberFormat = () => new Intl.NumberFormat(getLocale());
 
 export function replaceVariables(text: string, variables: Record<string, Value>, declared: Map<string, string>, inMarkdown = false, dateDisplays?: Record<string, {format: "date-time" | "date" | "time" | "short" | "custom"; pattern?: string}>): string {
     return text.replace(/\{\{([a-z][a-zA-Z0-9.]*)\}\}/g, (token, name: string) => {
@@ -52,7 +54,7 @@ export function replaceVariables(text: string, variables: Record<string, Value>,
         // as literal text so they cannot create links or formatting on insert.
         const rendered = format === "date-time" && typeof value === "string" && !Number.isNaN(Date.parse(value))
             ? formatDateTime(value, dateDisplays?.[name]?.format, dateDisplays?.[name]?.pattern)
-            : format === "number" && typeof value === "number" ? numberFormat.format(value) : String(value);
+            : format === "number" && typeof value === "number" ? numberFormat().format(value) : String(value);
         return inMarkdown ? rendered.replace(/[\\`*_[\]{}()#+!>|~]/g, "\\$&") : rendered;
     });
 }
@@ -103,6 +105,7 @@ export function ContentBlocks({document, variables, title, selectedBlockId, cove
     imageDimensions?: ContentImageDimensions;
     initialNow?: number;
 }) {
+    const t = useT()
     const blocks = document.blocks.filter(block => contentBlockVisible(block, variables));
     const primaryID = headingBlockID(blocks, coverImage);
     // The team confirmation prompt shows once, under the first block that carries the join button.

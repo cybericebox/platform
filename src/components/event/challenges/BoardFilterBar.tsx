@@ -1,12 +1,13 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {BoardStage} from "@/api/participantChallenges";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {UNSTAGED, type BoardFilters, type BoardStatus} from "./challengeBoardModel";
 
 // The board filters that belong to the page: the status segments and the stage (only when the event has stages).
 export function BoardFilterBar({filters, stages, hasClosed, hasUnstaged, onChange}: {filters: BoardFilters; stages: BoardStage[]; hasClosed: boolean; hasUnstaged: boolean; onChange: (filters: BoardFilters) => void}) {
+    const t = useT()
     const stageOptions = [
         {value: "", label: t("challenges.filter.stage.all")},
         ...(hasUnstaged ? [{value: UNSTAGED, label: t("challenges.filter.stage.none")}] : []),

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useMemo, type FocusEvent} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {TriangleAlert} from "lucide-react";
@@ -7,7 +8,6 @@ import {getManageEmailPresets, type ManageEmailTemplateInput} from "@/api/manage
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
-import {t} from "@/i18n/t";
 import {EmailStylingEditor} from "../EmailStylingEditor";
 import {ManageFieldLabel} from "../ManageFieldLabel";
 import {BlockEditor} from "../notifications/editor/BlockEditor";
@@ -36,6 +36,7 @@ export function BroadcastMessageFields({event, value, onChange, fields, idPrefix
     idPrefix: string;
     canLoadPresets: boolean;
 }) {
+    const t = useT()
     const eventID = event.EventID;
     const variables = broadcastVariables();
     const {visible, leave} = fields;
@@ -95,6 +96,7 @@ export function BroadcastMessageFields({event, value, onChange, fields, idPrefix
 // The previews of the message as recipients get it (unsupported variables empty), with the warning about them.
 export function BroadcastMessagePreview({event, value}: {event: PublicEventInfo; value: BroadcastMessage}) {
     // An unfinished message names what it lacks in place of the preview.
+    const t = useT()
     const emailMissing = emailValidation(value);
     const emailInvalid = !!emailMissing;
     const shown = useMemo(() => previewDraft(value), [value]);

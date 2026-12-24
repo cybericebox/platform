@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent} from "react";
 import {t} from "@/i18n/t";
 import {
@@ -41,6 +42,7 @@ function withLink(key: string, href: string | undefined) {
 // Shown until a choice exists; “Cookie settings” opens the panel.
 // Esc never counts as consent: it steps back from the panel, or closes a panel opened from settings.
 export function ConsentBanner({gaId, policyHref}: {gaId?: string; policyHref?: string}) {
+    const t = useT()
     const stored = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
     // null = follow the stored choice; "panel" = preferences open.
     const [layer, setLayer] = useState<"banner" | "panel" | null>(null);

@@ -52,13 +52,13 @@ describe("live screen links", () => {
 
     it("starts from the screen the server read: no request before the first paint", async () => {
         api.results.mockReturnValue(new Promise(() => undefined));
-        mount({token: "tok", start: {kind: "ok", screen: {Event: event, Layout: defaultLiveLayout, Stages: []} as never, serverNow: Date.now()}});
+        mount({token: "tok", start: {kind: "ok", screen: {Event: event, Layout: defaultLiveLayout(), Stages: []} as never, serverNow: Date.now()}});
         expect(screen.getByText("Захід")).toBeTruthy();
         expect(api.screen).not.toHaveBeenCalled();
     });
 
     it("opens the screen with a link, without any session check", async () => {
-        api.screen.mockResolvedValue({Event: event, Layout: defaultLiveLayout, Stages: []});
+        api.screen.mockResolvedValue({Event: event, Layout: defaultLiveLayout(), Stages: []});
         api.results.mockReturnValue(new Promise(() => undefined));
         mount(viaBrowser());
         expect(await screen.findByText("Захід")).toBeTruthy();
@@ -69,7 +69,7 @@ describe("live screen links", () => {
 
     it("retries a failed open by itself, telling when, with no button press", async () => {
         vi.useFakeTimers({shouldAdvanceTime: true});
-        api.screen.mockRejectedValueOnce(new LiveScreenLinkError(502)).mockResolvedValue({Event: event, Layout: defaultLiveLayout, Stages: []});
+        api.screen.mockRejectedValueOnce(new LiveScreenLinkError(502)).mockResolvedValue({Event: event, Layout: defaultLiveLayout(), Stages: []});
         api.results.mockReturnValue(new Promise(() => undefined));
         mount(viaBrowser());
         expect(await screen.findByText(/Повторимо через \d+ с/)).toBeTruthy();
@@ -96,7 +96,7 @@ describe("live screen links", () => {
 
     it("opens by itself once the event is published", async () => {
         vi.useFakeTimers({shouldAdvanceTime: true});
-        api.screen.mockRejectedValueOnce(new LiveScreenLinkError(404)).mockResolvedValue({Event: event, Layout: defaultLiveLayout, Stages: []});
+        api.screen.mockRejectedValueOnce(new LiveScreenLinkError(404)).mockResolvedValue({Event: event, Layout: defaultLiveLayout(), Stages: []});
         api.results.mockReturnValue(new Promise(() => undefined));
         mount(viaBrowser());
         expect(await screen.findByText("Захід не знайдено")).toBeTruthy();
@@ -138,7 +138,7 @@ describe("live screen links", () => {
 describe("final answers the server already gave", () => {
     it("shows «not found» from the first paint and re-checks only after a minute", async () => {
         vi.useFakeTimers({shouldAdvanceTime: true});
-        api.screen.mockResolvedValue({Event: event, Layout: defaultLiveLayout, Stages: []});
+        api.screen.mockResolvedValue({Event: event, Layout: defaultLiveLayout(), Stages: []});
         api.results.mockReturnValue(new Promise(() => undefined));
         mount({token: "tok", start: {kind: "notFound"}});
         expect(screen.getByText("Захід не знайдено")).toBeTruthy();

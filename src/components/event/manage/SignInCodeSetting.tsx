@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRef} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {getManageSignInCode, putManageSignInCode} from "@/api/entryCode";
@@ -8,12 +9,12 @@ import {EventSwitch} from "@/components/ui/EventSwitch";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {useManager} from "@/components/event/manage/ManagerShell";
-import {t} from "@/i18n/t";
 
 export const signInCodeSettingKey = (eventID: string) => ["event-management-sign-in-code", eventID] as const;
 
 // «Вхід за кодом»: saved at once, one save after another.
 export function SignInCodeSetting() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const key = signInCodeSettingKey(eventID);

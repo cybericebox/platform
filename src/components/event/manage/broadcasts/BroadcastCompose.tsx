@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 import {useRevealFirstError} from "@/components/event/manage/useRevealFirstError";
 
@@ -41,6 +42,7 @@ function sendErrorMessage(error: unknown): string {
 // event's templates and the in-app fields), the audience with a live recipient
 // count, and the previews. Sending asks for confirmation first.
 export function BroadcastCompose() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const router = useRouter();

@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useRef, type ClipboardEvent, type KeyboardEvent} from "react";
 import {X} from "lucide-react";
-import {t} from "@/i18n/t";
 import {addChips, addressSeparator, chipName, splitAddresses, type EmailChip} from "./emailChips";
 import "./invites.css";
 import {EventTooltip} from "@/components/ui/EventTooltip";
@@ -22,6 +22,7 @@ export function EmailChipsInput({id, draftSlot, chips, onChange, disabled = fals
     describedBy?: string;
     required?: boolean;
 }) {
+    const t = useT()
     const [draft, setDraft] = useSessionDraftState(draftSlot ?? `email-chips-${id}`, "");
     const input = useRef<HTMLInputElement>(null);
     const invalid = chips.some(chip => !chip.valid);

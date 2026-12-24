@@ -1,6 +1,6 @@
 "use client";
 
-import {t} from "@/i18n/t";
+import { useT } from "@/i18n/useT"
 
 export const START_BY_SCHEDULE = 0;
 export const START_BY_BUTTON = 1;
@@ -11,6 +11,7 @@ export const MAX_COUNTDOWN_SECONDS = 120;
 export function StageStartField({id, mode, countdown, disabled, onMode, onCountdown}: {
     id: string; mode: number; countdown: number; disabled: boolean; onMode: (mode: number) => void; onCountdown: (seconds: number) => void;
 }) {
+    const t = useT()
     const invalid = countdown < 0 || countdown > MAX_COUNTDOWN_SECONDS || !Number.isInteger(countdown);
     return <div className="event-stage__start">
         <div className="event-stage__start-row">

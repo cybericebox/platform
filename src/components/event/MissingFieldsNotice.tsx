@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link";
 import {usePathname} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
@@ -9,7 +10,6 @@ import type {OwnTeam} from "@/api/clientAuth";
 import type {FormField, ParticipantForm} from "@/api/manageParticipantForm";
 import {EventBanner} from "@/components/event/EventBanner";
 import {formFields} from "@/components/event/participation/participationModel";
-import {t} from "@/i18n/t";
 
 export const PROFILE_PATH = "/participation";
 export const TEAM_PATH = "/participation?tab=team";
@@ -24,6 +24,7 @@ function labels(form: ParticipantForm | null | undefined, keys: readonly string[
 // organizer chose it, is said in the text. The fields themselves are marked on
 // “My participant profile” and “My team”.
 export function MissingFieldsNotice({eventID, ownTeam}: {eventID: string; ownTeam: OwnTeam | null}) {
+    const t = useT()
     const pathname = usePathname();
     const answers = useQuery({queryKey: ["event-own-answers", eventID], queryFn: () => getOwnParticipantAnswers(), retry: false, refetchOnWindowFocus: false});
     const personal = answers.data?.Missing ?? [];

@@ -1,8 +1,8 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useNativeDialogLayer} from "@/components/ui/useNativeDialogLayer";
 import {useEffect, useId, useLayoutEffect, useRef, type ReactNode} from "react";
-import {t} from "@/i18n/t";
 import {EventButton} from "./EventButton";
 import "./confirmDialog.css";
 
@@ -36,6 +36,7 @@ export function ConfirmDialog({open, onCancel, title, description, subject, conf
     onConfirm: () => void;
     children?: ReactNode;
 }) {
+    const t = useT()
     const ref = useRef<HTMLDialogElement>(null);
     const cancelRef = useRef<HTMLButtonElement>(null);
     const opener = useRef<Element | null>(null);

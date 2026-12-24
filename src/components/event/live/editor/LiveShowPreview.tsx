@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useRef, type CSSProperties} from "react";
 import {createPortal} from "react-dom";
 import {Maximize, Minimize, X} from "lucide-react";
@@ -12,7 +13,6 @@ import {useFullscreen} from "../liveScreenHooks";
 import {liveSafeArea, liveSafeInsets} from "../liveText";
 import type {LiveStage} from "../liveStages";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 
 export type LivePreviewData = "sample" | "real";
 
@@ -24,6 +24,7 @@ export function LiveShowPreview({layout, event, stages, results, sample, nowOffs
     layout: LiveLayout; event: PublicEventInfo; stages?: LiveStage[]; results?: ManageResultsSnapshot; sample: boolean; nowOffset: number;
     data: LivePreviewData; realAvailable: boolean; onData: (data: LivePreviewData) => void; onClose: () => void;
 }) {
+    const t = useT()
     const [boxRef, box] = useElementSize<HTMLDivElement>();
     const closeRef = useRef<HTMLButtonElement>(null);
     const fullscreen = useFullscreen();

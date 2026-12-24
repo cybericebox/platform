@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useRef} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {ManageApiError} from "@/api/manage";
@@ -9,7 +10,6 @@ import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {toastFailure} from "@/components/ui/toastApiError";
-import {t} from "@/i18n/t";
 import {bigTaskOrder} from "./bigTaskOrderModel";
 import {SortableList} from "./SortableList";
 import {exerciseListKey} from "./useBoardSets";
@@ -17,6 +17,7 @@ import {exerciseListKey} from "./useBoardSets";
 // The order of the big tasks, the one the participant list follows. A move shows at once; the writes go one after another,
 // each with the version the one before it got.
 export function BigTaskOrder() {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();

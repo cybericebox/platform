@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState} from "react";
@@ -20,7 +21,6 @@ import {EventSwitch} from "@/components/ui/EventSwitch";
 import {ApiErrorCode, apiErrorMessage} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
 import {useSubscriptionToggle} from "./useSubscriptionToggle";
-import {t} from "@/i18n/t";
 import {useManager} from "../ManagerShell";
 import {InAppEditor} from "./InAppEditor";
 import {NotificationPreview} from "./NotificationPreview";
@@ -48,6 +48,7 @@ function inputOf(template: ManageInAppTemplate): ManageInAppTemplateInput {
 // with the actions, versions, the fields on the left and the live preview on
 // the right. The platform template is read-only until the event copies it.
 export function InAppTemplatePage({signal, versionID}: {signal: string; versionID?: string}) {
+    const t = useT()
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const router = useRouter();

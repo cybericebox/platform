@@ -1,9 +1,9 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import type {ManageScoring, ManageScoringInput} from "@/api/manage";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 import {EventSwitch} from "@/components/ui/EventSwitch";
-import {t} from "@/i18n/t";
 import {numberOf, type ScoringMode} from "./scoringModel";
 
 // The bonus for the first three solves, as one block of the scoring form: its draft, what it sends and its fields.
@@ -31,6 +31,7 @@ export function bonusInputOf(draft: BonusDraft, mode: ScoringMode): Pick<ManageS
 export const bonusValid = (draft: BonusDraft) => !draft.on || draft.percents.every(percentValid);
 
 export function FirstSolveBonusFields({draft, onChange, disabled}: {draft: BonusDraft; onChange: (next: BonusDraft) => void; disabled: boolean}) {
+    const t = useT()
     return <>
         <div className="event-challenge-settings__force">
             <EventSwitch className="event-manage-form__switch" checked={draft.on} onCheckedChange={on => onChange({...draft, on})} disabled={disabled} label={t("manage.challenges.scoring.bonus")} />

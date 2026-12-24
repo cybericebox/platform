@@ -1,3 +1,4 @@
+import {getLocale} from "@/utils/language";
 import type {LabQueue, LiveDevice} from "@/api/manageLabs";
 import {formatClock} from "@/components/event/challenges/challengeBoardModel";
 import {t} from "@/i18n/t";
@@ -57,7 +58,7 @@ export function reservationLine(stand: {ReservationEndsAt: string | null; Reserv
     if (!stand.ReservationEndsAt) return null;
     const at = new Date(stand.ReservationEndsAt);
     if (Number.isNaN(at.getTime())) return null;
-    return t("lab.reservation.ending", {time: at.toLocaleTimeString("uk-UA", {hour: "2-digit", minute: "2-digit", hour12: false})});
+    return t("lab.reservation.ending", {time: at.toLocaleTimeString(getLocale(), {hour: "2-digit", minute: "2-digit", hour12: false})});
 }
 
 export function failureReasonLabel(reason: string): string {

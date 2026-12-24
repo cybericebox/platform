@@ -1,12 +1,12 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useParticipantPreview, previewAnswerFile} from "./ParticipantPreview";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
 import {dateModeOf, isFormField} from "@/components/event/manage/participantFormEditor";
 import {visibleFieldKeys} from "@/components/event/formVisibility";
 import type {ParticipantForm} from "@/api/manageParticipantForm";
 import type {ParticipantAnswers, ParticipantAnswer} from "@/api/participantForm";
-import {t} from "@/i18n/t";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {AnswerFileInput} from "@/components/event/AnswerFileInput";
@@ -34,6 +34,7 @@ export function TeamFieldsInputs({form, answers, onChange, disabled, editableOnl
     erased?: readonly string[];
     upload?: (key: string, file: File) => Promise<AnswerFile>;
 }) {
+    const t = useT()
     const preview = useParticipantPreview();
     if (!form.Enabled) return null;
     const shown = visibleFieldKeys(form.Document.blocks, answers);

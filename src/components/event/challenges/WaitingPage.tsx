@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useEffect, useState} from "react";
 import {Shield} from "lucide-react";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
@@ -29,6 +31,7 @@ export const startPreposition = (hours: number) => t(hours === 11 ? "challenges.
 // Before the start: one line with the start (the date only when it is not today), and in the last minutes only the
 // number; a VPN button while the team is not connected. Nothing else: no points, no place, no captions.
 export function WaitingPage({event}: {event: Pick<PublicEventInfo, "StartTime" | "ShowStartCountdown">}) {
+    const t = useT()
     const vpn = useEventVpn();
     const [now, setNow] = useState(() => Date.now());
     const start = new Date(event.StartTime);
@@ -38,7 +41,7 @@ export function WaitingPage({event}: {event: Pick<PublicEventInfo, "StartTime" |
         return () => clearInterval(id);
     }, []);
     const today = new Date(now).toDateString() === start.toDateString();
-    const date = today ? "" : `${start.toLocaleDateString("uk-UA", {day: "numeric", month: "long"})} `;
+    const date = today ? "" : `${start.toLocaleDateString(getLocale(), {day: "numeric", month: "long"})} `;
     const counting = event.ShowStartCountdown && left > 0 && left <= COUNTDOWN_FROM_MS;
     const clock = waitingClock(left);
     return <div className="event-waiting">

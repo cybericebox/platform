@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/useT"
 import type {CorrectionPreview, CorrectionTeam} from "@/api/manageCorrections";
 import {t, tPlural} from "@/i18n/t";
 
@@ -11,6 +12,7 @@ const place = (value: number | null) => value === null ? t("manage.corrections.n
 
 // Only the teams that change: place, points and whether the question counts for them.
 export function CorrectionTable({teams}: {teams: CorrectionTeam[]}) {
+    const t = useT()
     return <div className="event-correction__table" role="region" tabIndex={0} aria-label={t("manage.corrections.tableLabel")}>
         <table>
             <thead><tr>

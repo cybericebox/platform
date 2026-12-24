@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {EventLoadError} from "@/components/event/EventLoadError";
@@ -19,10 +21,10 @@ function deadlineText(iso: string): string {
     const date = new Date(iso), now = new Date();
     const day = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
     const gap = Math.round((day(date) - day(now)) / 86_400_000);
-    const time = date.toLocaleTimeString("uk-UA", {hour: "2-digit", minute: "2-digit", hour12: false});
+    const time = date.toLocaleTimeString(getLocale(), {hour: "2-digit", minute: "2-digit", hour12: false});
     if (gap === 0) return t("forms.deadlineToday", {time});
     if (gap === 1) return t("forms.deadlineTomorrow", {time});
-    return t("forms.deadline", {date: date.toLocaleDateString("uk-UA", {day: "numeric", month: "long"})});
+    return t("forms.deadline", {date: date.toLocaleDateString(getLocale(), {day: "numeric", month: "long"})});
 }
 
 function usePhone(): boolean {
@@ -34,6 +36,7 @@ function usePhone(): boolean {
 
 // The one line under a form in the list: only what departs from the normal (waits, returned, late, holds access back).
 function StateLine({item}: {item: PendingEventForm}) {
+    const t = useT()
     const parts: string[] = [];
     if (item.State === "submitted") parts.push(t("forms.state.submitted"));
     else if (item.State === "returned") parts.push(t("forms.state.returned"));
@@ -44,6 +47,7 @@ function StateLine({item}: {item: PendingEventForm}) {
 }
 
 function FormsPage() {
+    const t = useT()
     const context = useParticipantContext();
     const eventID = context?.event.EventID ?? "";
     const pending = useQuery({queryKey: ["event-pending-forms", eventID], queryFn: () => getPendingEventForms(eventID), enabled: !!eventID, retry: false});

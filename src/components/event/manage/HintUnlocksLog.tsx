@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect} from "react";
 import {useQuery} from "@tanstack/react-query";
 import type {JournalLive} from "./AttemptsManager";
@@ -13,7 +14,6 @@ import {sortRows} from "./tableFilterModel";
 import {useTableState} from "./useTableState";
 import {ManageTable, ManageTablePagination} from "./ManageTable";
 import type {DataFreshness} from "./LiveStatus";
-import {t} from "@/i18n/t";
 
 export type HintFilters = {teamID: string | null; participantID: string | null; challengeID: string | null; from: string; to: string};
 export const emptyHintFilters: HintFilters = {teamID: null, participantID: null, challengeID: null, from: "", to: ""};
@@ -37,6 +37,7 @@ export function filterHintUnlocks(items: HintUnlock[], filters: HintFilters): Hi
 const HINTS_POLL_SECONDS = 30;
 
 export function HintUnlocksLog({live: {stream, aliveAt}, onStatus}: {live: JournalLive; onStatus?: (status: {freshness: DataFreshness; updatedAt: number}) => void}) {
+    const t = useT()
     const {event} = useManager();
     const teamMode = event.Participation === 1;
     const specs = useJournalFilterSpecs();
@@ -70,7 +71,7 @@ export function HintUnlocksLog({live: {stream, aliveAt}, onStatus}: {live: Journ
         </tr>}
         footer={<ManageTablePagination event={event} page={current} pageSize={table.pageSize} total={matching.length} hasNext={current < pages} busy={busy} onPrevious={() => table.setPage(current - 1)} onNext={() => table.setPage(current + 1)} onPageSize={table.setPageSize} />}>
         <tbody>{rows.map(item => <tr key={`${item.TeamID}-${item.HintID}`}>
-            <td className="event-manage-table__nowrap"><time dateTime={item.UnlockedAt}>{journalTime.format(new Date(item.UnlockedAt))}</time></td>
+            <td className="event-manage-table__nowrap"><time dateTime={item.UnlockedAt}>{journalTime().format(new Date(item.UnlockedAt))}</time></td>
             <td>{item.TeamName}</td>
             <td>{item.ChallengeName || t("manage.hints.col.challenge")}</td>
             <td>{t("manage.hints.hintNumber", {number: item.HintIndex + 1})}</td>

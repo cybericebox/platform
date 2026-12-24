@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import toast from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
@@ -9,12 +10,12 @@ import {joinLinkExpiries, type JoinLinkExpiry} from "@/api/eventTeams";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {t} from "@/i18n/t";
 import {Card} from "./participationBlocks";
 import {joinLink, joinLinkValidity, rosterStatusLine} from "./participationModel";
 
 // “Reissue”: the old link stops working; the captain picks how long the new one lives.
 function RegenerateLinkDialog({open, onClose, onRegenerate}: {open: boolean; onClose: () => void; onRegenerate: (expiry: JoinLinkExpiry) => Promise<void>}) {
+    const t = useT()
     const [expiry, setExpiry] = useState<JoinLinkExpiry>("none");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -37,6 +38,7 @@ export function InviteCard({team, captain, captainName, participation, rosterOpe
     team: OwnTeam; captain: boolean; captainName: string; participation: Participation | null; rosterOpen: boolean; canManage: boolean; preview: boolean; now: number;
     onRegenerate: (expiry: JoinLinkExpiry) => Promise<void>;
 }) {
+    const t = useT()
     const [regenerating, setRegenerating] = useState(false);
     const rosterLine = rosterStatusLine(participation, rosterOpen);
     if (team.Formed || participation?.TeamFormed || !rosterOpen) return null;

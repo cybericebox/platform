@@ -1,11 +1,11 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {Fragment, useState, type ReactNode} from "react";
 import Image from "next/image";
 import {Copy} from "lucide-react";
 import crest from "@/styles/assets/crest-128.png";
 import {BRAND} from "@/i18n/brand";
-import {t} from "@/i18n/t";
 import {FeedbackLink} from "@/components/FeedbackLink";
 import {EventBrandLogo, useEventBrandName, useEventBrandUnknown} from "./EventBrandLogo";
 import "@/styles/error-page.css";
@@ -45,6 +45,7 @@ export function ErrorPage({mode, code, title, text, children, refCode, ticket, r
     // The caller's own "home" action leads to the main site and is already decided by it; the footer follows it even on an event page.
     platformHome?: boolean;
 }) {
+    const t = useT()
     const lines = typeof title === "string" ? title : title.map((line, i) => <Fragment key={line}>{i > 0 && " "}<span className="ib-error__line">{line}</span></Fragment>);
     const Heading = mode === "page" ? "h1" : "h2";
     const column = <>
@@ -66,6 +67,7 @@ export function ErrorPage({mode, code, title, text, children, refCode, ticket, r
 
 // “Reference number” with a small copy button; the result is announced through a live region.
 function Ticket({value}: {value: string}) {
+    const t = useT()
     const [copied, setCopied] = useState(false);
     async function copy() {
         try {
@@ -85,6 +87,7 @@ function Ticket({value}: {value: string}) {
 }
 
 function ErrorFooter({platformBrand, homeHref, platformHome}: {platformBrand: boolean; homeHref?: string; platformHome: boolean}) {
+    const t = useT()
     const eventName = useEventBrandName();
     const event = !platformBrand && !!eventName;
     const unknown = useEventBrandUnknown();

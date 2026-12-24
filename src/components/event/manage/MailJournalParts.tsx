@@ -1,8 +1,8 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link";
 import {smtpErrorLine, type MailJournalItem} from "@/api/manageMail";
-import {t} from "@/i18n/t";
 import "./journal.css";
 
 // The recipient user of a message: the name line, then the email muted. Without
@@ -18,6 +18,7 @@ const nilUUID = "00000000-0000-0000-0000-000000000000";
 // The one recipient row of the details: «Name (email)», email alone without a
 // name, a dash without both. Links to the participant when the user id is real.
 export function DetailRecipient({item}: {item: MailJournalItem}) {
+    const t = useT()
     const name = item.RecipientName.trim();
     const email = item.RecipientEmail.trim();
     if (!name && !email) return <span className="event-manage-table__dim">—</span>;
@@ -30,6 +31,7 @@ export function DetailRecipient({item}: {item: MailJournalItem}) {
 // A send failure: the human text of a known SMTP error kind with the raw
 // server text under “Technical details”; anything else is the raw text itself.
 export function MailErrorText({kind, code, raw, wrapKey, className}: {kind: string; code: string; raw: string; wrapKey?: string; className?: string}) {
+    const t = useT()
     const line = smtpErrorLine(kind, code, raw);
     return <div className={className}>
         <span>{wrapKey ? t(wrapKey, {error: line.text}) : line.text}</span>

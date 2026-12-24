@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {issueSignInCode, type IssuedSignInCode} from "@/api/entryCode";
 import {apiErrorText} from "@/api/apiErrors";
@@ -8,11 +10,11 @@ import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventButton} from "@/components/ui/EventButton";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
-import {t} from "@/i18n/t";
 
 // A new code for one person, shown to be read out or typed by hand: large, in its two groups, with the time it
 // lasts until. Nothing here copies it anywhere.
 export function SignInCodeDialog({event, userID, name, onClose}: {event: PublicEventInfo; userID: string; name: string; onClose: () => void}) {
+    const t = useT()
     const [issued, setIssued] = useState<IssuedSignInCode | null>(null);
     const [error, setError] = useState<unknown>(null);
     const [working, setWorking] = useState(true);
@@ -40,7 +42,7 @@ export function SignInCodeDialog({event, userID, name, onClose}: {event: PublicE
         <div className="event-signin-issued">
             {issued ? <>
                 <p className="event-signin-issued__code">{issued.Code.split("-").map(group => <span key={group}>{group}</span>)}</p>
-                <p className="event-signin-issued__until">{t("manage.signInCode.until", {time: new Date(issued.ExpiresAt).toLocaleTimeString("uk-UA", {hour: "2-digit", minute: "2-digit"})})}</p>
+                <p className="event-signin-issued__until">{t("manage.signInCode.until", {time: new Date(issued.ExpiresAt).toLocaleTimeString(getLocale(), {hour: "2-digit", minute: "2-digit"})})}</p>
             </> : working ? <EventLoading event={event} compact />
                 : <EventLoadError message={apiErrorText(error, t("manage.signInCode.issueFailed"))} error={error} onRetry={() => void issue()} compact />}
         </div>

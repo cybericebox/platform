@@ -1,17 +1,19 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
+import {getLocale} from "@/utils/language";
 import {useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {getOwnReports} from "@/api/participantFairplay";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
-import {t} from "@/i18n/t";
 import {ReportDialog, reportsKey} from "./ReportDialog";
 
-const when = (iso: string) => new Date(iso).toLocaleString("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
+const when = (iso: string) => new Date(iso).toLocaleString(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
 
 // The team's own reports with their answers. Two buttons write a new one: a problem, or a disagreement with a decision.
 export function FairPlayReports({eventID, canAppeal = false}: {eventID: string; canAppeal?: boolean}) {
+    const t = useT()
     const [writing, setWriting] = useState<"problem" | "appeal" | null>(null);
     const query = useQuery({queryKey: reportsKey(eventID), queryFn: () => getOwnReports(eventID), retry: false, refetchOnWindowFocus: false});
     const items = query.data ?? [];

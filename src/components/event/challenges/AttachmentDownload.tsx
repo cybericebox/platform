@@ -1,10 +1,10 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useState} from "react";
 import {Download} from "lucide-react";
 import {BusyMark} from "@/components/ui/EventButton";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
 import {formatFileSize} from "./challengeBoardModel";
 
 // A real attachment download: cookies accompany cross-origin API requests and only
@@ -20,6 +20,7 @@ export async function downloadAttachment(url: string, filename: string): Promise
 }
 
 export function AttachmentDownload({url, name, size}: {url: string; name: string; size?: number}) {
+    const t = useT()
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
     const errorID = useId();

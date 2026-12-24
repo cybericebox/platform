@@ -1,22 +1,24 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useEffect, useRef, useState, type FormEvent} from "react";
 import {EntryCodeError, signInByCode} from "@/api/entryCode";
 import {ApiErrorCode, apiErrorText} from "@/api/apiErrors";
 import {DialogModal} from "@/components/event/DialogModal";
 import {EventButton} from "@/components/ui/EventButton";
-import {t} from "@/i18n/t";
 import {codeCaret, formatEntryCode, isWholeEntryCode} from "./entryCodeText";
 
 // The one sign-in window of an event with entry codes: the code first, the account below it.
 // A code that works reloads the page, so the person lands where they were going.
 export function SignInWindow({open, onClose, accountHref}: {open: boolean; onClose: () => void; accountHref: string}) {
+    const t = useT()
     return <DialogModal open={open} onClose={onClose} title={t("signIn.window.title")}>
         <CodeForm accountHref={accountHref} />
     </DialogModal>;
 }
 
 function CodeForm({accountHref}: {accountHref: string}) {
+    const t = useT()
     const [code, setCode] = useState("");
     const [error, setError] = useState("");
     const [working, setWorking] = useState(false);

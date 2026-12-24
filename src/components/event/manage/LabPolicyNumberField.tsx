@@ -1,15 +1,16 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {ManageFieldLabel} from "./ManageFieldLabel";
 import {parsePolicyNumber} from "./labPolicyModel";
-import {t} from "@/i18n/t";
 
 // Draft text is local; a valid blur/Enter commits to the parent's optimistic queue.
 export function LabPolicyNumberField({id, title, value, min, max, nullable, placeholder, disabled, onCommit}: {
     id: string; title: string; value: number | null; min: number; max: number; nullable: boolean;
     placeholder?: string; disabled: boolean; onCommit: (value: number | null) => void;
 }) {
+    const t = useT()
     const [draft, setDraft] = useState<string | null>(null);
     const text = draft ?? (value == null ? "" : String(value));
     const parsed = parsePolicyNumber(text, min, max, nullable);

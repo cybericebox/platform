@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState, type ReactNode} from "react";
 import Link from "next/link";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
@@ -9,7 +10,7 @@ import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {recreateStand} from "@/api/manageLabs";
 import {EventButton} from "@/components/ui/EventButton";
 import {toastFailure} from "@/components/ui/toastApiError";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 import {pulseKey, useRunPulse} from "./useRunPulse";
 import {useWaitingReports} from "../review/useWaitingReports";
 import type {Report} from "@/api/manageFairplay";
@@ -24,6 +25,7 @@ const Row = ({title, detail, action}: {title: string; detail?: string; action?: 
 
 // Appeals and problem reports of the teams that nobody answered yet: only when somebody waits.
 export function ReportsBlock({reports}: {reports: Report[]}) {
+    const t = useT()
     if (!reports.length) return null;
     return <Block title={t("manage.now.block.reports")} count={reports.length} action={<Link className="ib-btn ib-btn--sm" href="/manage/fairplay">{t("manage.now.check")}</Link>}>
         {reports.slice(0, SHOWN).map(report => <Row key={report.ID} title={report.TeamName} detail={t(`manage.fairplay.kind.${report.Kind}`)} />)}
@@ -33,6 +35,7 @@ export function ReportsBlock({reports}: {reports: Report[]}) {
 // What the organizer acts on while the event runs, from the one pulse read. Every block shows only when it has something, with its one action.
 // `runs`: does the part of a task (null: the event) run now; the button works only then.
 export function RunningBlocks({eventID, onAnnounce, runs = () => true}: {eventID: string; onAnnounce: (text: string) => void; runs?: (stageID: string | null) => boolean}) {
+    const t = useT()
     const queryClient = useQueryClient();
     const [rebuilding, setRebuilding] = useState<string | null>(null);
     const pulse = useRunPulse(eventID).data;

@@ -1,18 +1,19 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useState, type FormEvent} from "react";
 import {toast} from "react-hot-toast";
 import {apiErrorText} from "@/api/apiErrors";
 import {extendStage, type ManageStage} from "@/api/manageStages";
 import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
 import {EventButton} from "@/components/ui/EventButton";
-import {t} from "@/i18n/t";
 import {formatDateTime} from "@/utils/dateTime";
 
 export const MAX_EXTEND_MINUTES = 720;
 
 // “Extend”: moves the end of an open stage later for every team (1..720 minutes).
 export function StageExtend({eventID, stage, onDone}: {eventID: string; stage: ManageStage; onDone: () => void}) {
+    const t = useT()
     const [open, setOpen] = useState(false);
     const [minutes, setMinutes] = useState("15");
     const [saving, setSaving] = useState(false);

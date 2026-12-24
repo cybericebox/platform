@@ -1,7 +1,8 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import {useId, useRef, type ReactNode, type SyntheticEvent} from "react";
-import {t, tPlural} from "@/i18n/t";
+import { tPlural } from "@/i18n/t";
 
 const LEVELS = ["elementary", "trivial", "easy", "medium", "hard", "insane"] as const;
 const ONE_DECIMAL = new Intl.NumberFormat("uk", {minimumFractionDigits: 1, maximumFractionDigits: 1});
@@ -13,6 +14,7 @@ export function averageLevel(average: number): (typeof LEVELS)[number] {
 
 /** “Easy 3.3”: the level and the number, as in the task catalog; “—” without a difficulty. */
 export function AverageDifficulty({average}: {average: number | null}) {
+    const t = useT()
     if (average === null) return <span className="event-catalog-stat__none" aria-label={t("manage.exercises.avgDifficulty.none")}>—</span>;
     const level = t(`manage.exercises.avgDifficulty.${averageLevel(average)}`);
     const value = ONE_DECIMAL.format(average);
@@ -51,6 +53,7 @@ export function InfoPopover({label, title, trigger, triggerClassName = "event-su
 
 /** The subtask count; it opens the subtask names. `labelled` writes “3 subtasks” instead of the bare number. */
 export function SubtaskCount({count, names, labelled = false}: {count: number | null; names: string[]; labelled?: boolean}) {
+    const t = useT()
     if (count === null) return <span className="event-catalog-stat__none" aria-label={t("manage.exercises.subtasks.none")}>—</span>;
     return <InfoPopover label={t("manage.exercises.subtasks.show", {count})} title={t("manage.exercises.subtasks.title")} trigger={labelled ? tPlural("manage.exercises.subtasks.count", count) : count}>
         {names.length === 0
@@ -61,6 +64,7 @@ export function SubtaskCount({count, names, labelled = false}: {count: number | 
 
 /** “Average difficulty” and “Subtasks” side by side, as in “Add from catalog” and the event's task list. */
 export function CatalogStatsList({average, count, names, className = ""}: {average: number | null; count: number | null; names: string[]; className?: string}) {
+    const t = useT()
     return <dl className={`event-catalog-stats${className ? ` ${className}` : ""}`}>
         <div><dt>{t("manage.exercises.attachDialog.avgDifficulty")}</dt><dd><AverageDifficulty average={average} /></dd></div>
         <div><dt>{t("manage.exercises.attachDialog.subtasks")}</dt><dd><SubtaskCount count={count} names={names} /></dd></div>
