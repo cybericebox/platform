@@ -43,7 +43,7 @@ ${table(["System", "What is delivered", "What the image must have"], [
   ["Linux", lines("The machine name and the interface addresses.", "Variables, into the file " + c("/etc/cybericebox/device.env") + ".", "Initialization files and the script; the script runs once."), lines("cloud-init with the NoCloud source.", "The platform's guest agent.")],
   ["Windows", lines("The machine name and the interface addresses.", "Variables, files and the script are <strong>not delivered</strong>."), lines("cloudbase-init.", "The platform's guest agent.")],
 ])}
-${note("warn", "&lt;strong&gt;A flag in Windows can only be static.&lt;/strong&gt; A random or team flag cannot be delivered there: write the flag into the image and give it as one value. Publishing refuses a Windows machine with variables or a script.")}
+${note("warn", "<strong>A flag in Windows can only be static.</strong> A random or team flag cannot be delivered there: write the flag into the image and give it as one value. Publishing refuses a Windows machine with variables or a script.")}
 <p>An image without cloud-init simply does not receive what the platform delivers: the machine starts as it was built. The platform administrator provides the guest agent files.</p>
 <h2>Network</h2>
 <p>Interfaces appear together with connections. A closed row is a summary: name, addressing in words with the address, gateway, number of routes and what it is connected to. To change it, expand the row; only one is open at a time. The “Add interface” button adds an interface without a connection.</p>
