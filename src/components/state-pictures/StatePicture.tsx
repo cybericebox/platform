@@ -1,6 +1,6 @@
 "use client"
 
-// The state pictures of every frontend (404, no access, server unavailable, load failed, mail sent, confirm it is you).
+// The state pictures of every frontend (404, no access, server unavailable, load failed, mail sent, confirm it is you, empty section).
 // Decorative thin-line drawings: each moving part is its own <svg> layer and all motion is in state-pictures.css
 // (transform / opacity / stroke-dashoffset). No text, no dependencies, no inline styles.
 
@@ -93,31 +93,80 @@ export function NoAccessPicture({ className }: { className?: string }) {
   )
 }
 
-/* Server unavailable: the way breaks once, then quiet retries. */
-const DOTS = Array.from({ length: 17 }, (_, i) => 20 + i * 20).flatMap((x) => [35, 55, 75, 95, 115, 135, 155, 175, 195].map((y) => [x, y] as const))
-
-function Unit({ on }: { on: boolean }) {
-  return [88, 106, 124].map((y) => (
-    <g key={y}>
-      {R(284, y, 50, 16, 3, on ? "ln" : "ln off")}
-      {C(294, y + 8, 2, on ? "fill2" : "offdot")}
-      {L(306, y + 8, 324, y + 8, on ? "ln2" : "hair")}
-    </g>
-  ))
+/* Server unavailable: your window, a broken way, the server. A request dies in the break and one light of the server
+   tries to come on. Two compositions: wide, and a tall one for a phone (state-pictures.css shows one of them). */
+function Rack({ x, y, w, unit }: { x: number; y: number; w: number; unit: number }) {
+  return (
+    <>
+      {R(x - 8, y - 8, w + 16, unit * 3 + 32, 8, "body")}
+      {[0, 1, 2].map((i) => {
+        const top = y + i * (unit + 8)
+        return (
+          <g key={i}>
+            {R(x, top, w, unit, 5, "body")}
+            {C(x + 14, top + unit / 2, 4, "offdot")}
+            {C(x + 28, top + unit / 2, 4, "offdot")}
+            {[0, 1, 2, 3, 4, 5].map((k) => <line key={k} x1={x + w - 18 - k * 9} y1={top + unit * 0.3} x2={x + w - 18 - k * 9} y2={top + unit * 0.7} className="hair" />)}
+          </g>
+        )
+      })}
+      {L(x + 6, y + unit * 3 + 24, x + 6, y + unit * 3 + 38, "ln")}
+      {L(x + w - 6, y + unit * 3 + 24, x + w - 6, y + unit * 3 + 38, "ln")}
+    </>
+  )
 }
+
+/* the browser window of the person */
+function Page({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
+  return (
+    <>
+      {R(x, y, w, h, 8, "body")}
+      {L(x, y + 18, x + w, y + 18, "hair")}
+      {C(x + 10, y + 9, 2.4, "fill")}
+      {C(x + 19, y + 9, 2.4, "fill")}
+      {L(x + 16, y + 36, x + w - 30, y + 36, "thick")}
+      {L(x + 16, y + 50, x + w - 16, y + 50, "hair")}
+    </>
+  )
+}
+
+function Lamp({ vb, x, y }: { vb: string; x: number; y: number }) {
+  return (
+    <Ly vb={vb} className="lamp">
+      {C(x, y, 4, "redfill")}
+      {C(x, y, 9, "red")}
+    </Ly>
+  )
+}
+
+const TALL = "0 0 260 340"
 
 export function ServerDownPicture({ className }: { className?: string }) {
   return (
-    <Picture name="server" className={className}>
-      <Ly>{DOTS.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={0.9} className="dot" />)}</Ly>
-      <Ly className="try">{C(65, 115, 3.2, "fill2")}{L(50, 115, 65, 115, "ln2")}</Ly>
-      <Ly>{C(52, 115, 13, "ln")}{C(52, 115, 4, "fill")}{L(65, 115, 120, 115, "ln")}{C(128, 115, 6, "node")}{L(136, 115, 165, 115, "ln")}</Ly>
-      <Ly className="gone">{L(165, 115, 205, 115, "ln")}</Ly>
-      <Ly className="gone">{L(205, 115, 232, 115, "ln")}{C(240, 115, 6, "node")}{L(248, 115, 282, 115, "ln")}<Unit on /></Ly>
-      <Ly className="come">{L(205, 115, 232, 115, "hair")}{C(240, 115, 6, "node off")}{L(248, 115, 282, 115, "hair")}<Unit on={false} /></Ly>
-      <Ly className="flow">{C(65, 115, 3, "fill2")}{C(92, 115, 3, "fill2")}{C(119, 115, 3, "fill2")}</Ly>
-      <Ly className="come flash">{L(165, 107, 165, 123, "red2")}{L(205, 107, 205, 123, "red2")}</Ly>
-    </Picture>
+    <>
+      <Picture name="server" className={className}>
+        <Ly>
+          <Page x={14} y={70} w={108} h={84} />
+          {L(122, 112, 152, 112, "ln2")}{L(152, 103, 152, 121, "red2")}{L(194, 103, 194, 121, "red2")}{L(194, 112, 224, 112, "hair")}
+          {L(0, 214, 360, 214, "hair")}
+        </Ly>
+        <Ly><Rack x={232} y={42} w={104} unit={40} /></Ly>
+        <Ly className="req">{C(128, 112, 5, "fill2")}</Ly>
+        <Ly className="hitx">{L(166, 105, 180, 119, "red2")}{L(180, 105, 166, 119, "red2")}</Ly>
+        <Lamp vb={FULL} x={246} y={110} />
+      </Picture>
+      <Picture name="server-tall" className={className}>
+        <Ly vb={TALL}>
+          <Page x={55} y={8} w={150} h={84} />
+          {L(130, 92, 130, 114, "ln2")}{L(121, 114, 139, 114, "red2")}{L(121, 150, 139, 150, "red2")}{L(130, 150, 130, 170, "hair")}
+          {L(0, 326, 260, 326, "hair")}
+        </Ly>
+        <Ly vb={TALL}><Rack x={50} y={178} w={160} unit={36} /></Ly>
+        <Ly vb={TALL} className="req">{C(130, 96, 6, "fill2")}</Ly>
+        <Ly vb={TALL} className="hitx">{L(123, 125, 137, 139, "red2")}{L(137, 125, 123, 139, "red2")}</Ly>
+        <Lamp vb={TALL} x={64} y={240} />
+      </Picture>
+    </>
   )
 }
 
@@ -249,4 +298,143 @@ export function ConfirmPicture({ kind, ok = false, className }: { kind: ConfirmK
       <Ly vb={KEY} className="fin">{C(48, 32, 24, "okline0")}{P("M37 33l8 8l15-17", "okline", true)}</Ly>
     </Picture>
   )
+}
+
+/* An empty section: dashed places for what will be there (a dashed outline drops into the first one and dissolves),
+   or the axes of a chart with the outline of the missing data going back into them. Nothing here invites a click. */
+export type EmptyKind = "cards" | "table" | "list" | "columns" | "bars" | "line" | "area" | "donut"
+
+const EMPTY = "0 0 340 165"
+const CURVE = "M30 108L84 66L132 92L190 40L246 74L318 52"
+const POINTS = [[30, 108], [84, 66], [132, 92], [190, 40], [246, 74], [318, 52]] as const
+const GRID = [46, 81, 116]
+
+/* the outline that drops into the first place */
+function Mover({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
+  return (
+    <Ly vb={EMPTY} className="mover">
+      {R(x, y, w, h, 6, "mover-box")}
+      {L(x + 12, y + h / 2 - 4, x + 12 + w * 0.5, y + h / 2 - 4, "ln2")}
+      {L(x + 12, y + h / 2 + 5, x + 12 + w * 0.3, y + h / 2 + 5, "hair")}
+    </Ly>
+  )
+}
+
+function Axes({ grid = true }: { grid?: boolean }) {
+  return (
+    <>
+      {L(24, 12, 24, 150, "hair")}
+      {L(24, 150, 324, 150, "ln")}
+      {grid && GRID.map((y) => <line key={y} x1={24} y1={y} x2={324} y2={y} className="guide" />)}
+    </>
+  )
+}
+
+const RING = "M180.5 12.8A70 70 0 0 1 240 80.5L216 80.9A46 46 0 0 0 176.9 36.5Z"
+
+function emptyDrawing(kind: EmptyKind) {
+  switch (kind) {
+    case "cards":
+      return (
+        <>
+          <Ly vb={EMPTY}>
+            {[0, 1, 2].map((i) => {
+              const x = 8 + i * 112
+              return (
+                <g key={i}>
+                  {R(x, 24, 100, 118, 8, "sheet")}
+                  {R(x + 10, 34, 80, 42, 5, "plan")}
+                  {R(x + 10, 92, 60, 9, 4, "plan")}
+                  {R(x + 10, 110, 80, 7, 3, "plan")}
+                  {R(x + 10, 124, 66, 7, 3, "plan")}
+                </g>
+              )
+            })}
+          </Ly>
+          <Mover x={8} y={24} w={100} h={118} />
+        </>
+      )
+    case "table":
+      return (
+        <>
+          <Ly vb={EMPTY}>
+            {L(8, 30, 332, 30, "ln")}
+            {L(18, 18, 70, 18, "thick")}{L(176, 18, 214, 18, "thick")}{L(262, 18, 300, 18, "thick")}
+            {[0, 1, 2].map((i) => (
+              <g key={i}>
+                {L(8, 70 + i * 38, 332, 70 + i * 38, "sheet")}
+                {R(18, 46 + i * 38, 120, 9, 4, "plan")}
+                {R(176, 46 + i * 38, 60, 9, 4, "plan")}
+                {R(262, 46 + i * 38, 50, 9, 4, "plan")}
+              </g>
+            ))}
+          </Ly>
+          <Mover x={10} y={36} w={320} h={29} />
+        </>
+      )
+    case "list":
+      return (
+        <>
+          <Ly vb={EMPTY}>
+            {[0, 1, 2].map((i) => (
+              <g key={i}>
+                {C(30, 36 + i * 48, 14, "plan")}
+                {R(56, 25 + i * 48, 140, 8, 4, "plan")}
+                {R(56, 40 + i * 48, 220, 8, 4, "plan")}
+                {L(8, 60 + i * 48, 332, 60 + i * 48, "sheet")}
+              </g>
+            ))}
+          </Ly>
+          <Mover x={10} y={16} w={320} h={40} />
+        </>
+      )
+    case "columns":
+      return (
+        <>
+          <Ly vb={EMPTY}>
+            <Axes />
+            {[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x={40 + i * 48} y={147} width={30} height={3} rx={1.5} className="cell" />)}
+          </Ly>
+          <Ly vb={EMPTY} className="gone-down">{R(88, 40, 30, 110, 3, "ghost")}</Ly>
+        </>
+      )
+    case "bars":
+      return (
+        <>
+          <Ly vb={EMPTY}>
+            {L(70, 8, 70, 156, "ln")}
+            {[0, 1, 2, 3].map((i) => (
+              <g key={i}>
+                {L(18, 30 + i * 36, 56, 30 + i * 36, "thick")}
+                {R(70, 20 + i * 36, 4, 20, 1.5, "cell")}
+              </g>
+            ))}
+          </Ly>
+          <Ly vb={EMPTY} className="gone-left">{R(70, 56, 240, 20, 3, "ghost")}</Ly>
+        </>
+      )
+    case "line":
+    case "area":
+      return (
+        <>
+          <Ly vb={EMPTY}><Axes /></Ly>
+          <Ly vb={EMPTY} className="settle">
+            {kind === "area" && P(`${CURVE}V150H30Z`, "areafill")}
+            {P(CURVE, "ghost")}
+            {kind === "line" && POINTS.map(([x, y]) => <circle key={x} cx={x} cy={y} r={3.5} className="node" />)}
+          </Ly>
+        </>
+      )
+    case "donut":
+      return (
+        <>
+          <Ly vb={EMPTY}>{C(170, 82, 70, "dashring")}{C(170, 82, 46, "dashring")}</Ly>
+          <Ly vb={EMPTY} className="leave">{P(RING, "ghost")}</Ly>
+        </>
+      )
+  }
+}
+
+export function EmptyPicture({ kind, className }: { kind: EmptyKind; className?: string }) {
+  return <Picture name="empty" className={[`state-pic--${kind}`, className].filter(Boolean).join(" ")}>{emptyDrawing(kind)}</Picture>
 }
