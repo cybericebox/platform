@@ -57,7 +57,7 @@ describe('exercise rights', () => {
   it('uses server permissions, then RBAC', () => {
     const Permissions = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: false, CanDelete: false, CanManageAccess: false, CanPropose: true, CanExport: false }
     expect(editorPermissions({ Scope: 'event', Permissions }, manager, deny)).toEqual({
-      write: true, publish: false, delete: false, export: false, manageAccess: false, propose: true, archive: true, test: true, requestResources: true, downloadFiles: true,
+      write: true, publish: false, delete: false, export: false, manageAccess: false, propose: true, archive: true, test: true, requestResources: true, downloadFiles: true, viewUsage: true,
     })
     // What the person holds on a catalog module decides, admin or not.
     expect(editorPermissions({ Scope: 'catalog', Permissions }, manager, deny).write).toBe(true)

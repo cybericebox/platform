@@ -42,6 +42,7 @@ import type { LabCapabilities, ResourcesConfig } from "@/api/exercises/capabilit
 import { RunningLabsDialog } from "@/components/exercises/RunningLabsDialog"
 import { ExportDialog } from "@/components/exercises/ExportDialog"
 import { HistoryDialog } from "@/components/exercises/HistoryDialog"
+import { ModuleReadsContext } from "@/components/exercises/ModuleReadsContext"
 import { SnapshotDialog } from "@/components/exercises/SnapshotDialog"
 import { useExerciseActions } from "@/components/exercises/useExerciseActions"
 import { useExerciseEditor } from "@/components/exercises/useExerciseEditor"
@@ -193,7 +194,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   const [cancelNewAsk, setCancelNewAsk] = useState(false)
   const leaveDraft = leave.destination !== null && exercise === null
   const actions = useExerciseActions({
-    editor, canWrite: permissions.write, canDelete: permissions.delete, setMode, setPosition, focusField,
+    editor, canWrite: permissions.write, canDelete: permissions.delete && rights.viewUsage, setMode, setPosition, focusField,
     allowNavigation: leave.allowNavigation,
     onIssues: (issues) => editorApi.current?.showIssues(issues, "publish"),
   })
@@ -381,7 +382,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     viewing: !editing && Boolean(exercise),
   }
 
-  return <FileDownloadsContext.Provider value={rights.downloadFiles}><ExerciseIdProvider value={exercise?.ID ?? exerciseId}><DevicePersistenceProvider value={devicePersistence}><ResourcesConfigProvider value={resourcesConfig}><ResourcesConfigLoadingProvider value={permissions.write && !isVersion && !capabilitiesDone}><EditorPositionProvider position={position} onChange={updatePosition}>
+  return <ModuleReadsContext.Provider value={{ flagPolicy: permissions.write, variantStats: rights.viewUsage }}><FileDownloadsContext.Provider value={rights.downloadFiles}><ExerciseIdProvider value={exercise?.ID ?? exerciseId}><DevicePersistenceProvider value={devicePersistence}><ResourcesConfigProvider value={resourcesConfig}><ResourcesConfigLoadingProvider value={permissions.write && !isVersion && !capabilitiesDone}><EditorPositionProvider position={position} onChange={updatePosition}>
     <LabCapabilitiesProvider value={labCapabilities}><GatewayLimitProvider value={maxGateways}><ConsoleCablesAvailableProvider value={consoleCables}><KernelLogAvailableProvider value={kernelLog}>
     <EditorProvider form={editor.draftForm} exerciseId={exercise?.ID ?? null} disabled={!editing || actions.busy} infrastructureBlocked={!infraAllowed} showNotes={showNotes}
       resources={resourcesButton} page={pageData} onGoToField={goToField} apiRef={editorApi}>
@@ -527,5 +528,5 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
       onConfirm={() => { setLeaveOffline(false); leave.finishLeave() }} />
     </EditorProvider>
     </KernelLogAvailableProvider></ConsoleCablesAvailableProvider></GatewayLimitProvider></LabCapabilitiesProvider>
-  </EditorPositionProvider></ResourcesConfigLoadingProvider></ResourcesConfigProvider></DevicePersistenceProvider></ExerciseIdProvider></FileDownloadsContext.Provider>
+  </EditorPositionProvider></ResourcesConfigLoadingProvider></ResourcesConfigProvider></DevicePersistenceProvider></ExerciseIdProvider></FileDownloadsContext.Provider></ModuleReadsContext.Provider>
 }

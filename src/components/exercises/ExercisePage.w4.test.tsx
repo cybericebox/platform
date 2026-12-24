@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { getExerciseCapabilities } from "@/api/exercises/capabilities"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import type { ExerciseAccess } from "@/api/exercises/access"
 import type { Exercise } from "@/api/exercises/catalog"
@@ -41,7 +42,7 @@ vi.mock("@/api/exercises/versions", () => ({
   publishDraft: vi.fn(), createCheckpoint: vi.fn(), restoreVersion: vi.fn(),
 }))
 
-import { createExercise, getExercise } from "@/api/exercises/catalog"
+import { createExercise, getExercise, getExerciseUsage } from "@/api/exercises/catalog"
 import { deployVariant, listDeploys } from "@/api/exercises/deploy"
 import { proposeExercise } from "@/api/exercises/proposals"
 import { listModuleGrants, setModuleAuthor } from "@/api/exercises/grants"
@@ -212,10 +213,10 @@ describe("exercise editor — W4 rights", () => {
   })
 
   it.each([
-    ["module_owner", { edit: true, test: true, archive: true, export: true, access: true }],
-    ["catalog_editor", { edit: true, test: true, archive: true, export: false, access: false }],
-    ["catalog_reader", { edit: false, test: false, archive: false, export: false, access: false }],
-    ["module_uses", { edit: false, test: false, archive: false, export: false, access: false }],
+    ["module_owner", { edit: true, test: true, archive: true, export: true, access: true, usage: true }],
+    ["catalog_editor", { edit: true, test: true, archive: true, export: false, access: false, usage: false }],
+    ["catalog_reader", { edit: false, test: false, archive: false, export: false, access: false, usage: false }],
+    ["module_uses", { edit: false, test: false, archive: false, export: false, access: false, usage: false }],
   ] as const)("shows a person with only %s on the module what that role allows", async (role, shown) => {
     h.access = { ...adminAccess, IsAdmin: false, CanCreateCatalog: false, CanImport: false, CanExport: false, HasModuleGrants: true, Events: [] }
     vi.mocked(getExercise).mockResolvedValue({ ...base, Permissions: MODULE_ROLE_PERMISSIONS[role] })
@@ -223,6 +224,13 @@ describe("exercise editor — W4 rights", () => {
     await screen.findByRole("heading", { level: 1 })
     await waitFor(() => expect(Boolean(screen.queryByRole("button", { name: "admin.exPage.action.edit" }))).toBe(shown.edit))
     expect(Boolean(screen.queryByRole("button", { name: "admin.exPage.action.test" }))).toBe(shown.test)
+    // What the backend refuses to this role is not asked for.
+    expect(vi.mocked(getExerciseUsage).mock.calls.length > 0).toBe(shown.usage)
+    if (!shown.edit) {
+      expect(getDraft).not.toHaveBeenCalled()
+      expect(listVersions).not.toHaveBeenCalled()
+      expect(getExerciseCapabilities).not.toHaveBeenCalled()
+    }
     const more = screen.queryByRole("button", { name: "admin.exPage.action.more" })
     expect(Boolean(more)).toBe(shown.edit)
     if (!more) {

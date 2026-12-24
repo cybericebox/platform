@@ -10,5 +10,5 @@ export const MODULE_ROLE_PERMISSIONS = {
   module_owner: { ...NOTHING, CanRead: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanExport: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true },
   catalog_editor: { ...NOTHING, CanRead: true, CanEdit: true, CanPublish: true, CanViewFlags: true, CanArchive: true, CanTest: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true },
   catalog_reader: { ...NOTHING, CanRead: true, CanUse: true },
-  module_uses: { ...NOTHING, CanRead: true, CanUse: true },
+  module_uses: { ...NOTHING, CanUse: true },
 } satisfies Record<string, ExercisePermissions>

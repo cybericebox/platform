@@ -93,9 +93,10 @@ export type EditorPermissions = {
   test: boolean
   requestResources: boolean
   downloadFiles: boolean
+  viewUsage: boolean
 }
 
-const NONE: EditorPermissions = { write: false, publish: false, delete: false, export: false, manageAccess: false, propose: false, archive: false, test: false, requestResources: false, downloadFiles: false }
+const NONE: EditorPermissions = { write: false, publish: false, delete: false, export: false, manageAccess: false, propose: false, archive: false, test: false, requestResources: false, downloadFiles: false, viewUsage: false }
 
 function fromServer(permissions: ExercisePermissions): EditorPermissions {
   return {
@@ -109,6 +110,7 @@ function fromServer(permissions: ExercisePermissions): EditorPermissions {
     test: permissions.CanTest,
     requestResources: permissions.CanRequestResources,
     downloadFiles: permissions.CanDownloadFiles,
+    viewUsage: permissions.CanViewUsage,
   }
 }
 
@@ -131,6 +133,7 @@ export function editorPermissions(
     test: write,
     requestResources: write,
     downloadFiles: true,
+    viewUsage: true,
     publish: can("exercises.publish"),
     delete: can("exercises.delete"),
     export: can("exercises.export"),

@@ -15,10 +15,10 @@ describe("a person whose only right is a grant on a module", () => {
   })
 
   it.each([
-    ["module_owner", false, { write: true, publish: true, delete: true, export: true, manageAccess: true, archive: true, test: true, requestResources: true, downloadFiles: true }],
-    ["catalog_editor", false, { write: true, publish: true, delete: false, export: false, manageAccess: false, archive: true, test: true, requestResources: true, downloadFiles: true }],
-    ["catalog_reader", true, { write: false, publish: false, delete: false, export: false, manageAccess: false, archive: false, test: false, requestResources: false, downloadFiles: false }],
-    ["module_uses", true, { write: false, publish: false, delete: false, export: false, manageAccess: false, archive: false, test: false, requestResources: false, downloadFiles: false }],
+    ["module_owner", false, { write: true, publish: true, delete: true, export: true, manageAccess: true, archive: true, test: true, requestResources: true, downloadFiles: true, viewUsage: true }],
+    ["catalog_editor", false, { write: true, publish: true, delete: false, export: false, manageAccess: false, archive: true, test: true, requestResources: true, downloadFiles: true, viewUsage: false }],
+    ["catalog_reader", true, { write: false, publish: false, delete: false, export: false, manageAccess: false, archive: false, test: false, requestResources: false, downloadFiles: false, viewUsage: false }],
+    ["module_uses", true, { write: false, publish: false, delete: false, export: false, manageAccess: false, archive: false, test: false, requestResources: false, downloadFiles: false, viewUsage: false }],
   ] as const)("does on the module what %s holds", (role, readOnly, expected) => {
     expect(isReadOnlyCatalogView(granted, card(role))).toBe(readOnly)
     expect(editorPermissions(card(role), granted, no)).toMatchObject(expected)
