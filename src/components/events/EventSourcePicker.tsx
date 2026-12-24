@@ -14,7 +14,7 @@ import { LoadingArea } from "@/components/ui/spinner"
 const PAGE_SIZE = 20
 const DEBOUNCE_MS = 300
 
-const search = (query: string) => listEventsIndex({ search: query, bag: {}, page: 1, pageSize: PAGE_SIZE, sortBy: "updated", sortDir: "desc" })
+const search = (query: string) => listEventsIndex({ search: query, bag: {}, page: 1, pageSize: PAGE_SIZE, sortBy: "updated", sortDir: "desc", copySource: true })
 const eventName = (event: EventRow) => event.Name || event.Tag
 
 /**

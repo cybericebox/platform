@@ -12,6 +12,8 @@ import { t } from '@/i18n/t'
 
 export const ERR_EVENT_EXISTS = 41102
 export const ERR_EVENT_MODIFIED = 71103
+/** The event to copy carries modules the person may not add. */
+export const ERR_MODULE_NOT_AVAILABLE = 61811
 
 export const CODE_TO_KEY: Record<number, string> = {
   31101: 'admin.events.err.notFound',
@@ -52,6 +54,13 @@ export function eventErrorMessage(e: unknown): string {
     if (message) return t('admin.events.err.genericWith', { message })
   }
   return t('admin.events.err.generic')
+}
+
+/** The names of the modules a copy was refused for (the public context of the error); empty from an older server. */
+export function refusedModules(error: unknown): string[] {
+  if (eventErrorCode(error) !== ERR_MODULE_NOT_AVAILABLE) return []
+  const modules = ((error as ApiError).body as { Status?: { Context?: { modules?: unknown } } }).Status?.Context?.modules
+  return Array.isArray(modules) ? modules.filter((name): name is string => typeof name === "string" && name !== "") : []
 }
 
 /** Only codes that identify a specific edit control belong beside that control. */

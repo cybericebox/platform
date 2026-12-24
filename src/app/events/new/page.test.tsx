@@ -161,6 +161,24 @@ describe("new event page", () => {
     expect(listEventsIndex).toHaveBeenLastCalledWith(expect.objectContaining({ search: "autumn" }))
   })
 
+  it.each([
+    ["names the modules beside the source", { modules: ["Web 1", "Crypto"] }, "admin.events.create.copyModulesRefused"],
+    ["without names says it as any other error", undefined, null],
+  ] as const)("a copy refused for its modules %s", async (_name, Context, shown) => {
+    vi.mocked(listEventsIndex).mockResolvedValue({ Items: [source("2030-03-01T10:00:00Z", null)], Total: 1, Page: 1, PageSize: 20 })
+    vi.mocked(createEvent).mockRejectedValueOnce(new ApiError(403, { Status: { Code: 61811, Context } }, undefined, undefined, 61811))
+    render(<NewEventPage />)
+    await pick()
+    fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.tag/ }), { target: { value: "winter" } })
+    fillHead()
+    fireEvent.click(screen.getByRole("button", { name: "admin.events.dialog.submit" }))
+    await waitFor(() => expect(createEvent).toHaveBeenCalled())
+    if (!shown) return expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    const error = await screen.findByRole("alert")
+    expect(error).toHaveTextContent(shown)
+    expect(error.closest('[role="group"]')).toContainElement(screen.getByRole("button", { name: "admin.events.create.copyFrom" }))
+  })
+
   it("refuses an archive date that has passed before asking the server", async () => {
     render(<NewEventPage />)
     fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.name/ }), { target: { value: "Event" } })
