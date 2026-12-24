@@ -10,8 +10,8 @@ import { metadata } from "./layout"
 
 describe("app metadata", () => {
   it("renders the Ukrainian title and description from i18n", () => {
-    expect(metadata.title).toBe("Каталог модулів · Cyber\u00A0ICE\u00A0Box")
-    expect(metadata.description).toBe("Каталог модулів Cyber\u00A0ICE\u00A0Box: створення, версії та доступ до модулів для заходів")
+    expect(metadata.title).toBe("Каталог завдань · Cyber\u00A0ICE\u00A0Box")
+    expect(metadata.description).toBe("Каталог завдань Cyber\u00A0ICE\u00A0Box: створення, версії та доступ до модулів для заходів")
   })
 
   it("keeps English counterparts", () => {
