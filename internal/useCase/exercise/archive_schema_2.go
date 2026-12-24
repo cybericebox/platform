@@ -54,7 +54,7 @@ func ArchiveDocumentSchema2() ([]byte, error) {
 	exerciseCard["name"] = object{"type": "string", "minLength": limits.NameMin, "maxLength": limits.NameMax}
 	exerciseCard["description"] = object{"type": "string", "maxLength": limits.Description}
 	exerciseCard["tags"] = object{"type": "array", "maxItems": limits.Tags,
-		"items": object{"type": "string", "minLength": 1, "maxLength": limits.TagBytes, "pattern": schemaNotBlank}}
+		"items": object{"type": "string", "minLength": 1, "maxLength": limits.Tag, "pattern": schemaNotBlank}}
 
 	schemaVariant2(g, limits)
 	schemaTask2(g, limits)

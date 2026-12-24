@@ -4,7 +4,7 @@ package exerciseModel
 // model (the JSON Schema of the archive). The values are the constants the validation uses.
 type DocumentLimits struct {
 	// The exercise card. Names are counted in characters after trimming; a tag in bytes.
-	NameMin, NameMax, Description, Tags, TagBytes int
+	NameMin, NameMax, Description, Tags, Tag int
 	// A task. Hints are held to HintsMax and HintBytes at publication.
 	HintsMax, HintBytes, ContentBlocks, ContentBytes, BlockLabel, FileName int
 	ImageBytes, VideoBytes, SubtitlesBytes                                 int64
@@ -24,7 +24,7 @@ func Limits() DocumentLimits {
 		videoIDs[provider] = pattern.String()
 	}
 	return DocumentLimits{
-		NameMin: nameMinLen, NameMax: nameMaxLen, Description: descriptionMaxLen, Tags: tagsMaxCount, TagBytes: tagMaxLen,
+		NameMin: nameMinLen, NameMax: nameMaxLen, Description: descriptionMaxLen, Tags: tagsMaxCount, Tag: tagMaxLen,
 		HintsMax: hintsMaxCount, HintBytes: hintTextMaxLen, ContentBlocks: MaxContentBlocks, ContentBytes: MaxContentBytes,
 		BlockLabel: MaxBlockLabelRunes, FileName: maxFileNameRunes, ImageBytes: MaxTheoryImageBytes, VideoBytes: MaxTheoryVideoBytes, SubtitlesBytes: MaxTheorySubtitlesBytes,
 		Values: MaxAnswerValues, TextRunes: MaxTextAnswerRunes, InputHint: MaxInputHintRunes, Accept: MaxAcceptedSpellings,

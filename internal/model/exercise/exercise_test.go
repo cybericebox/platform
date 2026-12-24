@@ -50,6 +50,7 @@ func TestNewExercise_Validation(t *testing.T) {
 		{"description too long", "valid name", strings.Repeat("x", 2001), nil, exerciseModel.ErrExerciseDescriptionTooLong.Err()},
 		{"empty tag", "valid name", "", []string{""}, exerciseModel.ErrExerciseTagsInvalid.Err()},
 		{"tag too long", "valid name", "", []string{strings.Repeat("t", 31)}, exerciseModel.ErrExerciseTagsInvalid.Err()},
+		{"tag of 30 Cyrillic letters", "valid name", "", []string{strings.Repeat("ї", 30)}, nil},
 		{"ok minimal", "abc", "", nil, nil},
 	}
 	for _, tc := range cases {
