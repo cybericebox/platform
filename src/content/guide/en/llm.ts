@@ -9,7 +9,7 @@ Module (name, description, tags of the card in the catalog + cover, story and sh
 === DOCUMENT ===
 Archive: .zip; the module in the root or in its own folder (several folders = several modules). The folder has exercise.yaml OR exercise.json (not both) and the files named in the document; an extra file is an error. Keys exactly as below (snake_case); AN UNKNOWN KEY = AN ERROR. schema: cib-exercise/2.0 (cib-exercise/1.0 is also accepted, but without kind, content and the one/many/match types, accept, pattern, options, pairs, distractors). Import always creates a draft; status is ignored; write exactly one version. Old keys do not exist.
 schema: cib-exercise/2.0
-exercise: {name: 3–50, description?: up to 2000, tags?: up to 20, each up to 30 bytes}
+exercise: {name: 3–50, description?: up to 2000, tags?: up to 20, each up to 30 characters}
 versions: [ {admin_note?, narrative?: {cover?: png|jpeg|gif|webp file, story?: text or editor document, up to 64 KiB, {{key}} is a placeholder from narrative.placeholders, no {{task.…}} or {{var.…}} substitutions, placeholders?: written like task placeholders and must resolve in every variant}, variants: [ {index?, note?, weight?: 1–100, linked_to?: position of the main one, device_images?: {device name: image} (linked only), tasks?: [...], topology?: {variables?, devices?, connections?, visual_render?}} ]} ]
 
 === TASKS (tasks[]) ===
