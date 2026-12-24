@@ -164,7 +164,7 @@ PUT /events/:id/manage/exercises/:exerciseID/challenges/:challengeID | event.tas
 PUT /events/:id/manage/exercises/:exerciseID/challenges/:challengeID/hints | event.tasks.hints | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 PUT /events/:id/manage/exercises/:exerciseID/challenges/:challengeID/relations | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
 PUT /events/:id/manage/exercises/:exerciseID/challenges/scoring | event.tasks.scoring | all: admin,super_admin | event: event_manager,event_moderator,event_owner
-POST /events/:id/manage/exercises/:exerciseID/fork | event.tasks.edit and module.copy | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/exercises/:exerciseID/fork | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
 POST /events/:id/manage/exercises/:exerciseID/open | event.tasks.show | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 PUT /events/:id/manage/exercises/:exerciseID/placement | event.tasks.show | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 POST /events/:id/manage/exercises/:exerciseID/replace | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
@@ -422,7 +422,7 @@ DELETE /exercises/:id/draft | module.edit | all: admin,catalog_manager,super_adm
 GET /exercises/:id/draft | module.open.full | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
 PUT /exercises/:id/draft | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
 GET /exercises/:id/draft/document | module.open.full | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
-POST /exercises/:id/duplicate | module.copy | all: admin,catalog_manager,super_admin | module: module_owner | event-module: event_manager,event_moderator,event_owner
+POST /exercises/:id/duplicate | module.copy | all: super_admin | module: module_owner | event-module: event_manager,event_moderator,event_owner
 GET /exercises/:id/elevation | module.open.full | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
 POST /exercises/:id/elevation | module.elevation.request | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
 POST /exercises/:id/files/lookup | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
