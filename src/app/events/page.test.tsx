@@ -53,7 +53,8 @@ describe("events index", () => {
   it("shows the found count, the counts of each event and a link to its panel", async () => {
     render(<Page />)
     expect(await screen.findByRole("link", { name: "Spring CTF" })).toHaveAttribute("href", "/events/detail?id=e1")
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("2")
+    // The found count stands under the table.
+    expect(screen.getByText('admin.table.totalCount:{"total":2}')).toBeInTheDocument()
     expect(screen.getByText("40")).toBeInTheDocument()
     expect(screen.getByText("8 / 10")).toBeInTheDocument()
     expect(screen.getAllByText("—").length).toBeGreaterThan(0)
@@ -72,7 +73,7 @@ describe("events index", () => {
     await screen.findByText("Spring CTF")
     fireEvent.click(screen.getByRole("button", { name: /admin.table.addFilter/ }))
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /admin.events.col.status/ }))
-    fireEvent.click(await screen.findByRole("checkbox", { name: "admin.events.lifecycle.started" }))
+    fireEvent.click(await screen.findByRole("checkbox", { name: /admin\.events\.lifecycle\.started/ }))
     await waitFor(() => expect(mockList.mock.calls.at(-1)![0].bag.status?.v).toEqual(["started"]))
     expect(window.location.search).toContain("f.status=in%3Astarted")
     fireEvent.click(screen.getByRole("button", { name: "admin.table.resetFilters" }))
@@ -84,7 +85,7 @@ describe("events index", () => {
     await screen.findByText("Spring CTF")
     fireEvent.click(screen.getByRole("button", { name: /admin.table.addFilter/ }))
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /admin.events.filterOrganizer/ }))
-    expect(await screen.findByRole("checkbox", { name: "Олена" })).toBeInTheDocument()
+    expect(await screen.findByRole("checkbox", { name: /Олена/ })).toBeInTheDocument()
   })
 
   it("hides create, the row menu and the select column without events.write", async () => {
