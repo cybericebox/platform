@@ -40,6 +40,7 @@ var routes = map[string]Need{
 	"GET /admin/assistant/statistics/events/:eventID":                       oneOf(rights.BrainStats, rights.EventStatsSource),
 	"PUT /admin/assistant/statistics/events/:eventID":                       oneOf(rights.BrainStats, rights.EventStatsSource),
 	"GET /admin/audit-log":                                                  oneOf(rights.AuditView),
+	"GET /admin/audit-log/facets":                                           oneOf(rights.AuditView),
 	"GET /admin/audit-log/export":                                           oneOf(rights.AuditView),
 	"GET /admin/client-addresses":                                           oneOf(rights.AuditAddresses),
 	"GET /admin/dashboard":                                                  oneOf(rights.EventSee, rights.InfraView, rights.ModuleElevationDecide, rights.ErrorsView, rights.AnalyticsView, rights.UsersView),

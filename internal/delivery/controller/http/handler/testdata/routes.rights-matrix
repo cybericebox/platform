@@ -20,6 +20,7 @@ GET /admin/assistant/statistics/events/:eventID | brain.stats or event.stats_sou
 PUT /admin/assistant/statistics/events/:eventID | brain.stats or event.stats_source | all: admin,super_admin
 GET /admin/audit-log | audit.view | all: admin,admin_viewer,super_admin
 GET /admin/audit-log/export | audit.view | all: admin,admin_viewer,super_admin
+GET /admin/audit-log/facets | audit.view | all: admin,admin_viewer,super_admin
 GET /admin/client-addresses | audit.addresses | all: super_admin | 2fa
 GET /admin/dashboard | event.see or infra.view or module.elevation.decide or errors.view or analytics.view or users.view | all: admin,admin_viewer,super_admin,support,sysadmin
 GET /admin/errors | errors.view | all: admin_viewer,super_admin,sysadmin

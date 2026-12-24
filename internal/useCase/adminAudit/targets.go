@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/gofrs/uuid"
@@ -102,6 +103,17 @@ func noAddress(name string) string {
 		return ""
 	}
 	return name
+}
+
+// targetKinds are the kinds of the objects of an entry, each once.
+func targetKinds(route, target string) []string {
+	out := []string{}
+	for _, r := range targetRefs(route, target) {
+		if !slices.Contains(out, r.kind) {
+			out = append(out, r.kind)
+		}
+	}
+	return out
 }
 
 // resolve reads the objects behind the refs (and the people in persons) in one query.

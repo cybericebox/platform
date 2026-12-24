@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -26,6 +28,12 @@ type fakeUC struct {
 	err  error
 	// targets are the objects of the rows of page, in order.
 	targets [][]adminAuditUseCase.Target
+	facet   string
+}
+
+func (f *fakeUC) FacetAdminActions(_ context.Context, field string, filter adminAuditUseCase.Filter) (map[string]int64, error) {
+	f.facet, f.got = field, filter
+	return map[string]int64{"/x": 2}, f.err
 }
 
 func (f *fakeUC) TargetsOf(_ context.Context, rows []postgres.AdminAuditLog) ([][]adminAuditUseCase.Target, error) {
@@ -80,8 +88,12 @@ func TestAuditLogParsesEveryFilter(t *testing.T) {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
 	f := uc.got
-	if f.ActorID.UUID != actor || f.Permission != "users.delete" || f.Route != "/users" || f.Method != "DELETE" ||
-		f.StatusMin != 400 || f.StatusMax != 499 || f.TargetKind != "event" || f.TargetID != "abc" || f.TargetName != "Spring" || f.Cursor != "c" || f.Limit != 25 {
+	want := adminAuditUseCase.Filter{
+		ActorIDs: []uuid.UUID{actor}, Permissions: []string{"users.delete"}, Routes: []string{"/users"},
+		Methods: []string{"DELETE"}, StatusClasses: []int32{4}, TargetKinds: []string{"event"},
+		TargetIDs: []string{"abc"}, TargetName: "Spring", Cursor: "c", Limit: 25, From: f.From, To: f.To,
+	}
+	if !reflect.DeepEqual(f, want) {
 		t.Fatalf("filter = %+v", f)
 	}
 	if f.From == nil || f.To == nil || !f.From.Equal(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)) {
@@ -90,11 +102,40 @@ func TestAuditLogParsesEveryFilter(t *testing.T) {
 }
 
 func TestAuditLogExactStatusAndClasses(t *testing.T) {
-	for query, want := range map[string][2]int32{"409": {409, 409}, "2XX": {200, 299}, "5xx": {500, 599}} {
-		uc := &fakeUC{}
-		if w := serve(uc, "?status="+query); w.Code != http.StatusOK || uc.got.StatusMin != want[0] || uc.got.StatusMax != want[1] {
-			t.Errorf("status=%s: %d %+v", query, w.Code, uc.got)
+	uc := &fakeUC{}
+	w := serve(uc, "?status=409&status=2XX&status=5xx&status=")
+	if w.Code != http.StatusOK || !slices.Equal(uc.got.Statuses, []int32{409}) || !slices.Equal(uc.got.StatusClasses, []int32{2, 5}) {
+		t.Errorf("%d %+v", w.Code, uc.got)
+	}
+}
+
+func TestAuditLogFiltersTakeSeveralValues(t *testing.T) {
+	uc := &fakeUC{}
+	a, b := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	w := serve(uc, "?actorID="+a.String()+"&actorID="+b.String()+"&permission=a&permission=b&route=/x&route=/y&method=post&method=PUT&targetKind=team&targetKind=user&targetID=1&targetID=2")
+	f := uc.got
+	if w.Code != http.StatusOK || !slices.Equal(f.ActorIDs, []uuid.UUID{a, b}) || !slices.Equal(f.Permissions, []string{"a", "b"}) ||
+		!slices.Equal(f.Routes, []string{"/x", "/y"}) || !slices.Equal(f.Methods, []string{"POST", "PUT"}) ||
+		!slices.Equal(f.TargetKinds, []string{"team", "user"}) || !slices.Equal(f.TargetIDs, []string{"1", "2"}) {
+		t.Errorf("%d %+v", w.Code, f)
+	}
+}
+
+func TestAuditLogFacets(t *testing.T) {
+	uc := &fakeUC{}
+	for query, want := range map[string]int{"?field=route&method=post": http.StatusOK, "?field=actorID": http.StatusBadRequest, "": http.StatusBadRequest} {
+		gin.SetMode(gin.TestMode)
+		r := gin.New()
+		r.Use(response.WithErrorHandler)
+		adminAuditHandler.New(uc, openProt{}).Init(r.Group("api"))
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/admin/audit-log/facets"+query, nil))
+		if w.Code != want || (want == http.StatusOK && !strings.Contains(w.Body.String(), `"Counts":{"/x":2}`)) {
+			t.Errorf("%s: %d %s", query, w.Code, w.Body.String())
 		}
+	}
+	if uc.facet != "route" || !slices.Equal(uc.got.Methods, []string{"POST"}) {
+		t.Errorf("facet %q of %+v", uc.facet, uc.got)
 	}
 }
 
@@ -229,7 +270,7 @@ func TestAuditLogExportIsCSVWithChangesAndNeutralizedFormulas(t *testing.T) {
 	if strings.Contains(body, ",=HYPERLINK") {
 		t.Fatalf("a formula in a cell must be neutralized: %s", body)
 	}
-	if uc.got.StatusMin != 200 || uc.got.StatusMax != 299 {
+	if !slices.Equal(uc.got.StatusClasses, []int32{2}) {
 		t.Fatalf("the export honours the filters: %+v", uc.got)
 	}
 	if w2 := httptest.NewRecorder(); true {
@@ -255,13 +296,13 @@ func TestAuditLogMineFilterUsesTheCaller(t *testing.T) {
 	adminAuditHandler.New(uc, openProt{}).Init(r.Group("api"))
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/admin/audit-log?mine=true&actorID="+other.String(), nil))
-	if w.Code != http.StatusOK || !uc.got.ActorID.Valid || uc.got.ActorID.UUID != me {
-		t.Fatalf("mine must win over actorID: %d %+v", w.Code, uc.got.ActorID)
+	if w.Code != http.StatusOK || !slices.Equal(uc.got.ActorIDs, []uuid.UUID{me}) {
+		t.Fatalf("mine must win over actorID: %d %+v", w.Code, uc.got.ActorIDs)
 	}
 	w = httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/admin/audit-log?mine=false&actorID="+other.String(), nil))
-	if uc.got.ActorID.UUID != other {
-		t.Fatalf("without mine the actorID filter stays: %+v", uc.got.ActorID)
+	if !slices.Equal(uc.got.ActorIDs, []uuid.UUID{other}) {
+		t.Fatalf("without mine the actorID filter stays: %+v", uc.got.ActorIDs)
 	}
 }
 

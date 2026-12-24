@@ -1,38 +1,41 @@
 -- name: CreateAdminAuditLog :exec
-INSERT INTO admin_audit_log (id, actor_id, permission, method, route, response_status, created_at, target, changes, ip, target_names)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, sqlc.narg(ip), sqlc.arg(target_names));
+INSERT INTO admin_audit_log (id, actor_id, permission, method, route, response_status, created_at, target, changes, ip,
+                             target_names, target_kinds)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, sqlc.narg(ip), sqlc.arg(target_names), sqlc.arg(target_kinds));
 
 -- name: ListAdminAuditLog :many
--- One page of the journal, newest first, keyset-paged by (created_at, id).
--- Every filter is optional. route and target_id are "contains" matches
--- (strpos, so no LIKE escaping); target_kind matches the "kind:" token of the
--- space-separated target ("event:<id> team:<id>"); target_name is a
--- case-insensitive "contains" match on the stored names and on the current
--- names of the people the entry refers to; a status class is
--- status_min..status_max; cursor_created_at/cursor_id continue after the
--- last row of the previous page.
-SELECT id, actor_id, permission, method, route, response_status, created_at, target, changes, ip, target_names
+-- One page of the journal, newest first, keyset-paged by (created_at, id). Every filter is optional and takes several
+-- values (any of them matches): statuses are exact codes and status_classes hundreds (4 = 4xx); target_ids are
+-- "contains" matches (strpos, so no LIKE escaping) on the space-separated target; target_name is a case-insensitive
+-- "contains" match on the stored names and on the current names of the people the entry refers to.
+-- cursor_created_at/cursor_id continue after the last row of the previous page.
+SELECT id, actor_id, permission, method, route, response_status, created_at, target, changes, ip, target_names,
+       target_kinds
 FROM admin_audit_log
-WHERE (sqlc.narg(actor_id)::uuid IS NULL OR actor_id = sqlc.narg(actor_id)::uuid)
-  AND (sqlc.narg(permission)::text IS NULL OR permission = sqlc.narg(permission)::text)
-  AND (sqlc.narg(route)::text IS NULL OR strpos(route, sqlc.narg(route)::text) > 0)
-  AND (sqlc.narg(method)::text IS NULL OR method = sqlc.narg(method)::text)
-  AND (sqlc.narg(status_min)::int IS NULL OR response_status >= sqlc.narg(status_min)::int)
-  AND (sqlc.narg(status_max)::int IS NULL OR response_status <= sqlc.narg(status_max)::int)
+WHERE (coalesce(cardinality(sqlc.arg(actor_ids)::uuid[]), 0) = 0 OR actor_id = ANY (sqlc.arg(actor_ids)::uuid[]))
+  AND (coalesce(cardinality(sqlc.arg(permissions)::text[]), 0) = 0 OR permission = ANY (sqlc.arg(permissions)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(routes)::text[]), 0) = 0 OR route = ANY (sqlc.arg(routes)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(methods)::text[]), 0) = 0 OR method = ANY (sqlc.arg(methods)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(statuses)::int[]), 0) + coalesce(cardinality(sqlc.arg(status_classes)::int[]), 0) = 0
+       OR response_status = ANY (sqlc.arg(statuses)::int[])
+       OR response_status / 100 = ANY (sqlc.arg(status_classes)::int[]))
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR created_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR created_at <= sqlc.narg(to_at)::timestamptz)
-  AND (sqlc.narg(target_kind)::text IS NULL
-       OR strpos(' ' || target, ' ' || sqlc.narg(target_kind)::text || ':') > 0)
-  AND (sqlc.narg(target_id)::text IS NULL OR strpos(target, sqlc.narg(target_id)::text) > 0)
+  AND (coalesce(cardinality(sqlc.arg(target_kinds)::text[]), 0) = 0 OR target_kinds && sqlc.arg(target_kinds)::text[])
+  AND (coalesce(cardinality(sqlc.arg(target_ids)::text[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(target_ids)::text[]) AS w(id) WHERE strpos(target, w.id) > 0))
   AND (sqlc.narg(target_name)::text IS NULL
        OR EXISTS (SELECT 1
                   FROM jsonb_array_elements(admin_audit_log.target_names) AS n(item)
                   WHERE strpos(lower(n.item ->> 'Name'), lower(sqlc.narg(target_name)::text)) > 0)
+       -- The people whose current name matches, found once per query.
        OR EXISTS (SELECT 1
-                  FROM users u
-                  WHERE u.deleted_at IS NULL
-                    AND strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower(sqlc.narg(target_name)::text)) > 0
-                    AND strpos(admin_audit_log.target || admin_audit_log.target_names::text, u.id::text) > 0))
+                  FROM unnest(ARRAY(SELECT u.id::text
+                                    FROM users u
+                                    WHERE u.deleted_at IS NULL
+                                      AND strpos(lower(concat_ws(' ', u.first_name, u.last_name)),
+                                                 lower(sqlc.narg(target_name)::text)) > 0)) AS p(id)
+                  WHERE strpos(admin_audit_log.target || admin_audit_log.target_names::text, p.id) > 0))
   AND (sqlc.narg(cursor_created_at)::timestamptz IS NULL
        OR (created_at, id) < (sqlc.narg(cursor_created_at)::timestamptz, sqlc.narg(cursor_id)::uuid))
 ORDER BY created_at DESC, id DESC
@@ -42,26 +45,74 @@ LIMIT sqlc.arg(limit_val);
 -- How many journal rows the filters match (no cursor, no limit).
 SELECT count(*)
 FROM admin_audit_log
-WHERE (sqlc.narg(actor_id)::uuid IS NULL OR actor_id = sqlc.narg(actor_id)::uuid)
-  AND (sqlc.narg(permission)::text IS NULL OR permission = sqlc.narg(permission)::text)
-  AND (sqlc.narg(route)::text IS NULL OR strpos(route, sqlc.narg(route)::text) > 0)
-  AND (sqlc.narg(method)::text IS NULL OR method = sqlc.narg(method)::text)
-  AND (sqlc.narg(status_min)::int IS NULL OR response_status >= sqlc.narg(status_min)::int)
-  AND (sqlc.narg(status_max)::int IS NULL OR response_status <= sqlc.narg(status_max)::int)
+WHERE (coalesce(cardinality(sqlc.arg(actor_ids)::uuid[]), 0) = 0 OR actor_id = ANY (sqlc.arg(actor_ids)::uuid[]))
+  AND (coalesce(cardinality(sqlc.arg(permissions)::text[]), 0) = 0 OR permission = ANY (sqlc.arg(permissions)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(routes)::text[]), 0) = 0 OR route = ANY (sqlc.arg(routes)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(methods)::text[]), 0) = 0 OR method = ANY (sqlc.arg(methods)::text[]))
+  AND (coalesce(cardinality(sqlc.arg(statuses)::int[]), 0) + coalesce(cardinality(sqlc.arg(status_classes)::int[]), 0) = 0
+       OR response_status = ANY (sqlc.arg(statuses)::int[])
+       OR response_status / 100 = ANY (sqlc.arg(status_classes)::int[]))
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR created_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR created_at <= sqlc.narg(to_at)::timestamptz)
-  AND (sqlc.narg(target_kind)::text IS NULL
-       OR strpos(' ' || target, ' ' || sqlc.narg(target_kind)::text || ':') > 0)
-  AND (sqlc.narg(target_id)::text IS NULL OR strpos(target, sqlc.narg(target_id)::text) > 0)
+  AND (coalesce(cardinality(sqlc.arg(target_kinds)::text[]), 0) = 0 OR target_kinds && sqlc.arg(target_kinds)::text[])
+  AND (coalesce(cardinality(sqlc.arg(target_ids)::text[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(target_ids)::text[]) AS w(id) WHERE strpos(target, w.id) > 0))
   AND (sqlc.narg(target_name)::text IS NULL
        OR EXISTS (SELECT 1
                   FROM jsonb_array_elements(admin_audit_log.target_names) AS n(item)
                   WHERE strpos(lower(n.item ->> 'Name'), lower(sqlc.narg(target_name)::text)) > 0)
+       -- The people whose current name matches, found once per query.
        OR EXISTS (SELECT 1
-                  FROM users u
-                  WHERE u.deleted_at IS NULL
-                    AND strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower(sqlc.narg(target_name)::text)) > 0
-                    AND strpos(admin_audit_log.target || admin_audit_log.target_names::text, u.id::text) > 0));
+                  FROM unnest(ARRAY(SELECT u.id::text
+                                    FROM users u
+                                    WHERE u.deleted_at IS NULL
+                                      AND strpos(lower(concat_ws(' ', u.first_name, u.last_name)),
+                                                 lower(sqlc.narg(target_name)::text)) > 0)) AS p(id)
+                  WHERE strpos(admin_audit_log.target || admin_audit_log.target_names::text, p.id) > 0));
+
+-- name: CountAdminAuditLogFacet :many
+-- How many entries have each value of a field under the other filters (the caller leaves the faceted field's own
+-- filter empty). field: permission, route, method, status (a code and its class) or targetKind. Only the newest
+-- scan_limit matching entries are counted, so the cost does not grow with the journal.
+WITH matched AS (SELECT permission, route, method, response_status, target_kinds
+                 FROM admin_audit_log
+                 WHERE (coalesce(cardinality(sqlc.arg(actor_ids)::uuid[]), 0) = 0 OR actor_id = ANY (sqlc.arg(actor_ids)::uuid[]))
+                   AND (coalesce(cardinality(sqlc.arg(permissions)::text[]), 0) = 0 OR permission = ANY (sqlc.arg(permissions)::text[]))
+                   AND (coalesce(cardinality(sqlc.arg(routes)::text[]), 0) = 0 OR route = ANY (sqlc.arg(routes)::text[]))
+                   AND (coalesce(cardinality(sqlc.arg(methods)::text[]), 0) = 0 OR method = ANY (sqlc.arg(methods)::text[]))
+                   AND (coalesce(cardinality(sqlc.arg(statuses)::int[]), 0) + coalesce(cardinality(sqlc.arg(status_classes)::int[]), 0) = 0
+                        OR response_status = ANY (sqlc.arg(statuses)::int[])
+                        OR response_status / 100 = ANY (sqlc.arg(status_classes)::int[]))
+                   AND (sqlc.narg(from_at)::timestamptz IS NULL OR created_at >= sqlc.narg(from_at)::timestamptz)
+                   AND (sqlc.narg(to_at)::timestamptz IS NULL OR created_at <= sqlc.narg(to_at)::timestamptz)
+                   AND (coalesce(cardinality(sqlc.arg(target_kinds)::text[]), 0) = 0 OR target_kinds && sqlc.arg(target_kinds)::text[])
+                   AND (coalesce(cardinality(sqlc.arg(target_ids)::text[]), 0) = 0
+                        OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(target_ids)::text[]) AS w(id) WHERE strpos(target, w.id) > 0))
+                   AND (sqlc.narg(target_name)::text IS NULL
+                        OR EXISTS (SELECT 1
+                                   FROM jsonb_array_elements(admin_audit_log.target_names) AS n(item)
+                                   WHERE strpos(lower(n.item ->> 'Name'), lower(sqlc.narg(target_name)::text)) > 0)
+                        -- The people whose current name matches, found once per query.
+                        OR EXISTS (SELECT 1
+                                   FROM unnest(ARRAY(SELECT u.id::text
+                                                     FROM users u
+                                                     WHERE u.deleted_at IS NULL
+                                                       AND strpos(lower(concat_ws(' ', u.first_name, u.last_name)),
+                                                                  lower(sqlc.narg(target_name)::text)) > 0)) AS p(id)
+                                   WHERE strpos(admin_audit_log.target || admin_audit_log.target_names::text, p.id) > 0))
+                 ORDER BY created_at DESC, id DESC
+                 LIMIT sqlc.arg(scan_limit))
+SELECT v.value::text AS value, count(*)::bigint AS total
+FROM matched
+CROSS JOIN LATERAL (SELECT unnest(CASE sqlc.arg(field)::text
+    WHEN 'permission' THEN ARRAY[matched.permission]
+    WHEN 'route' THEN ARRAY[matched.route]
+    WHEN 'method' THEN ARRAY[matched.method]
+    WHEN 'status' THEN ARRAY[(matched.response_status / 100)::text || 'xx', matched.response_status::text]
+    WHEN 'targetKind' THEN matched.target_kinds
+    ELSE ARRAY[]::text[] END) AS value) v
+GROUP BY v.value
+ORDER BY v.value;
 
 -- name: ResolveAuditTargets :many
 -- The objects behind the ids of a page of the journal (or of one new entry), in one query: ids are unique across the

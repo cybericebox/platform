@@ -16,55 +16,59 @@ import (
 const countAdminAuditLog = `-- name: CountAdminAuditLog :one
 SELECT count(*)
 FROM admin_audit_log
-WHERE ($1::uuid IS NULL OR actor_id = $1::uuid)
-  AND ($2::text IS NULL OR permission = $2::text)
-  AND ($3::text IS NULL OR strpos(route, $3::text) > 0)
-  AND ($4::text IS NULL OR method = $4::text)
-  AND ($5::int IS NULL OR response_status >= $5::int)
-  AND ($6::int IS NULL OR response_status <= $6::int)
+WHERE (coalesce(cardinality($1::uuid[]), 0) = 0 OR actor_id = ANY ($1::uuid[]))
+  AND (coalesce(cardinality($2::text[]), 0) = 0 OR permission = ANY ($2::text[]))
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR route = ANY ($3::text[]))
+  AND (coalesce(cardinality($4::text[]), 0) = 0 OR method = ANY ($4::text[]))
+  AND (coalesce(cardinality($5::int[]), 0) + coalesce(cardinality($6::int[]), 0) = 0
+       OR response_status = ANY ($5::int[])
+       OR response_status / 100 = ANY ($6::int[]))
   AND ($7::timestamptz IS NULL OR created_at >= $7::timestamptz)
   AND ($8::timestamptz IS NULL OR created_at <= $8::timestamptz)
-  AND ($9::text IS NULL
-       OR strpos(' ' || target, ' ' || $9::text || ':') > 0)
-  AND ($10::text IS NULL OR strpos(target, $10::text) > 0)
+  AND (coalesce(cardinality($9::text[]), 0) = 0 OR target_kinds && $9::text[])
+  AND (coalesce(cardinality($10::text[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM unnest($10::text[]) AS w(id) WHERE strpos(target, w.id) > 0))
   AND ($11::text IS NULL
        OR EXISTS (SELECT 1
                   FROM jsonb_array_elements(admin_audit_log.target_names) AS n(item)
                   WHERE strpos(lower(n.item ->> 'Name'), lower($11::text)) > 0)
+       -- The people whose current name matches, found once per query.
        OR EXISTS (SELECT 1
-                  FROM users u
-                  WHERE u.deleted_at IS NULL
-                    AND strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower($11::text)) > 0
-                    AND strpos(admin_audit_log.target || admin_audit_log.target_names::text, u.id::text) > 0))
+                  FROM unnest(ARRAY(SELECT u.id::text
+                                    FROM users u
+                                    WHERE u.deleted_at IS NULL
+                                      AND strpos(lower(concat_ws(' ', u.first_name, u.last_name)),
+                                                 lower($11::text)) > 0)) AS p(id)
+                  WHERE strpos(admin_audit_log.target || admin_audit_log.target_names::text, p.id) > 0))
 `
 
 type CountAdminAuditLogParams struct {
-	ActorID    uuid.NullUUID      `json:"actor_id"`
-	Permission pgtype.Text        `json:"permission"`
-	Route      pgtype.Text        `json:"route"`
-	Method     pgtype.Text        `json:"method"`
-	StatusMin  pgtype.Int4        `json:"status_min"`
-	StatusMax  pgtype.Int4        `json:"status_max"`
-	FromAt     pgtype.Timestamptz `json:"from_at"`
-	ToAt       pgtype.Timestamptz `json:"to_at"`
-	TargetKind pgtype.Text        `json:"target_kind"`
-	TargetID   pgtype.Text        `json:"target_id"`
-	TargetName pgtype.Text        `json:"target_name"`
+	ActorIds      []uuid.UUID        `json:"actor_ids"`
+	Permissions   []string           `json:"permissions"`
+	Routes        []string           `json:"routes"`
+	Methods       []string           `json:"methods"`
+	Statuses      []int32            `json:"statuses"`
+	StatusClasses []int32            `json:"status_classes"`
+	FromAt        pgtype.Timestamptz `json:"from_at"`
+	ToAt          pgtype.Timestamptz `json:"to_at"`
+	TargetKinds   []string           `json:"target_kinds"`
+	TargetIds     []string           `json:"target_ids"`
+	TargetName    pgtype.Text        `json:"target_name"`
 }
 
 // How many journal rows the filters match (no cursor, no limit).
 func (q *Queries) CountAdminAuditLog(ctx context.Context, arg CountAdminAuditLogParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countAdminAuditLog,
-		arg.ActorID,
-		arg.Permission,
-		arg.Route,
-		arg.Method,
-		arg.StatusMin,
-		arg.StatusMax,
+		arg.ActorIds,
+		arg.Permissions,
+		arg.Routes,
+		arg.Methods,
+		arg.Statuses,
+		arg.StatusClasses,
 		arg.FromAt,
 		arg.ToAt,
-		arg.TargetKind,
-		arg.TargetID,
+		arg.TargetKinds,
+		arg.TargetIds,
 		arg.TargetName,
 	)
 	var count int64
@@ -72,9 +76,110 @@ func (q *Queries) CountAdminAuditLog(ctx context.Context, arg CountAdminAuditLog
 	return count, err
 }
 
+const countAdminAuditLogFacet = `-- name: CountAdminAuditLogFacet :many
+WITH matched AS (SELECT permission, route, method, response_status, target_kinds
+                 FROM admin_audit_log
+                 WHERE (coalesce(cardinality($2::uuid[]), 0) = 0 OR actor_id = ANY ($2::uuid[]))
+                   AND (coalesce(cardinality($3::text[]), 0) = 0 OR permission = ANY ($3::text[]))
+                   AND (coalesce(cardinality($4::text[]), 0) = 0 OR route = ANY ($4::text[]))
+                   AND (coalesce(cardinality($5::text[]), 0) = 0 OR method = ANY ($5::text[]))
+                   AND (coalesce(cardinality($6::int[]), 0) + coalesce(cardinality($7::int[]), 0) = 0
+                        OR response_status = ANY ($6::int[])
+                        OR response_status / 100 = ANY ($7::int[]))
+                   AND ($8::timestamptz IS NULL OR created_at >= $8::timestamptz)
+                   AND ($9::timestamptz IS NULL OR created_at <= $9::timestamptz)
+                   AND (coalesce(cardinality($10::text[]), 0) = 0 OR target_kinds && $10::text[])
+                   AND (coalesce(cardinality($11::text[]), 0) = 0
+                        OR EXISTS (SELECT 1 FROM unnest($11::text[]) AS w(id) WHERE strpos(target, w.id) > 0))
+                   AND ($12::text IS NULL
+                        OR EXISTS (SELECT 1
+                                   FROM jsonb_array_elements(admin_audit_log.target_names) AS n(item)
+                                   WHERE strpos(lower(n.item ->> 'Name'), lower($12::text)) > 0)
+                        -- The people whose current name matches, found once per query.
+                        OR EXISTS (SELECT 1
+                                   FROM unnest(ARRAY(SELECT u.id::text
+                                                     FROM users u
+                                                     WHERE u.deleted_at IS NULL
+                                                       AND strpos(lower(concat_ws(' ', u.first_name, u.last_name)),
+                                                                  lower($12::text)) > 0)) AS p(id)
+                                   WHERE strpos(admin_audit_log.target || admin_audit_log.target_names::text, p.id) > 0))
+                 ORDER BY created_at DESC, id DESC
+                 LIMIT $13)
+SELECT v.value::text AS value, count(*)::bigint AS total
+FROM matched
+CROSS JOIN LATERAL (SELECT unnest(CASE $1::text
+    WHEN 'permission' THEN ARRAY[matched.permission]
+    WHEN 'route' THEN ARRAY[matched.route]
+    WHEN 'method' THEN ARRAY[matched.method]
+    WHEN 'status' THEN ARRAY[(matched.response_status / 100)::text || 'xx', matched.response_status::text]
+    WHEN 'targetKind' THEN matched.target_kinds
+    ELSE ARRAY[]::text[] END) AS value) v
+GROUP BY v.value
+ORDER BY v.value
+`
+
+type CountAdminAuditLogFacetParams struct {
+	Field         string             `json:"field"`
+	ActorIds      []uuid.UUID        `json:"actor_ids"`
+	Permissions   []string           `json:"permissions"`
+	Routes        []string           `json:"routes"`
+	Methods       []string           `json:"methods"`
+	Statuses      []int32            `json:"statuses"`
+	StatusClasses []int32            `json:"status_classes"`
+	FromAt        pgtype.Timestamptz `json:"from_at"`
+	ToAt          pgtype.Timestamptz `json:"to_at"`
+	TargetKinds   []string           `json:"target_kinds"`
+	TargetIds     []string           `json:"target_ids"`
+	TargetName    pgtype.Text        `json:"target_name"`
+	ScanLimit     int32              `json:"scan_limit"`
+}
+
+type CountAdminAuditLogFacetRow struct {
+	Value string `json:"value"`
+	Total int64  `json:"total"`
+}
+
+// How many entries have each value of a field under the other filters (the caller leaves the faceted field's own
+// filter empty). field: permission, route, method, status (a code and its class) or targetKind. Only the newest
+// scan_limit matching entries are counted, so the cost does not grow with the journal.
+func (q *Queries) CountAdminAuditLogFacet(ctx context.Context, arg CountAdminAuditLogFacetParams) ([]CountAdminAuditLogFacetRow, error) {
+	rows, err := q.db.Query(ctx, countAdminAuditLogFacet,
+		arg.Field,
+		arg.ActorIds,
+		arg.Permissions,
+		arg.Routes,
+		arg.Methods,
+		arg.Statuses,
+		arg.StatusClasses,
+		arg.FromAt,
+		arg.ToAt,
+		arg.TargetKinds,
+		arg.TargetIds,
+		arg.TargetName,
+		arg.ScanLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountAdminAuditLogFacetRow{}
+	for rows.Next() {
+		var i CountAdminAuditLogFacetRow
+		if err := rows.Scan(&i.Value, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createAdminAuditLog = `-- name: CreateAdminAuditLog :exec
-INSERT INTO admin_audit_log (id, actor_id, permission, method, route, response_status, created_at, target, changes, ip, target_names)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO admin_audit_log (id, actor_id, permission, method, route, response_status, created_at, target, changes, ip,
+                             target_names, target_kinds)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type CreateAdminAuditLogParams struct {
@@ -89,6 +194,7 @@ type CreateAdminAuditLogParams struct {
 	Changes        []byte      `json:"changes"`
 	Ip             pgtype.Text `json:"ip"`
 	TargetNames    []byte      `json:"target_names"`
+	TargetKinds    []string    `json:"target_kinds"`
 }
 
 func (q *Queries) CreateAdminAuditLog(ctx context.Context, arg CreateAdminAuditLogParams) error {
@@ -104,33 +210,39 @@ func (q *Queries) CreateAdminAuditLog(ctx context.Context, arg CreateAdminAuditL
 		arg.Changes,
 		arg.Ip,
 		arg.TargetNames,
+		arg.TargetKinds,
 	)
 	return err
 }
 
 const listAdminAuditLog = `-- name: ListAdminAuditLog :many
-SELECT id, actor_id, permission, method, route, response_status, created_at, target, changes, ip, target_names
+SELECT id, actor_id, permission, method, route, response_status, created_at, target, changes, ip, target_names,
+       target_kinds
 FROM admin_audit_log
-WHERE ($1::uuid IS NULL OR actor_id = $1::uuid)
-  AND ($2::text IS NULL OR permission = $2::text)
-  AND ($3::text IS NULL OR strpos(route, $3::text) > 0)
-  AND ($4::text IS NULL OR method = $4::text)
-  AND ($5::int IS NULL OR response_status >= $5::int)
-  AND ($6::int IS NULL OR response_status <= $6::int)
+WHERE (coalesce(cardinality($1::uuid[]), 0) = 0 OR actor_id = ANY ($1::uuid[]))
+  AND (coalesce(cardinality($2::text[]), 0) = 0 OR permission = ANY ($2::text[]))
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR route = ANY ($3::text[]))
+  AND (coalesce(cardinality($4::text[]), 0) = 0 OR method = ANY ($4::text[]))
+  AND (coalesce(cardinality($5::int[]), 0) + coalesce(cardinality($6::int[]), 0) = 0
+       OR response_status = ANY ($5::int[])
+       OR response_status / 100 = ANY ($6::int[]))
   AND ($7::timestamptz IS NULL OR created_at >= $7::timestamptz)
   AND ($8::timestamptz IS NULL OR created_at <= $8::timestamptz)
-  AND ($9::text IS NULL
-       OR strpos(' ' || target, ' ' || $9::text || ':') > 0)
-  AND ($10::text IS NULL OR strpos(target, $10::text) > 0)
+  AND (coalesce(cardinality($9::text[]), 0) = 0 OR target_kinds && $9::text[])
+  AND (coalesce(cardinality($10::text[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM unnest($10::text[]) AS w(id) WHERE strpos(target, w.id) > 0))
   AND ($11::text IS NULL
        OR EXISTS (SELECT 1
                   FROM jsonb_array_elements(admin_audit_log.target_names) AS n(item)
                   WHERE strpos(lower(n.item ->> 'Name'), lower($11::text)) > 0)
+       -- The people whose current name matches, found once per query.
        OR EXISTS (SELECT 1
-                  FROM users u
-                  WHERE u.deleted_at IS NULL
-                    AND strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower($11::text)) > 0
-                    AND strpos(admin_audit_log.target || admin_audit_log.target_names::text, u.id::text) > 0))
+                  FROM unnest(ARRAY(SELECT u.id::text
+                                    FROM users u
+                                    WHERE u.deleted_at IS NULL
+                                      AND strpos(lower(concat_ws(' ', u.first_name, u.last_name)),
+                                                 lower($11::text)) > 0)) AS p(id)
+                  WHERE strpos(admin_audit_log.target || admin_audit_log.target_names::text, p.id) > 0))
   AND ($12::timestamptz IS NULL
        OR (created_at, id) < ($12::timestamptz, $13::uuid))
 ORDER BY created_at DESC, id DESC
@@ -138,42 +250,39 @@ LIMIT $14
 `
 
 type ListAdminAuditLogParams struct {
-	ActorID         uuid.NullUUID      `json:"actor_id"`
-	Permission      pgtype.Text        `json:"permission"`
-	Route           pgtype.Text        `json:"route"`
-	Method          pgtype.Text        `json:"method"`
-	StatusMin       pgtype.Int4        `json:"status_min"`
-	StatusMax       pgtype.Int4        `json:"status_max"`
+	ActorIds        []uuid.UUID        `json:"actor_ids"`
+	Permissions     []string           `json:"permissions"`
+	Routes          []string           `json:"routes"`
+	Methods         []string           `json:"methods"`
+	Statuses        []int32            `json:"statuses"`
+	StatusClasses   []int32            `json:"status_classes"`
 	FromAt          pgtype.Timestamptz `json:"from_at"`
 	ToAt            pgtype.Timestamptz `json:"to_at"`
-	TargetKind      pgtype.Text        `json:"target_kind"`
-	TargetID        pgtype.Text        `json:"target_id"`
+	TargetKinds     []string           `json:"target_kinds"`
+	TargetIds       []string           `json:"target_ids"`
 	TargetName      pgtype.Text        `json:"target_name"`
 	CursorCreatedAt pgtype.Timestamptz `json:"cursor_created_at"`
 	CursorID        uuid.NullUUID      `json:"cursor_id"`
 	LimitVal        int32              `json:"limit_val"`
 }
 
-// One page of the journal, newest first, keyset-paged by (created_at, id).
-// Every filter is optional. route and target_id are "contains" matches
-// (strpos, so no LIKE escaping); target_kind matches the "kind:" token of the
-// space-separated target ("event:<id> team:<id>"); target_name is a
-// case-insensitive "contains" match on the stored names and on the current
-// names of the people the entry refers to; a status class is
-// status_min..status_max; cursor_created_at/cursor_id continue after the
-// last row of the previous page.
+// One page of the journal, newest first, keyset-paged by (created_at, id). Every filter is optional and takes several
+// values (any of them matches): statuses are exact codes and status_classes hundreds (4 = 4xx); target_ids are
+// "contains" matches (strpos, so no LIKE escaping) on the space-separated target; target_name is a case-insensitive
+// "contains" match on the stored names and on the current names of the people the entry refers to.
+// cursor_created_at/cursor_id continue after the last row of the previous page.
 func (q *Queries) ListAdminAuditLog(ctx context.Context, arg ListAdminAuditLogParams) ([]AdminAuditLog, error) {
 	rows, err := q.db.Query(ctx, listAdminAuditLog,
-		arg.ActorID,
-		arg.Permission,
-		arg.Route,
-		arg.Method,
-		arg.StatusMin,
-		arg.StatusMax,
+		arg.ActorIds,
+		arg.Permissions,
+		arg.Routes,
+		arg.Methods,
+		arg.Statuses,
+		arg.StatusClasses,
 		arg.FromAt,
 		arg.ToAt,
-		arg.TargetKind,
-		arg.TargetID,
+		arg.TargetKinds,
+		arg.TargetIds,
 		arg.TargetName,
 		arg.CursorCreatedAt,
 		arg.CursorID,
@@ -198,6 +307,7 @@ func (q *Queries) ListAdminAuditLog(ctx context.Context, arg ListAdminAuditLogPa
 			&i.Changes,
 			&i.Ip,
 			&i.TargetNames,
+			&i.TargetKinds,
 		); err != nil {
 			return nil, err
 		}

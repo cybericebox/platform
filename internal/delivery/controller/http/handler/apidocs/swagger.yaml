@@ -396,6 +396,17 @@ definitions:
           the person's account is gone.
         type: string
     type: object
+  adminAudit.auditFacetResponse:
+    properties:
+      Counts:
+        additionalProperties:
+          format: int64
+          type: integer
+        description: |-
+          Counts maps a value of the field to the number of entries with it under the other filters; values with no
+          entries are absent. status has each code and each class (2xx, 4xx, 5xx).
+        type: object
+    type: object
   adminAudit.auditItem:
     properties:
       ActorID:
@@ -18647,30 +18658,47 @@ paths:
   /admin/audit-log:
     get:
       parameters:
-      - description: actor user ID (exact)
+      - collectionFormat: multi
+        description: actor user IDs; repeat for several
         in: query
+        items:
+          type: string
         name: actorID
-        type: string
+        type: array
       - description: 'true: only the caller''s own actions (overrides actorID)'
         in: query
         name: mine
         type: boolean
-      - description: gating permission (exact), e.g. users.delete
+      - collectionFormat: multi
+        description: rights the route asked (exact), e.g. mail.edit; repeat for several
         in: query
+        items:
+          type: string
         name: permission
-        type: string
-      - description: route template contains this text
+        type: array
+      - collectionFormat: multi
+        description: route templates (exact); repeat for several
         in: query
+        items:
+          type: string
         name: route
-        type: string
-      - description: 'HTTP method (exact): POST PUT PATCH DELETE, GET for exports'
+        type: array
+      - collectionFormat: multi
+        description: 'HTTP methods: POST PUT PATCH DELETE, GET for exports; repeat
+          for several'
         in: query
+        items:
+          type: string
         name: method
-        type: string
-      - description: 'final response status: exact (409) or a class (2xx, 4xx, 5xx)'
+        type: array
+      - collectionFormat: multi
+        description: 'final response statuses: exact (409) or a class (2xx, 4xx, 5xx);
+          repeat for several'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       - description: not before (RFC3339)
         in: query
         name: from
@@ -18679,15 +18707,21 @@ paths:
         in: query
         name: to
         type: string
-      - description: 'kind token of the target: event, team, agent, test-lab, exercise,
-          userID, id...'
+      - collectionFormat: multi
+        description: 'kinds of Targets: event, team, user, agent, exercise...; repeat
+          for several'
         in: query
+        items:
+          type: string
         name: targetKind
-        type: string
-      - description: an id contained in the target
+        type: array
+      - collectionFormat: multi
+        description: ids contained in the target; repeat for several
         in: query
+        items:
+          type: string
         name: targetID
-        type: string
+        type: array
       - description: the name of an object of the entry contains this text
         in: query
         name: targetName
@@ -18724,30 +18758,47 @@ paths:
       description: Newest first, at most 100000 rows. Each export is itself recorded
         in the journal.
       parameters:
-      - description: actor user ID (exact)
+      - collectionFormat: multi
+        description: actor user IDs; repeat for several
         in: query
+        items:
+          type: string
         name: actorID
-        type: string
+        type: array
       - description: 'true: only the caller''s own actions (overrides actorID)'
         in: query
         name: mine
         type: boolean
-      - description: gating permission (exact)
+      - collectionFormat: multi
+        description: rights the route asked (exact), e.g. mail.edit; repeat for several
         in: query
+        items:
+          type: string
         name: permission
-        type: string
-      - description: route template contains this text
+        type: array
+      - collectionFormat: multi
+        description: route templates (exact); repeat for several
         in: query
+        items:
+          type: string
         name: route
-        type: string
-      - description: HTTP method (exact)
+        type: array
+      - collectionFormat: multi
+        description: 'HTTP methods: POST PUT PATCH DELETE, GET for exports; repeat
+          for several'
         in: query
+        items:
+          type: string
         name: method
-        type: string
-      - description: 'final response status: exact (409) or a class (2xx, 4xx, 5xx)'
+        type: array
+      - collectionFormat: multi
+        description: 'final response statuses: exact (409) or a class (2xx, 4xx, 5xx);
+          repeat for several'
         in: query
+        items:
+          type: string
         name: status
-        type: string
+        type: array
       - description: not before (RFC3339)
         in: query
         name: from
@@ -18756,14 +18807,21 @@ paths:
         in: query
         name: to
         type: string
-      - description: kind token of the target
+      - collectionFormat: multi
+        description: 'kinds of Targets: event, team, user, agent, exercise...; repeat
+          for several'
         in: query
+        items:
+          type: string
         name: targetKind
-        type: string
-      - description: an id contained in the target
+        type: array
+      - collectionFormat: multi
+        description: ids contained in the target; repeat for several
         in: query
+        items:
+          type: string
         name: targetID
-        type: string
+        type: array
       - description: the name of an object of the entry contains this text
         in: query
         name: targetName
@@ -18780,6 +18838,102 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: Admin audit journal as CSV (same filters, no paging)
+      tags:
+      - admin
+  /admin/audit-log/facets:
+    get:
+      description: How many entries have each value of field (permission, route, method,
+        status or targetKind) under the same filters as GET /admin/audit-log except
+        the field's own. status counts by exact code and by class. Only the newest
+        100000 matching entries are counted.
+      parameters:
+      - description: permission | route | method | status | targetKind
+        in: query
+        name: field
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: as in GET /admin/audit-log
+        in: query
+        items:
+          type: string
+        name: actorID
+        type: array
+      - description: as in GET /admin/audit-log
+        in: query
+        name: mine
+        type: boolean
+      - collectionFormat: multi
+        description: as in GET /admin/audit-log
+        in: query
+        items:
+          type: string
+        name: permission
+        type: array
+      - collectionFormat: multi
+        description: as in GET /admin/audit-log
+        in: query
+        items:
+          type: string
+        name: route
+        type: array
+      - collectionFormat: multi
+        description: as in GET /admin/audit-log
+        in: query
+        items:
+          type: string
+        name: method
+        type: array
+      - collectionFormat: multi
+        description: as in GET /admin/audit-log
+        in: query
+        items:
+          type: string
+        name: status
+        type: array
+      - description: as in GET /admin/audit-log
+        in: query
+        name: from
+        type: string
+      - description: as in GET /admin/audit-log
+        in: query
+        name: to
+        type: string
+      - collectionFormat: multi
+        description: as in GET /admin/audit-log
+        in: query
+        items:
+          type: string
+        name: targetKind
+        type: array
+      - collectionFormat: multi
+        description: as in GET /admin/audit-log
+        in: query
+        items:
+          type: string
+        name: targetID
+        type: array
+      - description: as in GET /admin/audit-log
+        in: query
+        name: targetName
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/adminAudit.auditFacetResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Facet counts of the audit journal
       tags:
       - admin
   /admin/client-addresses:

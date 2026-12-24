@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -18,6 +19,10 @@ type IRepository interface {
 	CreateAdminAuditLog(context.Context, postgres.CreateAdminAuditLogParams) error
 	ListAdminAuditLog(context.Context, postgres.ListAdminAuditLogParams) ([]postgres.AdminAuditLog, error)
 	CountAdminAuditLog(context.Context, postgres.CountAdminAuditLogParams) (int64, error)
+	CountAdminAuditLogFacet(
+		context.Context,
+		postgres.CountAdminAuditLogFacetParams,
+	) ([]postgres.CountAdminAuditLogFacetRow, error)
 	ResolveAuditTargets(context.Context, postgres.ResolveAuditTargetsParams) ([]postgres.ResolveAuditTargetsRow, error)
 }
 
@@ -66,6 +71,7 @@ func (u *UseCase) RecordAdminAction(ctx context.Context, entry Entry) error {
 		Changes:        changes,
 		Ip:             text(entry.IP),
 		TargetNames:    names,
+		TargetKinds:    targetKinds(entry.Route, entry.Target),
 	})
 }
 
@@ -78,22 +84,22 @@ const DefaultPageSize = 50
 // ErrInvalidCursor: the cursor is not one this journal handed out.
 var ErrInvalidCursor = errors.New("adminAudit: invalid cursor")
 
-// Filter narrows the journal. Every field is optional (the zero value matches everything).
+// Filter narrows the journal. Every field is optional (the zero value matches everything); a field with several
+// values matches any of them.
 type Filter struct {
-	ActorID uuid.NullUUID
-	// Permission is an exact match on the gating permission.
-	Permission string
-	// Route is a "contains" match on the route template.
-	Route string
-	// Method is an exact (upper-case) HTTP method.
-	Method string
-	// StatusMin/StatusMax bound the final response status (an exact status has them equal, a class
-	// 4xx is 400..499); zero means open on that side.
-	StatusMin, StatusMax int32
-	From, To             *time.Time
-	// TargetKind matches the "kind:" token of the target ("event", "team", "agent"...), TargetID a
-	// contains match on an id inside the target.
-	TargetKind, TargetID string
+	ActorIDs []uuid.UUID
+	// Permissions are exact matches on the right the route asked.
+	Permissions []string
+	// Routes are exact route templates.
+	Routes []string
+	// Methods are exact (upper-case) HTTP methods.
+	Methods []string
+	// Statuses are exact final response statuses, StatusClasses their hundreds (4 = 4xx); either matches.
+	Statuses, StatusClasses []int32
+	From, To                *time.Time
+	// TargetKinds are kinds of Target ("event", "user", "agent"...), TargetIDs "contains" matches on an id inside the
+	// target.
+	TargetKinds, TargetIDs []string
 	// TargetName is a case-insensitive "contains" match on the name of an object of the entry.
 	TargetName string
 	// Cursor continues after the last row of the previous page.
@@ -137,23 +143,66 @@ func (u *UseCase) ListAdminActions(ctx context.Context, f Filter) (Page, error) 
 
 // CountAdminActions is how many journal rows the filter matches, ignoring its cursor and limit.
 func (u *UseCase) CountAdminActions(ctx context.Context, f Filter) (int64, error) {
-	params, err := listParams(f)
+	f.Cursor = ""
+	p, err := listParams(f)
 	if err != nil {
 		return 0, err
 	}
 	return u.repo.CountAdminAuditLog(ctx, postgres.CountAdminAuditLogParams{
-		ActorID:    params.ActorID,
-		Permission: params.Permission,
-		Route:      params.Route,
-		Method:     params.Method,
-		StatusMin:  params.StatusMin,
-		StatusMax:  params.StatusMax,
-		FromAt:     params.FromAt,
-		ToAt:       params.ToAt,
-		TargetKind: params.TargetKind,
-		TargetID:   params.TargetID,
-		TargetName: params.TargetName,
+		ActorIds: p.ActorIds, Permissions: p.Permissions, Routes: p.Routes, Methods: p.Methods,
+		Statuses: p.Statuses, StatusClasses: p.StatusClasses, FromAt: p.FromAt, ToAt: p.ToAt,
+		TargetKinds: p.TargetKinds, TargetIds: p.TargetIds, TargetName: p.TargetName,
 	})
+}
+
+// The fields of the journal that have a facet.
+const (
+	FacetPermission = "permission"
+	FacetRoute      = "route"
+	FacetMethod     = "method"
+	FacetStatus     = "status"
+	FacetTargetKind = "targetKind"
+)
+
+// MaxFacetRows bounds what a facet counts: the newest matching entries, as many as one export carries.
+const MaxFacetRows = MaxExportRows
+
+// FacetAdminActions counts the entries per value of one field under the other filters (the field's own filter is
+// ignored, so the list shows what choosing each value would give). A status counts under its code and its class.
+func (u *UseCase) FacetAdminActions(ctx context.Context, field string, f Filter) (map[string]int64, error) {
+	switch field {
+	case FacetPermission:
+		f.Permissions = nil
+	case FacetRoute:
+		f.Routes = nil
+	case FacetMethod:
+		f.Methods = nil
+	case FacetStatus:
+		f.Statuses, f.StatusClasses = nil, nil
+	case FacetTargetKind:
+		f.TargetKinds = nil
+	default:
+		return nil, fmt.Errorf("adminAudit: no facet for %q", field)
+	}
+	f.Cursor = ""
+	p, err := listParams(f)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := u.repo.CountAdminAuditLogFacet(ctx, postgres.CountAdminAuditLogFacetParams{
+		Field: field, ScanLimit: MaxFacetRows,
+		ActorIds: p.ActorIds, Permissions: p.Permissions, Routes: p.Routes, Methods: p.Methods,
+		Statuses: p.Statuses, StatusClasses: p.StatusClasses, FromAt: p.FromAt, ToAt: p.ToAt,
+		TargetKinds: p.TargetKinds, TargetIds: p.TargetIds, TargetName: p.TargetName,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int64, len(rows))
+	for _, row := range rows {
+		out[row.Value] = row.Total
+	}
+	return out, nil
 }
 
 // MaxExportRows bounds one CSV export of the journal.
@@ -197,15 +246,15 @@ func (u *UseCase) ExportAdminActions(
 // listParams turns the filter into query parameters (everything except the limit).
 func listParams(f Filter) (postgres.ListAdminAuditLogParams, error) {
 	params := postgres.ListAdminAuditLogParams{
-		ActorID:    f.ActorID,
-		Permission: text(f.Permission),
-		Route:      text(f.Route),
-		Method:     text(strings.ToUpper(f.Method)),
-		TargetKind: text(f.TargetKind),
-		TargetID:   text(f.TargetID),
-		TargetName: text(f.TargetName),
-		StatusMin:  pgtype.Int4{Int32: f.StatusMin, Valid: f.StatusMin > 0},
-		StatusMax:  pgtype.Int4{Int32: f.StatusMax, Valid: f.StatusMax > 0},
+		ActorIds:      f.ActorIDs,
+		Permissions:   f.Permissions,
+		Routes:        f.Routes,
+		Methods:       f.Methods,
+		Statuses:      f.Statuses,
+		StatusClasses: f.StatusClasses,
+		TargetKinds:   f.TargetKinds,
+		TargetIds:     f.TargetIDs,
+		TargetName:    text(f.TargetName),
 	}
 	if f.From != nil {
 		params.FromAt = pgtype.Timestamptz{Time: *f.From, Valid: true}

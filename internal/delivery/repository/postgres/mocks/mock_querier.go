@@ -1185,6 +1185,21 @@ func (mr *MockQuerierMockRecorder) CountAdminAuditLog(ctx, arg any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountAdminAuditLog", reflect.TypeOf((*MockQuerier)(nil).CountAdminAuditLog), ctx, arg)
 }
 
+// CountAdminAuditLogFacet mocks base method.
+func (m *MockQuerier) CountAdminAuditLogFacet(ctx context.Context, arg postgres.CountAdminAuditLogFacetParams) ([]postgres.CountAdminAuditLogFacetRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountAdminAuditLogFacet", ctx, arg)
+	ret0, _ := ret[0].([]postgres.CountAdminAuditLogFacetRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountAdminAuditLogFacet indicates an expected call of CountAdminAuditLogFacet.
+func (mr *MockQuerierMockRecorder) CountAdminAuditLogFacet(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountAdminAuditLogFacet", reflect.TypeOf((*MockQuerier)(nil).CountAdminAuditLogFacet), ctx, arg)
+}
+
 // CountApprovedEventTeams mocks base method.
 func (m *MockQuerier) CountApprovedEventTeams(ctx context.Context, eventID uuid.UUID) (int64, error) {
 	m.ctrl.T.Helper()

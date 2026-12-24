@@ -825,8 +825,12 @@ const docTemplate = `{
                 "summary": "Admin audit journal (filtered, keyset-paged, newest first)",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "actor user ID (exact)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "actor user IDs; repeat for several",
                         "name": "actorID",
                         "in": "query"
                     },
@@ -837,26 +841,42 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "gating permission (exact), e.g. users.delete",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "rights the route asked (exact), e.g. mail.edit; repeat for several",
                         "name": "permission",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "route template contains this text",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "route templates (exact); repeat for several",
                         "name": "route",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "HTTP method (exact): POST PUT PATCH DELETE, GET for exports",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "HTTP methods: POST PUT PATCH DELETE, GET for exports; repeat for several",
                         "name": "method",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "final response status: exact (409) or a class (2xx, 4xx, 5xx)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "final response statuses: exact (409) or a class (2xx, 4xx, 5xx); repeat for several",
                         "name": "status",
                         "in": "query"
                     },
@@ -873,14 +893,22 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "kind token of the target: event, team, agent, test-lab, exercise, userID, id...",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "kinds of Targets: event, team, user, agent, exercise...; repeat for several",
                         "name": "targetKind",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "an id contained in the target",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "ids contained in the target; repeat for several",
                         "name": "targetID",
                         "in": "query"
                     },
@@ -943,8 +971,12 @@ const docTemplate = `{
                 "summary": "Admin audit journal as CSV (same filters, no paging)",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "actor user ID (exact)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "actor user IDs; repeat for several",
                         "name": "actorID",
                         "in": "query"
                     },
@@ -955,26 +987,42 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "gating permission (exact)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "rights the route asked (exact), e.g. mail.edit; repeat for several",
                         "name": "permission",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "route template contains this text",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "route templates (exact); repeat for several",
                         "name": "route",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "HTTP method (exact)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "HTTP methods: POST PUT PATCH DELETE, GET for exports; repeat for several",
                         "name": "method",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "final response status: exact (409) or a class (2xx, 4xx, 5xx)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "final response statuses: exact (409) or a class (2xx, 4xx, 5xx); repeat for several",
                         "name": "status",
                         "in": "query"
                     },
@@ -991,14 +1039,22 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "kind token of the target",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "kinds of Targets: event, team, user, agent, exercise...; repeat for several",
                         "name": "targetKind",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "an id contained in the target",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "ids contained in the target; repeat for several",
                         "name": "targetID",
                         "in": "query"
                     },
@@ -1014,6 +1070,147 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/audit-log/facets": {
+            "get": {
+                "description": "How many entries have each value of field (permission, route, method, status or targetKind) under the same filters as GET /admin/audit-log except the field's own. status counts by exact code and by class. Only the newest 100000 matching entries are counted.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Facet counts of the audit journal",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "permission | route | method | status | targetKind",
+                        "name": "field",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "as in GET /admin/audit-log",
+                        "name": "actorID",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "as in GET /admin/audit-log",
+                        "name": "mine",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "as in GET /admin/audit-log",
+                        "name": "permission",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "as in GET /admin/audit-log",
+                        "name": "route",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "as in GET /admin/audit-log",
+                        "name": "method",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "as in GET /admin/audit-log",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "as in GET /admin/audit-log",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "as in GET /admin/audit-log",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "as in GET /admin/audit-log",
+                        "name": "targetKind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "as in GET /admin/audit-log",
+                        "name": "targetID",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "as in GET /admin/audit-log",
+                        "name": "targetName",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/adminAudit.auditFacetResponse"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     },
                     "400": {
@@ -36474,6 +36671,19 @@ const docTemplate = `{
                 "Name": {
                     "description": "Name is what a person reads; empty when the kind has none or the person's account is gone.",
                     "type": "string"
+                }
+            }
+        },
+        "adminAudit.auditFacetResponse": {
+            "type": "object",
+            "properties": {
+                "Counts": {
+                    "description": "Counts maps a value of the field to the number of entries with it under the other filters; values with no\nentries are absent. status has each code and each class (2xx, 4xx, 5xx).",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
                 }
             }
         },
