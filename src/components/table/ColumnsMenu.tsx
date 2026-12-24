@@ -69,7 +69,7 @@ export function ColumnsMenu({ cols, allKeys, identity, label, onChange, onReset,
             const index = shownKeys.indexOf(entry.key)
             const line = drag && !needle && entry.on && drag.to === index
             return <li key={entry.key} ref={(node) => { if (node) rows.current.set(entry.key, node); else rows.current.delete(entry.key) }}
-              className={`relative flex items-center gap-2 rounded-md px-1 py-1 ${drag?.key === entry.key ? "bg-accent" : ""}`}>
+              className={`relative flex items-center gap-2 rounded-md px-1 py-1 hover:bg-accent ${drag?.key === entry.key ? "bg-accent" : ""}`}>
               {line && <span aria-hidden="true" className="absolute inset-x-1 -top-px h-0.5 rounded bg-[var(--ib-action)]" />}
               {entry.locked
                 ? <HoverTooltip text={t("admin.table.columnsPinned")}><span role="img" aria-label={t("admin.table.columnsPinned")} className="inline-flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground"><Lock aria-hidden="true" className="h-3.5 w-3.5" /></span></HoverTooltip>
