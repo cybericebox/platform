@@ -915,6 +915,19 @@ func TestArchiveNamesImages(t *testing.T) {
 	require.ErrorIs(t, err, exerciseModel.ErrArchiveImageFileUnsupported.Err())
 }
 
+// The archive of a task the brain made may carry device images: the checks before its save read it, naming no edited task and no
+// secret value.
+func TestSaveChecksReadAnArchiveWithImageFiles(t *testing.T) {
+	f := newImportFixture(t)
+	archive := zipOf(t, map[string][]byte{"exercise.json": imageTask("I", [2]string{"web", "images/web.tar"}), "images/web.tar": webImageTar})
+	carries, err := f.uc.ArchiveCarriesSecretValue(archive, exercise.DefaultLimits())
+	require.NoError(t, err)
+	require.False(t, carries)
+	target, err := f.uc.EditedArchiveTarget(context.Background(), exercise.Actor{UserID: importer}, archive, exercise.DefaultLimits())
+	require.NoError(t, err)
+	require.Equal(t, uuid.Nil, target.ExerciseID)
+}
+
 // The wait between outcome writes ends with the job's context.
 func TestRunArchiveImportOutcomeRetryStopsWithTheContext(t *testing.T) {
 	exercise.SetImportStateRetryDelay(t, time.Hour)

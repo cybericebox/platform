@@ -1,6 +1,7 @@
 package exercise
 
 import (
+	"bytes"
 	"context"
 	"errors"
 
@@ -32,7 +33,7 @@ type EditTarget struct {
 // (ErrExerciseArchived): such an edit is never saved as a new task. Any other archive that names a task the caller may not edit,
 // or that is gone, is a new task. It reads nothing else and writes nothing. A broken archive is an error.
 func (u *ExerciseUseCase) EditedArchiveTarget(ctx context.Context, actor Actor, archive []byte, lim exerciseModel.ArchiveLimits) (EditTarget, error) {
-	parsed, err := ParseExerciseArchive(archive, "", lim)
+	parsed, err := parseBrainArchive(archive, lim)
 	if err != nil {
 		return EditTarget{}, err
 	}
@@ -64,9 +65,30 @@ func (u *ExerciseUseCase) EditedArchiveTarget(ctx context.Context, actor Actor, 
 // ArchiveCarriesSecretValue says whether an archive holds the value of a secret variable (an empty secret is only declared). A
 // task made by the brain never does: the brain sets no secret value. A broken archive is an error.
 func (u *ExerciseUseCase) ArchiveCarriesSecretValue(archive []byte, lim exerciseModel.ArchiveLimits) (bool, error) {
-	parsed, err := ParseExerciseArchive(archive, "", lim)
+	parsed, err := parseBrainArchive(archive, lim)
 	if err != nil {
 		return false, err
 	}
 	return firstSecretValue(parsed.Versions) != "", nil
+}
+
+// parseBrainArchive reads the one task of an archive the brain made. Unlike ParseExerciseArchive it accepts device image files
+// (their import runs in the background): they are only named here, their bytes are not read.
+func parseBrainArchive(archive []byte, lim exerciseModel.ArchiveLimits) (ParsedExerciseArchive, error) {
+	entries, protected, err := openZipAt(bytes.NewReader(archive), int64(len(archive)), "", lim)
+	if err != nil {
+		return ParsedExerciseArchive{}, err
+	}
+	read, err := readArchiveEntries(entries, protected, lim)
+	if err != nil {
+		return ParsedExerciseArchive{}, err
+	}
+	tasks, err := parseArchiveRead(read)
+	if err != nil {
+		return ParsedExerciseArchive{}, err
+	}
+	if len(tasks) != 1 {
+		return ParsedExerciseArchive{}, archiveInvalid("the archive must hold exactly one task")
+	}
+	return tasks[0], nil
 }
