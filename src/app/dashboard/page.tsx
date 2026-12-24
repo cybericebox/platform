@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useState } from "react"
 import Link from "next/link"
+import { errorTitle } from "@/components/errors/shared"
 import { ArrowUpRight } from "lucide-react"
 import { ATTENTION_HREF, getDashboardSummary, type DashboardSummary } from "@/api/dashboard"
 import { RefreshIndicator } from "@/components/infrastructure/RefreshIndicator"
@@ -72,7 +73,7 @@ export default function Page() {
               <Link href={ATTENTION_HREF[item.Kind]} className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-foreground hover:underline">
                 {t(`admin.dashboard.attention.${item.Kind}`, { count: item.Count })}<ArrowUpRight aria-hidden="true" className="h-4 w-4 opacity-60" />
               </Link>
-              {item.Items && item.Items.length > 0 && <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm">{item.Items.map((entry) => <Link key={entry.Href + entry.Label} href={entry.Href} className="text-primary hover:underline">{entry.Same > 1 ? `${entry.Label} × ${entry.Same}` : entry.Label}</Link>)}</span>}
+              {item.Items && item.Items.length > 0 && <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm">{item.Items.map((entry) => <Link key={entry.Href + entry.Label} href={entry.Href} className="text-primary hover:underline">{[item.Kind === "open_errors" ? errorTitle(entry.Label) : entry.Label, entry.Same > 1 && `× ${entry.Same}`].filter(Boolean).join(" ")}</Link>)}</span>}
             </li>
           ))}</ul>}
         </Section>

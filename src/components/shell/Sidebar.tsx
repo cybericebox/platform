@@ -196,10 +196,11 @@ export function Sidebar({ onNavigate, onClose, account = false }: { onNavigate?:
           )
         })}
       </nav>
-      {(origin || account) && <div className="ib-admin-side__foot">
-        {origin && <a className="ib-admin-side__item" href={origin.url}><ArrowLeft aria-hidden="true" /><span className="ib-admin-side__label">{origin.name ? t("admin.nav.returnToEvent", { name: origin.name }) : t("admin.nav.returnToEventNoName")}</span></a>}
-        {account && <ShellAccount place="side" />}
+      {/* the way back to the event the person came from: a block of its own */}
+      {origin && <div className="ib-admin-side__foot">
+        <a className="ib-admin-side__item" href={origin.url}><ArrowLeft aria-hidden="true" /><span className="ib-admin-side__label" data-overflow-tip={origin.name ? t("admin.nav.returnToEvent", { name: origin.name }) : t("admin.nav.returnToEventNoName")}>{origin.name ? t("admin.nav.returnToEvent", { name: origin.name }) : t("admin.nav.returnToEventNoName")}</span></a>
       </div>}
+      {account && <div className="ib-admin-side__foot"><ShellAccount place="side" /></div>}
     </aside>
   )
 }
