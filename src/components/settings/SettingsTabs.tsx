@@ -1,8 +1,8 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useRef } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { t } from "@/i18n/t"
 import { useScrollActiveTab } from "@/components/ui/useScrollActiveTab"
 
 const TABS = [
@@ -14,6 +14,7 @@ const TABS = [
 
 /** Sub-pages of "Settings": every tab needs only platform.settings.read. */
 export function SettingsTabs() {
+  const t = useT()
   const pathname = (usePathname() ?? "").replace(/\/$/, "") || "/"
   const list = useRef<HTMLElement>(null)
   useScrollActiveTab(list)

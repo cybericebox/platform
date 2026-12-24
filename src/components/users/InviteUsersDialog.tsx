@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useId, useMemo, useRef, useState } from "react"
 import { apiPost } from "@/api/client"
 import { errorOr } from "@/i18n/apiError"
@@ -50,6 +51,7 @@ function downloadTemplate() {
 // first_name, last_name, role. A CSV role overrides the default role below;
 // the server re-checks every role against the caller's rights.
 export default function InviteUsersDialog({ open, onOpenChange, onClosed }: InviteUsersDialogProps) {
+  const t = useT()
   const id = useId()
   const access = useAccess()
   // The last one is the default.

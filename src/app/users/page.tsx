@@ -1,9 +1,9 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { Send } from "lucide-react"
 import { bulkUsers, getUserFacets, listUsers, resendInvitation, type BulkAction, type UserQuery, type UserRow } from "@/api/users"
-import { t } from "@/i18n/t"
 import { tPlural } from "@/i18n/plural"
 import { errorOr } from "@/i18n/apiError"
 import { RoleBadge, StatusBadge } from "@/components/users/RoleStatusBadge"
@@ -77,6 +77,7 @@ const BULK: Record<BulkAction, { permission: string; danger: boolean; busy: stri
 const BULK_ORDER: BulkAction[] = ["resend-invitation", "block", "unblock", "end-sessions"]
 
 function UsersList() {
+  const t = useT()
   const { view, cols, update, reset, changed, serverView } = useTableView({ table: "admin.users", allKeys: ALL_KEYS, identity: IDENTITY, defaultCols: ALL_KEYS })
   const filterDefaults = Object.fromEntries(FILTER_KEYS.map((key) => [urlKey(key), ""]))
   const [query, setQuery] = useUrlState({ q: "", page: "1", size: view.size ?? "50", sort: view.sort ?? "created", dir: view.dir ?? "desc", ...filterDefaults })
@@ -102,7 +103,7 @@ function UsersList() {
   // The roles of the list: those held on everything, «user» for who holds none.
   const roleOptions = useMemo(() => byAccess && access.roles.length
     ? ["user", ...access.roles.filter((r) => r.Kind === "platform").map((r) => r.Key)].map((value) => ({ value, label: value === "user" ? roleLabel(value) : roleName(value, access.roles.find((r) => r.Key === value)?.Name) }))
-    : PLATFORM_ROLES.map((value) => ({ value, label: roleLabel(value) })), [byAccess, access.roles])
+    : PLATFORM_ROLES.map((value) => ({ value, label: roleLabel(value) })), [byAccess, access.roles, t])
 
   // The page declares its fields once; the operators are the ones the API understands.
   const defs = useMemo<FilterDef[]>(() => [
@@ -111,7 +112,7 @@ function UsersList() {
     { key: "confirmed", label: t("admin.users.filterConfirmed"), type: "boolean", ops: ["is"] },
     { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", single: true, ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: t(`admin.method.${value === "password" ? "email" : value}`) })) },
     { key: "inactive", label: t("admin.users.filterInactive"), type: "number", ops: ["gte"] },
-  ], [roleHeader, roleOptions])
+  ], [roleHeader, roleOptions, t])
   const bag = bagFromUrl(query, defs)
 
   const [search, setSearch] = useState(query.q)
@@ -383,6 +384,7 @@ function UsersList() {
 }
 
 export default function Page() {
+  const t = useT()
   return (
     <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}>
       <UsersList />

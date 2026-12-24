@@ -33,6 +33,7 @@ export function useThemeChoice(): readonly [string | null, (value: string) => vo
 }
 
 export function useHeaderText() {
+  useLang()
   return { t: useT(), locale: getLocale(), keepBrand, errorText: (error: unknown): string => localizedError(error) }
 }
 

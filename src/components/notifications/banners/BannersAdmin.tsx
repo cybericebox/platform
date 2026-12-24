@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { ApiError } from "@/api/client"
 import { Pencil, Power, Trash2 } from "lucide-react"
@@ -123,6 +124,7 @@ export function bannersBySite(banners: Pick<Banner, "IsActive" | "ActiveFrom" | 
 }
 
 function BannerDialog({ banner, onClose, onSaved }: { banner: Banner | "new"; onClose: () => void; onSaved: (saved: Banner, close: boolean) => void }) {
+  const t = useT()
   const { draft: form, setDraft: setForm, dirty, accept } = useSavedDraft(banner === "new" ? EMPTY_FORM : toForm(banner), toInput)
   const [serverFields, setServerFields] = useState<Partial<Record<keyof Form, string>>>({})
   const [textTouched, setTextTouched] = useState(false)
@@ -239,6 +241,7 @@ function BannerDialog({ banner, onClose, onSaved }: { banner: Banner | "new"; on
 }
 
 export function BannersAdmin() {
+  const t = useT()
   const canWrite = useRole().can("notifications.banners.write")
   const [banners, setBanners] = useCachedState<Banner[] | null>("banners", null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)

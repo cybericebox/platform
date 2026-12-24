@@ -1,12 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { ExternalLink } from "lucide-react"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { KpiTile } from "@/components/analytics/KpiTile"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
-import { t } from "@/i18n/t"
 import { useEventSiteAddress } from "@/lib/eventSite"
 import { getEventAnalyticsOverview, isForbidden } from "@/api/events/analytics"
 import { formatCount, percent } from "./eventAnalyticsFormat"
@@ -17,12 +17,14 @@ import { useEventReport } from "./useEventReport"
 const P = "admin.events.analytics"
 
 function OpenSiteButton({ tag }: { tag: string }) {
+  const t = useT()
   const { address } = useEventSiteAddress(tag, "/manage/analytics")
   if (!address) return null
   return <Button asChild variant="outline" size="sm"><a href={address} target="_blank" rel="noopener noreferrer">{t(`${P}.openSite`)}<ExternalLink aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" /></a></Button>
 }
 
 function Kpis({ eventID, tag }: { eventID: string; tag: string }) {
+  const t = useT()
   const report = useEventReport(() => getEventAnalyticsOverview(eventID), eventID)
   const data = report.data
   const s = (key: string) => t(`${P}.stat.${key}`)

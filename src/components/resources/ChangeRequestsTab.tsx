@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useMemo, useState } from "react"
 import { decideChangeRequest, listChangeRequests, type Amount, type ChangeRequest, type ChangeStatus } from "@/api/resourceCalendar"
 import { ApiError } from "@/api/client"
@@ -23,6 +24,7 @@ const gb = (amount: Amount) => t("admin.resources.gb", { gb: formatGBValue(amoun
 
 /** What the request asks for, one line per changed part, against what the reservation has now. */
 function Asked({ request }: { request: ChangeRequest }) {
+  const t = useT()
   const lines: string[] = []
   if (request.Size && !isAmountEmpty(request.Size)) lines.push(t("admin.resources.requests.askSize", { amount: gb(request.Size), current: gb(request.CurrentSize) }))
   if (request.Dynamic && !isAmountEmpty(request.Dynamic)) lines.push(t("admin.resources.requests.askDynamic", { amount: gb(request.Dynamic) }))
@@ -33,6 +35,7 @@ function Asked({ request }: { request: ChangeRequest }) {
 type Decision = { request: ChangeRequest; approve: boolean }
 
 export function ChangeRequestsTab({ canWrite, version, onDecided }: { canWrite: boolean; version: number; onDecided: () => void }) {
+  const t = useT()
   const [status, setStatus] = useState<"all" | ChangeStatus>("pending")
   const [query, setQuery] = useState("")
   const { data, error, refresh } = useCalendarResource("requests", () => listChangeRequests(status === "all" ? {} : { status }), true, `${status}|${version}`)

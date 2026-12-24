@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { TriangleAlert } from "lucide-react"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
@@ -94,6 +95,7 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
   units: Record<string, Unit[]>
   labelKey: (key: string) => string
 }) {
+  const t = useT()
   const canWrite = useRole().can("platform.settings.write")
   const idPrefix = useId()
   const [settings, setSettings] = useCachedState<LimitSettings | null>(`limits:${card}`, null)

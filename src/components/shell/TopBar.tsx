@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { AccountMenu } from "@/components/user-menus/AccountMenu"
 import { accountLinks } from "@/components/user-menus/accountLinks"
@@ -6,7 +7,6 @@ import { InboxButton } from "@/components/user-menus/InboxButton"
 import { useCatalogAccess } from "./useCatalogAccess"
 import { useRole } from "@/lib/useRole"
 import { apiPost, mediaUrl } from "@/api/client"
-import { t } from "@/i18n/t"
 import { Menu, X } from "lucide-react"
 import type { Crumb } from "@/components/ui/breadcrumbs"
 import { exercisesOrigin, idOrigin } from "@/lib/origins"
@@ -35,6 +35,7 @@ async function signOutAndRedirect(): Promise<void> {
 // On a phone the menu button opens the menu under the bar and, while it is open, shows «×» (the menu closes on any tap
 // outside it, this button included).
 export function TopBar({ crumbs, onMenuClick, menuOpen = false, ref }: { crumbs: readonly Crumb[]; onMenuClick?: () => void; menuOpen?: boolean; ref?: React.Ref<HTMLElement> }) {
+  const t = useT()
   const section = crumbs[0]
   const { me, role, can, identity } = useRole()
   const returnTo = typeof window !== "undefined" ? window.location.href : ""

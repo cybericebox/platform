@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { CsvExportButton, type Column } from "@/components/analytics"
 import { PagedTable } from "@/components/analytics/PagedTable"
 import { EventSiteLink } from "@/components/events/EventSiteLink"
-import { t } from "@/i18n/t"
 import type { EventAnalyticsRow } from "@/api/platformAnalyticsCatalog"
 import { formatCount, formatDateTime, formatDuration, formatPercent } from "./format"
 
@@ -14,6 +14,7 @@ export function eventHref(id: string): string {
 
 /** The event's own analytics: the /manage/analytics page of its site. */
 export function EventAnalyticsLink({ tag }: { tag: string }) {
+  const t = useT()
   return <EventSiteLink tag={tag} path="/manage/analytics" tooltip={t("admin.platformAnalytics.events.openAnalytics")} />
 }
 
@@ -21,6 +22,7 @@ const time = (iso: string | null) => (iso ? Date.parse(iso) : null)
 
 /** The per-event table: every event of the period with its aggregates, paged, searched and sorted on the server. */
 export function EventsTable() {
+  const t = useT()
   const columns: Column<EventAnalyticsRow>[] = [
     { key: "name", header: t("admin.platformAnalytics.events.col.name"), sortValue: (row) => row.Name || row.Tag,
       cell: (row) => <Link href={eventHref(row.ID)} className="font-medium text-primary hover:underline">{row.Name || row.Tag}</Link> },

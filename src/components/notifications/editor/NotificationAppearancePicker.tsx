@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ChevronDown } from "lucide-react"
-import { t } from "@/i18n/t"
 import { NotificationIcon } from "@/components/notifications/NotificationIcon"
 import { ColorPicker } from "./ColorPicker"
 import { FieldHelp } from "@/components/ui/field-help"
@@ -18,6 +18,7 @@ type Props = {
 }
 
 export function NotificationAppearancePicker({ icon, tone, accentColor, onChange, disabled = false }: Props) {
+  const t = useT()
   const [detailsOpen, setDetailsOpen] = useState(Boolean(accentColor))
 
   return <section className="rounded-lg border border-border bg-card p-4" aria-label={t("admin.notif.inapp.appearance")}>

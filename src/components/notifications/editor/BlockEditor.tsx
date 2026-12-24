@@ -13,11 +13,11 @@
  * uncontrolled after mount).
  */
 
+import { useT } from "@/i18n/useT"
 import React, { useId, useRef, useState } from "react";
 import { ChevronUp, ChevronDown, Trash2, Save, Upload } from "lucide-react";
 
 import { cn } from "@/utils/cn";
-import { t } from "@/i18n/t";
 import { tPlural } from "@/i18n/plural";
 import { Button, dangerIconClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -120,6 +120,7 @@ export function BlockEditor({
   // Keys follow internal add/remove/reorder operations. For a parent-initiated
   // length change, adjust them before rendering children so mounted editors keep
   // their identity and no ref is read or mutated during render.
+  const t = useT()
   const errorId = useId();
   const [keyState, setKeyState] = useState(() => ({ value, keys: value.map(newKey) }));
   if (keyState.value !== value) {

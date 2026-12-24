@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { setEventHead, type EventHead } from "@/api/events/catalog"
 import { Button } from "@/components/ui/button"
@@ -10,7 +11,6 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { EMAIL_RE } from "@/lib/emailParse"
 
 /** The one owner of the event: who it is (or who is invited), and the appointment of another one. */
@@ -20,6 +20,7 @@ export function EventHeadCard({ eventID, head, editable, onChanged }: {
   editable: boolean
   onChanged: () => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [email, setEmail] = useState("")
   const [reason, setReason] = useState("")

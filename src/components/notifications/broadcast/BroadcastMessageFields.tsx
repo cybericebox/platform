@@ -1,6 +1,6 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useMemo } from "react"
-import { t } from "@/i18n/t"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Alert } from "@/components/ui/alert"
@@ -20,7 +20,8 @@ import { hasBody, messageChannels, type BroadcastMessage } from "./broadcastMess
 const HIDDEN_BLOCKS: EmailBodyBlock["type"][] = ["image"]
 
 export function useBroadcastVariables(): VariableDef[] {
-  return useMemo<VariableDef[]>(() => BROADCAST_VARIABLES.map((name) => ({ name, description: t(`admin.notif.broadcast.var.${name}`), example: broadcastSample(name) })), [])
+  const t = useT()
+  return useMemo<VariableDef[]>(() => BROADCAST_VARIABLES.map((name) => ({ name, description: t(`admin.notif.broadcast.var.${name}`), example: broadcastSample(name) })), [t])
 }
 
 // Field error state shared with the page: server/explicit errors per field, and which fields were edited («required»
@@ -35,6 +36,7 @@ export type MessageFieldState = {
 // The message of a broadcast: channels, the email part and the in-app part. Shared by the composer and the broadcast
 // template editor, so a template holds exactly what a broadcast sends.
 export function BroadcastMessageFields({ value, onChange, state }: { value: BroadcastMessage; onChange: (patch: Partial<BroadcastMessage>) => void; state: MessageFieldState }) {
+  const t = useT()
   const variables = useBroadcastVariables()
   const { fieldErrors, clearField, touch, touched: req } = state
   const channels = messageChannels(value)
@@ -97,6 +99,7 @@ export function BroadcastMessageFields({ value, onChange, state }: { value: Broa
 
 // The previews as recipients get the message (unsupported variables empty), with the warning about them.
 export function BroadcastMessagePreview({ value }: { value: BroadcastMessage }) {
+  const t = useT()
   const variables = useBroadcastVariables()
   const previewValues = useMemo(() => Object.fromEntries(variables.map((variable) => [variable.name, variable.example ?? ""])), [variables])
   const { email, inApp, subject, preheader, body, title, inAppBody, link } = value

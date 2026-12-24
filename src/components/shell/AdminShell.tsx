@@ -1,11 +1,11 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 import { Sidebar } from "./Sidebar"
 import { TopBar } from "./TopBar"
 import { useRole } from "@/lib/useRole"
 import { useAccess } from "@/lib/access"
-import { t } from "@/i18n/t"
 import { ShellFrame } from "./ShellFrame"
 import { ErrorPage } from "@/components/ErrorPage"
 import { SiteBannerBar } from "./SiteBanner"
@@ -19,6 +19,7 @@ import { useMediaQuery } from "./useMediaQuery"
 import { useScrollMemory } from "./useScrollMemory"
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
+  const t = useT()
   const { role, identity, isLoading, error, retry } = useRole()
   useScrollMemory()
   const access = useAccess()
@@ -43,7 +44,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const page = pageTitle ?? sectionTitle
     document.title = page ? t("admin.title.template", { page }) : t("meta.title")
-  }, [pageTitle, sectionTitle])
+  }, [pageTitle, sectionTitle, t])
 
   // The drawer only exists on narrow screens: widening the window closes it.
   useEffect(() => {

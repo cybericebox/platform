@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { CsvExportButton, DataTable, type Column } from "@/components/analytics"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
-import { t } from "@/i18n/t"
 import type { UpcomingEvent } from "@/api/platformAnalyticsCatalog"
 import { EventAnalyticsLink, eventHref } from "./EventsTable"
 import { formatCount, formatDateTime } from "./format"
@@ -15,6 +15,7 @@ export function UpcomingEventsTable({ rows, loading, error, onRetry }: {
   error: unknown
   onRetry: () => void
 }) {
+  const t = useT()
   const columns: Column<UpcomingEvent>[] = [
     { key: "name", header: t("admin.platformAnalytics.events.col.name"), sortValue: (row) => row.Name || row.Tag,
       cell: (row) => <Link href={eventHref(row.ID)} className="font-medium text-primary hover:underline">{row.Name || row.Tag}</Link> },

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { EmptyState } from "@/components/ui/empty-state"
 import { formatBytes, formatCpu, monitoringUpdateDetails } from "@/lib/infrastructureMonitoring"
 import { t } from "@/i18n/t"
@@ -29,6 +30,7 @@ function resourceKindLabel(kind: string): string {
 }
 
 export function MonitoringFacts({ payload }: { payload: unknown }) {
+  const t = useT()
   const details = monitoringUpdateDetails(payload)
   if (Object.values(details).every((items) => items.length === 0)) return <EmptyState message={t("admin.labs.facts.empty")} compact className="mt-2 min-w-72" />
   const section = "space-y-1 border-t border-border py-2 first:border-t-0 first:pt-0"

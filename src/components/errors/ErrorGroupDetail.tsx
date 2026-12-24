@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -10,7 +11,6 @@ import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { ApiError } from "@/api/client"
-import { t } from "@/i18n/t"
 import { roleLabel } from "@/lib/roles"
 import { errorOr } from "@/i18n/apiError"
 import { formatDateTime, formatNumber } from "@/lib/locale"
@@ -30,6 +30,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function SampleCard({ sample, userName, matched }: { sample: ErrorSample; userName?: { name: string; href: string }; matched?: boolean }) {
+  const t = useT()
   const details = Object.entries(sample.Details ?? {})
   const articleRef = useRef<HTMLElement>(null)
   useEffect(() => { if (matched) articleRef.current?.scrollIntoView?.({ block: "nearest" }) }, [matched])
@@ -66,6 +67,7 @@ function SampleCard({ sample, userName, matched }: { sample: ErrorSample; userNa
 }
 
 export function ErrorGroupDetailPage({ groupID }: { groupID: string }) {
+  const t = useT()
   const { can } = useRole()
   const canWrite = can("platform.errors.write")
   const [detail, setDetail] = useCachedState<ErrorGroupDetail | null>(`errors:group:${groupID}`, null)

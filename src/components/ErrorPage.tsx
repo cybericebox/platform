@@ -1,5 +1,6 @@
 "use client"
 
+import { useLang, useT } from "@/i18n/useT"
 import { useState } from "react"
 import Link from "next/link"
 import { Check, Copy } from "lucide-react"
@@ -48,6 +49,7 @@ export function ErrorPage({ mode, status, title, text, onRetry, error, report = 
    */
   report?: boolean
 }) {
+  const t = useT()
   const ref = report ? reference(error) : undefined
   const code = ref ? undefined : errorCode(error)
   const body = report && isServerError(error) ? t("error.page.serverBody") : text
@@ -92,11 +94,13 @@ export function ErrorPage({ mode, status, title, text, onRetry, error, report = 
 
 /** The route-level 404 inside the shell, or an in-page «not found» block with its own context title. */
 export function NotFoundBlock({ title = t("error.notFound"), body = t("error.notFoundDescription") }: { title?: string; body?: string }) {
+  useLang()
   return <ErrorPage mode="block" status={404} title={title} text={body} />
 }
 
 /** "Reference number: …" with a small copy button; the result is announced through a live region. */
 function Reference({ value }: { value: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   const copy = () => {
     void navigator.clipboard?.writeText(value).then(() => {
@@ -117,6 +121,7 @@ function Reference({ value }: { value: string }) {
 
 /** The feedback mail prefilled with the page, time and the reference (or the crash message); built at click time, the URL and clock are the browser's. */
 function ReportLink({ error }: { error: unknown }) {
+  const t = useT()
   const fill = (event: { currentTarget: HTMLAnchorElement }) => { event.currentTarget.href = reportHref(error) }
   const ref = reference(error)
   return <a className="ib-error__back" href={feedbackHref(ref ? t("error.report.subjectRef", { ref }) : t("error.report.subject"))} onClick={fill} onAuxClick={fill}>{t("error.report.link")}</a>

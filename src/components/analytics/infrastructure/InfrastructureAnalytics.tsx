@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { EMPTY_INFRASTRUCTURE } from "@/components/analytics/emptyReports"
 import { compareDelta } from "../overview/format"
 import { KpiTile, SectionPage, useAnalyticsResource } from "@/components/analytics"
 import { formatNumber } from "@/lib/locale"
-import { t } from "@/i18n/t"
 import { CapacityBlock } from "./CapacityBlock"
 import { FailuresBlock } from "./FailuresBlock"
 import { KindHoursBlock } from "./KindHoursBlock"
@@ -16,6 +16,7 @@ import type { InfrastructureData } from "./types"
 const P = "admin.platformAnalytics.infrastructure."
 
 function Body() {
+  const t = useT()
   const { data, previous, loading, error, reload } = useAnalyticsResource<InfrastructureData>("infrastructure", {}, { defaults: EMPTY_INFRASTRUCTURE })
   const res = { data, loading, error, reload }
   const failed = !loading && error !== undefined
@@ -48,6 +49,7 @@ function Body() {
 
 /** Platform analytics, "Infrastructure": stand-hours, peaks, failures and cluster capacity. Auto refresh is offered, off by default. */
 export function InfrastructureAnalytics() {
+  const t = useT()
   return <SectionPage title={t("admin.platformAnalytics.infrastructure.title")} subtitle={t("admin.platformAnalytics.infrastructure.subtitle")} autoRefresh="off">
     <Body />
   </SectionPage>

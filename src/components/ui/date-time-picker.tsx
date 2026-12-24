@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import * as React from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react"
@@ -77,6 +78,7 @@ export function monthTitle(month: Date): string {
 }
 
 export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(function DateTimePicker({ value, onChange, allowClear, onBlur, disabled, id, name, "aria-label": ariaLabel, "aria-describedby": describedBy, "aria-invalid": invalid, ...rest }, ref) {
+  const t = useT()
   const chosen = selectedDate(value)
   const [open, setOpen] = React.useState(false)
   const [focused, setFocused] = React.useState<Date>(() => chosen ?? new Date())

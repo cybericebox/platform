@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -64,6 +65,7 @@ function parsedValue(kind: Kind, draft: string): { valid: boolean; value: unknow
 }
 
 export default function Page() {
+  const t = useT()
   const allowed = useRole().can("platform.settings.read")
   const canWrite = useRole().can("platform.settings.write")
   const [items, setItems] = useCachedState<Setting[]>("settings", [])

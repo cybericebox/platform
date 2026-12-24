@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -37,6 +38,7 @@ const crumb = () => ({ label: t("admin.nav.roles"), href: "/access" })
 
 /** One role: its name and rights. `mode` «new» composes one, «copy» starts from another. */
 export function RoleEditor({ roleKey, mode }: { roleKey: string; mode: "edit" | "new" | "copy" }) {
+  const t = useT()
   const { rights, held, has, mine, reload: reloadAccess } = useAccess()
   const router = useRouter()
   const [roles, setRoles] = useState<AccessRole[] | null>(null)
@@ -87,6 +89,7 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
   onSaved: (key: string) => void
   onDeleted: () => void
 }) {
+  const t = useT()
   const creating = mode !== "edit"
   const { act } = useAccess()
   const router = useRouter()
@@ -173,7 +176,7 @@ function RoleForm({ mode, source, holders, holdersError, onRetryHolders, catalog
       {(creating || !readOnly) && <div className="flex flex-wrap items-start gap-4">
         {!readOnly && <div className="w-full max-w-sm space-y-1.5">
           <label htmlFor="role-name" className="block text-sm font-medium">{t("admin.access.roles.name")}</label>
-          <Input id="role-name" value={name} maxLength={100} aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "role-name-error" : undefined}
+          <Input id="role-name" value={source?.Builtin && !creating ? roleName(source.Key, source.Name) : name} maxLength={100} aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "role-name-error" : undefined}
             onChange={(event) => { setName(event.target.value); setNameError("") }} />
           {nameError && <p id="role-name-error" role="alert" className="text-xs font-medium text-destructive">{nameError}</p>}
         </div>}
@@ -204,6 +207,7 @@ const holderName = (holder: Grant) => holder.SubjectName || holder.SubjectEmail 
 
 function Holders({ holders, counts, error, onRetry }: { holders: Grant[] | null; counts: { people: number; groups: number }; error: unknown; onRetry: () => void }) {
   // Who may see roles but not the grants keeps the counts; a list that waits for a second factor says so.
+  const t = useT()
   const refused = error as { status?: number; code?: number } | null
   const hidden = refused?.status === 403 && refused.code !== SECOND_FACTOR_NEEDED
   const state = error && !holders ? "error" : !holders ? "loading" : holders.length === 0 ? "empty" : null

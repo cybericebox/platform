@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { exercisesOrigin } from "@/lib/origins"
 import { CsvExportButton, DataTable, type Column } from "@/components/analytics"
 import { PagedTable } from "@/components/analytics/PagedTable"
@@ -64,6 +65,7 @@ export function TaskUsageTable({ variant, rows, total, loading, error, onRetry, 
   /** The active category / level filters; the CSV export honours them. */
   filters?: { category?: string; level?: string }
 }) {
+  const t = useT()
   const unsolved = variant === "unsolved"
   const key = unsolved ? "unsolved" : "usage"
   const truncated = !loading && !error && rows !== undefined && total > rows.length
@@ -78,6 +80,7 @@ export function TaskUsageTable({ variant, rows, total, loading, error, onRetry, 
 
 /** The usage and calibration table: every catalog task of the period, paged, searched and sorted on the server. */
 export function TaskUsagePagedTable({ filters }: { filters?: { category?: string; level?: string } }) {
+  const t = useT()
   return <PagedTable<TaskUsageRow> section="tasks" path="table" extra={{ category: filters?.category, level: filters?.level }} columns={usageColumns()} rowKey={rowKey}
     title={t("admin.platformAnalytics.tasks.usage.title")} hint={t("admin.platformAnalytics.tasks.usage.hint")}
     actions={({ loading, error, empty }) => <CsvExportButton section="tasks" table="tasks" params={filters} disabled={loading || !!error || empty} />}

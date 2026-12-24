@@ -1,11 +1,11 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { CSSProperties, ReactNode, Ref } from "react"
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 
 // DS table kit (components/table/table.css, T7). The header is always rendered; loading, empty and error
@@ -33,6 +33,7 @@ export function TableState({ colSpan, kind, message, error, onRetry, loadingLabe
   onRetry?: () => void
   loadingLabel?: string
 }) {
+  const t = useT()
   const cls = "sticky left-0 flex w-[100cqw] max-w-full min-h-[var(--ib-state-h,240px)] items-center justify-center"
   return <tbody className="ib-table__state"><tr><td colSpan={colSpan}><div className={cls}>
     {kind === "loading" && <LoadingArea label={loadingLabel ?? t("admin.loading")} />}

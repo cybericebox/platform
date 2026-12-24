@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import {
@@ -11,7 +12,6 @@ import {
   type VariableDef,
 } from "./variableUtils";
 import { cn } from "@/utils/cn";
-import { t } from "@/i18n/t";
 import { Braces, ChevronDown } from "lucide-react";
 import { HoverTooltip } from "@/components/ui/hover-tooltip";
 import { VariablePickerMenu } from "./VariablePickerMenu";
@@ -38,6 +38,7 @@ export function VariableRichText({
   error,
   dotted = false,
 }: Props) {
+  const t = useT()
   const errorId = useId();
   const divRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);

@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -7,11 +8,11 @@ import { GroupDialog } from "@/components/access/GroupDialog"
 import { TableState, TableWrap, Th } from "@/components/common/DsTable"
 import { PageHeader } from "@/components/ui/page-header"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
 import { useCachedState } from "@/lib/pageCache"
 
 export function GroupsList() {
+  const t = useT()
   const router = useRouter()
   const { act } = useAccess()
   const [groups, setGroups] = useCachedState<Group[] | null>("access:groups", null)

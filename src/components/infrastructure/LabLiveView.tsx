@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -41,6 +42,7 @@ function never(value: string | null | undefined): string {
 }
 
 function DeviceRow({ device, canWrite, onReset, onRescue }: { device: LabDevice; canWrite: boolean; onReset: (device: string) => void; onRescue: (device: string, enable: boolean) => void }) {
+  const t = useT()
   const scheduling = device.Scheduling
   const snapshot = device.Snapshot
   const state = scheduling ? known(POD_STATES, scheduling.State) : null
@@ -94,6 +96,7 @@ export function LabLiveView({ live, unavailable = false, canWrite, onReset, onRe
   onReset: (device: string) => void
   onRescue: (device: string, enable: boolean) => void
 }) {
+  const t = useT()
   if (!live) return <EmptyState compact message={t(unavailable ? "admin.labs.detail.unavailable" : "admin.labs.detail.noLive")} />
   const phase = known(PHASES, live.Phase)
   const warning = [live.ImageWarning, live.GroupImageWarning].filter(Boolean).join(", ")

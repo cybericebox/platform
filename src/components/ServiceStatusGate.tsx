@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 
 import { CREST_SRC } from "@/components/brand/Logo"
 import { Button } from "@/components/ui/button"
-import { t } from "@/i18n/t"
 import { apiOrigin } from "@/lib/origins"
 import { getServiceStatus, probeService, reportServiceAvailable, startOutageGrace, subscribeServiceStatus } from "@/lib/serviceStatus"
 import { APP_ROOT_ID } from "@/lib/appRoot"
@@ -19,6 +19,7 @@ function backoff(attempt: number): number {
 }
 
 function OutageDialog({ onCheck }: { onCheck: () => Promise<void> }) {
+  const t = useT()
   const buttonRef = useRef<HTMLButtonElement>(null)
   const titleId = useId()
   const descId = useId()

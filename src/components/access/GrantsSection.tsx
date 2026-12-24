@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import Link from "next/link"
 import { giveRole, takeGrant } from "@/api/access"
@@ -10,7 +11,6 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { SelectMenu } from "@/components/ui/select-menu"
 import { toast } from "@/components/ui/toast"
 import { errorOr, localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
 import { givenOnEverything, mayGive, roleName, sortRoles } from "@/lib/accessModel"
 import { formatListDateTime } from "@/lib/locale"
@@ -40,6 +40,7 @@ export function GrantsSection({ headingID, subject, rows, error, onRetry, onChan
   /** The signed-in person's own card or group: nobody changes their own rights. */
   ownID?: boolean
 }) {
+  const t = useT()
   const { has, held, rights, roles, act } = useAccess()
   const canGrant = has("roles.grant") && !ownID
   const person = subject.type === "user"
@@ -117,6 +118,7 @@ function GrantRoleDialog({ subject, roles, onClose, onGiven }: {
   onClose: () => void
   onGiven: () => void
 }) {
+  const t = useT()
   const [role, setRole] = useState("")
   const [until, setUntil] = useState("")
   const [busy, setBusy] = useState(false)

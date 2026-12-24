@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import React, { useCallback, useEffect, useRef, useState } from "react"
 
 import { apiGet, ApiError, redirectRequiredAuth } from "@/api/client"
@@ -8,7 +9,6 @@ import { ConfirmFields, confirmErrorPlace, useConfirmForm } from "@/components/p
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import { registerIdentityConfirm } from "@/lib/identityConfirm"
 import { idOrigin } from "@/lib/origins"
 import { confirmMethods, passkeyPage, stepUpFresh } from "@/lib/stepUp"
@@ -20,6 +20,7 @@ type Loaded = { status: SecondFactorStatus; hasPassword: boolean }
  * (lib/identityConfirm) and goes on by itself after the confirmation. Mounted once, in the root layout.
  */
 export function IdentityConfirmDialog() {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const settle = useRef<((confirmed: boolean) => void) | null>(null)
   const [data, setData] = useState<Loaded | null>(null)

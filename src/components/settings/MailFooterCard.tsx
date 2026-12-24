@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { ApiError } from "@/api/client"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useEffect, useMemo, useState } from "react"
@@ -60,6 +61,7 @@ function byteLength(doc: LexicalState): number {
 }
 
 export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFooter; canWrite: boolean; onSaved: (settings: MailSettings) => void }) {
+  const t = useT()
   const { draft, setDraft, dirty, accept } = useSavedDraft(footerDraft(footer), footerValue)
   const [preview, setPreview] = useState<PreviewState>({ status: "loading" })
   const [busy, setBusy] = useState(false)
@@ -67,7 +69,7 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [retry, setRetry] = useState(0)
-  const variables = useMemo(() => footerVariables(footer.Variables), [footer.Variables])
+  const variables = useMemo(() => footerVariables(footer.Variables), [footer.Variables, t])
 
   // Live preview: the backend renders the unsaved footer exactly as send appends it.
   useEffect(() => {

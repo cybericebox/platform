@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { EMPTY_EVENTS } from "@/components/analytics/emptyReports"
 import { compareDelta } from "../overview/format"
 import { AnalyticsChart, CsvExportButton, KpiTile, donutOption, lineOption, useAnalyticsResource, type ChartTheme } from "@/components/analytics"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
-import { t } from "@/i18n/t"
 import type { EventsAnalytics as EventsReport } from "@/api/platformAnalyticsCatalog"
 import { EventsTable } from "./EventsTable"
 import { UpcomingEventsTable } from "./UpcomingEventsTable"
@@ -12,6 +12,7 @@ import { formatCount } from "./format"
 
 /** Body of the "Events" section: KPIs, events and registrations over time, events by status, the per-event table and the upcoming events. */
 export function EventsAnalytics() {
+  const t = useT()
   const resource = useAnalyticsResource<EventsReport>("events", {}, { defaults: EMPTY_EVENTS })
   const { data, previous, loading, error, reload } = resource
   const empty = !loading && !error && !!data && data.Series.every((day) => day.EventsCreated + day.EventsStarted + day.Registrations === 0)

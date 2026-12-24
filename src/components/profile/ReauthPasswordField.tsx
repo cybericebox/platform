@@ -1,7 +1,7 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { PasswordInput } from "@/components/ui/password-input"
-import { t } from "@/i18n/t"
 
 // Current-password field of a confirmation dialog.
 export function ReauthPasswordField({ id, hint, value, onChange, disabled, error }: {
@@ -12,6 +12,7 @@ export function ReauthPasswordField({ id, hint, value, onChange, disabled, error
   disabled?: boolean
   error?: string | null
 }) {
+  const t = useT()
   return (
     <div className="space-y-2">
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}

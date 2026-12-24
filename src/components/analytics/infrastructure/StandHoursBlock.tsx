@@ -1,14 +1,15 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { AnalyticsBlock, CsvExportButton, DataTable, type Column } from "@/components/analytics"
 import { formatNumber } from "@/lib/locale"
-import { t } from "@/i18n/t"
 import type { InfrastructureResource, StandHoursEvent } from "./types"
 
 const P = "admin.platformAnalytics.infrastructure."
 
 export function StandHoursBlock({ res }: { res: InfrastructureResource }) {
+  const t = useT()
   const rows = res.data?.StandHours.Events
   const columns: Column<StandHoursEvent>[] = [
     { key: "event", header: t(P + "standHours.event"), sortValue: (row) => row.EventName, cell: (row) => <Link href={`/events/detail?id=${encodeURIComponent(row.EventID)}`} className="font-medium text-primary hover:underline">{row.EventName || row.EventID}</Link> },

@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
@@ -15,7 +16,6 @@ import { PageHeader } from "@/components/ui/page-header"
 import { FilterField } from "@/components/common/FilterField"
 import { SortTh, TableState, TableWrap, TimeText } from "@/components/common/DsTable"
 import { useUrlState } from "@/lib/useUrlState"
-import { t } from "@/i18n/t"
 import { formatDateTime } from "@/lib/locale"
 import { parseAuditTarget } from "@/lib/auditTarget"
 import { useUserNames } from "@/lib/userNames"
@@ -48,6 +48,7 @@ const COLUMNS = ["time", "actor", "permission", "method", "route", "status", "ta
 
 /** What a request changed: "field: was → now"; a secret or an unlisted field shows only its name. */
 function AuditChanges({ changes }: { changes: AuditRecord["Changes"] }) {
+  const t = useT()
   if (!changes || changes.length === 0) return <span className="text-muted-foreground">—</span>
   return <ul className="flex flex-col gap-0.5 py-1 text-xs">{changes.map((change) => <li key={change.Field} className="whitespace-normal">
     <span className="font-medium text-foreground">{change.Field}</span>{": "}
@@ -57,6 +58,7 @@ function AuditChanges({ changes }: { changes: AuditRecord["Changes"] }) {
 }
 
 function ExportCsv({ filters, disabled }: { filters: AuditFilters; disabled: boolean }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   async function download() {
     setBusy(true)
@@ -80,6 +82,7 @@ function ExportCsv({ filters, disabled }: { filters: AuditFilters; disabled: boo
 }
 
 export function AuditLogPage() {
+  const t = useT()
   const { can } = useRole()
   // The filters are chips (the table standard, filters in the address as f.<key>); the person stays a picker: names, not ids.
   const defs = useMemo<FilterDef[]>(() => [
@@ -90,7 +93,7 @@ export function AuditLogPage() {
     { key: "kind", label: t("admin.audit.filter.kindLabel"), type: "choice", single: true, ops: ["in"], options: TARGET_KINDS.map((kind) => ({ value: kind, label: t(`admin.audit.target.${kind}`) })) },
     { key: "targetID", label: t("admin.audit.filter.targetIDLabel"), type: "text", ops: ["is"] },
     { key: "period", label: t("admin.audit.col.time"), type: "date" },
-  ], [])
+  ], [t])
   const [url, setUrl] = useUrlState({ actor: "", actorName: "", ...Object.fromEntries(defs.map((def) => [urlKey(def.key), ""])), sort: "time", dir: "desc" })
   const [pinned, setPinned] = useState<string[]>([])
   const bag = bagFromUrl(url, defs)

@@ -1,9 +1,9 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { TriangleAlert } from "lucide-react"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { getNodeProfiles, saveNodeProfiles, type NodeProfile, type NodeProfileSettings } from "@/api/platformLimits"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useRole } from "@/lib/useRole"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -24,6 +24,7 @@ function ticksOf(settings: NodeProfileSettings): Ticks {
 
 /** One switch per node profile; a switch saves at once, saves go one after another. */
 export function NodeProfilesCard() {
+  const t = useT()
   const canWrite = useRole().can("platform.settings.write")
   const idPrefix = useId()
   const [settings, setSettings] = useCachedState<NodeProfileSettings | null>(CACHE_KEY, null)

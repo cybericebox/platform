@@ -1,3 +1,4 @@
+import { getLocale } from "@/lib/language"
 import type { AccessRole, RightInfo, RoleKind } from "@/api/access"
 import { t } from "@/i18n/t"
 
@@ -18,7 +19,7 @@ const SEEDED_ORDER = Object.keys(SEEDED)
 /** The roles of the platform first, then of events, then of modules; the ready-made ones in their usual order, the rest by name. */
 export function sortRoles<R extends { Key: string; Name: string; Kind: string }>(roles: readonly R[]): R[] {
   const place = (role: R) => (SEEDED_ORDER.indexOf(role.Key) + 1) || SEEDED_ORDER.length + 1
-  return [...roles].sort((a, b) => KIND_ORDER.indexOf(a.Kind) - KIND_ORDER.indexOf(b.Kind) || place(a) - place(b) || a.Name.localeCompare(b.Name, "uk"))
+  return [...roles].sort((a, b) => KIND_ORDER.indexOf(a.Kind) - KIND_ORDER.indexOf(b.Kind) || place(a) - place(b) || a.Name.localeCompare(b.Name, getLocale()))
 }
 
 export function roleName(key: string, name?: string): string {

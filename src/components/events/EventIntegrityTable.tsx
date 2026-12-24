@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { Button } from "@/components/ui/button"
@@ -7,7 +8,6 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { cn } from "@/utils/cn"
-import { t } from "@/i18n/t"
 import { useEventSiteAddress } from "@/lib/eventSite"
 import {
   defaultIntegrityFilters, getEventAnalyticsAccess, getEventIntegrity, integrityJournalPath, integrityKinds, isForbidden,
@@ -23,12 +23,14 @@ const reviewedOptions: IntegrityReviewedFilter[] = ["no", "yes", "all"]
 const BLOCK_HEIGHT = 320
 
 function SignalChip({ signal }: { signal: IntegritySignal }) {
+  const t = useT()
   const tone = signal.Kind === "cross_flag" ? "bg-destructive/10 text-destructive" : signal.Info ? "bg-secondary text-muted-foreground" : "bg-[var(--ib-warn-bg,hsl(var(--secondary)))] text-foreground"
   const label = signal.Info ? t(`${P}.infoKind`, { kind: kindLabel(signal.Kind) }) : kindLabel(signal.Kind)
   return <HoverTooltip text={kindReason(signal.Kind)} describe><span className={cn("inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", tone)}>{label}</span></HoverTooltip>
 }
 
 function SignalEvidence({ signal, item }: { signal: IntegritySignal; item: IntegrityItem }) {
+  const t = useT()
   return <li className="space-y-1" data-signal={signal.Kind}>
     <div className="flex flex-wrap items-start gap-2"><SignalChip signal={signal} /><span className="min-w-0 text-sm text-foreground">{signalEvidence(signal, item.Level)}</span></div>
     {signal.Teams.length > 0 && signal.Kind !== "follows_solve" && signal.Kind !== "shared_wrong" && <p className="text-xs text-muted-foreground">{t(`${P}.teamsInvolved`, { teams: signal.Teams.map((team) => team.Name).join(", ") })}</p>}
@@ -41,6 +43,7 @@ function SignalEvidence({ signal, item }: { signal: IntegritySignal; item: Integ
 
 // The attempts journal lives on the event site; only an assigned write moderator may open it.
 function JournalLink({ tag, item }: { tag: string; item: IntegrityItem }) {
+  const t = useT()
   const { address } = useEventSiteAddress(tag, integrityJournalPath(item))
   if (!address) return null
   return <Button asChild variant="outline" size="sm"><a href={address} target="_blank" rel="noopener noreferrer">{t(`${P}.openJournal`)}</a></Button>
@@ -57,6 +60,7 @@ function NoAccess({ message }: { message: string }) {
  * no-access state.
  */
 export function EventIntegrityTable({ eventID, tag, canOpenJournal }: { eventID: string; tag: string; canOpenJournal: boolean }) {
+  const t = useT()
   const [filters, setFilters] = useState<IntegrityFilters>(defaultIntegrityFilters)
   const access = useEventReport(() => getEventAnalyticsAccess(eventID), eventID, { pollMs: 0 })
   const allowed = access.data?.Sensitive === true

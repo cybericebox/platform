@@ -1,7 +1,9 @@
+"use client"
+
+import { useT } from "@/i18n/useT"
 import type { ComputeView, ResourceObservation } from "@/api/labLifecycle"
 import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
-import { t } from "@/i18n/t"
 import { decimalCpu, decimalMemory } from "@/lib/labResourceObservation"
 import { formatListDateTime } from "@/lib/locale"
 
@@ -9,6 +11,7 @@ const BLOCK = "min-h-112 sm:min-h-56"
 
 /** Held already includes PendingStarts and GroupServices; all amounts remain producer-owned. */
 export function ObservationFacts({ observation, stale = false }: { observation: ResourceObservation | null; stale?: boolean }) {
+  const t = useT()
   if (!observation) return <EmptyState compact className={BLOCK} message={t("admin.resources.observation.unknown")} />
   const current = !stale && observation.ObservedAt !== null
   const unknown = !current || !observation.Complete

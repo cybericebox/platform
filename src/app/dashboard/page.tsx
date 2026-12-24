@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useState } from "react"
 import Link from "next/link"
@@ -17,7 +18,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatListDateTime, formatNumber } from "@/lib/locale"
 import { usePolling } from "@/lib/usePolling"
 import { useRole } from "@/lib/useRole"
-import { t } from "@/i18n/t"
 
 const dash = (value: number | null | undefined) => value === undefined || value === null ? "—" : formatNumber(value)
 const percent = (value: number | null | undefined) => value === undefined || value === null ? "—" : `${formatNumber(value, { maximumFractionDigits: 1 })}%`
@@ -34,6 +34,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 export default function Page() {
+  const t = useT()
   const { can } = useRole()
   const [summary, setSummary] = useCachedState<DashboardSummary | null>("dashboard", null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)

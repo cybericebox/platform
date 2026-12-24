@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { MoreHorizontal, Plus, RefreshCw } from "lucide-react"
@@ -23,7 +24,6 @@ import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
 import { toastApiError } from "@/components/ui/toastApiError"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { formatDateTime } from "@/lib/locale"
 import { usePolling } from "@/lib/usePolling"
 import { useRole } from "@/lib/useRole"
@@ -48,6 +48,7 @@ type Action = "check" | "renew" | "rotate" | "preview" | "delete"
 type Confirm = { kind: "clearCa"; agent: Agent } | { kind: "rotate"; agent: Agent } | { kind: "renew"; agent: Agent } | { kind: "delete"; agent: Agent; preview: DeletePreview }
 
 export function AgentsPage() {
+  const t = useT()
   const { can } = useRole()
   const allowed = can("infrastructure.read")
   const canWrite = can("infrastructure.write")

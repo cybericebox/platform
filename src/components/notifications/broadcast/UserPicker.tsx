@@ -1,9 +1,9 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { apiGet } from "@/api/client"
 import type { OffsetPage } from "@/api/pagination"
-import { t } from "@/i18n/t"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -26,6 +26,7 @@ export function UserPicker({ value, onChange, selection = "user", maxSelected, s
   value: PickedUser[]; onChange: (users: PickedUser[]) => void;
   selection?: "user" | "email"; maxSelected?: number; showSelected?: boolean;
 }) {
+  const t = useT()
   const [search, setSearch] = useState("")
   const [query, setQuery] = useState("")
   const [rows, setRows] = useState<UserRow[]>([])

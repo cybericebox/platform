@@ -1,9 +1,9 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Plus } from "lucide-react"
-import { t } from "@/i18n/t"
 import { listBroadcastTemplates, type BroadcastTemplate } from "@/api/notifications/broadcastTemplates"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -45,21 +45,25 @@ export function useCustomTemplates(channel: TemplateChannel, enabled: boolean) {
 }
 
 export function TemplateKindSelect({ value, onChange }: { value: TemplateKindFilter; onChange: (value: TemplateKindFilter) => void }) {
+  const t = useT()
   const options = (["all", "triggered", "custom"] as const).map((kind) => ({ value: kind, label: t(`admin.notif.customTpl.filter.${kind}`) }))
   return <SelectMenu value={value} onChange={(next) => onChange(next as TemplateKindFilter)} options={options} ariaLabel={t("admin.notif.customTpl.filter.label")} className="w-48" />
 }
 
 // "Create template" of a templates page: a new custom template on the page's channel.
 export function CreateCustomTemplateButton({ channel }: { channel: TemplateChannel }) {
+  const t = useT()
   return <Button asChild><Link href={customTemplateHref(channel)}><Plus aria-hidden className="h-4 w-4" />{t("admin.notif.customTpl.create")}</Link></Button>
 }
 
 export function TriggeredKindCell() {
+  const t = useT()
   return <td className="px-4 py-3"><Badge size="sm">{t("admin.notif.customTpl.kind.triggered")}</Badge></td>
 }
 
 // One custom template row in the columns of the templates table: template, type, status, updated, updated by.
 export function CustomTemplateRow({ template, channel }: { template: BroadcastTemplate; channel: TemplateChannel }) {
+  const t = useT()
   const channels = (template.Channels ?? []).map(broadcastChannelLabel).join(", ")
   return (
     <tr className="hover:bg-[var(--ib-hover)] transition-colors">

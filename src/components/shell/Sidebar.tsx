@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { usePendingElevations } from "@/lib/usePendingElevations"
 import { Fragment, useEffect, useState } from "react"
 import Link from "next/link"
@@ -13,7 +14,6 @@ import { Logo } from "@/components/brand/Logo"
 import { ELEVATION_READ_PERM } from "@/lib/elevationPermission"
 import { useRole } from "@/lib/useRole"
 import { useAccess } from "@/lib/access"
-import { t } from "@/i18n/t"
 import { exercisesOrigin } from "@/lib/origins"
 import { withReturnTo } from "@/components/user-menus/accountLinks"
 import { readEventReturn, type EventReturn } from "@/lib/returnOrigin"
@@ -96,6 +96,7 @@ const isActive = (pathname: string, href: string, exact?: boolean) => {
 }
 
 export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: () => void }) {
+  const t = useT()
   const pathname = usePathname()
   const { can } = useRole()
   const allowed = (perm?: string | string[]) => !perm || (Array.isArray(perm) ? perm.some(can) : can(perm))
@@ -181,6 +182,7 @@ export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onCl
 }
 
 function ExternalNavLink({ item }: { item: Item }) {
+  const t = useT()
   const returnTo = typeof window !== "undefined" ? window.location.href : ""
   return (
     <a className="ib-admin-side__item" href={withReturnTo(item.href, returnTo)}>

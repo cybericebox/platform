@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { Lock } from "lucide-react"
 import { Wordmark } from "@/components/brand/Wordmark"
@@ -14,6 +15,7 @@ import { signInRedirectTarget } from "@/lib/signInRedirect"
 // Lock mark, the account, and two ways out: another account (sign out, then sign in
 // back to this page) or home (the home button only with NEXT_PUBLIC_MAIN_SITE_URL: without a main site `/` is this very screen).
 export function NoAccessScreen({ title = t("auth.noAccess.title") }: { title?: string }) {
+  const t = useT()
   const { me } = useRole()
   const [working, setWorking] = useState(false)
   const [failed, setFailed] = useState(false)

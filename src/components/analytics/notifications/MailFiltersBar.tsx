@@ -1,11 +1,11 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useId } from "react"
 import { Button } from "@/components/ui/button"
 import { FieldHelp } from "@/components/ui/field-help"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { Switch } from "@/components/ui/switch"
-import { t } from "@/i18n/t"
 import { notifChannelLabel } from "@/utils/notifType"
 import { transportLabel, typeLabel } from "./labels"
 import type { MailChannel, MailFilters, MailOptions } from "./types"
@@ -16,6 +16,7 @@ const P = "admin.platformAnalytics.mail."
 
 /** Channel, transport and type selects (the admin select menu), the test-sends switch and a manual reload. The transport belongs to email, so it is hidden for in-app. */
 export function MailFiltersBar({ filters, options, onChange, onReload, busy }: { filters: MailFilters; options: MailOptions; onChange: (next: MailFilters) => void; onReload: () => void; busy: boolean }) {
+  const t = useT()
   const testsId = useId()
   const all = { value: "", label: t(P + "filters.all") }
   return <div className="flex flex-wrap items-center gap-x-4 gap-y-3">

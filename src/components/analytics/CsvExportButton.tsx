@@ -1,12 +1,12 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { Download } from "lucide-react"
 import { apiGetBlob } from "@/api/client"
 import { exportUrl, type AnalyticsParams } from "@/api/platformAnalytics"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import { errorOr } from "@/i18n/apiError"
 import { useOptionalPeriodQuery } from "./useOptionalPeriodQuery"
 
@@ -41,6 +41,7 @@ export function CsvExportButton({ section, table, params, disabled = false, labe
   label?: string
   size?: "sm" | "default"
 }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const period = useOptionalPeriodQuery()
   async function download() {

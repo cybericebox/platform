@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { CONTROL_SHAPE } from "@/components/ui/control"
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
 import { X } from "lucide-react"
@@ -14,10 +15,10 @@ import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { errorOr } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 
 export function PreviewDefaultsEditor() {
+  const t = useT()
   const canWrite = useRole().can("platform.settings.write")
   const [query, setQuery] = useState<{ data?: PreviewSettings; error?: unknown; isPending: boolean }>({ isPending: true })
   const load = useCallback(async () => {

@@ -1,8 +1,8 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { Suspense, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { LayoutDashboard, MoreHorizontal } from "lucide-react"
-import { t } from "@/i18n/t"
 import { tPlural } from "@/i18n/plural"
 import { errorOr } from "@/i18n/apiError"
 import { useRole } from "@/lib/useRole"
@@ -37,6 +37,7 @@ const count = (value: number | undefined | null) => value === undefined || value
 
 /** Said only when something is wrong with the head of an event that still runs: there is none, or their account is inactive. */
 function HeadMark({ event }: { event: EventRow }) {
+  const t = useT()
   if (!event.Head || event.Status === "archived") return null
   if (!event.Head.Assigned) return <Badge size="sm" tone="warn">{t("admin.events.head.missing")}</Badge>
   return event.Head.Inactive ? <Badge size="sm" tone="warn">{t("admin.events.head.inactiveMark")}</Badge> : null
@@ -44,6 +45,7 @@ function HeadMark({ event }: { event: EventRow }) {
 
 /** The "Event panel" (event /manage) of a row: visible, not hover-only. */
 function PanelLink({ tag }: { tag: string }) {
+  const t = useT()
   const { address } = useEventSiteAddress(tag, "/manage")
   if (!address) return null
   return <HoverTooltip text={t("admin.events.action.panel")}>
@@ -54,6 +56,7 @@ function PanelLink({ tag }: { tag: string }) {
 }
 
 function EventsList() {
+  const t = useT()
   const { can } = useRole()
   const writable = can("events.write")
   const [organizers, setOrganizers] = useState<EventOrganizer[]>([])
@@ -74,14 +77,14 @@ function EventsList() {
     { key: "teams", label: t("admin.events.col.teams"), sort: "teams", firstDesc: true, width: 110, cell: (ev) => count(ev.TeamsCount) },
     { key: "stands", label: t("admin.events.col.stands"), sort: "stands", firstDesc: true, width: 130, cell: (ev) => standsText(ev) },
     { key: "updated", label: t("admin.events.col.updated"), sort: "updated", firstDesc: true, dim: true, width: 170, cell: (ev) => <TimeText iso={ev.UpdatedAt}>{formatListDateTime(ev.UpdatedAt)}</TimeText> },
-  ], [])
+  ], [t])
 
   const defs = useMemo<FilterDef[]>(() => [
     { key: "status", label: t("admin.events.col.status"), type: "choice", single: true, ops: ["in"], options: STATUS_FILTERS.map((value) => ({ value, label: t(`admin.events.lifecycle.${value}`) })) },
     { key: "period", label: t("admin.events.filterPeriod"), type: "date" },
     { key: "organizer", label: t("admin.events.filterOrganizer"), type: "choice", single: true, ops: ["in"], options: organizers.map((o) => ({ value: o.UserID, label: o.Name || o.Email })) },
     { key: "infrastructure", label: t("admin.events.filterInfrastructure"), type: "boolean", ops: ["is"] },
-  ], [organizers])
+  ], [organizers, t])
 
   const list = useIndexList<EventRow>({
     table: "admin.events", columns, identity: IDENTITY, defs, defaultSort: { key: "updated", dir: "desc" },
@@ -152,6 +155,7 @@ function EventsList() {
 }
 
 export default function Page() {
+  const t = useT()
   return (
     <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}>
       <EventsList />

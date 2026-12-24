@@ -1,9 +1,9 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { Fragment, useMemo, useState, type ReactNode } from "react"
 import { SortTh, TableState, TableWrap, Th } from "@/components/common/DsTable"
-import { t } from "@/i18n/t"
 
 export type Column<Row> = {
   key: string
@@ -40,6 +40,7 @@ export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false
   /** A full-width row under a row (an opened detail); null renders nothing. */
   renderDetail?: (row: Row) => ReactNode
 }) {
+  const t = useT()
   const [own, setOwn] = useState(defaultSort ?? { field: "", direction: "asc" as const })
   const active = sort ?? own
   const failed = error !== undefined && error !== null && error !== false

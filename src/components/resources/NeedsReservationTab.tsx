@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { CalendarClock } from "lucide-react"
 import type { Event } from "@/api/events/catalog"
 import { Button } from "@/components/ui/button"
 import { TableState, TableWrap, TimeText } from "@/components/common/DsTable"
-import { t } from "@/i18n/t"
 import { formatDateTime } from "@/lib/locale"
 import { Th } from "./resourceView"
 
@@ -18,6 +18,7 @@ export function NeedsReservationTab({ events, error, onRetry, canRead, onEdit }:
   canRead: boolean
   onEdit: (target: Target) => void
 }) {
+  const t = useT()
   return <div className="space-y-3">
     <p className="text-sm text-muted-foreground">{t("admin.resources.needs.hint")}</p>
     <TableWrap label={t("admin.resources.tabs.needs")} rows={5}>

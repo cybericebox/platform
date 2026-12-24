@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { getLocale } from "@/lib/language"
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import * as Popover from "@radix-ui/react-popover"
@@ -7,7 +8,6 @@ import { X } from "lucide-react"
 import { dismissPersonalBanner, fetchSiteBanners, type BannerLevel, type SiteBannerDTO } from "@/api/notifications/banners"
 import { hasBanners } from "@/api/notifications/pulse"
 import { getPulseLoop } from "@/lib/pulse"
-import { t } from "@/i18n/t"
 import { cn } from "@/utils/cn"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { keepBrand } from "@/i18n/brand"
@@ -44,6 +44,7 @@ function safeHref(href: string): string | null {
 
 /** Pure presentation of one banner; also used by the admin banner editor preview. */
 export function SiteBanner({ banner, onDismiss, extraAction, className }: { banner: SiteBannerView; onDismiss?: () => void; extraAction?: ReactNode; className?: string }) {
+  const t = useT()
   const href = safeHref(banner.LinkURL ?? "")
   const external = href ? /^https?:\/\//i.test(href) : false
   return (
@@ -84,6 +85,7 @@ export function forgetHeldBanners(): void { held = null }
 
 /** Loads the banner list when the shared pulse reports a new version, and renders the primary banner and a disclosure for the rest. */
 export function SiteBannerBar() {
+  const t = useT()
   const panelTitle = useId()
   const panelTitleRef = useRef<HTMLHeadingElement>(null)
   const [banners, setBanners] = useState<SiteBannerDTO[]>(() => held?.banners ?? [])

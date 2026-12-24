@@ -14,11 +14,11 @@ export const eventFormSchema = z
   .object({
     Tag: z
       .string()
-      .regex(TAG_RE, t('admin.events.val.tag'))
-      .min(3, t('admin.events.val.tag'))
-      .max(63, t('admin.events.val.tag')),
-    Name: z.string().trim().min(1, t('admin.events.val.name')).max(255, t('admin.events.val.name')),
-    AvailableFrom: z.string().min(1, t('admin.events.val.availableFrom')),
+      .regex(TAG_RE, { error: () => t('admin.events.val.tag') })
+      .min(3, { error: () => t('admin.events.val.tag') })
+      .max(63, { error: () => t('admin.events.val.tag') }),
+    Name: z.string().trim().min(1, { error: () => t('admin.events.val.name') }).max(255, { error: () => t('admin.events.val.name') }),
+    AvailableFrom: z.string().min(1, { error: () => t('admin.events.val.availableFrom') }),
     ArchiveAt: z.string(),
   })
   .refine(
@@ -29,7 +29,7 @@ export const eventFormSchema = z
       const to = new Date(v.ArchiveAt).getTime()
       return Number.isFinite(to) && to > from
     },
-    { message: t('admin.events.val.dates'), path: ['ArchiveAt'] },
+    { error: () => t('admin.events.val.dates'), path: ['ArchiveAt'] },
   )
 
 export type EventFormValues = z.infer<typeof eventFormSchema>

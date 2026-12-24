@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { getCapacity, getSettings, putSettings, type Conflict } from "@/api/resourceCalendar"
 import { TableWrap } from "@/components/common/DsTable"
@@ -12,7 +13,6 @@ import { NumberInput } from "@/components/ui/number-input"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { tRich } from "@/i18n/tRich"
 import { amountToText, isDoesNotFit, textToAmount, type AmountText } from "@/lib/resourceCalendar"
 import { AllowConflictsDialog, BLOCK, Badge, Th, formatAmount, formatWindow, useCalendarResource } from "./resourceView"
@@ -22,6 +22,7 @@ const poolOf = (text: AmountText) => textToAmount(text) ?? { CPUMillicores: 0, M
 
 /** The always-on minimum of the test pool, and the capacity the calendar sees per agent. */
 export function SettingsTab({ canWrite, onSaved }: { canWrite: boolean; onSaved: () => void }) {
+  const t = useT()
   const settings = useCalendarResource("settings", getSettings, true)
   const capacity = useCalendarResource("capacity", getCapacity, true)
   const { draft: text, setDraft: setText, dirty, accept } = useSavedDraft(amountToText(settings.data?.TestPool), poolOf)

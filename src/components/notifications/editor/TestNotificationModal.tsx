@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { sendTestNotification } from "@/api/notifications/test"
 import { useNotificationTypes, type NotifType } from "@/components/notifications/templateTypes"
@@ -15,7 +16,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { errorOr } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 import { notifChannelLabel, notifTypeLabel } from "@/utils/notifType"
 import { toast } from "@/components/ui/toast"
 
@@ -40,6 +40,7 @@ export function TestNotificationModal({
   channels,
   templateId,
 }: TestNotificationModalProps) {
+  const t = useT()
   const types = useNotificationTypes()
   const matchedType = types.find((type) => type.Type === notificationType)
   const availableChannels = channels ?? matchedType?.Channels ?? []
@@ -82,6 +83,7 @@ function TestNotificationSession({
 }) {
 
   // Variable field state: { [Name]: value }
+  const t = useT()
   const [fields, setFields] = useState<Record<string, string>>(() =>
     Object.fromEntries(variables.map((variable) => [variable.Name, variable.Default])))
   // Selected channels (defaults to all available)

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { ExternalLink, Info, Power } from "lucide-react"
@@ -16,7 +17,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
 import { errorOr } from "@/i18n/apiError"
 import { tPlural } from "@/i18n/plural"
-import { t } from "@/i18n/t"
 import { formatListDateTime } from "@/lib/locale"
 import { exercisesOrigin } from "@/lib/origins"
 import { usePolling } from "@/lib/usePolling"
@@ -27,6 +27,7 @@ const STATUSES = ["active", "expired"]
 
 /** The "Test labs" tab: catalog test labs on the table standard, with "End" one by one and in bulk. */
 export function TestLabsTab({ canWrite, onDetails }: { canWrite: boolean; onDetails: (lab: TestLab) => void }) {
+  const t = useT()
   const columns = useMemo<ColumnDef<TestLab>[]>(() => [
     { key: IDENTITY, label: t("admin.labs.testLabs.col.author"), sort: "author", width: 240, cell: (lab) => <Link href={`/users/detail?id=${encodeURIComponent(lab.AuthorID)}`} className="ib-table__name block min-w-0 truncate text-primary hover:underline">{testLabAuthor(lab)}</Link> },
     { key: "exercise", label: t("admin.labs.testLabs.col.exercise"), sort: "exercise", width: 240, cell: (lab) => <a href={`${exercisesOrigin}/detail?id=${encodeURIComponent(lab.ExerciseID)}`} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1.5 hover:text-primary hover:underline"><span className="ib-table__name truncate">{lab.ExerciseName}</span><ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /></a> },
@@ -36,10 +37,10 @@ export function TestLabsTab({ canWrite, onDetails }: { canWrite: boolean; onDeta
     { key: "created", label: t("admin.labs.testLabs.col.created"), sort: "createdAt", firstDesc: true, dim: true, width: 170, cell: (lab) => <TimeText iso={lab.CreatedAt}>{formatListDateTime(lab.CreatedAt)}</TimeText> },
     { key: "until", label: t("admin.labs.testLabs.col.until"), sort: "expiresAt", dim: true, width: 170, cell: (lab) => <TimeText iso={lab.ExpiresAt}>{formatListDateTime(lab.ExpiresAt)}</TimeText> },
     { key: "status", label: t("admin.labs.testLabs.col.status"), sort: "status", width: 200, cell: (lab) => <span className="inline-flex flex-wrap items-center gap-1.5"><TestLabStatusBadge status={lab.Status} /><LabQueueIndicator queue={lab.Queue} />{lab.ImageWarning && <ImageWarningIcon />}{lab.Expired && <Badge size="sm">{t("admin.labs.testLabs.expired")}</Badge>}</span> },
-  ], [])
+  ], [t])
   const defs = useMemo<FilterDef[]>(() => [
     { key: "status", label: t("admin.labs.testLabs.col.status"), type: "choice", single: true, ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.labs.testLabs.statusFilter.${value}`) })) },
-  ], [])
+  ], [t])
   const list = useIndexList<TestLab>({
     table: "admin.labs.testLabs", columns, identity: IDENTITY, defs, defaultSort: { key: "createdAt", dir: "desc" },
     fetch: listTestLabsIndex, rowId: (lab) => lab.ID, selectLimit: BULK_LIMIT,

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -19,11 +20,11 @@ import { eventFormSchema, isoToLocal, localToIso, type EventFormValues } from "@
 import { eventDomain } from "@/lib/origins"
 import { EMAIL_RE } from "@/lib/emailParse"
 import { useRole } from "@/lib/useRole"
-import { t } from "@/i18n/t"
 import { toast } from "@/components/ui/toast"
 
 
 export default function NewEventPage() {
+  const t = useT()
   const domain = eventDomain
   const { can } = useRole()
   const [draft, setDraft] = useState<EventFormValues>({ Name: "", Tag: "", AvailableFrom: "", ArchiveAt: "" })

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { TriangleAlert } from "lucide-react"
 import { archiveEvent, deleteEvent, restoreEvent, type EventRow } from "@/api/events/catalog"
@@ -8,7 +9,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import { eventErrorMessage } from "@/lib/eventErrors"
 
 export type EventAction = "archive" | "delete" | "restore"
@@ -29,6 +29,7 @@ function archiveWarning(event: EventRow | undefined): "moderators" | "public" | 
 
 /** Archive or restore, and delete: the entries of an event's menu (the list row and the card). */
 export function EventActionItems({ event, onAsk }: { event: EventRow; onAsk: (kind: EventAction) => void }) {
+  const t = useT()
   return <>
     {event.Status === "archived"
       ? <DropdownMenuItem onSelect={() => onAsk("restore")}>{t("admin.events.action.restore")}</DropdownMenuItem>
@@ -45,6 +46,7 @@ export function EventActionItems({ event, onAsk }: { event: EventRow; onAsk: (ki
 
 /** The confirmation of one of these actions; onDone is called after the server did it. Mounted per question. */
 export function EventActionDialog({ confirming, onClose, onDone }: { confirming: Confirming | null; onClose: () => void; onDone: (kind: EventAction) => void }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // The name typed to confirm a deletion: the server compares it with the event's name, the dialog only asks.

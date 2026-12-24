@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { AnalyticsBlock, DataTable, type Column } from "@/components/analytics"
 import { ResourceCell } from "@/components/infrastructure/ResourceCell"
-import { t } from "@/i18n/t"
 import type { InfrastructureResource, LabKind } from "./types"
 import type { LabResources } from "@/api/infrastructure"
 
@@ -12,6 +12,7 @@ type Row = { kind: LabKind; resources: LabResources | undefined }
 
 /** What the labs of each kind use right now (live usage, else requested). */
 export function ResourcesBlock({ res }: { res: InfrastructureResource }) {
+  const t = useT()
   const source = res.data?.Resources
   const rows: Row[] | undefined = res.data && [
     { kind: "event", resources: source?.Event }, { kind: "moderators", resources: source?.Moderators }, { kind: "test", resources: source?.Test },

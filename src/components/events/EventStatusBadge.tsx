@@ -1,7 +1,9 @@
+"use client"
+
+import { useT } from "@/i18n/useT"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import type { Event, EventLifecycleStatus } from "@/api/events/catalog"
-import { t } from "@/i18n/t"
 
 export type DisplayStatus = EventLifecycleStatus | "not_available" | "archived"
 
@@ -21,6 +23,7 @@ export function displayStatus(event: Event): DisplayStatus {
 }
 
 export function EventStatusBadge({ event, size = "sm" }: { event: Event; size?: "sm" }) {
+  const t = useT()
   const status = displayStatus(event)
   return (
     <HoverTooltip text={t(`admin.events.lifecycle.help.${status}`)}>

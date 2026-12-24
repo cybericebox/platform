@@ -1,11 +1,11 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { getNotFoundStats, type NotFoundStats as Stats } from "@/api/errorJournal"
 import { AnalyticsChart } from "@/components/analytics/AnalyticsChart"
 import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { lineOption } from "@/components/analytics/chartOptions"
 import { SelectMenu } from "@/components/ui/select-menu"
-import { t } from "@/i18n/t"
 import { formatNumber } from "@/lib/locale"
 import { notFoundPerDay } from "@/lib/errorJournal"
 
@@ -15,6 +15,7 @@ const PERIODS = ["7", "30", "90"] as const
 type Row = { Route: string; Hits: number }
 
 export function NotFoundStats() {
+  const t = useT()
   const [days, setDays] = useState<(typeof PERIODS)[number]>("30")
   const [reload, setReload] = useState(0)
   const [data, setData] = useState<{ key: string; stats: Stats } | null>(null)

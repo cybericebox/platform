@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { getLocale } from "@/lib/language"
 import { Suspense, useEffect, useMemo } from "react"
 import Link from "next/link"
@@ -9,12 +10,12 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { IndexTable, TimeText } from "@/components/table/IndexTable"
 import { useIndexList, type ColumnDef, type ListQuery } from "@/components/table/useIndexList"
 import { isComplete, type FilterDef } from "@/components/table/filters"
-import { t } from "@/i18n/t"
 import { formatDateTime } from "@/lib/locale"
 
 const STATUS_TONE: Record<ElevationRequest["Status"], BadgeTone> = { pending: "info", approved: "ok", rejected: "danger" }
 
 export function StatusBadge({ status }: { status: ElevationRequest["Status"] }) {
+  const t = useT()
   return <Badge data-status={status} tone={STATUS_TONE[status]}>{t(`admin.elevations.status.${status}`)}</Badge>
 }
 
@@ -44,6 +45,7 @@ const COLUMN_KEYS = [
 ]
 
 function Elevations() {
+  const t = useT()
   const columns = useMemo<ColumnDef<ElevationRequest>[]>(() => [
     { key: IDENTITY, label: t("admin.elevations.col.exercise"), sort: "exercise", width: 260, cell: (item) => <Link href={`/elevations/detail?id=${encodeURIComponent(item.ID)}`} className="ib-table__name block min-w-0 truncate text-primary hover:underline" data-overflow-tip={item.ExerciseName}>{item.ExerciseName}</Link> },
     { key: "author", label: t("admin.elevations.col.author"), sort: "author", width: 180, cell: (item) => item.RequestedByName || "—" },
@@ -51,10 +53,10 @@ function Elevations() {
     { key: "devices", label: t("admin.elevations.col.devices"), sort: "devices", firstDesc: true, width: 130, cell: (item) => t("admin.elevations.devicesCount", { count: item.Requested.length }) },
     { key: "status", label: t("admin.elevations.col.status"), sort: "status", width: 140, cell: (item) => <StatusBadge status={item.Status} /> },
     { key: "decided", label: t("admin.elevations.col.decided"), sort: "decided", firstDesc: true, dim: true, width: 220, cell: (item) => item.DecidedAt ? <span>{item.DecidedByName ? `${item.DecidedByName} · ` : ""}<TimeText iso={item.DecidedAt}>{formatDateTime(item.DecidedAt)}</TimeText></span> : "—" },
-  ], [])
+  ], [t])
   const defs = useMemo<FilterDef[]>(() => [
     { key: "status", label: t("admin.elevations.col.status"), type: "choice", single: true, ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.elevations.status.${value}`) })) },
-  ], [])
+  ], [t])
   const list = useIndexList<ElevationRequest>({
     table: "admin.elevations", columns: COLUMN_KEYS, identity: IDENTITY, defs, defaultSort: { key: "requested", dir: "desc" },
     fetch: fetchElevations, rowId: (item) => item.ID,
@@ -74,5 +76,6 @@ function Elevations() {
 }
 
 export function ElevationsPage() {
+  const t = useT()
   return <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}><Elevations /></Suspense>
 }

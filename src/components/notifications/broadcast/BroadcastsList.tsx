@@ -1,7 +1,7 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useMemo } from "react"
 import Link from "next/link"
-import { t } from "@/i18n/t"
 import { listBroadcastsPage, type Broadcast, type BroadcastStatus } from "@/api/notifications/broadcasts"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -28,10 +28,11 @@ function fetchBroadcasts(query: ListQuery) {
 
 /** The "Broadcasts" history on the table standard: server paging, sorting, search and the status filter. */
 export function BroadcastsList() {
+  const t = useT()
   const canSend = useRole().can("notifications.broadcast")
   const defs = useMemo<FilterDef[]>(() => [
     { key: "status", label: t("admin.notif.logs.status"), type: "choice", single: true, ops: ["in"], options: STATUSES.map((status) => ({ value: status, label: broadcastStatusLabel(status) })) },
-  ], [])
+  ], [t])
   const list = useIndexList<Broadcast>({
     table: "admin.notif.broadcasts", columns: COLUMNS, identity: "message", defs, defaultSort: { key: "created", dir: "desc" },
     fetch: fetchBroadcasts, rowId: (row) => row.ID,

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { RefreshCw } from "lucide-react"
@@ -47,6 +48,7 @@ const percent = (value: number | null | undefined) => value === undefined || val
 
 /** The KPI strip above the tabs: the figures the dashboard shows, here to read the tabs against. */
 function Kpis({ summary }: { summary: InfrastructureSummary | null }) {
+  const t = useT()
   const tiles: [string, string][] = [
     [t("admin.dashboard.standsActive"), summary ? dash(summary.Stands.Active + (summary.TestLabs?.Active ?? 0)) : "—"],
     [t("admin.dashboard.standsFailed"), summary ? dash(summary.Stands.Failed) : "—"],
@@ -60,6 +62,7 @@ function Kpis({ summary }: { summary: InfrastructureSummary | null }) {
 }
 
 function LabsPage() {
+  const t = useT()
   const { can } = useRole()
   const allowed = can("infrastructure.read")
   const canWrite = can("infrastructure.write")
@@ -82,10 +85,10 @@ function LabsPage() {
 
   const load = useCallback(async () => {
     const [nextStatus, nextSummary, nextLabs, nextCapacity] = await Promise.allSettled([getInfrastructureStatus(), getInfrastructureSummary(), getCurrentLabs(recentRef.current), getCurrentCapacity()])
-    if (nextStatus.status === "fulfilled") { setStatus(nextStatus.value); setError("") } else setError(t("admin.labs.error.status"))
+    if (nextStatus.status === "fulfilled") { setStatus(nextStatus.value); setError("") } else setError("admin.labs.error.status")
     if (nextSummary.status === "fulfilled") setSummary(nextSummary.value)
-    if (nextLabs.status === "fulfilled") { setCurrent(nextLabs.value ?? []); setLabsError("") } else setLabsError(t("admin.labs.error.labs"))
-    if (nextCapacity.status === "fulfilled") { setCapacity(nextCapacity.value ?? []); setCapacityError("") } else setCapacityError(t("admin.labs.error.capacity"))
+    if (nextLabs.status === "fulfilled") { setCurrent(nextLabs.value ?? []); setLabsError("") } else setLabsError("admin.labs.error.labs")
+    if (nextCapacity.status === "fulfilled") { setCapacity(nextCapacity.value ?? []); setCapacityError("") } else setCapacityError("admin.labs.error.capacity")
     const reason = (result: PromiseSettledResult<unknown>) => result.status === "rejected" ? result.reason : undefined
     setCauses({ status: reason(nextStatus), labs: reason(nextLabs), capacity: reason(nextCapacity) })
   }, [setStatus, setSummary, setCurrent, setCapacity])
@@ -107,8 +110,8 @@ function LabsPage() {
         <RefreshIndicator updatedAt={updatedAt} refreshing={refreshing} />
         <Button variant="outline" onClick={retry} disabled={refreshing}><RefreshCw className="mr-2 h-4 w-4" />{t("admin.labs.refresh")}</Button>
       </> : undefined} />
-      {error && status && <LoadError message={error} error={causes.status} compact onRetry={retry} />}
-      {loading ? <LoadingArea className="flex-1" label={t("admin.loading")} /> : !status ? error && <LoadError message={error} error={causes.status} onRetry={retry} className="flex-1" /> : !connected ? <EmptyState className="flex-1" message={t("admin.labs.notConnected")} /> : <>
+      {error && status && <LoadError message={t(error)} error={causes.status} compact onRetry={retry} />}
+      {loading ? <LoadingArea className="flex-1" label={t("admin.loading")} /> : !status ? error && <LoadError message={t(error)} error={causes.status} onRetry={retry} className="flex-1" /> : !connected ? <EmptyState className="flex-1" message={t("admin.labs.notConnected")} /> : <>
         <Card className="shrink-0"><CardHeader><CardTitle className="flex items-center gap-1.5 text-base">{t("admin.labs.connection")}<FieldHelp text={t("admin.labs.connectionHelp")} /></CardTitle></CardHeader><CardContent className="space-y-3">
           <div className="flex flex-wrap items-center gap-3"><StateBadge good={status.Healthy}>{t(status.Healthy ? "admin.labs.state.available" : "admin.labs.state.attention")}</StateBadge></div>
           {warningLabel(status) && <p role="alert" className="text-sm text-muted-foreground">{warningLabel(status)}</p>}
@@ -124,8 +127,8 @@ function LabsPage() {
           </TabsList>
           <TabsContent value="stands" className="mt-4 min-h-0 flex-1"><StandsTab canWrite={canWrite} initialStatus={initialStatus} onDetails={setDetailStand} /></TabsContent>
           <TabsContent value="testLabs" className="mt-4 min-h-0 flex-1"><TestLabsTab canWrite={canWrite} onDetails={setDetailLab} /></TabsContent>
-          <TabsContent value="current" className="mt-4 min-h-0 flex-1 overflow-auto"><CurrentState rows={current} includeRecent={includeRecent} onIncludeRecent={setIncludeRecent} loadError={labsError} errorCause={causes.labs} onRetry={retry} /></TabsContent>
-          <TabsContent value="capacity" className="mt-4 min-h-0 flex-1 overflow-auto"><CapacityPanel rows={capacity} agents={status.Agents} loadError={capacityError} errorCause={causes.capacity} onRetry={retry} /></TabsContent>
+          <TabsContent value="current" className="mt-4 min-h-0 flex-1 overflow-auto"><CurrentState rows={current} includeRecent={includeRecent} onIncludeRecent={setIncludeRecent} loadError={labsError && t(labsError)} errorCause={causes.labs} onRetry={retry} /></TabsContent>
+          <TabsContent value="capacity" className="mt-4 min-h-0 flex-1 overflow-auto"><CapacityPanel rows={capacity} agents={status.Agents} loadError={capacityError && t(capacityError)} errorCause={causes.capacity} onRetry={retry} /></TabsContent>
         </Tabs>
       </>}
       <StandDetailDialog stand={detailStand} canWrite={canWrite} onClose={() => setDetailStand(null)} />
@@ -135,5 +138,6 @@ function LabsPage() {
 }
 
 export default function Page() {
+  const t = useT()
   return <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}><LabsPage /></Suspense>
 }

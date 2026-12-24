@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useEffect, useMemo, useState } from "react"
 import { Plus, X } from "lucide-react"
@@ -19,7 +20,6 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { ErrorEmailPicker, recipientState } from "./ErrorEmailPicker"
 import { roleLabel } from "@/lib/roles"
 import { toast } from "@/components/ui/toast"
-import { t } from "@/i18n/t"
 import { errorOr } from "@/i18n/apiError"
 import { formatDateTime } from "@/lib/locale"
 import { validateSettings } from "@/lib/errorJournal"
@@ -39,6 +39,7 @@ const clean = (draft: Draft): Draft => ({
 const normalizedDraft = (draft: Draft | null) => draft ? clean(draft) : null
 
 export function ErrorNotifySettings() {
+  const t = useT()
   const { can } = useRole()
   const writable = can("platform.errors.write")
   const canReadUsers = can("users.read")

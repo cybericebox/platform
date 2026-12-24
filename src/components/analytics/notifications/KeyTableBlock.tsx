@@ -1,10 +1,10 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import { AnalyticsBlock, CsvExportButton, DataTable, type Column } from "@/components/analytics"
 import type { AnalyticsParams } from "@/api/platformAnalytics"
 import { formatNumber } from "@/lib/locale"
-import { t } from "@/i18n/t"
 import { percent } from "./labels"
 import type { MailKeyRow, MailResource } from "./types"
 
@@ -22,6 +22,7 @@ export function KeyTableBlock({ res, params, title, hint, table, keyHeader, labe
   rows: MailKeyRow[] | undefined
   actions?: ReactNode
 }) {
+  const t = useT()
   const columns: Column<MailKeyRow>[] = [
     { key: "key", header: keyHeader, sortValue: (row) => label(row.Key), cell: (row) => <span className="font-medium text-foreground">{label(row.Key)}</span> },
     { key: "sent", header: t(P + "col.sent"), numeric: true, sortValue: (row) => row.Sent, cell: (row) => formatNumber(row.Sent) },

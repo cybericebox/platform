@@ -1,11 +1,11 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { AnalyticsBlock, CsvExportButton, DataTable, useAnalyticsResource, type Column } from "@/components/analytics"
 import { Input } from "@/components/ui/input"
 import { TablePagination } from "@/components/ui/table-pagination"
-import { t } from "@/i18n/t"
 import { roleLabel } from "@/lib/roles"
 import type { UsersPerson } from "@/api/platformAnalyticsOverview"
 import { formatCount } from "../overview/format"
@@ -18,6 +18,7 @@ type PeoplePage = { Items: UsersPerson[]; Total: number }
  * chosen period.
  */
 export function PeopleTable() {
+  const t = useT()
   const [search, setSearch] = useState("")
   const [query, setQuery] = useState("")
   const [page, setPage] = useState(1)

@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useState } from "react"
 import { CalendarClock } from "lucide-react"
 import { ApiError } from "@/api/client"
@@ -7,7 +8,6 @@ import { getEventReservation, type ReservationResult } from "@/api/resourceCalen
 import { Button } from "@/components/ui/button"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
 import { CODE_NO_RESERVATION, formatGBValue } from "@/lib/resourceCalendar"
 import { useRole } from "@/lib/useRole"
 import { CancelReservationDialog } from "./ReservationDialogs"
@@ -24,6 +24,7 @@ export function EventReservationButton({ eventID, name, initialOpen = false, onC
   initialOpen?: boolean
   onClosed?: () => void
 }) {
+  const t = useT()
   const { can } = useRole()
   const canRead = can("infrastructure.read")
   const canWrite = can("infrastructure.write")

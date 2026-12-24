@@ -1,14 +1,15 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { AnalyticsBlock, CsvExportButton, DataTable, type Column } from "@/components/analytics"
 import { formatDateTime, formatNumber } from "@/lib/locale"
-import { t } from "@/i18n/t"
 import { failureLabel } from "./failureLabels"
 import type { FailureReason, InfrastructureResource } from "./types"
 
 const P = "admin.platformAnalytics.infrastructure."
 
 export function FailuresBlock({ res }: { res: InfrastructureResource }) {
+  const t = useT()
   const rows = res.data?.Failures
   const columns: Column<FailureReason>[] = [
     { key: "reason", header: t(P + "failures.reason"), sortValue: (row) => failureLabel(row.Code), cell: (row) => <span className="font-medium text-foreground">{failureLabel(row.Code)}</span> },

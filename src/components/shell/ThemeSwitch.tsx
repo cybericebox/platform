@@ -1,8 +1,8 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState } from "react"
 import { Monitor, Moon, Sun } from "lucide-react"
-import { t } from "@/i18n/t"
 import { readThemeChoice, setThemeChoice, watchSystemTheme, type ThemeChoice } from "@/lib/theme"
 import { Segmented } from "@/components/ui/segmented"
 
@@ -35,6 +35,7 @@ export function useThemeChoice(): [ThemeChoice, (next: ThemeChoice) => void] {
 }
 
 export function ThemeSwitch() {
+  const t = useT()
   const [choice, select] = useThemeChoice()
 
   return <Segmented

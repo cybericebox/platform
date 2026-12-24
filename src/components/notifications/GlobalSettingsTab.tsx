@@ -1,8 +1,8 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { apiGet, apiPut } from "@/api/client"
-import { t } from "@/i18n/t"
 import { errorOr } from "@/i18n/apiError"
 import { Switch } from "@/components/ui/switch"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -28,6 +28,7 @@ const CRITICAL_TYPES = new Set(["continue_registration", "email_confirmation", "
 const rowKey = (s: Setting) => `${s.NotificationType}::${s.Channel}`
 
 export function GlobalSettingsTab() {
+  const t = useT()
   const canWrite = useRole().can("notifications.settings.write")
   const [rows, setRows] = useCachedState<Setting[]>("notifications:global", [])
   const [loading, setLoading] = useState(() => !hasCached("notifications:global"))

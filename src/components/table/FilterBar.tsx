@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { useEffect, useMemo, useRef, useState } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { Pin, PinOff, Plus, X } from "lucide-react"
@@ -36,6 +37,7 @@ function useFacets(def: FilterDef, bag: FilterBag, source: FacetSource | undefin
 }
 
 function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Cond | undefined; bag: FilterBag; facets?: FacetSource; onChange: (cond: Cond | undefined) => void }) {
+  const t = useT()
   const ops = opsOf(def)
   const op = cond?.op ?? defaultOp(def)
   const [draft, setDraft] = useState(cond?.v[0] ?? "")
@@ -85,6 +87,7 @@ export function FilterBar({ defs, bag, onChange, pinned, onPinned, facets }: {
   onPinned: (keys: string[]) => void
   facets?: FacetSource
 }) {
+  const t = useT()
   const [pending, setPending] = useState<string[]>([])
   const [open, setOpen] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)

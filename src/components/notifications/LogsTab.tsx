@@ -1,9 +1,9 @@
 "use client"
+import { useLang, useT } from "@/i18n/useT"
 import { ListFilter } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { apiGet, apiPost } from "@/api/client"
-import { t } from "@/i18n/t"
 import { statusLabelKey } from "@/lib/templateStatus"
 import { useUserNames } from "@/lib/userNames"
 import { Button } from "@/components/ui/button"
@@ -83,6 +83,7 @@ function useEventOptions(enabled: boolean): EventOption[] {
 
 // A compact error line for the journal row: the human text, the raw error in the tooltip.
 function ErrorText({ view, prefix = "", className }: { view: ReturnType<typeof smtpErrorView>; prefix?: string; className: string }) {
+  useLang()
   if (!view) return null
   const full = view.technical ? `${view.text}\n${view.technical}` : view.text
   return <HoverTooltip text={full} truncated className="max-w-full self-start"><span className={`max-w-72 truncate text-xs ${className}`}>{prefix}{view.text}</span></HoverTooltip>
@@ -90,6 +91,7 @@ function ErrorText({ view, prefix = "", className }: { view: ReturnType<typeof s
 
 // The error of a detail card: the human line, with the raw text under "Technical details".
 function DetailError({ label, view, tone }: { label: string; view: ReturnType<typeof smtpErrorView>; tone: string }) {
+  const t = useT()
   if (!view) return null
   return (
     <div className="mt-1 text-xs">
@@ -109,6 +111,7 @@ const NIL_UUID = "00000000-0000-0000-0000-000000000000"
 // The dispatch recipient: «Name (email)», the email alone without a name, «—» with neither.
 // A link to the user page only for a real user id.
 export function RecipientRow({ userID, name, email }: { userID?: string; name?: string; email?: string }) {
+  const t = useT()
   const text = name && email ? `${name} (${email})` : name || email || "—"
   const linkable = !!userID && userID !== NIL_UUID && text !== "—"
   return (
@@ -124,6 +127,7 @@ export function RecipientRow({ userID, name, email }: { userID?: string; name?: 
 }
 
 function TargetLine({ target }: { target: Target }) {
+  const t = useT()
   const transport = mailTransportLabel(target.Transport)
   return (
     <div className="flex flex-col gap-0.5">
@@ -184,6 +188,7 @@ const COLUMNS = [
 ]
 
 export function LogsTab() {
+  const t = useT()
   const { can } = useRole()
   const canResend = can("notifications.broadcast")
   const eventOptions = useEventOptions(can("events.read"))
@@ -198,7 +203,7 @@ export function LogsTab() {
     { key: "recipient", label: t("admin.notif.logs.recipient"), type: "text", ops: ["contains"] },
     { key: "period", label: t("admin.notif.logs.created"), type: "date" },
     { key: "user", label: t("admin.notif.logs.recipientUser"), type: "text", ops: ["is"] },
-  ], [types, eventOptions])
+  ], [types, eventOptions, t])
 
   const list = useIndexList<Dispatch>({
     table: "admin.notif.logs", columns: COLUMNS, identity: "type", defs, defaultSort: { key: "created", dir: "desc" },

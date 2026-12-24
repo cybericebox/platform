@@ -1,10 +1,10 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { errorOr, localizedError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
 
 const GROUP_NAME_TAKEN = 43903
 
@@ -17,6 +17,7 @@ export function GroupDialog({ title, submitLabel, busyLabel, initial, onClose, o
   onClose: () => void
   onSubmit: (values: { Name: string; Description: string }) => Promise<void>
 }) {
+  const t = useT()
   const [name, setName] = useState(initial?.Name ?? "")
   const [description, setDescription] = useState(initial?.Description ?? "")
   const [busy, setBusy] = useState(false)

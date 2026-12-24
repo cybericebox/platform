@@ -1,7 +1,7 @@
 "use client"
+import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useState } from "react"
 import { getImageRegistrySettings, type ImageRegistrySettings } from "@/api/imageRegistry/settings"
-import { t } from "@/i18n/t"
 import { useRole } from "@/lib/useRole"
 import { ImageRegistryCard } from "@/components/settings/ImageRegistryCard"
 import { LoadError } from "@/components/ui/load-error"
@@ -9,6 +9,7 @@ import { LoadingArea } from "@/components/ui/spinner"
 
 /** Loads the image registry settings and shows their card; loading and load errors fill the block. */
 export function ImageRegistrySection() {
+  const t = useT()
   const canWrite = useRole().can("platform.settings.write")
   const [settings, setSettings] = useState<ImageRegistrySettings | null>(null)
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)

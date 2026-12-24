@@ -1,13 +1,14 @@
 "use client"
 
+import { useT } from "@/i18n/useT"
 import { AnalyticsBlock, AnalyticsChart, CsvExportButton, lineOption } from "@/components/analytics"
-import { t } from "@/i18n/t"
 import type { AnalyticsParams } from "@/api/platformAnalytics"
 import type { MailResource } from "./types"
 
 const P = "admin.platformAnalytics.mail."
 
 export function DailyBlock({ res, params }: { res: MailResource; params: AnalyticsParams }) {
+  const t = useT()
   const days = res.data?.Daily ?? []
   const empty = !res.data || res.data.Total === 0
   return <AnalyticsBlock title={t(P + "daily.title")} hint={t(P + "daily.hint")}
