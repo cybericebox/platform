@@ -1,6 +1,6 @@
 "use client"
 import { useT } from "@/i18n/useT"
-import { Bell, ChevronsUpDown } from "lucide-react"
+import { Bell, ChevronsUpDown, User as UserIcon } from "lucide-react"
 import { AccountMenu } from "@/components/user-menus/AccountMenu"
 import { accountLinks } from "@/components/user-menus/accountLinks"
 import { InboxButton } from "@/components/user-menus/InboxButton"
@@ -38,7 +38,8 @@ export function ShellAccount({ place }: { place: "side" | "bar" }) {
   const catalog = useCatalogAccess(identity)
   const side = place === "side"
   const name = me ? `${me.FirstName} ${me.LastName}`.trim() || me.Email : ""
-  const short = initials(me?.FirstName, me?.LastName, me?.Email)
+  // An account not read yet shows a neutral person, never a "?".
+  const short = me ? initials(me.FirstName, me.LastName, me.Email) : <UserIcon size={16} aria-hidden="true" />
   const note = role === "admin_viewer" ? t("admin.role.viewOnlyBadge") : undefined
   return <>
     {/* another account starts its bell and menu from nothing */}
