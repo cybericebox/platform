@@ -27,7 +27,7 @@ export function UpcomingEventsTable({ rows, loading, error, onRetry }: {
     { key: "registrations", header: t("admin.platformAnalytics.events.col.registrations"), numeric: true, sortValue: (row) => row.Registrations, cell: (row) => formatCount(row.Registrations) },
     { key: "analytics", header: t("admin.platformAnalytics.events.col.analytics"), cell: (row) => <EventAnalyticsLink tag={row.Tag} /> },
   ]
-  return <AnalyticsBlock title={t("admin.platformAnalytics.events.upcoming.title")} subtitle={t("admin.platformAnalytics.events.upcoming.subtitle")}
+  return <AnalyticsBlock title={t("admin.platformAnalytics.events.upcoming.title")} hint={t("admin.platformAnalytics.events.upcoming.subtitle")}
     actions={<CsvExportButton section="events" table="upcoming" disabled={loading || !!error || !rows?.length} />}>
     <DataTable columns={columns} rows={rows} rowKey={(row) => row.ID} loading={loading} error={error} onRetry={onRetry} minHeight={200} search={{ label: t("admin.platformAnalytics.events.table.search"), text: (row) => `${row.Name} ${row.Tag}` }}
       emptyMessage={t("admin.platformAnalytics.events.upcoming.empty")} errorMessage={t("admin.platformAnalytics.events.upcoming.error")}
