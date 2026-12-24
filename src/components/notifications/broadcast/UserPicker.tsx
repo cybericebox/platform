@@ -1,28 +1,32 @@
 "use client"
 import { useT } from "@/i18n/useT"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { X } from "lucide-react"
-import { apiGet } from "@/api/client"
-import type { OffsetPage } from "@/api/pagination"
-import { Input } from "@/components/ui/input"
+import { listUsers, type UserQuery } from "@/api/users"
+import { TableWrap } from "@/components/common/DsTable"
+import { FilterBar } from "@/components/table/FilterBar"
+import { activeCount, type FilterBag, type FilterDef } from "@/components/table/filters"
+import { ResetFilters } from "@/components/table/ResetFilters"
 import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
+import { SearchInput } from "@/components/ui/search-input"
+import { TablePagination } from "@/components/ui/table-pagination"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { PersonRow } from "@/components/users/PersonRow"
+import { useAccess } from "@/lib/access"
+import { roleName } from "@/lib/accessModel"
+import { roleLabel } from "@/lib/roles"
 
 export type PickedUser = { id: string; name: string; email: string }
 type UserRow = { ID: string; FirstName: string; LastName: string; Email: string; Picture?: string }
-
-const PAGE_SIZE = 20
 
 function displayName(user: UserRow): string {
   return `${user.FirstName ?? ""} ${user.LastName ?? ""}`.trim() || user.Email
 }
 
-// Search picker over the platform users list (GET /api/users?search=). Selected users stay
-// visible as chips while the search changes.
+/** The people of the platform to choose from, with the search, the filters and the pages of a full table. Who is chosen stays above while the list changes. */
 export function UserPicker({ value, onChange, selection = "user", maxSelected, showSelected = true, fill }: {
   value: PickedUser[]; onChange: (users: PickedUser[]) => void;
   selection?: "user" | "email"; maxSelected?: number; showSelected?: boolean;
@@ -32,7 +36,15 @@ export function UserPicker({ value, onChange, selection = "user", maxSelected, s
   const t = useT()
   const [search, setSearch] = useState("")
   const [query, setQuery] = useState("")
-  const [rows, setRows] = useState<UserRow[]>([])
+  const { status, roles } = useAccess()
+  const [bag, setBag] = useState<FilterBag>({})
+  const [pinned, setPinned] = useState<string[]>([])
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
+  const defs = useMemo<FilterDef[]>(() => status !== "ready" ? [] : [
+    { key: "role", label: t("admin.access.grants.role"), type: "choice", ops: ["in"], options: ["user", ...roles.filter((role) => role.Kind === "platform").map((role) => role.Key)].map((key) => ({ value: key, label: key === "user" ? roleLabel(key) : roleName(key, roles.find((role) => role.Key === key)?.Name) })) },
+  ], [t, status, roles])
+  const [{ rows, total }, setList] = useState<{ rows: UserRow[]; total: number }>({ rows: [], total: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reload, setReload] = useState(0)
@@ -40,21 +52,23 @@ export function UserPicker({ value, onChange, selection = "user", maxSelected, s
   useEffect(() => {
     const next = search.trim()
     if (next === query) return
-    const timer = setTimeout(() => setQuery(next), 300)
+    const timer = setTimeout(() => { setQuery(next); setPage(1) }, 300)
     return () => clearTimeout(timer)
   }, [search, query])
 
+  const request = JSON.stringify({ search: query, bag, page, pageSize, sortBy: "created", sortDir: "desc" } satisfies UserQuery)
   useEffect(() => {
     let active = true
     queueMicrotask(() => { if (active) { setLoading(true); setError(null) } })
-    const params = new URLSearchParams({ page: "1", pageSize: String(PAGE_SIZE), sortBy: "created", sortDir: "desc" })
-    if (query) params.set("search", query)
-    apiGet<OffsetPage<UserRow>>(`/api/users?${params.toString()}`)
-      .then((page) => { if (active) setRows(page.Items ?? []) })
+    listUsers(JSON.parse(request) as UserQuery)
+      .then((found) => { if (active) setList({ rows: found.Items ?? [], total: found.Total ?? 0 }) })
       .catch((cause) => { if (active) setError({ cause }) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [query, reload])
+  }, [request, reload])
+
+  const narrowed = activeCount(bag) > 0 || query !== ""
+  const reset = () => { setSearch(""); setQuery(""); setBag({}); setPage(1) }
 
   const keyOf = (user: PickedUser) => selection === "email" ? user.email.trim().toLowerCase() : user.id
   const selected = new Set(value.map(keyOf))
@@ -67,7 +81,6 @@ export function UserPicker({ value, onChange, selection = "user", maxSelected, s
 
   return (
     <div className={fill ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-3"}>
-      <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("admin.notif.broadcast.users.search")} aria-label={t("admin.notif.broadcast.users.search")} />
       {showSelected && value.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label={t("admin.notif.broadcast.users.selected", { count: value.length })}>
           {value.map((user) => (
@@ -80,15 +93,18 @@ export function UserPicker({ value, onChange, selection = "user", maxSelected, s
           ))}
         </ul>
       )}
-      <div className={`flex ${fill ? "min-h-56 flex-1" : "h-56"} flex-col overflow-auto rounded-md border border-border`} aria-busy={loading}>
+      <TableWrap fill={fill} minHeight={fill ? undefined : 224} label={t("admin.notif.broadcast.audience.users")} className={fill ? "min-h-0" : "h-80"}
+        toolbar={<><SearchInput value={search} onChange={setSearch} label={t("admin.notif.broadcast.users.search")} />
+          {defs.length > 0 && <FilterBar defs={defs} bag={bag} onChange={(next) => { setBag(next); setPage(1) }} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={narrowed} onReset={reset} /></>}
+        footer={<TablePagination page={page} pageSize={pageSize} total={total} busy={loading} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1) }} />}>
         {error ? (
-          <LoadError message={t("admin.notif.broadcast.users.loadError")} error={error.cause} compact className="flex-1" onRetry={() => setReload((n) => n + 1)} />
-        ) : loading ? (
-          <LoadingArea compact className="flex-1" label={t("admin.loading")} />
+          <LoadError message={t("admin.notif.broadcast.users.loadError")} error={error.cause} compact className="h-full" onRetry={() => setReload((n) => n + 1)} />
+        ) : loading && rows.length === 0 ? (
+          <LoadingArea compact className="h-full" label={t("admin.loading")} />
         ) : rows.length === 0 ? (
-          <EmptyState compact className="flex-1" message={t("admin.notif.broadcast.users.empty")} />
+          <EmptyState className="h-full" picture="search" message={t("admin.notif.broadcast.users.empty")} />
         ) : (
-          <ul>
+          <ul aria-busy={loading}>
             {rows.map((row) => {
               const email = row.Email?.trim() ?? ""
               const checked = selected.has(selection === "email" ? email.toLowerCase() : row.ID)
@@ -103,7 +119,7 @@ export function UserPicker({ value, onChange, selection = "user", maxSelected, s
             })}
           </ul>
         )}
-      </div>
+      </TableWrap>
     </div>
   )
 }

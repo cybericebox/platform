@@ -10,6 +10,8 @@ import { cn } from "@/utils/cn"
 export type WizardStep = {
   key: string
   title: string
+  /** Shown instead of the place in the row: "2.1" for a part of a step. */
+  number?: string
   content: ReactNode
   /** False keeps the person on the step (the step shows its own field errors). */
   check?: () => boolean
@@ -72,8 +74,8 @@ export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide
             {i > 0 && <span aria-hidden="true" className="h-px w-6 bg-border max-sm:hidden" />}
             <button type="button" disabled={busy} aria-current={i === at ? "step" : undefined} onClick={() => go(i)}
               className={cn("inline-flex items-center gap-2 rounded px-1 py-0.5", i === at ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground")}>
-              <span aria-hidden="true" className={cn("inline-flex h-5 w-5 items-center justify-center rounded-full border text-xs", i === at ? "border-[var(--ib-action)] text-[var(--ib-action)]" : "border-border")}>
-                {i < at ? <Check className="h-3 w-3" /> : i + 1}</span>
+              <span aria-hidden="true" className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-xs", i === at ? "border-[var(--ib-action)] text-[var(--ib-action)]" : "border-border")}>
+                {i < at ? <Check className="h-3 w-3" /> : s.number ?? i + 1}</span>
               {s.title}
             </button>
           </li>)}

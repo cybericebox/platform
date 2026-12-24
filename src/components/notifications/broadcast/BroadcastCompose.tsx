@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { BookmarkPlus } from "lucide-react"
 import { ApiError } from "@/api/client"
-import { broadcastAudienceCount, getBroadcast, sendBroadcast } from "@/api/notifications/broadcasts"
+import { broadcastAudienceCount, getBroadcast, sendBroadcast, type BroadcastChannel } from "@/api/notifications/broadcasts"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -29,7 +29,7 @@ const FIELD_OF: Record<string, string> = {
 const INVALID = 20221
 const NOBODY = 20222
 
-/** A new broadcast step by step: where it goes and what it starts from, the message with its preview, who gets it. */
+/** A new broadcast step by step: where it goes and what it starts from, the message of each channel with its preview, who gets it. */
 export function BroadcastCompose() {
   const t = useT()
   const router = useRouter()
@@ -96,9 +96,17 @@ export function BroadcastCompose() {
   const current = complete && counted?.key === audienceKey ? counted : null
   const count = current?.count ?? null
   const countError = current !== null && current.count === null
-  const checkMessage = () => { touch("subject", "body", "title", "inAppBody"); return messageComplete(message) }
+  // Each channel has its own step with its own preview.
+  const both = message.email && message.inApp
+  const part = { email: { ...message, inApp: false }, in_app: { ...message, email: false } }
+  const checkPart = (channel: BroadcastChannel) => { touch(...(channel === "email" ? ["subject", "body"] : ["title", "inAppBody"])); return messageComplete(part[channel]) }
+  const partStep = (channel: BroadcastChannel, index: number): WizardStep => ({ key: channel, title: t(`admin.notif.broadcast.channel.${channel}`), number: both ? `2.${index + 1}` : "2", check: () => checkPart(channel),
+    content: <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(400px,45%)]">
+      <div className="min-w-0 space-y-6"><BroadcastMessageFields bare value={part[channel]} onChange={set} state={state} /></div>
+      <div className="min-w-0 space-y-6"><BroadcastMessagePreview value={part[channel]} /></div>
+    </div> })
 
-  const goTo = (field: string) => field === "channels" ? "start" : field === "audience" ? "audience" : "message"
+  const goTo = (field: string) => field === "channels" ? "start" : field === "audience" ? "audience" : field === "subject" || field === "body" ? "email" : "in_app"
   const [step, setStep] = useState<string | undefined>()
 
   async function send() {
@@ -130,11 +138,8 @@ export function BroadcastCompose() {
         <TemplateList channels={message} value={template} onPick={pickTemplate} />
       </div>
     </div> },
-    { key: "message", title: t("admin.notif.broadcast.col.message"), check: checkMessage, content: <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(400px,45%)]">
-      <div className="min-w-0 space-y-6"><BroadcastMessageFields channelsAside value={message} onChange={set} state={state} /></div>
-      <div className="min-w-0 space-y-6"><BroadcastMessagePreview value={message} /></div>
-    </div> },
-    { key: "audience", title: t("admin.notif.broadcast.audience.title"), content: <div className="flex min-h-0 flex-1 flex-col gap-3">
+    ...messageChannels(message).map(partStep),
+    { key: "audience", title: t("admin.notif.broadcast.audience.title"), number: "3", content: <div className="flex min-h-0 flex-1 flex-col gap-3">
       <FieldValidation className="flex min-h-0 flex-1 flex-col" label={t("admin.notif.broadcast.audience.title")} error={fieldErrors.audience || (complete && count === 0 ? t("admin.notif.broadcast.count.zero") : "")}>
         <AudiencePicker value={audience} onChange={(value) => { clearField("audience"); setAudience(value) }} />
       </FieldValidation>
@@ -153,7 +158,8 @@ export function BroadcastCompose() {
       onClose={() => router.push(LIST)}
       onSubmit={async () => {
         setStep(undefined)
-        if (!messageComplete(message)) { checkMessage(); return "message" }
+        const unfinished = messageChannels(message).find((channel) => !checkPart(channel))
+        if (unfinished) return unfinished
         if (complete && (count ?? 0) > 0) { setSendError(""); setConfirmOpen(true) }
         else if (!complete) setFieldErrors((errors) => ({ ...errors, audience: t("admin.notif.broadcast.audience.required") }))
       }} />

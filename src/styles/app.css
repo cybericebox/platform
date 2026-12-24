@@ -177,6 +177,7 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 .ib-admin-side[data-folded] { width: 56px; }
 .ib-admin-side[data-folded] .ib-admin-side__head { flex-direction: column; gap: var(--ib-2); padding: var(--ib-3) 0; }
 .ib-admin-side[data-folded] :is(.ib-admin-side__title, .ib-admin-side__label, .ib-admin-side__person) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ib-admin-side[data-folded] .ib-admin-side__section { display: flex; flex-direction: column; }
 .ib-admin-side[data-folded] .ib-admin-side__item { justify-content: center; padding: 0; }
 .ib-admin-side[data-folded] .ib-admin-side__item > svg ~ svg, .ib-admin-side[data-folded] .ib-admin-side__user > svg { display: none; }
 .ib-admin-side[data-folded] .ib-admin-side__heading[data-current] { background: var(--ib-admin-active); color: var(--ib-on-brand); }

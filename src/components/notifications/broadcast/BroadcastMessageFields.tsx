@@ -48,23 +48,23 @@ export function ChannelsField({ value, onChange, state: { fieldErrors, clearFiel
 
 // The message of a broadcast: channels, the email part and the in-app part. Shared by the composer and the broadcast
 // template editor, so a template holds exactly what a broadcast sends.
-export function BroadcastMessageFields({ value, onChange, state, channelsAside }: {
+export function BroadcastMessageFields({ value, onChange, state, bare }: {
   value: BroadcastMessage
   onChange: (patch: Partial<BroadcastMessage>) => void
   state: MessageFieldState
-  /** The channels are chosen elsewhere (an earlier step). */
-  channelsAside?: boolean
+  /** One channel on a step named after it: no choice of channels, no headings. */
+  bare?: boolean
 }) {
   const t = useT()
   const variables = useBroadcastVariables()
   const { fieldErrors, clearField, touch, touched: req } = state
   return (
     <>
-      {!channelsAside && <ChannelsField value={value} onChange={onChange} state={state} />}
+      {!bare && <ChannelsField value={value} onChange={onChange} state={state} />}
 
       {value.email && (
-        <section className="space-y-4" aria-labelledby="bc-email">
-          <h2 id="bc-email" className="text-sm font-semibold text-foreground">{t("admin.notif.broadcast.emailPart")}</h2>
+        <section className="space-y-4" aria-label={t("admin.notif.broadcast.emailPart")}>
+          {!bare && <h2 className="text-sm font-semibold text-foreground">{t("admin.notif.broadcast.emailPart")}</h2>}
           <div onBlur={() => touch("subject")}>
             <FieldLabel required>{t("admin.notif.tpl.subject")}</FieldLabel>
             <VariableRichText value={value.subject} onChange={(subject) => { clearField("subject"); touch("subject"); onChange({ subject }) }} error={fieldErrors.subject || templateFieldError(value.subject, variables, req("subject"))} variables={variables} placeholder={t("admin.notif.tpl.subject")} dotted />
@@ -81,8 +81,8 @@ export function BroadcastMessageFields({ value, onChange, state, channelsAside }
       )}
 
       {value.inApp && (
-        <section className="space-y-4" aria-labelledby="bc-inapp">
-          <h2 id="bc-inapp" className="text-sm font-semibold text-foreground">{t("admin.notif.broadcast.inAppPart")}</h2>
+        <section className="space-y-4" aria-label={t("admin.notif.broadcast.inAppPart")}>
+          {!bare && <h2 className="text-sm font-semibold text-foreground">{t("admin.notif.broadcast.inAppPart")}</h2>}
           <div onBlur={() => touch("title")}>
             <FieldLabel required>{t("admin.notif.tpl.title")}</FieldLabel>
             <VariableRichText value={value.title} onChange={(title) => { clearField("title"); touch("title"); onChange({ title }) }} error={fieldErrors.title || templateFieldError(value.title, variables, req("title"))} variables={variables} placeholder={t("admin.notif.tpl.title")} dotted />
