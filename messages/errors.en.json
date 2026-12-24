@@ -553,6 +553,7 @@
   "2702": "Preview requires unique published modules and fixed variants",
   "2703": "Start the preview laboratory first",
   "2704": "Use participant preview settings to select published modules",
+  "2706": "The preview laboratory is starting, wait until it is ready",
   "2801": "The image registry is not configured",
   "2802": "Image uploads are unavailable right now: the image registry is not configured or not responding",
   "2803": "Image unavailable",

@@ -114,6 +114,8 @@ export const ApiErrorCode = {
     RatingPreviewInvalid: 1197,
     // The same idempotency key is still being processed (an answer, a Lab command): ask again shortly.
     AnswerInProgress: 1926,
+    // The preview laboratory is still starting: a wait, not a failure.
+    PreviewLabStarting: 2706,
     LabCommandInProgress: 2620,
 } as const;
 

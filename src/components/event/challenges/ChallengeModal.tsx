@@ -638,6 +638,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                     </div> : <EmptyState compact message={t("participantPreview.lab.unavailable")} />}
                     {startError instanceof ParticipantChallengeError && startError.code === TEST_LAB_LIMIT && runningTestLabs(startError.context).length > 0
                         ? <TestLabLimit eventID={eventID} labs={runningTestLabs(startError.context)} onStopped={() => {setStartError(undefined); void start();}} />
+                        : startError instanceof ParticipantChallengeError && startError.code === ApiErrorCode.PreviewLabStarting
+                        ? <p className="ib-cmodal__hint" role="status">{apiErrorMessage(startError.code, t("participantPreview.lab.startFailed"))}</p>
                         : !!startError && <EventLoadError error={startError} message={startError instanceof ParticipantChallengeError ? (startError.code !== undefined && PREVIEW_NO_FREE_RESOURCES.has(startError.code) ? t("lab.preview.noFreeResources") : apiErrorMessage(startError.code, t("participantPreview.lab.startFailed"))) : t("participantPreview.lab.startFailed")} onRetry={() => void start()} />}
                 </section>}
                 {!noPreviewRun && <EventLoadError compact error={runtimeFailure} message={t("challenges.lab.unavailable")} onRetry={() => void retryRuntime()} />}
