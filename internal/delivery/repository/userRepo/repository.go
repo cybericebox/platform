@@ -57,6 +57,7 @@ type Queries interface {
 	ListUsersCursor(ctx context.Context, arg postgres.ListUsersCursorParams) ([]postgres.User, error)
 	ListUsersPage(ctx context.Context, arg postgres.ListUsersPageParams) ([]postgres.User, error)
 	CountUsers(ctx context.Context, arg postgres.CountUsersParams) (int64, error)
+	ListBroadcastAudienceNames(ctx context.Context, arg postgres.ListBroadcastAudienceNamesParams) ([]postgres.ListBroadcastAudienceNamesRow, error)
 	SetUserPlatformRole(ctx context.Context, arg postgres.SetUserPlatformRoleParams) error
 	AccountRoleExists(ctx context.Context, key string) (bool, error)
 	ListUserDirectRoles(ctx context.Context, userID uuid.UUID) ([]string, error)
@@ -73,8 +74,22 @@ type Queries interface {
 	MarkUserInvitationSent(ctx context.Context, arg postgres.MarkUserInvitationSentParams) (int64, error)
 }
 
+// PeopleFilter narrows people by access group, event and last sign-in. Every
+// field that is set narrows; the values of one field add up. Zero means any.
+type PeopleFilter struct {
+	// GroupIDs: a member of any of these groups that is not archived.
+	GroupIDs []uuid.UUID
+	// EventIDs: of any of these events, as EventPart says: participants
+	// (approved), staff or everyone.
+	EventIDs  []uuid.UUID
+	EventPart string
+	// ActiveDays: signed in within that many days.
+	ActiveDays int32
+}
+
 // ListParams is the keyset-page + role-filter query for the admin user list.
 type ListParams struct {
+	PeopleFilter
 	Search          string
 	Roles           []string
 	Status          string
@@ -84,6 +99,7 @@ type ListParams struct {
 }
 
 type PageParams struct {
+	PeopleFilter
 	Search  string
 	Roles   []string
 	Status  string
@@ -123,6 +139,7 @@ func New(q Queries) *Repository {
 // ListCursor returns a keyset page of users as domain entities.
 func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]userModel.User, error) {
 	rows, err := r.q.ListUsersCursor(ctx, postgres.ListUsersCursorParams{
+		GroupIds: p.GroupIDs, EventIds: p.EventIDs, EventPart: p.EventPart, ActiveDays: p.ActiveDays,
 		Search: p.Search, Roles: p.Roles, Status: p.Status, CursorCreatedAt: p.CursorCreatedAt, CursorID: p.CursorID, LimitVal: p.Limit,
 	})
 	if err != nil {
@@ -140,6 +157,7 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]userModel.Us
 		Search: p.Search, Roles: p.Roles, Status: p.Status, SortBy: p.SortBy,
 		SortDir: p.SortDir, LimitVal: p.Limit, OffsetVal: p.Offset,
 		EmailConfirmed: p.EmailConfirmed, SignIn: p.SignIn, InactiveDays: p.InactiveDays,
+		GroupIds: p.GroupIDs, EventIds: p.EventIDs, EventPart: p.EventPart, ActiveDays: p.ActiveDays,
 	})
 	if err != nil {
 		return nil, err
@@ -149,6 +167,26 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]userModel.Us
 		out = append(out, ToDomain(row))
 	}
 	return out, nil
+}
+
+// Choosable counts which of the events and groups a filter names exist; an
+// archived group does not count.
+func (r *Repository) Choosable(ctx context.Context, eventIDs, groupIDs []uuid.UUID) (events, groups int, err error) {
+	rows, err := r.q.ListBroadcastAudienceNames(ctx, postgres.ListBroadcastAudienceNamesParams{
+		EventIds: append([]uuid.UUID{}, eventIDs...), GroupIds: append([]uuid.UUID{}, groupIDs...), Roles: []string{},
+	})
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, row := range rows {
+		switch {
+		case row.Kind == "event":
+			events++
+		case row.Kind == "group" && row.Live:
+			groups++
+		}
+	}
+	return events, groups, nil
 }
 
 // Count returns the number of users matching the search/roles filter.
@@ -161,6 +199,7 @@ func (r *Repository) CountFiltered(ctx context.Context, p PageParams) (int64, er
 	return r.q.CountUsers(ctx, postgres.CountUsersParams{
 		Search: p.Search, Roles: p.Roles, Status: p.Status,
 		EmailConfirmed: p.EmailConfirmed, SignIn: p.SignIn, InactiveDays: p.InactiveDays,
+		GroupIds: p.GroupIDs, EventIds: p.EventIDs, EventPart: p.EventPart, ActiveDays: p.ActiveDays,
 	})
 }
 
@@ -534,6 +573,7 @@ func (r *Repository) Facet(
 	rows, err := r.q.CountUsersFacet(ctx, postgres.CountUsersFacetParams{
 		Field: field, Search: p.Search, Roles: p.Roles, Status: p.Status,
 		EmailConfirmed: p.EmailConfirmed, SignIn: p.SignIn, InactiveDays: p.InactiveDays,
+		GroupIds: p.GroupIDs, EventIds: p.EventIDs, EventPart: p.EventPart, ActiveDays: p.ActiveDays,
 	})
 	if err != nil {
 		return nil, err

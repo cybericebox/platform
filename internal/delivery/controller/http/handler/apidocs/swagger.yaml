@@ -40450,6 +40450,29 @@ paths:
         in: query
         name: pageSize
         type: integer
+      - collectionFormat: multi
+        description: access group ids, any of them, not archived (repeatable); needs
+          the right to see groups
+        in: query
+        items:
+          type: string
+        name: group
+        type: array
+      - collectionFormat: multi
+        description: event ids (repeatable); needs the right to see each of them
+        in: query
+        items:
+          type: string
+        name: event
+        type: array
+      - description: participants (default) | staff | everyone
+        in: query
+        name: eventPart
+        type: string
+      - description: signed in within that many days, 1..365
+        in: query
+        name: active
+        type: integer
       produces:
       - application/json
       responses:
@@ -40462,8 +40485,16 @@ paths:
                 data:
                   $ref: '#/definitions/pagination.CursorPage-user_userResponse'
               type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/response.Response'
       summary: List platform users (cursor pagination)
@@ -40811,13 +40842,36 @@ paths:
     get:
       description: How many users have each value of field (role, status, emailConfirmed
         or signIn) under the same filters as GET /users (search, role, status, emailConfirmed,
-        signIn, inactiveDays) except the field's own.
+        signIn, inactiveDays, group, event, eventPart, active) except the field's
+        own. group, event and active have no facet of their own.
       parameters:
       - description: role | status | emailConfirmed | signIn
         in: query
         name: field
         required: true
         type: string
+      - collectionFormat: multi
+        description: as in GET /users
+        in: query
+        items:
+          type: string
+        name: group
+        type: array
+      - collectionFormat: multi
+        description: as in GET /users
+        in: query
+        items:
+          type: string
+        name: event
+        type: array
+      - description: as in GET /users
+        in: query
+        name: eventPart
+        type: string
+      - description: as in GET /users
+        in: query
+        name: active
+        type: integer
       produces:
       - application/json
       responses:

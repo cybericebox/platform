@@ -35119,6 +35119,38 @@ const docTemplate = `{
                         "description": "page size (default 20)",
                         "name": "pageSize",
                         "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "access group ids, any of them, not archived (repeatable); needs the right to see groups",
+                        "name": "group",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "event ids (repeatable); needs the right to see each of them",
+                        "name": "event",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "participants (default) | staff | everyone",
+                        "name": "eventPart",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "signed in within that many days, 1..365",
+                        "name": "active",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -35140,8 +35172,20 @@ const docTemplate = `{
                             ]
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -35332,7 +35376,7 @@ const docTemplate = `{
         },
         "/users/facets": {
             "get": {
-                "description": "How many users have each value of field (role, status, emailConfirmed or signIn) under the same filters as GET /users (search, role, status, emailConfirmed, signIn, inactiveDays) except the field's own.",
+                "description": "How many users have each value of field (role, status, emailConfirmed or signIn) under the same filters as GET /users (search, role, status, emailConfirmed, signIn, inactiveDays, group, event, eventPart, active) except the field's own. group, event and active have no facet of their own.",
                 "produces": [
                     "application/json"
                 ],
@@ -35347,6 +35391,38 @@ const docTemplate = `{
                         "name": "field",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "as in GET /users",
+                        "name": "group",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "as in GET /users",
+                        "name": "event",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "as in GET /users",
+                        "name": "eventPart",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "as in GET /users",
+                        "name": "active",
+                        "in": "query"
                     }
                 ],
                 "responses": {

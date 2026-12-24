@@ -20,10 +20,14 @@ type userFacetResponse struct {
 
 // facets godoc
 // @Summary  Facet counts of the users table
-// @Description How many users have each value of field (role, status, emailConfirmed or signIn) under the same filters as GET /users (search, role, status, emailConfirmed, signIn, inactiveDays) except the field's own.
+// @Description How many users have each value of field (role, status, emailConfirmed or signIn) under the same filters as GET /users (search, role, status, emailConfirmed, signIn, inactiveDays, group, event, eventPart, active) except the field's own. group, event and active have no facet of their own.
 // @Tags     users
 // @Produce  json
 // @Param    field  query  string  true  "role | status | emailConfirmed | signIn"
+// @Param    group   query  []string  false  "as in GET /users"  collectionFormat(multi)
+// @Param    event   query  []string  false  "as in GET /users"  collectionFormat(multi)
+// @Param    eventPart  query  string  false  "as in GET /users"
+// @Param    active  query  int  false  "as in GET /users"
 // @Success  200  {object}  response.Response{data=userFacetResponse}
 // @Router   /users/facets [get]
 func (h *Handler) facets(ctx *gin.Context) {
@@ -40,7 +44,13 @@ func (h *Handler) facets(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
+	people, err := parsePeopleFilter(ctx)
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
 	counts, err := h.useCase.UserFacets(ctx.Request.Context(), field, authUseCase.UsersFilter{
+		PeopleFilter: people,
 		Search: ctx.Query(
 			"search",
 		),

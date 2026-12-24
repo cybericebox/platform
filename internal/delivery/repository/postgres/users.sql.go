@@ -68,27 +68,47 @@ WHERE deleted_at IS NULL
        OR first_name ILIKE '%' || $1::text || '%'
        OR last_name ILIKE '%' || $1::text || '%')
   AND (coalesce(cardinality($2::text[]), 0) = 0 OR access_user_roles(users.id) && $2::text[])
-  AND ($3::text = '' OR status = $3::text)
-  AND ($4::text = '' OR email_confirmed = ($4::text = 'true'))
-  AND ($5::text = ''
-       OR ($5::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
-       OR ($5::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
-  AND ($6::int = 0 OR last_seen < now() - make_interval(days => $6::int))
+  AND (coalesce(cardinality($3::uuid[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM access_group_members m
+                             JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                  WHERE m.user_id = users.id AND m.group_id = ANY($3::uuid[])))
+  AND (coalesce(cardinality($4::uuid[]), 0) = 0
+       OR ($5::text IN ('participants', 'everyone') AND EXISTS (
+               SELECT 1 FROM event_participants p
+               WHERE p.user_id = users.id AND p.event_id = ANY($4::uuid[]) AND p.status = 2))
+       OR ($5::text IN ('staff', 'everyone') AND EXISTS (
+               SELECT 1 FROM access_holdings h
+               WHERE h.user_id = users.id AND h.event_id = ANY($4::uuid[]))))
+  AND ($6::int = 0 OR last_seen >= now() - make_interval(days => $6::int))
+  AND ($7::text = '' OR status = $7::text)
+  AND ($8::text = '' OR email_confirmed = ($8::text = 'true'))
+  AND ($9::text = ''
+       OR ($9::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
+       OR ($9::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
+  AND ($10::int = 0 OR last_seen < now() - make_interval(days => $10::int))
 `
 
 type CountUsersParams struct {
-	Search         string   `json:"search"`
-	Roles          []string `json:"roles"`
-	Status         string   `json:"status"`
-	EmailConfirmed string   `json:"email_confirmed"`
-	SignIn         string   `json:"sign_in"`
-	InactiveDays   int32    `json:"inactive_days"`
+	Search         string      `json:"search"`
+	Roles          []string    `json:"roles"`
+	GroupIds       []uuid.UUID `json:"group_ids"`
+	EventIds       []uuid.UUID `json:"event_ids"`
+	EventPart      string      `json:"event_part"`
+	ActiveDays     int32       `json:"active_days"`
+	Status         string      `json:"status"`
+	EmailConfirmed string      `json:"email_confirmed"`
+	SignIn         string      `json:"sign_in"`
+	InactiveDays   int32       `json:"inactive_days"`
 }
 
 func (q *Queries) CountUsers(ctx context.Context, arg CountUsersParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countUsers,
 		arg.Search,
 		arg.Roles,
+		arg.GroupIds,
+		arg.EventIds,
+		arg.EventPart,
+		arg.ActiveDays,
 		arg.Status,
 		arg.EmailConfirmed,
 		arg.SignIn,
@@ -206,24 +226,40 @@ WHERE deleted_at IS NULL
        OR first_name ILIKE '%' || $2::text || '%'
        OR last_name ILIKE '%' || $2::text || '%')
   AND (coalesce(cardinality($3::text[]), 0) = 0 OR access_user_roles(users.id) && $3::text[])
-  AND ($4::text = '' OR status = $4::text)
-  AND ($5::text = '' OR email_confirmed = ($5::text = 'true'))
-  AND ($6::text = ''
-       OR ($6::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
-       OR ($6::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
-  AND ($7::int = 0 OR last_seen < now() - make_interval(days => $7::int))
+  AND (coalesce(cardinality($4::uuid[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM access_group_members m
+                             JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                  WHERE m.user_id = users.id AND m.group_id = ANY($4::uuid[])))
+  AND (coalesce(cardinality($5::uuid[]), 0) = 0
+       OR ($6::text IN ('participants', 'everyone') AND EXISTS (
+               SELECT 1 FROM event_participants p
+               WHERE p.user_id = users.id AND p.event_id = ANY($5::uuid[]) AND p.status = 2))
+       OR ($6::text IN ('staff', 'everyone') AND EXISTS (
+               SELECT 1 FROM access_holdings h
+               WHERE h.user_id = users.id AND h.event_id = ANY($5::uuid[]))))
+  AND ($7::int = 0 OR last_seen >= now() - make_interval(days => $7::int))
+  AND ($8::text = '' OR status = $8::text)
+  AND ($9::text = '' OR email_confirmed = ($9::text = 'true'))
+  AND ($10::text = ''
+       OR ($10::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
+       OR ($10::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
+  AND ($11::int = 0 OR last_seen < now() - make_interval(days => $11::int))
 GROUP BY v.value
 ORDER BY v.value
 `
 
 type CountUsersFacetParams struct {
-	Field          string   `json:"field"`
-	Search         string   `json:"search"`
-	Roles          []string `json:"roles"`
-	Status         string   `json:"status"`
-	EmailConfirmed string   `json:"email_confirmed"`
-	SignIn         string   `json:"sign_in"`
-	InactiveDays   int32    `json:"inactive_days"`
+	Field          string      `json:"field"`
+	Search         string      `json:"search"`
+	Roles          []string    `json:"roles"`
+	GroupIds       []uuid.UUID `json:"group_ids"`
+	EventIds       []uuid.UUID `json:"event_ids"`
+	EventPart      string      `json:"event_part"`
+	ActiveDays     int32       `json:"active_days"`
+	Status         string      `json:"status"`
+	EmailConfirmed string      `json:"email_confirmed"`
+	SignIn         string      `json:"sign_in"`
+	InactiveDays   int32       `json:"inactive_days"`
 }
 
 type CountUsersFacetRow struct {
@@ -238,6 +274,10 @@ func (q *Queries) CountUsersFacet(ctx context.Context, arg CountUsersFacetParams
 		arg.Field,
 		arg.Search,
 		arg.Roles,
+		arg.GroupIds,
+		arg.EventIds,
+		arg.EventPart,
+		arg.ActiveDays,
 		arg.Status,
 		arg.EmailConfirmed,
 		arg.SignIn,
@@ -553,24 +593,44 @@ WHERE deleted_at IS NULL
        OR first_name ILIKE '%' || $1::text || '%'
        OR last_name ILIKE '%' || $1::text || '%')
   AND (coalesce(cardinality($2::text[]), 0) = 0 OR access_user_roles(users.id) && $2::text[])
-  AND ($3::text = '' OR status = $3::text)
-  AND (created_at, id) < ($4::timestamptz, $5::uuid)
-ORDER BY created_at DESC, id DESC LIMIT $6
+  AND (coalesce(cardinality($3::uuid[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM access_group_members m
+                             JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                  WHERE m.user_id = users.id AND m.group_id = ANY($3::uuid[])))
+  AND (coalesce(cardinality($4::uuid[]), 0) = 0
+       OR ($5::text IN ('participants', 'everyone') AND EXISTS (
+               SELECT 1 FROM event_participants p
+               WHERE p.user_id = users.id AND p.event_id = ANY($4::uuid[]) AND p.status = 2))
+       OR ($5::text IN ('staff', 'everyone') AND EXISTS (
+               SELECT 1 FROM access_holdings h
+               WHERE h.user_id = users.id AND h.event_id = ANY($4::uuid[]))))
+  AND ($6::int = 0 OR last_seen >= now() - make_interval(days => $6::int))
+  AND ($7::text = '' OR status = $7::text)
+  AND (created_at, id) < ($8::timestamptz, $9::uuid)
+ORDER BY created_at DESC, id DESC LIMIT $10
 `
 
 type ListUsersCursorParams struct {
-	Search          string    `json:"search"`
-	Roles           []string  `json:"roles"`
-	Status          string    `json:"status"`
-	CursorCreatedAt time.Time `json:"cursor_created_at"`
-	CursorID        uuid.UUID `json:"cursor_id"`
-	LimitVal        int32     `json:"limit_val"`
+	Search          string      `json:"search"`
+	Roles           []string    `json:"roles"`
+	GroupIds        []uuid.UUID `json:"group_ids"`
+	EventIds        []uuid.UUID `json:"event_ids"`
+	EventPart       string      `json:"event_part"`
+	ActiveDays      int32       `json:"active_days"`
+	Status          string      `json:"status"`
+	CursorCreatedAt time.Time   `json:"cursor_created_at"`
+	CursorID        uuid.UUID   `json:"cursor_id"`
+	LimitVal        int32       `json:"limit_val"`
 }
 
 func (q *Queries) ListUsersCursor(ctx context.Context, arg ListUsersCursorParams) ([]User, error) {
 	rows, err := q.db.Query(ctx, listUsersCursor,
 		arg.Search,
 		arg.Roles,
+		arg.GroupIds,
+		arg.EventIds,
+		arg.EventPart,
+		arg.ActiveDays,
 		arg.Status,
 		arg.CursorCreatedAt,
 		arg.CursorID,
@@ -623,42 +683,58 @@ WHERE deleted_at IS NULL
        OR first_name ILIKE '%' || $1::text || '%'
        OR last_name ILIKE '%' || $1::text || '%')
   AND (coalesce(cardinality($2::text[]), 0) = 0 OR access_user_roles(users.id) && $2::text[])
-  AND ($3::text = '' OR status = $3::text)
-  AND ($4::text = '' OR email_confirmed = ($4::text = 'true'))
-  AND ($5::text = ''
-       OR ($5::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
-       OR ($5::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
-  AND ($6::int = 0 OR last_seen < now() - make_interval(days => $6::int))
+  AND (coalesce(cardinality($3::uuid[]), 0) = 0
+       OR EXISTS (SELECT 1 FROM access_group_members m
+                             JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                  WHERE m.user_id = users.id AND m.group_id = ANY($3::uuid[])))
+  AND (coalesce(cardinality($4::uuid[]), 0) = 0
+       OR ($5::text IN ('participants', 'everyone') AND EXISTS (
+               SELECT 1 FROM event_participants p
+               WHERE p.user_id = users.id AND p.event_id = ANY($4::uuid[]) AND p.status = 2))
+       OR ($5::text IN ('staff', 'everyone') AND EXISTS (
+               SELECT 1 FROM access_holdings h
+               WHERE h.user_id = users.id AND h.event_id = ANY($4::uuid[]))))
+  AND ($6::int = 0 OR last_seen >= now() - make_interval(days => $6::int))
+  AND ($7::text = '' OR status = $7::text)
+  AND ($8::text = '' OR email_confirmed = ($8::text = 'true'))
+  AND ($9::text = ''
+       OR ($9::text = 'password' AND hashed_password IS NOT NULL AND hashed_password <> '')
+       OR ($9::text = 'google' AND EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google')))
+  AND ($10::int = 0 OR last_seen < now() - make_interval(days => $10::int))
 ORDER BY
-  CASE WHEN $7::text = 'name' AND $8::text = 'asc' THEN lower(coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email)) END ASC,
-  CASE WHEN $7::text = 'name' AND $8::text = 'desc' THEN lower(coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email)) END DESC,
-  CASE WHEN $7::text = 'role' AND $8::text = 'asc' THEN array_to_string(access_user_roles(users.id), ',') END ASC,
-  CASE WHEN $7::text = 'role' AND $8::text = 'desc' THEN array_to_string(access_user_roles(users.id), ',') END DESC,
-  CASE WHEN $7::text = 'status' AND $8::text = 'asc' THEN status END ASC,
-  CASE WHEN $7::text = 'status' AND $8::text = 'desc' THEN status END DESC,
-  CASE WHEN $7::text = 'created' AND $8::text = 'asc' THEN created_at END ASC,
-  CASE WHEN $7::text = 'created' AND $8::text = 'desc' THEN created_at END DESC,
-  CASE WHEN $7::text = 'lastSeen' AND $8::text = 'asc' THEN last_seen END ASC,
-  CASE WHEN $7::text = 'lastSeen' AND $8::text = 'desc' THEN last_seen END DESC,
-  CASE WHEN $7::text = 'email' AND $8::text = 'asc' THEN lower(email) END ASC,
-  CASE WHEN $7::text = 'email' AND $8::text = 'desc' THEN lower(email) END DESC,
-  CASE WHEN $7::text = 'signIn' AND $8::text = 'asc' THEN (CASE WHEN hashed_password IS NOT NULL AND hashed_password <> '' THEN 0 ELSE 2 END) + (CASE WHEN EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google') THEN 0 ELSE 1 END) END ASC,
-  CASE WHEN $7::text = 'signIn' AND $8::text = 'desc' THEN (CASE WHEN hashed_password IS NOT NULL AND hashed_password <> '' THEN 0 ELSE 2 END) + (CASE WHEN EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google') THEN 0 ELSE 1 END) END DESC,
+  CASE WHEN $11::text = 'name' AND $12::text = 'asc' THEN lower(coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email)) END ASC,
+  CASE WHEN $11::text = 'name' AND $12::text = 'desc' THEN lower(coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email)) END DESC,
+  CASE WHEN $11::text = 'role' AND $12::text = 'asc' THEN array_to_string(access_user_roles(users.id), ',') END ASC,
+  CASE WHEN $11::text = 'role' AND $12::text = 'desc' THEN array_to_string(access_user_roles(users.id), ',') END DESC,
+  CASE WHEN $11::text = 'status' AND $12::text = 'asc' THEN status END ASC,
+  CASE WHEN $11::text = 'status' AND $12::text = 'desc' THEN status END DESC,
+  CASE WHEN $11::text = 'created' AND $12::text = 'asc' THEN created_at END ASC,
+  CASE WHEN $11::text = 'created' AND $12::text = 'desc' THEN created_at END DESC,
+  CASE WHEN $11::text = 'lastSeen' AND $12::text = 'asc' THEN last_seen END ASC,
+  CASE WHEN $11::text = 'lastSeen' AND $12::text = 'desc' THEN last_seen END DESC,
+  CASE WHEN $11::text = 'email' AND $12::text = 'asc' THEN lower(email) END ASC,
+  CASE WHEN $11::text = 'email' AND $12::text = 'desc' THEN lower(email) END DESC,
+  CASE WHEN $11::text = 'signIn' AND $12::text = 'asc' THEN (CASE WHEN hashed_password IS NOT NULL AND hashed_password <> '' THEN 0 ELSE 2 END) + (CASE WHEN EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google') THEN 0 ELSE 1 END) END ASC,
+  CASE WHEN $11::text = 'signIn' AND $12::text = 'desc' THEN (CASE WHEN hashed_password IS NOT NULL AND hashed_password <> '' THEN 0 ELSE 2 END) + (CASE WHEN EXISTS (SELECT 1 FROM user_providers up WHERE up.user_id = users.id AND up.provider = 'google') THEN 0 ELSE 1 END) END DESC,
   id DESC
-LIMIT $10 OFFSET $9
+LIMIT $14 OFFSET $13
 `
 
 type ListUsersPageParams struct {
-	Search         string   `json:"search"`
-	Roles          []string `json:"roles"`
-	Status         string   `json:"status"`
-	EmailConfirmed string   `json:"email_confirmed"`
-	SignIn         string   `json:"sign_in"`
-	InactiveDays   int32    `json:"inactive_days"`
-	SortBy         string   `json:"sort_by"`
-	SortDir        string   `json:"sort_dir"`
-	OffsetVal      int32    `json:"offset_val"`
-	LimitVal       int32    `json:"limit_val"`
+	Search         string      `json:"search"`
+	Roles          []string    `json:"roles"`
+	GroupIds       []uuid.UUID `json:"group_ids"`
+	EventIds       []uuid.UUID `json:"event_ids"`
+	EventPart      string      `json:"event_part"`
+	ActiveDays     int32       `json:"active_days"`
+	Status         string      `json:"status"`
+	EmailConfirmed string      `json:"email_confirmed"`
+	SignIn         string      `json:"sign_in"`
+	InactiveDays   int32       `json:"inactive_days"`
+	SortBy         string      `json:"sort_by"`
+	SortDir        string      `json:"sort_dir"`
+	OffsetVal      int32       `json:"offset_val"`
+	LimitVal       int32       `json:"limit_val"`
 }
 
 // Offset mode is used by the admin table: column sorting and a page count
@@ -667,6 +743,10 @@ func (q *Queries) ListUsersPage(ctx context.Context, arg ListUsersPageParams) ([
 	rows, err := q.db.Query(ctx, listUsersPage,
 		arg.Search,
 		arg.Roles,
+		arg.GroupIds,
+		arg.EventIds,
+		arg.EventPart,
+		arg.ActiveDays,
 		arg.Status,
 		arg.EmailConfirmed,
 		arg.SignIn,
