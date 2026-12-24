@@ -250,6 +250,105 @@ func TestCatalogOpensByAGrantOnOneModule(t *testing.T) {
 	}
 }
 
+// The list shows the working copy and the real status of a module to whoever may edit it by a grant, as its card does;
+// a reader or a user of the module keeps seeing what is published.
+func TestCatalogListShowsTheWorkingCopyToWhoEditsByAGrant(t *testing.T) {
+	f := newCatalogEntry(t)
+	ctx := context.Background()
+	repo := exerciseRepo.New(f.db.Queries)
+	// mine: published, then changed. fresh: never published.
+	edit := func(id uuid.UUID, name string) {
+		value, err := repo.GetByID(ctx, id)
+		require.NoError(t, err)
+		_, err = repo.ForceUpsertDraft(ctx, id, uuid.Must(uuid.NewV7()), exerciseModel.ExerciseVersion{Name: name,
+			Variants: []exerciseModel.Variant{{ID: uuid.Must(uuid.NewV7())}}}, time.Now(), value.DraftVersionID)
+		require.NoError(t, err)
+		f.exec(`UPDATE exercise_versions SET name = $2 WHERE id = (SELECT draft_version_id FROM exercises WHERE id = $1)`, id, name)
+	}
+	edit(f.mine, "Held module, reworked")
+	draft, err := exerciseModel.NewExercise("Fresh module", "", []string{"fresh"}, f.author, time.Now())
+	require.NoError(t, err)
+	draft, err = repo.Create(ctx, draft)
+	require.NoError(t, err)
+	edit(draft.ID, "Fresh module")
+
+	type item struct {
+		ID           uuid.UUID
+		Name, Status string
+		HasDraft     bool
+	}
+	working := map[uuid.UUID]item{
+		f.mine:   {f.mine, "Held module, reworked", "changed", true},
+		draft.ID: {draft.ID, "Fresh module", "draft_only", true},
+	}
+	// What was never published stays "a draft" for everybody. A reader may open the working copy from the card, so the
+	// list tells them it exists; a user of the module does not learn of it.
+	published := func(hasDraft bool) map[uuid.UUID]item {
+		return map[uuid.UUID]item{
+			f.mine:   {f.mine, "Held module", "published", hasDraft},
+			draft.ID: {draft.ID, "Fresh module", "draft_only", hasDraft},
+		}
+	}
+	for _, c := range []struct {
+		role  string
+		group bool
+		sees  map[uuid.UUID]item
+	}{
+		{role: rights.RoleModuleOwner, sees: working},
+		{role: rights.RoleModuleEditor, sees: working},
+		{role: rights.RoleModuleEditor, group: true, sees: working},
+		{role: rights.RoleModuleReads, sees: published(true)},
+		{role: rights.RoleModuleUses, sees: published(false)},
+	} {
+		name := c.role
+		if c.group {
+			name += " through a group"
+		}
+		t.Run(name, func(t *testing.T) {
+			f.t = t
+			person := f.person(uuid.Must(uuid.NewV7()).String()+"@list.test", "Grantee")
+			var group uuid.UUID
+			if c.group {
+				require.NoError(t, f.db.Pool.QueryRow(ctx, `INSERT INTO access_groups (name) VALUES ($1) RETURNING id`, person.String()).Scan(&group))
+				f.exec(`INSERT INTO access_group_members (group_id, user_id) VALUES ($1, $2)`, group, person)
+			}
+			for id := range c.sees {
+				switch {
+				case c.group:
+					f.exec(`INSERT INTO module_access_grants (exercise_id, subject_type, subject_id, role_key) VALUES ($1, 'group', $2, $3)`, id, group, c.role)
+				case c.role == rights.RoleModuleOwner:
+					// A module has one owner: it passes to this person.
+					f.exec(`DELETE FROM module_access_grants WHERE exercise_id = $1 AND role_key = 'module_owner'`, id)
+					f.exec(`INSERT INTO module_access_grants (exercise_id, subject_id, role_key) VALUES ($1, $2, $3)`, id, person, c.role)
+				default:
+					f.exec(`INSERT INTO module_access_grants (exercise_id, subject_id, role_key) VALUES ($1, $2, $3)`, id, person, c.role)
+				}
+			}
+			for _, path := range []string{"/api/exercises", "/api/exercises?page=1", "/api/exercises?page=1&sort=name"} {
+				var list struct{ Items []item }
+				f.data(person, path, &list)
+				got := map[uuid.UUID]item{}
+				for _, i := range list.Items {
+					got[i.ID] = i
+				}
+				require.Equal(t, c.sees, got, path)
+			}
+			// The status filter and the search follow what is shown.
+			var changed struct{ Items []item }
+			f.data(person, "/api/exercises?page=1&status=changed", &changed)
+			var reworked struct{ Items []item }
+			f.data(person, "/api/exercises?page=1&search=reworked", &reworked)
+			if c.sees[f.mine].Status == "changed" {
+				require.Len(t, changed.Items, 1)
+				require.Len(t, reworked.Items, 1)
+			} else {
+				require.Empty(t, changed.Items)
+				require.Empty(t, reworked.Items)
+			}
+		})
+	}
+}
+
 type noFactors struct{}
 
 func (noFactors) HasSecondFactor(context.Context, uuid.UUID) (bool, error) { return false, nil }

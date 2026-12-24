@@ -42,10 +42,12 @@ SELECT sqlc.embed(exercises),
        COALESCE(visible.description, exercises.description)::text AS visible_description,
        COALESCE(visible.tags, exercises.tags)::text[] AS visible_tags,
        exercise_status(draft_version_id, published_version_id, archived_at IS NOT NULL,
-                       sqlc.narg(viewer_id)::uuid IS NULL OR scope = 1)::text AS status
+                       sqlc.narg(viewer_id)::uuid IS NULL OR scope = 1
+                           OR exercise_worked_on_by(exercises.id, sqlc.narg(viewer_id)::uuid))::text AS status
 FROM exercises
 LEFT JOIN exercise_versions visible ON visible.id = CASE
     WHEN sqlc.narg(viewer_id)::uuid IS NULL OR exercises.scope = 1
+                           OR exercise_worked_on_by(exercises.id, sqlc.narg(viewer_id)::uuid)
         THEN COALESCE(exercises.draft_version_id, exercises.published_version_id)
     ELSE exercises.published_version_id END
 WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || sqlc.arg(search)::text || '%'
@@ -72,6 +74,7 @@ SELECT count(*)
 FROM exercises
 LEFT JOIN exercise_versions visible ON visible.id = CASE
     WHEN sqlc.narg(viewer_id)::uuid IS NULL OR exercises.scope = 1
+                           OR exercise_worked_on_by(exercises.id, sqlc.narg(viewer_id)::uuid)
         THEN COALESCE(exercises.draft_version_id, exercises.published_version_id)
     ELSE exercises.published_version_id END
 WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || sqlc.arg(search)::text || '%'
@@ -102,7 +105,8 @@ WITH listed AS (SELECT e.id,
                        COALESCE(version.description, e.description)::text AS visible_description,
                        COALESCE(version.tags, e.tags)::text[] AS visible_tags,
                        exercise_status(e.draft_version_id, e.published_version_id, e.archived_at IS NOT NULL,
-                                       sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1)::text AS status,
+                                       sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1
+                           OR exercise_worked_on_by(e.id, sqlc.narg(viewer_id)::uuid))::text AS status,
                        version.avg_difficulty,
                        -- Subtasks of the first variant (the same content as the difficulty); NULL without a variant.
                        CASE
@@ -126,6 +130,7 @@ WITH listed AS (SELECT e.id,
                 FROM exercises e
                 -- The whole actor-visible snapshot: working for full readers, published for public readers.
                 LEFT JOIN exercise_versions version ON version.id = CASE WHEN sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1
+                           OR exercise_worked_on_by(e.id, sqlc.narg(viewer_id)::uuid)
                     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
                 -- The author of a catalog module is who owns it now (its creator stays history); a module of an event keeps
                 -- the one who created it.
@@ -203,7 +208,8 @@ WITH listed AS (SELECT e.id,
                        COALESCE(version.description, e.description)::text AS visible_description,
                        COALESCE(version.tags, e.tags)::text[] AS visible_tags,
                        exercise_status(e.draft_version_id, e.published_version_id, e.archived_at IS NOT NULL,
-                                       sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1)::text AS status,
+                                       sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1
+                           OR exercise_worked_on_by(e.id, sqlc.narg(viewer_id)::uuid))::text AS status,
                        version.avg_difficulty,
                        -- Subtasks of the first variant (the same content as the difficulty); NULL without a variant.
                        CASE
@@ -224,6 +230,7 @@ WITH listed AS (SELECT e.id,
                 FROM exercises e
                 -- The whole actor-visible snapshot: working for full readers, published for public readers.
                 LEFT JOIN exercise_versions version ON version.id = CASE WHEN sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1
+                           OR exercise_worked_on_by(e.id, sqlc.narg(viewer_id)::uuid)
                     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
                 -- The author of a catalog module is who owns it now (its creator stays history); a module of an event keeps
                 -- the one who created it.
@@ -290,6 +297,7 @@ LIMIT sqlc.arg(limit_val);
 SELECT tag::text AS tag, count(DISTINCT e.id)::bigint AS exercise_count
 FROM exercises AS e
 LEFT JOIN exercise_versions version ON version.id = CASE WHEN sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1
+                           OR exercise_worked_on_by(e.id, sqlc.narg(viewer_id)::uuid)
     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
 CROSS JOIN LATERAL unnest(COALESCE(version.tags, e.tags)) AS tag
 WHERE (sqlc.arg(prefix)::text = ''
