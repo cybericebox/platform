@@ -1,6 +1,6 @@
 "use client"
 import { useT } from "@/i18n/useT"
-import { usePathname } from "next/navigation"
+import { usePathname, useSelectedLayoutSegment } from "next/navigation"
 import { AccountMenu } from "@/components/user-menus/AccountMenu"
 import { accountLinks } from "@/components/user-menus/accountLinks"
 import { InboxButton } from "@/components/user-menus/InboxButton"
@@ -31,7 +31,9 @@ async function signOutAndRedirect(): Promise<void> {
 export function TopBar({ bare, onMenuClick, menuButtonRef }: { bare?: boolean; onMenuClick?: () => void; menuButtonRef?: Ref<HTMLButtonElement> }) {
   const t = useT()
   const pathname = usePathname()
-  const section = pathname.startsWith("/proposals") ? "exercises.nav.proposals" : pathname.startsWith("/guide") ? "exercises.guide.section" : "exercises.nav.catalog"
+  // the 404 page belongs to no section: the bar carries the name of the site there
+  const lost = useSelectedLayoutSegment() === "/_not-found"
+  const section = lost ? "app.brand" : pathname.startsWith("/proposals") ? "exercises.nav.proposals" : pathname.startsWith("/guide") ? "exercises.guide.section" : "exercises.nav.catalog"
   const { me, role, can, identity } = useRole()
   const returnTo = typeof window !== "undefined" ? window.location.href : ""
   return (

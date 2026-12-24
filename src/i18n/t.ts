@@ -20,7 +20,7 @@ export function t(key: MessageKey | string, vars?: MessageVars): string {
 }
 
 // The messages a page takes its <title> from (app/**: metadata).
-const isTitleKey = (key: string) => key === "exercises.meta.title" || key.startsWith("exercises.guide.title.")
+const isTitleKey = (key: string) => key === "exercises.meta.title" || key === "exercises.meta.notFound" || key.startsWith("exercises.guide.title.")
 
 /** A tab title written by the build in either language, in the active one. Others stay. */
 export function retitle(title: string): string {

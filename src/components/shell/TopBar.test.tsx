@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { CONSENT_OPEN_EVENT } from "@/lib/consent"
 import { TopBar } from "./TopBar"
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn() }) }))
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useSelectedLayoutSegment: () => null, useRouter: () => ({ push: vi.fn() }) }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { FirstName: "Ada", LastName: "L", Email: "a@example.org" }, can: () => true }) }))
 vi.mock("./AccessContext", () => ({ useExerciseAccess: () => ({ access: { IsAdmin: false } }) }))
 vi.mock("@/components/user-menus/InboxButton", () => ({ InboxButton: () => null }))
