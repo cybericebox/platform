@@ -713,7 +713,7 @@ POST   /api/infrastructure/test-labs/bulk/terminate | keys: infrastructure.updat
 GET    /api/infrastructure/test-labs/facets | keys: infrastructure.read @ platform | data: - | A.3 #587
 GET    /api/mail/settings | keys: platform.settings.read @ platform | data: - | A.3 #588
 PUT    /api/mail/settings/footer | keys: platform.settings.update @ platform | data: - | A.3 #589
-POST   /api/mail/settings/footer/preview | keys: platform.settings.update @ platform | data: - | A.3 #590
+POST   /api/mail/settings/footer/preview | keys: platform.settings.read @ platform | data: - | A.3 #590; override: owner decision 2026-12-24: a preview changes nothing, so the right to view opens it
 PUT    /api/mail/settings/identity | keys: platform.settings.update @ platform | data: - | A.3 #591
 POST   /api/mail/settings/providers | keys: platform.settings.update @ platform | data: - | A.3 #592
 DELETE /api/mail/settings/providers/:providerId | keys: platform.settings.delete @ platform | data: - | A.3 #593

@@ -153,7 +153,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 	platform.GET("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsRead), h.prot.RequirePermission(rbac.PermPlatformSettingsRead)), h.getPlatform)
 	platform.PUT("identity", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)), h.updatePlatformIdentity)
 	platform.PUT("footer", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)), h.updatePlatformFooter)
-	platform.POST("footer/preview", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)), h.previewPlatformFooter)
+	platform.POST("footer/preview", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsRead), h.prot.RequirePermission(rbac.PermPlatformSettingsRead)), h.previewPlatformFooter)
 	write := h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)
 	platform.POST("providers", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), write), h.createProvider)
 	platform.PUT("providers/order", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), write), h.reorderProviders)

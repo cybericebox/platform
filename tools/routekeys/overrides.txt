@@ -34,6 +34,8 @@
 +DELETE /api/access/groups/:id/grants/:grantID | keys: access.groups.manage @ platform | grants of a group (P9): the revoke keys of the scope are checked by the use case
 GET /api/admin/audit-log | keys: platform.audit.read @ platform | data: platform.addresses.read | owner decision 2026-11-28 Q7: the recorded client address is a platform.addresses.read answer field, masked without the key
 GET /api/admin/audit-log/export | keys: platform.audit.read @ platform | data: platform.addresses.read | owner decision 2026-11-28 Q7: the recorded client address is a platform.addresses.read answer field, masked without the key
++GET /api/admin/audit-log/facets | keys: platform.audit.read @ platform | owner decision 2026-12-24: the filters of the journal are chosen from lists
+POST /api/mail/settings/footer/preview | keys: platform.settings.read @ platform | owner decision 2026-12-24: a preview changes nothing, so the right to view opens it
 GET /api/exercises | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog | owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
 POST /api/exercises | keys: anyOf(exercises.create,event.exercises.create) @ catalog | owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
 GET /api/exercises/access | keys: (owner) @ object(rights) | owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open

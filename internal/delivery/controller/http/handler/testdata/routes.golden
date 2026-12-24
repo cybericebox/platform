@@ -695,7 +695,7 @@ POST   /api/infrastructure/test-labs/bulk/terminate | gate: infrastructure.write
 GET    /api/infrastructure/test-labs/facets | gate: infrastructure.read | layers: - | keys: infrastructure.read @ platform
 GET    /api/mail/settings | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
 PUT    /api/mail/settings/footer | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
-POST   /api/mail/settings/footer/preview | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
+POST   /api/mail/settings/footer/preview | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
 PUT    /api/mail/settings/identity | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
 POST   /api/mail/settings/providers | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
 DELETE /api/mail/settings/providers/:providerId | gate: platform.settings.write | layers: - | keys: platform.settings.delete @ platform
