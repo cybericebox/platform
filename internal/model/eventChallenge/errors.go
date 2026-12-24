@@ -8,7 +8,7 @@ import (
 
 var (
 	ErrEventChallengeIdentityInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
-						WithMessage("Event module and task identifiers are required").WithDetailCode(1)
+						WithMessage("Identifiers of the event task and of its item are required").WithDetailCode(1)
 	ErrEventChallengePointsInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 					WithMessage("Event task points must be from 1 to 999").WithDetailCode(2)
 	ErrEventChallengeNotFound = err.ErrObjectNotFound.WithObjectCode(model.EventChallengeObjectCode).

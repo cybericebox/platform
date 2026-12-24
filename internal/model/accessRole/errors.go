@@ -42,7 +42,7 @@ var (
 	ErrGrantNotFound = err.ErrObjectNotFound.WithObjectCode(model.AccessRoleObjectCode).
 				WithMessage("The grant was not found").WithDetailCode(14)
 	ErrObjectNotFound = err.ErrObjectNotFound.WithObjectCode(model.AccessRoleObjectCode).
-				WithMessage("The event or module was not found").WithDetailCode(15)
+				WithMessage("The event or task was not found").WithDetailCode(15)
 	ErrParticipantConflict = err.ErrConflict.WithObjectCode(model.AccessRoleObjectCode).
 				WithMessage("A participant of the event cannot be given a role at it").WithDetailCode(16)
 	ErrExpiryInvalid = err.ErrInvalidData.WithObjectCode(model.AccessRoleObjectCode).
