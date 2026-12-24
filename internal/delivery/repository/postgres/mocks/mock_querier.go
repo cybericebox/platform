@@ -9920,18 +9920,18 @@ func (mr *MockQuerierMockRecorder) ListAccessGroupMembers(ctx, groupID any) *gom
 }
 
 // ListAccessGroups mocks base method.
-func (m *MockQuerier) ListAccessGroups(ctx context.Context, includeArchived bool) ([]postgres.ListAccessGroupsRow, error) {
+func (m *MockQuerier) ListAccessGroups(ctx context.Context, arg postgres.ListAccessGroupsParams) ([]postgres.ListAccessGroupsRow, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListAccessGroups", ctx, includeArchived)
+	ret := m.ctrl.Call(m, "ListAccessGroups", ctx, arg)
 	ret0, _ := ret[0].([]postgres.ListAccessGroupsRow)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListAccessGroups indicates an expected call of ListAccessGroups.
-func (mr *MockQuerierMockRecorder) ListAccessGroups(ctx, includeArchived any) *gomock.Call {
+func (mr *MockQuerierMockRecorder) ListAccessGroups(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAccessGroups", reflect.TypeOf((*MockQuerier)(nil).ListAccessGroups), ctx, includeArchived)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAccessGroups", reflect.TypeOf((*MockQuerier)(nil).ListAccessGroups), ctx, arg)
 }
 
 // ListAccessJournal mocks base method.

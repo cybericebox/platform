@@ -25,7 +25,11 @@ type fakeUC struct {
 }
 
 func (f *fakeUC) note(s string) { f.calls = append(f.calls, s) }
-func (f *fakeUC) ListGroups(context.Context, bool) ([]accessGroupUseCase.Group, error) {
+func (f *fakeUC) ListGroups(_ context.Context, filter accessGroupUseCase.Filter) ([]accessGroupUseCase.Group, error) {
+	if filter.MemberID != nil {
+		f.note("list of " + filter.MemberID.String())
+		return nil, f.err
+	}
 	f.note("list")
 	return nil, f.err
 }
@@ -84,6 +88,7 @@ func TestEveryChangeAsksForAStepUpAndReadsDoNot(t *testing.T) {
 		call               string
 	}{
 		{http.MethodGet, "", "", false, "list"},
+		{http.MethodGet, "?member=" + u, "", false, "list of " + u},
 		{http.MethodGet, "/" + g, "", false, "get"},
 		{http.MethodGet, "/" + g + "/grants", "", false, "grants"},
 		{http.MethodPost, "", `{"Name":"Jury"}`, true, "create Jury"},

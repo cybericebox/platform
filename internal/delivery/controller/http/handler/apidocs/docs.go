@@ -156,6 +156,12 @@ const docTemplate = `{
                         "description": "include the archived groups",
                         "name": "archived",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only the groups this person is in; for a holder of access.groups.manage",
+                        "name": "member",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -35766,6 +35772,13 @@ const docTemplate = `{
                 "Name": {
                     "type": "string"
                 },
+                "Roles": {
+                    "description": "Roles is filled in the list for a holder of access.groups.manage: the keys of the roles the group holds now, on anything.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "UpdatedAt": {
                     "type": "string"
                 }
@@ -35794,6 +35807,13 @@ const docTemplate = `{
                 },
                 "Name": {
                     "type": "string"
+                },
+                "Roles": {
+                    "description": "Roles is filled in the list for a holder of access.groups.manage: the keys of the roles the group holds now, on anything.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "UpdatedAt": {
                     "type": "string"

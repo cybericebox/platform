@@ -48,7 +48,7 @@ type Repository interface {
 	CreateAccessGroup(ctx context.Context, arg postgres.CreateAccessGroupParams) (postgres.CreateAccessGroupRow, error)
 	GetAccessGroup(ctx context.Context, id uuid.UUID) (postgres.GetAccessGroupRow, error)
 	LockAccessGroup(ctx context.Context, id uuid.UUID) (postgres.LockAccessGroupRow, error)
-	ListAccessGroups(ctx context.Context, includeArchived bool) ([]postgres.ListAccessGroupsRow, error)
+	ListAccessGroups(ctx context.Context, arg postgres.ListAccessGroupsParams) ([]postgres.ListAccessGroupsRow, error)
 	UpdateAccessGroup(ctx context.Context, arg postgres.UpdateAccessGroupParams) (postgres.UpdateAccessGroupRow, error)
 	ArchiveAccessGroup(ctx context.Context, id uuid.UUID) (int64, error)
 	ListAccessGroupMembers(ctx context.Context, groupID uuid.UUID) ([]postgres.ListAccessGroupMembersRow, error)
@@ -96,6 +96,14 @@ type Group struct {
 	UpdatedAt   time.Time
 	ArchivedAt  *time.Time
 	MemberCount int64
+	// Roles is filled only by ListGroups: the keys of the roles the group holds now, on anything.
+	Roles []string
+}
+
+// Filter narrows the list of groups. MemberID keeps only the groups the person is in.
+type Filter struct {
+	IncludeArchived bool
+	MemberID        *uuid.UUID
 }
 
 // Member is one member of a group.
@@ -179,15 +187,36 @@ func isUniqueViolation(err error) bool {
 	return errors.As(err, &pg) && pg.Code == "23505"
 }
 
-// ListGroups lists the groups, the archived ones too when asked. No members.
-func (u *Groups) ListGroups(ctx context.Context, includeArchived bool) ([]Group, error) {
-	rows, err := u.repo.ListAccessGroups(ctx, includeArchived)
+// ListGroups lists the groups, the archived ones too when asked. No members. What the groups hold and who is in them is
+// only for a caller who holds access.groups.manage, as in GetGroup: anyone else gets no roles, and the filter by a
+// person finds nothing.
+func (u *Groups) ListGroups(ctx context.Context, f Filter) ([]Group, error) {
+	s, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	access, err := u.rights.Access(ctx, s.UserID, rights.All())
+	if err != nil {
+		return nil, platformErr(err, "Failed to check the access")
+	}
+	manages := access.Active.Has(rights.GroupsManage)
+	arg := postgres.ListAccessGroupsParams{IncludeArchived: f.IncludeArchived}
+	if f.MemberID != nil {
+		if !manages {
+			return []Group{}, nil
+		}
+		arg.MemberID = nullID(*f.MemberID)
+	}
+	rows, err := u.repo.ListAccessGroups(ctx, arg)
 	if err != nil {
 		return nil, platformErr(err, "Failed to list access groups")
 	}
 	out := make([]Group, len(rows))
 	for i, r := range rows {
-		out[i] = Group{r.ID, r.Name, r.Description, idPtr(r.CreatedBy), r.CreatedAt, r.UpdatedAt, timePtr(r.ArchivedAt), r.MemberCount}
+		out[i] = Group{r.ID, r.Name, r.Description, idPtr(r.CreatedBy), r.CreatedAt, r.UpdatedAt, timePtr(r.ArchivedAt), r.MemberCount, nil}
+		if manages {
+			out[i].Roles = r.Roles
+		}
 	}
 	return out, nil
 }
@@ -202,7 +231,7 @@ func (u *Groups) GetGroup(ctx context.Context, id uuid.UUID) (GroupView, error) 
 	if err != nil {
 		return GroupView{}, notFoundOr(err, "Failed to read the access group")
 	}
-	view := GroupView{Group: Group{row.ID, row.Name, row.Description, idPtr(row.CreatedBy), row.CreatedAt, row.UpdatedAt, timePtr(row.ArchivedAt), row.MemberCount}}
+	view := GroupView{Group: Group{row.ID, row.Name, row.Description, idPtr(row.CreatedBy), row.CreatedAt, row.UpdatedAt, timePtr(row.ArchivedAt), row.MemberCount, nil}}
 	access, err := u.rights.Access(ctx, s.UserID, rights.All())
 	if err != nil {
 		return GroupView{}, platformErr(err, "Failed to check the access")
@@ -256,7 +285,7 @@ func (u *Groups) CreateGroup(ctx context.Context, name, description string) (Gro
 	if err := uow.Save(); err != nil {
 		return Group{}, platformErr(err, "Failed to save the access group")
 	}
-	return Group{row.ID, row.Name, row.Description, idPtr(row.CreatedBy), row.CreatedAt, row.UpdatedAt, timePtr(row.ArchivedAt), row.MemberCount}, nil
+	return Group{row.ID, row.Name, row.Description, idPtr(row.CreatedBy), row.CreatedAt, row.UpdatedAt, timePtr(row.ArchivedAt), row.MemberCount, nil}, nil
 }
 
 // lockGroup locks the group row for the transaction and refuses a group the caller is in (spec §6.4) or an archived one
@@ -313,7 +342,7 @@ func (u *Groups) UpdateGroup(ctx context.Context, id uuid.UUID, name, descriptio
 	if err := uow.Save(); err != nil {
 		return Group{}, platformErr(err, "Failed to save the access group")
 	}
-	return Group{row.ID, row.Name, row.Description, idPtr(row.CreatedBy), row.CreatedAt, row.UpdatedAt, timePtr(row.ArchivedAt), row.MemberCount}, nil
+	return Group{row.ID, row.Name, row.Description, idPtr(row.CreatedBy), row.CreatedAt, row.UpdatedAt, timePtr(row.ArchivedAt), row.MemberCount, nil}, nil
 }
 
 // ArchiveGroup archives a group: its grants stop reaching the members at once (the next request of each).
