@@ -21,6 +21,8 @@ import { baseCandidates } from "@/lib/linkedVariants"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { cn } from "@/utils/cn"
 import { FieldLabel, SelectMenu, SwitchList, useEditor, type HelpContent } from "../kit"
+import { FromFile } from "../kit/FromFile"
+import { firstColumn } from "@/lib/textFile"
 import { duplicateVariantAt } from "./variantsModel"
 import { useReturnFocus } from "./useReturnFocus"
 import {
@@ -30,6 +32,9 @@ import {
 } from "./wizardModel"
 
 type Upload = { key: string; name: string; percent: number }
+
+// a list of values pasted or taken from a file
+const MAX_LIST_FILE_BYTES = 64 * 1024
 
 const fieldHelp = (key: string): HelpContent => ({ intro: t(`ed.a.wizard.help.${key}.intro`), default: t(`ed.a.wizard.help.${key}.default`) })
 
@@ -378,7 +383,9 @@ export function AddVariantWizard({ onClose }: { onClose: () => void }) {
     </div>}
     {paste !== null && <div role="group" aria-label={t("ed.a.wizard.pasteTitle")} className="flex flex-col gap-2 rounded-md border border-border p-3">
       <FieldLabel text={t("ed.a.wizard.pasteFor", { name: baseVariant.Tasks[paste].Name })} htmlFor="wz-paste-in" />
-      <Textarea id="wz-paste-in" rows={4} value={pasteText} placeholder={t("ed.a.wizard.pastePlaceholder")} onChange={(event) => setPasteText(event.target.value)} />
+      <FromFile value={pasteText} onText={setPasteText} maxBytes={MAX_LIST_FILE_BYTES} accept=".txt,.csv" convert={(text, name) => name.toLowerCase().endsWith(".csv") ? firstColumn(text) : text}>
+        <Textarea id="wz-paste-in" rows={4} value={pasteText} placeholder={t("ed.a.wizard.pastePlaceholder")} onChange={(event) => setPasteText(event.target.value)} />
+      </FromFile>
       <div className="flex gap-2"><Button type="button" size="sm" onClick={applyPaste}>{t("ed.a.wizard.pasteApply")}</Button><Button type="button" size="sm" variant="outline" onClick={() => setPaste(null)}>{t("ed.a.wizard.pasteClose")}</Button></div>
     </div>}
     {emptyOwn && <p id="wz-none" role="alert" className="text-xs font-medium text-destructive">{t("ed.a.wizard.val.none")}</p>}
