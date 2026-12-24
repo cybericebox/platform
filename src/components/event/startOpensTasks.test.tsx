@@ -19,14 +19,15 @@ vi.mock("@/api/clientAuth", () => ({
 }));
 vi.mock("@/api/clientEventInfo", () => ({getClientEventInfo: async () => { server.info += 1; if (server.offline) throw new Error("down"); return eventInfo(); }}));
 vi.mock("@/api/participantEventInfo", () => ({getParticipantEventInfo: async () => ({EventID: "e", BoardView: "tiles"})}));
-vi.mock("@/api/participantChallenges", async importOriginal => ({...await importOriginal<typeof import("@/api/participantChallenges")>(), getOwnBoard: async () => {
+// The original is read once, with the mock: a read inside a request would wait in real time, which the fake clock does not see.
+vi.mock("@/api/participantChallenges", async importOriginal => { const original = await importOriginal<typeof import("@/api/participantChallenges")>(); return {...original, getOwnBoard: async () => {
     server.asked.push(Date.now());
-    const {ParticipantChallengeError} = await importOriginal<typeof import("@/api/participantChallenges")>();
+    const {ParticipantChallengeError} = original;
     if (!started()) throw new ParticipantChallengeError(403, 71108);
     return {
     Challenges: [challengeSchema.parse({ID: "00000000-0000-4000-8000-000000000901", EventChallengeID: "00000000-0000-4000-8000-000000000001", Snapshot: {name: "Завдання 1", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: 1, ModuleName: "Група"})],
     Stages: [], ServerNow: new Date().toISOString(), CurrentStage: null, NextOpensAt: null, NextChangeAt: null,
-};}}));
+};}}; });
 vi.mock("./GuestShell", async () => {
     const {ParticipantContext} = await import("./ParticipantShell");
     return {useGuestEvent: () => null, GuestShell: ({event, participant, children}: {event: never; participant?: never; children: React.ReactNode}) => { server.shown = event; return <ParticipantContext.Provider value={participant ?? null}>{children}</ParticipantContext.Provider>; }};
