@@ -77,3 +77,12 @@ LEFT JOIN users u ON u.id = t.updated_by
 WHERE t.id = sqlc.arg(id)
   AND ((sqlc.arg(scope_filter)::text = 'platform' AND t.scope_event_id IS NULL)
     OR t.scope_event_id::text = sqlc.arg(scope_filter)::text);
+
+-- name: BroadcastTemplateUsesFile :one
+-- Whether a saved broadcast template of this very scope (no scope_event_id: the platform) uses the file.
+SELECT EXISTS(SELECT 1
+              FROM file_references r
+                       JOIN notification_broadcast_templates t ON t.id = r.ref_id
+              WHERE r.ref_type = sqlc.arg(ref_type)::text
+                AND r.file_id = sqlc.arg(file_id)
+                AND t.scope_event_id IS NOT DISTINCT FROM sqlc.narg(scope_event_id))::boolean;

@@ -12,6 +12,29 @@ import (
 	"github.com/gofrs/uuid"
 )
 
+const broadcastTemplateUsesFile = `-- name: BroadcastTemplateUsesFile :one
+SELECT EXISTS(SELECT 1
+              FROM file_references r
+                       JOIN notification_broadcast_templates t ON t.id = r.ref_id
+              WHERE r.ref_type = $1::text
+                AND r.file_id = $2
+                AND t.scope_event_id IS NOT DISTINCT FROM $3)::boolean
+`
+
+type BroadcastTemplateUsesFileParams struct {
+	RefType      string        `json:"ref_type"`
+	FileID       uuid.UUID     `json:"file_id"`
+	ScopeEventID uuid.NullUUID `json:"scope_event_id"`
+}
+
+// Whether a saved broadcast template of this very scope (no scope_event_id: the platform) uses the file.
+func (q *Queries) BroadcastTemplateUsesFile(ctx context.Context, arg BroadcastTemplateUsesFileParams) (bool, error) {
+	row := q.db.QueryRow(ctx, broadcastTemplateUsesFile, arg.RefType, arg.FileID, arg.ScopeEventID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createNotificationBroadcastTemplate = `-- name: CreateNotificationBroadcastTemplate :one
 WITH referenced AS (
     INSERT INTO file_references (ref_type, ref_id, file_id)

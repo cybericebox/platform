@@ -73,7 +73,7 @@ func TestBroadcastPictures_SurviveTheMediaCleanup(t *testing.T) {
 	require.False(t, survivesCleanup(t, db, lone), "after the template is deleted the picture goes")
 }
 
-// Migration 0321 gives the rows stored before it the references of their pictures.
+// Migration 0320 gives the rows stored before it the references of their pictures.
 func TestBroadcastPictureReferencesMigrationBackfills(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()

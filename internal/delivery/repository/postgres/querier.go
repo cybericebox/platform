@@ -94,6 +94,8 @@ type Querier interface {
 	AttachEventLabAssignmentBindings(ctx context.Context, labID uuid.NullUUID) (int64, error)
 	AvgDailyActiveSince(ctx context.Context, createdAt time.Time) (float64, error)
 	BlobExists(ctx context.Context, contentHash string) (bool, error)
+	// Whether a saved broadcast template of this very scope (no scope_event_id: the platform) uses the file.
+	BroadcastTemplateUsesFile(ctx context.Context, arg BroadcastTemplateUsesFileParams) (bool, error)
 	// Only a running broadcast can be canceled; the sender stops queuing recipients.
 	CancelNotificationBroadcast(ctx context.Context, id uuid.UUID) (int64, error)
 	// Claims the save for one request: a new row, a failed one, or a pending one without an import job whose claim is older

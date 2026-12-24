@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"io"
+	"slices"
 	"testing"
 
 	"github.com/gofrs/uuid"
@@ -210,6 +211,16 @@ func TestStreamEmailImage_OnlyServesTemplateImageTypes(t *testing.T) {
 type fakeEventImages struct {
 	usable map[uuid.UUID][]uuid.UUID
 	asked  []uuid.UUID
+	// saved lists the files of the saved broadcast templates per scope (uuid.Nil: the platform).
+	saved map[uuid.UUID][]uuid.UUID
+}
+
+func (f *fakeEventImages) SavedBroadcastTemplateUses(_ context.Context, fileID uuid.UUID, scopeEventID *uuid.UUID) (bool, error) {
+	scope := uuid.Nil
+	if scopeEventID != nil {
+		scope = *scopeEventID
+	}
+	return slices.Contains(f.saved[scope], fileID), nil
 }
 
 func (f *fakeEventImages) FileUsableByEvent(_ context.Context, fileID, eventID uuid.UUID) (bool, error) {
@@ -288,15 +299,19 @@ func TestTemplateImages_StreamForEvent(t *testing.T) {
 func TestTemplateImages_ValidateBroadcastBody(t *testing.T) {
 	m := newFakeTemplateMedia()
 	actor := uuid.Must(uuid.NewV7())
-	platformFile := m.addFile("image/png", 3) // referenced by a platform template
-	eventFile := m.addFile("image/png", 3)    // referenced by the event's own template
-	foreign := m.addFile("image/png", 3)      // someone else's avatar
-	own := m.addFile("image/png", 3)          // fresh upload of the sender
+	platformFile := m.addFile("image/png", 3)  // referenced by a platform template
+	eventFile := m.addFile("image/png", 3)     // referenced by the event's own template
+	foreign := m.addFile("image/png", 3)       // someone else's avatar
+	own := m.addFile("image/png", 3)           // fresh upload of the sender
+	platformSaved := m.addFile("image/png", 3) // only a saved platform broadcast template uses it
+	eventSaved := m.addFile("image/png", 3)    // only a saved broadcast template of the event uses it
 	f := m.files[own]
 	f.CreatedBy = uuid.NullUUID{UUID: actor, Valid: true}
 	m.files[own] = f
 	eventID := uuid.Must(uuid.NewV7())
-	src := &fakeEventImages{usable: map[uuid.UUID][]uuid.UUID{uuid.Nil: {platformFile}, eventID: {platformFile, eventFile}}}
+	src := &fakeEventImages{usable: map[uuid.UUID][]uuid.UUID{uuid.Nil: {platformFile}, eventID: {platformFile, eventFile}},
+		saved: map[uuid.UUID][]uuid.UUID{uuid.Nil: {platformSaved}, eventID: {eventSaved}}}
+	otherEvent := uuid.Must(uuid.NewV7())
 	imgs := emailUseCase.NewTemplateImages(m, fakePresets{})
 	ctx := context.Background()
 
@@ -305,6 +320,11 @@ func TestTemplateImages_ValidateBroadcastBody(t *testing.T) {
 		file  uuid.UUID
 		ok    bool
 	}{
+		"platform saved template":     {nil, platformSaved, true},
+		"event saved template":        {&eventID, eventSaved, true},
+		"platform saved, event send":  {&eventID, platformSaved, false},
+		"event saved, platform send":  {nil, eventSaved, false},
+		"event saved, other event":    {&otherEvent, eventSaved, false},
 		"platform template image":     {nil, platformFile, true},
 		"platform sender upload":      {nil, own, true},
 		"platform foreign file":       {nil, foreign, false},
