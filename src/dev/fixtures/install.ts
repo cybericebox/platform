@@ -15,6 +15,7 @@
  *   ?shape=needless|rich                 the linked variant differs only by an answer that reaches the lab (needless) / the rich sample
  *   ?serverError=device|variables|access|profile|description|hint|answer|state|variable|unplaced|ambiguous|variant  a document error with its context on publish (&serverErrorAt=save: on the draft save); ?serverError= clears it
  *   ?room=busy|none                     no free resources now (with / without a later window)
+ *   ?vm=1|nokvm                         a virtual machine «win» in the topology, with its sizes and a screen (nokvm: no node runs it)
  *   ?booked=1                           the author holds a booked window
  *   ?conflict=1                         the next draft write (PUT draft, PATCH identity) answers 409 70922, as if another author had saved meanwhile
  *   ?cables=on|unavailable|off          console lines: ports, cables, a defender block and a seated bot (on: the labs serve them; unavailable: none does), default off
@@ -25,7 +26,7 @@
 import errorsEn from "../../../messages/errors.en.json"
 import {
   FIXTURE_ACCESS, FIXTURE_EXERCISE_ID, FIXTURE_IMAGE_SERVICES, FIXTURE_ME,
-  buildCapabilities, buildDeployStatus, fixtureConsoleCables, fixtureDossier, gatewaysOfTopology, withConsoleLines, type FixtureGateway, buildDraft, buildExercise, buildImportPreview, buildListItem, type DraftShape, type ImportKind, type LabsMode,
+  buildCapabilities, buildDeployStatus, fixtureConsoleCables, fixtureDossier, gatewaysOfTopology, withConsoleLines, withVirtualMachine, FIXTURE_VM_RESOURCES, type FixtureGateway, buildDraft, buildExercise, buildImportPreview, buildListItem, type DraftShape, type ImportKind, type LabsMode,
 } from "./data"
 
 const MARK = "[editor fixtures]"
@@ -109,6 +110,12 @@ export function installFixtures(): void {
   const original = window.fetch.bind(window)
   const draft: ReturnType<typeof buildDraft> & { Revision?: string; UpdatedAt?: string; UpdatedBy?: string | null; UpdatedByName?: string } = buildDraft(switches().shape)
   if (switches().cables !== "off") withConsoleLines(draft)
+  // Kept for the pages reached from the editor (the testing page has a query of its own).
+  const asked = new URLSearchParams(window.location.search).get("vm")
+  if (asked !== null) window.sessionStorage.setItem("cib-editor-fixtures-vm", asked)
+  const machineMode = window.sessionStorage.getItem("cib-editor-fixtures-vm")
+  const machine = Boolean(machineMode)
+  if (machine) withVirtualMachine(draft)
   const exercise: ReturnType<typeof buildExercise> & { DraftRevision?: string; DraftUpdatedAt?: string | null; DraftUpdatedBy?: string | null; DraftUpdatedByName?: string } = buildExercise()
   // The revision of the working copy: UTC with six fractional digits, like the daemon; each write makes a new one.
   let micros = 0
@@ -179,6 +186,8 @@ export function installFixtures(): void {
     if (path === "/api/exercises/access") return json(FIXTURE_ACCESS)
     if (path === "/api/exercises/capabilities") {
       const caps = buildCapabilities(sw.labs, sw.maxGateways)
+      const lab = caps.LabCapabilities && machine ? { ...caps.LabCapabilities, Profiles: { ...caps.LabCapabilities.Profiles, vm: machineMode === "nokvm" ? "none" as const : "all" as const }, Access: { ...caps.LabCapabilities.Access, vnc: "all" as const } } : caps.LabCapabilities
+      if (machine) Object.assign(caps, { LabCapabilities: lab, Resources: { ...caps.Resources, VM: FIXTURE_VM_RESOURCES(caps.Resources) } })
       return json({
         ...caps, ConsoleCablesAvailable: sw.cables !== "unavailable",
         LabCapabilities: caps.LabCapabilities ? { ...caps.LabCapabilities, ConsoleCables: sw.cables === "unavailable" ? "none" : "all" } : caps.LabCapabilities,
@@ -269,11 +278,18 @@ export function installFixtures(): void {
       const d = deploys.get(lab[1])
       const rest = lab[2] ?? ""
       if (!d) return fail(404, 72801, "deploy not found")
-      if (rest === "" && method === "GET") return json(deployStatus(d.startedAt, sw, d.gateways))
+      if (rest === "" && method === "GET") {
+        const status = deployStatus(d.startedAt, sw, d.gateways) as { Ready?: boolean; Devices?: Record<string, unknown>[] }
+        return json(machine && status.Ready ? { ...status, Devices: [...(status.Devices ?? []), { Name: "win", Ready: true, Guest: { GuestAgent: true, ClipboardAgent: false } }] } : status)
+      }
       if (rest === "" && method === "DELETE") { deploys.delete(d.id); return empty() }
       if (rest === "/dossier" && method === "GET") {
         if (sw.cables === "off") return json({ Declared: false, Links: [], Forbidden: [], Credentials: [], Topology: "full", Operates: [] })
         return (deployStatus(d.startedAt, sw, d.gateways) as { Ready?: boolean }).Ready ? json(fixtureDossier()) : fail(409, 70959, "the lab is not ready")
+      }
+      if (rest === "/link" && b.Access === "vnc") {
+        const page = `<body style="font:14px sans-serif;background:#1d4e89;color:#fff;margin:0;padding:24px">${String(b.Device)}: virtual machine screen fixture</body>`
+        return json({ URL: URL.createObjectURL(new Blob([page], { type: "text/html" })), Grant: "fixture", ExpiresAt: new Date(Date.now() + 60_000).toISOString() })
       }
       if (rest === "/link" && b.Access === "terminal") {
         if (sw.console === "none") return fail(404, 33518, "the lab has no console for this device")

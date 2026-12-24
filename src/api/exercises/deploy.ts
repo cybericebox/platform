@@ -103,6 +103,8 @@ export type DeployDeviceStatus = {
   Scheduling?: DeviceScheduling | null
   /** null for a device without state persistence. */
   Snapshot?: DeviceSnapshot | null
+  /** What answers inside a virtual machine; absent until the laboratory has reported. */
+  Guest?: { ClipboardAgent: boolean; GuestAgent: boolean } | null
 }
 
 export type DeployAccess = {
@@ -253,7 +255,7 @@ export function deployStatus(group: string): Promise<DeployStatus> {
 export type DeployLink = { URL: string; Grant: string; ExpiresAt: string }
 
 /** Which way into the device a link opens: its web port or its browser console. */
-export type DeployLinkAccess = "http" | "terminal"
+export type DeployLinkAccess = "http" | "terminal" | "vnc"
 
 /**
  * What opens a web device (or the console of a device) of a ready test deploy: the endpoint
@@ -262,7 +264,7 @@ export type DeployLinkAccess = "http" | "terminal"
  * refused, so an old-shape link fails closed.
  */
 export async function openDeployLink(group: string, device: string, port: number, access: DeployLinkAccess = "http"): Promise<DeployLink> {
-  const link = await apiPost<DeployLink>(`${BASE}/deploys/${encodeURIComponent(group)}/link`, access === "terminal" ? { Device: device, Access: "terminal" } : { Device: device, Port: port })
+  const link = await apiPost<DeployLink>(`${BASE}/deploys/${encodeURIComponent(group)}/link`, access !== "http" ? { Device: device, Access: access } : { Device: device, Port: port })
   if (typeof link?.URL !== "string" || /[?#]/.test(link.URL) || typeof link.Grant !== "string" || link.Grant === "") throw new Error("Invalid lab access answer")
   return link
 }

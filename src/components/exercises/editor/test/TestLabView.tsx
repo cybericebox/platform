@@ -131,6 +131,8 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const [schemaFull, setSchemaFull] = useState(false)
   const [resetDevice, setResetDevice] = useState<string | null>(null)
   const [consoleDevice, setConsoleDevice] = useState<string | null>(null)
+  // The panel beside the task shows a terminal or the screen of a virtual machine.
+  const [panelAccess, setPanelAccess] = useState<"terminal" | "vnc">("terminal")
   const consoleRef = useRef<HTMLDivElement>(null)
   const wide = useMedia(WIDE_QUERY)
   // The hook's methods are stable; the whole object changes on every state change.
@@ -251,13 +253,18 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
 
   // The console: the placeholder in the task text and the buttons on a device open the same panel.
   const consoleSupport = support({ access: "terminal" })
-  const openConsole = useCallback((device: string) => {
+  const screenSupport = support({ access: "vnc" })
+  const openPanel = useCallback((device: string, access: "terminal" | "vnc") => {
+    setPanelAccess(access)
     setConsoleDevice(device)
     setSheetOpen(false)
     window.setTimeout(() => consoleRef.current?.scrollIntoView?.({ block: "nearest" }), 0)
   }, [])
 
+  const openConsole = useCallback((device: string) => openPanel(device, "terminal"), [openPanel])
+
   const actions: DeviceActions = {
+    openScreen: (device) => openPanel(device, "vnc"),
     openWeb: (device, port) => deploy.openLink(device, port),
     openConsole,
     askReset: setResetDevice,
@@ -394,7 +401,7 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
                     prev={step(index - 1, "prev")} next={step(index + 1, "next")} />}
                 </div>
                 {consoleDevice && deploy.deployId && <div ref={consoleRef} className="min-w-0 @[980px]:sticky @[980px]:top-0 @[980px]:w-[46%] @[980px]:shrink-0">
-                  <ConsolePanel key={consoleDevice} deployId={deploy.deployId} device={consoleDevice} allowed={consoleSupport.state !== "disabled"} reason={consoleSupport.state === "disabled" ? consoleSupport.reason : ""}
+                  <ConsolePanel key={`${panelAccess}:${consoleDevice}`} deployId={deploy.deployId} device={consoleDevice} access={panelAccess} allowed={(panelAccess === "vnc" ? screenSupport : consoleSupport).state !== "disabled"} reason={(panelAccess === "vnc" ? screenSupport : consoleSupport).state === "disabled" ? (panelAccess === "vnc" ? screenSupport : consoleSupport).reason : ""}
                     onClose={() => setConsoleDevice(null)} className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background" />
                 </div>}
               </div>

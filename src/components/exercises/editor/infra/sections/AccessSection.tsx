@@ -3,7 +3,6 @@
 import { useFormContext, useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
 import { ACCESS_KINDS, type AccessKind } from "@/api/exercises/model"
-import { Switch } from "@/components/ui/switch"
 import type { SelectMenuOption } from "@/components/ui/select-menu"
 import { emptyAccess } from "@/lib/editor/schemas/infra"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
