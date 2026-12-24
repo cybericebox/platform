@@ -348,7 +348,7 @@ func (u *EventUseCase) CreateEventInAppTemplate(ctx context.Context, eventID uui
 	if !notificationTypes.IsEventScoped(notificationTypes.NotificationType(in.NotificationType)) {
 		return inAppModel.InAppTemplate{}, notificationModel.ErrTemplateTypeNotEventScoped.Err()
 	}
-	if err := validateEventInAppTemplate(notificationTypes.NotificationType(in.NotificationType), in.Title, in.Body, in.Link, in.Actions); err != nil {
+	if err := validateEventInAppTemplate(notificationTypes.NotificationType(in.NotificationType), in.Title, in.Body, in.Link, in.Actions, in.TitleEn, in.BodyEn); err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
 	in.ScopeEventID = &eventID
@@ -416,6 +416,8 @@ func (u *EventUseCase) CustomizeEventInAppTemplate(ctx context.Context, eventID,
 		Title:            source.Title,
 		Body:             source.Body,
 		Link:             source.Link,
+		TitleEn:          source.TitleEn,
+		BodyEn:           source.BodyEn,
 		Icon:             source.Icon,
 		Tone:             source.Tone,
 		AccentColor:      source.AccentColor,
@@ -436,7 +438,7 @@ func (u *EventUseCase) UpdateEventInAppTemplate(ctx context.Context, eventID uui
 	if err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
-	if err := validateEventInAppTemplate(notificationTypes.NotificationType(template.NotificationType), in.Title, in.Body, in.Link, in.Actions); err != nil {
+	if err := validateEventInAppTemplate(notificationTypes.NotificationType(template.NotificationType), in.Title, in.Body, in.Link, in.Actions, in.TitleEn, in.BodyEn); err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
 	updated, err := u.inAppTemplates.UpdateDraft(ctx, in)
@@ -480,7 +482,7 @@ func (u *EventUseCase) PublishEventInAppTemplate(ctx context.Context, eventID, t
 	if err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
-	if err := validateEventInAppTemplate(notificationTypes.NotificationType(template.NotificationType), template.Title, template.Body, template.Link, template.Actions); err != nil {
+	if err := validateEventInAppTemplate(notificationTypes.NotificationType(template.NotificationType), template.Title, template.Body, template.Link, template.Actions, template.TitleEn, template.BodyEn); err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
 	published, err := u.inAppTemplates.Publish(ctx, templateID, updatedBy)
@@ -623,8 +625,9 @@ func validateEventEmailTemplate(typ notificationTypes.NotificationType, subject,
 	return render.ValidateStyling(styling)
 }
 
-func validateEventInAppTemplate(typ notificationTypes.NotificationType, title, body, link string, actions json.RawMessage) error {
-	if err := notificationTypes.ValidateTemplateVariables(typ, notificationTypes.NotificationChannelInApp, title, body, link); err != nil {
+func validateEventInAppTemplate(typ notificationTypes.NotificationType, title, body, link string, actions json.RawMessage, english ...string) error {
+	texts := append([]string{title, body, link}, english...)
+	if err := notificationTypes.ValidateTemplateVariables(typ, notificationTypes.NotificationChannelInApp, texts...); err != nil {
 		return notificationModel.ErrInvalidTemplateVariables.WithError(err).Err()
 	}
 	if !inAppModel.ValidLink(link, true) || !inAppModel.ValidActions(actions, true) {

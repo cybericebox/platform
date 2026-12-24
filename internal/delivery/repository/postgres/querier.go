@@ -667,6 +667,9 @@ type Querier interface {
 	// to) together with a team of that case: the only pairs whose timeline a juror who is no organiser reads.
 	FairPlayTeamsStandTogether(ctx context.Context, arg FairPlayTeamsStandTogetherParams) (bool, error)
 	FairplayFindingExists(ctx context.Context, id uuid.UUID) (bool, error)
+	// Gives the published platform template its English default, only while its Ukrainian text is still the default
+	// one: a text somebody rewrote has no English until they write it.
+	FillInAppTemplateEnglish(ctx context.Context, arg FillInAppTemplateEnglishParams) (int64, error)
 	// Final disposal follows a persisted exact tombstone and retired children,
 	// never a names-only command result or an absent monitoring frame.
 	FinalizeRetiredLabGroupPlacement(ctx context.Context, arg FinalizeRetiredLabGroupPlacementParams) (int64, error)

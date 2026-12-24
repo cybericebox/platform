@@ -74,10 +74,13 @@ type (
 
 	// Banner is one banner of the list, whatever its source.
 	Banner struct {
-		ID          string
-		Kind        string
-		Title       string
-		Text        string
+		ID    string
+		Kind  string
+		Title string
+		Text  string
+		// TitleEn and TextEn are the English copy of a personal banner; empty when there is none.
+		TitleEn     string
+		TextEn      string
 		LinkURL     string
 		LinkLabel   string
 		Level       siteBannerModel.Level
@@ -225,7 +228,7 @@ func personalBanner(n inboxModel.InAppNotification) Banner {
 		level = siteBannerModel.LevelCritical
 	}
 	return Banner{
-		ID: n.ID.String(), Kind: KindPersonal, Title: n.Title, Text: n.Body, LinkURL: n.Link, Level: level,
+		ID: n.ID.String(), Kind: KindPersonal, Title: n.Title, Text: n.Body, TitleEn: n.TitleEn, TextEn: n.BodyEn, LinkURL: n.Link, Level: level,
 		Dismissible: n.Dismissible, Version: n.CreatedAt.UnixMilli(), createdAt: n.CreatedAt,
 	}
 }

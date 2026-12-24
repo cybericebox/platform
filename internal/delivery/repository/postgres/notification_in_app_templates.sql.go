@@ -15,8 +15,8 @@ import (
 const createInAppTemplate = `-- name: CreateInAppTemplate :one
 INSERT INTO notification_in_app_templates
 (id, notification_type, status, title, body, link, icon, tone, accent_color, surface, auto_dismiss_ms, actions,
- dismissible, updated_by_user_id, scope_event_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id
+ dismissible, updated_by_user_id, scope_event_id, title_en, body_en)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id, title_en, body_en
 `
 
 type CreateInAppTemplateParams struct {
@@ -35,6 +35,8 @@ type CreateInAppTemplateParams struct {
 	Dismissible      bool          `json:"dismissible"`
 	UpdatedByUserID  uuid.NullUUID `json:"updated_by_user_id"`
 	ScopeEventID     uuid.NullUUID `json:"scope_event_id"`
+	TitleEn          string        `json:"title_en"`
+	BodyEn           string        `json:"body_en"`
 }
 
 func (q *Queries) CreateInAppTemplate(ctx context.Context, arg CreateInAppTemplateParams) (NotificationInAppTemplate, error) {
@@ -54,6 +56,8 @@ func (q *Queries) CreateInAppTemplate(ctx context.Context, arg CreateInAppTempla
 		arg.Dismissible,
 		arg.UpdatedByUserID,
 		arg.ScopeEventID,
+		arg.TitleEn,
+		arg.BodyEn,
 	)
 	var i NotificationInAppTemplate
 	err := row.Scan(
@@ -75,6 +79,8 @@ func (q *Queries) CreateInAppTemplate(ctx context.Context, arg CreateInAppTempla
 		&i.UpdatedByUserID,
 		&i.Dismissible,
 		&i.ScopeEventID,
+		&i.TitleEn,
+		&i.BodyEn,
 	)
 	return i, err
 }
@@ -116,8 +122,45 @@ func (q *Queries) DeleteInAppTemplate(ctx context.Context, id uuid.UUID) (int64,
 	return result.RowsAffected(), nil
 }
 
+const fillInAppTemplateEnglish = `-- name: FillInAppTemplateEnglish :execrows
+UPDATE notification_in_app_templates
+SET title_en = $1,
+    body_en  = $2
+WHERE notification_type = $3
+  AND scope_event_id IS NULL
+  AND status = 'published'
+  AND title = $4
+  AND body = $5
+  AND title_en = ''
+  AND body_en = ''
+`
+
+type FillInAppTemplateEnglishParams struct {
+	TitleEn          string `json:"title_en"`
+	BodyEn           string `json:"body_en"`
+	NotificationType string `json:"notification_type"`
+	Title            string `json:"title"`
+	Body             string `json:"body"`
+}
+
+// Gives the published platform template its English default, only while its Ukrainian text is still the default
+// one: a text somebody rewrote has no English until they write it.
+func (q *Queries) FillInAppTemplateEnglish(ctx context.Context, arg FillInAppTemplateEnglishParams) (int64, error) {
+	result, err := q.db.Exec(ctx, fillInAppTemplateEnglish,
+		arg.TitleEn,
+		arg.BodyEn,
+		arg.NotificationType,
+		arg.Title,
+		arg.Body,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getInAppTemplate = `-- name: GetInAppTemplate :one
-SELECT id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id
+SELECT id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id, title_en, body_en
 FROM notification_in_app_templates
 WHERE id = $1
 `
@@ -144,12 +187,14 @@ func (q *Queries) GetInAppTemplate(ctx context.Context, id uuid.UUID) (Notificat
 		&i.UpdatedByUserID,
 		&i.Dismissible,
 		&i.ScopeEventID,
+		&i.TitleEn,
+		&i.BodyEn,
 	)
 	return i, err
 }
 
 const getPublishedInAppTemplate = `-- name: GetPublishedInAppTemplate :one
-SELECT id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id
+SELECT id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id, title_en, body_en
 FROM notification_in_app_templates
 WHERE notification_type = $1
   AND status = 'published'
@@ -185,12 +230,14 @@ func (q *Queries) GetPublishedInAppTemplate(ctx context.Context, arg GetPublishe
 		&i.UpdatedByUserID,
 		&i.Dismissible,
 		&i.ScopeEventID,
+		&i.TitleEn,
+		&i.BodyEn,
 	)
 	return i, err
 }
 
 const listInAppTemplates = `-- name: ListInAppTemplates :many
-SELECT id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id
+SELECT id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id, title_en, body_en
 FROM notification_in_app_templates
 WHERE ($1::text = '' OR notification_type = $1::text)
   AND ($2::text = '' OR status = $2::text)
@@ -232,6 +279,8 @@ func (q *Queries) ListInAppTemplates(ctx context.Context, arg ListInAppTemplates
 			&i.UpdatedByUserID,
 			&i.Dismissible,
 			&i.ScopeEventID,
+			&i.TitleEn,
+			&i.BodyEn,
 		); err != nil {
 			return nil, err
 		}
@@ -267,7 +316,7 @@ WHERE notification_in_app_templates.id = $2
   -- dependency the two writable CTEs have no ordering guarantee and can both
   -- touch the partial unique index "one published per (type, scope)" in the
   -- same instant, raising a spurious 23505 even though the end state is valid.
-  AND (SELECT count(*) FROM demoted) IS NOT NULL RETURNING id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id
+  AND (SELECT count(*) FROM demoted) IS NOT NULL RETURNING id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id, title_en, body_en
 `
 
 type PublishInAppTemplateParams struct {
@@ -297,19 +346,21 @@ func (q *Queries) PublishInAppTemplate(ctx context.Context, arg PublishInAppTemp
 		&i.UpdatedByUserID,
 		&i.Dismissible,
 		&i.ScopeEventID,
+		&i.TitleEn,
+		&i.BodyEn,
 	)
 	return i, err
 }
 
 const rollbackInAppTemplate = `-- name: RollbackInAppTemplate :one
-WITH src AS (SELECT id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id
+WITH src AS (SELECT id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id, title_en, body_en
              FROM notification_in_app_templates
              WHERE notification_in_app_templates.id = $3
                AND status IN ('published', 'unpublished'))
 INSERT
 INTO notification_in_app_templates
 (id, notification_type, status, title, body, link, icon, tone, accent_color, surface, auto_dismiss_ms, actions,
- dismissible, updated_by_user_id, scope_event_id)
+ dismissible, updated_by_user_id, scope_event_id, title_en, body_en)
 SELECT $1,
        notification_type,
        'draft',
@@ -324,13 +375,17 @@ SELECT $1,
        actions,
        dismissible,
        $2,
-       scope_event_id
+       scope_event_id,
+       title_en,
+       body_en
 FROM src
 WHERE true
 ON CONFLICT (notification_type, (COALESCE(scope_event_id, '00000000-0000-0000-0000-000000000000'::uuid)))
     WHERE status = 'draft'
 DO UPDATE SET title = EXCLUDED.title,
               body = EXCLUDED.body,
+              title_en = EXCLUDED.title_en,
+              body_en = EXCLUDED.body_en,
               link = EXCLUDED.link,
               icon = EXCLUDED.icon,
               tone = EXCLUDED.tone,
@@ -341,7 +396,7 @@ DO UPDATE SET title = EXCLUDED.title,
               dismissible = EXCLUDED.dismissible,
               updated_by_user_id = EXCLUDED.updated_by_user_id,
               updated_at = now()
-RETURNING id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id
+RETURNING id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id, title_en, body_en
 `
 
 type RollbackInAppTemplateParams struct {
@@ -372,6 +427,8 @@ func (q *Queries) RollbackInAppTemplate(ctx context.Context, arg RollbackInAppTe
 		&i.UpdatedByUserID,
 		&i.Dismissible,
 		&i.ScopeEventID,
+		&i.TitleEn,
+		&i.BodyEn,
 	)
 	return i, err
 }
@@ -389,9 +446,11 @@ SET title              = $2,
     actions            = $10,
     dismissible        = $11,
     updated_by_user_id = $12,
+    title_en           = $13,
+    body_en            = $14,
     updated_at         = now()
 WHERE id = $1
-  AND status = 'draft' RETURNING id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id
+  AND status = 'draft' RETURNING id, notification_type, status, title, body, link, created_at, updated_at, icon, tone, accent_color, surface, auto_dismiss_ms, actions, published_at, updated_by_user_id, dismissible, scope_event_id, title_en, body_en
 `
 
 type UpdateInAppTemplateParams struct {
@@ -407,6 +466,8 @@ type UpdateInAppTemplateParams struct {
 	Actions         []byte        `json:"actions"`
 	Dismissible     bool          `json:"dismissible"`
 	UpdatedByUserID uuid.NullUUID `json:"updated_by_user_id"`
+	TitleEn         string        `json:"title_en"`
+	BodyEn          string        `json:"body_en"`
 }
 
 func (q *Queries) UpdateInAppTemplate(ctx context.Context, arg UpdateInAppTemplateParams) (NotificationInAppTemplate, error) {
@@ -423,6 +484,8 @@ func (q *Queries) UpdateInAppTemplate(ctx context.Context, arg UpdateInAppTempla
 		arg.Actions,
 		arg.Dismissible,
 		arg.UpdatedByUserID,
+		arg.TitleEn,
+		arg.BodyEn,
 	)
 	var i NotificationInAppTemplate
 	err := row.Scan(
@@ -444,6 +507,8 @@ func (q *Queries) UpdateInAppTemplate(ctx context.Context, arg UpdateInAppTempla
 		&i.UpdatedByUserID,
 		&i.Dismissible,
 		&i.ScopeEventID,
+		&i.TitleEn,
+		&i.BodyEn,
 	)
 	return i, err
 }

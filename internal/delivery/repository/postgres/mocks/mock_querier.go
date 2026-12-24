@@ -5572,6 +5572,21 @@ func (mr *MockQuerierMockRecorder) FairplayFindingExists(ctx, id any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FairplayFindingExists", reflect.TypeOf((*MockQuerier)(nil).FairplayFindingExists), ctx, id)
 }
 
+// FillInAppTemplateEnglish mocks base method.
+func (m *MockQuerier) FillInAppTemplateEnglish(ctx context.Context, arg postgres.FillInAppTemplateEnglishParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FillInAppTemplateEnglish", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FillInAppTemplateEnglish indicates an expected call of FillInAppTemplateEnglish.
+func (mr *MockQuerierMockRecorder) FillInAppTemplateEnglish(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FillInAppTemplateEnglish", reflect.TypeOf((*MockQuerier)(nil).FillInAppTemplateEnglish), ctx, arg)
+}
+
 // FinalizeRetiredLabGroupPlacement mocks base method.
 func (m *MockQuerier) FinalizeRetiredLabGroupPlacement(ctx context.Context, arg postgres.FinalizeRetiredLabGroupPlacementParams) (int64, error) {
 	m.ctrl.T.Helper()

@@ -40,7 +40,7 @@ func (u *NotificationInAppTemplateUseCase) CreateInAppTemplate(
 	ctx context.Context,
 	in inAppModel.CreateTemplateInput,
 ) (inAppModel.InAppTemplate, error) {
-	if err := validateInAppTemplate(notificationTypes.NotificationType(in.NotificationType), in.Title, in.Body, in.Link, in.Actions); err != nil {
+	if err := validateInAppTemplate(notificationTypes.NotificationType(in.NotificationType), in.Title, in.Body, in.Link, in.Actions, in.TitleEn, in.BodyEn); err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
 	created, err := u.templates.CreateDraft(ctx, inAppModel.NewDraft(in))
@@ -87,7 +87,7 @@ func (u *NotificationInAppTemplateUseCase) UpdateInAppTemplate(
 	if err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
-	if err := validateInAppTemplate(notificationTypes.NotificationType(existing.NotificationType), in.Title, in.Body, in.Link, in.Actions); err != nil {
+	if err := validateInAppTemplate(notificationTypes.NotificationType(existing.NotificationType), in.Title, in.Body, in.Link, in.Actions, in.TitleEn, in.BodyEn); err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
 	tpl, err := u.templates.UpdateDraft(ctx, in)
@@ -166,7 +166,7 @@ func (u *NotificationInAppTemplateUseCase) PublishInAppTemplate(
 	if err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
-	if err := validateInAppTemplate(notificationTypes.NotificationType(template.NotificationType), template.Title, template.Body, template.Link, template.Actions); err != nil {
+	if err := validateInAppTemplate(notificationTypes.NotificationType(template.NotificationType), template.Title, template.Body, template.Link, template.Actions, template.TitleEn, template.BodyEn); err != nil {
 		return inAppModel.InAppTemplate{}, err
 	}
 	tpl, err := u.templates.Publish(ctx, id, updatedBy)
@@ -181,8 +181,9 @@ func (u *NotificationInAppTemplateUseCase) PublishInAppTemplate(
 	return tpl, nil
 }
 
-func validateInAppTemplate(typ notificationTypes.NotificationType, title, body, link string, actions json.RawMessage) error {
-	if err := notificationTypes.ValidateTemplateVariables(typ, notificationTypes.NotificationChannelInApp, title, body, link); err != nil {
+func validateInAppTemplate(typ notificationTypes.NotificationType, title, body, link string, actions json.RawMessage, english ...string) error {
+	texts := append([]string{title, body, link}, english...)
+	if err := notificationTypes.ValidateTemplateVariables(typ, notificationTypes.NotificationChannelInApp, texts...); err != nil {
 		return notificationModel.ErrInvalidTemplateVariables.WithError(err).Err()
 	}
 	if !inAppModel.ValidLink(link, true) || !inAppModel.ValidActions(actions, true) {

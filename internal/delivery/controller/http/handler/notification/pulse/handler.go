@@ -63,9 +63,12 @@ type (
 		ID string `json:"ID"`
 		// Kind is site (authored), system (raised by the platform, the freeze) or personal (a banner
 		// notification of the signed-in user; only these can be dismissed on the server).
-		Kind        string `json:"Kind" enums:"site,system,personal"`
-		Title       string `json:"Title"`
-		Text        string `json:"Text"`
+		Kind  string `json:"Kind" enums:"site,system,personal"`
+		Title string `json:"Title"`
+		Text  string `json:"Text"`
+		// TitleEn and TextEn are the English copy of a personal banner; empty when there is none.
+		TitleEn     string `json:"TitleEn"`
+		TextEn      string `json:"TextEn"`
 		LinkURL     string `json:"LinkURL"`
 		LinkLabel   string `json:"LinkLabel"`
 		Level       string `json:"Level" enums:"info,warning,critical"`
@@ -162,7 +165,7 @@ func (h *Handler) banners(ctx *gin.Context) {
 	out := make([]bannerResponse, 0, len(list.Items))
 	for _, b := range list.Items {
 		out = append(out, bannerResponse{
-			ID: b.ID, Kind: b.Kind, Title: b.Title, Text: b.Text, LinkURL: b.LinkURL, LinkLabel: b.LinkLabel,
+			ID: b.ID, Kind: b.Kind, Title: b.Title, Text: b.Text, TitleEn: b.TitleEn, TextEn: b.TextEn, LinkURL: b.LinkURL, LinkLabel: b.LinkLabel,
 			Level: string(b.Level), Dismissible: b.Dismissible, Version: b.Version,
 		})
 	}

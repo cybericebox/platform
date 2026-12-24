@@ -1209,6 +1209,8 @@ type NotificationInAppTemplate struct {
 	UpdatedByUserID  uuid.NullUUID      `json:"updated_by_user_id"`
 	Dismissible      bool               `json:"dismissible"`
 	ScopeEventID     uuid.NullUUID      `json:"scope_event_id"`
+	TitleEn          string             `json:"title_en"`
+	BodyEn           string             `json:"body_en"`
 }
 
 type NotificationSetting struct {

@@ -23,8 +23,8 @@ ORDER BY notification_type, updated_at DESC;
 -- name: CreateInAppTemplate :one
 INSERT INTO notification_in_app_templates
 (id, notification_type, status, title, body, link, icon, tone, accent_color, surface, auto_dismiss_ms, actions,
- dismissible, updated_by_user_id, scope_event_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *;
+ dismissible, updated_by_user_id, scope_event_id, title_en, body_en)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING *;
 
 -- name: UpdateInAppTemplate :one
 UPDATE notification_in_app_templates
@@ -39,6 +39,8 @@ SET title              = $2,
     actions            = $10,
     dismissible        = $11,
     updated_by_user_id = $12,
+    title_en           = $13,
+    body_en            = $14,
     updated_at         = now()
 WHERE id = $1
   AND status = 'draft' RETURNING *;
@@ -83,7 +85,7 @@ WITH src AS (SELECT *
 INSERT
 INTO notification_in_app_templates
 (id, notification_type, status, title, body, link, icon, tone, accent_color, surface, auto_dismiss_ms, actions,
- dismissible, updated_by_user_id, scope_event_id)
+ dismissible, updated_by_user_id, scope_event_id, title_en, body_en)
 SELECT sqlc.arg(new_id),
        notification_type,
        'draft',
@@ -98,13 +100,17 @@ SELECT sqlc.arg(new_id),
        actions,
        dismissible,
        sqlc.arg(updated_by_user_id),
-       scope_event_id
+       scope_event_id,
+       title_en,
+       body_en
 FROM src
 WHERE true
 ON CONFLICT (notification_type, (COALESCE(scope_event_id, '00000000-0000-0000-0000-000000000000'::uuid)))
     WHERE status = 'draft'
 DO UPDATE SET title = EXCLUDED.title,
               body = EXCLUDED.body,
+              title_en = EXCLUDED.title_en,
+              body_en = EXCLUDED.body_en,
               link = EXCLUDED.link,
               icon = EXCLUDED.icon,
               tone = EXCLUDED.tone,
@@ -124,3 +130,17 @@ DELETE
 FROM notification_in_app_templates
 WHERE scope_event_id = sqlc.arg(scope_event_id)::uuid
   AND notification_type = sqlc.arg(notification_type)::text;
+
+-- name: FillInAppTemplateEnglish :execrows
+-- Gives the published platform template its English default, only while its Ukrainian text is still the default
+-- one: a text somebody rewrote has no English until they write it.
+UPDATE notification_in_app_templates
+SET title_en = sqlc.arg(title_en),
+    body_en  = sqlc.arg(body_en)
+WHERE notification_type = sqlc.arg(notification_type)
+  AND scope_event_id IS NULL
+  AND status = 'published'
+  AND title = sqlc.arg(title)
+  AND body = sqlc.arg(body)
+  AND title_en = ''
+  AND body_en = '';

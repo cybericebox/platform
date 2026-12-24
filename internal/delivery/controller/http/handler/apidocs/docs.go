@@ -39765,6 +39765,9 @@ const docTemplate = `{
                 "Body": {
                     "type": "string"
                 },
+                "BodyEn": {
+                    "type": "string"
+                },
                 "Dismissible": {
                     "type": "boolean"
                 },
@@ -39781,6 +39784,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and BodyEn are the optional English copy; empty means there is none.",
                     "type": "string"
                 },
                 "Tone": {
@@ -39801,6 +39808,9 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "Body": {
+                    "type": "string"
+                },
+                "BodyEn": {
                     "type": "string"
                 },
                 "CreatedAt": {
@@ -39842,6 +39852,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and BodyEn are the optional English copy; empty means there is none.",
                     "type": "string"
                 },
                 "Tone": {
@@ -54693,6 +54707,9 @@ const docTemplate = `{
                 "Body": {
                     "type": "string"
                 },
+                "BodyEn": {
+                    "type": "string"
+                },
                 "Category": {
                     "description": "Category is the inbox tab, computed by the server.",
                     "type": "string",
@@ -54760,6 +54777,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and BodyEn are the English copy; empty when the message has none (show Title and Body then).",
                     "type": "string"
                 },
                 "Tone": {
@@ -58626,7 +58647,14 @@ const docTemplate = `{
                 "Text": {
                     "type": "string"
                 },
+                "TextEn": {
+                    "type": "string"
+                },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and TextEn are the English copy of a personal banner; empty when there is none.",
                     "type": "string"
                 },
                 "Version": {
@@ -60115,6 +60143,9 @@ const docTemplate = `{
                 "Body": {
                     "type": "string"
                 },
+                "BodyEn": {
+                    "type": "string"
+                },
                 "Dismissible": {
                     "type": "boolean"
                 },
@@ -60131,6 +60162,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and BodyEn are the optional English copy; empty means there is none.",
                     "type": "string"
                 },
                 "Tone": {
@@ -60311,6 +60346,9 @@ const docTemplate = `{
                 "Body": {
                     "type": "string"
                 },
+                "BodyEn": {
+                    "type": "string"
+                },
                 "CreatedAt": {
                     "type": "string"
                 },
@@ -60339,6 +60377,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and BodyEn are the optional English copy; empty means there is none.",
                     "type": "string"
                 },
                 "Tone": {
@@ -60421,6 +60463,9 @@ const docTemplate = `{
                 "Body": {
                     "type": "string"
                 },
+                "BodyEn": {
+                    "type": "string"
+                },
                 "Dismissible": {
                     "type": "boolean"
                 },
@@ -60434,6 +60479,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Title": {
+                    "type": "string"
+                },
+                "TitleEn": {
+                    "description": "TitleEn and BodyEn are the optional English copy; empty means there is none.",
                     "type": "string"
                 },
                 "Tone": {

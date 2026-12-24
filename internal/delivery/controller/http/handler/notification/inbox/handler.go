@@ -41,9 +41,12 @@ type (
 )
 
 type notificationResponse struct {
-	ID            uuid.UUID       `json:"ID"`
-	Title         string          `json:"Title"`
-	Body          string          `json:"Body"`
+	ID    uuid.UUID `json:"ID"`
+	Title string    `json:"Title"`
+	Body  string    `json:"Body"`
+	// TitleEn and BodyEn are the English copy; empty when the message has none (show Title and Body then).
+	TitleEn       string          `json:"TitleEn"`
+	BodyEn        string          `json:"BodyEn"`
 	Link          string          `json:"Link"`
 	Icon          string          `json:"Icon"`
 	Tone          string          `json:"Tone"`
@@ -108,11 +111,13 @@ type listResponse struct {
 
 func toResponse(n inboxModel.InAppNotification) notificationResponse {
 	out := notificationResponse{
-		ID:    n.ID,
-		Title: n.Title,
-		Body:  n.Body,
-		Link:  n.Link,
-		Icon:  n.Icon, Tone: n.Tone, AccentColor: n.AccentColor, Surface: n.Surface,
+		ID:      n.ID,
+		Title:   n.Title,
+		Body:    n.Body,
+		TitleEn: n.TitleEn,
+		BodyEn:  n.BodyEn,
+		Link:    n.Link,
+		Icon:    n.Icon, Tone: n.Tone, AccentColor: n.AccentColor, Surface: n.Surface,
 		AutoDismissMs: n.AutoDismissMs, Actions: n.Actions, Dismissible: n.Dismissible,
 		ReadAt:    n.ReadAt,
 		CreatedAt: n.CreatedAt,

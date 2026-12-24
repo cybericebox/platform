@@ -242,6 +242,8 @@ func toDomain(row inboxRow) inboxModel.InAppNotification {
 		UserID:         row.UserID,
 		Title:          row.Title,
 		Body:           row.Body,
+		TitleEn:        row.TitleEn,
+		BodyEn:         row.BodyEn,
 		Link:           row.Link,
 		Icon:           row.Icon,
 		Tone:           row.Tone,
@@ -261,6 +263,8 @@ func toDomain(row inboxRow) inboxModel.InAppNotification {
 type Delivery struct {
 	Title         string
 	Body          string
+	TitleEn       string
+	BodyEn        string
 	Link          string
 	Icon          string
 	Tone          string
@@ -281,6 +285,8 @@ func (r *Repository) Deliver(ctx context.Context, userID uuid.UUID, d Delivery) 
 		UserID:        userID,
 		Title:         d.Title,
 		Body:          d.Body,
+		TitleEn:       d.TitleEn,
+		BodyEn:        d.BodyEn,
 		Link:          d.Link,
 		Icon:          d.Icon,
 		Tone:          d.Tone,
