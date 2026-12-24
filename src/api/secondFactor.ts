@@ -1,19 +1,11 @@
-// The second factor of the account and the step-up (the confirmation). The same names as in id-frontend; here only what a
-// confirmation needs: the factors are managed on ID.
-import { apiGet, apiPost, STEP_UP_REQUIRED } from "@/api/client"
+// The step-up (the confirmation) of the signed-in person, as far as a site that waits for it needs. The confirmation
+// itself happens on ID, in its window (lib/confirmWindow); the factors are managed on ID.
+import { apiGet, STEP_UP_REQUIRED } from "@/api/client"
 
 export { STEP_UP_REQUIRED }
 
-// Stable codes (messages/errors.*.json, synced from the backend catalog).
-export const TOTP_INVALID_CODE = 23802
-export const STEP_UP_FAILED = 23808
-export const TOTP_CODE_USED = 23811
-export const WRONG_PASSWORD = 20410
-export const REAUTH_REQUIRED = 60429
-
 /** How a step-up (or the session behind it) was confirmed. */
 export type StepUpMethod = "passkey" | "totp" | "password" | "recent-sign-in" | "recovery-code"
-
 
 /** GET /api/auth/second-factor, the fields a confirmation reads. */
 export interface SecondFactorStatus {
@@ -25,19 +17,4 @@ export interface SecondFactorStatus {
   StepUpExpiresAt: string | null
 }
 
-/** The methods a person picks from to confirm. */
-export type ConfirmMethod = "totp" | "passkey" | "password"
-
-/** What the person entered for the chosen method. */
-export type ConfirmInput = { code?: string; password?: string }
-
 export const getSecondFactorStatus = () => apiGet<SecondFactorStatus>("/api/auth/second-factor")
-
-/**
- * N29: confirm this session for 5 minutes. A passkey is not sent from here: the server takes it on the page of ID only
- * (lib/stepUp passkeyPage).
- */
-export async function stepUp(method: ConfirmMethod, input: ConfirmInput = {}): Promise<void> {
-  const body = method === "totp" ? { Method: "totp", Code: input.code ?? "" } : { Method: "password", Password: input.password ?? "" }
-  await apiPost("/api/auth/step-up", body)
-}
