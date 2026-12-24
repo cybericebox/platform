@@ -21,6 +21,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
+	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
@@ -90,7 +91,7 @@ func capture(c *gin.Context, sink Sink, rid string) {
 		sink.CountNotFound(route) // empty route: the path matched nothing
 	case status >= http.StatusInternalServerError:
 		// An overload refusal is protection working, like 429: not a fault.
-		if response.IsOverload(c) || isRequestCancellation(c) {
+		if response.IsOverload(c) || isRequestCancellation(c) || isNoInfrastructure(c) {
 			return
 		}
 		e := base(c, rid, route, status)
@@ -112,6 +113,18 @@ func capture(c *gin.Context, sink Sink, rid string) {
 		// 429 is protection working (a rate limit refusing a flood), not a fault: it is not recorded here. The
 		// organizers see it as the rejected attempts of the integrity analytics.
 	}
+}
+
+// A request answered "the infrastructure is not connected" tells the state of the installation, not a fault of the
+// request: an agent that is configured and unreachable is reported once per outage by its link (lab_agent_offline),
+// and with no agent configured there is nothing to report.
+func isNoInfrastructure(c *gin.Context) bool {
+	value, ok := c.Get(response.ErrorCtxKey)
+	if !ok {
+		return false
+	}
+	err, ok := value.(error)
+	return ok && errors.Is(err, infraModel.ErrInfrastructureUnavailable.Err())
 }
 
 // A disconnected request is routine only when its actual error is cancellation too.

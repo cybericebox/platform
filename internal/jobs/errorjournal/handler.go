@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
+	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
 	"github.com/cybericebox/backend/pkg/overload"
 )
@@ -27,6 +28,10 @@ func (ErrorHandler) HandleError(_ context.Context, job *rivertype.JobRow, err er
 	// A busy database is protection working under load, like the 503 of a request: River retries the job, and
 	// only the attempt that discards it is a fault worth recording.
 	if !final && errors.Is(err, overload.ErrDBBusy) {
+		return nil
+	}
+	// No infrastructure is the state of the installation; an unreachable agent has its own report.
+	if errors.Is(err, infraModel.ErrInfrastructureUnavailable.Err()) {
 		return nil
 	}
 	rule := errorJournal.NotifyNew

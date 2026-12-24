@@ -22,8 +22,9 @@ type spikeCounter struct {
 	hits map[string][]time.Time
 }
 
-// add records an occurrence and reports the number inside the window.
-func (s *spikeCounter) add(fp string, now time.Time, window time.Duration) int {
+// add records n occurrences and reports the number inside the window; more than limit at once are not kept, limit
+// is enough to tell a burst.
+func (s *spikeCounter) add(fp string, now time.Time, window time.Duration, n, limit int) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cutoff := now.Add(-window)
@@ -32,7 +33,10 @@ func (s *spikeCounter) add(fp string, now time.Time, window time.Duration) int {
 	for i < len(recent) && !recent[i].After(cutoff) {
 		i++
 	}
-	recent = append(recent[i:], now)
+	recent = recent[i:]
+	for range max(1, min(n, limit)) {
+		recent = append(recent, now)
+	}
 	s.hits[fp] = recent
 	if len(s.hits) > 5000 { // bounded: drop idle fingerprints
 		for k, v := range s.hits {
@@ -51,7 +55,8 @@ func (j *Journal) wantsMessage(e errorJournal.Event, rec RecordResult, now time.
 		rule = errorJournal.DefaultRule(e.Kind)
 	}
 	isNew := rec.Inserted || rec.Reopened
-	count := j.spikes.add(rec.Group.Fingerprint, now, j.cfg.SpikeWindow)
+	// Repeats folded into one write (refusals) count as many as they stand for.
+	count := j.spikes.add(rec.Group.Fingerprint, now, j.cfg.SpikeWindow, e.Count, j.cfg.SpikeThreshold)
 	spike := j.cfg.SpikeThreshold > 0 && count >= j.cfg.SpikeThreshold
 	switch rule {
 	case errorJournal.NotifyAlways:

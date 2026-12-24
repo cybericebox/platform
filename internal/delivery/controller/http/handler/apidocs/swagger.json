@@ -1150,7 +1150,7 @@
                             "type": "string"
                         },
                         "collectionFormat": "csv",
-                        "description": "kinds (repeat or comma separated): http_5xx, panic, http_403, http_429, job, queue, mail, lab_agent_offline, lab_deploy, lab_cert_expiry, lab_component",
+                        "description": "kinds (repeat or comma separated): http_5xx, panic, http_403, http_429, job, queue, mail, lab_agent_offline, lab_deploy, lab_cert_expiry, lab_component, lab_readiness, security. Without kinds the refusals (http_403, http_429) are left out, unless a request id is searched",
                         "name": "kind",
                         "in": "query"
                     },

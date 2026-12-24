@@ -13,9 +13,11 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/errjournal"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
+	errorJournal "github.com/cybericebox/backend/internal/model/errorJournal"
 	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
 )
 
@@ -29,6 +31,11 @@ func (s eventStore) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
 }
 func (eventStore) ModuleOwner(context.Context, uuid.UUID) (uuid.UUID, error)   { return uuid.Nil, nil }
 func (eventStore) FileModules(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
+type journalSink struct{ events []errorJournal.Event }
+
+func (s *journalSink) Report(e errorJournal.Event) { s.events = append(s.events, e) }
+func (s *journalSink) CountNotFound(string)        {}
 
 // A route with a line in the table of rights opens by the rights at its event, and a right that needs a second factor
 // waits for one.
@@ -60,7 +67,8 @@ func TestARouteOpensByTheRightsOfItsObject(t *testing.T) {
 				Factors: tc.factors,
 			})
 			r := gin.New()
-			r.Use(response.WithErrorHandler)
+			journal := &journalSink{}
+			r.Use(errjournal.Middleware(journal), response.WithErrorHandler)
 			method := http.MethodGet
 			if tc.route == signIn {
 				method = http.MethodPost
@@ -73,6 +81,11 @@ func TestARouteOpensByTheRightsOfItsObject(t *testing.T) {
 			r.ServeHTTP(w, req)
 			if w.Code != tc.want {
 				t.Fatalf("got %d, want %d; %s", w.Code, tc.want, w.Body.String())
+			}
+			// A refused right is kept; a right waiting for a second factor is a step of the flow and is not.
+			kept := tc.want == http.StatusForbidden && name != "sleeps without a factor"
+			if kept != (len(journal.events) == 1) {
+				t.Fatalf("journal = %+v, kept %v", journal.events, kept)
 			}
 		})
 	}

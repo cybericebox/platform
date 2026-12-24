@@ -33,38 +33,40 @@ func (q *Queries) AddErrorNotFound(ctx context.Context, arg AddErrorNotFoundPara
 const countErrorGroups = `-- name: CountErrorGroups :one
 SELECT count(*)::bigint
 FROM error_groups
-WHERE (cardinality($1::text[]) = 0 OR kind = ANY ($1::text[]))
-  AND ($2::text = '' OR status = $2::text)
-  AND ($3::timestamptz IS NULL OR last_seen_at >= $3::timestamptz)
-  AND ($4::timestamptz IS NULL OR last_seen_at <= $4::timestamptz)
-  AND ($5::timestamptz IS NULL OR first_seen_at >= $5::timestamptz)
-  AND ($6::text = '' OR title ILIKE '%' || $6::text || '%'
-    OR source ILIKE '%' || $6::text || '%')
-  AND ($7::text = '' OR EXISTS (SELECT 1
+WHERE (kind = ANY ($1::text[])
+    OR (cardinality($1::text[]) = 0 AND ($2::text <> '' OR kind NOT IN ('http_403', 'http_429'))))
+  AND ($3::text = '' OR status = $3::text)
+  AND ($4::timestamptz IS NULL OR last_seen_at >= $4::timestamptz)
+  AND ($5::timestamptz IS NULL OR last_seen_at <= $5::timestamptz)
+  AND ($6::timestamptz IS NULL OR first_seen_at >= $6::timestamptz)
+  AND ($7::text = '' OR title ILIKE '%' || $7::text || '%'
+    OR source ILIKE '%' || $7::text || '%')
+  AND ($2::text = '' OR EXISTS (SELECT 1
                                                FROM error_samples s
                                                WHERE s.group_id = error_groups.id
-                                                 AND s.request_id ILIKE $7::text || '%'))
+                                                 AND s.request_id ILIKE $2::text || '%'))
 `
 
 type CountErrorGroupsParams struct {
 	Kinds    []string           `json:"kinds"`
+	Request  string             `json:"request"`
 	Status   string             `json:"status"`
 	FromAt   pgtype.Timestamptz `json:"from_at"`
 	ToAt     pgtype.Timestamptz `json:"to_at"`
 	NewSince pgtype.Timestamptz `json:"new_since"`
 	Query    string             `json:"query"`
-	Request  string             `json:"request"`
 }
 
+// Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
 func (q *Queries) CountErrorGroups(ctx context.Context, arg CountErrorGroupsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countErrorGroups,
 		arg.Kinds,
+		arg.Request,
 		arg.Status,
 		arg.FromAt,
 		arg.ToAt,
 		arg.NewSince,
 		arg.Query,
-		arg.Request,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -176,42 +178,44 @@ const listErrorGroups = `-- name: ListErrorGroups :many
 SELECT id, fingerprint, kind, source, title, status, occurrences, first_seen_at, last_seen_at, resolved_at,
        last_notified_at, suppressed_since, notification_enqueued_at
 FROM error_groups
-WHERE (cardinality($1::text[]) = 0 OR kind = ANY ($1::text[]))
-  AND ($2::text = '' OR status = $2::text)
-  AND ($3::timestamptz IS NULL OR last_seen_at >= $3::timestamptz)
-  AND ($4::timestamptz IS NULL OR last_seen_at <= $4::timestamptz)
-  AND ($5::timestamptz IS NULL OR first_seen_at >= $5::timestamptz)
-  AND ($6::text = '' OR title ILIKE '%' || $6::text || '%'
-    OR source ILIKE '%' || $6::text || '%')
-  AND ($7::text = '' OR EXISTS (SELECT 1
+WHERE (kind = ANY ($1::text[])
+    OR (cardinality($1::text[]) = 0 AND ($2::text <> '' OR kind NOT IN ('http_403', 'http_429'))))
+  AND ($3::text = '' OR status = $3::text)
+  AND ($4::timestamptz IS NULL OR last_seen_at >= $4::timestamptz)
+  AND ($5::timestamptz IS NULL OR last_seen_at <= $5::timestamptz)
+  AND ($6::timestamptz IS NULL OR first_seen_at >= $6::timestamptz)
+  AND ($7::text = '' OR title ILIKE '%' || $7::text || '%'
+    OR source ILIKE '%' || $7::text || '%')
+  AND ($2::text = '' OR EXISTS (SELECT 1
                                                FROM error_samples s
                                                WHERE s.group_id = error_groups.id
-                                                 AND s.request_id ILIKE $7::text || '%'))
+                                                 AND s.request_id ILIKE $2::text || '%'))
 ORDER BY last_seen_at DESC, id DESC
 LIMIT $9 OFFSET $8
 `
 
 type ListErrorGroupsParams struct {
 	Kinds     []string           `json:"kinds"`
+	Request   string             `json:"request"`
 	Status    string             `json:"status"`
 	FromAt    pgtype.Timestamptz `json:"from_at"`
 	ToAt      pgtype.Timestamptz `json:"to_at"`
 	NewSince  pgtype.Timestamptz `json:"new_since"`
 	Query     string             `json:"query"`
-	Request   string             `json:"request"`
 	OffsetVal int32              `json:"offset_val"`
 	LimitVal  int32              `json:"limit_val"`
 }
 
+// Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
 func (q *Queries) ListErrorGroups(ctx context.Context, arg ListErrorGroupsParams) ([]ErrorGroup, error) {
 	rows, err := q.db.Query(ctx, listErrorGroups,
 		arg.Kinds,
+		arg.Request,
 		arg.Status,
 		arg.FromAt,
 		arg.ToAt,
 		arg.NewSince,
 		arg.Query,
-		arg.Request,
 		arg.OffsetVal,
 		arg.LimitVal,
 	)

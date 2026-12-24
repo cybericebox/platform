@@ -33,7 +33,9 @@ WHERE group_id = sqlc.arg(gid)::uuid
 SELECT id, fingerprint, kind, source, title, status, occurrences, first_seen_at, last_seen_at, resolved_at,
        last_notified_at, suppressed_since, notification_enqueued_at
 FROM error_groups
-WHERE (cardinality(sqlc.arg(kinds)::text[]) = 0 OR kind = ANY (sqlc.arg(kinds)::text[]))
+-- Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
+WHERE (kind = ANY (sqlc.arg(kinds)::text[])
+    OR (cardinality(sqlc.arg(kinds)::text[]) = 0 AND (sqlc.arg(request)::text <> '' OR kind NOT IN ('http_403', 'http_429'))))
   AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR last_seen_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR last_seen_at <= sqlc.narg(to_at)::timestamptz)
@@ -50,7 +52,9 @@ LIMIT sqlc.arg(limit_val) OFFSET sqlc.arg(offset_val);
 -- name: CountErrorGroups :one
 SELECT count(*)::bigint
 FROM error_groups
-WHERE (cardinality(sqlc.arg(kinds)::text[]) = 0 OR kind = ANY (sqlc.arg(kinds)::text[]))
+-- Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
+WHERE (kind = ANY (sqlc.arg(kinds)::text[])
+    OR (cardinality(sqlc.arg(kinds)::text[]) = 0 AND (sqlc.arg(request)::text <> '' OR kind NOT IN ('http_403', 'http_429'))))
   AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR last_seen_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR last_seen_at <= sqlc.narg(to_at)::timestamptz)

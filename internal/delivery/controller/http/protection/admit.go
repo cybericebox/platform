@@ -67,13 +67,14 @@ func (p *Protection) admit(ctx *gin.Context, decl authz.Decl) bool {
 		return true
 	}
 	// The journal records which right refused: refusals point at wrong rights.
-	for _, r := range need.Rights() {
-		errjournal.SetPermission(ctx, string(r))
-		break
-	}
+	// Asking for the second factor is a step of the flow, not a refusal to keep.
 	if verdict == routerights.SecondFactorNeeded {
 		response.AbortWithError(ctx, secondFactorModel.ErrSecondFactorNeeded.Err())
 		return false
+	}
+	for _, r := range need.Rights() {
+		errjournal.SetPermission(ctx, string(r))
+		break
 	}
 	response.AbortWithForbidden(ctx)
 	return false
