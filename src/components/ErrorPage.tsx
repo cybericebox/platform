@@ -9,6 +9,7 @@ import { CREST_SRC } from "@/components/brand/Logo"
 import { FeedbackLink } from "@/components/FeedbackLink"
 import { Button } from "@/components/ui/button"
 import { errorCode } from "@/components/ui/load-error"
+import { LoadErrorPicture, NoAccessPicture, NotFoundPicture } from "@/components/state-pictures/StatePicture"
 import { BRAND } from "@/i18n/brand"
 import { t } from "@/i18n/t"
 import { feedbackHref } from "@/lib/feedback"
@@ -25,7 +26,7 @@ export function goBack() {
 }
 
 /**
- * The one error / not-found layout (DS patterns/error-page): big muted status, title, one
+ * The one error / not-found layout (DS patterns/error-page): the state picture of the status, title, one
  * line, actions and, for an error that carries a platform code, the faint "Error code" line.
  * `page` = the shell could not render (global error): centred in the viewport with the
  * thin footer (crest, brand, "Go home", "Send feedback"). `block` = the shell is
@@ -35,7 +36,7 @@ export function goBack() {
  */
 export function ErrorPage({ mode, status, title, text, onRetry, error, report = false }: {
   mode: "page" | "block"
-  /** The HTTP status shown as the big code. */
+  /** The HTTP status: it picks the picture. */
   status: number
   title: string | readonly [string, string]
   text: string
@@ -57,7 +58,7 @@ export function ErrorPage({ mode, status, title, text, onRetry, error, report = 
   const Heading = page ? "h1" : "h2"
   const column = (
     <>
-      <p className="ib-error__code" aria-hidden="true">{status}</p>
+      {status === 404 ? <NotFoundPicture /> : status === 403 ? <NoAccessPicture /> : <LoadErrorPicture />}
       <Heading className="ib-error__title">
         {typeof title === "string" ? title : title.map((line) => <span key={line} className="ib-error__line">{line}</span>)}
       </Heading>
@@ -66,7 +67,7 @@ export function ErrorPage({ mode, status, title, text, onRetry, error, report = 
         {onRetry
           ? <Button onClick={onRetry}>{t("error.page.retry")}</Button>
           : <Button asChild><Link href={HOME}>{t("error.goHome")}</Link></Button>}
-        <button type="button" className="ib-error__back" onClick={goBack}>{t("error.page.back")}</button>
+        <Button variant="link" onClick={goBack}>{t("error.page.back")}</Button>
       </div>
       {ref && <Reference value={ref} />}
       {code !== undefined && <p className="ib-error__ref">{t("error.load.code", { code })}</p>}
@@ -124,5 +125,5 @@ function ReportLink({ error }: { error: unknown }) {
   const t = useT()
   const fill = (event: { currentTarget: HTMLAnchorElement }) => { event.currentTarget.href = reportHref(error) }
   const ref = reference(error)
-  return <a className="ib-error__back" href={feedbackHref(ref ? t("error.report.subjectRef", { ref }) : t("error.report.subject"))} onClick={fill} onAuxClick={fill}>{t("error.report.link")}</a>
+  return <Button asChild variant="link"><a href={feedbackHref(ref ? t("error.report.subjectRef", { ref }) : t("error.report.subject"))} onClick={fill} onAuxClick={fill}>{t("error.report.link")}</a></Button>
 }

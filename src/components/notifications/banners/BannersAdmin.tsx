@@ -310,7 +310,7 @@ export function BannersAdmin() {
         ) : banners === null ? (
           <LoadingArea className="h-[var(--ib-state-h)]" label={t("admin.loading")} />
         ) : banners.length === 0 ? (
-          <EmptyState message={t("admin.notif.banners.empty")} className="h-[var(--ib-state-h)]" />
+          <EmptyState picture="list" message={t(canWrite ? "admin.notif.banners.empty" : "admin.notif.banners.emptyReadonly")} className="h-[var(--ib-state-h)]" />
         ) : (
           <table className="w-full min-w-[820px] text-sm">
             <thead>

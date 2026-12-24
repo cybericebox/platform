@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { useEffect } from "react"
 import { TriangleAlert } from "lucide-react"
 
+import { LoadErrorPicture } from "@/components/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 import { t } from "@/i18n/t"
 import { idOrigin } from "@/lib/origins"
@@ -20,8 +21,8 @@ export function errorCode(error: unknown): number | undefined {
 }
 
 /**
- * The only load-error state inside a page or block: the warning mark at block
- * scale, a title (the context message), one line of help and "Try again". Same
+ * The only load-error state inside a page or block: the torn-page picture at block
+ * scale (the warning mark when compact), a title (the context message), one line of help and "Try again". Same
  * size and centering as EmptyState / LoadingArea, so loading → error never jumps. The
  * error code shows when `error` carries one. A dead route uses ErrorPage instead.
  */
@@ -49,7 +50,8 @@ export function LoadError({ message = t("error.load.title"), onRetry, error, com
   }
   return (
     <div data-load-error role="alert" className={box}>
-      <TriangleAlert size={compact ? 20 : 24} className="text-destructive" aria-hidden />
+      {/* a narrow block keeps the small mark: the picture needs room */}
+      {compact ? <TriangleAlert size={20} className="text-destructive" aria-hidden /> : <LoadErrorPicture small />}
       <p className="text-sm font-medium text-foreground">{message}</p>
       {!compact && <p className="max-w-sm text-sm text-muted-foreground">{t("error.load.body")}</p>}
       {code !== undefined && <p className="font-mono text-xs text-muted-foreground">{t("error.load.code", { code })}</p>}

@@ -262,7 +262,7 @@ export function MailProvidersCard({ settings, canWrite, update, reload }: {
         )}
 
         {providers.length === 0 ? (
-          <EmptyState message={t(canWrite ? "admin.mail.providers.empty" : "admin.mail.providers.emptyReadonly")} />
+          <EmptyState picture="list" message={t(canWrite ? "admin.mail.providers.empty" : "admin.mail.providers.emptyReadonly")} />
         ) : (
           <ul className={"divide-y divide-border rounded-lg border border-border"} data-testid="mail-providers">
             {providers.map((provider, index) => (

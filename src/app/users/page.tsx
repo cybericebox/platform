@@ -346,7 +346,8 @@ function UsersList() {
           </thead>
           {stateKind ? (
             <TableState colSpan={colCount} kind={stateKind}
-              message={error ? t("admin.users.loadError") : t(filtered ? "admin.users.empty" : "admin.users.emptyInitial")}
+              message={error ? t("admin.users.loadError") : t(filtered ? "admin.users.empty" : can("users.invite") ? "admin.users.emptyInitial" : "admin.users.emptyInitialReadonly")}
+              picture={filtered ? undefined : "table"}
               error={error?.cause} onRetry={retry} />
           ) : (
             <tbody className={loading ? "pointer-events-none" : undefined}>

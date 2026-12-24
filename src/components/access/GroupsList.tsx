@@ -34,7 +34,7 @@ export function GroupsList() {
       <TableWrap label={t("admin.nav.groups")} rows={8} className="min-h-0">
         <table aria-label={t("admin.nav.groups")} className="ib-table ib-table--cards">
           <thead><tr><Th>{t("admin.access.groups.name")}</Th><Th>{t("admin.access.groups.description")}</Th><Th className="ib-table__num">{t("admin.access.groups.members")}</Th></tr></thead>
-          {state ? <TableState colSpan={3} kind={state} message={t(state === "error" ? "admin.access.groups.loadError" : "admin.access.groups.empty")} error={error?.cause} onRetry={() => { setError(null); setReload((n) => n + 1) }} /> : (
+          {state ? <TableState colSpan={3} kind={state} message={t(state === "error" ? "admin.access.groups.loadError" : "admin.access.groups.empty")} picture="table" error={error?.cause} onRetry={() => { setError(null); setReload((n) => n + 1) }} /> : (
             <tbody>{groups!.map((group) => (
               <tr key={group.ID}>
                 <td className="ib-table__primary"><Link href={`/access/groups/detail?id=${encodeURIComponent(group.ID)}`} className="ib-table__name block py-1 hover:underline">{group.Name}</Link></td>

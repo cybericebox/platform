@@ -123,7 +123,7 @@ function EventsList() {
       <IndexTable<EventRow>
         list={list} columns={columns} identity={IDENTITY} title={t("admin.nav.events")} rowId={(ev) => ev.ID} rowLabel={eventName}
         defs={defs} facets={facets} searchLabel={t("admin.events.search")}
-        emptyLabel={t("admin.events.empty")} emptyInitialLabel={t("admin.events.emptyInitial")} errorLabel={t("admin.events.loadError")}
+        emptyLabel={t("admin.events.empty")} emptyInitialLabel={t(writable ? "admin.events.emptyInitial" : "admin.events.emptyInitialReadonly")} errorLabel={t("admin.events.loadError")}
         actions={writable ? <Button className="h-10 shrink-0 text-sm" asChild><Link href="/events/new">{t("admin.events.create.button")}</Link></Button> : undefined}
         actionsLabel={t("admin.events.col.actions")} actionsWidth={writable ? 100 : 56}
         selectable={(ev) => ev.Status !== "archived"}

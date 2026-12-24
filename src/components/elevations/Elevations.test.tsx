@@ -75,7 +75,7 @@ describe("elevations list", () => {
     expect(await screen.findByText("За цими умовами запитів не знайдено")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: /Прибрати фільтр/ }))
     await waitFor(() => expect(apiGet).toHaveBeenLastCalledWith("/api/exercises/elevations"))
-    expect(await screen.findByText("Запитів ще немає")).toBeInTheDocument()
+    expect(await screen.findByText(/^Запитів ще немає\./)).toBeInTheDocument()
   })
 
   it("shows the centered load error with a retry", async () => {

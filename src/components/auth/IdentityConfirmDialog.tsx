@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react"
 
 import { apiGet, ApiError, redirectRequiredAuth } from "@/api/client"
 import { REAUTH_REQUIRED, getSecondFactorStatus, type SecondFactorStatus } from "@/api/secondFactor"
+import { ConfirmPicture } from "@/components/state-pictures/StatePicture"
 import { ConfirmFields, confirmErrorPlace, useConfirmForm } from "@/components/profile/StepUpFields"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { LoadError } from "@/components/ui/load-error"
@@ -14,6 +15,9 @@ import { idOrigin } from "@/lib/origins"
 import { confirmMethods, passkeyPage, stepUpFresh } from "@/lib/stepUp"
 
 type Loaded = { status: SecondFactorStatus; hasPassword: boolean }
+
+/** How long the confirmed picture stays before the dialog closes; the held request goes on at once. */
+export const CONFIRMED_MS = 700
 
 /**
  * "Confirm it is you", over whatever the person was doing: any request the backend answers with STEP_UP_REQUIRED opens it
@@ -26,6 +30,8 @@ export function IdentityConfirmDialog() {
   const [data, setData] = useState<Loaded | null>(null)
   const [loadError, setLoadError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
+  const [confirmed, setConfirmed] = useState(false)
+  const closingRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [formError, setFormError] = useState<string | null>(null)
 
   // The passkey is used on the page of ID, so this browser's support for it does not matter here.
@@ -50,6 +56,9 @@ export function IdentityConfirmDialog() {
       setData(null)
       setFormError(null)
       reset()
+      clearTimeout(closingRef.current)
+      setConfirmed(false)
+      setBusy(false)
       setOpen(true)
       void load()
     }
@@ -59,7 +68,7 @@ export function IdentityConfirmDialog() {
       settle.current = resolve
       start.current()
     }))
-    return () => { unregister(); settle.current?.(false); settle.current = null }
+    return () => { unregister(); clearTimeout(closingRef.current); settle.current?.(false); settle.current = null }
   }, [])
 
   // closing forgets what was typed (the password, a code)
@@ -71,12 +80,21 @@ export function IdentityConfirmDialog() {
     settle.current = null
   }
 
+  // The request that was waiting goes on; the dialog stays for a moment to show that it is done.
+  const done = () => {
+    settle.current?.(true)
+    settle.current = null
+    setBusy(true)
+    setConfirmed(true)
+    closingRef.current = setTimeout(() => { setBusy(false); close(true) }, CONFIRMED_MS)
+  }
+
   // Confirmed in another tab (the passkey): back here, go on by itself.
-  const closeRef = useRef(close)
-  useEffect(() => { closeRef.current = close })
+  const doneRef = useRef(done)
+  useEffect(() => { doneRef.current = done })
   useEffect(() => {
     if (!open) return
-    const check = () => { getSecondFactorStatus().then((status) => { if (settle.current && stepUpFresh(status)) closeRef.current(true) }, () => undefined) }
+    const check = () => { getSecondFactorStatus().then((status) => { if (settle.current && stepUpFresh(status)) doneRef.current() }, () => undefined) }
     window.addEventListener("focus", check)
     return () => window.removeEventListener("focus", check)
   }, [open])
@@ -105,7 +123,7 @@ export function IdentityConfirmDialog() {
     form.setFieldError(null)
     try {
       await form.confirm()
-      close(true)
+      done()
     } catch (err) {
       if (err instanceof ApiError && err.code === REAUTH_REQUIRED) {
         redirectRequiredAuth(err.signInUrl ?? null)
@@ -114,7 +132,6 @@ export function IdentityConfirmDialog() {
       const place = confirmErrorPlace(err, method)
       if (place.field) form.setFieldError(place.field())
       else setFormError(place.form?.() ?? null)
-    } finally {
       setBusy(false)
     }
   }
@@ -131,7 +148,8 @@ export function IdentityConfirmDialog() {
       error={formError}
       onConfirm={() => { void submit() }}
     >
-      <div ref={body} className="flex min-h-32 flex-col justify-center">
+      <div ref={body} className="flex min-h-52 flex-col justify-center gap-4">
+        {data && method && <ConfirmPicture kind={method} ok={confirmed} />}
         {data ? (
           <ConfirmFields
             idPrefix="identity"

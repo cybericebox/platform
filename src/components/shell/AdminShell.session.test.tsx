@@ -19,7 +19,7 @@ describe("AdminShell session gate", () => {
     const retry = vi.fn()
     vi.mocked(useRole).mockReturnValue({ ...base, role: null, isLoading: false, error: new Error("API 500"), retry })
     render(<AdminShell>x</AdminShell>)
-    expect(screen.getByText("500")).toBeInTheDocument()
+    expect(document.querySelector('[data-state-picture="torn"]')).not.toBeNull()
     screen.getAllByRole("button")[0].click()
     expect(retry).toHaveBeenCalledOnce()
     expect(screen.queryByText("redirecting-to-sign-in")).not.toBeInTheDocument()

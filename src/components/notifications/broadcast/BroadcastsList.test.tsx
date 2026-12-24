@@ -20,7 +20,7 @@ describe("broadcast history", () => {
   it("shows the empty state and the send link", async () => {
     api.list.mockResolvedValue({ Items: [], Total: 0 })
     render(<BroadcastsList />)
-    expect(await screen.findByText("Розсилок ще не було")).toBeInTheDocument()
+    expect(await screen.findByText(/^Розсилок ще не було/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Надіслати повідомлення" })).toHaveAttribute("href", "/notifications/broadcasts/new")
   })
 

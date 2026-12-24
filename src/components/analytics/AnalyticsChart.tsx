@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { lazy, Suspense, type CSSProperties } from "react"
 import type { EChartsOption } from "echarts"
 import { EmptyState } from "@/components/ui/empty-state"
+import type { EmptyKind } from "@/components/state-pictures/StatePicture"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { useChartTheme, type ChartTheme } from "./chartTheme"
@@ -29,6 +30,14 @@ function allZero(option: ChartOption | undefined): boolean {
   })
 }
 
+// Which empty picture stands for a chart that has no data: the shape it would have had.
+function kindOf(option: ChartOption | undefined): EmptyKind {
+  const first = (Array.isArray(option?.series) ? option.series[0] : option?.series) as { type?: string; areaStyle?: unknown } | undefined
+  if (first?.type === "pie") return "donut"
+  if (first?.type === "bar") return (option?.xAxis as { type?: string } | undefined)?.type === "value" ? "bars" : "columns"
+  return first?.areaStyle ? "area" : "line"
+}
+
 /**
  * The chart block every analytics section uses. Constant height; loading (crest),
  * error (LoadError) and empty (EmptyState) are centred inside that same block, so
@@ -36,7 +45,7 @@ function allZero(option: ChartOption | undefined): boolean {
  * current chart theme (light/dark) - build it with lineOption / barOption / hBarOption
  * / donutOption from chartOptions.ts.
  */
-export function AnalyticsChart({ option, loading = false, error, empty = false, height = 320, ariaLabel, emptyMessage, errorMessage, onRetry, onEvents, className }: {
+export function AnalyticsChart({ option, loading = false, error, empty = false, height = 320, ariaLabel, emptyMessage, emptyKind, errorMessage, onRetry, onEvents, className }: {
   option?: ChartOption | ((theme: ChartTheme) => ChartOption)
   loading?: boolean
   error?: unknown
@@ -44,6 +53,8 @@ export function AnalyticsChart({ option, loading = false, error, empty = false, 
   height?: number
   ariaLabel: string
   emptyMessage?: string
+  /** The empty picture when the option has no series to tell it by. */
+  emptyKind?: EmptyKind
   errorMessage?: string
   onRetry?: () => void
   /** ECharts event handlers by event name, e.g. { click: (params) => … }. */
@@ -59,7 +70,7 @@ export function AnalyticsChart({ option, loading = false, error, empty = false, 
   return <div className={className} style={{ height, "--analytics-block-h": `${height}px` } as CSSProperties} role={state === "ready" ? "img" : undefined} aria-label={state === "ready" ? ariaLabel : undefined} aria-busy={loading}>
     {state === "loading" && <LoadingArea className="h-full w-full" label={t("admin.loading")} />}
     {state === "error" && <LoadError className="h-full" message={errorMessage ?? t("admin.platformAnalytics.chart.error")} error={error} onRetry={onRetry} />}
-    {state === "empty" && <EmptyState className="h-full" message={emptyMessage ?? t("admin.platformAnalytics.chart.empty")} />}
+    {state === "empty" && <EmptyState className="h-full" picture={emptyKind ?? kindOf(resolved)} message={emptyMessage ?? t("admin.platformAnalytics.chart.empty")} />}
     {state === "ready" && resolved && (
       <Suspense fallback={<LoadingArea className="h-full w-full" label={t("admin.loading")} />}>
         <ReactECharts style={{ height: "100%", width: "100%" }} option={resolved as EChartsOption} opts={{ locale: CHART_LOCALE }} onEvents={onEvents} notMerge />
