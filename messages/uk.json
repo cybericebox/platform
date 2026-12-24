@@ -3721,7 +3721,6 @@
   "admin.brain.state.connected": "Підключено",
   "admin.brain.state.unreachable": "Не відповідає",
   "admin.brain.state.off": "Не підключено",
-  "admin.brain.unreachable": "Cyber Brain не відповідає. Платформа пробує далі сама.",
   "admin.brain.tenant": "Імʼя платформи",
   "admin.brain.connectedAt": "Підключено",
   "admin.brain.checkedAt": "Остання перевірка",
@@ -3734,5 +3733,13 @@
   "admin.brain.loadError": "Не вдалося завантажити стан Cyber Brain",
   "admin.brain.noAccess": "Cyber Brain підключає лише повний доступ",
   "busy.connecting": "Підключаємо…",
-  "admin.table.valuesShown": "Показано {shown} з {total}"
+  "admin.table.valuesShown": "Показано {shown} з {total}",
+  "admin.access.right.brain_connection": "Підключати Cyber Brain",
+  "admin.brain.error.unreachable": "Cyber Brain не відповідає. Платформа пробує далі сама.",
+  "admin.brain.error.grpc_unreachable": "Адреса для запусків не відповідає. Чат працює, перевірка завдань і статистика ні.",
+  "admin.brain.error.failure": "Cyber Brain відповідає помилкою. Перевірте його журнал.",
+  "admin.brain.error.certificate_refused": "Cyber Brain не приймає сертифікат платформи. Перепідключіть його з новим токеном.",
+  "admin.brain.error.certificate_untrusted": "Сертифікату Cyber Brain немає довіри. Перепідключіть його й додайте сертифікат CA.",
+  "admin.brain.error.stored": "Збережене підключення пошкоджено. Перепідключіть Cyber Brain з новим токеном.",
+  "admin.brain.error.secrets_key": "На сервері не задано ключ шифрування PLATFORM_SECRETS_KEY."
 }

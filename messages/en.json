@@ -3721,7 +3721,6 @@
   "admin.brain.state.connected": "Connected",
   "admin.brain.state.unreachable": "Not responding",
   "admin.brain.state.off": "Not connected",
-  "admin.brain.unreachable": "Cyber Brain does not answer. The platform keeps trying.",
   "admin.brain.tenant": "Name of the platform",
   "admin.brain.connectedAt": "Connected",
   "admin.brain.checkedAt": "Last check",
@@ -3734,5 +3733,13 @@
   "admin.brain.loadError": "The state of Cyber Brain did not load",
   "admin.brain.noAccess": "Only full access connects Cyber Brain",
   "busy.connecting": "Connecting…",
-  "admin.table.valuesShown": "{shown} of {total} shown"
+  "admin.table.valuesShown": "{shown} of {total} shown",
+  "admin.access.right.brain_connection": "Connect Cyber Brain",
+  "admin.brain.error.unreachable": "Cyber Brain does not answer. The platform keeps trying.",
+  "admin.brain.error.grpc_unreachable": "The address for runs does not answer. The chat works, task checks and statistics do not.",
+  "admin.brain.error.failure": "Cyber Brain answers with an error. Check its log.",
+  "admin.brain.error.certificate_refused": "Cyber Brain does not accept the certificate of the platform. Reconnect it with a new token.",
+  "admin.brain.error.certificate_untrusted": "The certificate of Cyber Brain is not trusted. Reconnect it and add the CA certificate.",
+  "admin.brain.error.stored": "The stored connection is damaged. Reconnect Cyber Brain with a new token.",
+  "admin.brain.error.secrets_key": "The server has no encryption key PLATFORM_SECRETS_KEY."
 }

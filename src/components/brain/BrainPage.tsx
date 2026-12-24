@@ -47,7 +47,8 @@ export function BrainPage() {
     setLeaveBusy(true)
     setLeaveError("")
     try {
-      setData(await disconnectBrain())
+      await disconnectBrain()
+      setData(await getBrainConnection())
       setLeaving(false)
       toast.success(t("admin.brain.disconnected"))
     } catch (err) { setLeaveError(localizedError(err)) } finally { setLeaveBusy(false) }
@@ -72,7 +73,7 @@ export function BrainPage() {
     {!data ? error ? <LoadError className="flex-1" message={t("admin.brain.loadError")} error={error.cause} onRetry={() => void refresh(true)} /> : <LoadingArea className="flex-1" label={t("admin.loading")} />
       : !on ? <EmptyState className="flex-1" picture="cards" message={t("admin.brain.off")} action={<Button type="button" onClick={() => setConnecting(true)}>{t("admin.brain.connect")}</Button>} />
       : <AnalyticsBlock title={t("admin.brain.connection")}>
-        {data.State === "unreachable" && <p role="status" className="mb-4 rounded-md bg-[var(--ib-warn-bg)] p-3 text-sm text-[var(--ib-warn)]">{t("admin.brain.unreachable")}{data.Error && ` ${data.Error}`}</p>}
+        {data.State === "unreachable" && <p role="status" className="mb-4 rounded-md bg-[var(--ib-warn-bg)] p-3 text-sm text-[var(--ib-warn)]">{t(`admin.brain.error.${data.Error || "unreachable"}`)}</p>}
         <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
           {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words text-foreground">{value}</dd></div>)}
         </dl>
