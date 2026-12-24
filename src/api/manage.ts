@@ -8,6 +8,7 @@ import {ContentVariableCatalogSchema} from "@/components/event/content/variableC
 import {requireApiOrigin} from "@/utils/origins";
 import {forgetVersion, rememberVersion, versionedRead, versionedWrite, versionOfTime} from "@/api/versioned";
 import {redirectToSecondFactor, SECOND_FACTOR_ENROLMENT_REQUIRED} from "@/utils/signInRedirect";
+import {needSecondFactor, SECOND_FACTOR_NEEDED} from "@/lib/secondFactorNeeded";
 import {list} from "@/api/wire";
 
 const themeSchema = EventThemeSchema;
@@ -159,6 +160,8 @@ export async function manageApiError(response: Response): Promise<ManageApiError
     const {code, context} = await readApiError(response);
     // Held at enrolment: every management call answers this until the second factor is set up, so go there.
     if (response.status === 403 && code === SECOND_FACTOR_ENROLMENT_REQUIRED) redirectToSecondFactor();
+    // The right is held but sleeps: say what to add.
+    if (response.status === 403 && code === SECOND_FACTOR_NEEDED) needSecondFactor();
     return new ManageApiError(response.status, code, readRetryAfter(response), context, response.headers.get("X-Request-ID") ?? undefined);
 }
 

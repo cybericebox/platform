@@ -46,6 +46,18 @@ afterEach(() => {cleanup(); vi.resetAllMocks();});
 const teams = [{ID: "t1", Name: "Red"}, {ID: "t2", Name: ""}];
 const running = () => new ManageApiError(409, ApiErrorCode.ExerciseStandsRunning, undefined, {teams});
 
+describe("a module whose connector lost access", () => {
+    it("warns beside the module and names who connected it", async () => {
+        Object.assign(attachment, {AccessLost: true, AttachedByName: "Olena Koval"});
+        try {
+            setup();
+            expect((await screen.findByText(/Olena Koval/)).textContent).toContain("працює далі");
+        } finally {
+            Object.assign(attachment, {AccessLost: false, AttachedByName: ""});
+        }
+    });
+});
+
 function setup() {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     render(<QueryClientProvider client={client}><ExerciseAttachments /></QueryClientProvider>);

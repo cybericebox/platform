@@ -214,6 +214,10 @@ export function ExerciseAttachments() {
                                 onAction={kind => setAction(kind === "detach" ? {kind, attachment, attempts: attachment.HasAttempts} : {kind, attachment})} />}
                         </div>
                         <ImageUnavailableNotice items={availabilityQuery.data?.get(attachment.ID) ?? []} canManage={canManage} />
+                        {attachment.AccessLost && <div className="event-exercise-set__warning event-exercise-set__warning--warn" role="note">
+                            <TriangleAlert size={16} aria-hidden="true" /><span>{attachment.AttachedByName
+                                ? t("manage.exercises.accessLost", {name: attachment.AttachedByName}) : t("manage.exercises.accessLostUnknown")}</span>
+                        </div>}
                         {unscheduled && <div className="event-exercise-set__warning event-exercise-set__warning--warn" role="note">
                             <TriangleAlert size={16} aria-hidden="true" /><span>{t("manage.showing.never")}</span>
                             {canManage && <button type="button" className="ib-btn ib-btn--sm" onClick={() => setShowingOfSet(attachment)}>{t("manage.showing.choose")}</button>}

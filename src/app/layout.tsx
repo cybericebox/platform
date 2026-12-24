@@ -99,6 +99,7 @@ import {LanguageProvider} from "@/i18n/LanguageProvider";
 import {requestLang, serverT} from "@/i18n/serverT";
 import {PageScrollbar} from "@/components/ui/PageScrollbar";
 import {IdentityConfirmDialog} from "@/components/event/IdentityConfirmDialog";
+import {SecondFactorNeededDialog} from "@/components/event/SecondFactorNeededDialog";
 import {nonceScript} from "@/utils/csp";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -221,6 +222,7 @@ export default async function RootLayout({
             <EventReadSession hasGrant={hasGrant} expiresAt={expiresAt} serverPath={serverPath} revision={revision} publicEvent={!!event} />
             <EventActionToaster />
             <IdentityConfirmDialog />
+            <SecondFactorNeededDialog />
             <OverflowTipLayer />
             <PageScrollbar />
         </Providers>
