@@ -14,7 +14,10 @@ vi.mock("@/components/exercises/TopologyDiagram", () => ({
     {Object.keys(nodeStatus ?? {}).map((id) => <button key={id} type="button" data-node={id} onClick={() => onNodeSelect?.(id)}>{`node ${id}`}</button>)}
   </div>,
 }))
-vi.mock("./ConsolePanel", () => ({ ConsolePanel: ({ device }: { device: string }) => <div data-testid="console">{device}</div> }))
+vi.mock("./ConsolePanel", () => ({
+  ConsolePanel: ({ device, access, port, onClose }: { device: string; access: string; port: number; onClose: () => void }) =>
+    <div data-testid="console" data-access={access} data-port={port}>{device}<button type="button" onClick={onClose}>{`close ${access} ${device}`}</button></div>,
+}))
 vi.mock("@/components/exercises/AttachmentDownload", () => ({ AttachmentDownload: ({ file }: { file: { Name: string } }) => <span>{file.Name}</span> }))
 vi.mock("@/api/exercises/catalog", () => ({ getExercise: vi.fn() }))
 vi.mock("@/api/exercises/versions", async (original) => ({ ...(await original<object>()), getVersion: vi.fn() }))
@@ -270,7 +273,7 @@ describe("TestLabView", () => {
     open()
     await screen.findByRole("status", { name: t("ed.d.chip.ready") })
     fireEvent.click(screen.getByRole("button", { name: t("ed.d.dev.openConsoleNamed", { device: "r1" }) }))
-    expect(screen.getByTestId("console").textContent).toBe("r1")
+    expect(screen.getByTestId("console").textContent).toBe("r1close terminal r1")
   })
 
   it("a click on a device in the schema opens its row in the device list, a click on a gateway keeps the schema tab", async () => {
@@ -323,4 +326,67 @@ describe("TestLabView", () => {
     expect(screen.queryByRole("tab", { name: t("ed.d.dock.tab.schema") })).not.toBeInTheDocument()
   })
 
+  describe("windows into the lab", () => {
+    const web = { ...variant, Topology: { ...variant.Topology, Devices: [device("d1", "r1"), device("d2", "srv", { Access: [{ Kind: "terminal" }, { Kind: "http", Port: "8080" }] })] } }
+    const lab = () => ready({ Gateways: [], Access: [{ Device: "srv", Port: 8080, Protocol: "http", URL: "https://srv.lab.test" }] as never })
+    const way = async (kind: "terminal" | "http", name: string) => {
+      const button = await screen.findByRole("button", { name: t("ed.d.win.open", { kind: t(`ed.d.win.kind.${kind}`), device: name }) })
+      await waitFor(() => expect(button).toBeEnabled())
+      return button
+    }
+    const shown = () => screen.queryAllByTestId("console").map((node) => [node.getAttribute("data-access"), node.textContent?.replace(/close.*/, ""), node.getAttribute("data-port")])
+
+    beforeEach(() => {
+      vi.mocked(getVersion).mockResolvedValue({ Variants: [web], Resources: null } as never)
+      vi.mocked(deployStatus).mockResolvedValue(lab())
+    })
+
+    it("opens and closes a window from the bar, the web page by its port", async () => {
+      open()
+      fireEvent.click(await way("terminal", "r1"))
+      fireEvent.click(await way("http", "srv"))
+      expect(shown()).toEqual([["terminal", "r1", "0"], ["http", "srv", "8080"]])
+      fireEvent.click(await way("terminal", "r1"))
+      fireEvent.click(screen.getByRole("button", { name: "close http srv" }))
+      expect(shown()).toEqual([])
+    })
+
+    it("opens the console and the web page of a device row as windows, not tabs", async () => {
+      const tab = vi.spyOn(window, "open")
+      open()
+      await screen.findByRole("status", { name: t("ed.d.chip.ready") })
+      fireEvent.click(screen.getByRole("button", { name: t("ed.d.dev.openConsoleNamed", { device: "r1" }) }))
+      expect(shown()).toEqual([["terminal", "r1", "0"]])
+      // The panel gave its room to the window: it is asked back to reach the other row.
+      fireEvent.click(screen.getByRole("button", { name: "close terminal r1" }))
+      fireEvent.click(screen.getByRole("button", { name: t("ed.d.dev.openWebNamed", { device: "srv" }) }))
+      expect(shown()).toEqual([["http", "srv", "8080"]])
+      expect(tab).not.toHaveBeenCalled()
+      tab.mockRestore()
+    })
+
+    it("still opens a link of the task text in a new tab", async () => {
+      const task = { ...web.Tasks[0], Description: { root: { type: "root", children: [{ type: "paragraph", children: [{ type: "variable", varName: "site" }] }] } }, Placeholders: [{ Kind: "external.link", Key: "site", DeviceName: "srv" }] }
+      vi.mocked(getVersion).mockResolvedValue({ Variants: [{ ...web, Tasks: [task, web.Tasks[1]] }], Resources: null } as never)
+      const tab = vi.spyOn(window, "open").mockReturnValue(null)
+      open()
+      fireEvent.click(await screen.findByRole("link", { name: "https://srv.lab.test" }))
+      expect(tab).toHaveBeenCalled()
+      expect(shown()).toEqual([])
+      tab.mockRestore()
+    })
+
+    it("on a narrow screen reaches every way in, also the fifth", async () => {
+      window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia
+      const names = ["a", "b", "c", "e", "f"]
+      vi.mocked(getVersion).mockResolvedValue({ Variants: [{ ...web, Topology: { ...web.Topology, Devices: names.map((name) => device(name, name)) } }], Resources: null } as never)
+      vi.mocked(deployStatus).mockResolvedValue(ready({ Gateways: [], Devices: names.map((Name) => ({ Name, Ready: true })) }))
+      open()
+      for (const name of names) {
+        const button = await way("terminal", name)
+        fireEvent.click(button)
+        expect(button, name).toHaveAttribute("aria-pressed", "true")
+      }
+    })
+  })
 })
