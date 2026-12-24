@@ -82,6 +82,11 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 	if u.uow == nil {
 		return EventView{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
+	if in.CopyFromEventID != uuid.Nil {
+		if err = u.requireModulesForCopy(ctx, in.CopyFromEventID, in.CreatedBy); err != nil {
+			return EventView{}, err
+		}
+	}
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
 		return EventView{}, err

@@ -61,3 +61,6 @@ var (
 
 // ContextTeams is the public error context listing the teams (ID and name) whose running stands an update would recreate.
 const ContextTeams = "teams"
+
+// ContextModules is the public error context naming the modules the person may not add to an event.
+const ContextModules = "modules"

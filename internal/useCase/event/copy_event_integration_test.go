@@ -85,6 +85,13 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 		CopyFromEventID:       f.eventID,
 	})
 	require.ErrorIs(t, err, eventExerciseModel.ErrEventExerciseNotAvailable.Err())
+	// The refusal names the modules to ask for.
+	var refusal interface{ PublicContext() map[string]any }
+	require.ErrorAs(t, err, &refusal)
+	var used []string
+	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT array_agg(DISTINCT e.name ORDER BY e.name) FROM event_exercises ee JOIN exercises e ON e.id = ee.exercise_id WHERE ee.event_id = $1 AND ee.status = 0 AND e.scope = 0`, f.eventID).Scan(&used))
+	require.NotEmpty(t, used)
+	require.ElementsMatch(t, used, refusal.PublicContext()[eventExerciseModel.ContextModules])
 	mustUseEveryModule(t, f.db, admin)
 	view, err := f.uc.CreateEvent(ctx, event.CreateEventInput{
 		Tag:                   "copy",
