@@ -20,6 +20,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
 )
 
 type (
@@ -98,7 +99,7 @@ func NewController(deps Dependencies) *Controller {
 	}
 
 	// add global middleware for error handling
-	router.Use(response.WithErrorHandler)
+	router.Use(response.WithErrorHandler, routerights.NameConfirmation)
 	router.Use(middleware.CaptureRequestReceivedAt())
 
 	// build protection middleware and wire it into the handler aggregator
