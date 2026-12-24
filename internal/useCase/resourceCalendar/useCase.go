@@ -124,7 +124,7 @@ type (
 		TailGap time.Duration
 		// LeadMargin is added before the stand deploy lead: capacity must be connected earlier (30m).
 		LeadMargin time.Duration
-		// SearchHorizon is how far ahead the nearest free window of a test laboratory is looked for (7 days).
+		// SearchHorizon is how far ahead the nearest free window of a test laboratory is looked for (2 days, as far as a booking may start).
 		SearchHorizon time.Duration
 		// AgentFresh is how recent the capacity of an agent must be for it to count as connected (15m).
 		AgentFresh time.Duration
@@ -180,7 +180,7 @@ func (u *ResourceCalendarUseCase) SetNotifier(n Notifier) { u.notifier = n }
 func DefaultConfig() Config {
 	return Config{
 		BufferPercent: calModel.DefaultBufferPercent, TailGap: calModel.DefaultTailGap, LeadMargin: 30 * time.Minute,
-		SearchHorizon: 7 * 24 * time.Hour, AgentFresh: 15 * time.Minute, TestLabLease: 2 * time.Hour,
+		SearchHorizon: calModel.MaxBookingAhead, AgentFresh: 15 * time.Minute, TestLabLease: 2 * time.Hour,
 	}
 }
 
