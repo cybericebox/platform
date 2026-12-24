@@ -1153,6 +1153,7 @@
   "admin.ex.filterTags.empty": "No tags found",
   "exercises.accessCol.event": "Event: {name}",
   "exercises.help.label": "Explanation",
+  "exercises.meta.notFound": "Page not found · Cyber ICE Box",
   "exercises.meta.title": "Exercise catalog · Cyber ICE Box",
   "exercises.meta.description": "Cyber ICE Box exercise catalog: creating modules, versions and access for events",
   "exercises.filter.events.none": "No events found",

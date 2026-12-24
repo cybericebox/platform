@@ -1153,6 +1153,7 @@
   "admin.ex.filterTags.empty": "Тегів не знайдено",
   "exercises.accessCol.event": "Захід: {name}",
   "exercises.help.label": "Пояснення",
+  "exercises.meta.notFound": "Сторінку не знайдено · Cyber ICE Box",
   "exercises.meta.title": "Каталог модулів · Cyber ICE Box",
   "exercises.meta.description": "Каталог модулів Cyber ICE Box: створення, версії та доступ до модулів для заходів",
   "exercises.filter.events.none": "Заходів не знайдено",
