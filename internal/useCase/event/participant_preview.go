@@ -909,6 +909,11 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 			}
 			if task.IsTheory() {
 				challenge.Points = 0
+				for _, block := range task.Content {
+					if block.Type == exerciseModel.ContentFile && !block.FileID.IsNil() {
+						challenge.ContentFiles = append(challenge.ContentFiles, ChallengeFileView{FileID: block.FileID, Name: block.Name})
+					}
+				}
 			}
 			if active != nil {
 				challenge.PreviewAttempts = active.Attempts[task.ID.String()]
@@ -928,6 +933,13 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 			out.Availability.Ready++
 			out.Availability.Available++
 		}
+	}
+	var files [][]ChallengeFileView
+	for _, challenge := range out.Challenges {
+		files = append(files, challenge.Files, challenge.ContentFiles)
+	}
+	if err = u.fillModuleFileSizes(ctx, files...); err != nil {
+		return PreviewBoard{}, err
 	}
 	return out, nil
 }

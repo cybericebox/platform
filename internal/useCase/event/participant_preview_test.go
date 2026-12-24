@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -126,6 +127,13 @@ func newPreviewFixtureWith(t *testing.T, dynamic bool, check exerciseModel.Check
 	q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), postgres.IsExerciseAvailableToEventParams{EventID: f.event, ExerciseID: f.exercise}).Return(true, nil).AnyTimes()
 	q.EXPECT().GetEventByID(gomock.Any(), f.event).DoAndReturn(func(context.Context, uuid.UUID) (postgres.Event, error) {
 		return postgres.Event{ID: f.event, InfrastructureAllowed: f.infrastructureAllowed}, nil
+	}).AnyTimes()
+	q.EXPECT().ListFileSizes(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ids []uuid.UUID) ([]postgres.ListFileSizesRow, error) {
+		rows := make([]postgres.ListFileSizesRow, len(ids))
+		for i, id := range ids {
+			rows[i] = postgres.ListFileSizesRow{ID: id, SizeBytes: 7}
+		}
+		return rows, nil
 	}).AnyTimes()
 	q.EXPECT().LockEventPreviewOwner(gomock.Any(), f.event.String()+":"+f.user.String()).Return(nil).AnyTimes()
 	q.EXPECT().GetEventPreviewRun(gomock.Any(), postgres.GetEventPreviewRunParams{EventID: f.event, UserID: f.user, SelectionID: f.selection}).DoAndReturn(func(context.Context, postgres.GetEventPreviewRunParams) (postgres.EventPreviewRun, error) {
@@ -258,6 +266,25 @@ func TestPreviewShowsTheoryMedia(t *testing.T) {
 	}
 	if _, _, err := uc.StreamPreviewFile(ctx, f.event, f.user, f.selection, f.task, uuid.Must(uuid.NewV7())); err == nil {
 		t.Fatal("foreign file accepted")
+	}
+}
+
+// The preview lists the sizes of the files a task offers, as the participant's board does.
+func TestPreviewBoardListsFileSizes(t *testing.T) {
+	f := newPreviewFixture(t, false)
+	attached, block := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	f.variants, _ = json.Marshal([]exerciseModel.Variant{{ID: f.variant, Tasks: []exerciseModel.Task{{ID: f.task, Name: "Theory", Kind: exerciseModel.TaskKindTheory,
+		Attachments: []exerciseModel.AttachmentRef{{FileID: attached, Name: "readme"}},
+		Content:     []exerciseModel.ContentBlock{{Type: exerciseModel.ContentFile, FileID: block, Name: "a.pcap"}},
+	}}}})
+	board, err := f.uc.PreviewBoard(f.ctx(), f.event, f.user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := board.Challenges[0]
+	want := []event.ChallengeFileView{{FileID: block, Name: "a.pcap", Size: 7}}
+	if !slices.Equal(got.ContentFiles, want) || len(got.Files) != 1 || got.Files[0].Size != 7 {
+		t.Fatalf("files %+v content %+v", got.Files, got.ContentFiles)
 	}
 }
 func TestPreviewForbidsViewerAndOtherEvent(t *testing.T) {
