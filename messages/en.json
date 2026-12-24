@@ -3772,5 +3772,11 @@
   "admin.audit.target.screen": "Screen",
   "admin.audit.target.registry-secret": "Registry token",
   "admin.audit.target.brain": "Cyber Brain",
-  "admin.table.op.all": "all of"
+  "admin.table.op.all": "all of",
+  "admin.errors.known.mail": "Mail is not set up: the letter was not sent",
+  "admin.errors.known.agent": "The infrastructure agent is not connected",
+  "admin.errors.known.right": "No right “{right}”: {route}",
+  "admin.errors.known.403": "Access refused: {route}",
+  "admin.errors.known.429": "Too many requests: {route}",
+  "admin.errors.known.database": "The database is overloaded: no free connection"
 }

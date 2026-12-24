@@ -3772,5 +3772,11 @@
   "admin.audit.target.screen": "Екран",
   "admin.audit.target.registry-secret": "Токен реєстру",
   "admin.audit.target.brain": "Cyber Brain",
-  "admin.table.op.all": "усі з"
+  "admin.table.op.all": "усі з",
+  "admin.errors.known.mail": "Пошту не налаштовано: лист не надіслано",
+  "admin.errors.known.agent": "Агент інфраструктури не підключено",
+  "admin.errors.known.right": "Немає права «{right}»: {route}",
+  "admin.errors.known.403": "Доступ заборонено: {route}",
+  "admin.errors.known.429": "Забагато запитів: {route}",
+  "admin.errors.known.database": "База даних перевантажена: немає вільного зʼєднання"
 }

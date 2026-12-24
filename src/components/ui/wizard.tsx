@@ -66,10 +66,10 @@ export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide
 
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
     <DialogContent aria-describedby={undefined} onInteractOutside={(event) => event.preventDefault()}
-      className={cn("flex flex-col gap-0 overflow-hidden p-0", wide ? "h-[calc(100dvh-3rem)] max-w-7xl" : "h-[min(calc(100dvh-2rem),40rem)] max-w-3xl")}>
+      className={cn("flex flex-col gap-0 overflow-hidden p-0", steps.length === 1 ? "max-h-[calc(100dvh-2rem)] max-w-xl" : wide ? "h-[calc(100dvh-3rem)] max-w-7xl" : "h-[min(calc(100dvh-2rem),40rem)] max-w-3xl")}>
       <DialogHeader className="shrink-0 space-y-3 border-b border-border px-6 pb-4 pt-5">
         <DialogTitle>{title}</DialogTitle>
-        <ol aria-label={t("ui.wizard.steps")} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        {steps.length > 1 && <ol aria-label={t("ui.wizard.steps")} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           {steps.map((s, i) => <li key={s.key} className="flex items-center gap-2">
             {i > 0 && <span aria-hidden="true" className="h-px w-6 bg-border max-sm:hidden" />}
             <button type="button" disabled={busy} aria-current={i === at ? "step" : undefined} onClick={() => go(i)}
@@ -79,7 +79,7 @@ export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide
               {s.title}
             </button>
           </li>)}
-        </ol>
+        </ol>}
       </DialogHeader>
       <form noValidate onSubmit={(event) => void submit(event)} onKeyDown={(event) => { if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "search") event.preventDefault() }} className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5">{step.content}</div>

@@ -107,7 +107,7 @@ function LabsPage() {
         badge={connected && status ? <HoverTooltip text={warningLabel(status) ?? t("admin.labs.connectionHelp")}><span tabIndex={0}><StateBadge good={status.Healthy}>{t(status.Healthy ? "admin.labs.state.available" : "admin.labs.state.attention")}</StateBadge></span></HoverTooltip> : undefined}
         actions={connected ? <><RefreshIndicator updatedAt={updatedAt} refreshing={refreshing} /><PageMenu items={[{ label: t("admin.labs.refresh"), icon: RefreshCw, onSelect: retry }]} /></> : undefined} />
       {error && status && <LoadError message={t(error)} error={causes.status} compact onRetry={retry} />}
-      {loading ? <LoadingArea className="flex-1" label={t("admin.loading")} /> : !status ? error && <LoadError message={t(error)} error={causes.status} onRetry={retry} className="flex-1" /> : !connected ? <EmptyState picture="cards" className="flex-1" message={t("admin.labs.notConnected")} /> : <>
+      {loading ? <LoadingArea className="flex-1" label={t("admin.loading")} /> : !status ? error && <LoadError message={t(error)} error={causes.status} onRetry={retry} className="flex-1" /> : !connected ? <EmptyState picture="labs" className="flex-1" message={t("admin.labs.notConnected")} /> : <>
         <Kpis summary={summary} />
         <PageTabs label={t("admin.labs.tabsLabel")} value={tab} onChange={setTab} tabs={[
           { value: "stands", label: t("admin.labs.tab.stands"), content: <StandsTab canWrite={canWrite} initialStatus={initialStatus} onDetails={setDetailStand} /> },
