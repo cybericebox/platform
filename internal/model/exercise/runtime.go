@@ -21,8 +21,8 @@ import (
 // where a lab is deployed) and bootstrap, terminal or a check on it.
 
 // UnsupportedByLab lists, in document terms, what the variant asks of the laboratory that is not applied: "device <name>:
-// <key>" for a bootstrap list, a terminal or a command of a vm profile device, and "task <key>: check.state" for a state
-// task that observes one. Empty when the variant can run as it is.
+// <key>" for a setting that does not go with the device, and "task <key>: check.state" for a state task that observes a
+// vm. Empty when the variant can run as it is.
 func (v Variant) UnsupportedByLab() []string {
 	var out []string
 	vm := map[string]bool{}

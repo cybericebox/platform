@@ -37,6 +37,9 @@ type LabCapabilities struct {
 	VPNReverse Availability
 	// ConsoleCables: console ports, serial ports and console cables are served.
 	ConsoleCables Availability
+	// NodeProfiles: per profile that needs special nodes (microvm, vm), how many laboratories can run it now. Filled by
+	// the fleet from the capacity reports; a profile it says nothing of is unknown.
+	NodeProfiles map[string]Availability
 }
 
 // CapabilityObservationKeys lists, in a fixed order, the keys of LabCapabilities.Observations.

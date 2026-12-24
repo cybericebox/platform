@@ -90,7 +90,9 @@ type (
 		Type string `json:"type"`
 		// Profile is how the device runs: absent is the container; microvm runs it in a microVM. Only for type
 		// container (a node).
-		Profile        string `json:"profile,omitempty"`
+		Profile string `json:"profile,omitempty"`
+		// VM is given exactly for a vm device.
+		VM             *labVM `json:"vm,omitempty"`
 		Image          string `json:"image,omitempty"`
 		SecurityPreset string `json:"securityPreset,omitempty"`
 		// Internet is allow (empty) or deny: a denied device is never on the broadcast domain of an Internet gateway.
@@ -109,6 +111,14 @@ type (
 		// ConsolePorts and SerialPorts are the console lines of the device (contract 3.1).
 		ConsolePorts []labConsolePort `json:"consolePorts,omitempty"`
 		SerialPorts  []labSerialPort  `json:"serialPorts,omitempty"`
+	}
+
+	labVM struct {
+		OS         string `json:"os"`
+		Firmware   string `json:"firmware,omitempty"`
+		DiskSizeGi int32  `json:"diskSizeGi,omitempty"`
+		// ClipboardAgent is "install" or absent.
+		ClipboardAgent string `json:"clipboardAgent,omitempty"`
 	}
 
 	labService struct {
@@ -329,7 +339,14 @@ func buildDevice(d exerciseModel.Device, labName string) labDevice {
 		if p.Native != nil {
 			port.Native = &labNativeSource{Kind: string(p.Native.Kind), Port: p.Native.Port}
 		}
+		// The console of a vm is the guest's first serial port: the platform says so, never the author.
+		if d.IsVM() {
+			port.Native = &labNativeSource{Kind: string(exerciseModel.NativeVMSerial)}
+		}
 		out.ConsolePorts = append(out.ConsolePorts, port)
+	}
+	if d.IsVM() {
+		out.VM = buildVM(d)
 	}
 	for _, p := range d.SerialPorts {
 		out.SerialPorts = append(out.SerialPorts, labSerialPort{Name: p.Name, Path: p.Path})
@@ -339,6 +356,17 @@ func buildDevice(d exerciseModel.Device, labName string) labDevice {
 
 // buildConsoleCable maps a console cable to its entry of spec.consoleCables: the end on a serial port is the serial end, whatever
 // the order of the endpoints (the topology was validated, so one end is a serial port and the other a console port).
+func buildVM(d exerciseModel.Device) *labVM {
+	out := &labVM{OS: string(exerciseModel.SystemLinux), Firmware: string(d.VM.Firmware), DiskSizeGi: d.VM.DiskSizeGiB}
+	if d.System != "" {
+		out.OS = string(d.System)
+	}
+	if d.VM.ClipboardAgent {
+		out.ClipboardAgent = "install"
+	}
+	return out
+}
+
 func buildConsoleCable(c exerciseModel.Connection, byID map[string]exerciseModel.Device, nameByID map[string]string) labConsoleCable {
 	var out labConsoleCable
 	for _, ep := range c.Endpoints {

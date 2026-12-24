@@ -215,6 +215,8 @@ type (
 		// Bootstrap is the device's bootstrap (Phase pending, done or failed, its attempts and the author's reason); absent for a
 		// device without one.
 		Bootstrap *labview.BootstrapResponse `json:"Bootstrap,omitempty"`
+		// Guest (a vm device only) says which agents run in its guest; absent until the laboratory has said.
+		Guest *labview.GuestResponse `json:"Guest,omitempty"`
 	}
 
 	rescueDeviceRequest struct {
@@ -268,7 +270,7 @@ func deployStatusToResponse(s exerciseModel.LabDeployStatus) deployStatusRespons
 		out.VPNLastHandshake = &t
 	}
 	for _, d := range s.Devices {
-		out.Devices = append(out.Devices, deployDeviceResponse{Name: d.Name, Ready: d.Ready, Reason: d.Reason, Limit: d.LimitNotice(), Scheduling: labview.Scheduling(d.Scheduling), Snapshot: labview.Snapshot(d.Snapshot), Bootstrap: labview.Bootstrap(d.Bootstrap)})
+		out.Devices = append(out.Devices, deployDeviceResponse{Name: d.Name, Ready: d.Ready, Reason: d.Reason, Limit: d.LimitNotice(), Scheduling: labview.Scheduling(d.Scheduling), Snapshot: labview.Snapshot(d.Snapshot), Bootstrap: labview.Bootstrap(d.Bootstrap), Guest: labview.Guest(d.Guest)})
 	}
 	for _, a := range s.Access {
 		out.Access = append(out.Access, deployAccessResponse{Device: a.Device, Port: a.Port, Protocol: a.Protocol, URL: a.URL})
@@ -559,9 +561,9 @@ type deployLinkRequest struct {
 	Device string `json:"Device" binding:"required"`
 	// Port is the web port from the deploy status (access http).
 	Port int32 `json:"Port"`
-	// Access is http (default) or terminal: the console of the device. For terminal Port is ignored and the link opens the
-	// device's own console host (the url of its terminal access entry). 404 (33518) when the lab cannot give a console link.
-	Access string `json:"Access,omitempty" enums:"http,terminal"`
+	// Access is http (default), terminal (the console of the device) or vnc (the screen of a vm device). For the last two
+	// Port is ignored and the link opens the device's own host of that access. 404 (33518) when the lab cannot give it.
+	Access string `json:"Access,omitempty" enums:"http,terminal,vnc"`
 }
 
 type deployLinkResponse struct {
@@ -605,6 +607,8 @@ func (h *Handler) deployLink(ctx *gin.Context) {
 		link, err = h.useCase.OpenTestDeployLink(ctx, claims.UserID, deployID, req.Device, req.Port)
 	case string(exerciseModel.AccessTerminal):
 		link, err = h.useCase.OpenTestDeployConsoleLink(ctx, claims.UserID, deployID, req.Device)
+	case string(exerciseModel.AccessVNC):
+		link, err = h.useCase.OpenTestDeployScreenLink(ctx, claims.UserID, deployID, req.Device)
 	default:
 		response.AbortWithBadRequest(ctx)
 		return

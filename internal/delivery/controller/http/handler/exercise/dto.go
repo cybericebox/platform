@@ -597,6 +597,14 @@ type variableDTO struct {
 // persistenceDTO keeps a container device's writable layer across an unplanned restart (a crash, an
 // eviction, a node loss). Debounce is a Go duration ("5s", 1s to 24h) of quiet before a snapshot; empty
 // takes the platform default. Set at creation of a lab and immutable. Allowed on container devices only.
+type vmDTO struct {
+	// Firmware is bios (the default when empty) or uefi.
+	Firmware string `json:"Firmware,omitempty" enums:"bios,uefi"`
+	// DiskSizeGiB is how much the guest may write over the image disk, 0..1024; 0 is the laboratory's default.
+	DiskSizeGiB    int32 `json:"DiskSizeGiB,omitempty"`
+	ClipboardAgent bool  `json:"ClipboardAgent,omitempty"`
+}
+
 type persistenceDTO struct {
 	Enabled  bool   `json:"Enabled"`
 	Debounce string `json:"Debounce,omitempty"`
@@ -626,7 +634,7 @@ type deviceDTO struct {
 	// Command and Args replace the entrypoint and arguments of the image (up to 32 and 64 entries).
 	Command []string `json:"Command,omitempty"`
 	Args    []string `json:"Args,omitempty"`
-	// System (linux|windows) and Hardware (fast|compatible) are reserved for the vm profile.
+	// System (linux, the default, or windows) and Hardware (fast|compatible, stored only) belong to the vm profile.
 	System   string `json:"System,omitempty"   enums:"linux,windows"`
 	Hardware string `json:"Hardware,omitempty" enums:"fast,compatible"`
 	// Bootstrap is what happens to a clean device before its service starts; its Env are the variables of the
@@ -634,6 +642,8 @@ type deviceDTO struct {
 	Bootstrap *bootstrapDTO `json:"Bootstrap,omitempty"`
 	// Persistence is absent when the device keeps no state.
 	Persistence *persistenceDTO `json:"Persistence,omitempty"`
+	// VM (a vm node only) holds the firmware, the disk size and the clipboard agent; absent means the defaults.
+	VM *vmDTO `json:"VM,omitempty"`
 	// WaitReadyFile: the device counts as ready only once the application creates /run/ready inside it. A port
 	// published through the web proxy is checked automatically either way. Container devices only.
 	WaitReadyFile bool `json:"WaitReadyFile,omitempty"`
@@ -825,8 +835,32 @@ type resourceSettingsResponse struct {
 	MaxConsolePortsPerDevice int `json:"MaxConsolePortsPerDevice"`
 	MaxSerialPortsPerDevice  int `json:"MaxSerialPortsPerDevice"`
 	MaxConsoleCablesPerLab   int `json:"MaxConsoleCablesPerLab"`
+	// VM are the sizes of vm devices, with their own frame and ceiling.
+	VM vmSizesResponse `json:"VM"`
 	// VariantSpreadWarnPercent: the editor warns when the variants of one task differ by more than this.
 	VariantSpreadWarnPercent int `json:"VariantSpreadWarnPercent"`
+}
+
+// vmSizesResponse: a vm device picks one of these presets; above the frame it needs an approved elevation too.
+type vmSizesResponse struct {
+	Presets       []resourcePresetResponse `json:"Presets"`
+	DefaultPreset string                   `json:"DefaultPreset"`
+	FrameBlocks   int                      `json:"FrameBlocks"`
+	CeilingBlocks int                      `json:"CeilingBlocks"`
+	Frame         resourceAmountResponse   `json:"Frame"`
+	Ceiling       resourceAmountResponse   `json:"Ceiling"`
+}
+
+func toVMSizes(s resourcesModel.VMSizes) vmSizesResponse {
+	out := vmSizesResponse{
+		Presets: make([]resourcePresetResponse, 0, len(s.Presets)), DefaultPreset: s.DefaultPreset, FrameBlocks: s.FrameBlocks, CeilingBlocks: s.CeilingBlocks,
+		Frame:   resourceAmountResponse{CPUMillicores: s.Frame.CPUMillicores, MemoryBytes: s.Frame.MemoryBytes},
+		Ceiling: resourceAmountResponse{CPUMillicores: s.Ceiling.CPUMillicores, MemoryBytes: s.Ceiling.MemoryBytes},
+	}
+	for _, preset := range s.Presets {
+		out.Presets = append(out.Presets, resourcePresetResponse{ID: preset.ID, Blocks: preset.Blocks, CPUMillicores: preset.CPUMillicores, MemoryBytes: preset.MemoryBytes})
+	}
+	return out
 }
 
 func toResourceSettings(p resourcesModel.Policy) resourceSettingsResponse {
@@ -839,6 +873,7 @@ func toResourceSettings(p resourcesModel.Policy) resourceSettingsResponse {
 		MaxPortsPerSwitch: resourcesModel.PortsPerSwitch, VariantSpreadWarnPercent: exerciseUseCase.SpreadWarnPercent,
 		MaxConsolePortsPerDevice: resourcesModel.ConsolePortsPerDevice, MaxSerialPortsPerDevice: resourcesModel.SerialPortsPerDevice,
 		MaxConsoleCablesPerLab: resourcesModel.ConsoleCablesPerLab,
+		VM:                     toVMSizes(p.VM),
 	}
 	for _, preset := range p.Presets {
 		out.Presets = append(out.Presets, resourcePresetResponse{ID: preset.ID, Blocks: preset.Blocks, CPUMillicores: preset.CPUMillicores, MemoryBytes: preset.MemoryBytes})
@@ -1456,6 +1491,11 @@ func (d topologyDTO) toDomain() exerciseModel.Topology {
 			dev.Hardware,
 		)
 		domainDev.Bootstrap = dev.Bootstrap.toDomain()
+		if dev.VM != nil {
+			domainDev.VM = exerciseModel.VMSettings{
+				Firmware: exerciseModel.VMFirmware(dev.VM.Firmware), DiskSizeGiB: dev.VM.DiskSizeGiB, ClipboardAgent: dev.VM.ClipboardAgent,
+			}
+		}
 		for _, a := range dev.Access {
 			domainDev.Access = append(domainDev.Access, exerciseModel.Access{
 				Kind: exerciseModel.AccessKind(a.Kind), Port: a.Port, Protocol: a.Protocol, Command: a.Command, User: a.User,
@@ -1610,6 +1650,9 @@ func topologyToDTO(t exerciseModel.Topology) topologyDTO {
 		}
 		dtoDev.Command, dtoDev.Args = dev.Command, dev.Args
 		dtoDev.System, dtoDev.Hardware = string(dev.System), string(dev.Hardware)
+		if dev.VM != (exerciseModel.VMSettings{}) {
+			dtoDev.VM = &vmDTO{Firmware: string(dev.VM.Firmware), DiskSizeGiB: dev.VM.DiskSizeGiB, ClipboardAgent: dev.VM.ClipboardAgent}
+		}
 		dtoDev.Bootstrap = bootstrapToDTO(dev.Bootstrap)
 		for _, a := range dev.Access {
 			dtoDev.Access = append(dtoDev.Access, accessDTO{

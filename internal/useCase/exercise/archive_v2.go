@@ -211,6 +211,7 @@ type (
 		Args           []string                         `json:"args,omitempty"`
 		System         exerciseModel.SystemKind         `json:"system,omitempty"`
 		Hardware       exerciseModel.HardwareKind       `json:"hardware,omitempty"`
+		VM             exerciseModel.VMSettings         `json:"vm,omitzero"`
 		Bootstrap      *archiveBootstrapV2              `json:"bootstrap,omitempty"`
 		Access         []exerciseModel.Access           `json:"access,omitempty"`
 		Persistence    *exerciseModel.DevicePersistence `json:"persistence,omitempty"`
@@ -1103,6 +1104,7 @@ func (t archiveTopologyV2) toDomain(
 			Args:           device.Args,
 			System:         device.System,
 			Hardware:       device.Hardware,
+			VM:             device.VM,
 			Bootstrap:      bootstrap,
 			Access:         device.Access,
 			Persistence:    device.Persistence,
@@ -1220,6 +1222,7 @@ func exportVariantV2(variant exerciseModel.Variant, paths map[uuid.UUID]string, 
 			Args:           device.Args,
 			System:         device.System,
 			Hardware:       device.Hardware,
+			VM:             device.VM,
 			Bootstrap: exportBootstrapV2(
 				device.Bootstrap,
 				paths,

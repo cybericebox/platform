@@ -1510,12 +1510,16 @@ func TestCheckTestFlag_TextAnswerOptions(t *testing.T) {
 	}
 }
 
-// What needs a guest agent (the vm profile) is refused at start, before anything is reserved or created: the container and the
-// micro-VM apply bootstrap, command, terminal and state checks.
+// What needs a guest agent is refused at start, before anything is reserved or created: a Windows virtual machine gets no
+// bootstrap, and no virtual machine gets a command, a terminal or a state check.
 func TestDeployVariantTest_RefusesWhatNeedsAGuestAgent(t *testing.T) {
 	for name, mutate := range map[string]func(*exerciseModel.Variant){
-		"bootstrap script": func(v *exerciseModel.Variant) { v.Topology.Devices[0].Bootstrap.Script = "true" },
+		"bootstrap script": func(v *exerciseModel.Variant) {
+			v.Topology.Devices[0].System = exerciseModel.SystemWindows
+			v.Topology.Devices[0].Bootstrap.Script = "true"
+		},
 		"bootstrap files": func(v *exerciseModel.Variant) {
+			v.Topology.Devices[0].System = exerciseModel.SystemWindows
 			v.Topology.Devices[0].Bootstrap.Files = []exerciseModel.BootstrapFile{{Path: "/a", Content: "c"}}
 		},
 		"command": func(v *exerciseModel.Variant) { v.Topology.Devices[0].Command = []string{"nginx"} },

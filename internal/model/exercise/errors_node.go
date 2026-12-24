@@ -19,9 +19,6 @@ var (
 	ErrNodeProfileUnavailable = err.ErrConflict.WithObjectCode(model.NodeProfileObjectCode).
 					WithMessage("No connected laboratory agent can run this node profile now").
 					WithDetailCode(3)
-	// ErrNodeProfileVMUnsupported: the VM profile is in the model only and cannot be run yet.
-	ErrNodeProfileVMUnsupported = err.ErrConflict.WithObjectCode(model.NodeProfileObjectCode).
-					WithMessage("The VM profile cannot be run yet").WithDetailCode(4)
 	// ErrNodeProfilePersistence: state persistence is not offered for the microvm and vm profiles. The context field is
 	// "persistence" (the device's persistence block) next to device and profile.
 	ErrNodeProfilePersistence = err.ErrInvalidData.WithObjectCode(model.NodeProfileObjectCode).

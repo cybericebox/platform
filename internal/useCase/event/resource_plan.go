@@ -237,7 +237,7 @@ func planTask(policy resourcesModel.Policy, link eventExerciseModel.EventExercis
 		devices := policy.Devices(v.Topology)
 		task.labDevices = max(task.labDevices, len(devices))
 		for _, d := range devices {
-			task.deviceMax = task.deviceMax.Max(d.Amount)
+			task.deviceMax = task.deviceMax.Max(d.Size)
 		}
 	}
 	return task

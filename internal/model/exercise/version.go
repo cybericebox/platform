@@ -486,6 +486,10 @@ func validateVariantForPublish(variant Variant) error {
 	if err := variant.Topology.validateGraph(); err != nil {
 		return err
 	}
+	// Before the delivery rule: a Windows device that cannot take a value says why.
+	if err := variant.validateVM(); err != nil {
+		return err
+	}
 	if err := variant.RequireChecks(); err != nil {
 		return err
 	}

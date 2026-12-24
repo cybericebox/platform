@@ -252,7 +252,39 @@ func (f *Fleet) LabCapabilities() infraModel.LabCapabilities {
 	for _, m := range members {
 		features = append(features, m.Features.Get())
 	}
-	return infraModel.CapabilitiesOf(features)
+	out := infraModel.CapabilitiesOf(features)
+	out.NodeProfiles = map[string]infraModel.Availability{}
+	for _, profile := range []exerciseModel.NodeProfile{exerciseModel.NodeProfileMicroVM, exerciseModel.NodeProfileVM} {
+		out.NodeProfiles[string(profile)] = profileAvailability(members, profile)
+	}
+	return out
+}
+
+// profileAvailability is how many of the laboratories can run the profile now, by their capacity reports: an agent that
+// has not reported may be able to, as with its features.
+func profileAvailability(members []*Member, profile exerciseModel.NodeProfile) infraModel.Availability {
+	yes, pending := 0, 0
+	for _, m := range members {
+		capacity, known := m.Profiles.Get(profile)
+		switch {
+		case !known:
+			pending++
+		case capacity.Runnable():
+			yes++
+		}
+	}
+	switch {
+	case pending == len(members):
+		return infraModel.AvailabilityUnknown
+	case yes == len(members):
+		return infraModel.AvailabilityAll
+	case yes > 0:
+		return infraModel.AvailabilitySome
+	case pending > 0:
+		return infraModel.AvailabilityUnknown
+	default:
+		return infraModel.AvailabilityNone
+	}
 }
 
 // fitOf is the first limit of the member that the need passes; nil when it fits or the agent has not
@@ -382,7 +414,7 @@ func labNeed(p resourcesModel.Policy, topo exerciseModel.Topology) infraModel.Pl
 	var need infraModel.PlacementNeed
 	for _, d := range p.Devices(topo) {
 		need.LabDevices++
-		need.Device = need.Device.Max(d.Amount)
+		need.Device = need.Device.Max(d.Size)
 	}
 	need.ConsoleLines = topo.UsesConsoleLines()
 	need.KernelLog = exerciseModel.NeedsOf(topo, nil).KernelLog

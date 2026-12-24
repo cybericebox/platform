@@ -15,10 +15,13 @@ type labCapabilitiesResponse struct {
 	Known bool `json:"Known"`
 	// Observations: file, directory, process, port, kernel_param, request, permission, custom, file.type, file.checksum.
 	Observations map[string]string `json:"Observations"`
-	// Access: http, terminal, vnc, rdp. vnc and rdp are "none" (accepted by the schema, not served yet).
+	// Access: http, terminal, vnc (the screen of a vm), rdp (not served).
 	Access map[string]string `json:"Access"`
-	// Profiles: container, microvm, vm. The platform setting Node profiles: "all" when ticked, else "none".
+	// Profiles: container, microvm, vm. "none" for a profile the platform does not offer; for an offered one, how many
+	// laboratories can run it now ("none" for vm: no node with KVM).
 	Profiles map[string]string `json:"Profiles"`
+	// PlatformProfiles: the platform setting Node profiles.
+	PlatformProfiles map[string]bool `json:"PlatformProfiles"`
 	// Bootstrap: device initialization (files, script) and the service command.
 	Bootstrap string `json:"Bootstrap"`
 	// Checks: state checks are switched on.
@@ -38,7 +41,7 @@ func toLabCapabilities(v exerciseUseCase.LabCapabilitiesView) labCapabilitiesRes
 		return out
 	}
 	return labCapabilitiesResponse{
-		Known: v.Known, Observations: words(v.Observations), Access: words(v.Access), Profiles: words(v.Profiles),
+		Known: v.Known, Observations: words(v.Observations), Access: words(v.Access), Profiles: words(v.Profiles), PlatformProfiles: v.PlatformProfiles,
 		Bootstrap: string(v.Bootstrap), Checks: string(v.Checks), VPNReverse: string(v.VPNReverse), ConsoleCables: string(v.ConsoleCables),
 	}
 }

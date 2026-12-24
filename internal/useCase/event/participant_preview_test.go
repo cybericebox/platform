@@ -50,6 +50,9 @@ func (f *previewLabsFake) CheckTestFlag(context.Context, uuid.UUID, uuid.UUID, u
 func (f *previewLabsFake) OpenTestDeployLink(context.Context, uuid.UUID, uuid.UUID, string, int32) (labaccess.Link, error) {
 	return labaccess.Link{}, nil
 }
+func (f *previewLabsFake) OpenTestDeployScreenLink(context.Context, uuid.UUID, uuid.UUID, string) (labaccess.Link, error) {
+	return labaccess.Link{}, nil
+}
 func (f *previewLabsFake) DestroyDeployTest(context.Context, uuid.UUID, uuid.UUID) error {
 	f.ends++
 	return f.destroyErr

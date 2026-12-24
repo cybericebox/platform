@@ -147,6 +147,25 @@ func TestIssueConsoleGrantHasBothAudiencesAndTheConsoleHost(t *testing.T) {
 	}
 }
 
+// The screen of a vm has a host of its own and goes through the device access service, like a console.
+func TestIssueScreenGrant(t *testing.T) {
+	sk := testSigningKey(t)
+	issuer, _ := New(Config{})
+	session := Session{Group: "g", Client: "p-1", Lab: "c-9", Device: "win", Kind: KindScreen, AccessURL: "https://win-abc123v.challenges.example.com"}
+	link, err := issuer.Issue(sk, session, testNow())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, got := verify(t, sk, link.Grant, testNow())
+	if got.Kind != "vnc" || !slices.Equal(got.Audience, []string{"laboratory-proxy", "laboratory-device-access"}) {
+		t.Fatalf("claims = %+v", got)
+	}
+	session.AccessURL = consoleURL
+	if _, err = issuer.Issue(sk, session, testNow()); err == nil {
+		t.Fatal("a screen grant on a console host must be refused")
+	}
+}
+
 // The kind must agree with the access letter of the host: a web grant for a console host, a console grant for a web host
 // and an unknown kind are all refused, as the proxy would refuse them.
 func TestIssueRefusesAKindThatDisagreesWithTheHost(t *testing.T) {
@@ -156,7 +175,7 @@ func TestIssueRefusesAKindThatDisagreesWithTheHost(t *testing.T) {
 	web.AccessURL = consoleURL
 	console.Kind = KindConsole
 	unknown := webSession()
-	unknown.Kind = "vnc"
+	unknown.Kind = "rdp"
 	for name, s := range map[string]Session{"web grant on a console host": web, "console grant on a web host": console, "unknown kind": unknown} {
 		if _, err := issuer.Issue(sk, s, testNow()); err == nil {
 			t.Fatalf("%s must be refused", name)

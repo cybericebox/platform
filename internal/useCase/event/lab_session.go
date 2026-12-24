@@ -36,6 +36,15 @@ type LabSessionIssuer interface {
 // is only the fallback), never longer than the agent's grant limit, and is never
 // extended. Blocking a person is done by the group access policy, not by the grant.
 func (u *EventUseCase) OpenOwnLabLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, device string, port int32) (labaccess.Link, error) {
+	return u.openOwnLabLink(ctx, eventID, userID, challengeID, labaccess.KindWeb, device, port)
+}
+
+// OpenOwnScreenLink is the same for the screen of one vm device of the caller's own task lab, under the same rules.
+func (u *EventUseCase) OpenOwnScreenLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, device string) (labaccess.Link, error) {
+	return u.openOwnLabLink(ctx, eventID, userID, challengeID, labaccess.KindScreen, device, 0)
+}
+
+func (u *EventUseCase) openOwnLabLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, kind labaccess.Kind, device string, port int32) (labaccess.Link, error) {
 	if u.labSessions == nil {
 		return labaccess.Link{}, infraUnavailable()
 	}
@@ -56,7 +65,7 @@ func (u *EventUseCase) OpenOwnLabLink(ctx context.Context, eventID, userID, chal
 	if err = u.requireMemberLabClient(ctx, eventID, userID); err != nil {
 		return labaccess.Link{}, err
 	}
-	return u.issueLabLink(ctx, eventID, userID, binding, device, port)
+	return u.issueLabLink(ctx, eventID, userID, binding, kind, device, port)
 }
 
 // OpenModeratorsLabLink returns the access grant of a manager for a device of a
@@ -65,6 +74,15 @@ func (u *EventUseCase) OpenOwnLabLink(ctx context.Context, eventID, userID, chal
 // the manager's client and the moderators team's lab group, and the proxy applies
 // the same group access policy as for participants.
 func (u *EventUseCase) OpenModeratorsLabLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, device string, port int32) (labaccess.Link, error) {
+	return u.openModeratorsLabLink(ctx, eventID, userID, challengeID, labaccess.KindWeb, device, port)
+}
+
+// OpenModeratorsScreenLink is the same for the screen of one vm device.
+func (u *EventUseCase) OpenModeratorsScreenLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, device string) (labaccess.Link, error) {
+	return u.openModeratorsLabLink(ctx, eventID, userID, challengeID, labaccess.KindScreen, device, 0)
+}
+
+func (u *EventUseCase) openModeratorsLabLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, kind labaccess.Kind, device string, port int32) (labaccess.Link, error) {
 	if u.labSessions == nil {
 		return labaccess.Link{}, infraUnavailable()
 	}
@@ -90,12 +108,12 @@ func (u *EventUseCase) OpenModeratorsLabLink(ctx context.Context, eventID, userI
 	if err = u.requireMemberLabClient(ctx, eventID, userID); err != nil {
 		return labaccess.Link{}, err
 	}
-	return u.issueLabLink(ctx, eventID, userID, binding, device, port)
+	return u.issueLabLink(ctx, eventID, userID, binding, kind, device, port)
 }
 
-// issueLabLink finds the device's web address in the live lab status and signs
-// the grant for it.
-func (u *EventUseCase) issueLabLink(ctx context.Context, eventID, userID uuid.UUID, binding labBindingModel.Binding, device string, port int32) (labaccess.Link, error) {
+// issueLabLink finds the device's web (or screen) address in the live lab status
+// and signs the grant for it.
+func (u *EventUseCase) issueLabLink(ctx context.Context, eventID, userID uuid.UUID, binding labBindingModel.Binding, kind labaccess.Kind, device string, port int32) (labaccess.Link, error) {
 	now := time.Now()
 	finish, err := u.labEventFinish(ctx, eventID)
 	if err != nil {
@@ -156,13 +174,16 @@ func (u *EventUseCase) issueLabLink(ctx context.Context, eventID, userID uuid.UU
 		status.Access = nil
 	}
 	accessURL, ok := status.WebURL(device, port)
+	if kind == labaccess.KindScreen {
+		accessURL, ok = status.EntryURL(device, exerciseModel.AccessVNC, 0)
+	}
 	if !ok {
 		return labaccess.Link{}, eventStandModel.ErrStandLabNoWebDevice.Err()
 	}
 	expiresAt := labSessionExpiryAt(finish, now)
-	link, err := u.labSessions.Issue(ctx, labaccess.Session{Group: binding.LabGroupName, Client: participantLabClientName(userID), Lab: binding.LabName, Device: device, Kind: labaccess.KindWeb, AccessURL: accessURL, ExpiresAt: expiresAt}, now)
+	link, err := u.labSessions.Issue(ctx, labaccess.Session{Group: binding.LabGroupName, Client: participantLabClientName(userID), Lab: binding.LabName, Device: device, Kind: kind, AccessURL: accessURL, ExpiresAt: expiresAt}, now)
 	if err != nil {
-		return labaccess.Link{}, model.ErrPlatform.WithError(err).WithMessage("Failed to issue the laboratory web grant").Err()
+		return labaccess.Link{}, model.ErrPlatform.WithError(err).WithMessage("Failed to issue the laboratory access grant").Err()
 	}
 	if pinned != nil {
 		current, err := u.labs.GetForChallenge(ctx, binding.EventTeamID, binding.EventChallengeID)

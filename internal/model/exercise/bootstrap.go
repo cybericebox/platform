@@ -41,9 +41,9 @@ const (
 )
 
 type (
-	// SystemKind is the guest system of a node; reserved for the vm profile.
+	// SystemKind is the guest system of a vm node; empty is linux.
 	SystemKind string
-	// HardwareKind is the kind of virtual hardware of a node; reserved for the vm profile.
+	// HardwareKind is the kind of virtual hardware of a vm node. Stored only: nothing runs differently for it.
 	HardwareKind string
 )
 
@@ -87,7 +87,8 @@ type (
 
 	// Access is one way a participant reaches the device in the browser, without VPN. Kind says which keys apply:
 	// http uses Port and Protocol (http | https, empty = http); terminal uses Command (default /bin/sh) and User (default
-	// the user of the image); vnc and rdp use Port and are reserved (accepted and stored, not served yet).
+	// the user of the image); vnc (the screen of a vm device) takes no key; rdp uses Port and is reserved (accepted and
+	// stored, not served).
 	Access struct {
 		Kind     AccessKind `json:"kind"`
 		Port     int32      `json:"port,omitempty"`
@@ -134,8 +135,8 @@ func (k AccessKind) Valid() bool {
 	}
 }
 
-// Served reports whether the platform runs the kind (vnc and rdp are only accepted and stored for now).
-func (k AccessKind) Served() bool { return k == AccessHTTP || k == AccessTerminal }
+// Served reports whether the platform runs the kind (rdp is only accepted and stored).
+func (k AccessKind) Served() bool { return k == AccessHTTP || k == AccessTerminal || k == AccessVNC }
 
 // AccessOf returns the entry of a kind.
 func (d Device) AccessOf(kind AccessKind) (Access, bool) {
@@ -194,7 +195,19 @@ func validateAccess(list []Access, bad func(string) error) error {
 			if a.Protocol != "" && a.Protocol != "http" && a.Protocol != "https" {
 				return bad(field + ".protocol")
 			}
-		default: // vnc, rdp
+		case AccessVNC:
+			switch {
+			case a.Protocol != "":
+				return bad(field + ".protocol")
+			case a.Port != 0:
+				return bad(field + ".port")
+			case a.Command != "":
+				return bad(field + ".command")
+			case a.User != "":
+				return bad(field + ".user")
+			}
+			continue
+		default: // rdp
 			if a.Protocol != "" {
 				return bad(field + ".protocol")
 			}
@@ -212,34 +225,15 @@ func validateAccess(list []Access, bad func(string) error) error {
 	return nil
 }
 
-// UnappliedKeys names, in document terms, the runtime keys of a node that the laboratory cannot apply on its profile: the
-// bootstrap list (files, script), command, args and the terminal access of a vm-profile device need a guest agent that does
-// not exist yet; the reserved access kinds vnc and rdp are not served on any profile. (A container and a micro-VM apply all of them; bootstrap.env is applied everywhere.)
+// UnappliedKeys names, in document terms, the runtime keys of a node that the laboratory cannot apply: rdp, which nothing
+// serves, and the settings that do not go with the node's profile (see vm.go).
 func (d Device) UnappliedKeys() []string {
 	var keys []string
-	// vnc and rdp are reserved: nothing serves them on any profile, so a lab is not started as if they worked.
-	for _, kind := range []AccessKind{AccessVNC, AccessRDP} {
-		if d.HasAccess(kind) {
-			keys = append(keys, "access."+string(kind))
-		}
+	if d.HasAccess(AccessRDP) {
+		keys = append(keys, "access.rdp")
 	}
-	if d.EffectiveProfile() != NodeProfileVM {
-		return keys
-	}
-	if len(d.Command) > 0 {
-		keys = append(keys, "command")
-	}
-	if len(d.Args) > 0 {
-		keys = append(keys, "args")
-	}
-	if len(d.Bootstrap.Files) > 0 {
-		keys = append(keys, "bootstrap.files")
-	}
-	if d.Bootstrap.Script != "" {
-		keys = append(keys, "bootstrap.script")
-	}
-	if d.HasAccess(AccessTerminal) {
-		keys = append(keys, "access.terminal")
+	if field, reason := d.vmViolation(); reason != "" {
+		keys = append(keys, field)
 	}
 	return keys
 }
