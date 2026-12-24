@@ -5,12 +5,9 @@ import { useState } from "react"
 import Link from "next/link"
 import { Check, Copy } from "lucide-react"
 
-import { CREST_SRC } from "@/components/brand/Logo"
-import { FeedbackLink } from "@/components/FeedbackLink"
 import { Button } from "@/components/ui/button"
 import { errorCode } from "@/components/ui/load-error"
 import { LoadErrorPicture, NoAccessPicture, NotFoundPicture } from "@/components/state-pictures/StatePicture"
-import { BRAND } from "@/i18n/brand"
 import { t } from "@/i18n/t"
 import { feedbackHref } from "@/lib/feedback"
 import { isServerError, reference, reportHref } from "@/lib/errorReport"
@@ -28,10 +25,8 @@ export function goBack() {
 /**
  * The one error / not-found layout (DS patterns/error-page): the state picture of the status, title, one
  * line, actions and, for an error that carries a platform code, the faint "Error code" line.
- * `page` = the shell could not render (global error): centred in the viewport with the
- * thin footer (crest, brand, "Go home", "Send feedback"). `block` = the shell is
- * already there and only the page failed: the same column inside the content area, no
- * footer, no crest. `onRetry` makes "Reload" the primary action, otherwise "Go home";
+ * It always sits inside a site frame (the bar stays). `page` = the failure is the whole page (global error, failed
+ * session check): its title is the h1. `block` = only a part of the page failed. `onRetry` makes "Reload" the primary action, otherwise "Go home";
  * "Back" is always the quiet second one. `title` may be two lines.
  */
 export function ErrorPage({ mode, status, title, text, onRetry, error, report = false }: {
@@ -54,8 +49,7 @@ export function ErrorPage({ mode, status, title, text, onRetry, error, report = 
   const ref = report ? reference(error) : undefined
   const code = ref ? undefined : errorCode(error)
   const body = report && isServerError(error) ? t("error.page.serverBody") : text
-  const page = mode === "page"
-  const Heading = page ? "h1" : "h2"
+  const Heading = mode === "page" ? "h1" : "h2"
   const column = (
     <>
       {status === 404 ? <NotFoundPicture /> : status === 403 ? <NoAccessPicture /> : <LoadErrorPicture />}
@@ -74,23 +68,7 @@ export function ErrorPage({ mode, status, title, text, onRetry, error, report = 
       {report && <ReportLink error={error} />}
     </>
   )
-  if (!page) return <div role="alert" className="ib-error ib-error--block ib-error--fill"><div className="ib-error__main">{column}</div></div>
-  return (
-    <div className="ib-error ib-error--page">
-      <main id="main" tabIndex={-1} className="ib-error__main">{column}</main>
-      <footer className="ib-error__footer">
-        {/* a plain anchor: the router is gone when the root layout failed */}
-        <a className="ib-error__brand" href={HOME}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={CREST_SRC} width={18} height={18} alt="" />{BRAND}
-        </a>
-        <nav className="ib-error__links" aria-label={t("error.page.links")}>
-          <a href={HOME}>{t("error.goHome")}</a>
-          <FeedbackLink />
-        </nav>
-      </footer>
-    </div>
-  )
+  return <div role="alert" className="ib-error ib-error--block ib-error--fill"><div className="ib-error__main">{column}</div></div>
 }
 
 /** The route-level 404 inside the shell, or an in-page «not found» block with its own context title. */

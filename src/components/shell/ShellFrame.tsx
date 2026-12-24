@@ -8,7 +8,7 @@ import { Logo } from "@/components/brand/Logo"
 import { LoadingArea } from "@/components/ui/spinner"
 import { BRAND_HEAD, BRAND_TAIL } from "@/i18n/brand"
 
-export function ShellFrame() {
+export function ShellFrame({ children }: { children?: React.ReactNode }) {
   const t = useT()
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
@@ -33,7 +33,7 @@ export function ShellFrame() {
             <span data-placeholder className="inline-flex h-9 w-9 items-center justify-center"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ib-brand)] text-[var(--ib-on-brand)]"><UserIcon size={16} /></span></span>
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto bg-background p-4 md:p-6"><LoadingArea className="h-full" label={t("admin.loading")} /></main>
+        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto bg-background p-4 md:p-6">{children ?? <LoadingArea className="h-full" label={t("admin.loading")} />}</main>
       </div>
     </div>
   )

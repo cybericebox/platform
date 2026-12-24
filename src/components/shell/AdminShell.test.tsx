@@ -11,7 +11,7 @@ vi.mock("@/lib/origins", async (importOriginal) => ({ ...(await importOriginal<t
 vi.mock("@/api/client", () => ({ apiPost: vi.fn() }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/components/brand/Logo", () => ({ Logo: () => <span>crest</span>, CREST_SRC: "/crest.png" }))
-vi.mock("./TopBar", () => ({ TopBar: ({ crumbs, onMenuClick, menuOpen }: { crumbs: { label: string }[]; onMenuClick: () => void; menuOpen?: boolean }) => <><button onClick={onMenuClick} aria-expanded={!!menuOpen}>menu</button><p data-testid="bar-title">{crumbs.map((crumb) => crumb.label).join(" > ")}</p></> }))
+vi.mock("./TopBar", () => ({ TopBar: ({ crumbs = [], onMenuClick, menuOpen }: { crumbs?: { label: string }[]; onMenuClick?: () => void; menuOpen?: boolean }) => <><button onClick={onMenuClick} aria-expanded={!!menuOpen}>menu</button><p data-testid="bar-title">{crumbs.map((crumb) => crumb.label).join(" > ")}</p></> }))
 vi.mock("./Sidebar", () => ({ Sidebar: ({ onClose }: { onClose?: () => void }) => <aside aria-label="sidebar">{onClose && <button onClick={onClose}>admin.shell.closeMenu</button>}</aside> }))
 vi.mock("./SiteBanner", () => ({ SiteBannerBar: () => <div data-testid="site-banners" /> }))
 

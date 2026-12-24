@@ -20,7 +20,6 @@
   "error.report.did": "Що ви робили?",
   "error.report.subject": "Помилка на сторінці",
   "error.report.subjectRef": "Помилка {ref}",
-  "error.page.links": "Посилання",
   "error.page.back": "Назад",
   "error.load.title": "Не вдалося завантажити дані",
   "error.load.body": "Перевірте зʼєднання та спробуйте ще раз.",
