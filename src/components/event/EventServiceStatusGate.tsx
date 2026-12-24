@@ -113,7 +113,8 @@ function OutageOverlay({onCheck}: {onCheck: () => Promise<void>}) {
         }
     }, [onCheck]);
 
-    const [opener] = useState(() => document.activeElement as HTMLElement | null);
+    // the server renders this overlay too (its read of the event failed): no document there
+    const [opener] = useState(() => typeof document === "undefined" ? null : document.activeElement as HTMLElement | null);
     const area = useCoveredArea();
     // Focus moves into the card and goes back where it was.
     useEffect(() => {
