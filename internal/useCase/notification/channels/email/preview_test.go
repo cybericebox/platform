@@ -235,6 +235,27 @@ func TestPreviewEmail_UnknownBodyVariableRendersEmptyLikeDispatch(t *testing.T) 
 	require.NoError(t, err)
 }
 
+// A text-only preview reads nothing stored: the repository takes no call, a
+// preset block renders empty and an uploaded image is refused.
+func TestPreviewEmail_TextOnlyReadsNothingStored(t *testing.T) {
+	repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	media := newFakeTemplateMedia()
+	pngID := media.addBlob("image/png", []byte("png-bytes"))
+	uc := emailUseCase.NewNotificationEmailTemplateUseCase(repo, media)
+
+	out, err := uc.PreviewEmail(context.Background(), emailUseCase.PreviewInput{
+		NotificationType: string(previewType), Subject: "Hi", TextOnly: true,
+		Body: json.RawMessage(`[{"type":"logo"},{"type":"preset","preset_id":"` + uuid.Must(uuid.NewV7()).String() + `"}]`),
+	})
+	require.NoError(t, err)
+	require.Contains(t, out.HTML, `src="data:image/png;base64,`)
+
+	_, err = uc.PreviewEmail(context.Background(), emailUseCase.PreviewInput{
+		NotificationType: string(previewType), Subject: "Hi", TextOnly: true, Body: imageBody(pngID.String()),
+	})
+	requireInvalidInput(t, notificationModel.ErrTemplateImageInvalid, err)
+}
+
 func TestPreviewEmail_PresetLoadFailureIsPlatformError(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)

@@ -14,6 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	notificationModel "github.com/cybericebox/backend/internal/model/notification"
 	emailModel "github.com/cybericebox/backend/internal/model/notification/email"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -126,6 +128,42 @@ func TestPreviewEmail_InlinesImagesAsDataURIs(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.Contains(t, resp.Data.HTML, `src="data:image/png;base64,`)
 	assert.NotContains(t, resp.Data.HTML, "/api/")
+}
+
+// grantsOf is a rights store in which everybody holds the same roles.
+type grantsOf []rights.Right
+
+func (g grantsOf) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	return rights.Grants{All: []rights.Grant{{Role: "test", Rights: g}}}, nil
+}
+
+// Only somebody who may change templates gets stored blocks and images; a
+// sender of broadcasts gets the text-only preview.
+func TestPreviewEmail_TextOnlyWithoutRightToChangeTemplates(t *testing.T) {
+	cases := map[string]struct {
+		held     grantsOf
+		textOnly bool
+	}{
+		"sends broadcasts":  {grantsOf{rights.BroadcastView, rights.BroadcastSend}, true},
+		"changes templates": {grantsOf{rights.TemplatesView, rights.TemplatesEdit}, false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			uc := &fakeUseCase{}
+			checker := rights.NewChecker(tc.held, nil, nil)
+			gin.SetMode(gin.TestMode)
+			engine := gin.New()
+			engine.Use(response.WithErrorHandler, withUserID(uuid.Must(uuid.NewV7())), func(c *gin.Context) {
+				c.Request = c.Request.WithContext(rights.WithChecker(c.Request.Context(), checker))
+			})
+			NewTemplateAPIHandler(uc, onlyProt{allow: rbac.PermNotificationsTemplatesRead}).Init(engine.Group("api/notifications"))
+
+			w := postPreview(engine, `{"NotificationType":"participant.approval_registration.approved","Body":[]}`)
+
+			require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+			assert.Equal(t, tc.textOnly, uc.previewed.TextOnly)
+		})
+	}
 }
 
 // Route mirrors protection.Route: the declaration decides nothing, the legacy gate runs unchanged.

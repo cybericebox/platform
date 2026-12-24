@@ -27,6 +27,10 @@ type PreviewInput struct {
 	// Values are sample variable values; a variable missing here takes the
 	// notification type's default (the `default` tag of its payload).
 	Values map[string]string
+	// TextOnly renders nothing that is stored: no block preset and no
+	// uploaded image is read, only what the input holds and the footer. It is
+	// for a caller who may see a message but may not change templates.
+	TextOnly bool
 }
 
 // PreviewOutput is the rendered draft. HTML equals the dispatched HTML, footer
@@ -93,9 +97,13 @@ func Preview(ctx context.Context, presets PresetLister, images *TemplateImages, 
 	if err := render.ValidateStyling(in.Styling); err != nil {
 		return PreviewOutput{}, err
 	}
-	presetList, err := presets.ListPresets(ctx)
-	if err != nil {
-		return PreviewOutput{}, model.ErrPlatform.WithError(err).WithMessage("Failed to load block presets").Err()
+	var presetList []emailModel.BlockPreset
+	if !in.TextOnly {
+		list, err := presets.ListPresets(ctx)
+		if err != nil {
+			return PreviewOutput{}, model.ErrPlatform.WithError(err).WithMessage("Failed to load block presets").Err()
+		}
+		presetList = list
 	}
 	var scopeEventID *uuid.UUID
 	if scope != nil {
@@ -126,6 +134,9 @@ func Preview(ctx context.Context, presets PresetLister, images *TemplateImages, 
 		return PreviewOutput{}, previewInvalid(err)
 	}
 	parts, err := loadInlineParts(ctx, composed.Assets, brand, func(ctx context.Context, id uuid.UUID) ([]byte, string, error) {
+		if in.TextOnly {
+			return nil, "", templateImageInvalid(fmt.Errorf("image file %s cannot be shown in a text-only preview", id))
+		}
 		return images.previewFile(ctx, scope, id)
 	})
 	if errors.Is(err, errInlineTooLarge) {
