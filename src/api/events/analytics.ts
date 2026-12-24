@@ -24,7 +24,7 @@ export type EventAnalyticsOverview = {
 
 export const integrityKinds = ["cross_flag", "no_access", "no_lab", "too_fast", "first_try_hard", "shared_wrong", "burst", "brute_force", "follows_solve"] as const
 export type IntegrityKind = (typeof integrityKinds)[number]
-export const integrityLevels = ["elementary", "trivial", "easy", "medium", "hard", "insane"] as const
+export const integrityLevels = ["elementary", "easy", "medium", "hard", "expert"] as const
 export type IntegrityLevel = (typeof integrityLevels)[number]
 
 export type IntegrityTeamRef = { ID: string; Name: string }

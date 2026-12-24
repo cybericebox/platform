@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { SaveButton } from "@/components/ui/save-button"
 import { useSavedDraft } from "@/lib/useSavedDraft"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Wizard } from "@/components/ui/wizard"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { NumberInput } from "@/components/ui/number-input"
@@ -120,50 +121,49 @@ export function EnrollDialog({ onClose, onDone }: { onClose: () => void; onDone:
     priority: parsePriority(priority) === null ? t("admin.agents.error.priority", { max: AGENT_PRIORITY_MAX }) : "",
   } : {}
 
-  async function submit() {
-    setError("")
+  const valid = (keys: string[]) => {
     setValidated(true)
+    const bad: Record<string, boolean> = {
+      name: !name.trim() || name.trim().length > AGENT_NAME_MAX, endpoint: !ENDPOINT.test(endpoint.trim()) || port < 1 || port > 65535,
+      token: !token.trim(), priority: parsePriority(priority) === null, ca: !!caChecked.error,
+    }
+    return !keys.some((key) => bad[key])
+  }
+
+  async function submit() {
     setServerFields({})
-    if (!name.trim() || name.trim().length > AGENT_NAME_MAX || !ENDPOINT.test(endpoint.trim()) || port < 1 || port > 65535 || !token.trim() || parsePriority(priority) === null || caChecked.error) return
     setBusy(true)
     setError("")
     try {
       onDone(await enrollAgent({ Name: name.trim(), Endpoint: endpoint.trim(), EnrollmentToken: token.trim(), CAPEM: caChecked.pem ?? "", Enabled: true, Priority: parsePriority(priority) ?? 0 }))
     } catch (err) {
-      if (err instanceof ApiError && (err.code === 21414 || err.code === 41413)) setServerFields({ [err.code === 21414 ? "token" : "endpoint"]: localizedError(err) })
-      else setError(localizedError(err))
       setBusy(false)
+      if (!(err instanceof ApiError && (err.code === 21414 || err.code === 41413))) { setError(localizedError(err)); return }
+      setServerFields({ [err.code === 21414 ? "token" : "endpoint"]: localizedError(err) })
+      return err.code === 21414 ? "access" : "agent"
     }
   }
 
-  return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
-    <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-      <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-        <DialogHeader>
-          <DialogTitle>{t("admin.agents.add.title")}</DialogTitle>
-          <DialogDescription>{t("admin.agents.add.description")}</DialogDescription>
-        </DialogHeader>
-        <Field error={fields.name || serverFields.name} id="agent-name" label={t("admin.agents.form.name")} required>
-          <Input id="agent-name" value={name} maxLength={AGENT_NAME_MAX} autoComplete="off" onChange={(event) => { setServerFields((current) => ({ ...current, name: "" })); setName(event.target.value) }} />
-        </Field>
-        <Field error={fields.endpoint || serverFields.endpoint} id="agent-endpoint" label={t("admin.agents.form.endpoint")} help={t("admin.agents.form.endpointHelp")} required>
-          <Input id="agent-endpoint" value={endpoint} autoComplete="off" spellCheck={false} placeholder="agent.example.com:443" onChange={(event) => { setServerFields((current) => ({ ...current, endpoint: "" })); setEndpoint(event.target.value) }} />
-        </Field>
-        <Field error={fields.token || serverFields.token} id="agent-token" label={t("admin.agents.form.token")} help={t("admin.agents.form.tokenHelp")} required>
-          <PasswordInput id="agent-token" value={token} autoComplete="off" spellCheck={false} onChange={(event) => { setServerFields((current) => ({ ...current, token: "" })); setToken(event.target.value) }} />
-        </Field>
-        <Field error={fields.priority || serverFields.priority} id="agent-priority" label={t("admin.agents.form.priority")} help={t("admin.agents.form.priorityHelp")}>
-          <NumberInput id="agent-priority" value={priority} onChange={(value) => { setServerFields((current) => ({ ...current, priority: "" })); setPriority(value) }} />
-        </Field>
-        <CaField id="agent-ca" value={ca} onChange={setCa} hint={t("admin.agents.form.caHelp")} error={validated ? caChecked.error : undefined} />
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <DialogFooter>
-          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("confirm.cancel")}</Button>
-          <Button type="submit" busy={busy} busyLabel={t("busy.adding")}>{t("admin.agents.add.submit")}</Button>
-        </DialogFooter>
-      </form>
-    </DialogContent>
-  </Dialog>
+  // The errors of a step show only after its own button, not on a step just opened.
+  return <Wizard title={t("admin.agents.add.title")} submitLabel={t("admin.agents.add.submit")} busy={busy} busyLabel={t("busy.adding")} error={error} onSubmit={submit} onClose={onClose} steps={[
+    { key: "agent", title: t("admin.agents.add.stepAgent"), check: () => { const ok = valid(["name", "endpoint", "priority"]); if (ok) setValidated(false); return ok }, content: <div className="grid gap-4">
+      <Field error={fields.name || serverFields.name} id="agent-name" label={t("admin.agents.form.name")} required>
+        <Input id="agent-name" value={name} maxLength={AGENT_NAME_MAX} autoComplete="off" onChange={(event) => { setServerFields((current) => ({ ...current, name: "" })); setName(event.target.value) }} />
+      </Field>
+      <Field error={fields.endpoint || serverFields.endpoint} id="agent-endpoint" label={t("admin.agents.form.endpoint")} help={t("admin.agents.form.endpointHelp")} required>
+        <Input id="agent-endpoint" value={endpoint} autoComplete="off" spellCheck={false} placeholder="agent.example.com:443" onChange={(event) => { setServerFields((current) => ({ ...current, endpoint: "" })); setEndpoint(event.target.value) }} />
+      </Field>
+      <Field error={fields.priority || serverFields.priority} id="agent-priority" label={t("admin.agents.form.priority")} help={t("admin.agents.form.priorityHelp")} required>
+        <NumberInput id="agent-priority" value={priority} onChange={(value) => { setServerFields((current) => ({ ...current, priority: "" })); setPriority(value) }} />
+      </Field>
+    </div> },
+    { key: "access", title: t("admin.agents.add.stepAccess"), check: () => valid(["token", "ca"]), content: <div className="grid gap-4">
+      <Field error={fields.token || serverFields.token} id="agent-token" label={t("admin.agents.form.token")} help={t("admin.agents.form.tokenHelp")} required>
+        <PasswordInput id="agent-token" value={token} autoComplete="off" spellCheck={false} onChange={(event) => { setServerFields((current) => ({ ...current, token: "" })); setToken(event.target.value) }} />
+      </Field>
+      <CaField id="agent-ca" value={ca} onChange={setCa} hint={t("admin.agents.form.caHelp")} error={validated ? caChecked.error : undefined} />
+    </div> },
+  ]} />
 }
 
 /** Enrolls the same cluster again with a new token: lost or compromised credentials. */

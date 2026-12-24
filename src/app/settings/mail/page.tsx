@@ -7,12 +7,10 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { MAIL_NAME_MAX, getMailSettings, isValidEmail, isValidSendingDomain, saveMailIdentity, type MailFieldSource, type MailSettings } from "@/api/mail/settings"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
-import { NoAccess } from "@/components/rbac/NoAccess"
-import { PageHeader } from "@/components/ui/page-header"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { MailFooterCard } from "@/components/settings/MailFooterCard"
 import { MailProvidersCard } from "@/components/settings/MailProvidersCard"
-import { SettingsTabs } from "@/components/settings/SettingsTabs"
+import { SettingsPage } from "@/components/settings/SettingsPage"
 import { useRole } from "@/lib/useRole"
 import { CardActions } from "@/components/settings/CardActions"
 import { sameTemplateValue } from "@/lib/templateEditorState"
@@ -128,13 +126,7 @@ export default function Page() {
   const sendingDomain = settings?.SendingDomain || ""
 
   return (
-    <RequirePermission
-      perm="platform.settings.read"
-      fallback={<NoAccess message={t("admin.settings.noAccess")} />}
-    >
-      <div className="flex min-h-full flex-col gap-5">
-        <PageHeader title={t("admin.mail.title")} />
-        <SettingsTabs />
+    <SettingsPage>
 
         {loadError ? (
           <LoadError message={t("admin.mail.loadError")} error={loadError.cause} onRetry={() => void load()} className="flex-1" />
@@ -179,9 +171,7 @@ export default function Page() {
 
           </>
         )}
-      </div>
-
-    </RequirePermission>
+    </SettingsPage>
   )
 }
 

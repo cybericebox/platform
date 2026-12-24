@@ -36,7 +36,7 @@ export type Column<Row> = {
  * A list that grows with the data is a full table: give it `search` (or its own toolbar and footer). Without them it is a
  * summary of a few fixed rows (a channel, a role): no tools, no count, no empty room, set into the card of its block.
  */
-export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, search, toolbar, footer }: {
+export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, search, toolbar, footer, fill, rowActions, actionsLabel }: {
   columns: Column<Row>[]
   rows: Row[] | undefined
   rowKey: (row: Row) => string
@@ -56,6 +56,11 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
   onSort?: (field: string) => void
   /** A search over the rows in hand: the name of the field and the text of a row it looks in. */
   search?: { label: string; text: (row: Row) => string }
+  /** The buttons of a row, in a last column of their own that the columns menu does not list. */
+  rowActions?: (row: Row) => ReactNode
+  actionsLabel?: string
+  /** Takes the height of the page or the tab it stands in; the rows scroll inside. */
+  fill?: boolean
   /** Search and filters, the top row inside the frame. */
   toolbar?: ReactNode
   /** The bottom row inside the frame. */
@@ -110,17 +115,18 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
     })
   }, [given, needle, bag, search, all, active.field, active.direction, onSort])
 
+  const span = columns.length + (rowActions ? 1 : 0)
   const state = loading ? "loading" : failed ? "error" : sorted.length === 0 ? "empty" : "ready"
-  return <TableWrap label={ariaLabel} minHeight={full || state !== "ready" ? minHeight : undefined} className={full ? undefined : "ib-table-inset"}
+  return <TableWrap label={ariaLabel} fill={fill} rows={fill ? 8 : undefined} minHeight={!fill && (full || state !== "ready") ? minHeight : undefined} className={fill ? "min-h-0" : full ? undefined : "ib-table-inset"}
     toolbar={full ? <>{search && <SearchInput value={find} onChange={setFind} label={search.label} />}{defs.length > 0 && <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={filtered} onReset={() => setBag({})} />{toolbar}{menu}</> : undefined}
     footer={full ? footer ?? <span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: sorted.length })}</span> : undefined}>
     <table aria-label={ariaLabel} aria-busy={loading} className="ib-table">
       <thead>
         <tr>{columns.map((column) => column.sortValue
           ? <SortTh key={column.key} label={column.header} field={column.key} activeField={active.field} direction={active.direction} onSort={toggle} num={column.numeric} />
-          : <Th key={column.key} num={column.numeric}>{column.header}</Th>)}</tr>
+          : <Th key={column.key} num={column.numeric}>{column.header}</Th>)}{rowActions && <Th className="ib-table__actions"><span className="sr-only">{actionsLabel}</span></Th>}</tr>
       </thead>
-      {state !== "ready" && <TableState colSpan={columns.length} kind={state}
+      {state !== "ready" && <TableState colSpan={span} kind={state}
         message={state === "error" ? errorMessage ?? t("admin.platformAnalytics.table.error") : needle || filtered ? t("admin.table.nothingFound") : emptyMessage ?? t("admin.platformAnalytics.table.empty")}
         picture={needle || filtered ? "search" : emptyPicture} onReset={state !== "empty" ? undefined : needle || filtered ? () => { setFind(""); setBag({}) } : onReset} error={error} onRetry={onRetry} />}
       {state === "ready" && <tbody>
@@ -134,8 +140,9 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
                   ? <Link href={href} className="after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-primary">{column.cell(row)}</Link>
                   : column.cell(row)}
               </td>)}
+              {rowActions && <td className="ib-table__actions relative">{rowActions(row)}</td>}
             </tr>
-            {detail && <tr><td colSpan={columns.length} className="!h-auto !whitespace-normal !p-0">{detail}</td></tr>}
+            {detail && <tr><td colSpan={span} className="!h-auto !whitespace-normal !p-0">{detail}</td></tr>}
           </Fragment>
         })}
       </tbody>}

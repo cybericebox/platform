@@ -23,7 +23,7 @@ const dead = row({ ExerciseID: "x2", TaskID: "t2", Exercise: "Crypto", Task: "Br
 const report: TasksAnalytics = {
   Period: period,
   Totals: { TasksUsed: 2, Uses: 4, Attempts: 45, Solves: 9, NeverSolved: 1, SolveRate: 0.6 },
-  Categories: ["crypto", "web"], Levels: ["trivial", "easy", "medium", "hard", "insane"],
+  Categories: ["crypto", "web"], Levels: ["elementary", "easy", "medium", "hard", "expert"],
   Tasks: [row({}), dead], TasksTotal: 2, TasksLimit: 200,
   Unsolved: [dead], UnsolvedTotal: 1,
   ByCategory: [{ Category: "web", Tasks: 1, Uses: 3 }, { Category: "crypto", Tasks: 1, Uses: 1 }],

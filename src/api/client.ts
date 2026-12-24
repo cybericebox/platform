@@ -4,7 +4,7 @@
 // and the browser stores/sends the host-scoped __Host-session cookie. No
 // silent-auth bootstrap — a plain credentialed fetch is authoritative.
 
-import { confirmIdentity } from "@/lib/identityConfirm"
+import { actionToConfirm, confirmIdentity } from "@/lib/identityConfirm"
 import { ACCESS_REFUSED_EVENT } from "@/lib/pageCache"
 import { needSecondFactor, SECOND_FACTOR_NEEDED } from "@/lib/secondFactorNeeded"
 import { apiOrigin, idOrigin } from "@/lib/origins"
@@ -107,12 +107,12 @@ export function redirectRequiredAuth(signInUrl: string | null): void {
   redirectToSignInPage(signInUrl)
 }
 
-// The envelope code of an answer, read from a copy so the body stays for finishRequest.
-async function codeOf(res: Response): Promise<number | undefined> {
+// The envelope of a refusal, read from a copy so the body stays for finishRequest.
+async function envelopeOf(res: Response): Promise<{ Status?: { Code?: number } } | null> {
   try {
-    return (JSON.parse(await res.clone().text()) as { Status?: { Code?: number } } | null)?.Status?.Code
+    return JSON.parse(await res.clone().text()) as { Status?: { Code?: number } } | null
   } catch {
-    return undefined
+    return null
   }
 }
 
@@ -128,8 +128,9 @@ async function finishRequest<T>(res: Response, opts: ApiOptions, repeat?: () => 
   // caller's success/catch paths from running while the browser navigates away.
   // required:false → fall through to throw ApiError so callers treat it as anon.
   // A step-up request is no dead session: the person confirms it is them and the same request goes again, once.
-  const code401 = res.status === 401 && res.headers.get("content-type")?.includes("application/json") ? await codeOf(res) : undefined
-  if (code401 === STEP_UP_REQUIRED && repeat && await confirmIdentity()) return repeat()
+  const refusal = res.status === 401 && res.headers.get("content-type")?.includes("application/json") ? await envelopeOf(res) : null
+  const code401 = refusal?.Status?.Code
+  if (code401 === STEP_UP_REQUIRED && repeat && await confirmIdentity(actionToConfirm(refusal))) return repeat()
   if (res.status === 401 && (opts.required ?? true) && code401 !== STEP_UP_REQUIRED) {
     redirectRequiredAuth(res.headers.get("X-Sign-In-URL"))
     return new Promise<never>(() => {})

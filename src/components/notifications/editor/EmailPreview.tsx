@@ -16,6 +16,8 @@ export interface EmailPreviewProps {
   preheader?: string
   body: EmailBodyBlock[]
   styling: Record<string, unknown>
+  /** The panel around it is the frame: no frame of its own, the letter takes all the height. */
+  fill?: boolean
 }
 
 /** Delay between the last draft change and the backend preview request. */
@@ -74,7 +76,7 @@ function EmailViewport({ html, width, className }: { html: string; width: number
   </div>
 }
 
-export function EmailHtmlFrame({ html, className = "h-[480px]" }: { html: string; className?: string }) {
+export function EmailHtmlFrame({ html, fill, className = "h-[480px]" }: { html: string; /** Takes the rest of the panel it stands in. */ fill?: boolean; className?: string }) {
   const t = useT()
   const [device, setDevice] = useState<(typeof VIEWPORTS)[number]["key"]>("desktop")
   const [expanded, setExpanded] = useState(false)
@@ -83,8 +85,8 @@ export function EmailHtmlFrame({ html, className = "h-[480px]" }: { html: string
 
   return (
     <Dialog open={expanded} onOpenChange={setExpanded}>
-    <div className="min-w-0 w-full overflow-hidden">
-      <div role="group" aria-label={t("admin.emailPreview.viewport")} className="flex flex-wrap gap-1 border-b border-border bg-card p-2">
+    <div className={`min-w-0 w-full overflow-hidden ${fill ? "flex min-h-0 flex-1 flex-col" : ""}`}>
+      <div role="group" aria-label={t("admin.emailPreview.viewport")} className="flex shrink-0 flex-wrap gap-1 border-b border-border bg-card p-2">
         {VIEWPORTS.map(({ key, width: presetWidth, icon: Icon }) => (
           <Button key={key} type="button" size="sm" variant={device === key ? "secondary" : "ghost"} aria-pressed={device === key} onClick={() => setDevice(key)}>
             <Icon className="mr-1.5 h-4 w-4" aria-hidden="true" />
@@ -92,11 +94,9 @@ export function EmailHtmlFrame({ html, className = "h-[480px]" }: { html: string
             <span aria-hidden="true" className="ml-1.5 text-[10px] font-normal text-muted-foreground">{presetWidth}</span>
           </Button>
         ))}
+        <HoverTooltip text={t("admin.emailPreview.expand")} className="ml-auto"><DialogTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.emailPreview.expand")}><Expand className="h-4 w-4" aria-hidden /></Button></DialogTrigger></HoverTooltip>
       </div>
-      <div className="flex justify-end border-b border-border bg-card px-2 pb-2">
-        <DialogTrigger asChild><Button type="button" variant="ghost" size="sm"><Expand className="mr-1.5 h-4 w-4" aria-hidden />{t("admin.emailPreview.expand")}</Button></DialogTrigger>
-      </div>
-      <EmailViewport html={html} width={width} className={className} />
+      <EmailViewport html={html} width={width} className={fill ? "min-h-0 flex-1" : className} />
         <DialogContent className="flex h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-6xl flex-col overflow-hidden" aria-describedby={undefined} onOpenAutoFocus={(event) => { event.preventDefault(); heading.current?.focus() }}>
           <div className="flex shrink-0 items-center justify-between gap-3">
             <DialogTitle ref={heading} tabIndex={-1} className="focus:outline-none">{t("admin.emailPreview.expanded")}</DialogTitle>
@@ -125,7 +125,7 @@ export function EmailHtmlFrame({ html, className = "h-[480px]" }: { html: string
  * generic inline error. Without a notification type nothing is requested and
  * any previous render/error is cleared.
  */
-export function EmailPreview({ notificationType, subject = "", preheader = "", body, styling }: EmailPreviewProps) {
+export function EmailPreview({ notificationType, subject = "", preheader = "", body, styling, fill }: EmailPreviewProps) {
   const t = useT()
   const [result, setResult] = useState<PreviewEmailTemplateResult | null>(null)
   // A 400 is the backend's reason the draft cannot be rendered (`reason`); anything else is a failed load (`cause`).
@@ -171,8 +171,8 @@ export function EmailPreview({ notificationType, subject = "", preheader = "", b
   }, [notificationType, subject, preheader, body, styling, reloadKey])
 
   return (
-    <div className="min-w-0 max-w-full overflow-hidden rounded-md border border-border bg-background">
-      <div className="space-y-2 border-b border-border px-4 py-3 text-sm">
+    <div className={`min-w-0 max-w-full overflow-hidden ${fill ? "flex min-h-0 flex-1 flex-col" : "rounded-md border border-border bg-background"}`}>
+      <div className="shrink-0 space-y-2 border-b border-border px-4 py-3 text-sm">
         <div><span className="text-muted-foreground">{t("admin.notif.tpl.subject")}: </span><span className="font-medium text-foreground">{result?.Subject || "—"}</span></div>
         <div className="text-xs"><span className="text-muted-foreground">{t("admin.notif.tpl.preheader")}: </span><span className="text-foreground">{result?.Preheader || "—"}</span></div>
       </div>
@@ -182,7 +182,7 @@ export function EmailPreview({ notificationType, subject = "", preheader = "", b
       {error && !error.reason && (
         <div className="border-b border-border"><LoadError message={t("admin.notif.editor.previewError")} error={error.cause} compact onRetry={() => setReloadKey((key) => key + 1)} /></div>
       )}
-      <EmailHtmlFrame html={result?.HTML ?? ""} />
+      <EmailHtmlFrame fill={fill} html={result?.HTML ?? ""} />
     </div>
   )
 }

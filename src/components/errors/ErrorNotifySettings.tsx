@@ -7,6 +7,7 @@ import {
   getErrorSettings, saveErrorSettings, sendErrorTest,
   MAX_NOTIFY_CHATS, MAX_NOTIFY_EMAILS, type ErrorSettings, type ErrorEmailRecipient, type TestResult,
 } from "@/api/errorJournal"
+import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { Button, dangerIconClass } from "@/components/ui/button"
 import { cn } from "@/utils/cn"
 import { SaveButton } from "@/components/ui/save-button"
@@ -107,22 +108,16 @@ export function ErrorNotifySettings() {
   const issuesOf = (field: "emails" | "chats") => issues.filter((issue) => issue.field === field)
 
   return (
-    <div className="flex w-full min-w-0 max-w-3xl flex-col gap-6">
+    <div className="flex w-full min-w-0 flex-col gap-4">
       <ConfirmDialog open={removeRecipient !== null} onCancel={() => setRemoveRecipient(null)} tone="danger"
         title={t("admin.errors.settings.removeRecipientTitle")} description={t("admin.errors.settings.removeRecipientHelp", { email: removeRecipient ?? "" })}
         confirmLabel={t("admin.errors.settings.removeRecipientConfirm")} onConfirm={() => { set({ emails: draft.emails.filter((email) => email !== removeRecipient) }); setRemoveRecipient(null) }} />
-      <p className="text-sm text-muted-foreground">{t("admin.errors.settings.intro")}</p>
 
-      <section aria-labelledby="errors-emails" className="space-y-3 rounded-lg border border-border bg-card p-4">
-        <h3 id="errors-emails" className="text-sm font-semibold text-foreground">{t("admin.errors.settings.emails")}</h3>
+      <AnalyticsBlock title={t("admin.errors.settings.emails")} hint={`${t("admin.errors.settings.recipientsHelp")} ${t("admin.errors.settings.intro")}`}><div className="space-y-3">
         <label className="flex items-center gap-3 text-sm text-foreground">
           <Switch checked={draft.toSuperAdmins} disabled={!writable} onCheckedChange={(value) => set({ toSuperAdmins: value })} aria-label={t("admin.errors.settings.toSuperAdmins")} />
           {t("admin.errors.settings.toSuperAdmins")}
         </label>
-        <div className="space-y-1 border-t border-border pt-4">
-          <h4 className="text-sm font-medium text-foreground">{t("admin.errors.settings.recipients")}</h4>
-          <p className="text-sm text-muted-foreground">{t("admin.errors.settings.recipientsHelp")}</p>
-        </div>
         {draft.emails.map((email, index) => {
           const recipient = recipientFor(email)
           return <div key={email} className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
@@ -142,12 +137,10 @@ export function ErrorNotifySettings() {
             set({ emails: [...draft.emails, email] })
           }} />
           : <Button type="button" variant="outline" size="sm" disabled={draft.emails.length >= MAX_NOTIFY_EMAILS} onClick={() => setPickerOpen(true)}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.errors.settings.addEmail")}</Button>)}
-      </section>
+      </div></AnalyticsBlock>
 
-      <section aria-labelledby="errors-telegram" className="space-y-3 rounded-lg border border-border bg-card p-4">
-        <h3 id="errors-telegram" className="text-sm font-semibold text-foreground">{t("admin.errors.settings.telegram")}</h3>
+      <AnalyticsBlock title={t("admin.errors.settings.telegram")} hint={t("admin.errors.settings.telegramHelp")}><div className="space-y-3">
         {!settings.TelegramEnabled && <p role="status" className="rounded-md bg-[var(--ib-warn-bg)] p-3 text-sm text-[var(--ib-warn)]">{t("admin.errors.settings.telegramOff")}</p>}
-        <p className="text-sm text-muted-foreground">{t("admin.errors.settings.telegramHelp")}</p>
         {draft.chats.map((chat, index) => {
           const state = failing.get(chat.chatID.trim())
           const chatError = issuesOf("chats").find((issue) => issue.vars?.value === chat.chatID.trim())
@@ -165,7 +158,7 @@ export function ErrorNotifySettings() {
         {draft.chats.length === 0 && <EmptyState compact message={t("admin.errors.settings.noChats")} />}
         {issuesOf("chats").filter((issue) => issue.vars?.value === undefined).map((issue, index) => <p key={index} role="alert" className="text-sm text-destructive">{t(issue.key, issue.vars)}</p>)}
         {writable && <Button type="button" variant="outline" size="sm" disabled={draft.chats.length >= MAX_NOTIFY_CHATS} onClick={() => set({ chats: [...draft.chats, { chatID: "", label: "" }] })}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.errors.settings.addChat")}</Button>}
-      </section>
+      </div></AnalyticsBlock>
 
       {writable && (
         <div className="flex min-w-0 flex-col gap-3">

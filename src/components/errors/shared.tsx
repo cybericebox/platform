@@ -3,6 +3,7 @@ import { useLang } from "@/i18n/useT"
 import { ERROR_STATUSES, type ErrorStatus } from "@/api/errorJournal"
 import { t } from "@/i18n/t"
 import { hasMessage } from "@/i18n/hasMessage"
+import { SelectMenu } from "@/components/ui/select-menu"
 import { cn } from "@/utils/cn"
 
 // A kind the catalog does not know yet (a newer daemon) reads "Other (kind)", never a raw message key.
@@ -44,4 +45,12 @@ export function StatusSwitch({ status, onChange, readOnly = false, label }: {
       </button>
     })}
   </div>
+}
+
+/** The same three choices in a table row: one compact menu, saved at once. */
+export function StatusSelect({ status, onChange, readOnly = false, label }: { status: ErrorStatus; onChange: (status: ErrorStatus) => void; readOnly?: boolean; label: string }) {
+  useLang()
+  if (readOnly) return <span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-medium", STATUS_TONE[status])}>{statusLabel(status)}</span>
+  return <SelectMenu value={status} onChange={(next) => { if (next !== status) onChange(next as ErrorStatus) }} ariaLabel={label} className={cn("!h-7 min-w-32 text-xs font-medium", STATUS_TONE[status])}
+    options={ERROR_STATUSES.map((value) => ({ value, label: statusLabel(value) }))} />
 }

@@ -119,7 +119,7 @@ export function BroadcastMessagePreview({ value }: { value: BroadcastMessage }) 
   return (
     <>
       {unsupported.length > 0 && (
-        <Alert variant="warning">
+        <Alert variant="warning" className="m-4 shrink-0">
           {t("admin.notif.broadcast.template.unsupportedNames", { names: unsupported.join(", ") })}
         </Alert>
       )}

@@ -10,6 +10,8 @@ import { TablePagination } from "@/components/ui/table-pagination"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ColumnsMenu } from "@/components/table/ColumnsMenu"
+import { useTableView } from "@/components/table/view"
 import { FilterBar } from "@/components/table/FilterBar"
 import { ResetFilters } from "@/components/table/ResetFilters"
 import type { FilterBag, FilterDef } from "@/components/table/filters"
@@ -24,10 +26,12 @@ import { createStatusQueue } from "@/lib/statusQueue"
 import { useErrorStream } from "@/lib/errorStream"
 import { useDebounced } from "@/lib/useDebounced"
 import { useRole } from "@/lib/useRole"
-import { errorGroupHref, KindBadge, kindLabel, StatusSwitch } from "./shared"
+import { errorGroupHref, KindBadge, kindLabel, StatusSelect } from "./shared"
 
 export const PERIODS = { hour: 3_600_000, day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 } as const
 const PERIOD_KEYS = Object.keys(PERIODS) as (keyof typeof PERIODS)[]
+const COLUMNS = ["title", "kind", "status", "occurrences", "lastSeen", "firstSeen"] as const
+const WIDTHS: Record<string, number> = { title: 460, kind: 170, status: 160, occurrences: 120, lastSeen: 180, firstSeen: 180 }
 const cap = (value: string) => value[0].toUpperCase() + value.slice(1)
 
 export function ErrorGroupsList() {
@@ -136,6 +140,19 @@ export function ErrorGroupsList() {
       setBulk(null); setSelected(new Set()); setReload((value) => value + 1)
     } catch (err) { setBulkError(errorOr(err, t("admin.errors.bulk.error"))) } finally { setBulkBusy(false) }
   }
+  const { cols, update: updateView, reset: resetView, changed: viewChanged } = useTableView({ table: "admin.errors", allKeys: COLUMNS, identity: "title", defaultCols: COLUMNS, remote: false })
+  const cell = (group: (typeof items)[number], column: string) => {
+    switch (column) {
+      case "title": return <span className="block min-w-0">
+        <Link href={errorGroupHref(group.ID, request)} data-overflow-tip={group.Title} className="block truncate font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{group.Title}</Link>
+        {group.Source && <span className="block truncate font-mono text-xs text-muted-foreground" data-overflow-tip={group.Source}>{group.Source}</span>}
+      </span>
+      case "kind": return <KindBadge kind={group.Kind} />
+      case "status": return <StatusSelect status={group.Status} readOnly={!canWrite} label={t("admin.errors.statusFor", { title: group.Title })} onChange={(next) => queue.set(group.ID, group.Status, next)} />
+      case "occurrences": return formatNumber(group.Occurrences)
+      default: { const iso = column === "firstSeen" ? group.FirstSeenAt : group.LastSeenAt; return <TimeText iso={iso}>{formatDateTime(iso)}</TimeText> }
+    }
+  }
   const sort = (field: string) => setUrl({ sort: field, dir: sortField === field && sortDir === "asc" ? "desc" : "asc" })
   const state = failed ? "error" : !data ? "loading" : rows.length === 0 ? "empty" : null
   // The default status (open) is not a filter of the person's own, and "all" only widens it.
@@ -166,9 +183,9 @@ export function ErrorGroupsList() {
       <SearchInput value={qInput} onChange={(value) => { setQInput(value); resetPage() }} label={t("admin.errors.filter.search")} />
       <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />
       <ResetFilters active={filtered} onReset={resetFilters} />
-      <span className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
-        {newCount > 0 && <Button type="button" variant="outline" size="sm" onClick={showNew}>{tPlural("admin.errors.newGroups", newCount)}</Button>}
-        <span data-stream-mode={mode}>{t(`admin.errors.stream.${mode}`)}</span>
+      <span className="ml-auto flex items-center gap-3" data-stream-mode={mode}>
+        {newCount > 0 && <Button type="button" variant="outline" onClick={showNew}>{tPlural("admin.errors.newGroups", newCount)}</Button>}
+        <ColumnsMenu cols={cols} allKeys={COLUMNS} identity="title" label={(column) => t(`admin.errors.col.${column}`)} onChange={(next) => updateView({ cols: next })} onReset={resetView} resettable={viewChanged} />
       </span>
       {refInvalid && <p role="alert" className="w-full text-xs text-destructive">{t("admin.errors.filter.refInvalid")}</p>}
     </>
@@ -177,36 +194,22 @@ export function ErrorGroupsList() {
     <div className="ib-index">
       <TableWrap fill label={t("admin.errors.table")} rows={10} className="min-h-0" toolbar={toolbar}
         footer={data && !failed ? <TablePagination page={page} pageSize={pageSize} total={data.page.total} busy={refreshing} onPage={setPage} onPageSize={(size) => setUrl({ size: String(size), page: "1" })} /> : null}>
-        <table aria-label={t("admin.errors.table")} aria-busy={refreshing} className="ib-table min-w-[960px]">
+        <table aria-label={t("admin.errors.table")} aria-busy={refreshing} className="ib-table ib-table--fixed" style={{ width: cols.reduce((sum, column) => sum + WIDTHS[column], canWrite ? 44 : 0), minWidth: "100%" }}>
+          <colgroup>{canWrite && <col style={{ width: 44 }} />}{cols.map((column) => <col key={column} style={{ width: WIDTHS[column] }} />)}</colgroup>
           <thead>
             <tr>
               {canWrite && <th scope="col" className="w-10"><Checkbox aria-label={t("admin.table.selectAll")} checked={allSelected} disabled={allIds.length === 0} onChange={() => setSelected(allSelected ? new Set() : new Set(allIds))} /></th>}
-              <SortTh label={t("admin.errors.col.kind")} field="kind" activeField={sortField} direction={sortDir} onSort={sort} />
-              <SortTh label={t("admin.errors.col.title")} field="title" activeField={sortField} direction={sortDir} onSort={sort} />
-              <SortTh label={t("admin.errors.col.status")} field="status" activeField={sortField} direction={sortDir} onSort={sort} />
-              <SortTh label={t("admin.errors.col.occurrences")} field="occurrences" activeField={sortField} direction={sortDir} onSort={sort} num />
-              <SortTh label={t("admin.errors.col.lastSeen")} field="lastSeen" activeField={sortField} direction={sortDir} onSort={sort} />
-              <SortTh label={t("admin.errors.col.firstSeen")} field="firstSeen" activeField={sortField} direction={sortDir} onSort={sort} />
+              {cols.map((column) => <SortTh key={column} label={t(`admin.errors.col.${column}`)} field={column} activeField={sortField} direction={sortDir} onSort={sort} />)}
             </tr>
           </thead>
-          {state ? <TableState colSpan={canWrite ? 7 : 6} kind={state}
+          {state ? <TableState colSpan={cols.length + (canWrite ? 1 : 0)} kind={state}
             message={state === "error" ? t("admin.errors.loadError") : t(filtered ? "admin.errors.emptyFiltered" : "admin.errors.empty")}
             picture={filtered ? "search" : "table"} onReset={filtered ? resetFilters : undefined} error={failed?.cause} onRetry={resync} /> : (
             <tbody>
               {rows.map((group) => (
                 <tr key={group.ID} aria-selected={selected.has(group.ID) || undefined}>
                   {canWrite && <td><Checkbox aria-label={t("admin.table.selectRow", { name: group.Title })} checked={selected.has(group.ID)} onChange={() => toggleOne(group.ID)} /></td>}
-                  <td><KindBadge kind={group.Kind} /></td>
-                  <td className="max-w-xl !whitespace-normal py-1">
-                    <Link href={errorGroupHref(group.ID, request)} className="break-words font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{group.Title}</Link>
-                    {group.Source && <div className="break-all font-mono text-xs text-muted-foreground">{group.Source}</div>}
-                  </td>
-                  <td>
-                    <StatusSwitch status={group.Status} readOnly={!canWrite} label={t("admin.errors.statusFor", { title: group.Title })} onChange={(next) => queue.set(group.ID, group.Status, next)} />
-                  </td>
-                  <td className="ib-table__num">{formatNumber(group.Occurrences)}</td>
-                  <td className="ib-table__dim"><TimeText iso={group.LastSeenAt}>{formatDateTime(group.LastSeenAt)}</TimeText></td>
-                  <td className="ib-table__dim"><TimeText iso={group.FirstSeenAt}>{formatDateTime(group.FirstSeenAt)}</TimeText></td>
+                  {cols.map((column) => <td key={column} className={column === "title" ? "ib-table__primary" : column === "lastSeen" || column === "firstSeen" ? "ib-table__dim" : undefined}>{cell(group, column)}</td>)}
                 </tr>
               ))}
             </tbody>

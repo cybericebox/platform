@@ -6,7 +6,7 @@ import { SortTh, TableState, TableWrap, Th, TimeText } from "@/components/common
 import { Checkbox } from "@/components/ui/checkbox"
 import { SearchInput } from "@/components/ui/search-input"
 import { PageHeader } from "@/components/ui/page-header"
-import { PageMenu } from "@/components/ui/page-menu"
+import { PageMenu, type PageMenuItem } from "@/components/ui/page-menu"
 import { TablePagination } from "@/components/ui/table-pagination"
 import { saveCsv } from "@/lib/csv"
 import { ColumnsMenu } from "./ColumnsMenu"
@@ -26,7 +26,7 @@ const SELECT_W = 44
  * menu) that the selection bar replaces, one scroll container with pinned select and identity columns, sticky header,
  * resizable columns, pagination. The page gives the columns, the filter fields, the row actions and the bulk actions.
  */
-export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabel, defs, facets, searchLabel, emptyLabel, emptyInitialLabel, errorLabel, actions, rowActions, actionsWidth = 120, actionsLabel, selectable, bulk, selectAllError, pinnedKey = "ib-table__pin", exportName, bare, picture = "table" }: {
+export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabel, defs, facets, searchLabel, emptyLabel, emptyInitialLabel, errorLabel, actions, rowActions, actionsWidth = 120, actionsLabel, selectable, bulk, selectAllError, pinnedKey = "ib-table__pin", exportName, bare, picture = "table", help, menuItems }: {
   list: IndexList<Row>
   columns: readonly ColumnDef<Row>[]
   identity: string
@@ -55,6 +55,10 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
   /** Inside a tab of an object page: no title of its own. */
   bare?: boolean
   picture?: EmptyKind
+  /** What the page is for, behind "?" of its title. */
+  help?: string
+  /** Rare actions of the whole page, in its "⋯" above the export. */
+  menuItems?: readonly (PageMenuItem | false)[]
 }) {
   const t = useT()
   const hasSelect = bulk !== undefined
@@ -85,7 +89,7 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
     </>
 
   return <>
-    {!bare && <PageHeader title={title} onTitleLine="always" actions={(actions || exportName) && <>{exportName && <PageMenu onExport={exportRows} disabled={list.total === 0} />}{actions}</>} />}
+    {!bare && <PageHeader title={title} help={help} onTitleLine="always" actions={(actions || exportName || menuItems) && <>{(exportName || menuItems) && <PageMenu onExport={exportName ? exportRows : undefined} disabled={list.total === 0} items={menuItems} />}{actions}</>} />}
     <TableWrap fill scrollRef={list.scrollRef} label={title} rows={8} className="min-h-0" toolbar={toolbar}
       footer={<TablePagination page={list.page} pageSize={list.pageSize} total={list.total} busy={list.loading} onPage={list.goToPage} onPageSize={list.setPageSize} />}>
       <table aria-busy={list.loading} style={{ width: tableWidth, minWidth: "100%" }}

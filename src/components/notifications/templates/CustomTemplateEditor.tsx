@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { PageHeader } from "@/components/ui/page-header"
+import { PageMenu } from "@/components/ui/page-menu"
+import { TemplateFrame } from "@/components/notifications/editor/TemplateFrame"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
@@ -48,8 +50,8 @@ export function CustomTemplateEditor({ id, channel }: { id: string; channel: Tem
     return () => { cancelled = true }
   }, [id, reload])
 
-  if (id && error?.id === id) return <LoadError message={t("admin.notif.customTpl.loadOneError")} error={error.cause} className="frost-panel frost-in h-full rounded-lg" onRetry={() => { setError(null); setReload((n) => n + 1) }} />
-  if (id && loaded?.id !== id) return <LoadingArea className="frost-panel frost-in h-full rounded-lg" label={t("admin.loading")} />
+  if (id && error?.id === id) return <LoadError message={t("admin.notif.customTpl.loadOneError")} error={error.cause} className="h-full" onRetry={() => { setError(null); setReload((n) => n + 1) }} />
+  if (id && loaded?.id !== id) return <LoadingArea className="h-full" label={t("admin.loading")} />
   return <TemplateForm key={id || "new"} channel={channel} initial={id ? loaded!.template : null} />
 }
 
@@ -115,34 +117,22 @@ function TemplateForm({ channel, initial }: { channel: TemplateChannel; initial:
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader title={title}
+    <TemplateFrame
+      header={<PageHeader onTitleLine="always" title={title} help={t("admin.notif.customTpl.editorIntro")} badge={<Badge tone="ok" size="sm">{t("admin.notif.customTpl.kind.custom")}</Badge>}
         crumbs={[{ label: t(page.title), href: page.href }, { label: title }]}
         actions={<>
-          {saved && <Button variant="outline" onClick={() => { setDeleteError(""); setConfirmDelete(true) }}><Trash2 className="h-4 w-4" aria-hidden="true" />{t("admin.notif.customTpl.delete")}</Button>}
+          <PageMenu items={[saved !== null && { label: t("admin.notif.customTpl.delete"), icon: Trash2, danger: true, onSelect: () => { setDeleteError(""); setConfirmDelete(true) } }]} />
           <Button busy={saving} busyLabel={t("busy.saving")} disabled={!dirty} onClick={() => void save()}>{t("admin.notif.customTpl.save")}</Button>
-        </>} />
-      <div className="frost-panel frost-in rounded-lg p-6">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <Badge tone="ok" size="sm">{t("admin.notif.customTpl.kind.custom")}</Badge>
-          <p className="text-sm text-muted-foreground">{t("admin.notif.customTpl.editorIntro")}</p>
-        </div>
-        {formError && <p role="alert" className="mb-4 text-sm text-destructive">{formError}</p>}
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(400px,45%)]">
-          <div className="min-w-0 space-y-6">
-            <div className="max-w-sm">
-              <TemplateNameField id="custom-template-name" value={name} onChange={setName} onBlur={() => touch("name")} error={nameError} />
-            </div>
-            <BroadcastMessageFields value={message} onChange={set} state={{ fieldErrors, clearField, touch, touched: (field) => touched.has(field) }} />
-          </div>
-          <div className="min-w-0 space-y-6">
-            <BroadcastMessagePreview value={message} />
-          </div>
-        </div>
-      </div>
+        </>} />}
+      form={<div className="space-y-6">
+        {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+        <TemplateNameField id="custom-template-name" value={name} onChange={setName} onBlur={() => touch("name")} error={nameError} />
+        <BroadcastMessageFields value={message} onChange={set} state={{ fieldErrors, clearField, touch, touched: (field) => touched.has(field) }} />
+      </div>}
+      preview={<BroadcastMessagePreview value={message} />}>
       <ConfirmDialog open={confirmDelete} onCancel={() => setConfirmDelete(false)} tone="danger"
         title={t("admin.notif.customTpl.deleteTitle")} description={t("admin.notif.customTpl.deleteBody", { name: saved?.Name ?? "" })}
         confirmLabel={t("admin.notif.customTpl.deleteAction")} busy={deleting} busyLabel={t("busy.deleting")} error={deleteError} onConfirm={() => void remove()} />
-    </div>
+    </TemplateFrame>
   )
 }

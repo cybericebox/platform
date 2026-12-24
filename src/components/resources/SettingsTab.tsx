@@ -3,20 +3,20 @@
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { getCapacity, getSettings, putSettings, type Conflict } from "@/api/resourceCalendar"
-import { TableWrap } from "@/components/common/DsTable"
+import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
+import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { SaveButton } from "@/components/ui/save-button"
 import { useSavedDraft } from "@/lib/useSavedDraft"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { FieldHelp } from "@/components/ui/field-help"
+import { FieldLabel } from "@/components/ui/field-label"
 import { LoadError } from "@/components/ui/load-error"
 import { NumberInput } from "@/components/ui/number-input"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
-import { tRich } from "@/i18n/tRich"
 import { amountToText, isDoesNotFit, textToAmount, type AmountText } from "@/lib/resourceCalendar"
-import { AllowConflictsDialog, BLOCK, Badge, Th, formatAmount, formatWindow, useCalendarResource } from "./resourceView"
+import { AllowConflictsDialog, BLOCK, Badge, formatAmount, formatWindow, useCalendarResource } from "./resourceView"
 
+type Agent = NonNullable<Awaited<ReturnType<typeof getCapacity>>["Agents"]>[number]
 const NONE: Conflict[] = []
 const poolOf = (text: AmountText) => textToAmount(text) ?? { CPUMillicores: 0, MemoryBytes: 0 }
 
@@ -53,48 +53,36 @@ export function SettingsTab({ canWrite, onSaved }: { canWrite: boolean; onSaved:
   }
 
   const agents = capacity.data?.Agents ?? []
+  const statesOf = (agent: Agent) => [
+    agent.Used ? { value: "used", label: t("admin.resources.settings.used"), tone: "ok" as const } : { value: agent.Why || "disabled", label: t(`admin.resources.settings.why.${agent.Why || "disabled"}`), tone: undefined },
+    ...(agent.Connected ? [] : [{ value: "offline", label: t("admin.resources.stats.offline"), tone: "warn" as const }]),
+  ]
+  const columns: Column<Agent>[] = [
+    { key: "name", header: t("admin.resources.col.agent"), sortValue: (agent) => agent.Name, cell: (agent) => <span className="font-medium">{agent.Name}</span> },
+    { key: "capacity", header: t("admin.resources.col.capacity"), sortValue: (agent) => agent.Capacity.CPUMillicores, cell: (agent) => agent.CPUUnlimited && agent.MemoryUnlimited ? t("admin.resources.settings.agentUnlimited") : formatAmount(agent.Capacity) },
+    { key: "deviceMax", header: t("admin.resources.settings.deviceMax"), sortValue: (agent) => agent.DeviceMax.CPUMillicores, cell: (agent) => <span className="text-muted-foreground">{formatAmount(agent.DeviceMax)}</span> },
+    { key: "state", header: t("admin.resources.col.state"), filterValues: statesOf, cell: (agent) => <span className="inline-flex flex-wrap gap-1.5">{statesOf(agent).map((state) => <Badge key={state.value} tone={state.tone}>{state.label}</Badge>)}</span> },
+  ]
   return <div className="space-y-4">
-    <Card>
-      <CardHeader className="pb-0"><CardTitle className="flex items-center gap-1.5 text-base">{t("admin.resources.settings.testPool")}<FieldHelp text={t("admin.resources.settings.testPoolHelp")} /></CardTitle></CardHeader>
-      <CardContent className="space-y-3 pt-3">
+    <AnalyticsBlock title={t("admin.resources.settings.testPool")} hint={t("admin.resources.settings.testPoolHelp")}>
         {settings.error && settings.data === null ? <LoadError className={BLOCK} message={t("admin.resources.settings.loadError")} error={settings.error} onRetry={() => void settings.refresh(true)} />
           : settings.data === null ? <LoadingArea className={BLOCK} label={t("admin.loading")} />
           : <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void save(false) }}>
             <div className="grid max-w-md grid-cols-2 gap-3">
-              <label className="space-y-1.5 text-sm font-medium">{t("admin.resources.editor.cpuMillicores")}
-                <NumberInput value={text.cpu} onChange={(cpu) => setText({ ...text, cpu })} disabled={!canWrite} /></label>
-              <label className="space-y-1.5 text-sm font-medium">{t("admin.resources.editor.memoryMiB")}
-                <NumberInput value={text.memoryMiB} onChange={(memoryMiB) => setText({ ...text, memoryMiB })} disabled={!canWrite} /></label>
+              <div className="space-y-1.5"><FieldLabel htmlFor="pool-cpu" required help={t("admin.resources.settings.cpuHelp")}>{t("admin.resources.editor.cpuMillicores")}</FieldLabel><NumberInput id="pool-cpu" value={text.cpu} onChange={(cpu) => setText({ ...text, cpu })} disabled={!canWrite} /></div>
+              <div className="space-y-1.5"><FieldLabel htmlFor="pool-memory" required help={t("admin.resources.settings.memoryHelp")}>{t("admin.resources.editor.memoryMiB")}</FieldLabel><NumberInput id="pool-memory" value={text.memoryMiB} onChange={(memoryMiB) => setText({ ...text, memoryMiB })} disabled={!canWrite} /></div>
             </div>
-            <p className="text-xs text-muted-foreground">{t("admin.resources.settings.unitHint")}</p>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             {conflicts.length > 0 && <ul className="space-y-1 text-sm" data-testid="settings-conflicts">{conflicts.map((conflict) => <li key={`${conflict.From}-${conflict.To}`} className="flex flex-wrap items-center gap-2"><Badge tone="danger">{t("admin.resources.conflict.pool")}</Badge><span className="tabular-nums">{formatWindow(conflict.From, conflict.To)}</span></li>)}</ul>}
             {canWrite && <SaveButton type="submit" dirty={dirty} busy={busy}>{t("admin.resources.settings.save")}</SaveButton>}
           </form>}
-      </CardContent>
-    </Card>
-    <Card>
-      <CardHeader className="pb-0"><CardTitle className="text-base">{t("admin.resources.settings.capacity")}</CardTitle></CardHeader>
-      <CardContent className="space-y-3 pt-3">
-        {capacity.error && capacity.data === null ? <LoadError className={BLOCK} message={t("admin.resources.settings.capacityError")} error={capacity.error} onRetry={() => void capacity.refresh(true)} />
-          : capacity.data === null ? <LoadingArea className={BLOCK} label={t("admin.loading")} />
-          : <>
-            <p className="text-sm">{tRich("admin.resources.settings.totalLine", { amount: <span className="font-medium tabular-nums">{formatAmount(capacity.data.Total)}</span> })}</p>
-            {(capacity.data.CPUUnlimited || capacity.data.MemoryUnlimited) && <p className="text-sm text-muted-foreground">{t("admin.resources.settings.unlimited")}</p>}
-            {agents.length > 0 && <TableWrap label={t("admin.resources.settings.capacity")} rows={3}><table aria-label={t("admin.resources.settings.capacity")} className="ib-table">
-              <thead><tr><Th>{t("admin.resources.col.agent")}</Th><Th>{t("admin.resources.col.capacity")}</Th><Th>{t("admin.resources.settings.deviceMax")}</Th><Th>{t("admin.resources.col.state")}</Th></tr></thead>
-              <tbody>{agents.map((agent) => <tr key={agent.ID}>
-                <td className="font-medium">{agent.Name}</td>
-                <td>{agent.CPUUnlimited && agent.MemoryUnlimited ? t("admin.resources.settings.agentUnlimited") : formatAmount(agent.Capacity)}</td>
-                <td className="ib-table__dim">{formatAmount(agent.DeviceMax)}</td>
-                <td><span className="inline-flex flex-wrap gap-1.5">
-                  {agent.Used ? <Badge tone="ok">{t("admin.resources.settings.used")}</Badge> : <Badge>{t(`admin.resources.settings.why.${agent.Why || "disabled"}`)}</Badge>}
-                  {!agent.Connected && <Badge tone="warn">{t("admin.resources.stats.offline")}</Badge>}
-                </span></td>
-              </tr>)}</tbody></table></TableWrap>}
-          </>}
-      </CardContent>
-    </Card>
+      </AnalyticsBlock>
+    <AnalyticsBlock title={t("admin.resources.settings.capacity")} hint={capacity.data && (capacity.data.CPUUnlimited || capacity.data.MemoryUnlimited) ? t("admin.resources.settings.unlimited") : undefined}
+      subtitle={capacity.data ? t("admin.resources.settings.totalLine", { amount: formatAmount(capacity.data.Total) }) : undefined}>
+      <DataTable columns={columns} rows={capacity.data ? agents : undefined} loading={capacity.data === null && !capacity.error} error={capacity.data === null ? capacity.error : undefined} onRetry={() => void capacity.refresh(true)}
+        errorMessage={t("admin.resources.settings.capacityError")} emptyMessage={t("admin.resources.settings.noAgents")} rowKey={(agent) => agent.ID} ariaLabel={t("admin.resources.settings.capacity")}
+        defaultSort={{ field: "name", direction: "asc" }} search={{ label: t("admin.resources.settings.agentSearch"), text: (agent) => agent.Name }} />
+    </AnalyticsBlock>
     <AllowConflictsDialog open={confirm} busy={busy} error={error} onCancel={() => { setConfirm(false); setError("") }} onConfirm={() => void save(true)} />
   </div>
 }

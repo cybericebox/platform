@@ -67,7 +67,7 @@ export function TestLabsTab({ canWrite, onDetails }: { canWrite: boolean; onDeta
 
   return <div className="ib-index">
     <IndexTable<TestLab>
-      list={list} columns={columns} identity={IDENTITY} facets={(def) => getTestLabFacets(def.key, { search: list.request.search, bag: list.bag })} title={t("admin.labs.testLabs.title")} rowId={(lab) => lab.ID} rowLabel={(lab) => `${lab.ExerciseName} · ${testLabAuthor(lab)}`}
+      bare list={list} columns={columns} identity={IDENTITY} facets={(def) => getTestLabFacets(def.key, { search: list.request.search, bag: list.bag })} title={t("admin.labs.testLabs.title")} rowId={(lab) => lab.ID} rowLabel={(lab) => `${lab.ExerciseName} · ${testLabAuthor(lab)}`}
       defs={defs} searchLabel={t("admin.labs.testLabs.search")} emptyLabel={t("admin.labs.testLabs.emptyFiltered")} emptyInitialLabel={t("admin.labs.testLabs.empty")} errorLabel={t("admin.labs.error.testLabs")}
       actionsLabel={t("admin.labs.testLabs.col.actions")} actionsWidth={canWrite ? 220 : 64}
       bulk={canWrite ? <Button type="button" variant="outline" size="sm" onClick={() => { setError(null); setBulk(true) }}><Power aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{t("admin.labs.testLabs.terminate")}</Button> : undefined}

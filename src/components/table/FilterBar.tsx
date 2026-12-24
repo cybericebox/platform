@@ -1,11 +1,12 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { Pin, PinOff, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { DotChoice } from "@/components/ui/dot-choice"
 import { Input } from "@/components/ui/input"
 import { CONTROL_SHAPE } from "@/components/ui/control"
 import { SelectMenu } from "@/components/ui/select-menu"
@@ -40,6 +41,7 @@ function useFacets(def: FilterDef, bag: FilterBag, source: FacetSource | undefin
 
 function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Cond | undefined; bag: FilterBag; facets?: FacetSource; onChange: (cond: Cond | undefined) => void }) {
   const t = useT()
+  const name = useId()
   const ops = opsOf(def)
   const op = cond?.op ?? defaultOp(def)
   const [draft, setDraft] = useState(cond?.v[0] ?? "")
@@ -57,19 +59,17 @@ function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Co
       options={ops.map((o) => ({ value: o, label: opText(o) }))} className="text-sm" />}
     {def.type === "person" && <PersonSearch value={values[0] ?? ""} label={def.label} onPick={(id) => apply({ op: "is", v: [id] })} />}
     {!isValueless(op) && def.type === "choice" && long && <Input type="search" value={find} onChange={(event) => setFind(event.target.value)} placeholder={t("admin.table.valueSearch")} aria-label={t("admin.table.valueSearch")} />}
-    {!isValueless(op) && def.type === "choice" && <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto">
+    {!isValueless(op) && def.type === "choice" && <ul role={def.single ? "radiogroup" : undefined} aria-label={def.label} className="flex max-h-56 flex-col gap-1 overflow-y-auto">
       {options.length === 0 && <li className="py-3 text-sm text-muted-foreground">{t("admin.table.nothingFound")}</li>}
       {options.map((option) => <li key={option.value} className="flex items-center justify-between gap-3">
-        <Checkbox checked={values.includes(option.value)} label={option.label} onChange={() => {
-          const next = def.single ? (values.includes(option.value) ? [] : [option.value]) : values.includes(option.value) ? values.filter((x) => x !== option.value) : [...values, option.value]
-          apply({ op, v: next })
-        }} />
+        {def.single
+          ? <DotChoice name={name} checked={values.includes(option.value)} label={option.label} onPick={() => apply({ op, v: [option.value] })} />
+          : <Checkbox checked={values.includes(option.value)} label={option.label} onChange={() => apply({ op, v: values.includes(option.value) ? values.filter((x) => x !== option.value) : [...values, option.value] })} />}
         {facets && <span className={`text-xs tabular-nums text-muted-foreground ${option.count === 0 ? "opacity-50" : ""}`}>{countText(option.count)}</span>}
       </li>)}
     </ul>}
-    {!isValueless(op) && def.type === "boolean" && <div role="radiogroup" className="flex gap-2">
-      {["true", "false"].map((value) => <Button key={value} type="button" role="radio" aria-checked={values[0] === value} variant={values[0] === value ? "default" : "outline"} size="sm"
-        onClick={() => apply({ op: "is", v: [value] })}>{t(value === "true" ? "admin.table.yes" : "admin.table.no")}</Button>)}
+    {!isValueless(op) && def.type === "boolean" && <div role="radiogroup" aria-label={def.label} className="flex flex-col gap-1">
+      {["true", "false"].map((value) => <DotChoice key={value} name={name} checked={values[0] === value} label={t(value === "true" ? "admin.table.yes" : "admin.table.no")} onPick={() => apply({ op: "is", v: [value] })} />)}
     </div>}
     {def.type === "date" && <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">{[7, 30, 90].map((days) => <Button key={days} type="button" variant="outline" size="sm" onClick={() => { setDates([daysAgo(days)]); apply({ op: "after", v: [daysAgo(days)] }) }}>{t("admin.table.lastDays", { count: days })}</Button>)}</div>

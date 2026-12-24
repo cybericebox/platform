@@ -23,6 +23,7 @@ import { Button, dangerIconClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { VariableRichText } from "@/components/notifications/editor/VariableRichText";
 import { RichTextEditor } from "@/components/notifications/editor/RichTextEditor";
 import { defaultBlockForType } from "@/components/notifications/editor/emailBlocks";
 import type {
@@ -400,20 +401,11 @@ export function BlockEditor({
 
             {block.type === "button" && (
               <div className="space-y-2">
-                <Input
-                  value={(block as ButtonBlock).label}
-                  onChange={(e) =>
-                    updateBlock(i, { ...(block as ButtonBlock), label: e.target.value })
-                  }
-                  placeholder={t("admin.notif.editor.buttonLabelPlaceholder")}
-                />
-                <Input
-                  value={(block as ButtonBlock).url}
-                  onChange={(e) =>
-                    updateBlock(i, { ...(block as ButtonBlock), url: e.target.value })
-                  }
-                  placeholder="https://…"
-                />
+                {/* The same field as the subject: a variable stands in it as a chip, not in braces. */}
+                <VariableRichText dotted variables={variables} value={(block as ButtonBlock).label} placeholder={t("admin.notif.editor.buttonLabelPlaceholder")}
+                  onChange={(label) => updateBlock(i, { ...(block as ButtonBlock), label })} />
+                <VariableRichText dotted variables={variables} value={(block as ButtonBlock).url} placeholder={t("admin.notif.editor.buttonUrl")}
+                  onChange={(url) => updateBlock(i, { ...(block as ButtonBlock), url })} />
                 <label className="block text-sm">
                   <span className="text-muted-foreground">{t("admin.notif.editor.alignment")}</span>
                   <SelectMenu value={(block as ButtonBlock).align ?? "center"} onChange={(next) => updateBlock(i, { ...(block as ButtonBlock), align: next as "left" | "center" | "right" })} ariaLabel={t("admin.notif.editor.alignment")} options={[{ value: "left", label: t("admin.notif.editor.alignLeft") }, { value: "center", label: t("admin.notif.editor.alignCenter") }, { value: "right", label: t("admin.notif.editor.alignRight") }]} className="mt-1 w-full" />
@@ -495,24 +487,10 @@ export function BlockEditor({
               <div className="space-y-2">
                 {(block as FactsBlock).items.map((item, row) => (
                   <div key={row} className="flex items-center gap-2">
-                    <Input
-                      value={item.label}
-                      aria-label={t("admin.notif.editor.factLabelPlaceholder")}
-                      onChange={(e) => {
-                        const items = (block as FactsBlock).items.map((it, k) => (k === row ? { ...it, label: e.target.value } : it));
-                        updateBlock(i, { ...(block as FactsBlock), items });
-                      }}
-                      placeholder={t("admin.notif.editor.factLabelPlaceholder")}
-                    />
-                    <Input
-                      value={item.value}
-                      aria-label={t("admin.notif.editor.factValuePlaceholder")}
-                      onChange={(e) => {
-                        const items = (block as FactsBlock).items.map((it, k) => (k === row ? { ...it, value: e.target.value } : it));
-                        updateBlock(i, { ...(block as FactsBlock), items });
-                      }}
-                      placeholder={t("admin.notif.editor.factValuePlaceholder")}
-                    />
+                    {(["label", "value"] as const).map((field) => <div key={field} className="min-w-0 flex-1">
+                      <VariableRichText dotted variables={variables} value={item[field]} placeholder={t(field === "label" ? "admin.notif.editor.factLabelPlaceholder" : "admin.notif.editor.factValuePlaceholder")}
+                        onChange={(text) => updateBlock(i, { ...(block as FactsBlock), items: (block as FactsBlock).items.map((it, k) => (k === row ? { ...it, [field]: text } : it)) })} />
+                    </div>)}
                     <Button
                       type="button"
                       variant="ghost"

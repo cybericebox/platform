@@ -4,12 +4,12 @@ import { useT } from "@/i18n/useT"
 import { getLocale } from "@/lib/language"
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { ChevronDown } from "lucide-react"
 import { listEmailTemplates } from "@/api/notifications/emailTemplates"
 import { listInAppTemplates } from "@/api/notifications/inAppTemplates"
 import { statusLabelKey } from "@/lib/templateStatus"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { StatusPill } from "@/components/notifications/StatusPill"
 import { LoadingArea } from "@/components/ui/spinner"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -33,12 +33,13 @@ type Props = {
   dirty: boolean
   busy: boolean
   refreshKey: number
+  open: boolean
+  onOpenChange: (open: boolean) => void
   onRestore: (sourceId: string) => Promise<boolean>
 }
 
-export function TemplateVersions({ channel, notificationType, currentId, canWrite, dirty, busy, refreshKey, onRestore }: Props) {
+export function TemplateVersions({ channel, notificationType, currentId, canWrite, dirty, busy, refreshKey, open, onOpenChange, onRestore }: Props) {
   const t = useT()
-  const [open, setOpen] = useState(false)
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -70,7 +71,7 @@ export function TemplateVersions({ channel, notificationType, currentId, canWrit
     try {
       if (await onRestore(restoreSource.ID)) {
         setRestoreSource(null)
-        setOpen(false)
+        onOpenChange(false)
       } else {
         setRestoreError(true)
       }
@@ -80,15 +81,10 @@ export function TemplateVersions({ channel, notificationType, currentId, canWrit
   }
 
   return <>
-    <section className="mb-6 rounded-lg border border-border bg-card">
-      <button type="button" aria-expanded={open} onClick={() => {
-        if (!open) { setVersions(null); setLoadError(null) }
-        setOpen(!open)
-      }} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-accent/50">
-        {t("admin.notif.versions.title")}
-        <ChevronDown aria-hidden="true" className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && <div className="border-t border-border px-4 py-2">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent aria-describedby={undefined} className="max-w-2xl">
+      <DialogHeader><DialogTitle>{t("admin.notif.versions.title")}</DialogTitle></DialogHeader>
+      <div className="min-h-40">
         {loadError && <LoadError message={t("admin.notif.versions.loadError")} error={loadError.cause} compact onRetry={() => { setLoadError(null); setVersions(null); setAttempt((key) => key + 1) }} />}
         {!loadError && versions === null && <LoadingArea compact label={t("admin.loading")} />}
         {!loadError && versions?.length === 0 && <EmptyState message={t("admin.notif.versions.empty")} compact />}
@@ -109,8 +105,9 @@ export function TemplateVersions({ channel, notificationType, currentId, canWrit
             {t("admin.notif.tpl.rollback")}
           </Button>}
         </div>)}
-      </div>}
-    </section>
+      </div>
+      </DialogContent>
+    </Dialog>
 
     <VersionDiffDialog channel={channel} versionId={diffId} currentId={currentId} onClose={() => setDiffId(null)} />
 

@@ -4,7 +4,7 @@ import { useCallback, useState, type ReactNode } from "react"
 import { useSearchParams } from "next/navigation"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
-export type PageTab<V extends string> = { value: V; label: string; content: ReactNode }
+export type PageTab<V extends string> = { value: V; label: string; badge?: ReactNode; content: ReactNode }
 
 /**
  * The open tab, kept in the address (the first one is left out). Another tab is another table: of the rest of the
@@ -29,7 +29,7 @@ export function usePageTab<V extends string>(tabs: readonly V[], keep: readonly 
 /** The tabs of an object page: they stay with the title, only what is under them scrolls. */
 export function PageTabs<V extends string>({ tabs, value, onChange, label }: { tabs: readonly PageTab<V>[]; value: V; onChange: (value: V) => void; label: string }) {
   return <Tabs value={value} onValueChange={(next) => onChange(next as V)} className="flex min-h-0 flex-1 flex-col">
-    <TabsList aria-label={label} className="shrink-0">{tabs.map((tab) => <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>)}</TabsList>
+    <TabsList aria-label={label} className="shrink-0">{tabs.map((tab) => <TabsTrigger key={tab.value} value={tab.value}>{tab.label}{tab.badge}</TabsTrigger>)}</TabsList>
     {tabs.map((tab) => <TabsContent key={tab.value} value={tab.value} tabIndex={-1} className="min-h-0 flex-1 flex-col overflow-y-auto !pt-3 data-[state=active]:flex">{tab.content}</TabsContent>)}
   </Tabs>
 }

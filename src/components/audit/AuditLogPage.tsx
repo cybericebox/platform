@@ -7,8 +7,6 @@ import { auditExportPath, listAuditLog, type AuditFilters, type AuditRecord } fr
 import { apiGetBlob } from "@/api/client"
 import { ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { LoadError } from "@/components/ui/load-error"
-import { Spinner } from "@/components/ui/spinner"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
 import { PageMenu } from "@/components/ui/page-menu"
 import { PageHeader } from "@/components/ui/page-header"
@@ -24,6 +22,7 @@ import { AuditUserFilter, type PickedUser } from "./AuditUserFilter"
 import { FilterBar } from "@/components/table/FilterBar"
 import { ColumnsMenu } from "@/components/table/ColumnsMenu"
 import { useTableView } from "@/components/table/view"
+import { MoreFooter } from "@/components/table/MoreFooter"
 import { ResetFilters } from "@/components/table/ResetFilters"
 import { bagFromUrl, isComplete, serializeCond, urlKey, withoutKey, type FilterBag, type FilterDef } from "@/components/table/filters"
 
@@ -212,13 +211,7 @@ export function AuditLogPage() {
         actions={<ExportMenu filters={filters} disabled={!data || badRange} />} />
 
       <TableWrap fill label={t("admin.audit.table")} rows={10} className="min-h-0"
-        toolbar={<div role="group" aria-label={t("admin.audit.filter.groupLabel")} className="flex w-full flex-wrap items-center gap-2">{filterControls}</div>} footer={data?.next || moreState?.error ? <div className="flex shrink-0 items-center justify-center gap-3 text-sm text-muted-foreground">
-        {moreState?.error ? <LoadError compact message={t("admin.audit.loadMoreError")} error={moreState.error} onRetry={loadMore} className="min-h-0 w-auto py-0" /> : null}
-        {data?.next && !moreState?.error ? (
-          <Button type="button" variant="outline" onClick={loadMore} busy={!!moreState?.loading} busyLabel={t("busy.loading")}>{t("admin.audit.showMore")}</Button>
-        ) : null}
-        <span className="inline-flex w-5 justify-center">{refreshing && !!data && <Spinner size="sm" label={t("admin.table.updating")} />}</span>
-      </div> : null}>
+        toolbar={<div role="group" aria-label={t("admin.audit.filter.groupLabel")} className="flex w-full flex-wrap items-center gap-2">{filterControls}</div>} footer={<MoreFooter shown={rows.length} total={data?.total} more={!!data?.next} busy={!!moreState?.loading} refreshing={refreshing && !!data} error={moreState?.error} errorLabel={t("admin.audit.loadMoreError")} onMore={loadMore} />}>
         <table aria-label={t("admin.audit.table")} aria-busy={refreshing} className="ib-table ib-table--cards">
           <thead><tr>{cols.map((column) => <Th key={column}>{t(`admin.audit.col.${column}`)}</Th>)}<Th className="w-10"><span className="sr-only">{t("admin.audit.details")}</span></Th></tr></thead>
           {state ? <TableState colSpan={cols.length + 1} kind={state}

@@ -16,6 +16,7 @@ import { AudiencePicker, EMPTY_AUDIENCE, audienceComplete, audienceFromBroadcast
 import { BroadcastMessageFields, BroadcastMessagePreview, ChannelsField, type MessageFieldState } from "./BroadcastMessageFields"
 import { emptyMessage, messageChannels, messageComplete, messageContent, messageFromBroadcast, type BroadcastMessage } from "./broadcastMessage"
 import { withTemplate, type BroadcastTemplate } from "./broadcastTemplates"
+import { PreviewPanel } from "@/components/notifications/editor/TemplateFrame"
 import { SaveTemplateDialog } from "./SaveTemplateDialog"
 import { TemplateList } from "./TemplateList"
 
@@ -101,9 +102,9 @@ export function BroadcastCompose() {
   const part = { email: { ...message, inApp: false }, in_app: { ...message, email: false } }
   const checkPart = (channel: BroadcastChannel) => { touch(...(channel === "email" ? ["subject", "body"] : ["title", "inAppBody"])); return messageComplete(part[channel]) }
   const partStep = (channel: BroadcastChannel, index: number): WizardStep => ({ key: channel, title: t(`admin.notif.broadcast.channel.${channel}`), number: both ? `2.${index + 1}` : "2", check: () => checkPart(channel),
-    content: <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(400px,45%)]">
-      <div className="min-w-0 space-y-6"><BroadcastMessageFields bare value={part[channel]} onChange={set} state={state} /></div>
-      <div className="min-w-0 space-y-6"><BroadcastMessagePreview value={part[channel]} /></div>
+    content: <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(400px,45%)]">
+      <div className="min-w-0 space-y-6 xl:min-h-0 xl:overflow-y-auto xl:pr-1"><BroadcastMessageFields bare value={part[channel]} onChange={set} state={state} /></div>
+      <PreviewPanel><BroadcastMessagePreview value={part[channel]} /></PreviewPanel>
     </div> })
 
   const goTo = (field: string) => field === "channels" ? "start" : field === "audience" ? "audience" : field === "subject" || field === "body" ? "email" : "in_app"

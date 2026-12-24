@@ -1,13 +1,10 @@
 "use client"
 import { useT } from "@/i18n/useT"
-import { NoAccess } from "@/components/rbac/NoAccess"
-import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { ImageRegistrySection } from "@/components/settings/ImageRegistrySection"
 import { LimitSettingsCard } from "@/components/settings/LimitSettingsCard"
 import { NodeProfilesCard } from "@/components/settings/NodeProfilesCard"
 import { PreviewDefaultsEditor } from "@/components/settings/PreviewDefaultsEditor"
-import { SettingsTabs } from "@/components/settings/SettingsTabs"
-import { PageHeader } from "@/components/ui/page-header"
+import { SettingsPage } from "@/components/settings/SettingsPage"
 import type { Unit } from "@/lib/limitUnits"
 
 const SIZE: Unit[] = ["MiB", "GiB"]
@@ -21,10 +18,7 @@ const labelKey = (key: string) => `admin.limits.field.${key}`
 export default function Page() {
   const t = useT()
   return (
-    <RequirePermission perm="platform.settings.read" fallback={<NoAccess message={t("admin.settings.noAccess")} />}>
-      <div className="flex min-h-full flex-col gap-5">
-        <PageHeader title={t("admin.settings.tasks.title")} />
-        <SettingsTabs />
+    <SettingsPage>
         <ImageRegistrySection />
         <LimitSettingsCard card="archive-limits" title={t("admin.limits.card.archive.title")} description={t("admin.limits.card.archive.description")}
           groups={ARCHIVE_GROUPS} units={ARCHIVE_UNITS} labelKey={labelKey} />
@@ -32,7 +26,6 @@ export default function Page() {
           groups={TEST_RUN_GROUPS} units={TEST_RUN_UNITS} labelKey={labelKey} />
         <NodeProfilesCard />
         <PreviewDefaultsEditor />
-      </div>
-    </RequirePermission>
+    </SettingsPage>
   )
 }

@@ -22,13 +22,12 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
-import { Send, Trash2 } from "lucide-react"
+import { History, Send, Trash2 } from "lucide-react"
 import { LoadingArea } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
 import { ApiError } from "@/api/client"
 import { errorOr } from "@/i18n/apiError"
 import { NotFoundBlock } from "@/components/ErrorPage"
-import { Alert } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
@@ -61,6 +60,8 @@ import { sameTemplateValue } from "@/lib/templateEditorState"
 import { SaveButton } from "@/components/ui/save-button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { PageHeader } from "@/components/ui/page-header"
+import { PageMenu } from "@/components/ui/page-menu"
+import { TemplateFrame } from "@/components/notifications/editor/TemplateFrame"
 import { FieldHelp } from "@/components/ui/field-help"
 import { toast } from "@/components/ui/toast"
 
@@ -83,6 +84,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
   const [versionRevision, setVersionRevision] = useState(0)
   const [publishOpen, setPublishOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [versionsOpen, setVersionsOpen] = useState(false)
 
   // ── Load nonce — incremented whenever we (re)populate form from server data ──
   // Changing this causes mount-initialized editors (VariableRichText) to remount
@@ -327,13 +329,13 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
 
   if (loading) {
     return (
-      <LoadingArea className="frost-panel frost-in h-full rounded-lg" label={t("admin.loading")} />
+      <LoadingArea className="h-full" label={t("admin.loading")} />
     )
   }
 
   if (loadError) {
     return (
-      <div className="frost-panel frost-in flex h-full flex-col rounded-lg p-8">
+      <div className="flex h-full flex-col">
         <Link href="/notifications/templates/in-app" className="text-sm text-primary hover:underline">{t("admin.notif.back.inappTemplates")}</Link>
         <LoadError error={loadError.cause} className="flex-1" onRetry={() => { setLoadError(null); setLoading(true); load() }} />
       </div>
@@ -342,7 +344,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
 
   if (notFound) {
     return (
-      <div className="frost-panel frost-in flex h-full flex-col rounded-lg p-8">
+      <div className="flex h-full flex-col">
         <NotFoundBlock title={t("admin.notif.tpl.notFound")} />
       </div>
     )
@@ -362,23 +364,20 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
   // ── Main layout ───────────────────────────────────────────────────────────
 
   return (
-    <div className="frost-panel frost-in rounded-lg p-6">
-
-      <PageHeader
+    <TemplateFrame header={<PageHeader onTitleLine="always"
         crumbs={[
           { label: t("admin.notif.tpl.inapp"), href: "/notifications/templates/in-app" },
           { label: notificationType ? notifTypeLabel(notificationType) : t("admin.notif.tpl.choose") },
         ]}
         title={notificationType ? notifTypeLabel(notificationType) : t("admin.notif.tpl.choose")}
-        sub={template ? <StatusPill status={template.Status} label={t(statusLabelKey(template.Status))} /> : undefined}
+        badge={template ? <StatusPill status={template.Status} label={t(statusLabelKey(template.Status))} /> : undefined}
+        help={template && canWrite && isReadOnly ? t("admin.notif.tpl.readonlyHint") : undefined}
         actions={<>
-          {/* Send test: shown when a template is loaded */}
-          {template !== null && canWrite && (
-            <Button variant="outline" onClick={() => setTestOpen(true)}>
-              <Send aria-hidden className="mr-2 h-4 w-4" />
-              {t("admin.notif.test.button")}
-            </Button>
-          )}
+          <PageMenu items={[
+            template !== null && canWrite && { label: t("admin.notif.test.button"), icon: Send, onSelect: () => setTestOpen(true) },
+            template !== null && { label: t("admin.notif.versions.title"), icon: History, onSelect: () => setVersionsOpen(true) },
+            isDraft && canWrite && { label: t("admin.notif.tpl.deleteDraft"), icon: Trash2, danger: true, onSelect: () => setDeleteOpen(true) },
+          ]} />
           {/* Save becomes the primary action only when there are local changes. */}
           {!isReadOnly && (
             <SaveButton dirty={isDirty} onClick={() => void handleSave()} busy={busyAction === "save"} disabled={busy || !notificationType}>
@@ -391,13 +390,6 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
               {t("admin.notif.tpl.publish")}
             </Button>
           )}
-          {/* A saved draft can be discarded; the published version stays live. */}
-          {isDraft && !isNew && canWrite && (
-            <Button variant="outline" onClick={() => setDeleteOpen(true)} disabled={busy}>
-              <Trash2 aria-hidden className="mr-2 h-4 w-4" />
-              {t("admin.notif.tpl.deleteDraft")}
-            </Button>
-          )}
           {/* Edit: published/unpublished → open (or create) the type's draft */}
           {canWrite && isReadOnly && (
             <Button onClick={() => void handleEdit()} busy={busyAction === "edit"} busyLabel={t("busy.opening")} disabled={busy}>
@@ -405,18 +397,8 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
             </Button>
           )}
         </>}
-      />
-
-      {/* ── Read-only notice: one orange warning under the header ── */}
-      {template && isReadOnly && (
-        <Alert variant="warning" data-testid="body-readonly" className="mb-5">
-          {t("admin.notif.tpl.readonlyHint")}
-        </Alert>
-      )}
-
-      {template && <TemplateVersions channel="in-app" notificationType={template.NotificationType} currentId={template.ID}
-        canWrite={canWrite} dirty={isDirty} busy={busy} refreshKey={versionRevision} onRestore={handleRollback} />}
-
+      />}
+      form={isReadOnly ? null : <div className="space-y-5">
       {/* ── Type selector (new template only) ── */}
       {isNew && (
         <div className="mb-4">
@@ -435,11 +417,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
         </div>
       )}
 
-      {/* ── Two-column editor layout ── */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(360px,42%)]">
 
-        {/* ── Left column: editor fields ── */}
-        <div className="space-y-5 min-w-0">
 
 
           {/* Editable fields wrapper — inert when read-only */}
@@ -621,21 +599,12 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
             </div>
 
           </div>
-        </div>
-
-        {/* ── Right column: live in-app preview ── */}
-        <div className="min-w-0">
-          <div className="mb-2 text-sm font-semibold text-foreground">
-            {t("admin.notif.editor.previewInApp")}
-          </div>
-          <div className="sticky top-4">
-            <NotificationPreview inApp={{
+      </div>}
+      preview={<NotificationPreview inApp={{
               title: (textLang === "en" && titleEn) || title, body: (textLang === "en" && bodyEn) || body, link, icon, tone, accentColor, surface, autoDismissMs, actions, previewValues,
-            }} />
-          </div>
-        </div>
-
-      </div>
+            }} />}>
+      {template && <TemplateVersions channel="in-app" notificationType={template.NotificationType} currentId={template.ID} open={versionsOpen} onOpenChange={setVersionsOpen}
+        canWrite={canWrite} dirty={isDirty} busy={busy} refreshKey={versionRevision} onRestore={handleRollback} />}
 
       <ConfirmDialog open={publishOpen} onCancel={() => setPublishOpen(false)}
         busy={busyAction === "publish"} busyLabel={t("busy.publishing")}
@@ -661,7 +630,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
           templateId={template?.ID}
         />
       )}
-    </div>
+    </TemplateFrame>
   )
 }
 
@@ -683,7 +652,7 @@ export default function Page() {
     >
       <Suspense
         fallback={
-          <LoadingArea className="frost-panel frost-in h-full rounded-lg" label={t("admin.loading")} />
+          <LoadingArea className="h-full" label={t("admin.loading")} />
         }
       >
         <RouteDetail />

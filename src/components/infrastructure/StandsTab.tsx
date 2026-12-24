@@ -83,7 +83,7 @@ export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: bo
 
   return <div className="ib-index">
     <IndexTable<Stand>
-      list={list} columns={columns} identity={IDENTITY} facets={(def) => getStandFacets(def.key, { search: list.request.search, bag: list.bag })} title={t("admin.labs.stands.title")} rowId={standId} rowLabel={standName}
+      bare list={list} columns={columns} identity={IDENTITY} facets={(def) => getStandFacets(def.key, { search: list.request.search, bag: list.bag })} title={t("admin.labs.stands.title")} rowId={standId} rowLabel={standName}
       defs={defs} searchLabel={t("admin.labs.stands.search")} emptyLabel={t("admin.labs.stands.emptyFiltered")} emptyInitialLabel={t("admin.labs.stands.empty")} errorLabel={t("admin.labs.error.stands")}
       actionsLabel={t("admin.labs.stands.col.actions")} actionsWidth={canWrite ? 230 : 64} selectable={(s) => s.Status !== "removed"}
       bulk={canWrite ? <Button type="button" variant="outline" size="sm" onClick={() => { setError(null); setBulk(true) }}><RotateCw aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{t("admin.labs.stands.recreate")}</Button> : undefined}
