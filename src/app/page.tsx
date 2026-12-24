@@ -19,6 +19,7 @@ import { useBulkActions } from "@/components/exercises/catalog/BulkActions"
 import { AuthorCell, DifficultyCell, StatusCell, SubtaskCountCell, SuitabilityBadge, UpdatedCell } from "@/components/exercises/catalog/CatalogCells"
 import { ImportRows } from "@/components/exercises/catalog/ImportRows"
 import { ModuleWizard } from "@/components/exercises/ModuleWizard"
+import { useBrainUse } from "@/lib/useBrainUse"
 import { DuplicateDialog } from "@/components/exercises/DuplicateDialog"
 import { ExportDialog } from "@/components/exercises/ExportDialog"
 import { ImportDialog } from "@/components/exercises/ImportDialog"
@@ -114,6 +115,7 @@ function Catalog() {
   useEffect(() => { queueMicrotask(() => setChosenRows([...list.selected].flatMap((id) => seen.current.get(id) ?? []))) }, [list.selected])
 
   const [making, setMaking] = useState(false)
+  const brain = useBrainUse()
   const [exporting, setExporting] = useState(false)
   const [copying, setCopying] = useState<ExerciseListItem | null>(null)
   // Set when the import is opened again from its row; "" is a new one.
@@ -147,7 +149,7 @@ function Catalog() {
       selectable={selectable} bulk={selecting ? bulk.buttons : undefined} actionsLabel={t("exercises.catalog.moreActions")} actionsWidth={56}
       rowActions={(item) => canDuplicate(item, access) && <HoverTooltip text={t("exercises.duplicate.action")}><Button type="button" variant="ghost" size="icon" aria-label={t("exercises.duplicate.actionNamed", { name: item.Name })} onClick={() => setCopying(item)}><Copy aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>} />
     {bulk.dialogs}
-    {making && <ModuleWizard access={access} eventId={target} userId={me?.ID ?? null} brain={false} canImport={canImport} onImport={() => { setMaking(false); setImporting("") }} onClose={() => setMaking(false)} />}
+    {making && <ModuleWizard access={access} eventId={target} userId={me?.ID ?? null} brain={brain === true} canImport={canImport} onImport={() => { setMaking(false); setImporting("") }} onClose={() => setMaking(false)} />}
     {copying && <DuplicateDialog module={copying} onClose={() => setCopying(null)} />}
     {exporting && <ExportDialog exerciseIds={[...list.selected]} onClose={() => setExporting(false)} onExported={() => list.setSelected(new Set())} />}
     {importing !== null && <ImportDialog key={importing || "new"} jobId={importing || undefined} isOriginActive={() => shown.current} targets={ownerOptions(access, t("exercises.owner.catalog"))} initialTarget={target}
