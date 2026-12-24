@@ -768,6 +768,7 @@ GET    /api/notifications/templates/inapp/latest | gate: notifications.templates
 POST   /api/notifications/test | gate: notifications.test | layers: - | keys: notifications.test @ platform
 GET    /api/notifications/types | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
 GET    /api/notifications/types/:type | gate: notifications.templates.read | layers: - | keys: notifications.templates.read @ platform
+GET    /api/people/lookup | gate: self | layers: middleware.RateLimitPerUser.func | keys: anyOf(access.grants.create,access.groups.manage,events.staff.update,events.create,exercises.audiences.update) @ catalog
 GET    /api/render/events/:tag/manifest | gate: - | layers: eventself.(*EventRenderHandler).requireSecret | keys: - @ service(render)
 GET    /api/render/events/:tag/page | gate: - | layers: eventself.(*EventRenderHandler).requireSecret | keys: - @ service(render)
 GET    /api/render/key | gate: - | layers: eventself.(*EventRenderHandler).requireSecret | keys: - @ service(render)

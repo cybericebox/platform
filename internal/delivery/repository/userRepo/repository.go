@@ -15,6 +15,7 @@ package userRepo
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -57,6 +58,7 @@ type Queries interface {
 	ListUsersCursor(ctx context.Context, arg postgres.ListUsersCursorParams) ([]postgres.User, error)
 	ListUsersPage(ctx context.Context, arg postgres.ListUsersPageParams) ([]postgres.User, error)
 	CountUsers(ctx context.Context, arg postgres.CountUsersParams) (int64, error)
+	LookupPeople(ctx context.Context, arg postgres.LookupPeopleParams) ([]postgres.LookupPeopleRow, error)
 	ListBroadcastAudienceNames(ctx context.Context, arg postgres.ListBroadcastAudienceNamesParams) ([]postgres.ListBroadcastAudienceNamesRow, error)
 	SetUserPlatformRole(ctx context.Context, arg postgres.SetUserPlatformRoleParams) error
 	AccountRoleExists(ctx context.Context, key string) (bool, error)
@@ -166,6 +168,26 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]userModel.Us
 	out := make([]userModel.User, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, ToDomain(row))
+	}
+	return out, nil
+}
+
+// Person is what the search of people shows of an account.
+type Person struct {
+	ID                                  uuid.UUID
+	FirstName, LastName, Email, Picture string
+}
+
+// Lookup finds up to ten active people by a part of their name, or by their exact address.
+func (r *Repository) Lookup(ctx context.Context, text string) ([]Person, error) {
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(text)
+	rows, err := r.q.LookupPeople(ctx, postgres.LookupPeopleParams{Pattern: "%" + escaped + "%", Prefix: escaped + "%", Address: text})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Person, len(rows))
+	for i, row := range rows {
+		out[i] = Person{ID: row.ID, FirstName: row.FirstName, LastName: row.LastName, Email: row.Email, Picture: row.Picture}
 	}
 	return out, nil
 }

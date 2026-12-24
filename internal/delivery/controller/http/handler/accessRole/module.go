@@ -5,8 +5,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	accessUseCase "github.com/cybericebox/backend/internal/useCase/access"
 )
 
@@ -59,7 +62,9 @@ func (h *Handler) updateModuleGrant(c *gin.Context) {
 }
 
 type moduleOwnerRequest struct {
-	Email string `json:"Email" binding:"required"`
+	// Email (the exact address of the account) or UserID (the account chosen from the search), exactly one.
+	Email  string    `json:"Email"`
+	UserID uuid.UUID `json:"UserID"`
 }
 
 // setModuleAuthor godoc
@@ -68,7 +73,7 @@ type moduleOwnerRequest struct {
 // @Accept   json
 // @Produce  json
 // @Param    id    path  string              true  "module"
-// @Param    body  body  moduleOwnerRequest  true  "exact address of the account"
+// @Param    body  body  moduleOwnerRequest  true  "exact address of the account, or its id"
 // @Success  200  {object}  response.Response
 // @Failure  403  {object}  response.Response
 // @Router   /exercises/{id}/owner [put]
@@ -82,9 +87,16 @@ func (h *Handler) setModuleAuthor(c *gin.Context) {
 		response.AbortWithBadRequest(c, err)
 		return
 	}
-	if err := h.useCase.SetModuleAuthor(c.Request.Context(), id, req.Email); err != nil {
+	if err := utils.OnePerson(req.Email, req.UserID); err != nil {
+		response.AbortWithBadRequest(c, err)
+		return
+	}
+	if err := h.useCase.SetModuleAuthor(c.Request.Context(), id, req.Email, req.UserID); err != nil {
 		response.AbortWithError(c, err)
 		return
+	}
+	if !req.UserID.IsNil() {
+		audit.AddCreated(c, "user", req.UserID.String())
 	}
 	response.AbortWithSuccess(c)
 }

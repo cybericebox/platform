@@ -769,6 +769,7 @@ GET /api/notifications/templates/inapp/latest | refused
 POST /api/notifications/test | refused
 GET /api/notifications/types | refused
 GET /api/notifications/types/:type | refused
+GET /api/people/lookup | refused
 GET /api/render/events/:tag/manifest | refused
 GET /api/render/events/:tag/page | refused
 GET /api/render/key | refused

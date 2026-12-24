@@ -16684,6 +16684,21 @@ func (mr *MockQuerierMockRecorder) LockUserForFactorChange(ctx, id any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockUserForFactorChange", reflect.TypeOf((*MockQuerier)(nil).LockUserForFactorChange), ctx, id)
 }
 
+// LookupPeople mocks base method.
+func (m *MockQuerier) LookupPeople(ctx context.Context, arg postgres.LookupPeopleParams) ([]postgres.LookupPeopleRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LookupPeople", ctx, arg)
+	ret0, _ := ret[0].([]postgres.LookupPeopleRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// LookupPeople indicates an expected call of LookupPeople.
+func (mr *MockQuerierMockRecorder) LookupPeople(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LookupPeople", reflect.TypeOf((*MockQuerier)(nil).LookupPeople), ctx, arg)
+}
+
 // MarkAllInAppReadByUser mocks base method.
 func (m *MockQuerier) MarkAllInAppReadByUser(ctx context.Context, arg postgres.MarkAllInAppReadByUserParams) error {
 	m.ctrl.T.Helper()

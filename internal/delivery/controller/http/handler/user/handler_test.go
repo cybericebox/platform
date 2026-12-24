@@ -48,6 +48,10 @@ type fakeUC struct {
 	entryResults  []authUseCase.InviteEntryResult
 }
 
+func (f *fakeUC) LookupPeople(_ context.Context, text string) ([]authUseCase.PersonHint, error) {
+	return []authUseCase.PersonHint{{FirstName: text, EmailHint: "ol…@example.com"}}, nil
+}
+
 func (f *fakeUC) ListUsers(
 	_ context.Context,
 	filter authUseCase.UsersFilter,

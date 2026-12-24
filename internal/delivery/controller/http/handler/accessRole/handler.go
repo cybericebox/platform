@@ -39,7 +39,7 @@ type IUseCase interface {
 	GrantAccessRole(ctx context.Context, o accessUseCase.Object, in accessUseCase.GrantInput) (uuid.UUID, error)
 	RevokeAccessGrant(ctx context.Context, o accessUseCase.Object, id uuid.UUID) error
 	UpdateModuleGrant(ctx context.Context, moduleID, grantID uuid.UUID, in accessUseCase.GrantPatch) (uuid.UUID, error)
-	SetModuleAuthor(ctx context.Context, moduleID uuid.UUID, email string) error
+	SetModuleAuthor(ctx context.Context, moduleID uuid.UUID, email string, userID uuid.UUID) error
 	RequireEventWritable(ctx context.Context, eventID uuid.UUID) error
 	RequireAccessRight(ctx context.Context, o accessUseCase.Object, right rights.Right) error
 }

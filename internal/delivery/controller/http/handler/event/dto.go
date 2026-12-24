@@ -76,7 +76,9 @@ type createEventRequest struct {
 	CopyFromEventID *uuid.UUID `json:"CopyFromEventID"`
 	// HeadEmail names the one head of the event (an account, or an invitation when there is none yet); the creator gets
 	// no role unless they name themself.
-	HeadEmail string `json:"HeadEmail" binding:"required,email"`
+	// HeadUserID (the account chosen from the search) instead of HeadEmail: exactly one.
+	HeadEmail  string    `json:"HeadEmail" binding:"omitempty,email"`
+	HeadUserID uuid.UUID `json:"HeadUserID"`
 }
 
 type eventHeadResponse struct {

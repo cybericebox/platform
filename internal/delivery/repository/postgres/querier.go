@@ -2451,6 +2451,10 @@ type Querier interface {
 	LockStaffAddress(ctx context.Context, email string) error
 	// Serializes the factor changes of one person (the last-factor guard and its write are one decision).
 	LockUserForFactorChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	// The people a form offers when somebody is added: active accounts whose first name, last name or "first last" holds
+	// the text, or whose address is exactly the text (never a part of an address, which could then be guessed letter by
+	// letter). Those whose name starts with it come first. pattern and prefix are escaped by the caller.
+	LookupPeople(ctx context.Context, arg LookupPeopleParams) ([]LookupPeopleRow, error)
 	// Open requests become read but stay open: only their decision closes them.
 	MarkAllInAppReadByUser(ctx context.Context, arg MarkAllInAppReadByUserParams) error
 	// The agent's answer for a revision: a confirmation never lowers synced_rev and clears the failure; a failure keeps

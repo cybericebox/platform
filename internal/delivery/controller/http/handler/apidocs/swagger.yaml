@@ -268,9 +268,11 @@ definitions:
   accessRole.moduleOwnerRequest:
     properties:
       Email:
+        description: Email (the exact address of the account) or UserID (the account
+          chosen from the search), exactly one.
         type: string
-    required:
-    - Email
+      UserID:
+        type: string
     type: object
   accessRole.ownGrantResponse:
     properties:
@@ -2401,6 +2403,9 @@ definitions:
         description: |-
           HeadEmail names the one head of the event (an account, or an invitation when there is none yet); the creator gets
           no role unless they name themself.
+          HeadUserID (the account chosen from the search) instead of HeadEmail: exactly one.
+        type: string
+      HeadUserID:
         type: string
       InfrastructureAllowed:
         description: InfrastructureAllowed omitted defaults to Laboratory availability.
@@ -2409,8 +2414,6 @@ definitions:
         type: string
       Tag:
         type: string
-    required:
-    - HeadEmail
     type: object
   event.createEventStageRequest:
     properties:
@@ -8128,13 +8131,16 @@ definitions:
   eventStaff.grantRequest:
     properties:
       Email:
+        description: Email or UserID (the account chosen from the search), exactly
+          one. With UserID the answer carries no address.
         type: string
       Role:
         type: string
       Until:
         type: string
+      UserID:
+        type: string
     required:
-    - Email
     - Role
     type: object
   eventStaff.grantResponse:
@@ -8149,12 +8155,14 @@ definitions:
   eventStaff.headRequest:
     properties:
       Email:
+        description: Email or UserID (the account chosen from the search), exactly
+          one. With UserID the answer carries no address.
         type: string
       Reason:
         description: Reason is required when somebody else than the head changes it.
         type: string
-    required:
-    - Email
+      UserID:
+        type: string
     type: object
   eventStaff.headResponse:
     properties:
@@ -17645,6 +17653,28 @@ definitions:
         allOf:
         - $ref: '#/definitions/rbac.Role'
         description: 'Role and Code are set for Entries: Code is empty on success.'
+    type: object
+  user.peopleLookupResponse:
+    properties:
+      Items:
+        items:
+          $ref: '#/definitions/user.personHintResponse'
+        type: array
+    type: object
+  user.personHintResponse:
+    properties:
+      EmailHint:
+        description: EmailHint is the address partly hidden; in full for who may see
+          addresses and for who typed it exactly.
+        type: string
+      FirstName:
+        type: string
+      ID:
+        type: string
+      LastName:
+        type: string
+      Picture:
+        type: string
     type: object
   user.roleCountResponse:
     properties:
@@ -34476,7 +34506,7 @@ paths:
         name: id
         required: true
         type: string
-      - description: exact address of the account
+      - description: exact address of the account, or its id
         in: body
         name: body
         required: true
@@ -40138,6 +40168,46 @@ paths:
       summary: Get a single notification type with its channels and template variables
       tags:
       - notification-catalog
+  /people/lookup:
+    get:
+      description: At most 10 active accounts, names that start with the text first.
+        A name matches by a part of it, an address only when it is exactly the text.
+        Requires, anywhere (platform, an event or a module), one of roles.grant, groups.manage,
+        event.staff.grant, event.owner.replace, event.create, module.access.grant
+        or module.owner.replace. 60 requests a minute per person.
+      parameters:
+      - description: 2 to 100 characters
+        in: query
+        name: q
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/user.peopleLookupResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Search the people of the platform, to add or replace a person
+      tags:
+      - users
   /render/events/{tag}/manifest:
     get:
       parameters:

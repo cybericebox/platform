@@ -1953,9 +1953,13 @@ func (h *Handler) create(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
+	if err := utils.OnePerson(req.HeadEmail, req.HeadUserID); err != nil {
+		response.AbortWithBadRequest(ctx, errors.New("give exactly one of HeadEmail and HeadUserID"))
+		return
+	}
 	input := eventUseCase.CreateEventInput{
 		Tag: req.Tag, Name: req.Name, AvailableFrom: req.AvailableFrom, ArchiveAt: nullableRequestTime(req.ArchiveAt), CreatedBy: claims.UserID,
-		InfrastructureAllowed: req.InfrastructureAllowed, HeadEmail: req.HeadEmail,
+		InfrastructureAllowed: req.InfrastructureAllowed, HeadEmail: req.HeadEmail, HeadUserID: req.HeadUserID,
 	}
 	if req.CopyFromEventID != nil {
 		input.CopyFromEventID = *req.CopyFromEventID

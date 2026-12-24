@@ -81,6 +81,7 @@ type Repository interface {
 	HasRecentStaffNotice(ctx context.Context, arg postgres.HasRecentStaffNoticeParams) (bool, error)
 	GetStaffEvent(ctx context.Context, id uuid.UUID) (postgres.GetStaffEventRow, error)
 	AccessUserByEmail(ctx context.Context, email string) (postgres.AccessUserByEmailRow, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (postgres.User, error)
 	IsApprovedParticipant(ctx context.Context, arg postgres.IsApprovedParticipantParams) (bool, error)
 	UpsertStaffInvitation(ctx context.Context, arg postgres.UpsertStaffInvitationParams) (uuid.UUID, error)
 	ListOpenStaffInvitations(ctx context.Context, eventID uuid.UUID) ([]postgres.ListOpenStaffInvitationsRow, error)
@@ -572,8 +573,10 @@ func cleanEmail(raw string) (string, error) {
 
 // GrantInput is a role to give: to the person with this address, who may or may not have an account yet.
 type GrantInput struct {
-	Email string
-	Role  string
+	// Email or UserID names the person, never both.
+	Email  string
+	UserID uuid.UUID
+	Role   string
 	// Until is the end of the grant; nil: no end.
 	Until *time.Time
 }
@@ -597,10 +600,6 @@ func (u *Staff) GrantStaff(ctx context.Context, eventID uuid.UUID, in GrantInput
 	} else if !givable {
 		return GrantResult{}, eventStaffModel.ErrRoleNotOffered.Err()
 	}
-	addr, err := cleanEmail(in.Email)
-	if err != nil {
-		return GrantResult{}, err
-	}
 	if in.Until != nil && !in.Until.After(u.now()) {
 		return GrantResult{}, accessGroupModel.ErrExpiryInvalid.Err()
 	}
@@ -608,6 +607,10 @@ func (u *Staff) GrantStaff(ctx context.Context, eventID uuid.UUID, in GrantInput
 		return GrantResult{}, eventStaffModel.ErrUntilUnsupported.Err()
 	}
 	if err = u.authorize(ctx, u.repo, s.UserID, eventID, in.Role); err != nil {
+		return GrantResult{}, err
+	}
+	addr, err := addressOf(ctx, u.repo, in.Email, in.UserID)
+	if err != nil {
 		return GrantResult{}, err
 	}
 	result := GrantResult{Email: addr, Role: in.Role, Until: in.Until}
