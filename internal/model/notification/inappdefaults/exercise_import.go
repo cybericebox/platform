@@ -6,7 +6,7 @@ func init() {
 	StartupSeeded["exercise.import.failed"] = true
 	uk = append(uk,
 		Template{"exercise.import.done", "Імпорт завершено", "Імпортовано модулів: {{.count}}. Вони вже в каталозі.", ""},
-		Template{"exercise.import.failed", "Імпорт не вдався", "Модулі не імпортовано, нічого не створено. Відкрийте каталог модулів і натисніть «Подробиці» біля імпорту.", ""},
+		Template{"exercise.import.failed", "Імпорт не вдався", "Модулі не імпортовано, нічого не створено. Відкрийте каталог завдань і натисніть «Подробиці» біля імпорту.", ""},
 	)
 	en = append(en,
 		Template{"exercise.import.done", "Import finished", "Modules imported: {{.count}}. They are in the catalog now.", ""},
