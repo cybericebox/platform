@@ -173,6 +173,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   const publishedIdRef = useRef<string | null | undefined>(undefined)
   const archived = Boolean(exercise?.ArchivedAt)
   const brain = useBrainUse()
+  // Cyber Brain asks the platform for the source by the version: the working copy, else the published one.
+  const sourceVersion = exercise?.DraftVersionID ?? exercise?.PublishedVersionID ?? null
   const editing = !editor.replacementActive && !isVersion && !archived && mode === "edit" && permissions.write && !readOnly && (exercise !== null || owner !== null)
   const replacementJob = useImportJob(editor.replacementRecovery?.jobID ?? null)
   const [replacementError, setReplacementError] = useState<string | null>(null)
@@ -436,7 +438,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         onSnapshot={() => setDialog("snapshot")}
         onRevert={() => { actions.clearConfirmError(); setDialog("revert") }}
         onImportUpdate={exercise && permissions.write && !archived && !isVersion && !readOnly && !editor.replacementActive ? () => setDialog("import") : undefined}
-        onAssistant={brain && exercise && permissions.write && !archived && !isVersion && !readOnly ? () => router.push(`/assistant/?from=${encodeURIComponent(exercise.ID)}`) : undefined}
+        onAssistant={brain && exercise && sourceVersion && permissions.write && !archived && !isVersion && !readOnly ? () => router.push(`/assistant/?from=${encodeURIComponent(exercise.ID)}&version=${encodeURIComponent(sourceVersion)}`) : undefined}
         onExport={() => setDialog("export")}
         onArchive={() => { actions.clearConfirmError(); setDialog("archive") }}
         onUnarchive={() => void actions.unarchive()}
