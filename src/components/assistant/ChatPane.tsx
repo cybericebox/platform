@@ -156,7 +156,7 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
             {message.role === "user"
               ? <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-secondary px-3 py-2 text-sm leading-6 text-foreground">{message.text}</div>
               : <div className="flex max-w-[92%] min-w-0 flex-col items-start gap-1">
-                <Markdown text={message.text} />
+                <Markdown text={message.code === "edit_loaded" ? t("exercises.assistant.seed.loaded") : message.text} />
                 {!message.writing && message.text !== "" && <CopyReply text={message.text} />}
               </div>}
           </li>)}

@@ -138,6 +138,7 @@ function StepRow({ step, index, state, now }: { step: StepState; index: number; 
       {duration !== null && <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{clock(duration)}</span>}
       <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180", detail === null && "invisible")} />
     </button>
+    {step.attempt?.reason && step.status !== "done" && <p className="pb-2 pl-7 text-xs text-muted-foreground">{t("exercises.assistant.attempt.reason", { reason: step.attempt.reason })}</p>}
     {step.error && <div className="pb-2 pl-7"><FailureNote text={step.error} /></div>}
     {open && <div id={panel} className="pb-3 pl-7">
       {detail === "log" ? <LogView lines={lines} label={label} /> : <div className="flex flex-col gap-3">

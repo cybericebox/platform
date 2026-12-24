@@ -29,7 +29,7 @@ function body(type: string, w: Wire): AssistantEventBody | null {
     case "message": {
       const role = text(w.role)
       if (role !== "user" && role !== "assistant") return null
-      return { type, id: text(w.id), role, text: text(w.text) }
+      return { type, id: text(w.id), role, text: text(w.text), code: text(w.code) || undefined }
     }
     case "delta":
       return { type, id: text(w.id), text: text(w.text) }
@@ -45,7 +45,7 @@ function body(type: string, w: Wire): AssistantEventBody | null {
       // The service says "error" for a stage that failed.
       const status = (text(w.status) === "error" ? "failed" : text(w.status)) as StepStatus
       if (!STEP_STATUSES.includes(status)) return null
-      return { type, key: text(w.key), status, at: count(w.at), error: text(w.error) || undefined, attempt: count(w.attempt) || undefined, attempts: count(w.attempts) || undefined }
+      return { type, key: text(w.key), status, at: count(w.at), error: text(w.error) || undefined, attempt: count(w.attempt) || undefined, attempts: count(w.attempts) || undefined, reason: text(w.reason) || undefined }
     }
     case "log":
       return { type, key: text(w.key), line: text(w.line) }
@@ -73,7 +73,7 @@ function body(type: string, w: Wire): AssistantEventBody | null {
     case "saved":
       return text(w.exercise_id) ? { type, exerciseId: text(w.exercise_id) } : null
     case "error":
-      return { type, message: text(w.message) }
+      return { type, message: text(w.message), code: text(w.code) || undefined }
     default:
       return null
   }

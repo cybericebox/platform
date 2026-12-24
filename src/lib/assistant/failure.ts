@@ -11,6 +11,18 @@ const KNOWN: [RegExp, string][] = [
   [/too large to edit/, "tooLarge"],
 ]
 
+/** The codes a failure may carry; each stands for the words the page already knows. */
+const CODES: Record<string, string> = {
+  unreadable: "the task archive could not be read", not_found: "could not load the task", forbidden: "could not load the task", unknown_subject: "could not load the task",
+  upload_failed: "could not load the task", unavailable: "could not load the task", internal: "could not load the task", invalid_request: "could not load the task",
+  too_large: "this task is too large to edit here",
+}
+
+/** What to keep of a failure: a known code speaks for itself, otherwise the words of the service. */
+export function failureText(message: string, code?: string): string {
+  return (code && CODES[code]) || message
+}
+
 /** The message key of a failure and, for one the page does not know, the words of the service. */
 export function failure(text: string): { key: string; detail: string | null } {
   const known = KNOWN.find(([shape]) => shape.test(text))
