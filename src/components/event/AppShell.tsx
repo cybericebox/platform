@@ -40,6 +40,8 @@ type Props = {
     previewCookie?: string | null;
     // The sign-in hint cookie as the server read it: it grants nothing, it only picks the frame drawn while the person loads.
     signedIn?: boolean;
+    // The children are the global error screen: the frame stands around them, with no gate or loader in their place.
+    crash?: boolean;
 };
 
 // The addresses only a participant reads: a signed-in person on one of them is most likely in the participant's frame.
@@ -59,7 +61,7 @@ export function AppShell(props: Props) {
     </ParticipantPreviewProvider>;
 }
 
-function ShellContent({children, event, privateEvent, unavailable, failure, signedIn = false}: Props) {
+function ShellContent({children, event, privateEvent, unavailable, failure, signedIn = false, crash = false}: Props) {
     const t = useT()
     const preview = useParticipantPreview(event?.EventID ?? privateEvent?.EventID);
     const pathname = usePathname();
@@ -69,7 +71,7 @@ function ShellContent({children, event, privateEvent, unavailable, failure, sign
     const slug = pathname.slice(1);
     // Pages a guest reads too: while the account loads they stay in the guest frame (navbar and footer
     // in place) instead of flashing the full-page loader. /join and /invite are guest pages for the same reason.
-    const isContentPage = pathname === "/" || pathname.startsWith("/p/") || pathname === "/join" || pathname === "/invite" || (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && !reservedPageSlugs.has(slug));
+    const isContentPage = crash || pathname === "/" || pathname.startsWith("/p/") || pathname === "/join" || pathname === "/invite" || (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && !reservedPageSlugs.has(slug));
     const currentUser = useQuery({
         queryKey: ["event-current-user"], queryFn: getCurrentUser,
         enabled: !!event && !unavailable && !isManagement && !isLive,
@@ -102,8 +104,8 @@ function ShellContent({children, event, privateEvent, unavailable, failure, sign
 
     // The live screen loads its own data in the browser and recovers by itself: a failed server
     // read of the event must not cover a projector that works.
-    if (isLive) return children;
-    if (failure) return <EventErrorScreen page body={t("error.load.body")} error={failure} onRetry={() => router.refresh()} />;
+    if (isLive) return crash ? <OutageShell>{children}</OutageShell> : children;
+    if (failure) return <OutageShell><EventErrorScreen page body={t("error.load.body")} error={failure} onRetry={() => router.refresh()} /></OutageShell>;
     if (unavailable) {
         // The server-side event fetch failed: no event data, so the bare frame with the
         // platform crest stays under the outage modal until the event loads again.
@@ -117,10 +119,10 @@ function ShellContent({children, event, privateEvent, unavailable, failure, sign
         return <PrivateEventBootstrap initialEvent={privateEvent}>{children}</PrivateEventBootstrap>;
     }
     // A session page of a visible event opened without a session goes to the sign-in at once.
-    if (needsSession(pathname) && currentUser.isSuccess && !currentUser.data) return <SignInGate event={event} />;
+    if (!crash && needsSession(pathname) && currentUser.isSuccess && !currentUser.data) return <SignInGate event={event} />;
     // Signed in with a code and not yet set up: nothing of the event opens before the step.
-    if (isProfileStepRequired(currentUser.error)) return <ProfileStepScreen event={event} />;
-    if (isManagement) return <ManagerShell event={event}>{children}</ManagerShell>;
+    if (!crash && isProfileStepRequired(currentUser.error)) return <ProfileStepScreen event={event} />;
+    if (isManagement) return <ManagerShell event={event} fallback={crash ? <OutageShell manage event={event}>{children}</OutageShell> : undefined}>{children}</ManagerShell>;
     if (preview.active) return draftFrame(<GuestShell event={event} authenticated joinStatus={preview.state!.status}>{children}</GuestShell>);
     // Public content is already in the server response. Keep it visible while
     // browser-only account and team requests finish.
@@ -133,11 +135,11 @@ function ShellContent({children, event, privateEvent, unavailable, failure, sign
         return <EventLoading event={event} full label={t("shell.loadingEventFull")} />;
     }
     if (currentUser.isError || joinStatus.isError || (approved && (participantInfo.isLoadingError || ownTeam.isLoadingError))) {
-        return <EventErrorScreen page title={t("shell.accessFailed.title")} body={t("shell.accessFailed.body")} error={currentUser.error ?? joinStatus.error ?? participantInfo.error ?? ownTeam.error} onRetry={() => void (currentUser.isError ? currentUser.refetch() : joinStatus.isError ? joinStatus.refetch() : participantInfo.isLoadingError ? participantInfo.refetch() : ownTeam.refetch())} />;
+        return <GuestShell event={liveEvent ?? event} authenticated={!!currentUser.data}><EventErrorScreen page title={t("shell.accessFailed.title")} body={t("shell.accessFailed.body")} error={currentUser.error ?? joinStatus.error ?? participantInfo.error ?? ownTeam.error} onRetry={() => void (currentUser.isError ? currentUser.refetch() : joinStatus.isError ? joinStatus.refetch() : participantInfo.isLoadingError ? participantInfo.refetch() : ownTeam.refetch())} /></GuestShell>;
     }
     const authenticated = !!currentUser.data;
     if (approved && participantInfo.data?.EventID !== event.EventID) {
-        return <EventErrorScreen title={t("shell.eventFailed")} onRetry={() => void participantInfo.refetch()} page />;
+        return <GuestShell event={liveEvent ?? event} authenticated={authenticated}><EventErrorScreen title={t("shell.eventFailed")} onRetry={() => void participantInfo.refetch()} page /></GuestShell>;
     }
     const shown = liveEvent ?? event;
     return draftFrame(<GuestShell event={shown} authenticated={authenticated} joinStatus={joinStatus.data}

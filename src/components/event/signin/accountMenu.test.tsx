@@ -34,6 +34,6 @@ it("lists the platform links the person may open and the feedback link as menu i
     </QueryClientProvider>);
     await screen.findByText("ОБ");
     fireEvent.keyDown(screen.getByRole("button", {name: "Меню облікового запису"}), {key: "ArrowDown"});
-    await screen.findByRole("menuitem", {name: "Каталог модулів"});
-    expect(screen.getAllByRole("menuitem").map(item => item.textContent)).toEqual(["Профіль", "Панель платформи", "Каталог модулів", "МоваУкраїнська", "Надіслати відгук", "Файли cookie", "Вийти"]);
+    await screen.findByRole("menuitem", {name: "Каталог завдань"});
+    expect(screen.getAllByRole("menuitem").map(item => item.textContent)).toEqual(["Профіль", "Панель платформи", "Каталог завдань", "МоваУкраїнська", "Надіслати відгук", "Файли cookie", "Вийти"]);
 });

@@ -6,6 +6,9 @@
 /* The frame fills the height between the navbar and the footer, and so does the page in it:
    empty, loading and error states centre in that whole area, not at its top. */
 .event-guest-main{display:flex;flex-direction:column}
+/* an error screen that is the whole content of a frame centres in it */
+.event-guest-main>.ib-error:only-child{flex:1 0 auto}
+.ib-admin-shell__scroll>.ib-error:only-child{min-height:100%}
 .event-page-content{display:flex;flex:1 0 auto;flex-direction:column}
 .event-page-content>:last-child{flex:1 0 auto}
 .event-page-content>.event-private-preview-banner:last-child{flex:none}

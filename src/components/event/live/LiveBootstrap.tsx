@@ -131,7 +131,7 @@ function LiveStaffBootstrap() {
         if (event.isError && !event.data && loadFailure(event.error) === "notFound") return <EventUnavailableScreen />;
         // The event is visible, the live screen is not: sign in, or no rights for it.
         if (status === 401) return <SignInRedirect event={event.data} />;
-        if (status === 403) return <NoAccessScreen title={t("live.forbidden.title")} homeHref="/" />;
+        if (status === 403) return <NoAccessScreen event={event.data} title={t("live.forbidden.title")} homeHref="/" />;
         return <LiveFailure event={event.data} message={t("live.openFailed.title")} error={failed} retryIn={retryIn} onRetry={retryStaff} />;
     }
     if (!event.data || !access.data) return <LiveState event={event.data}><EventLoading event={event.data} label={t("live.checkingAccess")} /></LiveState>;

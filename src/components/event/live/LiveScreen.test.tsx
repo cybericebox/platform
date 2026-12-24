@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({layout: vi.fn(), version: vi.fn(), stages: vi.fn(
 vi.mock("@/api/manageLive", async importOriginal => ({...await importOriginal<typeof import("@/api/manageLive")>(), getPublishedLiveLayout: api.layout, getLiveLayoutVersion: api.version}));
 vi.mock("@/api/manageStages", () => ({getManageStages: api.stages}));
 vi.mock("@/api/manageResults", async importOriginal => ({...await importOriginal<typeof import("@/api/manageResults")>(), getManageResults: api.results}));
+// the event's header around «no access» has its own tests
+vi.mock("../GuestShell", async importOriginal => ({...await importOriginal<object>(), GuestShell: ({event, children}: {event: {Name: string}; children: React.ReactNode}) => <><header data-testid="event-header">{event.Name}</header>{children}</>}));
 vi.mock("@/api/clientAuth", async importOriginal => ({...await importOriginal<typeof import("@/api/clientAuth")>(), getCurrentUser: api.user}));
 // The stream stays open the whole time: no change comes to reload the snapshot.
 vi.mock("@/utils/eventStream", () => ({useEventStream: () => "live"}));
