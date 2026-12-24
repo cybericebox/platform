@@ -81,7 +81,9 @@ describe("custom template editor", () => {
     api.get.mockResolvedValue(template("t2", { Channels: ["in_app"], Subject: "", InAppTitle: "Привіт", InAppBody: "x" }))
     api.remove.mockResolvedValue({})
     render(<CustomTemplateEditor id="t2" channel="in_app" />)
-    fireEvent.click(await screen.findByRole("button", { name: "Видалити" }))
+    // Deleting is a rare action in the page's «⋯».
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Дії сторінки" }), { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Видалити" }))
     const dialog = await screen.findByRole("dialog")
     expect(dialog).toHaveTextContent("Шаблон «Шаблон t2» зникне")
     expect(within(dialog).getByRole("button", { name: "Скасувати" })).toHaveFocus()

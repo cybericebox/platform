@@ -156,7 +156,7 @@ describe('LogsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'admin.notif.logs.filterByUser' }))
     await waitFor(() => expect((mockApiGet.mock.calls as [string][]).some(([url]) => url.includes('user=u1'))).toBe(true))
     expect(screen.getByRole('button', { name: /admin.table.filterEdit/ })).toBeInTheDocument()
-    expect(window.location.search).toContain('f.user=is%3Au1')
+    expect(window.location.search).toContain('f.user=in%3Au1')
     mockApiGet.mockClear()
     fireEvent.click(screen.getByRole('button', { name: /admin.table.filterRemove/ }))
     await waitFor(() => {
