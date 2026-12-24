@@ -616,6 +616,8 @@
   "stepUp.action.agent.save": "змінити агента",
   "stepUp.action.agent.check": "перевірити агента",
   "stepUp.action.agent.keys": "оновити ключі агента",
+  "stepUp.action.brain.connect": "підключити Cyber Brain",
+  "stepUp.action.brain.disconnect": "відʼєднати Cyber Brain",
   "stepUp.action.device.rescue": "увімкнути відновлення пристрою",
   "stepUp.action.device.reset": "скинути пристрій",
   "stepUp.action.account.export": "завантажити свої дані",

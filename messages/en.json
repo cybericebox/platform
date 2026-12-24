@@ -616,6 +616,8 @@
   "stepUp.action.agent.save": "change the agent",
   "stepUp.action.agent.check": "check the agent",
   "stepUp.action.agent.keys": "renew the keys of the agent",
+  "stepUp.action.brain.connect": "connect Cyber Brain",
+  "stepUp.action.brain.disconnect": "disconnect Cyber Brain",
   "stepUp.action.device.rescue": "turn on the rescue mode of the device",
   "stepUp.action.device.reset": "reset the device",
   "stepUp.action.account.export": "download your data",
