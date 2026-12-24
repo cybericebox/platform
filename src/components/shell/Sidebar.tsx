@@ -3,7 +3,7 @@
 import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useSelectedLayoutSegment } from "next/navigation"
 import { ArrowLeft, BookOpen, ClipboardList, Puzzle, X } from "lucide-react"
 import { Logo } from "@/components/brand/Logo"
 import { BRAND_HEAD, BRAND_ICE, BRAND_TAIL } from "@/i18n/brand"
@@ -14,6 +14,8 @@ import { useExerciseAccess } from "./AccessContext"
 export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: () => void }) {
   const t = useT()
   const pathname = usePathname()
+  // The 404 page stands in the same shell: it belongs to no section, whatever the address says.
+  const lost = useSelectedLayoutSegment() === "/_not-found"
   const { access } = useExerciseAccess()
   const [returnTo, setReturnTo] = useState<string | null>(null)
   useEffect(() => {
@@ -23,9 +25,9 @@ export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onCl
   }, [pathname])
   const back = useBackLink(returnTo)
   const items = [
-    { href: "/", label: "exercises.nav.catalog", icon: Puzzle, active: !pathname.startsWith("/proposals") && !pathname.startsWith("/guide") },
-    { href: "/guide/", label: "exercises.nav.guide", icon: BookOpen, active: pathname.startsWith("/guide") },
-    ...(access?.IsAdmin ? [{ href: "/proposals", label: "exercises.nav.proposals", icon: ClipboardList, active: pathname.startsWith("/proposals") }] : []),
+    { href: "/", label: "exercises.nav.catalog", icon: Puzzle, active: !lost && !pathname.startsWith("/proposals") && !pathname.startsWith("/guide") },
+    { href: "/guide/", label: "exercises.nav.guide", icon: BookOpen, active: !lost && pathname.startsWith("/guide") },
+    ...(access?.IsAdmin ? [{ href: "/proposals", label: "exercises.nav.proposals", icon: ClipboardList, active: !lost && pathname.startsWith("/proposals") }] : []),
   ]
   return (
     <aside className="ib-admin-side h-full w-[var(--ib-admin-side-w)] shrink-0 bg-[var(--ib-brand)] text-[var(--ib-on-brand)]" aria-label={t("exercises.app.title")}>

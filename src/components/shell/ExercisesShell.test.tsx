@@ -7,7 +7,7 @@ const accessFailure = vi.hoisted(() => ({ value: null as unknown }))
 const rights = vi.hoisted(() => ({ value: { IsAdmin: true, CanCreateCatalog: true, CanPublish: true, CanDelete: true, CanExport: true, CanImport: true, Events: [] as { ID: string; Name: string; Tag: string; CanWrite: boolean; InfrastructureAllowed: boolean }[] } }))
 
 const nav = vi.hoisted(() => ({ path: "/" }))
-vi.mock("next/navigation", () => ({ usePathname: () => nav.path }))
+vi.mock("next/navigation", () => ({ usePathname: () => nav.path, useSelectedLayoutSegment: () => null }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => role.value }))
 vi.mock("@/lib/origins", () => ({ mainHost: "cybericebox.local", apiOrigin: "https://api.cybericebox.local", eventDomain: "cybericebox.local", adminOrigin: "https://admin.cybericebox.local", exercisesOrigin: "https://exercises.cybericebox.local", idOrigin: "https://id.cybericebox.local", mainOrigin: "https://cybericebox.local", signInURL: (back: string) => back.includes("/sign-in") ? "" : `https://id.cybericebox.local/sign-in?return_to=${encodeURIComponent(back)}` }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
