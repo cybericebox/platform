@@ -4,7 +4,7 @@ import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState, type ReactElement } from "react"
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { FileText, Maximize2, Minimize2, Plus, RefreshCw, Upload, X } from "lucide-react"
-import { MAX_BOOTSTRAP_DEVICE_BYTES, MAX_BOOTSTRAP_FILE_BYTES, MAX_BOOTSTRAP_FILES } from "@/api/exercises/model"
+import { MAX_BOOTSTRAP_DEVICE_BYTES, MAX_BOOTSTRAP_FILE_BYTES, MAX_BOOTSTRAP_FILES, MAX_BOOTSTRAP_SCRIPT_BYTES } from "@/api/exercises/model"
 import { uploadExerciseAttachment } from "@/api/exercises/files"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -19,6 +19,7 @@ import { cn } from "@/utils/cn"
 import { useExerciseId } from "../../../ExerciseIdContext"
 import { ConfirmRemoveAction } from "../../../ConfirmRemoveAction"
 import { RefField } from "../../kit"
+import { FromFile } from "../../kit/FromFile"
 import { FieldError, fieldProps, useFieldError } from "../../fieldErrors"
 import { useLabSupport } from "../../labCapabilities"
 import { Block, FieldGrid, InputField, SelectField, devicePath } from "../fields"
@@ -110,9 +111,11 @@ export function InitSection({ variantIndex, deviceIndex, disabled, requestVariab
       description={t("ed.c.desc.script")}>
       <Controller control={control} name={`${base}.Script`} render={({ field }) => {
         const props = fieldProps(`${base}.Script`, scriptError)
-        return <RefField {...props} variantIndex={variantIndex} value={field.value} onValueChange={field.onChange} multiline rows={6} disabled={disabled} aria-label={t("ed.c.init.script")}
-          placeholder={t("ed.c.init.scriptPlaceholder")} onNewVariable={requestVariable}
-          expandTool={<ExpandButton expanded={false} onClick={() => setExpanded({ kind: "script" })} />} />
+        return <FromFile value={field.value} onText={field.onChange} maxBytes={MAX_BOOTSTRAP_SCRIPT_BYTES} disabled={disabled}>
+          <RefField {...props} variantIndex={variantIndex} value={field.value} onValueChange={field.onChange} multiline rows={6} disabled={disabled} aria-label={t("ed.c.init.script")}
+            placeholder={t("ed.c.init.scriptPlaceholder")} onNewVariable={requestVariable}
+            expandTool={<ExpandButton expanded={false} onClick={() => setExpanded({ kind: "script" })} />} />
+        </FromFile>
       }} />
       <FieldError path={`${base}.Script`} />
       <FieldGrid>
