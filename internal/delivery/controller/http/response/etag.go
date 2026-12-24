@@ -27,7 +27,7 @@ func AbortWithETagData(ctx *gin.Context, data any, freshFor time.Duration) {
 	ctx.Header("ETag", tag)
 	if freshFor > 0 {
 		ctx.Header("Cache-Control", fmt.Sprintf("private, max-age=%d", int(freshFor.Seconds())))
-		ctx.Header("Vary", "Cookie") // a sign-in must not be answered from the anonymous copy
+		ctx.Header("Vary", "Origin, Cookie") // a sign-in must not be answered from the anonymous copy
 	} else {
 		ctx.Header("Cache-Control", "private, no-cache")
 	}
