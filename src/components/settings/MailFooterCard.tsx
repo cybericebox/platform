@@ -69,6 +69,7 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [retry, setRetry] = useState(0)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
   const variables = useMemo(() => footerVariables(footer.Variables), [footer.Variables, t])
 
   // Live preview: the backend renders the unsaved footer exactly as send appends it.

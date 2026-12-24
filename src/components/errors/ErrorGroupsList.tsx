@@ -118,6 +118,7 @@ export function ErrorGroupsList() {
       const x = pick(a), y = pick(b)
       return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * factor
     })
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
   }, [items, sortField, sortDir, t])
   const allIds = rows.map((group) => group.ID)
   const allSelected = allIds.length > 0 && allIds.every((id) => selected.has(id))

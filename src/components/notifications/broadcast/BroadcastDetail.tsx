@@ -166,6 +166,7 @@ export function BroadcastDetail({ id }: { id: string }) {
     return () => window.clearInterval(timer)
   }, [sending])
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
   const previewValues = useMemo(() => Object.fromEntries(BROADCAST_VARIABLES.map((name) => [name, broadcastSample(name)])), [t])
   const crumbs = (label: string) => [{ label: t("admin.notif.broadcast.title"), href: "/notifications/broadcasts" }, { label }]
 

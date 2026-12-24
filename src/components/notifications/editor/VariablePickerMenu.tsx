@@ -50,6 +50,7 @@ export function VariablePickerMenu({ variables, onSelect, onClose, values, initi
       label: variableLabel(variable),
       example: values?.[variable.name] ?? variable.example,
     })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
     [variables, values, t],
   );
 

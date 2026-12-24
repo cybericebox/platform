@@ -103,6 +103,7 @@ function UsersList() {
   // The roles of the list: those held on everything, «user» for who holds none.
   const roleOptions = useMemo(() => byAccess && access.roles.length
     ? ["user", ...access.roles.filter((r) => r.Kind === "platform").map((r) => r.Key)].map((value) => ({ value, label: value === "user" ? roleLabel(value) : roleName(value, access.roles.find((r) => r.Key === value)?.Name) }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
     : PLATFORM_ROLES.map((value) => ({ value, label: roleLabel(value) })), [byAccess, access.roles, t])
 
   // The page declares its fields once; the operators are the ones the API understands.
