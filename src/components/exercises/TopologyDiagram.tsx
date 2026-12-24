@@ -527,7 +527,7 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
   }
 
   return (
-    <div className="relative h-full min-w-0 bg-background">
+    <div className="relative h-full min-w-0 bg-card">
     <div ref={viewportRef} className="h-full min-w-0 overflow-hidden">
     <svg
       ref={svgRef}
@@ -896,7 +896,7 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
       <span className="flex items-center gap-1.5"><svg aria-hidden="true" width="24" height="8"><line x1="1" y1="4" x2="23" y2="4" className="stroke-muted-foreground/70" strokeWidth={2} /></svg>{t("ed.c.diagram.legendNetwork")}</span>
       <span className="flex items-center gap-1.5"><svg aria-hidden="true" width="24" height="8"><line x1="1" y1="4" x2="23" y2="4" className="stroke-[var(--ib-console)]" strokeWidth={2} strokeDasharray="7 4" strokeLinecap="round" /></svg>{t("ed.c.diagram.consoleCable")}</span>
     </div>}
-    <div className={cn("topology-zoom absolute right-3 z-10 flex items-center gap-1 rounded-md border border-border bg-background/95 p-1", controlsPosition === "top-right" ? "top-3" : "bottom-3")} aria-describedby={controlsHelpId}>
+    <div className={cn("topology-zoom absolute right-3 z-10 flex items-center gap-1 rounded-md border border-border bg-card p-1", controlsPosition === "top-right" ? "top-3" : "bottom-3")} aria-describedby={controlsHelpId}>
       <HoverTooltip text={t("admin.exTopo.zoomOutTip")}><Button type="button" variant="ghost" size="icon" className="h-8 w-8"
         aria-label={t("admin.exTopo.zoomOut")} onClick={() => { viewportTouched.current = true; setViewport((current) => zoomViewportAt(current, current.scale / 1.25,
           { x: Math.min(W, size.width) / 2, y: Math.min(H, size.height) / 2 })) }}><ZoomOut className="h-4 w-4" /></Button></HoverTooltip>

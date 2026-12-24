@@ -397,7 +397,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
 
   return <ModuleReadsContext.Provider value={{ flagPolicy: permissions.write, variantStats: rights.viewUsage }}><FileDownloadsContext.Provider value={rights.downloadFiles}><ExerciseIdProvider value={exercise?.ID ?? exerciseId}><DevicePersistenceProvider value={devicePersistence}><ResourcesConfigProvider value={resourcesConfig}><ResourcesConfigLoadingProvider value={permissions.write && !isVersion && !capabilitiesDone}><EditorPositionProvider position={position} onChange={updatePosition}>
     <LabCapabilitiesProvider value={labCapabilities}><GatewayLimitProvider value={maxGateways}><ConsoleCablesAvailableProvider value={consoleCables}><KernelLogAvailableProvider value={kernelLog}>
-    <EditorProvider form={editor.draftForm} exerciseId={exercise?.ID ?? null} disabled={!editing || actions.busy} infrastructureBlocked={!infraAllowed} showNotes={showNotes}
+    <EditorProvider form={editor.draftForm} exerciseId={exercise?.ID ?? null} disabled={!editing || actions.busy} reading={!editing} infrastructureBlocked={!infraAllowed} showNotes={showNotes}
       resources={resourcesButton} page={pageData} onGoToField={goToField} apiRef={editorApi}>
     <div className="exercise-general-screen">
       <EditorHeader

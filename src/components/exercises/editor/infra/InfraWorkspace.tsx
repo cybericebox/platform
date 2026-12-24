@@ -26,6 +26,8 @@ import { TopologyGlyph } from "../../TopologyGlyph"
 import { SidePanel, SummaryList, ViewToolbar } from "../kit"
 import { useEditor } from "../context"
 import { useMaxLabGateways } from "../gatewayLimit"
+import { EmptyState } from "@/components/ui/empty-state"
+import { FieldHelp } from "@/components/ui/field-help"
 import { ActionsSlotContext } from "./ActionsSlot"
 import { CableSwatch, ConnectionsTable } from "./ConnectionsTable"
 import { DeviceDialog } from "./DeviceDialog"
@@ -354,6 +356,7 @@ export function InfraWorkspace() {
           {views.map((item) => <button key={item} type="button" aria-current={activeView === item ? "page" : undefined}
             onClick={() => { cancelConnect(); setExpandedConnection(null); if (fullscreen) toggleFullscreen(); setView(item) }}>{t(`ed.c.views.${item}`)}</button>)}
         </nav>
+        {(activeView === "devices" || activeView === "connections" || activeView === "vars") && <FieldHelp text={t(`ed.c.desc.${activeView === "vars" ? "variables" : activeView}`)} />}
         {linked && <span className="text-sm text-muted-foreground">{t("ed.c.views.linkedNote", { n: baseIndex + 1 })}</span>}
         <span className="flex-1" />
         {addMenu}
@@ -366,7 +369,7 @@ export function InfraWorkspace() {
       {usesConsoleLines && activeView !== "vars" && <ConsoleLinesNotice className="mb-2" />}
 
       {canvasView && <div data-testid="topology-canvas-layout" className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden xl:flex-row xl:gap-2">
-        <div data-testid="topology-canvas-surface" className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background", !fullscreen && "rounded-md border border-border")}>
+        <div data-testid="topology-canvas-surface" className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card", !fullscreen && "rounded-lg border border-border")}>
           {fullscreen && <div className="topology-float-actions">{addMenu}</div>}
           {connectMode && <div className="topology-connect-hint" role="status">
             <span>{connectKind === "console"
@@ -374,7 +377,8 @@ export function InfraWorkspace() {
               : linkNodes.length === 0 ? t("admin.exTopo.canvasSelectFirst") : t("admin.exTopo.canvasSelectSecond")}</span>
             <Button type="button" variant="outline" size="sm" onClick={cancelConnect}>{t("admin.exTopo.canvasCancel")}</Button>
           </div>}
-          <div className="relative min-h-0 flex-1 overflow-auto">
+          <div className="relative min-h-0 flex-1 overflow-auto ![scrollbar-gutter:auto]">
+            {devices.length === 0 && <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center"><EmptyState picture="labs" message={t(readOnly ? "admin.exTopo.noDevices" : "ed.c.diagram.empty")} /></div>}
             {diagramTopology && <TopologyDiagram topology={diagramTopology}
               onPositionChange={readOnly ? undefined : (key, position) => visualPatch("positions", key, position)}
               onLabelOffsetChange={readOnly ? undefined : (key, offset) => visualPatch("labelOffsets", key, offset)}

@@ -60,7 +60,7 @@ export function CheckSection({ variantIndex, taskIndex }: { variantIndex: number
 function AnswerPane({ variantIndex, taskIndex, choice, answer, taskKey }: { variantIndex: number; taskIndex: number; choice: "flag" | "text"; answer: DraftFormValues["Variants"][number]["Tasks"][number]["Check"]["Answer"]; taskKey: string }) {
   const t = useT()
   const form = useFormContext<DraftFormValues>()
-  const { disabled, baseIndex } = useEditor()
+  const { disabled, reading, baseIndex } = useEditor()
   const linked = baseIndex >= 0
   const lock = disabled || linked
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}`
@@ -75,10 +75,10 @@ function AnswerPane({ variantIndex, taskIndex, choice, answer, taskKey }: { vari
       {byValue ? <AnswerValues variantIndex={variantIndex} taskIndex={taskIndex} type={choice} disabled={disabled} linked={linked} />
         : <AcceptedSpellings variantIndex={variantIndex} taskIndex={taskIndex} />}
       <div className="min-w-0 space-y-3">
-        <Field path={hintPath} label={t("ed.b.answer.inputHint")} help={{ intro: t("ed.b.answer.inputHint.help"), default: t("ed.b.answer.inputHint.default") }}>
+        {(!reading || answer.InputHint) && <Field path={hintPath} label={t("ed.b.answer.inputHint")} help={{ intro: t("ed.b.answer.inputHint.help"), default: t("ed.b.answer.inputHint.default") }}>
           <TextControl path={hintPath} ariaLabel={t("ed.b.answer.inputHint")} disabled={lock} maxLength={MAX_INPUT_HINT}
             placeholder={choice === "flag" ? t("ed.b.answer.inputHint.phFlag") : t("ed.b.answer.inputHint.phText")} />
-        </Field>
+        </Field>}
         {choice === "text" && <div className="space-y-2">
           <ToggleRow id={`${base}-ic`} label={t("ed.b.answer.ignoreCase")} help={{ intro: t("ed.b.answer.ignoreCase.help"), default: t("ed.b.answer.ignoreCase.default") }}
             checked={answer.IgnoreCase} disabled={lock} onChange={(checked) => form.setValue(`${base}.Check.Answer.IgnoreCase` as never, checked as never, { shouldDirty: true })} />

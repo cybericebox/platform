@@ -58,10 +58,7 @@ export function DevicesTable({ variantIndex, readOnly, selectedKey, onShow, onCo
     })
   }, [topology, taskList, maxGateways, t])
 
-  // Column headers are not fields: what the columns mean is said once, in one line above the table.
-  return <>
-  <p className="mb-2 text-sm text-muted-foreground">{t("ed.c.desc.devices")}</p>
-  <Table label={t("ed.c.devices.title")} className="min-w-[61.25rem] table-fixed" regionClassName="min-h-0 rounded-md border border-border">
+  return <Table label={t("ed.c.devices.title")} className="min-w-[61.25rem] table-fixed" regionClassName="flex-1 rounded-lg border border-border bg-card">
     <thead>
       <tr className={TABLE_HEAD_ROW}>
         <th scope="col" className={cn(TABLE_HEAD_CELL, "w-[19%]")}>{t("ed.c.devices.device")}</th>
@@ -75,7 +72,7 @@ export function DevicesTable({ variantIndex, readOnly, selectedKey, onShow, onCo
     </thead>
     {rows.length === 0
       ? <TableState colSpan={7}><EmptyState picture="table" message={t(readOnly ? "ed.c.devices.empty" : "ed.c.devices.emptyEditable")} /></TableState>
-      : <tbody>{rows.map((row) => <tr key={row.key} data-selected={selectedKey === row.key || undefined} className="group h-[49px] transition-colors hover:bg-[var(--ib-hover)] data-[selected]:bg-accent/60">
+      : <tbody>{rows.map((row) => <tr key={row.key} data-selected={selectedKey === row.key || undefined} className="group h-10 transition-colors hover:bg-[var(--ib-hover)] data-[selected]:bg-accent/60">
         <td className={cn(TABLE_CELL, "min-w-0")}>
           <button type="button" aria-label={t("ed.c.devices.showN", { name: row.name })} onClick={() => onShow(row.key)}
             aria-invalid={row.limitError ? true : undefined} aria-describedby={fieldProps(`${row.key}-limit`, row.limitError ?? undefined)["aria-describedby"]}
@@ -97,5 +94,4 @@ export function DevicesTable({ variantIndex, readOnly, selectedKey, onShow, onCo
         ]} /></td>
       </tr>)}</tbody>}
   </Table>
-  </>
 }

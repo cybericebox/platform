@@ -37,11 +37,15 @@ function PracticeForm({ variantIndex, taskIndex }: { variantIndex: number; taskI
   const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { control, clearErrors } = form
-  const { disabled, baseIndex } = useEditor()
+  const { disabled, reading, baseIndex } = useEditor()
   const linked = baseIndex >= 0
   const lock = disabled || linked
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}` as const
   const files = useWatch({ control, name: `${base}.Attachments` }) ?? []
+  // A section with nothing in it is left out in read mode; the only task has nothing to open after.
+  const requires = useWatch({ control, name: `${base}.Requires` }) ?? []
+  const hints = useWatch({ control, name: `${base}.Hints` }) ?? []
+  const taskCount = (useWatch({ control, name: `Variants.${variantIndex}.Tasks` }) ?? []).length
   const attachments = useRef<AttachmentListHandle>(null)
   const { config, dialog } = useTextEditor(variantIndex, `${base}.Placeholders`)
   const descriptionPath = `${base}.Description`
@@ -52,7 +56,7 @@ function PracticeForm({ variantIndex, taskIndex }: { variantIndex: number; taskI
   const placeholderError = placeholderErrors.join(" ")
   const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files")
 
-  return <div data-testid="task-drop-zone" className="subtask-form"
+  return <div data-testid="task-drop-zone" className="subtask-form" data-reading={reading || undefined}
     onDragOver={(event) => { if (!disabled && hasFiles(event)) { event.preventDefault(); event.dataTransfer.dropEffect = "copy" } }}
     onDrop={async (event) => {
       if (disabled || !hasFiles(event)) return
@@ -82,13 +86,11 @@ function PracticeForm({ variantIndex, taskIndex }: { variantIndex: number; taskI
         {placeholderError && <FieldError path={placeholderPath} message={placeholderError} />}
       </div>
     </section>
-    {(!disabled || files.length > 0) && <><Separator /><AttachmentList ref={attachments} variantIndex={variantIndex} taskIndex={taskIndex} disabled={disabled} /></>}
+    {(!reading || files.length > 0) && <><Separator /><AttachmentList ref={attachments} variantIndex={variantIndex} taskIndex={taskIndex} disabled={disabled} /></>}
     <Separator />
     <CheckSection variantIndex={variantIndex} taskIndex={taskIndex} />
-    <Separator />
-    <RequiresSection variantIndex={variantIndex} taskIndex={taskIndex} disabled={lock} />
-    <Separator />
-    <HintsEditor variantIndex={variantIndex} taskIndex={taskIndex} disabled={disabled} textsOnly={linked} editor={config} />
+    {(requires.length > 0 || (!reading && taskCount > 1)) && <><Separator /><RequiresSection variantIndex={variantIndex} taskIndex={taskIndex} disabled={lock} /></>}
+    {(!reading || hints.length > 0) && <><Separator /><HintsEditor variantIndex={variantIndex} taskIndex={taskIndex} disabled={disabled} textsOnly={linked} editor={config} /></>}
     {dialog}
   </div>
 }

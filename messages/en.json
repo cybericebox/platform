@@ -2278,5 +2278,6 @@
   "exercises.create.taskName": "Name of the task",
   "exercises.create.level": "Difficulty",
   "exercises.create.lab": "Needs infrastructure",
-  "exercises.create.labHelp": "Machines or a network for the task. The schema opens after creation."
+  "exercises.create.labHelp": "Machines or a network for the task. The schema opens after creation.",
+  "ed.c.diagram.empty": "No devices yet. Add the first one."
 }

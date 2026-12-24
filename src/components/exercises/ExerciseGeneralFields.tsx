@@ -45,6 +45,8 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
   const tags = useWatch({ control: identityForm.control, name: "Tags" })
   const description = useWatch({ control: identityForm.control, name: "Description" })
   const adminNote = useWatch({ control: draftForm.control, name: "AdminNote" })
+  // Read mode leaves empty fields out; one line stands for the whole part when nothing is filled in.
+  const nothing = !description && !tags.length && !(showNotes && adminNote)
   const { errors } = useFormState({ control: identityForm.control })
   const [pendingTag, setPendingTag] = useState("")
   const [tagSuggestions, setTagSuggestions] = useState<ExerciseTagSuggestion[]>([])
@@ -79,25 +81,25 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
       <Input disabled={disabled} id="exercise-name" autoFocus={autoFocusName} aria-invalid={Boolean(errors.Name)} aria-describedby={errors.Name ? "fe-Name-error" : undefined} {...identityForm.register("Name", { onChange: () => { if (errors.Name?.type === "server") identityForm.clearErrors("Name") } })} />
       <FieldError path="Name" message={errors.Name?.message} />
     </div>}
-    <div className="general-field">
+    {(!readOnly || description || nothing) && <div className="general-field">
       {readOnly ? <GeneralSectionHeading field="description" /> : <FieldLabel text={t("ed.a.general.description.label")} htmlFor="exercise-description" help={helpOf("description")} />}
       {readOnly ? <p className="general-read-value general-read-box" data-read-field>{description || <span className="text-muted-foreground">{t("ed.a.general.description.empty")}</span>}</p> : <>
         <Textarea disabled={disabled} id="exercise-description" rows={4} className="general-editor" aria-invalid={Boolean(errors.Description)} aria-describedby={errors.Description ? "fe-Description-error" : undefined} {...identityForm.register("Description", { onChange: () => { if (errors.Description?.type === "server") identityForm.clearErrors("Description") } })} />
         <FieldError path="Description" message={errors.Description?.message} />
       </>}
-    </div>
-    <div className="general-field">
+    </div>}
+    {(!readOnly || tags.length > 0) && <div className="general-field">
       {readOnly ? <GeneralSectionHeading field="tags" /> : <FieldLabel text={t("ed.a.general.tags.label")} htmlFor="exercise-tags" help={helpOf("tags")} />}
-      {readOnly ? <div className="general-read-box general-read-tags" data-read-field>{tags.length ? tags.map((tag) => <span key={tag} className="general-tag">{tag}</span>) : <span className="text-sm text-muted-foreground">{t("ed.a.general.tags.empty")}</span>}</div> : <>
+      {readOnly ? <div className="general-read-box general-read-tags" data-read-field>{tags.map((tag) => <span key={tag} className="general-tag">{tag}</span>)}</div> : <>
         <TagInput disabled={disabled} id="exercise-tags" value={tags} onChange={(nextTags) => identityForm.setValue("Tags", nextTags, { shouldValidate: true })} aria-invalid={Boolean(tagErrorMessage)} aria-describedby={tagErrorMessage ? "fe-Tags-error" : undefined}
           draftValue={pendingTag} serverMatched suggestions={tagSuggestions} onDraftValueChange={setPendingTag}
           createLabel={(tag) => t("ed.a.general.tags.create", { tag })} onFocusChange={(focused) => { if (focused) setTagsTouched(true) }} />
         <FieldError path="Tags" message={tagErrorMessage} />
       </>}
-    </div>
-    {showNotes && <div className="general-field">
+    </div>}
+    {showNotes && (!readOnly || adminNote) && <div className="general-field">
       {readOnly ? <GeneralSectionHeading field="note" /> : <FieldLabel text={t("ed.a.general.note.label")} htmlFor="draft-admin-note" help={helpOf("note")} />}
-      {readOnly ? <p className="general-read-value general-read-box" data-read-field>{adminNote || <span className="text-muted-foreground">{t("ed.a.general.note.empty")}</span>}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}
+      {readOnly ? <p className="general-read-value general-read-box" data-read-field>{adminNote}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}
     </div>}
     </section>
     <NarrativeFields draftForm={draftForm} disabled={disabled} readOnly={readOnly} />

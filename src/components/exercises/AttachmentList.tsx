@@ -193,7 +193,6 @@ export const AttachmentList = forwardRef<AttachmentListHandle, AttachmentPlace &
           <Upload aria-hidden="true" className="h-4 w-4" />
           <span>{t(dropping ? "admin.exFiles.dropHere" : "ed.b.files.drop")}</span>
         </button>)}
-      {module && disabled && fields.length === 0 && <p className="general-read-value general-read-box" data-read-field><span className="text-muted-foreground">{t("ed.a.general.files.empty")}</span></p>}
       {fields.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {fields.map((field, ai) => disabled

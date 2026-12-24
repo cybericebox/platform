@@ -2278,5 +2278,6 @@
   "exercises.create.taskName": "Назва завдання",
   "exercises.create.level": "Складність",
   "exercises.create.lab": "Потрібна інфраструктура",
-  "exercises.create.labHelp": "Машини або мережа для завдання. Після створення відкриється схема."
+  "exercises.create.labHelp": "Машини або мережа для завдання. Після створення відкриється схема.",
+  "ed.c.diagram.empty": "Пристроїв ще немає. Додайте перший."
 }

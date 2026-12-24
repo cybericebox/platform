@@ -120,6 +120,7 @@ export function CoverSection({ draftForm, disabled, readOnly, name, drawn }: { d
 export function NarrativeFields({ draftForm, disabled, readOnly }: { draftForm: UseFormReturn<DraftFormValues>; disabled: boolean; readOnly: boolean }) {
   const t = useT()
   const story = useWatch({ control: draftForm.control, name: "Narrative.Story" }) ?? null
+  const files = useWatch({ control: draftForm.control, name: "Narrative.Files" }) ?? []
   const { errors } = useFormState({ control: draftForm.control, name: "Narrative" })
   const storyError = errors.Narrative?.Story?.message as string | undefined
   const filesError = errors.Narrative?.Files?.message
@@ -127,12 +128,16 @@ export function NarrativeFields({ draftForm, disabled, readOnly }: { draftForm: 
   const { config, dialog } = useTextEditor(0, "Narrative.Placeholders")
   const placeholderError = placeholderMessages(useErrorsAt("Narrative.Placeholders"), "Narrative.Placeholders").join(" ")
 
+  const hasStory = Boolean(story && richTextHasContent(story))
+  // Read mode leaves empty fields out, and the whole part when both are empty.
+  if (readOnly && !hasStory && files.length === 0) return null
+
   return <section className="general-section" aria-labelledby="general-participant">
   <h2 id="general-participant" className="general-section-title">{t("ed.a.general.section.participant")}</h2>
-  <div className="general-field">
+  {(!readOnly || hasStory) && <div className="general-field">
     {readOnly ? <FieldLabel as="h3" text={t("ed.a.general.story.label")} help={helpOf("story")} /> : <FieldLabel as="span" text={t("ed.a.general.story.label")} help={helpOf("story")} />}
     {readOnly
-      ? <div className="general-read-box [overflow-wrap:anywhere]" data-read-field>{story && richTextHasContent(story) ? <TaskRichTextView value={story} variables={Object.fromEntries((config.variables ?? []).map((variable) => [variable.name, variable.example ?? variable.name]))} /> : <span className="text-sm text-muted-foreground">{t("ed.a.general.story.empty")}</span>}</div>
+      ? <div className="general-read-box [overflow-wrap:anywhere]" data-read-field>{story && <TaskRichTextView value={story} variables={Object.fromEntries((config.variables ?? []).map((variable) => [variable.name, variable.example ?? variable.name]))} />}</div>
       : <>
         <div {...fieldProps("Narrative.Story", storyError)} tabIndex={-1}>
           <Controller control={draftForm.control} name="Narrative.Story" render={({ field }) => (
@@ -145,10 +150,10 @@ export function NarrativeFields({ draftForm, disabled, readOnly }: { draftForm: 
         {placeholderError && <div {...fieldProps("Narrative.Placeholders", placeholderError)} tabIndex={-1}><FieldError path="Narrative.Placeholders" message={placeholderError} /></div>}
         {dialog}
       </>}
-  </div>
-  <div className="general-field">
+  </div>}
+  {(!readOnly || files.length > 0) && <div className="general-field">
     <div {...fieldProps("Narrative.Files", filesError)} tabIndex={-1}><AttachmentList module disabled={disabled || readOnly} /></div>
     {!readOnly && <FieldError path="Narrative.Files" message={filesError} />}
-  </div>
+  </div>}
   </section>
 }

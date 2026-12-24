@@ -21,7 +21,7 @@ import { contentSignature } from "./theory/theoryDocument"
 export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; taskIndex: number }) {
   const t = useT()
   const form = useFormContext<DraftFormValues>()
-  const { disabled, baseIndex } = useEditor()
+  const { reading, disabled, baseIndex } = useEditor()
   const lock = disabled || baseIndex >= 0
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}` as const
   const attachments = useRef<AttachmentListHandle>(null)
@@ -47,7 +47,7 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
     if (index >= 0) write(index, form.getValues(`Variants.${variantIndex}.Tasks.${index}.Content`).map((item) => (item.Key === key ? { ...item, ...change } : item)))
   }
 
-  return <div className="subtask-form">
+  return <div className="subtask-form" data-reading={reading || undefined}>
     <section className="subtask-fields">
       <Field path={`${base}.Name`} label={t("ed.b.theory.name")} required help={{ intro: t("ed.b.theory.name.help"), default: t("ed.b.name.default") }}>
         <TextControl path={`${base}.Name`} ariaLabel={t("ed.b.theory.name")} disabled={lock} maxLength={60} onValue={(value) => setSharedTaskValue(form, taskIndex, "Name", value)} />
