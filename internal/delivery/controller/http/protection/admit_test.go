@@ -91,6 +91,13 @@ func TestARouteOpensByTheRightsOfItsObject(t *testing.T) {
 	}
 }
 
+// allStore gives full access.
+type allStore struct{ eventStore }
+
+func (allStore) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	return rights.Grants{All: []rights.Grant{{Full: true}}}, nil
+}
+
 func replaceID(route string, id uuid.UUID) string {
 	return strings.Replace(route, ":id", id.String(), 1)
 }

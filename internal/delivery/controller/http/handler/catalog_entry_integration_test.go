@@ -65,6 +65,8 @@ type catalogEntry struct {
 	mine, foreign  uuid.UUID
 	author, theirs uuid.UUID
 	version        uuid.UUID
+	// confirming: the platform asks fresh confirmations, and the session has none.
+	confirming bool
 	// noFactor: the person has added no second factor.
 	noFactor bool
 }
@@ -120,7 +122,8 @@ func (f *catalogEntry) call(person uuid.UUID, method, path string) (int, string)
 func (f *catalogEntry) send(person uuid.UUID, method, path, payload string) (int, string) {
 	f.t.Helper()
 	hosts := config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"}
-	auth := config.AuthConfig{SessionEncryptionKey: "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", Hosts: hosts}
+	auth := config.AuthConfig{SessionEncryptionKey: "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", Hosts: hosts,
+		Authz: config.AuthzConfig{StepUpRequired: f.confirming}}
 	store := rightsRepo.New(f.db.Queries)
 	var factors rights.Factors = rights.FactorsOff
 	if f.noFactor {
@@ -438,6 +441,23 @@ func TestExportingAModuleNeedsTheRightOnThatModule(t *testing.T) {
 		code, body = export(id, f.mine)
 		require.Equal(t, http.StatusOK, code, body)
 	}
+}
+
+// An export that carries secret values asks a fresh confirmation; an export without them does not.
+func TestExportingSecretsIsConfirmed(t *testing.T) {
+	f := newCatalogEntry(t)
+	root := f.person("root@secrets.test", "Root")
+	testhelpers.GiveRole(t, f.db, root, "super_admin")
+	f.confirming = true
+	body := func(secrets bool) string {
+		out, err := json.Marshal(map[string]any{"IDs": []uuid.UUID{f.mine}, "IncludeSecrets": secrets, "Password": "a-long-password-here"})
+		require.NoError(t, err)
+		return string(out)
+	}
+	code, answer := f.send(root, http.MethodPost, "/api/exercises/export", body(false))
+	require.Equal(t, http.StatusOK, code, answer)
+	code, answer = f.send(root, http.MethodPost, "/api/exercises/export", body(true))
+	require.Equal(t, http.StatusUnauthorized, code, answer)
 }
 
 type noFactors struct{}

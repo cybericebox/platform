@@ -443,7 +443,11 @@ func (u *ExerciseUseCase) AuthorizeExport(ctx context.Context, actor Actor, ids 
 
 // AuthorizeExportSecrets decides whether an export may carry secret values. AuthorizeExport has already passed.
 func (u *ExerciseUseCase) AuthorizeExportSecrets(ctx context.Context, actor Actor, ids []uuid.UUID) error {
-	return u.allowEach(ctx, actor, rights.ModuleExportSecrets, ids)
+	if err := u.allowEach(ctx, actor, rights.ModuleExportSecrets, ids); err != nil {
+		return err
+	}
+	// Secret values leave the platform only after a fresh confirmation.
+	return secondFactorModel.RequireConfirmation(ctx)
 }
 
 func (u *ExerciseUseCase) allowEach(ctx context.Context, actor Actor, right rights.Right, ids []uuid.UUID) error {

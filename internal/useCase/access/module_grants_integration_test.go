@@ -10,6 +10,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	"github.com/cybericebox/backend/internal/useCase/access"
 )
 
@@ -50,12 +51,11 @@ func TestAccessToAModuleIsGivenByItsAuthorAlone(t *testing.T) {
 	require.True(t, f.usable(module, person, event), "who was given access may add the module")
 	require.NoError(t, f.uc.RevokeAccessGrant(as(author), on, changed))
 
-	// The author's own place is not taken back and not given up.
+	// The author's own place is not taken back.
 	grants, err := f.uc.ListAccessGrants(as(author), on)
 	require.NoError(t, err)
 	require.Len(t, grants, 1)
 	is(t, f.uc.RevokeAccessGrant(as(author), on, grants[0].ID), accessRoleModel.ErrRoleNotForObject.Err())
-	is(t, f.uc.LeaveAccessGrant(as(author), grants[0].ID), accessRoleModel.ErrRoleNotForObject.Err())
 
 	// Neither is it changed, and the author gives three roles only.
 	_, err = f.uc.UpdateModuleGrant(as(author), module, grants[0].ID, access.GrantPatch{Role: rights.RoleModuleUses})
@@ -104,4 +104,36 @@ func TestModuleLeftWithoutAnAuthorGetsOne(t *testing.T) {
 	require.True(t, f.usable(module, next, event))
 	require.NoError(t, f.uc.SetModuleAuthor(as(next), module, "root@test.test"))
 	require.False(t, f.usable(module, next, event), "the module was handed over")
+}
+
+// Giving or taking a module for viewing or using is routine; anything more asks a fresh confirmation.
+func TestModuleGrantsAreConfirmedFromEditingUp(t *testing.T) {
+	f := setup(t)
+	author := f.user("confirm-author@test.test")
+	module := f.module(author)
+	on := access.Object{ModuleID: module}
+	unconfirmed := secondFactorModel.WithConfirmation(as(author), func(context.Context) error { return secondFactorModel.ErrStepUpRequired.Err() })
+	give := func(ctx context.Context, email, role string) (uuid.UUID, error) {
+		return f.uc.GrantAccessRole(ctx, on, access.GrantInput{SubjectType: "user", SubjectID: f.user(email), Role: role})
+	}
+
+	uses, err := give(unconfirmed, "uses@test.test", rights.RoleModuleUses)
+	require.NoError(t, err)
+	reads, err := give(unconfirmed, "reads@test.test", rights.RoleModuleReads)
+	require.NoError(t, err)
+	_, err = give(unconfirmed, "edits@test.test", rights.RoleModuleEditor)
+	is(t, err, secondFactorModel.ErrStepUpRequired.Err())
+	edits, err := give(as(author), "edits2@test.test", rights.RoleModuleEditor)
+	require.NoError(t, err)
+
+	// Raising a grant and lowering one touch editing; a change between viewing and using does not.
+	_, err = f.uc.UpdateModuleGrant(unconfirmed, module, reads, access.GrantPatch{Role: rights.RoleModuleEditor})
+	is(t, err, secondFactorModel.ErrStepUpRequired.Err())
+	_, err = f.uc.UpdateModuleGrant(unconfirmed, module, edits, access.GrantPatch{Role: rights.RoleModuleReads})
+	is(t, err, secondFactorModel.ErrStepUpRequired.Err())
+	_, err = f.uc.UpdateModuleGrant(unconfirmed, module, uses, access.GrantPatch{Role: rights.RoleModuleReads})
+	require.NoError(t, err)
+
+	is(t, f.uc.RevokeAccessGrant(unconfirmed, on, edits), secondFactorModel.ErrStepUpRequired.Err())
+	require.NoError(t, f.uc.RevokeAccessGrant(unconfirmed, on, reads))
 }

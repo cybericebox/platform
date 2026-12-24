@@ -585,37 +585,6 @@
                 }
             }
         },
-        "/access/me/grants/{grantID}": {
-            "delete": {
-                "tags": [
-                    "access"
-                ],
-                "summary": "Give up a role given to the caller",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "grant",
-                        "name": "grantID",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
         "/access/rights": {
             "get": {
                 "produces": [

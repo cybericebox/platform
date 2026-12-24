@@ -15,6 +15,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 )
 
 // Access to a catalog module is given by its author alone: the holder of module_owner. Full access does not give it;
@@ -126,6 +127,9 @@ func (u *Roles) UpdateModuleGrant(ctx context.Context, moduleID, grantID uuid.UU
 			return uuid.Nil, err
 		}
 	}
+	if err = confirmModuleGrant(txCtx, Object{ModuleID: moduleID}, old, role); err != nil {
+		return uuid.Nil, err
+	}
 	expires := grant.ExpiresAt
 	if in.SetExpiry {
 		expires = pgtype.Timestamptz{}
@@ -228,6 +232,24 @@ func (u *Roles) SetModuleAuthor(ctx context.Context, moduleID uuid.UUID, email s
 	}
 	if err = unit.Save(); err != nil {
 		return platformErr(err, "Failed to save the change")
+	}
+	return nil
+}
+
+// viewAndUse is what a role on a module may hold without asking a confirmation when it is given or taken: seeing the
+// module and putting it into an event.
+var viewAndUse = rights.NewSet(rights.ModuleList, rights.ModuleOpenParticipant, rights.ModuleOpenFull, rights.ModuleUse)
+
+// confirmModuleGrant asks a fresh confirmation when one of the roles given or taken on a module does more than that:
+// changes it, shows its flags, carries it out or hands it on. Other objects are confirmed by their route.
+func confirmModuleGrant(ctx context.Context, o Object, roles ...Role) error {
+	if o.ModuleID == uuid.Nil {
+		return nil
+	}
+	for _, role := range roles {
+		if len(viewAndUse.Missing(role.held())) > 0 {
+			return secondFactorModel.RequireConfirmation(ctx)
+		}
 	}
 	return nil
 }

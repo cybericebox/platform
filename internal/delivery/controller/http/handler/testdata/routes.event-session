@@ -12,7 +12,6 @@ DELETE /api/access/groups/:id/members/:userID | refused
 PUT /api/access/groups/:id/members/:userID | refused
 GET /api/access/journal | refused
 GET /api/access/me | refused
-DELETE /api/access/me/grants/:grantID | refused
 GET /api/access/rights | refused
 GET /api/access/roles | refused
 POST /api/access/roles | refused

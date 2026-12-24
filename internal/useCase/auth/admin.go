@@ -13,6 +13,7 @@ import (
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/pkg/pagination"
 )
@@ -267,7 +268,7 @@ func (u *AuthUseCase) UpdateUserRole(ctx context.Context, userID uuid.UUID, role
 	if !ok {
 		return authModel.ErrAuthInvalidSession.Err()
 	}
-	// Nobody changes their own rights; giving one up is its own action (DELETE /access/me/grants/{id}).
+	// Nobody changes their own rights, and nobody gives one up.
 	if caller.UserID == userID {
 		return authModel.ErrInsufficientPermission.Err()
 	}
@@ -317,6 +318,11 @@ func (u *AuthUseCase) UpdateUserStatus(ctx context.Context, userID uuid.UUID, st
 				return err
 			}
 			if status == userModel.UserStatusBlocked {
+				// Nobody is blocked without the confirmation of who does it; unblocking asks none, so the route leaves it
+				// to this place.
+				if err := secondFactorModel.RequireConfirmation(ctx); err != nil {
+					return err
+				}
 				// Blocking the last active super_admin locks the platform just like deleting them.
 				if err := u.guardLastSuperAdmin(ctx, users, target); err != nil {
 					return err

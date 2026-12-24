@@ -12,7 +12,6 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	accessGroupUseCase "github.com/cybericebox/backend/internal/useCase/accessGroup"
 )
 
@@ -30,7 +29,6 @@ type IUseCase interface {
 type IProtection interface {
 	RequirePermission(rbac.Permission) gin.HandlerFunc
 	Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
-	RequireStepUp(maxAge time.Duration, requireFactor bool) gin.HandlerFunc
 }
 
 type Handler struct {
@@ -42,21 +40,20 @@ func New(useCase IUseCase, prot IProtection) *Handler { return &Handler{useCase,
 
 // Init mounts the routes. Reading needs one of the platform keys that pick a group to grant (A.3.14 N9; the fourth key
 // of the row, event.staff.update at any event, has no scope source yet, so event staff do not reach the list); every change needs
-// access.groups.manage, a step-up (§6.6) and, for the members, the rights the group holds, which the use case checks. The legacy gate of a change is the super admin: no other role held a right over groups.
+// access.groups.manage and, for the members, the rights the group holds, which the use case checks. Which change asks a step-up is in routerights (confirmations). The legacy gate of a change is the super admin: no other role held a right over groups.
 func (h *Handler) Init(r *gin.RouterGroup) {
 	pick := authz.AnyOf(authz.SourcePlatform, authz.AccessGroupsManage, authz.AccessGrantsCreate, authz.EventsStaffUpdate)
 	read := h.prot.Route(pick, h.prot.RequirePermission(rbac.PermUsersRoleWrite))
 	manage := h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.AccessGroupsManage), h.prot.RequirePermission(rbac.PermAll))
-	stepUp := h.prot.RequireStepUp(secondFactorModel.StepUpWindow, false)
 
 	groups := r.Group("access/groups")
 	groups.GET("", read, h.list)
-	groups.POST("", manage, stepUp, h.create)
+	groups.POST("", manage, h.create)
 	groups.GET(":id", read, h.get)
-	groups.PATCH(":id", manage, stepUp, h.update)
-	groups.DELETE(":id", manage, stepUp, h.archive)
-	groups.PUT(":id/members/:userID", manage, stepUp, h.addMember)
-	groups.DELETE(":id/members/:userID", manage, stepUp, h.removeMember)
+	groups.PATCH(":id", manage, h.update)
+	groups.DELETE(":id", manage, h.archive)
+	groups.PUT(":id/members/:userID", manage, h.addMember)
+	groups.DELETE(":id/members/:userID", manage, h.removeMember)
 	groups.GET(":id/grants", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.AccessGroupsManage, authz.AccessGrantsRead), h.prot.RequirePermission(rbac.PermUsersRoleWrite)), h.listGrants)
 }
 
