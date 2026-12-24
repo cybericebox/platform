@@ -96,7 +96,15 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 	list, err = f.uc.ListEvents(ctx, event.ListEventsFilter{CopySourceFor: admin, Page: 1})
 	require.NoError(t, err)
 	require.Empty(t, list.Events)
+	// A role on everything does not make the event one's own.
 	testhelpers.GiveRole(t, f.db, admin, "admin")
+	ctx = asPerson(f, context.Background())
+	list, err = f.uc.ListEvents(ctx, event.ListEventsFilter{CopySourceFor: admin})
+	require.NoError(t, err)
+	require.Empty(t, list.Events)
+	_, err = f.uc.CreateEvent(ctx, create)
+	require.ErrorIs(t, err, eventModel.ErrEventNotFound.Err())
+	mustOrganise(t, f, admin)
 	ctx = asPerson(f, context.Background())
 	list, err = f.uc.ListEvents(ctx, event.ListEventsFilter{CopySourceFor: admin})
 	require.NoError(t, err)
@@ -277,6 +285,13 @@ func createOnlyRole(t *testing.T, f *standFixture) string {
 	_, err = f.db.Pool.Exec(ctx, `INSERT INTO access_role_rights (role_key, right_key) VALUES ('creator', 'event.see'), ('creator', 'event.create')`)
 	require.NoError(t, err)
 	return "creator"
+}
+
+// mustOrganise makes the person a manager of the fixture's event.
+func mustOrganise(t *testing.T, f *standFixture, person uuid.UUID) {
+	t.Helper()
+	_, err := f.db.Pool.Exec(context.Background(), `INSERT INTO event_access_grants (event_id, subject_id, role_key) VALUES ($1, $2, 'event_manager') ON CONFLICT DO NOTHING`, f.eventID, person)
+	require.NoError(t, err)
 }
 
 // asPerson puts on the context the checker of a request, which reads the roles from the database.

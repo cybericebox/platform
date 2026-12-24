@@ -110,6 +110,18 @@ func (g Grants) Scopes(now time.Time, r Right) Scopes {
 	return out
 }
 
+// Appointed keeps what the person was given on single events, and full access: a role on all objects, whatever it
+// holds, gives no place at an event.
+func (g Grants) Appointed() Grants {
+	out := Grants{Events: g.Events}
+	for _, grant := range g.All {
+		if grant.Full {
+			out.All = append(out.All, grant)
+		}
+	}
+	return out
+}
+
 // Store reads the grants of one person.
 type Store interface {
 	Grants(ctx context.Context, userID uuid.UUID) (Grants, error)
@@ -235,6 +247,27 @@ func (c *Checker) grants(ctx context.Context, userID uuid.UUID) (Grants, error) 
 		return Grants{}, nil
 	}
 	return c.store.Grants(ctx, userID)
+}
+
+// Appointed is what counts for a matter of the people of an event itself (Grants.Appointed): where they hold every one
+// of the rights. Second factors are not asked, so it is for rights that need none.
+func (c *Checker) Appointed(ctx context.Context, userID uuid.UUID, want []Right) (events []uuid.UUID, all bool, err error) {
+	g, err := c.grants(ctx, userID)
+	if err != nil {
+		return nil, false, err
+	}
+	g, now, wanted := g.Appointed(), c.now(), NewSet(want...)
+	if len(g.Held(now, All()).Missing(wanted)) == 0 {
+		return nil, true, nil
+	}
+	events = []uuid.UUID{}
+	for id := range g.Events {
+		if len(g.Held(now, Event(id)).Missing(wanted)) == 0 {
+			events = append(events, id)
+		}
+	}
+	slices.SortFunc(events, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+	return events, false, nil
 }
 
 // RoleSet is what a stored role gives: its rights, or every right for the built-in role of full access.

@@ -469,7 +469,7 @@ GET /exercises/elevations/:elevationID | module.elevation.decide | all: super_ad
 POST /exercises/elevations/:elevationID/approve | module.elevation.decide | all: super_admin,sysadmin
 POST /exercises/elevations/:elevationID/reject | module.elevation.decide | all: super_admin,sysadmin
 GET /exercises/elevations/pending-count | module.elevation.decide | all: super_admin,sysadmin
-POST /exercises/export | module.export | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_export,module_owner
+POST /exercises/export | module.export | all: super_admin | event: event_manager,event_moderator,event_owner | module: module_export,module_owner
 POST /exercises/files | module.create or module.edit | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
 GET /exercises/files/:fileID | module.files | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner
 GET /exercises/files/:fileID/chunks/:index | module.files | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner
