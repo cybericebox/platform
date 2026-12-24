@@ -379,9 +379,9 @@ func normalizeTagFilter(tags []string) []string {
 	return out
 }
 
-// difficultyBound keeps a difficulty level bound within 1..6; anything else is no bound (0).
+// difficultyBound keeps a difficulty level bound within 1..5; anything else is no bound (0).
 func difficultyBound(level int) int32 {
-	if level < 1 || level > 6 {
+	if level < 1 || level > 5 {
 		return 0
 	}
 	return int32(level)

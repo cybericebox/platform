@@ -2671,7 +2671,7 @@ definitions:
         type: string
       AvgDifficulty:
         description: |-
-          The pinned version (event_exercises.exercise_version_id): the mean difficulty (1 elementary … 6 insane; null:
+          The pinned version (event_exercises.exercise_version_id): the mean difficulty (1 elementary … 5 expert; null:
           none), the subtask count (null: no variant) and the subtask names, of the fixed variant of a fixed attachment,
           else of the first.
         type: number
@@ -4401,7 +4401,7 @@ definitions:
         type: integer
       AvgDifficulty:
         description: |-
-          AvgDifficulty: the mean level (1 elementary … 6 insane) of the subtasks of the published version's first
+          AvgDifficulty: the mean level (1 elementary … 5 expert) of the subtasks of the published version's first
           variant, null without one; TaskCount: their number, null without a variant; TaskNames: their names in order.
         type: number
       Description:
@@ -5278,7 +5278,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/eventModel.PointsTable'
         description: PointsByDifficulty is what an attached task is worth (elementary,
-          trivial, easy, medium, hard, insane).
+          easy, medium, hard, expert).
       UpdatedAt:
         type: string
     type: object
@@ -8065,13 +8065,11 @@ definitions:
         type: integer
       elementary:
         type: integer
+      expert:
+        type: integer
       hard:
         type: integer
-      insane:
-        type: integer
       medium:
-        type: integer
-      trivial:
         type: integer
     type: object
   eventStaff.grantRequest:
@@ -11073,7 +11071,7 @@ definitions:
         type: string
       AvgDifficulty:
         description: |-
-          AvgDifficulty is the mean level (1 elementary … 6 insane) of the subtasks of the first variant of the
+          AvgDifficulty is the mean level (1 elementary … 5 expert) of the subtasks of the first variant of the
           published version, else the working copy; null without one (offset pages only).
         type: number
       Cover:
@@ -19570,7 +19568,7 @@ paths:
         name: category
         type: array
       - collectionFormat: multi
-        description: 'difficulty, repeated: trivial, easy, medium, hard, insane'
+        description: 'difficulty, repeated: elementary, easy, medium, hard, expert'
         in: query
         items:
           type: string
@@ -19618,7 +19616,7 @@ paths:
         name: category
         type: array
       - collectionFormat: multi
-        description: 'difficulty, repeated: trivial, easy, medium, hard, insane'
+        description: 'difficulty, repeated: elementary, easy, medium, hard, expert'
         in: query
         items:
           type: string
@@ -21916,10 +21914,6 @@ paths:
         in: query
         name: floorElementary
         type: integer
-      - description: same for trivial (default 5)
-        in: query
-        name: floorTrivial
-        type: integer
       - description: same for easy (default 20)
         in: query
         name: floorEasy
@@ -21932,9 +21926,9 @@ paths:
         in: query
         name: floorHard
         type: integer
-      - description: same for insane (default 240)
+      - description: same for expert (default 240)
         in: query
-        name: floorInsane
+        name: floorExpert
         type: integer
       - description: attempts making a brute_force (3-1000, default 15)
         in: query
@@ -24048,7 +24042,7 @@ paths:
         type: array
       - collectionFormat: multi
         description: 'keep exercises whose rounded average difficulty is any of these
-          levels (elementary, trivial, easy, medium, hard, insane; none: no difficulty)'
+          levels (elementary, easy, medium, hard, expert; none: no difficulty)'
         in: query
         items:
           type: string
@@ -33220,12 +33214,12 @@ paths:
           type: string
         name: author
         type: array
-      - description: lowest rounded average difficulty level, 1 elementary … 6 insane;
+      - description: lowest rounded average difficulty level, 1 elementary … 5 expert;
           tasks without one are excluded (offset pages only)
         in: query
         name: difficultyMin
         type: integer
-      - description: highest rounded average difficulty level, 1..6 (offset pages
+      - description: highest rounded average difficulty level, 1..5 (offset pages
           only)
         in: query
         name: difficultyMax

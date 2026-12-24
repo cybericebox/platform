@@ -62,7 +62,7 @@ type ExerciseListItem struct {
 	// AuthorName is their first and last name (page lists only; "" when unknown).
 	AuthorID   *uuid.UUID
 	AuthorName string
-	// AvgDifficulty is the mean level (1 elementary … 6 insane) of the subtasks of the first variant of the
+	// AvgDifficulty is the mean level (1 elementary … 5 expert) of the subtasks of the first variant of the
 	// published version, else the working copy; nil without one (page lists only).
 	AvgDifficulty *float64
 	// TaskCount is the number of subtasks of that same first variant; nil without a variant (page lists only).

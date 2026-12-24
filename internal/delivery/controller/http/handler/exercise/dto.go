@@ -209,7 +209,7 @@ type exerciseListItemResponse struct {
 	// unknown (offset pages only).
 	AuthorID   *uuid.UUID `json:"AuthorID"`
 	AuthorName string     `json:"AuthorName"`
-	// AvgDifficulty is the mean level (1 elementary … 6 insane) of the subtasks of the first variant of the
+	// AvgDifficulty is the mean level (1 elementary … 5 expert) of the subtasks of the first variant of the
 	// published version, else the working copy; null without one (offset pages only).
 	AvgDifficulty *float64 `json:"AvgDifficulty"`
 	// TaskCount is the number of subtasks of that same first variant; null without a variant (offset pages only).

@@ -2258,7 +2258,7 @@ const docTemplate = `{
                             "type": "string"
                         },
                         "collectionFormat": "multi",
-                        "description": "difficulty, repeated: trivial, easy, medium, hard, insane",
+                        "description": "difficulty, repeated: elementary, easy, medium, hard, expert",
                         "name": "level",
                         "in": "query"
                     }
@@ -2331,7 +2331,7 @@ const docTemplate = `{
                             "type": "string"
                         },
                         "collectionFormat": "multi",
-                        "description": "difficulty, repeated: trivial, easy, medium, hard, insane",
+                        "description": "difficulty, repeated: elementary, easy, medium, hard, expert",
                         "name": "level",
                         "in": "query"
                     }
@@ -6727,12 +6727,6 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "same for trivial (default 5)",
-                        "name": "floorTrivial",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
                         "description": "same for easy (default 20)",
                         "name": "floorEasy",
                         "in": "query"
@@ -6751,8 +6745,8 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "same for insane (default 240)",
-                        "name": "floorInsane",
+                        "description": "same for expert (default 240)",
+                        "name": "floorExpert",
                         "in": "query"
                     },
                     {
@@ -10081,7 +10075,7 @@ const docTemplate = `{
                             "type": "string"
                         },
                         "collectionFormat": "multi",
-                        "description": "keep exercises whose rounded average difficulty is any of these levels (elementary, trivial, easy, medium, hard, insane; none: no difficulty)",
+                        "description": "keep exercises whose rounded average difficulty is any of these levels (elementary, easy, medium, hard, expert; none: no difficulty)",
                         "name": "difficulty",
                         "in": "query"
                     },
@@ -23662,13 +23656,13 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "lowest rounded average difficulty level, 1 elementary … 6 insane; tasks without one are excluded (offset pages only)",
+                        "description": "lowest rounded average difficulty level, 1 elementary … 5 expert; tasks without one are excluded (offset pages only)",
                         "name": "difficultyMin",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "highest rounded average difficulty level, 1..6 (offset pages only)",
+                        "description": "highest rounded average difficulty level, 1..5 (offset pages only)",
                         "name": "difficultyMax",
                         "in": "query"
                     },
@@ -39774,7 +39768,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "AvgDifficulty": {
-                    "description": "The pinned version (event_exercises.exercise_version_id): the mean difficulty (1 elementary … 6 insane; null:\nnone), the subtask count (null: no variant) and the subtask names, of the fixed variant of a fixed attachment,\nelse of the first.",
+                    "description": "The pinned version (event_exercises.exercise_version_id): the mean difficulty (1 elementary … 5 expert; null:\nnone), the subtask count (null: no variant) and the subtask names, of the fixed variant of a fixed attachment,\nelse of the first.",
                     "type": "number"
                 },
                 "ChallengeCount": {
@@ -42236,7 +42230,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "AvgDifficulty": {
-                    "description": "AvgDifficulty: the mean level (1 elementary … 6 insane) of the subtasks of the published version's first\nvariant, null without one; TaskCount: their number, null without a variant; TaskNames: their names in order.",
+                    "description": "AvgDifficulty: the mean level (1 elementary … 5 expert) of the subtasks of the published version's first\nvariant, null without one; TaskCount: their number, null without a variant; TaskNames: their names in order.",
                     "type": "number"
                 },
                 "Description": {
@@ -43417,7 +43411,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "PointsByDifficulty": {
-                    "description": "PointsByDifficulty is what an attached task is worth (elementary, trivial, easy, medium, hard, insane).",
+                    "description": "PointsByDifficulty is what an attached task is worth (elementary, easy, medium, hard, expert).",
                     "allOf": [
                         {
                             "$ref": "#/definitions/eventModel.PointsTable"
@@ -47487,16 +47481,13 @@ const docTemplate = `{
                 "elementary": {
                     "type": "integer"
                 },
+                "expert": {
+                    "type": "integer"
+                },
                 "hard": {
                     "type": "integer"
                 },
-                "insane": {
-                    "type": "integer"
-                },
                 "medium": {
-                    "type": "integer"
-                },
-                "trivial": {
                     "type": "integer"
                 }
             }
@@ -51719,7 +51710,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "AvgDifficulty": {
-                    "description": "AvgDifficulty is the mean level (1 elementary … 6 insane) of the subtasks of the first variant of the\npublished version, else the working copy; null without one (offset pages only).",
+                    "description": "AvgDifficulty is the mean level (1 elementary … 5 expert) of the subtasks of the first variant of the\npublished version, else the working copy; null without one (offset pages only).",
                     "type": "number"
                 },
                 "Cover": {

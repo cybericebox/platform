@@ -88,7 +88,7 @@
               "key": "server",
               "name": "Name the server",
               "description": "Which web server answers?",
-              "difficulty": "trivial",
+              "difficulty": "elementary",
               "requires": [
                 "flag"
               ],
@@ -107,7 +107,7 @@
               "key": "protocol",
               "name": "Name the protocol",
               "description": "Which protocol resolves an IPv4 address to a hardware address?",
-              "difficulty": "trivial",
+              "difficulty": "elementary",
               "check": {
                 "answer": {
                   "type": "text",
@@ -123,7 +123,7 @@
               "key": "port",
               "name": "Name the port",
               "description": "On which TCP port does the server listen?",
-              "difficulty": "trivial",
+              "difficulty": "elementary",
               "check": {
                 "answer": {
                   "type": "text",

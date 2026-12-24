@@ -614,11 +614,10 @@ func TestExampleArchive_ListsAllEnumValues(t *testing.T) {
 		},
 		"versions.variants.tasks.difficulty": {
 			"elementary",
-			"trivial",
 			"easy",
 			"medium",
 			"hard",
-			"insane",
+			"expert",
 		},
 		"versions.variants.tasks.hints.level": {
 			"nudge",

@@ -260,7 +260,7 @@ func catalog() []exerciseSpec {
 			Key: "crypto-warmup", Name: NamePrefix + "Crypto Warm-up", Tags: []string{MarkerTag, "crypto"},
 			Description: "Two short ciphers to get started.",
 			Variants: []variantSpec{{Tasks: []taskSpec{
-				{Key: "caesar", Name: "Caesar shift", Difficulty: exerciseModel.DifficultyTrivial, Flag: "ICE{seed_caesar_shift}",
+				{Key: "caesar", Name: "Caesar shift", Difficulty: exerciseModel.DifficultyElementary, Flag: "ICE{seed_caesar_shift}",
 					Text:  []string{"The note says: «Fdhvdu lv vwloo hdvb». Decode it and submit the flag."},
 					Hints: []hintSpec{hint(nudge, "The alphabet is shifted by a small constant."), hint(steps, "Shift every letter back by three.")}},
 				{Key: "base64", Name: "Base64 layers", Difficulty: exerciseModel.DifficultyEasy, Flag: "ICE{seed_base64_layers}",
@@ -351,7 +351,7 @@ func catalog() []exerciseSpec {
 					{Key: "client", Name: "client", Image: imageWeb2},
 				},
 				Tasks: []taskSpec{
-					{Key: "scan", Name: "Who is alive", Difficulty: exerciseModel.DifficultyTrivial, Flag: "ICE{seed_who_is_alive}", Device: "gw", FlagVar: "FLAG_SCAN",
+					{Key: "scan", Name: "Who is alive", Difficulty: exerciseModel.DifficultyElementary, Flag: "ICE{seed_who_is_alive}", Device: "gw", FlagVar: "FLAG_SCAN",
 						Text: []string{"Find every host on the segment."}},
 					{Key: "echo", Name: "Echo chamber", Difficulty: exerciseModel.DifficultyMedium, Flag: "ICE{seed_echo_chamber}", Device: "echo", FlagVar: "FLAG_ECHO",
 						Text: []string{"One service repeats everything it hears."}, Hints: []hintSpec{hint(direction, "Read the headers it prints back.")}},
@@ -380,7 +380,7 @@ func catalog() []exerciseSpec {
 					{Key: "store", Name: "store", Image: imageStore, Persist: "default", Host: 11},
 				},
 				Tasks: []taskSpec{
-					{Key: "first", Name: "First foothold", Difficulty: exerciseModel.DifficultyTrivial, Flag: "ICE{seed_first_foothold}", Device: "box", FlagVar: "FLAG_1",
+					{Key: "first", Name: "First foothold", Difficulty: exerciseModel.DifficultyElementary, Flag: "ICE{seed_first_foothold}", Device: "box", FlagVar: "FLAG_1",
 						Text: []string{"Get onto the box."}},
 					{Key: "second", Name: "Leave a mark", Difficulty: exerciseModel.DifficultyMedium, Flag: "ICE{seed_leave_mark}", Device: "store", FlagVar: "FLAG_2",
 						Text: []string{"Change something, restart the box, find it again."}, Hints: []hintSpec{hint(direction, "Restart the container and check the change is still there.")}},
@@ -403,7 +403,7 @@ func catalog() []exerciseSpec {
 				Tasks: []taskSpec{
 					{Key: "alpha", Name: "Alpha", Difficulty: exerciseModel.DifficultyEasy, Flag: "ICE{seed_alpha}", Device: "a", FlagVar: "FLAG_A", Text: []string{"Service one."}},
 					{Key: "bravo", Name: "Bravo", Difficulty: exerciseModel.DifficultyMedium, Flag: "ICE{seed_bravo}", Device: "b", FlagVar: "FLAG_B", Text: []string{"Service two."}},
-					{Key: "charlie", Name: "Charlie", Difficulty: exerciseModel.DifficultyInsane, Flag: "ICE{seed_charlie}", Device: "c", FlagVar: "FLAG_C", Text: []string{"Service three."},
+					{Key: "charlie", Name: "Charlie", Difficulty: exerciseModel.DifficultyExpert, Flag: "ICE{seed_charlie}", Device: "c", FlagVar: "FLAG_C", Text: []string{"Service three."},
 						Hints: []hintSpec{hint(near, "It reflects what you send.")}},
 				},
 			}},

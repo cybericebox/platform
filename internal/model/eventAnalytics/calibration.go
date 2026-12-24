@@ -22,12 +22,11 @@ type SolveBand struct {
 }
 
 var solveBands = map[string]SolveBand{
-	"elementary": {Min: 0.90, Max: 1.00},
-	"trivial":    {Min: 0.80, Max: 1.00},
+	"elementary": {Min: 0.80, Max: 1.00},
 	"easy":       {Min: 0.55, Max: 0.90},
 	"medium":     {Min: 0.30, Max: 0.70},
 	"hard":       {Min: 0.10, Max: 0.45},
-	"insane":     {Min: 0.00, Max: 0.20},
+	"expert":     {Min: 0.00, Max: 0.20},
 }
 
 // Calibration is the declared difficulty measured against the real solve

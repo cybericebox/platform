@@ -324,7 +324,7 @@ type scoringProfileResponse struct {
 	// FirstSolveBonus is the percent of the points of a task for the first, second and third solve; all zero is off.
 	// It counts in static scoring and in scoring by the number of solves.
 	FirstSolveBonus [3]int32 `json:"FirstSolveBonus"`
-	// PointsByDifficulty is what an attached task is worth (elementary, trivial, easy, medium, hard, insane).
+	// PointsByDifficulty is what an attached task is worth (elementary, easy, medium, hard, expert).
 	PointsByDifficulty eventModel.PointsTable `json:"PointsByDifficulty"`
 	UpdatedAt          time.Time              `json:"UpdatedAt"`
 }
@@ -777,7 +777,7 @@ type eventExerciseResponse struct {
 	FlagsRepeat *flagsRepeatResponse `json:"FlagsRepeat"`
 	// Tags: the exercise's categories (catalog tags).
 	Tags []string `json:"Tags"`
-	// The pinned version (event_exercises.exercise_version_id): the mean difficulty (1 elementary … 6 insane; null:
+	// The pinned version (event_exercises.exercise_version_id): the mean difficulty (1 elementary … 5 expert; null:
 	// none), the subtask count (null: no variant) and the subtask names, of the fixed variant of a fixed attachment,
 	// else of the first.
 	AvgDifficulty *float64 `json:"AvgDifficulty"`
@@ -920,7 +920,7 @@ type publishedExerciseChoiceResponse struct {
 	// approved elevation holds a device above the platform frame (a badge in the picker).
 	Resources     eventResourceRangeResponse `json:"Resources"`
 	ResourceHeavy bool                       `json:"ResourceHeavy"`
-	// AvgDifficulty: the mean level (1 elementary … 6 insane) of the subtasks of the published version's first
+	// AvgDifficulty: the mean level (1 elementary … 5 expert) of the subtasks of the published version's first
 	// variant, null without one; TaskCount: their number, null without a variant; TaskNames: their names in order.
 	AvgDifficulty *float64 `json:"AvgDifficulty"`
 	TaskCount     *int     `json:"TaskCount"`

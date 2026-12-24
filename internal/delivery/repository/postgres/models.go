@@ -942,13 +942,13 @@ type ExerciseVersion struct {
 	CreatedBy     uuid.NullUUID      `json:"created_by"`
 	PublishedAt   pgtype.Timestamptz `json:"published_at"`
 	Label         string             `json:"label"`
-	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
 	Name          string             `json:"name"`
 	Description   string             `json:"description"`
 	Tags          []string           `json:"tags"`
 	UpdatedAt     time.Time          `json:"updated_at"`
 	UpdatedBy     uuid.NullUUID      `json:"updated_by"`
 	Narrative     []byte             `json:"narrative"`
+	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
 }
 
 type File struct {

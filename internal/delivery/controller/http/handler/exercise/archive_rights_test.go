@@ -183,7 +183,7 @@ func TestList_TableFilters(t *testing.T) {
 		f.DifficultyMin != 2 || f.DifficultyMax != 4 || f.SortBy != "difficulty" {
 		t.Fatalf("filter %+v", f)
 	}
-	for _, query := range []string{"difficultyMin=0", "difficultyMax=7", "difficultyMin=5&difficultyMax=2", "author=nope"} {
+	for _, query := range []string{"difficultyMin=0", "difficultyMax=6", "difficultyMin=5&difficultyMax=2", "author=nope"} {
 		bad := httptest.NewRecorder()
 		engineAs(&fakeUC{}, rbac.RoleUser).ServeHTTP(bad, httptest.NewRequest(http.MethodGet, "/api/exercises?page=1&"+query, nil))
 		if bad.Code != http.StatusBadRequest {

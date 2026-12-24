@@ -15,7 +15,7 @@ import (
 
 const createDraftFromVersion = `-- name: CreateDraftFromVersion :one
 WITH ex AS (SELECT exercises.id FROM exercises WHERE exercises.id = $1 FOR UPDATE),
-     src AS (SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative
+     src AS (SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty
              FROM exercise_versions
              WHERE exercise_versions.id = $2
                AND exercise_versions.exercise_id = (SELECT id FROM ex)),
@@ -28,12 +28,12 @@ WITH ex AS (SELECT exercises.id FROM exercises WHERE exercises.id = $1 FOR UPDAT
                                FROM exercise_versions dv
                                WHERE dv.exercise_id = $1
                                  AND dv.status = 'draft')
-             RETURNING id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative),
+             RETURNING id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty),
      pointer AS (
          UPDATE exercises
              SET draft_version_id = (SELECT inserted.id FROM inserted)
              WHERE exercises.id = $1 AND EXISTS (SELECT 1 FROM inserted))
-SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative FROM inserted
+SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty FROM inserted
 `
 
 type CreateDraftFromVersionParams struct {
@@ -54,13 +54,13 @@ type CreateDraftFromVersionRow struct {
 	CreatedBy     uuid.NullUUID      `json:"created_by"`
 	PublishedAt   pgtype.Timestamptz `json:"published_at"`
 	Label         string             `json:"label"`
-	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
 	Name          string             `json:"name"`
 	Description   string             `json:"description"`
 	Tags          []string           `json:"tags"`
 	UpdatedAt     time.Time          `json:"updated_at"`
 	UpdatedBy     uuid.NullUUID      `json:"updated_by"`
 	Narrative     []byte             `json:"narrative"`
+	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
 }
 
 // Rollback: a new draft cloned from a historical version's content. Fails
@@ -85,13 +85,13 @@ func (q *Queries) CreateDraftFromVersion(ctx context.Context, arg CreateDraftFro
 		&i.CreatedBy,
 		&i.PublishedAt,
 		&i.Label,
-		&i.AvgDifficulty,
 		&i.Name,
 		&i.Description,
 		&i.Tags,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
 		&i.Narrative,
+		&i.AvgDifficulty,
 	)
 	return i, err
 }
@@ -143,7 +143,7 @@ func (q *Queries) GetDraftRevision(ctx context.Context, exerciseID uuid.UUID) (G
 }
 
 const getDraftVersion = `-- name: GetDraftVersion :one
-SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative
+SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty
 FROM exercise_versions
 WHERE exercise_id = $1
   AND status = 'draft'
@@ -162,19 +162,19 @@ func (q *Queries) GetDraftVersion(ctx context.Context, exerciseID uuid.UUID) (Ex
 		&i.CreatedBy,
 		&i.PublishedAt,
 		&i.Label,
-		&i.AvgDifficulty,
 		&i.Name,
 		&i.Description,
 		&i.Tags,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
 		&i.Narrative,
+		&i.AvgDifficulty,
 	)
 	return i, err
 }
 
 const getExerciseVersionByID = `-- name: GetExerciseVersionByID :one
-SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative
+SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty
 FROM exercise_versions
 WHERE id = $1
 `
@@ -192,13 +192,13 @@ func (q *Queries) GetExerciseVersionByID(ctx context.Context, id uuid.UUID) (Exe
 		&i.CreatedBy,
 		&i.PublishedAt,
 		&i.Label,
-		&i.AvgDifficulty,
 		&i.Name,
 		&i.Description,
 		&i.Tags,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
 		&i.Narrative,
+		&i.AvgDifficulty,
 	)
 	return i, err
 }
@@ -206,7 +206,7 @@ func (q *Queries) GetExerciseVersionByID(ctx context.Context, id uuid.UUID) (Exe
 const insertImportedExerciseVersion = `-- name: InsertImportedExerciseVersion :one
 INSERT INTO exercise_versions (id, exercise_id, status, admin_note, label, variants, created_at, created_by, published_at, name, description, tags, narrative)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-RETURNING id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative
+RETURNING id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty
 `
 
 type InsertImportedExerciseVersionParams struct {
@@ -252,13 +252,13 @@ func (q *Queries) InsertImportedExerciseVersion(ctx context.Context, arg InsertI
 		&i.CreatedBy,
 		&i.PublishedAt,
 		&i.Label,
-		&i.AvgDifficulty,
 		&i.Name,
 		&i.Description,
 		&i.Tags,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
 		&i.Narrative,
+		&i.AvgDifficulty,
 	)
 	return i, err
 }
@@ -290,7 +290,7 @@ func (q *Queries) ListExerciseVersionIDs(ctx context.Context, exerciseID uuid.UU
 }
 
 const listExerciseVersions = `-- name: ListExerciseVersions :many
-SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative
+SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty
 FROM exercise_versions
 WHERE exercise_id = $1
 ORDER BY created_at DESC, id DESC
@@ -315,13 +315,13 @@ func (q *Queries) ListExerciseVersions(ctx context.Context, exerciseID uuid.UUID
 			&i.CreatedBy,
 			&i.PublishedAt,
 			&i.Label,
-			&i.AvgDifficulty,
 			&i.Name,
 			&i.Description,
 			&i.Tags,
 			&i.UpdatedAt,
 			&i.UpdatedBy,
 			&i.Narrative,
+			&i.AvgDifficulty,
 		); err != nil {
 			return nil, err
 		}
@@ -357,7 +357,7 @@ WITH ex AS (SELECT id, draft_version_id, published_version_id
                  -- index "one published per exercise" in the same instant,
                  -- raising a spurious 23505 even though the end state is valid.
                  AND (SELECT count(*) FROM demoted) IS NOT NULL
-             RETURNING exercise_versions.id, exercise_versions.exercise_id, exercise_versions.status, exercise_versions.admin_note, exercise_versions.variants, exercise_versions.created_at, exercise_versions.created_by, exercise_versions.published_at, exercise_versions.label, exercise_versions.avg_difficulty, exercise_versions.name, exercise_versions.description, exercise_versions.tags, exercise_versions.updated_at, exercise_versions.updated_by, exercise_versions.narrative),
+             RETURNING exercise_versions.id, exercise_versions.exercise_id, exercise_versions.status, exercise_versions.admin_note, exercise_versions.variants, exercise_versions.created_at, exercise_versions.created_by, exercise_versions.published_at, exercise_versions.label, exercise_versions.name, exercise_versions.description, exercise_versions.tags, exercise_versions.updated_at, exercise_versions.updated_by, exercise_versions.narrative, exercise_versions.avg_difficulty),
      pointers AS (
          UPDATE exercises
              SET published_version_id = (SELECT promoted.id FROM promoted),
@@ -367,7 +367,7 @@ WITH ex AS (SELECT id, draft_version_id, published_version_id
                  tags = (SELECT promoted.tags FROM promoted)
              WHERE exercises.id = (SELECT ex.id FROM ex)
                  AND EXISTS (SELECT 1 FROM promoted))
-SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative FROM promoted
+SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty FROM promoted
 `
 
 type PublishExerciseDraftParams struct {
@@ -385,13 +385,13 @@ type PublishExerciseDraftRow struct {
 	CreatedBy     uuid.NullUUID      `json:"created_by"`
 	PublishedAt   pgtype.Timestamptz `json:"published_at"`
 	Label         string             `json:"label"`
-	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
 	Name          string             `json:"name"`
 	Description   string             `json:"description"`
 	Tags          []string           `json:"tags"`
 	UpdatedAt     time.Time          `json:"updated_at"`
 	UpdatedBy     uuid.NullUUID      `json:"updated_by"`
 	Narrative     []byte             `json:"narrative"`
+	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
 }
 
 // Atomic family transition: demote the current published row, promote the
@@ -410,13 +410,13 @@ func (q *Queries) PublishExerciseDraft(ctx context.Context, arg PublishExerciseD
 		&i.CreatedBy,
 		&i.PublishedAt,
 		&i.Label,
-		&i.AvgDifficulty,
 		&i.Name,
 		&i.Description,
 		&i.Tags,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
 		&i.Narrative,
+		&i.AvgDifficulty,
 	)
 	return i, err
 }
@@ -443,7 +443,7 @@ WITH ex AS (
     ON CONFLICT (exercise_id) WHERE status = 'draft' DO UPDATE
         SET name = EXCLUDED.name, description = EXCLUDED.description, tags = EXCLUDED.tags, updated_by = EXCLUDED.updated_by
         WHERE $10::boolean OR exercise_versions.updated_at = $3::timestamptz
-    RETURNING id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative
+    RETURNING id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty
 ), copied_refs AS (
     INSERT INTO file_references (ref_type, ref_id, file_id)
     SELECT 'exercise_version', saved.id, refs.file_id
@@ -457,7 +457,7 @@ WITH ex AS (
         updated_at = $5, updated_by = $6
     WHERE exercises.id = (SELECT id FROM ex) AND EXISTS (SELECT 1 FROM saved)
 )
-SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative FROM saved
+SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty FROM saved
 `
 
 type SaveExerciseDraftIdentityParams struct {
@@ -483,13 +483,13 @@ type SaveExerciseDraftIdentityRow struct {
 	CreatedBy     uuid.NullUUID      `json:"created_by"`
 	PublishedAt   pgtype.Timestamptz `json:"published_at"`
 	Label         string             `json:"label"`
-	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
 	Name          string             `json:"name"`
 	Description   string             `json:"description"`
 	Tags          []string           `json:"tags"`
 	UpdatedAt     time.Time          `json:"updated_at"`
 	UpdatedBy     uuid.NullUUID      `json:"updated_by"`
 	Narrative     []byte             `json:"narrative"`
+	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
 }
 
 // The legacy PATCH edits metadata in the draft. A lazy draft inherits the
@@ -519,13 +519,13 @@ func (q *Queries) SaveExerciseDraftIdentity(ctx context.Context, arg SaveExercis
 		&i.CreatedBy,
 		&i.PublishedAt,
 		&i.Label,
-		&i.AvgDifficulty,
 		&i.Name,
 		&i.Description,
 		&i.Tags,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
 		&i.Narrative,
+		&i.AvgDifficulty,
 	)
 	return i, err
 }
@@ -569,12 +569,12 @@ WITH ex AS (SELECT id, name, description, tags, created_at, created_by, updated_
          ON CONFLICT (exercise_id) WHERE status = 'draft' DO UPDATE
              SET variants = EXCLUDED.variants, admin_note = EXCLUDED.admin_note, narrative = EXCLUDED.narrative, updated_by = EXCLUDED.updated_by
              WHERE $9::boolean OR exercise_versions.updated_at = $2::timestamptz
-         RETURNING id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative
+         RETURNING id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty
      ), pointer AS (
          UPDATE exercises SET draft_version_id = (SELECT id FROM saved)
          WHERE exercises.id = (SELECT id FROM ex) AND EXISTS (SELECT 1 FROM saved)
      )
-SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative FROM saved
+SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty FROM saved
 `
 
 type UpsertExerciseDraftParams struct {
@@ -599,13 +599,13 @@ type UpsertExerciseDraftRow struct {
 	CreatedBy     uuid.NullUUID      `json:"created_by"`
 	PublishedAt   pgtype.Timestamptz `json:"published_at"`
 	Label         string             `json:"label"`
-	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
 	Name          string             `json:"name"`
 	Description   string             `json:"description"`
 	Tags          []string           `json:"tags"`
 	UpdatedAt     time.Time          `json:"updated_at"`
 	UpdatedBy     uuid.NullUUID      `json:"updated_by"`
 	Narrative     []byte             `json:"narrative"`
+	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
 }
 
 // Serialize family writers on the identity first, then use PostgreSQL's
@@ -641,13 +641,13 @@ func (q *Queries) UpsertExerciseDraft(ctx context.Context, arg UpsertExerciseDra
 		&i.CreatedBy,
 		&i.PublishedAt,
 		&i.Label,
-		&i.AvgDifficulty,
 		&i.Name,
 		&i.Description,
 		&i.Tags,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
 		&i.Narrative,
+		&i.AvgDifficulty,
 	)
 	return i, err
 }

@@ -654,7 +654,7 @@ func (h *Handler) getResourcePlan(ctx *gin.Context) {
 // @Param search query string false "name or description substring"
 // @Param infrastructure query string false "yes or no: only exercises with or without a lab topology"
 // @Param tags query []string false "keep exercises with any of these tags (union); combined with the other filters by AND" collectionFormat(multi)
-// @Param difficulty query []string false "keep exercises whose rounded average difficulty is any of these levels (elementary, trivial, easy, medium, hard, insane; none: no difficulty)" collectionFormat(multi)
+// @Param difficulty query []string false "keep exercises whose rounded average difficulty is any of these levels (elementary, easy, medium, hard, expert; none: no difficulty)" collectionFormat(multi)
 // @Param suitability query string false "competition, mixed or not_for_events: only modules of that fit"
 // @Param attached query string false "yes or no: only exercises the event already uses (or does not)"
 // @Success 200 {object} response.Response{data=[]publishedExerciseChoiceResponse}

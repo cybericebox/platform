@@ -419,7 +419,7 @@ WHERE ex.published_version_id IS NOT NULL
     OR exercise_has_infrastructure(ex.id) = ($4::text = 'yes'))
   AND ($5::text = '' OR exercise_version_fit(ex.published_version_id) = $5::text)
   AND (coalesce(cardinality($6::text[]), 0) = 0 OR published.tags && $6::text[])
-  -- difficulties: the rounded average level 1..6 (as the catalog filter rounds it), 0 for a set without one; any of
+  -- difficulties: the rounded average level 1..5 (as the catalog filter rounds it), 0 for a set without one; any of
   -- them (union); empty means no difficulty filter.
   AND (coalesce(cardinality($7::int[]), 0) = 0
     OR COALESCE(round(published.avg_difficulty)::int, 0) = ANY ($7::int[]))

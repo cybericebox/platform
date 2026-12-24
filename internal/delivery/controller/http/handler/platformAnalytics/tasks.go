@@ -142,7 +142,7 @@ func toTasksResponse(v platformAnalyticsUseCase.TasksView) tasksResponse {
 // @Param from query string false "period start (RFC 3339); omitted means all time"
 // @Param to query string false "period end, exclusive (RFC 3339); omitted means now"
 // @Param category query []string false "exercise tag, repeated: any of them" collectionFormat(multi)
-// @Param level query []string false "difficulty, repeated: trivial, easy, medium, hard, insane" collectionFormat(multi)
+// @Param level query []string false "difficulty, repeated: elementary, easy, medium, hard, expert" collectionFormat(multi)
 // @Success 200 {object} response.Response{data=tasksResponse}
 // @Router /analytics/tasks [get]
 func (h *Handler) tasks(ctx *gin.Context) {
@@ -165,7 +165,7 @@ func (h *Handler) tasks(ctx *gin.Context) {
 // @Param from query string false "period start (RFC 3339); omitted means all time"
 // @Param to query string false "period end, exclusive (RFC 3339); omitted means now"
 // @Param category query []string false "exercise tag, repeated: any of them" collectionFormat(multi)
-// @Param level query []string false "difficulty, repeated: trivial, easy, medium, hard, insane" collectionFormat(multi)
+// @Param level query []string false "difficulty, repeated: elementary, easy, medium, hard, expert" collectionFormat(multi)
 // @Success 200 {string} string "CSV"
 // @Router /analytics/tasks/export.csv [get]
 func (h *Handler) exportTasks(ctx *gin.Context) {

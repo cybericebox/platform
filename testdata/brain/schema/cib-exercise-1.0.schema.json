@@ -1306,11 +1306,10 @@
         "difficulty": {
           "enum": [
             "elementary",
-            "trivial",
             "easy",
             "medium",
             "hard",
-            "insane"
+            "expert"
           ],
           "type": "string"
         },

@@ -48,13 +48,13 @@ func TestGetTasks(t *testing.T) {
 	if v.Tasks[2].Categories == nil || v.Tasks[2].Calibration != "unknown" {
 		t.Fatalf("untagged row = %+v", v.Tasks[2])
 	}
-	if len(v.Categories) != 2 || len(v.Levels) != 6 || v.Levels[0] != "elementary" || v.Levels[5] != "insane" {
+	if len(v.Categories) != 2 || len(v.Levels) != 5 || v.Levels[0] != "elementary" || v.Levels[4] != "expert" {
 		t.Fatalf("options = %v / %v", v.Categories, v.Levels)
 	}
 	if len(v.ByCategory) != 2 || v.ByCategory[0].Category != "web" || v.ByCategory[0].Tasks != 2 || v.ByCategory[0].Uses != 4 {
 		t.Fatalf("by category = %+v", v.ByCategory)
 	}
-	if len(v.ByLevel) != 6 || v.ByLevel[2].Level != "easy" || v.ByLevel[2].SolveRate != 0.9 || v.ByLevel[3].TeamsTried != 0 {
+	if len(v.ByLevel) != 5 || v.ByLevel[1].Level != "easy" || v.ByLevel[1].SolveRate != 0.9 || v.ByLevel[2].TeamsTried != 0 {
 		t.Fatalf("by level = %+v", v.ByLevel)
 	}
 }

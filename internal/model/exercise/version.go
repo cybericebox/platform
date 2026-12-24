@@ -35,16 +35,15 @@ type Difficulty string
 
 const (
 	DifficultyElementary Difficulty = "elementary"
-	DifficultyTrivial    Difficulty = "trivial"
 	DifficultyEasy       Difficulty = "easy"
 	DifficultyMedium     Difficulty = "medium"
 	DifficultyHard       Difficulty = "hard"
-	DifficultyInsane     Difficulty = "insane"
+	DifficultyExpert     Difficulty = "expert"
 )
 
 func (d Difficulty) Valid() bool {
 	switch d {
-	case DifficultyElementary, DifficultyTrivial, DifficultyEasy, DifficultyMedium, DifficultyHard, DifficultyInsane:
+	case DifficultyElementary, DifficultyEasy, DifficultyMedium, DifficultyHard, DifficultyExpert:
 		return true
 	}
 	return false

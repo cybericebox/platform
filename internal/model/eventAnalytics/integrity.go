@@ -87,7 +87,7 @@ const MaxIntegrityItems = 500
 
 // IntegrityLevels are the task difficulty levels, easiest first. A task
 // without a known level counts as medium.
-var IntegrityLevels = []string{"elementary", "trivial", "easy", "medium", "hard", "insane"}
+var IntegrityLevels = []string{"elementary", "easy", "medium", "hard", "expert"}
 
 const defaultIntegrityLevel = "medium"
 
@@ -144,8 +144,8 @@ type IntegrityThresholds struct {
 func DefaultIntegrityThresholds() IntegrityThresholds {
 	return IntegrityThresholds{
 		Floors: map[string]time.Duration{
-			"elementary": 0, "trivial": 5 * time.Second, "easy": 20 * time.Second,
-			"medium": time.Minute, "hard": 2 * time.Minute, "insane": 4 * time.Minute,
+			"elementary": 0, "easy": 20 * time.Second,
+			"medium": time.Minute, "hard": 2 * time.Minute, "expert": 4 * time.Minute,
 		},
 		SharedMinLength:    6,
 		BruteForceAttempts: 15, BruteForceWindow: time.Minute,

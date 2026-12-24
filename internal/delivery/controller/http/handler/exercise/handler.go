@@ -461,8 +461,8 @@ func (h *Handler) capabilities(ctx *gin.Context) {
 // @Param    withTag   query  []string  false  "tasks having every one of these tags (offset pages only)"  collectionFormat(multi)
 // @Param    withoutTag  query  []string  false  "tasks having none of these tags (offset pages only)"  collectionFormat(multi)
 // @Param    author    query  []string  false  "author (creator) ids, repeated or comma-separated, max 100: any of them (offset pages only)"  collectionFormat(multi)
-// @Param    difficultyMin  query  int  false  "lowest rounded average difficulty level, 1 elementary … 6 insane; tasks without one are excluded (offset pages only)"
-// @Param    difficultyMax  query  int  false  "highest rounded average difficulty level, 1..6 (offset pages only)"
+// @Param    difficultyMin  query  int  false  "lowest rounded average difficulty level, 1 elementary … 5 expert; tasks without one are excluded (offset pages only)"
+// @Param    difficultyMax  query  int  false  "highest rounded average difficulty level, 1..5 (offset pages only)"
 // @Param    cursor    query  string    false  "id of the last row of the previous page"
 // @Param    page      query  int       false  "1-based page; selects offset pagination"
 // @Param    pageSize  query  int       false  "page size"

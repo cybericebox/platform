@@ -121,14 +121,14 @@ func TestTooFastFloorsPerLevel(t *testing.T) {
 	}{
 		{"elementary", 2 * time.Second, false},
 		{"elementary", 0, false},
-		{"trivial", 3 * time.Second, true},
-		{"trivial", 6 * time.Second, false},
+		{"easy", 19 * time.Second, true},
+		{"easy", 21 * time.Second, false},
 		{"easy", 19 * time.Second, true},
 		{"medium", 59 * time.Second, true},
 		{"medium", time.Minute, false},
 		{"hard", 119 * time.Second, true},
-		{"insane", 239 * time.Second, true},
-		{"insane", 4 * time.Minute, false},
+		{"expert", 239 * time.Second, true},
+		{"expert", 4 * time.Minute, false},
 		{"", 30 * time.Second, true}, // unknown level counts as medium
 		{"legacy", 90 * time.Second, false},
 	}
@@ -155,7 +155,7 @@ func TestTooFastFloorsPerLevel(t *testing.T) {
 		got := th.Clamped()
 		require.Equal(t, 10*time.Second, got.Floors["elementary"])
 		require.Equal(t, time.Hour, got.Floors["hard"])
-		require.Equal(t, 5*time.Second, m.IntegrityThresholds{}.Clamped().Floors["trivial"])
+		require.Equal(t, 20*time.Second, m.IntegrityThresholds{}.Clamped().Floors["easy"])
 		s := igSolve(team, "A", task, "elementary", time.Hour, 3*time.Second)
 		require.Len(t, m.DetectIntegrity(m.IntegrityFacts{Solves: []m.IntegritySolve{s}}, th, igT0, igLater, igLater), 1)
 	})

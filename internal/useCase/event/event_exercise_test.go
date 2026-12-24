@@ -611,7 +611,7 @@ func TestListPublishedExercisesForEvent_ScopesToEventAndFilters(t *testing.T) {
 	eventID, exerciseID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 
 	q.EXPECT().ListEventCatalog(gomock.Any(), postgres.ListEventCatalogParams{EventID: eventID, Search: "web", Infrastructure: "yes", Tags: []string{"web", "crypto"},
-		Difficulties: []int32{3, 0}, Attached: "no"}).
+		Difficulties: []int32{2, 0}, Attached: "no"}).
 		Return([]postgres.ListEventCatalogRow{{ID: exerciseID, Name: "Web", Scope: 1, PublishedVersionID: versionID, Infrastructure: true,
 			HasAvgDifficulty: true, AvgDifficulty: 3.33, HasTaskCount: true, TaskNames: []string{"Recon", "Exploit", "Report"}, MatchedCount: 1, AvailableCount: 7}}, nil)
 	q.EXPECT().ListVersionVariantDevices(gomock.Any(), []uuid.UUID{versionID}).Return([]postgres.ListVersionVariantDevicesRow{{
