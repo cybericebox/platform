@@ -1190,7 +1190,8 @@ type Querier interface {
 	// Every grant of a group (platform, event and module), newest first, with the names of the role and of the object.
 	ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListAccessGroupGrantsRow, error)
 	ListAccessGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListAccessGroupMembersRow, error)
-	ListAccessGroups(ctx context.Context, includeArchived bool) ([]ListAccessGroupsRow, error)
+	// roles: the keys of the roles the group holds now, on everything, at an event or at a module.
+	ListAccessGroups(ctx context.Context, arg ListAccessGroupsParams) ([]ListAccessGroupsRow, error)
 	// The changes of the grants, newest first; before_id is the last entry of the page before.
 	ListAccessJournal(ctx context.Context, arg ListAccessJournalParams) ([]ListAccessJournalRow, error)
 	// What the access screens read: the roles of one person, the journal of the grants and the names of the objects.

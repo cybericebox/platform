@@ -78,8 +78,15 @@ func (f *fakeRepo) LockAccessGroup(_ context.Context, g uuid.UUID) (postgres.Loc
 	}
 	return postgres.LockAccessGroupRow{ID: g, ArchivedAt: row.ArchivedAt}, nil
 }
-func (f *fakeRepo) ListAccessGroups(context.Context, bool) ([]postgres.ListAccessGroupsRow, error) {
-	return nil, nil
+func (f *fakeRepo) ListAccessGroups(_ context.Context, a postgres.ListAccessGroupsParams) ([]postgres.ListAccessGroupsRow, error) {
+	var out []postgres.ListAccessGroupsRow
+	for g := range f.groups {
+		if a.MemberID.Valid && !slices.Contains(f.members[g], a.MemberID.UUID) {
+			continue
+		}
+		out = append(out, postgres.ListAccessGroupsRow{ID: g, Roles: []string{rights.RoleObserver}})
+	}
+	return out, nil
 }
 func (f *fakeRepo) UpdateAccessGroup(_ context.Context, a postgres.UpdateAccessGroupParams) (postgres.UpdateAccessGroupRow, error) {
 	f.groups[a.ID].Name = a.Name
@@ -338,6 +345,30 @@ func TestGetGroupShowsMembersOnlyToAGroupManager(t *testing.T) {
 	h, ctx := setup(rights.RoleFullAccess, nil)
 	_, err := h.uc.GetGroup(ctx, id())
 	isErr(t, err, accessGroupModel.ErrGroupNotFound)
+}
+
+func TestListGroupsShowsRolesAndFindsByAPersonOnlyForAGroupManager(t *testing.T) {
+	user := id()
+	for role, manages := range map[string]bool{rights.RoleFullAccess: true, rights.RoleObserver: false} {
+		h, ctx := setup(role, nil)
+		with := h.repo.addGroup(false)
+		h.repo.addGroup(false)
+		h.repo.members[with] = []uuid.UUID{user}
+
+		all, err := h.uc.ListGroups(ctx, accessGroup.Filter{})
+		require.NoError(t, err)
+		require.Len(t, all, 2)
+		assert.Equal(t, manages, all[0].Roles != nil, role)
+
+		found, err := h.uc.ListGroups(ctx, accessGroup.Filter{MemberID: &user})
+		require.NoError(t, err)
+		if !manages {
+			assert.Empty(t, found, role)
+			continue
+		}
+		require.Len(t, found, 1)
+		assert.Equal(t, with, found[0].ID)
+	}
 }
 
 func TestACallWithoutASessionIsRefused(t *testing.T) {

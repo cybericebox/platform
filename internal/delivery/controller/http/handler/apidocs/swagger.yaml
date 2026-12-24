@@ -48,6 +48,12 @@ definitions:
         type: array
       Name:
         type: string
+      Roles:
+        description: 'Roles is filled in the list for a holder of access.groups.manage:
+          the keys of the roles the group holds now, on anything.'
+        items:
+          type: string
+        type: array
       UpdatedAt:
         type: string
     type: object
@@ -67,6 +73,12 @@ definitions:
         type: integer
       Name:
         type: string
+      Roles:
+        description: 'Roles is filled in the list for a holder of access.groups.manage:
+          the keys of the roles the group holds now, on anything.'
+        items:
+          type: string
+        type: array
       UpdatedAt:
         type: string
     type: object
@@ -18208,6 +18220,10 @@ paths:
         in: query
         name: archived
         type: boolean
+      - description: only the groups this person is in; for a holder of access.groups.manage
+        in: query
+        name: member
+        type: string
       produces:
       - application/json
       responses:

@@ -354,12 +354,29 @@ func (q *Queries) ListAccessGroupMembers(ctx context.Context, groupID uuid.UUID)
 
 const listAccessGroups = `-- name: ListAccessGroups :many
 SELECT g.id, g.name, g.description, g.created_by, g.created_at, g.updated_at, g.archived_at,
-       (SELECT count(*) FROM access_group_members m WHERE m.group_id = g.id)::bigint AS member_count
+       (SELECT count(*) FROM access_group_members m WHERE m.group_id = g.id)::bigint AS member_count,
+       ARRAY(SELECT DISTINCT held.role_key
+             FROM (SELECT p.role_key FROM access_grants p
+                   WHERE p.subject_type = 'group' AND p.subject_id = g.id AND (p.expires_at IS NULL OR p.expires_at > now())
+                   UNION ALL
+                   SELECT e.role_key FROM event_access_grants e
+                   WHERE e.subject_type = 'group' AND e.subject_id = g.id AND (e.expires_at IS NULL OR e.expires_at > now())
+                   UNION ALL
+                   SELECT x.role_key FROM module_access_grants x
+                   WHERE x.subject_type = 'group' AND x.subject_id = g.id AND (x.expires_at IS NULL OR x.expires_at > now())) held
+             ORDER BY held.role_key)::text[] AS roles
 FROM access_groups g
 WHERE ($1::boolean OR g.archived_at IS NULL)
+  AND ($2::uuid IS NULL
+    OR EXISTS (SELECT 1 FROM access_group_members m WHERE m.group_id = g.id AND m.user_id = $2::uuid))
 ORDER BY lower(g.name), g.id
 LIMIT 500
 `
+
+type ListAccessGroupsParams struct {
+	IncludeArchived bool          `json:"include_archived"`
+	MemberID        uuid.NullUUID `json:"member_id"`
+}
 
 type ListAccessGroupsRow struct {
 	ID          uuid.UUID          `json:"id"`
@@ -370,10 +387,12 @@ type ListAccessGroupsRow struct {
 	UpdatedAt   time.Time          `json:"updated_at"`
 	ArchivedAt  pgtype.Timestamptz `json:"archived_at"`
 	MemberCount int64              `json:"member_count"`
+	Roles       []string           `json:"roles"`
 }
 
-func (q *Queries) ListAccessGroups(ctx context.Context, includeArchived bool) ([]ListAccessGroupsRow, error) {
-	rows, err := q.db.Query(ctx, listAccessGroups, includeArchived)
+// roles: the keys of the roles the group holds now, on everything, at an event or at a module.
+func (q *Queries) ListAccessGroups(ctx context.Context, arg ListAccessGroupsParams) ([]ListAccessGroupsRow, error) {
+	rows, err := q.db.Query(ctx, listAccessGroups, arg.IncludeArchived, arg.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -390,6 +409,7 @@ func (q *Queries) ListAccessGroups(ctx context.Context, includeArchived bool) ([
 			&i.UpdatedAt,
 			&i.ArchivedAt,
 			&i.MemberCount,
+			&i.Roles,
 		); err != nil {
 			return nil, err
 		}

@@ -17,10 +17,23 @@ WHERE id = $1
 FOR UPDATE;
 
 -- name: ListAccessGroups :many
+-- roles: the keys of the roles the group holds now, on everything, at an event or at a module.
 SELECT g.id, g.name, g.description, g.created_by, g.created_at, g.updated_at, g.archived_at,
-       (SELECT count(*) FROM access_group_members m WHERE m.group_id = g.id)::bigint AS member_count
+       (SELECT count(*) FROM access_group_members m WHERE m.group_id = g.id)::bigint AS member_count,
+       ARRAY(SELECT DISTINCT held.role_key
+             FROM (SELECT p.role_key FROM access_grants p
+                   WHERE p.subject_type = 'group' AND p.subject_id = g.id AND (p.expires_at IS NULL OR p.expires_at > now())
+                   UNION ALL
+                   SELECT e.role_key FROM event_access_grants e
+                   WHERE e.subject_type = 'group' AND e.subject_id = g.id AND (e.expires_at IS NULL OR e.expires_at > now())
+                   UNION ALL
+                   SELECT x.role_key FROM module_access_grants x
+                   WHERE x.subject_type = 'group' AND x.subject_id = g.id AND (x.expires_at IS NULL OR x.expires_at > now())) held
+             ORDER BY held.role_key)::text[] AS roles
 FROM access_groups g
 WHERE (sqlc.arg(include_archived)::boolean OR g.archived_at IS NULL)
+  AND (sqlc.narg(member_id)::uuid IS NULL
+    OR EXISTS (SELECT 1 FROM access_group_members m WHERE m.group_id = g.id AND m.user_id = sqlc.narg(member_id)::uuid))
 ORDER BY lower(g.name), g.id
 LIMIT 500;
 
