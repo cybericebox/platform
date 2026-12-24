@@ -467,8 +467,17 @@ func (u *Groups) RemoveMember(ctx context.Context, groupID, userID uuid.UUID) er
 	return nil
 }
 
-// ListGroupGrants lists the grants of a group.
+// ListGroupGrants lists the grants of a group. A reason is a free text about people: only for who reads personal data.
 func (u *Groups) ListGroupGrants(ctx context.Context, groupID uuid.UUID) ([]Grant, error) {
+	s, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	access, err := u.rights.Access(ctx, s.UserID, rights.All())
+	if err != nil {
+		return nil, platformErr(err, "Failed to check the access")
+	}
+	personal := access.Active.Has(rights.UsersPersonal)
 	if _, err := u.repo.GetAccessGroup(ctx, groupID); err != nil {
 		return nil, notFoundOr(err, "Failed to read the access group")
 	}
@@ -480,7 +489,10 @@ func (u *Groups) ListGroupGrants(ctx context.Context, groupID uuid.UUID) ([]Gran
 	for i, r := range rows {
 		out[i] = Grant{ID: r.ID, Scope: r.ScopeType, EventID: idPtr(r.EventID), ModuleID: idPtr(r.ModuleID), Role: r.RoleKey,
 			RoleName: r.RoleName, ObjectName: r.ObjectName, GrantedBy: idPtr(r.GrantedBy), GrantedAt: r.GrantedAt,
-			ExpiresAt: timePtr(r.ExpiresAt), Reason: r.Reason}
+			ExpiresAt: timePtr(r.ExpiresAt)}
+		if personal {
+			out[i].Reason = r.Reason
+		}
 	}
 	return out, nil
 }

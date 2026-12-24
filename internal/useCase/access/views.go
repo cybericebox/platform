@@ -84,13 +84,13 @@ type JournalEntry struct {
 	// ObjectDeleted reports that the event or module of the change is gone, so there is no name and nothing to open.
 	ObjectDeleted bool
 	GroupID       *uuid.UUID
-	GroupName   string
+	GroupName     string
 	// AddedRights and RemovedRights are what a change of a role did to its rights.
 	AddedRights   []string
 	RemovedRights []string
 	Role          string
-	RoleName    string
-	Reason      string
+	RoleName      string
+	Reason        string
 }
 
 // Journal is a page of the changes of the grants, newest first; more reports that an older page follows.

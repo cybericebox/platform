@@ -171,8 +171,8 @@ func object(c *gin.Context) (accessUseCase.Object, bool) {
 }
 
 type rightResponse struct {
-	Right        string   `json:"Right"`
-	Object       string   `json:"Object"`
+	Right  string `json:"Right"`
+	Object string `json:"Object"`
 	// Section is the part of the screen of roles the right belongs to.
 	Section      string   `json:"Section"`
 	AllOnly      bool     `json:"AllOnly"`
@@ -632,13 +632,13 @@ type journalEntryResponse struct {
 	SubjectEmail  string     `json:"SubjectEmail"`
 	ObjectDeleted bool       `json:"ObjectDeleted"`
 	GroupID       *uuid.UUID `json:"GroupID"`
-	GroupName   string     `json:"GroupName"`
+	GroupName     string     `json:"GroupName"`
 	// AddedRights and RemovedRights are what a change of a role did to its rights.
 	AddedRights   []string `json:"AddedRights"`
 	RemovedRights []string `json:"RemovedRights"`
-	Role        string     `json:"Role"`
-	RoleName    string     `json:"RoleName"`
-	Reason      string     `json:"Reason"`
+	Role          string   `json:"Role"`
+	RoleName      string   `json:"RoleName"`
+	Reason        string   `json:"Reason"`
 }
 
 type journalResponse struct {
