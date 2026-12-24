@@ -75,6 +75,7 @@ describe("IdentityConfirmDialog", () => {
     await act(async () => { root.render(<IdentityConfirmDialog />) })
   })
   afterEach(() => {
+    vi.restoreAllMocks()
     act(() => root.unmount())
     vi.unstubAllGlobals()
     document.body.innerHTML = ""
@@ -146,16 +147,43 @@ describe("IdentityConfirmDialog", () => {
     expect(result).toEqual({})
   })
 
-  it("REAUTH_REQUIRED goes to a new sign-in", async () => {
-    const here = "https://id.cybericebox.local/profile/"
-    vi.stubGlobal("location", { ...window.location, href: here, origin: "https://id.cybericebox.local", replace: vi.fn() })
+  const fakeWindow = () => ({ closed: false, opener: null, location: { replace: vi.fn() }, focus: vi.fn(), close: vi.fn() })
+  const opens = () => {
+    const win = fakeWindow()
+    vi.spyOn(window, "open").mockReturnValue(win as unknown as Window)
+    return win
+  }
+  const address = (win: ReturnType<typeof fakeWindow>) => new URL(win.location.replace.mock.calls[0][0] as string)
+
+  it("a sign-in too old for the password happens in the window, over the page that stays", async () => {
+    const win = opens()
+    const here = window.location.href
     stepUpAnswer = () => refusal(403, 60429)
     await startAction()
     await type(input("identity-code"), "123456")
     await click(button("Підтвердити"))
-    const url = new URL(window.location.href === here ? vi.mocked(window.location.replace).mock.calls[0][0] as string : window.location.href)
+    const url = address(win)
+    expect(url.pathname).toBe("/step-up/")
+    expect(url.searchParams.get("window")).toBe("1")
+    expect(url.searchParams.get("return_to")).toBe(here)
+    expect(window.location.href).toBe(here)
+    expect(top().textContent).toContain("Підтвердіть у вікні, що відкрилося.")
+  })
+
+  it("the recovery code is taken in the window, and the dialog goes on once the server says so", async () => {
+    const win = opens()
+    const result = await startAction()
+    await click(button("Увійти за кодом відновлення"))
+    const url = address(win)
     expect(url.pathname).toBe("/sign-in/")
     expect(url.searchParams.get("reauth")).toBe("1")
+    expect(url.searchParams.get("return_to")).toContain("/step-up/?window=1&")
+    confirmed = true
+    status = { ...factors, StepUpMethod: "recovery-code", StepUpExpiresAt: new Date(Date.now() + 60_000).toISOString() }
+    await act(async () => { window.dispatchEvent(new Event("focus")) })
+    await tick()
+    expect(win.close).toHaveBeenCalled()
+    expect(result.value).toBeDefined()
   })
 
   it("the methods fail to load: error with a retry, nothing to confirm", async () => {
