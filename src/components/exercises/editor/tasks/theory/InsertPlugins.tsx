@@ -40,7 +40,7 @@ const $isBlank = (node: LexicalNode) => $isParagraphNode(node) && node.getTextCo
 export type Spot = { key: NodeKey; place: "replace" | "before" | "after" }
 
 /** Puts an insert into the text: at the spot, else in place of the empty line of the caret, or at the caret. */
-export function $putInsert(block: ContentFormValues, spot?: Spot): void {
+export function $putInsert(block: ContentFormValues, spot?: Spot): NodeKey {
   const node = $createInsertNode(block)
   const chosen = spot ? $getNodeByKey(spot.key) : null
   const target = chosen ?? $currentBlock()
@@ -55,6 +55,7 @@ export function $putInsert(block: ContentFormValues, spot?: Spot): void {
     node.insertAfter(next)
   }
   if ($isParagraphNode(next)) next.selectStart()
+  return node.getKey()
 }
 
 /** The blocks an insert is added with. */
