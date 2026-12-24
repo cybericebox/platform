@@ -3,8 +3,10 @@ package eventStageRepo
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/gofrs/uuid"
@@ -14,6 +16,7 @@ import (
 )
 
 type Queries interface {
+	GetEventPartNamesShown(ctx context.Context, eventID uuid.UUID) (bool, error)
 	CreateEventStage(ctx context.Context, arg postgres.CreateEventStageParams) (postgres.EventStage, error)
 	GetEventStage(ctx context.Context, arg postgres.GetEventStageParams) (postgres.EventStage, error)
 	ListEventStages(ctx context.Context, eventID uuid.UUID) ([]postgres.EventStage, error)
@@ -49,6 +52,15 @@ func (r *Repository) Get(ctx context.Context, eventID, id uuid.UUID) (eventModel
 		return eventModel.Stage{}, err
 	}
 	return ToDomain(row), nil
+}
+
+// NamesShown is the organizer's choice to name the parts before they open; off for an event without settings.
+func (r *Repository) NamesShown(ctx context.Context, eventID uuid.UUID) (bool, error) {
+	shown, err := r.q.GetEventPartNamesShown(ctx, eventID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return shown, err
 }
 
 // List returns the event's stages in time order.

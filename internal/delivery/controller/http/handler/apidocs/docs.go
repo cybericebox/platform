@@ -5372,6 +5372,12 @@ const docTemplate = `{
                         "description": "screen link token, for clients that cannot send the header",
                         "name": "token",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "NextChangeAt of an earlier answer: the read is held until that moment",
+                        "name": "at",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -6182,6 +6188,12 @@ const docTemplate = `{
                         "name": "blockID",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "NextChangeAt of an earlier answer: the read is held until that moment",
+                        "name": "at",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -38885,6 +38897,10 @@ const docTemplate = `{
                 "ShowFinishCountdown": {
                     "type": "boolean"
                 },
+                "ShowPartNamesBeforeOpen": {
+                    "description": "ShowPartNamesBeforeOpen: parts that have not opened are named to participants, guests and hall screens.",
+                    "type": "boolean"
+                },
                 "ShowStartCountdown": {
                     "description": "Participant countdown on the challenges and results pages.",
                     "type": "boolean"
@@ -44042,6 +44058,10 @@ const docTemplate = `{
                 "ShowFinishCountdown": {
                     "type": "boolean"
                 },
+                "ShowPartNamesBeforeOpen": {
+                    "description": "ShowPartNamesBeforeOpen omitted keeps the current value.",
+                    "type": "boolean"
+                },
                 "ShowStartCountdown": {
                     "description": "Countdown fields omitted keep the current value.",
                     "type": "boolean"
@@ -48058,6 +48078,9 @@ const docTemplate = `{
                         "type": "integer"
                     }
                 },
+                "NextChangeAt": {
+                    "type": "string"
+                },
                 "Screen": {
                     "description": "Screen is the screen the link belongs to.",
                     "allOf": [
@@ -48065,6 +48088,10 @@ const docTemplate = `{
                             "$ref": "#/definitions/eventself.liveScreenIdentityResponse"
                         }
                     ]
+                },
+                "ServerNow": {
+                    "description": "ServerNow is the server's clock; NextChangeAt the moment the next withheld part name is due (null when none).",
+                    "type": "string"
                 },
                 "Stages": {
                     "description": "Stages in the event order; the screen timer counts to the current\nstage end or the next stage start. Empty for an event without stages.",
@@ -48083,6 +48110,10 @@ const docTemplate = `{
                 },
                 "Name": {
                     "type": "string"
+                },
+                "Number": {
+                    "description": "Number is the place of the part in time order; Name is empty until the part opens, unless the organizer shows it.",
+                    "type": "integer"
                 },
                 "OpensAt": {
                     "type": "string"

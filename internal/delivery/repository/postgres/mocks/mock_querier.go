@@ -6875,6 +6875,21 @@ func (mr *MockQuerierMockRecorder) GetEventPageGate(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventPageGate", reflect.TypeOf((*MockQuerier)(nil).GetEventPageGate), ctx, arg)
 }
 
+// GetEventPartNamesShown mocks base method.
+func (m *MockQuerier) GetEventPartNamesShown(ctx context.Context, eventID uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventPartNamesShown", ctx, eventID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventPartNamesShown indicates an expected call of GetEventPartNamesShown.
+func (mr *MockQuerierMockRecorder) GetEventPartNamesShown(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventPartNamesShown", reflect.TypeOf((*MockQuerier)(nil).GetEventPartNamesShown), ctx, eventID)
+}
+
 // GetEventParticipant mocks base method.
 func (m *MockQuerier) GetEventParticipant(ctx context.Context, arg postgres.GetEventParticipantParams) (postgres.EventParticipant, error) {
 	m.ctrl.T.Helper()

@@ -200,6 +200,9 @@ func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID,
 		if err := cfg.Update(in.toConfigInput(*cfg), now, by); err != nil {
 			return err
 		}
+		if in.ShowPartNamesBeforeOpen != nil {
+			cfg.ShowPartNamesBeforeOpen = *in.ShowPartNamesBeforeOpen
+		}
 		if in.BoardView != nil {
 			if !in.BoardView.Valid() {
 				return eventConfigModel.ErrBoardViewInvalid.Err()

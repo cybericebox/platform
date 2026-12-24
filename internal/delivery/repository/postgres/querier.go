@@ -813,6 +813,7 @@ type Querier interface {
 	GetEventMinTeamSize(ctx context.Context, eventID uuid.UUID) (int32, error)
 	GetEventPageBySlug(ctx context.Context, arg GetEventPageBySlugParams) (EventPage, error)
 	GetEventPageGate(ctx context.Context, arg GetEventPageGateParams) (EventPageGate, error)
+	GetEventPartNamesShown(ctx context.Context, eventID uuid.UUID) (bool, error)
 	GetEventParticipant(ctx context.Context, arg GetEventParticipantParams) (EventParticipant, error)
 	// One participant for the manager's detail view: the same joined columns as
 	// the moderation list, the role in the team, and their own attempt figures

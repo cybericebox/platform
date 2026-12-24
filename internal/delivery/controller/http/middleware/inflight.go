@@ -84,8 +84,13 @@ func TransferRoutes() []string {
 	}
 }
 
-// heldPageRoute serves a page read that may be held until a moment (?at=).
-const heldPageRoute = "/api/events/:id/content/pages/:slug"
+// heldRoutes serve reads that may be held until a moment (?at=).
+var heldRoutes = map[string]bool{
+	"/api/events/:id/content/pages/:slug":                  true,
+	"/api/events/:id/content/pages/:slug/results/:blockID": true,
+	"/api/events/:id/results/screen":                       true,
+	"/api/events/self/live-screen":                         true,
+}
 
 type internalListenerKey struct{}
 
@@ -202,7 +207,7 @@ func (l *InflightLimiter) Handle(ctx *gin.Context) {
 	switch {
 	case exemptFromRateLimit[path]:
 		class, wait = inflightStreams, 0
-	case path == heldPageRoute && ctx.Query("at") != "":
+	case heldRoutes[path] && ctx.Query("at") != "":
 		// A read held until its moment sleeps and keeps no database connection: it takes its own slots, or a
 		// whole hall would fill the general ones. Refused, the page reads at its moment instead.
 		class, wait = inflightHolds, 0

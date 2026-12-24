@@ -70,3 +70,8 @@ WHERE id = sqlc.arg(id)
   AND event_id = sqlc.arg(event_id)
   AND status = 0
 RETURNING *;
+
+-- name: GetEventPartNamesShown :one
+SELECT show_part_names_before_open
+FROM event_configs
+WHERE event_id = sqlc.arg(event_id);

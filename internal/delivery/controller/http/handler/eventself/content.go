@@ -62,17 +62,12 @@ func (h *Handler) publicPage(ctx *gin.Context) {
 	}
 	page, err := h.readPublicPage(ctx, eventID, "")
 	if err == nil {
-		if wait, held := holdFor(ctx.Query("at"), time.Now()); held {
-			// The caller was checked above; nothing of the moment leaves before it: the page is read again after the wait.
-			timer := time.NewTimer(wait)
-			defer timer.Stop()
-			select {
-			case <-ctx.Request.Context().Done():
-				ctx.Abort()
+		// The caller was checked above; nothing of the moment leaves before it: the page is read again after the wait.
+		if at := ctx.Query("at"); at != "" {
+			if !holdUntil(ctx, at) {
 				return
-			case <-timer.C:
 			}
-			page, err = h.readPublicPage(ctx, eventID, ctx.Query("at"))
+			page, err = h.readPublicPage(ctx, eventID, at)
 		}
 	}
 	if err != nil {
@@ -107,6 +102,23 @@ func holdFor(at string, now time.Time) (time.Duration, bool) {
 	return wait + holdMargin, true
 }
 
+// holdUntil waits for the moment at when it is close enough to wait for; false when the reader has gone meanwhile.
+func holdUntil(ctx *gin.Context, at string) bool {
+	wait, held := holdFor(at, time.Now())
+	if !held {
+		return true
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-ctx.Request.Context().Done():
+		ctx.Abort()
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
 // readPublicPage reads a page for the caller. Guests are all answered alike, so many of them asking at one moment share
 // one read; key tells the reads of different moments apart.
 func (h *Handler) readPublicPage(ctx *gin.Context, eventID uuid.UUID, key string) (eventUseCase.PublicEventPageView, error) {
@@ -132,6 +144,7 @@ func (h *Handler) readPublicPage(ctx *gin.Context, eventID uuid.UUID, key string
 // @Param id path string true "event ID"
 // @Param slug path string true "page slug"
 // @Param blockID path string true "results block ID"
+// @Param at query string false "NextChangeAt of an earlier answer: the read is held until that moment"
 // @Success 200 {object} response.Response{data=liveScreenResponse}
 // @Router /events/{id}/content/pages/{slug}/results/{blockID} [get]
 func (h *Handler) resultsBlock(ctx *gin.Context) {
@@ -139,7 +152,16 @@ func (h *Handler) resultsBlock(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	view, err := h.useCase.ResultsBlockScreen(ctx, eventID, eventUseCase.ResultsBlockRef{Slug: ctx.Param("slug"), BlockID: ctx.Param("blockID")}, resultsAccess(ctx, eventID))
+	read := func() (eventUseCase.LiveScreenView, error) {
+		return h.useCase.ResultsBlockScreen(ctx, eventID, eventUseCase.ResultsBlockRef{Slug: ctx.Param("slug"), BlockID: ctx.Param("blockID")}, resultsAccess(ctx, eventID))
+	}
+	view, err := read()
+	if at := ctx.Query("at"); err == nil && at != "" {
+		if !holdUntil(ctx, at) {
+			return
+		}
+		view, err = read()
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -167,6 +189,12 @@ func (h *Handler) resultsScreen(ctx *gin.Context) {
 		return
 	}
 	view, err := h.useCase.ResultsPageScreen(ctx, eventID, resultsAccess(ctx, eventID))
+	if at := ctx.Query("at"); err == nil && at != "" {
+		if !holdUntil(ctx, at) {
+			return
+		}
+		view, err = h.useCase.ResultsPageScreen(ctx, eventID, resultsAccess(ctx, eventID))
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

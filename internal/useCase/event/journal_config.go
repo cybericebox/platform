@@ -37,6 +37,7 @@ func configFacts(before, after eventConfigModel.EventConfig) (b, a eventJournalM
 	put("allow_pseudonyms", before.AllowPseudonyms, after.AllowPseudonyms)
 	put("show_difficulty", before.ShowDifficulty, after.ShowDifficulty)
 	put("board_view", before.BoardView.String(), after.BoardView.String())
+	put("part_names_before_open", before.ShowPartNamesBeforeOpen, after.ShowPartNamesBeforeOpen)
 	put("hint_charge_mode", int(before.HintChargeMode), int(after.HintChargeMode))
 	put("max_flag_attempts", limit(before.MaxFlagAttempts), limit(after.MaxFlagAttempts))
 	put("task_reveal_mode", string(before.TaskRevealMode), string(after.TaskRevealMode))

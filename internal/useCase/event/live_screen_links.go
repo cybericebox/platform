@@ -38,6 +38,9 @@ type LiveScreenView struct {
 	ScreenName string
 	Layout     eventContentModel.LiveLayout
 	Stages     []LiveScreenStageView
+	// ServerNow is the server's clock; NextChangeAt the moment the next withheld part name is due (nil when none).
+	ServerNow    time.Time
+	NextChangeAt *time.Time
 }
 
 // LiveScreenVersionView is the light check of an open screen: reload the
@@ -50,6 +53,8 @@ type LiveScreenVersionView struct {
 // LiveScreenStageView is a stage as the live screen timer needs it: its name
 // and window, in the event order.
 type LiveScreenStageView struct {
+	// Number is the place of the part in time order, from 1: what a reader calls it while Name is withheld.
+	Number   int
 	Name     string
 	OpensAt  time.Time
 	ClosesAt time.Time
@@ -211,11 +216,12 @@ func (u *EventUseCase) GetLiveScreen(ctx context.Context, eventID uuid.UUID, tok
 	if err != nil {
 		return LiveScreenView{}, err
 	}
-	stages, err := u.stages.List(ctx, eventID)
+	now := time.Now()
+	stages, next, err := u.screenParts(ctx, eventID, false, now)
 	if err != nil {
-		return LiveScreenView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
+		return LiveScreenView{}, err
 	}
-	return LiveScreenView{Event: info, ScreenID: display.ID, ScreenName: display.Name, Layout: display.Layout, Stages: toLiveScreenStages(publicStages(stages))}, nil
+	return LiveScreenView{Event: info, ScreenID: display.ID, ScreenName: display.Name, Layout: display.Layout, Stages: stages, ServerNow: now, NextChangeAt: next}, nil
 }
 
 // publicStages are the parts a hall screen may name: all but a part that waits for its button (its plan is the organizer's).
@@ -237,5 +243,8 @@ func toLiveScreenStages(stages []eventModel.Stage) []LiveScreenStageView {
 		out = append(out, LiveScreenStageView{Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].OpensAt.Before(out[j].OpensAt) })
+	for i := range out {
+		out[i].Number = i + 1
+	}
 	return out
 }

@@ -119,6 +119,19 @@ func (q *Queries) DeleteEventStage(ctx context.Context, arg DeleteEventStagePara
 	return result.RowsAffected(), nil
 }
 
+const getEventPartNamesShown = `-- name: GetEventPartNamesShown :one
+SELECT show_part_names_before_open
+FROM event_configs
+WHERE event_id = $1
+`
+
+func (q *Queries) GetEventPartNamesShown(ctx context.Context, eventID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, getEventPartNamesShown, eventID)
+	var show_part_names_before_open bool
+	err := row.Scan(&show_part_names_before_open)
+	return show_part_names_before_open, err
+}
+
 const getEventStage = `-- name: GetEventStage :one
 SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight, closed_early_from
 FROM event_stages

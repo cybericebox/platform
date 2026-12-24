@@ -74,7 +74,8 @@ SET participation            = $2,
     show_own_points              = sqlc.arg(show_own_points),
     results_detail               = sqlc.arg(results_detail),
     team_detail             = sqlc.arg(team_detail),
-    board_view                   = sqlc.arg(board_view)
+    board_view                   = sqlc.arg(board_view),
+    show_part_names_before_open  = sqlc.arg(show_part_names_before_open)
 WHERE event_id = $1
   AND updated_at IS NOT DISTINCT FROM sqlc.arg(expected_updated_at);
 
