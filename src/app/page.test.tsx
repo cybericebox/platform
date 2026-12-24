@@ -800,7 +800,7 @@ describe('exercises catalog — W4 scope, rights and badges', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'admin.ex.col.difficulty' }))
     await closePopover()
     expect(screen.getByText('Ада Лавлейс')).toBeInTheDocument()
-    expect(screen.getByLabelText('exercises.difficulty.value')).toHaveTextContent('admin.ex.difficulty.medium3,5')
+    expect(screen.getByLabelText('exercises.difficulty.value')).toHaveTextContent('admin.ex.difficulty.hard3,5')
     expect(screen.getByLabelText('exercises.difficulty.none')).toHaveTextContent('—')
     expect(screen.getByLabelText('exercises.author.unknown')).toHaveTextContent('—')
     expect(screen.getByLabelText('exercises.variants.none')).toHaveTextContent('—')
@@ -834,7 +834,7 @@ describe('exercises catalog — W4 scope, rights and badges', () => {
     expect(screen.getByRole('dialog')).toBe(range)
     fireEvent.keyDown(within(range).getByRole('button', { name: 'exercises.filter.difficulty.fromLabel' }), { key: 'ArrowDown' })
     fireEvent.click(await screen.findByRole('menuitemradio', { name: 'admin.ex.difficulty.easy' }))
-    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith(expect.objectContaining({ authors: ['u1'], difficultyMin: 3 })))
+    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith(expect.objectContaining({ authors: ['u1'], difficultyMin: 2 })))
   })
 
   it('filters by author and difficulty range from the chips', async () => {
@@ -848,8 +848,8 @@ describe('exercises catalog — W4 scope, rights and badges', () => {
     const range = await addFilter('exercises.filter.difficulty.label')
     fireEvent.keyDown(within(range).getByRole('button', { name: 'exercises.filter.difficulty.fromLabel' }), { key: 'ArrowDown' })
     fireEvent.click(await screen.findByRole('menuitemradio', { name: 'admin.ex.difficulty.easy' }))
-    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith(expect.objectContaining({ authors: ['u1'], difficultyMin: 3 })))
-    expect(window.location.search).toBe('?author=u1&dmin=3')
+    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith(expect.objectContaining({ authors: ['u1'], difficultyMin: 2 })))
+    expect(window.location.search).toBe('?author=u1&dmin=2')
   })
 
   it('opens the filters as a sheet on a phone', async () => {

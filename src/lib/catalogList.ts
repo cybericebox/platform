@@ -60,12 +60,12 @@ export function statusQuery(statuses: StatusFilter[]): string[] {
 }
 
 /** Difficulty levels, easiest first: the average is shown as the level it rounds to. */
-export const DIFFICULTY_LEVELS = ["elementary", "trivial", "easy", "medium", "hard", "insane"] as const
+export const DIFFICULTY_LEVELS = ["elementary", "easy", "medium", "hard", "expert"] as const
 export type DifficultyLevel = (typeof DIFFICULTY_LEVELS)[number]
 
-/** The level (1..6) an average rounds to (half up, like the server filter). */
+/** The level (1..5) an average rounds to (half up, like the server filter). */
 export function difficultyLevel(average: number): number {
-  return Math.min(6, Math.max(1, Math.floor(average + 0.5)))
+  return Math.min(5, Math.max(1, Math.floor(average + 0.5)))
 }
 
 /** The level name of an average. */
@@ -88,7 +88,7 @@ export type CatalogFilters = {
   notTags: string[]
   statuses: StatusFilter[]
   authors: string[]
-  /** The rounded average difficulty, levels 1..6 inclusive; null = no bound. */
+  /** The rounded average difficulty, levels 1..5 inclusive; null = no bound. */
   difficultyMin: number | null
   difficultyMax: number | null
   scope: ScopeFilter
@@ -132,7 +132,7 @@ function unique(values: string[]): string[] {
 
 function level(raw: string | null): number | null {
   const value = raw === null || raw.trim() === "" ? NaN : Number(raw)
-  return Number.isInteger(value) && value >= 1 && value <= 6 ? value : null
+  return Number.isInteger(value) && value >= 1 && value <= 5 ? value : null
 }
 
 /**

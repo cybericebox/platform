@@ -33,7 +33,7 @@ import type {
 const BASE = "/api/exercises"
 
 export type VersionStatus = "draft" | "published" | "unpublished" | "checkpoint"
-export type Difficulty = "elementary" | "trivial" | "easy" | "medium" | "hard" | "insane"
+export type Difficulty = "elementary" | "easy" | "medium" | "hard" | "expert"
 /**
  * "node" is a device with an image; the former value "container" is read as a node with the container profile.
  * A VPN or an Internet gateway is a device of its own kind: one implicit port (eth0) and its own small settings.

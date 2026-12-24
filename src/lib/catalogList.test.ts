@@ -70,7 +70,7 @@ describe("filters and the URL", () => {
   })
 
   it("ignores unknown values", () => {
-    const parsed = filtersFromSearch("?status=bogus&status=all&scope=all&infra=maybe&sort=owner&dir=up&dmin=0&dmax=7&notag=", false)
+    const parsed = filtersFromSearch("?status=bogus&status=all&scope=all&infra=maybe&sort=owner&dir=up&dmin=0&dmax=6&notag=", false)
     expect(parsed).toEqual(defaultFilters(false))
     expect(filtersFromSearch("?dmin=two&dmax=3.5", true)).toMatchObject({ difficultyMin: null, difficultyMax: null })
   })
@@ -104,15 +104,15 @@ describe("filters and the URL", () => {
 })
 
 describe("difficulty level", () => {
-  it("rounds the average half up to a level 1..6", () => {
+  it("rounds the average half up to a level 1..5", () => {
     expect(difficultyLevel(1)).toBe(1)
     expect(difficultyLevel(2.49)).toBe(2)
     expect(difficultyLevel(2.5)).toBe(3)
-    expect(difficultyLevel(5.5)).toBe(6)
+    expect(difficultyLevel(5.5)).toBe(5)
     expect(difficultyLevel(0.2)).toBe(1)
-    expect(difficultyLevel(9)).toBe(6)
-    expect(difficultyName(3.33)).toBe("easy")
-    expect(difficultyName(3.5)).toBe("medium")
+    expect(difficultyLevel(9)).toBe(5)
+    expect(difficultyName(3.33)).toBe("medium")
+    expect(difficultyName(3.5)).toBe("hard")
   })
 })
 

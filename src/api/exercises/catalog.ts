@@ -82,7 +82,7 @@ export type ExerciseListItem = ExerciseOwnership & {
   AuthorID: string | null
   /** First and last name of the author; "" when unknown. */
   AuthorName: string
-  /** Mean level (1 elementary … 6 insane) of the first variant's subtasks; null without one. */
+  /** Mean level (1 elementary … 5 expert) of the first variant's subtasks; null without one. */
   AvgDifficulty: number | null
   /** Subtasks of that same first variant; null without a variant. */
   TaskCount: number | null
@@ -165,7 +165,7 @@ export type ExercisesPageFilter = {
   /** Any of these server statuses (published, changed, draft_only, archived, none). */
   statuses?: string[]
   authors?: string[]
-  /** Rounded average difficulty level bounds 1..6, inclusive. */
+  /** Rounded average difficulty level bounds 1..5, inclusive. */
   difficultyMin?: number
   difficultyMax?: number
   archived?: ArchivedFilter
