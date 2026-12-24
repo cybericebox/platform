@@ -41,6 +41,14 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 	}
 	var source eventModel.Event
 	if in.CopyFromEventID != uuid.Nil {
+		// Before anything of the source is read or counted: the copy shows it to whoever asked.
+		may, err := mayCopyEvent(ctx, in.CopyFromEventID, in.CreatedBy)
+		if err != nil {
+			return EventView{}, err
+		}
+		if !may {
+			return EventView{}, eventModel.ErrEventNotFound.Err()
+		}
 		if source, err = u.events.GetByID(ctx, in.CopyFromEventID); err != nil {
 			if repositoryTools.IsObjectNotFoundError(err) {
 				return EventView{}, eventModel.ErrEventNotFound.Err()
@@ -81,6 +89,11 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 	}
 	if u.uow == nil {
 		return EventView{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
+	}
+	if in.CopyFromEventID != uuid.Nil {
+		if err = u.requireModulesForCopy(ctx, in.CopyFromEventID, in.CreatedBy); err != nil {
+			return EventView{}, err
+		}
 	}
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
@@ -228,6 +241,17 @@ func (u *EventUseCase) ListEvents(ctx context.Context, f ListEventsFilter) (Even
 
 func (u *EventUseCase) listEvents(ctx context.Context, f ListEventsFilter) (EventsListResult, error) {
 	now := time.Now()
+	// only narrows the list to these events; nil: no narrowing.
+	var only []uuid.UUID
+	if f.CopySourceFor != uuid.Nil {
+		ids, all, err := copySources(ctx, f.CopySourceFor)
+		if err != nil {
+			return EventsListResult{}, err
+		}
+		if !all {
+			only = ids
+		}
+	}
 	limit := f.PageSize
 	if limit <= 0 || limit > pagination.MaxPageSize {
 		limit = pagination.DefaultPageSize
@@ -268,6 +292,7 @@ func (u *EventUseCase) listEvents(ctx context.Context, f ListEventsFilter) (Even
 			StartTo:          f.StartTo,
 			Infrastructure:   f.Infrastructure,
 			NeedsReservation: f.NeedsReservation,
+			Only:             only,
 			OrganizerID:      uuid.NullUUID{UUID: f.OrganizerID, Valid: f.OrganizerID != uuid.Nil},
 		}
 		rows, err := u.events.ListPage(ctx, params)
@@ -313,6 +338,7 @@ func (u *EventUseCase) listEvents(ctx context.Context, f ListEventsFilter) (Even
 		CursorCreatedAt: curTs,
 		CursorID:        curID,
 		Limit:           int32(limit + 1),
+		Only:            only,
 	})
 	if err != nil {
 		return EventsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list events").Err()
@@ -330,7 +356,7 @@ func (u *EventUseCase) listEvents(ctx context.Context, f ListEventsFilter) (Even
 	if hasMore && len(events) > 0 {
 		next = events[len(events)-1].ID
 	}
-	total, err := u.events.Count(ctx, f.Search)
+	total, err := u.events.Count(ctx, f.Search, only)
 	if err != nil {
 		return EventsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count events").Err()
 	}

@@ -223,7 +223,7 @@ func TestListEventsCursor_KeysetAndCount(t *testing.T) {
 		t.Fatalf("page3 (cursored past a) must be empty, got %v err=%v", idsOfEvents(page3), err)
 	}
 
-	total, err := db.Queries.CountEvents(ctx, "")
+	total, err := db.Queries.CountEvents(ctx, postgres.CountEventsParams{})
 	if err != nil || total != 3 {
 		t.Fatalf("CountEvents: count=%d err=%v", total, err)
 	}

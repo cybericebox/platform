@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -185,6 +186,52 @@ func copyEventManagers(
 		}
 	}
 	return nil
+}
+
+// requireModulesForCopy refuses to copy an event whose modules the caller may not add: copying connects every one of
+// them, so it needs the use of each catalog module and the right to copy each module of the event itself. The
+// refusal names those modules (eventExerciseModel.ContextModules), so the organiser knows whose author to ask.
+func (u *EventUseCase) requireModulesForCopy(ctx context.Context, sourceID, by uuid.UUID) error {
+	sets, err := u.eventExercises.List(ctx, sourceID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event exercises").Err()
+	}
+	var missing []string
+	for _, set := range sets {
+		if set.Status != eventExerciseModel.StatusActive {
+			continue
+		}
+		module, err := u.exercises.GetByID(ctx, set.ExerciseID)
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to get exercise").Err()
+		}
+		var held bool
+		switch {
+		case !module.IsEventScoped():
+			held, err = u.exercises.UsableBy(ctx, module.ID, by, sourceID)
+		default:
+			// The event's own module goes with its flags and solution, so it needs the right to copy it; a copy of a
+			// catalog module needs that right on the original too.
+			held, err = rights.Can(ctx, by, rights.ModuleCopy, rights.Module(module.ID, sourceID))
+			if err == nil && held && module.ForkedFromExerciseID.Valid {
+				if held, err = rights.Can(ctx, by, rights.ModuleCopy, rights.Module(module.ForkedFromExerciseID.UUID, uuid.Nil)); err == nil && !held {
+					// The module to ask for is the one the copy was made from.
+					module, err = u.exercises.GetByID(ctx, module.ForkedFromExerciseID.UUID)
+				}
+			}
+		}
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+		}
+		if !held && !slices.Contains(missing, module.Name) {
+			missing = append(missing, module.Name)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	slices.Sort(missing)
+	return eventExerciseModel.ErrEventExerciseNotAvailable.WithPublicContext(eventExerciseModel.ContextModules, missing).Err()
 }
 
 // copyTaskSets copies the active sets of the source: the same catalog version, or, for a set the source event owns,
@@ -379,25 +426,7 @@ func (u *EventUseCase) copiedExercise(
 			Err()
 	}
 	if !source.IsEventScoped() {
-		// Connecting a module to the new event is an add like any other: who copies the event needs the use of it.
-		usable, useErr := exercises.UsableBy(ctx, source.ID, by, newEventID)
-		if useErr != nil {
-			return uuid.Nil, uuid.Nil, nil, model.ErrPlatform.WithError(useErr).WithMessage("Failed to check exercise access").Err()
-		}
-		if !usable {
-			return uuid.Nil, uuid.Nil, nil, eventExerciseModel.ErrEventExerciseNotAvailable.Err()
-		}
 		return set.ExerciseID, set.ExerciseVersionID, nil, nil
-	}
-	// The event's own copy of a catalog module is copied again: that needs the right to copy the module.
-	if source.ForkedFromExerciseID.Valid {
-		held, heldErr := rights.Can(ctx, by, rights.ModuleCopy, rights.Module(source.ForkedFromExerciseID.UUID, uuid.Nil))
-		if heldErr != nil {
-			return uuid.Nil, uuid.Nil, nil, heldErr
-		}
-		if !held {
-			return uuid.Nil, uuid.Nil, nil, eventExerciseModel.ErrEventExerciseNotAvailable.Err()
-		}
 	}
 	pinned, err := exercises.GetVersion(ctx, set.ExerciseVersionID)
 	if err != nil {

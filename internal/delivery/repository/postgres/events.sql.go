@@ -66,10 +66,17 @@ SELECT count(*)
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
+  AND (NOT $2::boolean OR id = ANY ($3::uuid[]))
 `
 
-func (q *Queries) CountEvents(ctx context.Context, search string) (int64, error) {
-	row := q.db.QueryRow(ctx, countEvents, search)
+type CountEventsParams struct {
+	Search   string      `json:"search"`
+	Narrowed bool        `json:"narrowed"`
+	OnlyIds  []uuid.UUID `json:"only_ids"`
+}
+
+func (q *Queries) CountEvents(ctx context.Context, arg CountEventsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countEvents, arg.Search, arg.Narrowed, arg.OnlyIds)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -169,28 +176,31 @@ SELECT count(*)
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
-  AND ($2::text = '' OR
-    CASE WHEN archive_at IS NOT NULL AND archive_at <= $3::timestamptz THEN 'archived'
-         WHEN available_from > $3::timestamptz THEN 'not_available'
-         WHEN NOT lifecycle_configured OR publish_at > $3::timestamptz THEN 'not_published'
-         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $3::timestamptz THEN 'withdrawn'
-         WHEN NOT event_started(start_at, start_mode, started_at, $3::timestamptz) THEN 'published'
-         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $3::timestamptz)
-           OR (finish_at IS NOT NULL AND finish_at <= $3::timestamptz) THEN 'finished'
-         ELSE 'started' END = $2::text)
-  AND ($4::timestamptz IS NULL OR start_at >= $4::timestamptz)
-  AND ($5::timestamptz IS NULL OR start_at < $5::timestamptz)
-  AND ($6::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = $6::uuid))
-  AND ($7::text = '' OR infrastructure_allowed = ($7::text = 'true'))
-  AND ($8::text = '' OR (infrastructure_allowed AND lifecycle_configured
-       AND (archive_at IS NULL OR archive_at > $3::timestamptz)
-       AND (manual_finished_at IS NULL OR manual_finished_at > $3::timestamptz)
-       AND (finish_at IS NULL OR finish_at > $3::timestamptz)
+  AND (NOT $2::boolean OR id = ANY ($3::uuid[]))
+  AND ($4::text = '' OR
+    CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 'archived'
+         WHEN available_from > $5::timestamptz THEN 'not_available'
+         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 'not_published'
+         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 'withdrawn'
+         WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 'published'
+         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
+           OR (finish_at IS NOT NULL AND finish_at <= $5::timestamptz) THEN 'finished'
+         ELSE 'started' END = $4::text)
+  AND ($6::timestamptz IS NULL OR start_at >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR start_at < $7::timestamptz)
+  AND ($8::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = $8::uuid))
+  AND ($9::text = '' OR infrastructure_allowed = ($9::text = 'true'))
+  AND ($10::text = '' OR (infrastructure_allowed AND lifecycle_configured
+       AND (archive_at IS NULL OR archive_at > $5::timestamptz)
+       AND (manual_finished_at IS NULL OR manual_finished_at > $5::timestamptz)
+       AND (finish_at IS NULL OR finish_at > $5::timestamptz)
        AND NOT EXISTS (SELECT 1 FROM resource_reservations r WHERE r.event_id = events.id AND r.kind = 'event' AND r.canceled_at IS NULL)))
 `
 
 type CountEventsPageParams struct {
 	Search           string             `json:"search"`
+	Narrowed         bool               `json:"narrowed"`
+	OnlyIds          []uuid.UUID        `json:"only_ids"`
 	Status           string             `json:"status"`
 	Now              time.Time          `json:"now"`
 	StartFrom        pgtype.Timestamptz `json:"start_from"`
@@ -203,6 +213,8 @@ type CountEventsPageParams struct {
 func (q *Queries) CountEventsPage(ctx context.Context, arg CountEventsPageParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countEventsPage,
 		arg.Search,
+		arg.Narrowed,
+		arg.OnlyIds,
 		arg.Status,
 		arg.Now,
 		arg.StartFrom,
@@ -756,21 +768,26 @@ SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, create
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
-  AND (created_at, id) < ($2::timestamptz, $3::uuid)
+  AND (NOT $2::boolean OR id = ANY ($3::uuid[]))
+  AND (created_at, id) < ($4::timestamptz, $5::uuid)
 ORDER BY created_at DESC, id DESC
-LIMIT $4
+LIMIT $6
 `
 
 type ListEventsCursorParams struct {
-	Search          string    `json:"search"`
-	CursorCreatedAt time.Time `json:"cursor_created_at"`
-	CursorID        uuid.UUID `json:"cursor_id"`
-	LimitVal        int32     `json:"limit_val"`
+	Search          string      `json:"search"`
+	Narrowed        bool        `json:"narrowed"`
+	OnlyIds         []uuid.UUID `json:"only_ids"`
+	CursorCreatedAt time.Time   `json:"cursor_created_at"`
+	CursorID        uuid.UUID   `json:"cursor_id"`
+	LimitVal        int32       `json:"limit_val"`
 }
 
 func (q *Queries) ListEventsCursor(ctx context.Context, arg ListEventsCursorParams) ([]Event, error) {
 	rows, err := q.db.Query(ctx, listEventsCursor,
 		arg.Search,
+		arg.Narrowed,
+		arg.OnlyIds,
 		arg.CursorCreatedAt,
 		arg.CursorID,
 		arg.LimitVal,
@@ -872,67 +889,70 @@ SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, create
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
-  AND ($2::text = '' OR
-    CASE WHEN archive_at IS NOT NULL AND archive_at <= $3::timestamptz THEN 'archived'
-         WHEN available_from > $3::timestamptz THEN 'not_available'
-         WHEN NOT lifecycle_configured OR publish_at > $3::timestamptz THEN 'not_published'
-         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $3::timestamptz THEN 'withdrawn'
-         WHEN NOT event_started(start_at, start_mode, started_at, $3::timestamptz) THEN 'published'
-         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $3::timestamptz)
-           OR (finish_at IS NOT NULL AND finish_at <= $3::timestamptz) THEN 'finished'
-         ELSE 'started' END = $2::text)
-  AND ($4::timestamptz IS NULL OR start_at >= $4::timestamptz)
-  AND ($5::timestamptz IS NULL OR start_at < $5::timestamptz)
-  AND ($6::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = $6::uuid))
-  AND ($7::text = '' OR infrastructure_allowed = ($7::text = 'true'))
-  AND ($8::text = '' OR (infrastructure_allowed AND lifecycle_configured
-       AND (archive_at IS NULL OR archive_at > $3::timestamptz)
-       AND (manual_finished_at IS NULL OR manual_finished_at > $3::timestamptz)
-       AND (finish_at IS NULL OR finish_at > $3::timestamptz)
+  AND (NOT $2::boolean OR id = ANY ($3::uuid[]))
+  AND ($4::text = '' OR
+    CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 'archived'
+         WHEN available_from > $5::timestamptz THEN 'not_available'
+         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 'not_published'
+         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 'withdrawn'
+         WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 'published'
+         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
+           OR (finish_at IS NOT NULL AND finish_at <= $5::timestamptz) THEN 'finished'
+         ELSE 'started' END = $4::text)
+  AND ($6::timestamptz IS NULL OR start_at >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR start_at < $7::timestamptz)
+  AND ($8::uuid IS NULL OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = events.id AND h.user_id = $8::uuid))
+  AND ($9::text = '' OR infrastructure_allowed = ($9::text = 'true'))
+  AND ($10::text = '' OR (infrastructure_allowed AND lifecycle_configured
+       AND (archive_at IS NULL OR archive_at > $5::timestamptz)
+       AND (manual_finished_at IS NULL OR manual_finished_at > $5::timestamptz)
+       AND (finish_at IS NULL OR finish_at > $5::timestamptz)
        AND NOT EXISTS (SELECT 1 FROM resource_reservations r WHERE r.event_id = events.id AND r.kind = 'event' AND r.canceled_at IS NULL)))
 ORDER BY
-  CASE WHEN $9::text = 'tag' AND $10::text = 'asc' THEN lower(tag) END ASC,
-  CASE WHEN $9::text = 'tag' AND $10::text = 'desc' THEN lower(tag) END DESC,
-  CASE WHEN $9::text = 'name' AND $10::text = 'asc' THEN lower(internal_name) END ASC,
-  CASE WHEN $9::text = 'name' AND $10::text = 'desc' THEN lower(internal_name) END DESC,
-  CASE WHEN $9::text = 'status' AND $10::text = 'asc' THEN
-    CASE WHEN archive_at IS NOT NULL AND archive_at <= $3::timestamptz THEN 6
-         WHEN available_from > $3::timestamptz THEN 0
-         WHEN NOT lifecycle_configured OR publish_at > $3::timestamptz THEN 1
-         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $3::timestamptz THEN 5
-         WHEN NOT event_started(start_at, start_mode, started_at, $3::timestamptz) THEN 2
-         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $3::timestamptz)
-           OR (finish_at IS NOT NULL AND finish_at <= $3::timestamptz) THEN 4
+  CASE WHEN $11::text = 'tag' AND $12::text = 'asc' THEN lower(tag) END ASC,
+  CASE WHEN $11::text = 'tag' AND $12::text = 'desc' THEN lower(tag) END DESC,
+  CASE WHEN $11::text = 'name' AND $12::text = 'asc' THEN lower(internal_name) END ASC,
+  CASE WHEN $11::text = 'name' AND $12::text = 'desc' THEN lower(internal_name) END DESC,
+  CASE WHEN $11::text = 'status' AND $12::text = 'asc' THEN
+    CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 6
+         WHEN available_from > $5::timestamptz THEN 0
+         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 1
+         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 5
+         WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 2
+         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
+           OR (finish_at IS NOT NULL AND finish_at <= $5::timestamptz) THEN 4
          ELSE 3 END END ASC,
-  CASE WHEN $9::text = 'status' AND $10::text = 'desc' THEN
-    CASE WHEN archive_at IS NOT NULL AND archive_at <= $3::timestamptz THEN 6
-         WHEN available_from > $3::timestamptz THEN 0
-         WHEN NOT lifecycle_configured OR publish_at > $3::timestamptz THEN 1
-         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $3::timestamptz THEN 5
-         WHEN NOT event_started(start_at, start_mode, started_at, $3::timestamptz) THEN 2
-         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $3::timestamptz)
-           OR (finish_at IS NOT NULL AND finish_at <= $3::timestamptz) THEN 4
+  CASE WHEN $11::text = 'status' AND $12::text = 'desc' THEN
+    CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 6
+         WHEN available_from > $5::timestamptz THEN 0
+         WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 1
+         WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 5
+         WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 2
+         WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
+           OR (finish_at IS NOT NULL AND finish_at <= $5::timestamptz) THEN 4
          ELSE 3 END END DESC,
-  CASE WHEN $9::text = 'availableFrom' AND $10::text = 'asc' THEN available_from END ASC,
-  CASE WHEN $9::text = 'availableFrom' AND $10::text = 'desc' THEN available_from END DESC,
-  CASE WHEN $9::text = 'archiveAt' AND $10::text = 'asc' THEN archive_at END ASC NULLS LAST,
-  CASE WHEN $9::text = 'archiveAt' AND $10::text = 'desc' THEN archive_at END DESC NULLS LAST,
-  CASE WHEN $9::text = 'updated' AND $10::text = 'asc' THEN updated_at END ASC,
-  CASE WHEN $9::text = 'updated' AND $10::text = 'desc' THEN updated_at END DESC,
-  CASE WHEN $9::text = 'start' AND $10::text = 'asc' THEN start_at END ASC,
-  CASE WHEN $9::text = 'start' AND $10::text = 'desc' THEN start_at END DESC,
-  CASE WHEN $9::text = 'participants' AND $10::text = 'asc' THEN (SELECT count(*) FROM event_participants x WHERE x.event_id = events.id AND x.status = 2) END ASC,
-  CASE WHEN $9::text = 'participants' AND $10::text = 'desc' THEN (SELECT count(*) FROM event_participants x WHERE x.event_id = events.id AND x.status = 2) END DESC,
-  CASE WHEN $9::text = 'teams' AND $10::text = 'asc' THEN (SELECT count(*) FROM event_teams x WHERE x.event_id = events.id AND NOT x.moderators AND NOT x.individual) END ASC,
-  CASE WHEN $9::text = 'teams' AND $10::text = 'desc' THEN (SELECT count(*) FROM event_teams x WHERE x.event_id = events.id AND NOT x.moderators AND NOT x.individual) END DESC,
-  CASE WHEN $9::text = 'stands' AND $10::text = 'asc' THEN (SELECT count(*) FROM event_team_stands x JOIN event_teams t ON t.id = x.event_team_id WHERE x.event_id = events.id AND NOT t.moderators AND x.status = 2) END ASC,
-  CASE WHEN $9::text = 'stands' AND $10::text = 'desc' THEN (SELECT count(*) FROM event_team_stands x JOIN event_teams t ON t.id = x.event_team_id WHERE x.event_id = events.id AND NOT t.moderators AND x.status = 2) END DESC,
+  CASE WHEN $11::text = 'availableFrom' AND $12::text = 'asc' THEN available_from END ASC,
+  CASE WHEN $11::text = 'availableFrom' AND $12::text = 'desc' THEN available_from END DESC,
+  CASE WHEN $11::text = 'archiveAt' AND $12::text = 'asc' THEN archive_at END ASC NULLS LAST,
+  CASE WHEN $11::text = 'archiveAt' AND $12::text = 'desc' THEN archive_at END DESC NULLS LAST,
+  CASE WHEN $11::text = 'updated' AND $12::text = 'asc' THEN updated_at END ASC,
+  CASE WHEN $11::text = 'updated' AND $12::text = 'desc' THEN updated_at END DESC,
+  CASE WHEN $11::text = 'start' AND $12::text = 'asc' THEN start_at END ASC,
+  CASE WHEN $11::text = 'start' AND $12::text = 'desc' THEN start_at END DESC,
+  CASE WHEN $11::text = 'participants' AND $12::text = 'asc' THEN (SELECT count(*) FROM event_participants x WHERE x.event_id = events.id AND x.status = 2) END ASC,
+  CASE WHEN $11::text = 'participants' AND $12::text = 'desc' THEN (SELECT count(*) FROM event_participants x WHERE x.event_id = events.id AND x.status = 2) END DESC,
+  CASE WHEN $11::text = 'teams' AND $12::text = 'asc' THEN (SELECT count(*) FROM event_teams x WHERE x.event_id = events.id AND NOT x.moderators AND NOT x.individual) END ASC,
+  CASE WHEN $11::text = 'teams' AND $12::text = 'desc' THEN (SELECT count(*) FROM event_teams x WHERE x.event_id = events.id AND NOT x.moderators AND NOT x.individual) END DESC,
+  CASE WHEN $11::text = 'stands' AND $12::text = 'asc' THEN (SELECT count(*) FROM event_team_stands x JOIN event_teams t ON t.id = x.event_team_id WHERE x.event_id = events.id AND NOT t.moderators AND x.status = 2) END ASC,
+  CASE WHEN $11::text = 'stands' AND $12::text = 'desc' THEN (SELECT count(*) FROM event_team_stands x JOIN event_teams t ON t.id = x.event_team_id WHERE x.event_id = events.id AND NOT t.moderators AND x.status = 2) END DESC,
   created_at DESC, id DESC
-LIMIT $12 OFFSET $11
+LIMIT $14 OFFSET $13
 `
 
 type ListEventsPageParams struct {
 	Search           string             `json:"search"`
+	Narrowed         bool               `json:"narrowed"`
+	OnlyIds          []uuid.UUID        `json:"only_ids"`
 	Status           string             `json:"status"`
 	Now              time.Time          `json:"now"`
 	StartFrom        pgtype.Timestamptz `json:"start_from"`
@@ -949,6 +969,8 @@ type ListEventsPageParams struct {
 func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) ([]Event, error) {
 	rows, err := q.db.Query(ctx, listEventsPage,
 		arg.Search,
+		arg.Narrowed,
+		arg.OnlyIds,
 		arg.Status,
 		arg.Now,
 		arg.StartFrom,

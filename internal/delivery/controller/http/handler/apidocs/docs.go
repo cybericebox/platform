@@ -4904,6 +4904,12 @@ const docTemplate = `{
                         "description": "page size",
                         "name": "pageSize",
                         "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "only the events the caller may copy",
+                        "name": "copySource",
+                        "in": "query"
                     }
                 ],
                 "responses": {

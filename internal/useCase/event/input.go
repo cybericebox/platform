@@ -133,6 +133,8 @@ type ListEventsFilter struct {
 	Infrastructure     string
 	// NeedsReservation "true": only the stand events that have not finished and have no reservation.
 	NeedsReservation string
+	// CopySourceFor keeps the events this person may copy.
+	CopySourceFor uuid.UUID
 }
 
 // UpdateConfigInput carries the general config fields plus Participation.

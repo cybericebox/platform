@@ -1561,18 +1561,18 @@ func (mr *MockQuerierMockRecorder) CountEventTeamsTable(ctx, arg any) *gomock.Ca
 }
 
 // CountEvents mocks base method.
-func (m *MockQuerier) CountEvents(ctx context.Context, search string) (int64, error) {
+func (m *MockQuerier) CountEvents(ctx context.Context, arg postgres.CountEventsParams) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CountEvents", ctx, search)
+	ret := m.ctrl.Call(m, "CountEvents", ctx, arg)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CountEvents indicates an expected call of CountEvents.
-func (mr *MockQuerierMockRecorder) CountEvents(ctx, search any) *gomock.Call {
+func (mr *MockQuerierMockRecorder) CountEvents(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEvents", reflect.TypeOf((*MockQuerier)(nil).CountEvents), ctx, search)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEvents", reflect.TypeOf((*MockQuerier)(nil).CountEvents), ctx, arg)
 }
 
 // CountEventsFacet mocks base method.
