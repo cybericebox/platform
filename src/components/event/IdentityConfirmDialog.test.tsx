@@ -1,76 +1,133 @@
 // @vitest-environment jsdom
-import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/i18n/t", () => ({t: (key: string) => key}));
-vi.mock("./EventLoading", () => ({EventLoading: () => <div>loading</div>}));
+const mock = { get: vi.fn() }
+vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
+vi.mock("./EventLoading", () => ({ EventLoading: ({ message }: { message?: string }) => <div>{message}</div> }))
 
-import {confirmIdentity} from "@/lib/identityConfirm";
-import {confirmable} from "@/api/stepUp";
-import {IdentityConfirmDialog} from "./IdentityConfirmDialog";
+import { confirmable } from "@/api/stepUp"
+import { CONFIRM_POLL_MS } from "@/lib/confirmWindow"
+import { confirmIdentity } from "@/lib/identityConfirm"
+import { CONFIRMED_MS, IdentityConfirmDialog } from "./IdentityConfirmDialog"
 
-const none = {HasSecondFactor: false, TOTPEnabled: false, Passkeys: 0, StepUpMethod: null, StepUpExpiresAt: null};
-const json = (status: number, code: number, data?: unknown) => new Response(JSON.stringify({Status: {Code: code}, Data: data}), {status, headers: {"content-type": "application/json"}});
+const none = { HasSecondFactor: true, TOTPEnabled: true, Passkeys: 1, StepUpMethod: null, StepUpExpiresAt: null }
+const fresh = (seconds = 60) => ({ ...none, StepUpMethod: "passkey", StepUpExpiresAt: new Date(Date.now() + seconds * 1000).toISOString() })
+const fakeWindow = () => ({ closed: false, opener: window as Window | null, location: { replace: vi.fn() }, focus: vi.fn(), close: vi.fn() })
 
 describe("IdentityConfirmDialog", () => {
-    let status: object;
-    const posts: unknown[] = [];
-    beforeEach(() => {
-        status = none;
-        posts.length = 0;
-        HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {this.open = true;};
-        HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {this.open = false;};
-        vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-            if (url.endsWith("/second-factor")) return json(200, 10000, status);
-            if (url.endsWith("/account")) return json(200, 10000, {HasPassword: true});
-            posts.push(JSON.parse(String(init?.body)));
-            return json(200, 10000);
-        }));
-    });
-    afterEach(() => {cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks();});
+  let status: object
+  beforeEach(() => {
+    vi.useFakeTimers(); status = none; mock.get.mockReset(); mock.get.mockImplementation(async () => status)
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false }
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ Data: await mock.get() }), { headers: { "content-type": "application/json" } })))
+  })
+  afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
-    const ask = async () => {
-        let result!: Promise<boolean>;
-        await act(async () => {result = confirmIdentity();});
-        return {result};
-    };
-    const press = (name: string) => fireEvent.click(screen.getByRole("button", {name, hidden: true}));
+  const tick = (ms = CONFIRM_POLL_MS) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const ask = async () => {
+    let result!: Promise<boolean>
+    await act(async () => { result = confirmIdentity() })
+    return { result }
+  }
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name, hidden: true }))
+  const opens = (win: ReturnType<typeof fakeWindow> | null) => vi.spyOn(window, "open").mockReturnValue(win as unknown as Window)
 
-    it("confirms with the password and the action goes on", async () => {
-        render(<IdentityConfirmDialog />);
-        const send = vi.fn().mockResolvedValueOnce(json(401, 53801)).mockResolvedValueOnce(json(200, 10000, "done"));
-        let answer!: Promise<Response>;
-        await act(async () => {answer = confirmable(send);});
-        fireEvent.change(await screen.findByLabelText("stepUp.password"), {target: {value: "secret"}});
-        press("stepUp.submit");
-        expect((await answer).status).toBe(200);
-        expect(posts).toEqual([{Method: "password", Password: "secret"}]);
-        expect(send).toHaveBeenCalledTimes(2);
-    });
+  it("opens the window of the sign-in site, waits, and says yes once the server holds the confirmation", async () => {
+    const win = fakeWindow()
+    const open = opens(win)
+    render(<IdentityConfirmDialog />)
+    const { result } = await ask()
+    expect(open).toHaveBeenCalledWith("", "cib-confirm", expect.stringContaining("width=480,height=640"))
+    expect(win.opener).toBeNull()
+    expect(win.location.replace).toHaveBeenCalledWith(expect.stringContaining("/step-up/?window=1&return_to="))
+    expect(screen.getByText("stepUp.windowWaiting")).toBeTruthy()
+    await tick()
+    expect(screen.getByRole("alertdialog", { hidden: true })).toBeTruthy()
+    status = fresh()
+    await tick()
+    await expect(result).resolves.toBe(true)
+    expect(win.close).toHaveBeenCalled()
+    await tick(CONFIRMED_MS)
+    expect(screen.queryByText("stepUp.title")).toBeNull()
+  })
 
-    it("sends the passkey to the sign-in site and goes on once the session is confirmed", async () => {
-        const open = vi.spyOn(window, "open").mockReturnValue(null);
-        status = {...none, HasSecondFactor: true, Passkeys: 1};
-        render(<IdentityConfirmDialog />);
-        const {result} = await ask();
-        await screen.findByText("stepUp.passkeyHint");
-        press("stepUp.submitPasskey");
-        expect(open).toHaveBeenCalledWith(expect.stringContaining("/step-up/?return_to="), "_blank", "noopener");
-        status = {...status, StepUpMethod: "passkey", StepUpExpiresAt: new Date(Date.now() + 60_000).toISOString()};
-        await act(async () => {window.dispatchEvent(new Event("focus"));});
-        await expect(result).resolves.toBe(true);
-        await waitFor(() => expect(screen.queryByText("stepUp.passkeyHint")).toBeNull());
-        expect(posts).toEqual([]);
-    });
+  it("takes nothing a window says for a confirmation", async () => {
+    opens(fakeWindow())
+    render(<IdentityConfirmDialog />)
+    let answered = false
+    const { result } = await ask()
+    void result.then(() => { answered = true })
+    await act(async () => { window.dispatchEvent(new MessageEvent("message", { data: { confirmed: true } })) })
+    await tick()
+    expect(answered).toBe(false)
+  })
 
-    it("a cancel says no, and the refusal reaches the caller", async () => {
-        render(<IdentityConfirmDialog />);
-        let answer!: Promise<Response>;
-        const send = vi.fn().mockResolvedValue(json(401, 53801));
-        await act(async () => {answer = confirmable(send);});
-        await screen.findByLabelText("stepUp.password");
-        press("common.cancel");
-        expect((await answer).status).toBe(401);
-        expect(send).toHaveBeenCalledTimes(1);
-    });
-});
+  it("does not take a confirmation the session had already when the server asked", async () => {
+    status = fresh()
+    opens(fakeWindow())
+    render(<IdentityConfirmDialog />)
+    let answered = false
+    const { result } = await ask()
+    void result.then(() => { answered = true })
+    await tick()
+    expect(answered).toBe(false)
+    status = fresh(300)
+    await tick()
+    await expect(result).resolves.toBe(true)
+  })
+
+  it("offers a button when the browser blocked the window, and opens it from that click", async () => {
+    const open = opens(null)
+    render(<IdentityConfirmDialog />)
+    await ask()
+    expect(screen.getByText("stepUp.windowBlocked")).toBeTruthy()
+    open.mockReturnValue(fakeWindow() as unknown as Window)
+    press("stepUp.submit")
+    expect(open).toHaveBeenCalledTimes(2)
+    expect(screen.getByText("stepUp.windowWaiting")).toBeTruthy()
+  })
+
+  it("says that the window was closed, opens it again, and still hears of a confirmation", async () => {
+    const win = fakeWindow()
+    const open = opens(win)
+    render(<IdentityConfirmDialog />)
+    const { result } = await ask()
+    win.closed = true
+    await tick()
+    expect(screen.getByText("stepUp.windowClosed")).toBeTruthy()
+    open.mockReturnValue(fakeWindow() as unknown as Window)
+    press("stepUp.windowAgain")
+    expect(open).toHaveBeenCalledTimes(2)
+    status = fresh()
+    await act(async () => { window.dispatchEvent(new Event("focus")) })
+    await expect(result).resolves.toBe(true)
+  })
+
+  it("a cancel says no, closes the window and stops asking the server", async () => {
+    const win = fakeWindow()
+    opens(win)
+    render(<IdentityConfirmDialog />)
+    const { result } = await ask()
+    press("common.cancel")
+    await expect(result).resolves.toBe(false)
+    expect(win.close).toHaveBeenCalled()
+    const asked = mock.get.mock.calls.length
+    await tick()
+    expect(mock.get).toHaveBeenCalledTimes(asked)
+  })
+
+  it("sends the refused request once more after the confirmation, and once only", async () => {
+    opens(fakeWindow())
+    render(<IdentityConfirmDialog />)
+    const refused = () => new Response(JSON.stringify({ Status: { Code: 53801 } }), { status: 401, headers: { "content-type": "application/json" } })
+    const send = vi.fn().mockResolvedValueOnce(refused()).mockResolvedValueOnce(new Response("{}"))
+    let answer!: Promise<Response>
+    await act(async () => { answer = confirmable(send) })
+    status = fresh()
+    await tick()
+    expect((await answer).status).toBe(200)
+    expect(send).toHaveBeenCalledTimes(2)
+  })
+})
