@@ -64,7 +64,7 @@ function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Co
   return <div className="flex w-72 max-w-full flex-col gap-3">
     {ops.length > 1 && <SelectMenu value={op} onChange={(next) => { const o = next as Op; apply({ op: o, v: isValueless(o) ? [] : values }) }} ariaLabel={t("admin.table.filterOperator")}
       options={ops.map((o) => ({ value: o, label: opText(o) }))} className="text-sm" />}
-    {def.type === "person" && <PersonSearch value={values[0] ?? ""} label={def.label} onPick={(id) => apply({ op: "is", v: [id] })} />}
+    {def.type === "person" && <PersonSearch values={values} label={def.label} onChange={(ids) => apply({ op: "in", v: ids })} />}
     {!isValueless(op) && def.type === "choice" && long && <Input type="search" value={find} onChange={(event) => setFind(event.target.value)} placeholder={t("admin.table.valueSearch")} aria-label={t("admin.table.valueSearch")} />}
     {!isValueless(op) && def.type === "choice" && <ul role={def.single ? "radiogroup" : undefined} aria-label={def.label} className="-mx-2 -my-1 flex max-h-64 flex-col overflow-y-auto px-0.5 py-0.5">
       {options.length === 0 && <li className="py-3 text-sm text-muted-foreground">{t("admin.table.nothingFound")}</li>}
@@ -111,7 +111,7 @@ export function FilterBar({ defs, bag, onChange, pinned, onPinned, facets }: {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState("")
   const byKey = useMemo(() => new Map(defs.map((d) => [d.key, d])), [defs])
-  const people = useUserNames(defs.filter((def) => def.type === "person").map((def) => bag[def.key]?.v[0]))
+  const people = useUserNames(defs.filter((def) => def.type === "person").flatMap((def) => bag[def.key]?.v ?? []))
   const chipKeys = [...new Set([...pinned, ...Object.keys(bag), ...pending])].filter((key) => byKey.has(key))
   const addable = defs.filter((d) => !chipKeys.includes(d.key) && d.label.toLowerCase().includes(search.trim().toLowerCase()))
 
@@ -133,8 +133,7 @@ export function FilterBar({ defs, bag, onChange, pinned, onPinned, facets }: {
     {chipKeys.map((key) => {
       const def = byKey.get(key)!
       const cond = bag[key]
-      const parts = chipParts(def, cond, opText, t("admin.table.yes"), t("admin.table.no"), t("admin.table.any"))
-      if (def.type === "person" && cond) parts.value = people[cond.v[0]]?.name ?? cond.v[0].slice(0, 8)
+      const parts = chipParts(def.type === "person" ? { ...def, options: cond?.v.map((id) => ({ value: id, label: people[id]?.name ?? id.slice(0, 8) })) } : def, cond, opText, t("admin.table.yes"), t("admin.table.no"), t("admin.table.any"))
       const isPinned = pinned.includes(key)
       return <Popover.Root key={key} open={open === key} onOpenChange={(next) => setOpen(next ? key : null)}>
         <span className={`inline-flex items-center overflow-hidden ${CONTROL_SHAPE}${cond ? " !border-[var(--ib-action)] !bg-[var(--ib-soft)]" : ""}`} data-filter={key}>

@@ -41,7 +41,11 @@ export function ErrorGroupsList() {
   const [url, setUrl] = useUrlState({ q: "", ref: "", kind: "", status: "open", period: "", page: "1", size: "50", sort: "lastSeen", dir: "desc" })
   const kinds = useMemo(() => url.kind.split(",").filter((value): value is ErrorKind => (ERROR_KINDS as readonly string[]).includes(value)), [url.kind])
   // Explicit "all" survives reloads: useUrlState removes empty values, and an absent status defaults to open.
-  const status = url.status === "all" || url.status === "" ? "" : (ERROR_STATUSES as readonly string[]).includes(url.status) ? url.status as ErrorStatus : "open"
+  const statuses = useMemo<ErrorStatus[]>(() => {
+    if (url.status === "all" || url.status === "") return []
+    const known = url.status.split(",").filter((value): value is ErrorStatus => (ERROR_STATUSES as readonly string[]).includes(value))
+    return known.length ? known : ["open"]
+  }, [url.status])
   const period = url.period in PERIODS ? url.period : ""
   const [qInput, setQInput] = useState(url.q)
   const q = useDebounced(qInput.trim())
@@ -69,14 +73,14 @@ export function ErrorGroupsList() {
   const [failure, setFailure] = useState<{ key: string; cause: unknown } | null>(null)
 
   const kindsKey = kinds.join(",")
-  const filterKey = `${kindsKey}|${status}|${period}|${q}|${request ?? ""}|${pageSize}|${page}`
+  const filterKey = `${kindsKey}|${statuses.join(",")}|${period}|${q}|${request ?? ""}|${pageSize}|${page}`
   const key = `${filterKey}|${reload}`
   const offset = (page - 1) * pageSize
 
   const currentFilters = useCallback((): ErrorFilters => ({
-    kinds, status, q, request,
+    kinds, statuses, q, request,
     from: period ? new Date(Date.now() - PERIODS[period as keyof typeof PERIODS]).toISOString() : undefined,
-  }), [kinds, status, q, request, period])
+  }), [kinds, statuses, q, request, period])
   const live = useRef({ currentFilters, pageSize, offset })
   useEffect(() => { live.current = { currentFilters, pageSize, offset } })
 
@@ -156,24 +160,24 @@ export function ErrorGroupsList() {
   const sort = (field: string) => setUrl({ sort: field, dir: sortField === field && sortDir === "asc" ? "desc" : "asc" })
   const state = failed ? "error" : !data ? "loading" : rows.length === 0 ? "empty" : null
   // The default status (open) is not a filter of the person's own, and "all" only widens it.
-  const filtered = !!(kinds.length || (status && status !== "open") || period || q || request)
+  const filtered = !!(kinds.length || (statuses.length && statuses.join() !== "open") || period || q || request)
   const resetFilters = () => { setQInput(""); setRefInput(""); setUrl({ q: "", ref: "", kind: "", status: "open", period: "", page: "1" }) }
   const setPage = (value: number) => setUrl({ page: String(value) })
   const resetPage = () => setUrl({ page: "1" })
 
   const defs: FilterDef[] = [
     { key: "kind", label: t("admin.errors.filter.kindLabel"), type: "choice", ops: ["in"], options: ERROR_KINDS.map((kind) => ({ value: kind, label: kindLabel(kind) })) },
-    { key: "status", label: t("admin.errors.filter.statusLabel"), type: "choice", single: true, ops: ["in"], options: ERROR_STATUSES.map((value) => ({ value, label: t(`admin.errors.status.${value}`) })) },
+    { key: "status", label: t("admin.errors.filter.statusLabel"), type: "choice", ops: ["in"], options: ERROR_STATUSES.map((value) => ({ value, label: t(`admin.errors.status.${value}`) })) },
     { key: "period", label: t("admin.errors.filter.periodLabel"), type: "choice", single: true, ops: ["in"], options: PERIOD_KEYS.map((value) => ({ value, label: t(`admin.errors.filter.period${cap(value)}`) })) },
     { key: "ref", label: t("admin.errors.filter.refLabel"), type: "text", ops: ["is"] },
   ]
   const bag: FilterBag = {
-    ...(kinds.length ? { kind: { op: "in", v: kinds } } : {}), ...(status ? { status: { op: "in", v: [status] } } : {}),
+    ...(kinds.length ? { kind: { op: "in", v: kinds } } : {}), ...(statuses.length ? { status: { op: "in", v: statuses } } : {}),
     ...(period ? { period: { op: "in", v: [period] } } : {}), ...(refInput.trim() ? { ref: { op: "is", v: [refInput.trim()] } } : {}),
   }
   const setBag = (next: FilterBag) => {
     setRefInput(next.ref?.v[0] ?? "")
-    setUrl({ kind: (next.kind?.v ?? []).join(","), status: next.status?.v[0] ?? "all", period: next.period?.v[0] ?? "", page: "1" })
+    setUrl({ kind: (next.kind?.v ?? []).join(","), status: next.status?.v.join(",") || "all", period: next.period?.v[0] ?? "", page: "1" })
   }
   const toolbar = canWrite && selected.size > 0
     ? <SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>

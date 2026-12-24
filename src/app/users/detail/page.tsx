@@ -222,7 +222,7 @@ function Detail() {
         badge={<>{!byAccess && <RoleBadge role={user.Role} />}<StatusBadge status={user.Status} /></>}
         actions={<>
           <PageMenu items={[
-            { label: t("admin.userDetail.auditLink"), icon: History, href: `/audit?actor=${encodeURIComponent(user.ID)}` },
+            { label: t("admin.userDetail.auditLink"), icon: History, href: `/audit?f.actor=in:${encodeURIComponent(user.ID)}` },
             acts && canResend && !resendBusy && { label: t("admin.userDetail.resendInvitation"), icon: Mail, onSelect: () => void resend() },
             acts && canSessions && { label: t("admin.userDetail.endSessions"), icon: LogOut, onSelect: () => access.act("users.status", () => { setSessionsError(null); setEndingSessions(true) }) },
             acts && canStatus && !blocked && { label: t("admin.userDetail.block"), icon: Ban, danger: true, onSelect: () => access.act("users.status", () => ask({ kind: "block" })) },

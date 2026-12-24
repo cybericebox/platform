@@ -6,7 +6,7 @@ import { X } from "lucide-react"
 import { listJournal, type JournalEntry, type JournalFilter } from "@/api/access"
 import { ColumnsMenu } from "@/components/table/ColumnsMenu"
 import { FilterBar } from "@/components/table/FilterBar"
-import { bagFromUrl, serializeCond, urlKey, type FilterBag, type FilterDef } from "@/components/table/filters"
+import { bagFromUrl, chosen, serializeCond, urlKey, type FilterBag, type FilterDef } from "@/components/table/filters"
 import { MoreFooter } from "@/components/table/MoreFooter"
 import { ResetFilters } from "@/components/table/ResetFilters"
 import { useTableView } from "@/components/table/view"
@@ -42,7 +42,7 @@ function JournalTable() {
     const options = sortRoles(roles).map((r) => ({ value: r.Key, label: roleName(r.Key, r.Name) }))
     return [
       ...(has("users.view") ? [{ key: "person", label: t("admin.access.journal.subject"), type: "person" } as const] : []),
-      { key: "role", label: t("admin.access.journal.role"), type: "choice", single: true, ops: ["in"], options: goneRole && !options.some((o) => o.value === goneRole.value) ? [...options, goneRole] : options },
+      { key: "role", label: t("admin.access.journal.role"), type: "choice", ops: ["in"], options: goneRole && !options.some((o) => o.value === goneRole.value) ? [...options, goneRole] : options },
     ]
   }, [t, has, roles, goneRole])
   const [url, setUrl] = useUrlState({ [urlKey("person")]: "", [urlKey("role")]: "" })
@@ -57,7 +57,7 @@ function JournalTable() {
   const [moreError, setMoreError] = useState<unknown>(null)
   const [reload, setReload] = useState(0)
   const latest = useRef(0)
-  const filter: JournalFilter = { personID: bag.person?.v[0], role: bag.role?.v[0], eventID: object?.kind === "event" ? object.id : undefined, moduleID: object?.kind === "module" ? object.id : undefined }
+  const filter: JournalFilter = { personIDs: chosen(bag, "person"), roles: chosen(bag, "role"), eventID: object?.kind === "event" ? object.id : undefined, moduleID: object?.kind === "module" ? object.id : undefined }
   const key = `${JSON.stringify(filter)}|${reload}`
 
   useEffect(() => {

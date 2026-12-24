@@ -50,7 +50,7 @@ export type ErrorGroupDetail = { Group: ErrorGroup; Samples: ErrorSample[]; Deli
 
 export type ErrorFilters = {
   kinds: ErrorKind[]
-  status: ErrorStatus | ""
+  statuses: ErrorStatus[]
   q: string
   /** Request-id prefix (8+ hex), from the reference number of a 500 page: groups with a sample of that request. */
   request?: string
@@ -71,7 +71,7 @@ export function parseReference(input: string): string | undefined {
 export function groupListPath(filters: ErrorFilters, limit: number, offset: number): string {
   const params = new URLSearchParams()
   if (filters.kinds.length) params.set("kind", filters.kinds.join(","))
-  if (filters.status) params.set("status", filters.status)
+  for (const status of filters.statuses) params.append("status", status)
   if (filters.q) params.set("q", filters.q)
   if (filters.request) params.set("request", filters.request)
   if (filters.from) params.set("from", filters.from)

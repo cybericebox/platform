@@ -36,6 +36,6 @@ describe("broadcast history", () => {
     render(<BroadcastsList />)
     expect(await screen.findByRole("link", { name: "Тема a" })).toHaveAttribute("href", "/notifications/broadcasts/detail?id=a")
     expect(screen.getByRole("link", { name: "Заголовок" })).toBeInTheDocument()
-    await waitFor(() => expect(api.list).toHaveBeenCalledWith(expect.objectContaining({ page: 1, sortBy: "created", sortDir: "desc", status: "", search: "" })))
+    await waitFor(() => expect(api.list).toHaveBeenCalledWith(expect.objectContaining({ page: 1, sortBy: "created", sortDir: "desc", statuses: [], search: "" })))
   })
 })

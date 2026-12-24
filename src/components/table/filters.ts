@@ -2,7 +2,7 @@
 // A page describes its fields once as FilterDefs. A filter bag is { [key]: { op, v: string[] } }; every value is a
 // string so the bag round-trips through the address (`f.<key>=op:v1,v2`) and a saved view unchanged.
 
-/** "person" keeps the id of one person; the chip and the editor show the name. */
+/** "person" keeps the ids of people; the chip and the editor show the names. */
 export type FilterType = "choice" | "text" | "number" | "boolean" | "date" | "person"
 export type FilterOption = { value: string; label: string }
 export type FilterDef = {
@@ -27,7 +27,7 @@ export const OPS_BY_TYPE: Record<FilterType, Op[]> = {
   number: ["gt", "gte", "lt", "eq", "empty", "not_empty"],
   boolean: ["is"],
   date: ["after", "before", "between"],
-  person: ["is"],
+  person: ["in"],
 }
 const VALUELESS = new Set<Op>(["empty", "not_empty"])
 const ALL_OPS = new Set<Op>(Object.values(OPS_BY_TYPE).flat())
@@ -43,6 +43,14 @@ export function isComplete(cond: Cond | undefined): cond is Cond {
   if (!cond || !ALL_OPS.has(cond.op)) return false
   if (cond.op === "between") return clean(cond.v).length >= 2
   return VALUELESS.has(cond.op) || clean(cond.v).length >= 1
+}
+
+/** The chosen values of a field; none when the condition is not complete. */
+export const chosen = (bag: FilterBag, key: string): string[] => (isComplete(bag[key]) ? bag[key].v : [])
+
+/** Every chosen value as a repeated parameter: the server takes any of them. */
+export function appendChosen(p: URLSearchParams, param: string, bag: FilterBag, key = param) {
+  for (const value of chosen(bag, key)) p.append(param, value)
 }
 
 export const urlKey = (key: string) => `f.${key}`

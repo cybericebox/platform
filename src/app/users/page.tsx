@@ -111,9 +111,9 @@ function UsersList() {
   // The page declares its fields once; the operators are the ones the API understands.
   const defs = useMemo<FilterDef[]>(() => [
     { key: "role", label: roleHeader, type: "choice", ops: ["in"], options: roleOptions },
-    { key: "status", label: t("admin.users.col.status"), type: "choice", single: true, ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.status.${value}`) })) },
+    { key: "status", label: t("admin.users.col.status"), type: "choice", ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.status.${value}`) })) },
     { key: "confirmed", label: t("admin.users.filterConfirmed"), type: "boolean", ops: ["is"] },
-    { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", single: true, ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: t(`admin.method.${value === "password" ? "email" : value}`) })) },
+    { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: t(`admin.method.${value === "password" ? "email" : value}`) })) },
     { key: "inactive", label: t("admin.users.filterInactive"), type: "number", ops: ["gte"] },
     ...people,
   ], [roleHeader, roleOptions, people, t])

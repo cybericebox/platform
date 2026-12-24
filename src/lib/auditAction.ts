@@ -16,6 +16,8 @@ export function auditVerb(method: string, route: string): string {
 // The longest prefix wins; the route is asked before the permission, since one permission covers several places.
 const ROUTE_SUBJECTS: [prefix: string, subject: string][] = [
   ["/api/settings/node-profiles", "nodeProfiles"], ["/api/mail", "mailSettings"], ["/api/image-registry", "imageRegistry"], ["/api/admin/audit-log", "audit"],
+  ["/api/infrastructure/agents", "agents"], ["/api/infrastructure/test-labs", "testLab"], ["/api/infrastructure/stands", "stands"], ["/api/notifications/banners", "banners"],
+  ["/api/notifications/settings", "notificationSettings"], ["/api/brain", "brain"],
 ]
 const SUBJECTS: [prefix: string, subject: string][] = [
   ["users.", "users"], ["roles.", "roles"], ["access.groups", "groups"], ["access.grants", "grants"], ["access.audit", "accessJournal"],
@@ -23,6 +25,10 @@ const SUBJECTS: [prefix: string, subject: string][] = [
   ["notifications.test", "testNotification"], ["notifications.broadcast", "broadcast"], ["notifications.banners", "banners"], ["analytics", "analytics"], ["infrastructure", "infrastructure"],
   ["events.staff", "eventStaff"], ["events.owner", "eventOwner"], ["events", "event"], ["exercises.elevations", "elevations"], ["exercises.audiences", "moduleAccess"], ["exercises.testlab", "testLab"], ["exercises", "module"],
   ["cyberbrain", "brain"],
+  // The rights of the current model; the ones above name the entries made before it.
+  ["roles.grant", "grants"], ["groups.", "groups"], ["audit.", "audit"], ["errors.", "errors"], ["settings.", "settings"], ["mail.", "mailSettings"], ["templates.", "templates"], ["broadcast.", "broadcast"],
+  ["infra.agents", "agents"], ["infra.", "infrastructure"], ["brain.", "brain"], ["module.access", "moduleAccess"], ["module.elevation", "elevations"], ["module.", "module"],
+  ["event.limits", "eventLimits"], ["event.answers", "attempts"], ["event.fairplay", "fairplay"], ["event.results", "scoreboard"], ["event.mail", "mailSettings"],
   ["event.settings", "eventSettings"], ["event.pages", "eventPages"], ["event.participants", "participants"], ["event.teams", "teams"], ["event.forms", "forms"], ["event.requirements", "forms"],
   ["event.tasks", "eventModules"], ["event.exercises", "eventModules"], ["event.run", "eventRun"], ["event.attempts", "attempts"], ["event.verdicts", "attempts"], ["event.scoreboard", "scoreboard"], ["event.labs", "stands"],
   ["event.registry", "imageRegistry"], ["event.comms", "eventComms"], ["event.stats", "analytics"], ["event.export", "analytics"], ["event.staff", "eventStaff"], ["event.owner", "eventOwner"], ["event", "event"],

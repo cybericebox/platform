@@ -5,7 +5,7 @@ import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { auditExportPath, listAuditLog, type AuditFilters, type AuditRecord } from "@/api/auditLog"
+import { auditExportPath, getAuditFacets, listAuditLog, type AuditFacets, type AuditFilters, type AuditRecord } from "@/api/auditLog"
 import { apiGetBlob } from "@/api/client"
 import { ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -17,21 +17,25 @@ import { useUrlState } from "@/lib/useUrlState"
 import { formatDateTime } from "@/lib/locale"
 import { auditOutcome, auditSubject, auditVerb, type AuditOutcome } from "@/lib/auditAction"
 import { saveFile } from "@/lib/csv"
-import { parseAuditTarget } from "@/lib/auditTarget"
+import { rightLabel } from "@/lib/accessModel"
+import { auditTargetLink } from "@/lib/auditTarget"
+import { useDebounced } from "@/lib/useDebounced"
 import { useUserNames } from "@/lib/userNames"
 import { useRole } from "@/lib/useRole"
-import { AuditUserFilter, type PickedUser } from "./AuditUserFilter"
 import { FilterBar } from "@/components/table/FilterBar"
 import { ColumnsMenu } from "@/components/table/ColumnsMenu"
 import { useTableView } from "@/components/table/view"
 import { MoreFooter } from "@/components/table/MoreFooter"
+import { SearchInput } from "@/components/ui/search-input"
 import { ResetFilters } from "@/components/table/ResetFilters"
-import { bagFromUrl, isComplete, serializeCond, urlKey, withoutKey, type FilterBag, type FilterDef } from "@/components/table/filters"
+import { bagFromUrl, chosen, isComplete, serializeCond, urlKey, withoutKey, type FilterBag, type FilterDef } from "@/components/table/filters"
 
 const METHODS = ["POST", "PUT", "PATCH", "DELETE", "GET"] as const
 const STATUS_FILTERS = ["2xx", "3xx", "4xx", "5xx", "403", "409"] as const
-// Kind tokens the daemon handlers set explicitly; route-param kinds (userID, id, ...) are typed by hand.
-const TARGET_KINDS = ["event", "team", "user", "agent", "test-lab", "exercise", "challenge", "device"]
+
+const kindName = (kind: string) => hasMessage(`admin.audit.target.${kind}`) ? t(`admin.audit.target.${kind}`) : kind
+/** A right in words; an entry made before the current rights keeps its code. */
+const rightText = (right: string) => hasMessage(`admin.access.right.${right.replaceAll(".", "_")}`) ? rightLabel(right) : right
 
 const OUTCOME_TONE: Record<AuditOutcome, BadgeTone> = { done: "ok", refused: "warn", notDone: "warn", failed: "danger" }
 
@@ -44,8 +48,10 @@ const toInstant = (local: string, endOfMinute = false) => {
   return at.toISOString().replace(/\.\d{3}Z$/, "Z")
 }
 
+const FILTER_KEYS = ["actor", "permission", "kind", "status", "period", "route", "method"]
 type Shown = { key: string; rows: AuditRecord[]; next: string; total: number | null }
-const COLUMNS = ["time", "actor", "what", "target", "outcome"] as const
+const DEFAULT_COLUMNS = ["time", "actor", "what", "target", "outcome"]
+const COLUMNS = [...DEFAULT_COLUMNS, "permission", "route"]
 
 const fieldName = (field: string) => hasMessage(`admin.audit.field.${field}`) ? t(`admin.audit.field.${field}`) : field
 
@@ -68,20 +74,21 @@ function ExportMenu({ filters, disabled }: { filters: AuditFilters; disabled: bo
   }} />
 }
 
-function AuditTarget({ target }: { target: string }) {
+/** The objects of an entry by their kept names; only what still exists is a link. */
+function AuditTargets({ targets }: { targets: AuditRecord["Targets"] }) {
   const t = useT()
-  if (!target) return <span className="text-muted-foreground">—</span>
-  return <div className="flex flex-col gap-0.5">
-    {parseAuditTarget(target).map((part) => {
-      const kind = TARGET_KINDS.includes(part.kind) ? t(`admin.audit.target.${part.kind}`) : part.kind
-      const label = `${kind} ${part.id.length > 12 ? part.id.slice(0, 8) : part.id}`.trim()
-      return part.href
-        ? part.external
-          ? <a key={part.kind + part.id} href={part.href} className="text-primary hover:underline">{label}</a>
-          : <Link key={part.kind + part.id} href={part.href} className="text-primary hover:underline">{label}</Link>
-        : <span key={part.kind + part.id} className="text-foreground">{label}</span>
-    })}
-  </div>
+  if (!targets?.length) return <span className="text-muted-foreground">—</span>
+  return <ul className="flex min-w-0 flex-col gap-0.5">{targets.map((target) => {
+    const kind = kindName(target.Kind)
+    const link = auditTargetLink(target)
+    const name = target.Name || kind
+    return <li key={target.Kind + target.ID} className="min-w-0 truncate" data-overflow-tip={`${kind}: ${name}`}>
+      {target.Name && <span className="text-muted-foreground">{kind}: </span>}
+      {!link ? <span className="text-foreground">{name}</span>
+        : link.external ? <a href={link.href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{name}</a>
+        : <Link href={link.href} className="text-primary hover:underline">{name}</Link>}
+    </li>
+  })}</ul>
 }
 
 /** One entry in words; its technical side (the request, the permission, what changed) opens under it. */
@@ -94,7 +101,9 @@ function AuditRow({ row, cols, actor, open, onToggle }: { row: AuditRecord; cols
       case "time": return <TimeText iso={row.CreatedAt}>{formatDateTime(row.CreatedAt)}</TimeText>
       case "actor": return <Link href={`/users/detail?id=${encodeURIComponent(row.ActorID)}`} className="font-medium hover:underline">{actor}</Link>
       case "what": return what
-      case "target": return <AuditTarget target={row.Target} />
+      case "target": return <AuditTargets targets={row.Targets} />
+      case "permission": return rightText(row.Permission)
+      case "route": return <span className="font-mono text-xs">{row.Method} {row.Route}</span>
       default: return <Badge tone={OUTCOME_TONE[outcome]} size="sm">{t(`admin.audit.outcome.${outcome}`)}</Badge>
     }
   }
@@ -107,7 +116,7 @@ function AuditRow({ row, cols, actor, open, onToggle }: { row: AuditRecord; cols
       <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-1.5 text-sm">
         <dt className="text-muted-foreground">{t("admin.audit.col.changes")}</dt><dd><AuditChanges changes={row.Changes} /></dd>
         <dt className="text-muted-foreground">{t("admin.audit.col.route")}</dt><dd className="break-all font-mono text-xs leading-5">{row.Method} {row.Route}</dd>
-        <dt className="text-muted-foreground">{t("admin.audit.col.permission")}</dt><dd className="font-mono text-xs leading-5">{row.Permission}</dd>
+        <dt className="text-muted-foreground">{t("admin.audit.col.permission")}</dt><dd>{rightText(row.Permission)}</dd>
         <dt className="text-muted-foreground">{t("admin.audit.col.code")}</dt><dd className="font-mono text-xs leading-5">{row.ResponseStatus}</dd>
       </dl>
     </td></tr>}
@@ -117,31 +126,37 @@ function AuditRow({ row, cols, actor, open, onToggle }: { row: AuditRecord; cols
 export function AuditLogPage() {
   const t = useT()
   const { can } = useRole()
-  // The filters are chips (the table standard, filters in the address as f.<key>); the person stays a picker: names, not ids.
-  const defs = useMemo<FilterDef[]>(() => [
-    { key: "permission", label: t("admin.audit.col.permission"), type: "text", ops: ["contains"] },
-    { key: "route", label: t("admin.audit.col.route"), type: "text", ops: ["contains"] },
-    { key: "method", label: t("admin.audit.filter.method"), type: "choice", single: true, ops: ["in"], options: METHODS.map((value) => ({ value, label: value === "GET" ? t("admin.audit.filter.methodGet") : value })) },
-    { key: "status", label: t("admin.audit.filter.status"), type: "choice", single: true, ops: ["in"], options: STATUS_FILTERS.map((value) => ({ value, label: t(`admin.audit.filter.status_${value}`) })) },
-    { key: "kind", label: t("admin.audit.filter.kindLabel"), type: "choice", single: true, ops: ["in"], options: TARGET_KINDS.map((kind) => ({ value: kind, label: t(`admin.audit.target.${kind}`) })) },
-    { key: "targetID", label: t("admin.audit.filter.targetIDLabel"), type: "text", ops: ["is"] },
-    { key: "period", label: t("admin.audit.col.time"), type: "date" },
-  ], [t])
-  const [url, setUrl] = useUrlState({ actor: "", actorName: "", ...Object.fromEntries(defs.map((def) => [urlKey(def.key), ""]))  })
+  // What the filters are chosen from; without it they are only not offered.
+  const [facets, setFacets] = useState<AuditFacets | null>(null)
+  useEffect(() => {
+    let active = true
+    getAuditFacets().then((next) => { if (active) setFacets(next) }).catch(() => { /* the rest of the page works */ })
+    return () => { active = false }
+  }, [])
+  const seesPeople = can("users.read")
+  const defs = useMemo<FilterDef[]>(() => {
+    const choice = (key: string, label: string, options: FilterDef["options"]): FilterDef => ({ key, label, type: "choice", ops: ["in"], options })
+    const routes = [...new Set((facets?.Routes ?? []).map((route) => route.Route))].sort()
+    return [
+      ...(seesPeople ? [{ key: "actor", label: t("admin.audit.col.actor"), type: "person" } as const] : []),
+      choice("permission", t("admin.audit.col.permission"), (facets?.Permissions ?? []).map((value) => ({ value, label: rightText(value) }))),
+      choice("kind", t("admin.audit.filter.kindLabel"), (facets?.TargetKinds ?? []).map((value) => ({ value, label: kindName(value) }))),
+      choice("status", t("admin.audit.filter.status"), STATUS_FILTERS.map((value) => ({ value, label: t(`admin.audit.filter.status_${value}`) }))),
+      { key: "period", label: t("admin.audit.col.time"), type: "date" },
+      choice("route", t("admin.audit.col.route"), routes.map((value) => ({ value, label: value }))),
+      choice("method", t("admin.audit.filter.method"), METHODS.map((value) => ({ value, label: value === "GET" ? t("admin.audit.filter.methodGet") : value }))),
+    ]
+  }, [t, facets, seesPeople])
+  const [url, setUrl] = useUrlState({ q: "", ...Object.fromEntries(FILTER_KEYS.map((key) => [urlKey(key), ""])) } as Record<string, string>)
   const [pinned, setPinned] = useState<string[]>([])
   const bag = bagFromUrl(url, defs)
-  const setBag = (next: FilterBag) => setUrl(Object.fromEntries(defs.map((def) => [urlKey(def.key), serializeCond(next[def.key])])))
-  const first = (key: string) => (isComplete(bag[key]) ? bag[key].v[0] : "")
-  const permission = first("permission")
-  const route = first("route")
-  const targetID = first("targetID")
-  const method = first("method")
-  const status = first("status")
-  const targetKind = first("kind")
+  const setBag = (next: FilterBag) => setUrl(Object.fromEntries(FILTER_KEYS.map((key) => [urlKey(key), serializeCond(next[key])])))
+  const [search, setSearch] = useState(url.q)
+  const name = useDebounced(search.trim())
+  useEffect(() => { setUrl({ q: name }) }, [name, setUrl])
   const period = bag.period
   const fromDay = isComplete(period) && period.op !== "before" ? period.v[0] ?? "" : ""
   const toDay = isComplete(period) ? (period.op === "before" ? period.v[0] : period.op === "between" ? period.v[1] ?? "" : "") : ""
-  const user: PickedUser | null = url.actor ? { id: url.actor, name: url.actorName || url.actor.slice(0, 8) } : null
   const [reload, setReload] = useState(0)
   // The shown rows stay on screen while a changed filter loads, so the table never flashes empty.
   const [data, setData] = useCachedState<Shown | null>("audit", null)
@@ -153,18 +168,20 @@ export function AuditLogPage() {
   const from = toInstant(fromDay ? `${fromDay}T00:00` : "")
   const to = toInstant(toDay ? `${toDay}T23:59` : "", true)
   const badRange = !!from && !!to && to < from
-  const actorID = user?.id ?? ""
-  const filters: AuditFilters = { actorID, permission, route, method, status, from, to, targetKind, targetID }
-  const key = `${JSON.stringify(filters)}|${reload}`
+  const filters: AuditFilters = {
+    actorID: chosen(bag, "actor"), permission: chosen(bag, "permission"), route: chosen(bag, "route"), method: chosen(bag, "method"), status: chosen(bag, "status"),
+    targetKind: chosen(bag, "kind"), targetName: name ? [name] : [], from: from ? [from] : [], to: to ? [to] : [],
+  }
+  const query = JSON.stringify(filters)
+  const key = `${query}|${reload}`
 
   useEffect(() => {
     if (badRange) { latest.current++; return }
     const request = ++latest.current
-    const query: AuditFilters = { actorID, permission, route, method, status, from, to, targetKind, targetID }
-    listAuditLog(query)
+    listAuditLog(JSON.parse(query) as AuditFilters)
       .then((page) => { if (request === latest.current) { setData({ key, rows: page.Items, next: page.NextCursor, total: page.Total }); setFailure(null) } })
       .catch((cause) => { if (request === latest.current) setFailure({ key, cause }) })
-  }, [key, badRange, actorID, permission, route, method, status, from, to, targetKind, targetID, setData])
+  }, [key, query, badRange, setData])
 
   const loadMore = () => {
     if (!data?.next || data.key !== key) return
@@ -184,23 +201,23 @@ export function AuditLogPage() {
   const refreshing = !badRange && !failed && data?.key !== key
   const moreState = more?.key === key ? more : null
   const loaded = data?.rows
-  const filtered = Object.values(filters).some(Boolean)
+  const filtered = Object.values(filters).some((values) => values.length > 0)
   const names = useUserNames((loaded ?? []).map((row) => row.ActorID))
   // Newest first, as the server pages it: sorting would reorder only the part loaded so far.
   const rows = data?.rows ?? []
-  const { cols, update: updateView, reset: resetView, changed: viewChanged } = useTableView({ table: "admin.audit", allKeys: COLUMNS, identity: "time", defaultCols: COLUMNS, remote: false })
+  const { cols, update: updateView, reset: resetView, changed: viewChanged } = useTableView({ table: "admin.audit", allKeys: COLUMNS, identity: "time", defaultCols: DEFAULT_COLUMNS, remote: false })
   const [openRow, setOpenRow] = useState<string | null>(null)
   const state = failed ? "error" : !data ? "loading" : rows.length === 0 ? "empty" : null
 
   const { me } = useRole()
   // "Today" is the local day the page was opened on.
   const [todayDay] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10))
-  const presetsActive = { mine: !!me && url.actor === me.ID, errors: status === "5xx", today: isComplete(period) && period.op === "after" && period.v[0] === todayDay }
-  const reset = () => { setUrl({ actor: "", actorName: "", ...Object.fromEntries(defs.map((def) => [urlKey(def.key), ""])) }) }
+  const presetsActive = { mine: !!me && chosen(bag, "actor").join() === me.ID, errors: chosen(bag, "status").join() === "5xx", today: isComplete(period) && period.op === "after" && period.v[0] === todayDay }
+  const reset = () => { setSearch(""); setBag({}) }
   const filterControls = <>
-    {can("users.read") && <AuditUserFilter value={user} onChange={(picked) => setUrl({ actor: picked?.id ?? "", actorName: picked?.name ?? "" })} />}
+    <SearchInput value={search} onChange={setSearch} label={t("admin.audit.search")} />
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("admin.audit.presets")}>
-      <Button type="button" variant={presetsActive.mine ? "default" : "outline"} aria-pressed={presetsActive.mine} disabled={!me} onClick={() => me && setUrl(presetsActive.mine ? { actor: "", actorName: "" } : { actor: me.ID, actorName: `${me.FirstName} ${me.LastName}`.trim() || me.Email })}>{t("admin.audit.preset.mine")}</Button>
+      <Button type="button" variant={presetsActive.mine ? "default" : "outline"} aria-pressed={presetsActive.mine} disabled={!me} onClick={() => me && setBag(presetsActive.mine ? withoutKey(bag, "actor") : { ...bag, actor: { op: "in", v: [me.ID] } })}>{t("admin.audit.preset.mine")}</Button>
       <Button type="button" variant={presetsActive.errors ? "default" : "outline"} aria-pressed={presetsActive.errors} onClick={() => setBag(presetsActive.errors ? withoutKey(bag, "status") : { ...bag, status: { op: "in", v: ["5xx"] } })}>{t("admin.audit.preset.errors")}</Button>
       <Button type="button" variant={presetsActive.today ? "default" : "outline"} aria-pressed={presetsActive.today} onClick={() => setBag(presetsActive.today ? withoutKey(bag, "period") : { ...bag, period: { op: "after", v: [todayDay] } })}>{t("admin.audit.preset.today")}</Button>
     </div>

@@ -27,7 +27,7 @@ describe("error journal status filters", () => {
     window.history.replaceState(null, "", "/errors")
     mocks.list.mockReset()
     mocks.list.mockImplementation((filters: ErrorFilters) => {
-      const items = [open, resolved].filter((group) => !filters.status || group.Status === filters.status)
+      const items = [open, resolved].filter((group) => !filters.statuses.length || filters.statuses.includes(group.Status))
       return Promise.resolve({ Items: items, Total: items.length, Limit: 50, Offset: 0 })
     })
   })
@@ -37,7 +37,7 @@ describe("error journal status filters", () => {
     render(<ErrorGroupsList />)
     expect(await screen.findByText(open.Title)).toBeInTheDocument()
     expect(screen.queryByText(resolved.Title)).not.toBeInTheDocument()
-    expect(mocks.list.mock.lastCall?.[0].status).toBe("open")
+    expect(mocks.list.mock.lastCall?.[0].statuses).toEqual(["open"])
     expect(screen.getByLabelText("admin.errors.filter.status")).toHaveValue("open")
   })
 
@@ -49,7 +49,7 @@ describe("error journal status filters", () => {
     first.unmount()
     render(<ErrorGroupsList />)
     expect(await screen.findByText(resolved.Title)).toBeInTheDocument()
-    expect(mocks.list.mock.lastCall?.[0].status).toBe("")
+    expect(mocks.list.mock.lastCall?.[0].statuses).toEqual([])
   })
 
   it("honours a shared link to resolved errors", async () => {

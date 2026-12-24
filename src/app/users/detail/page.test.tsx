@@ -223,7 +223,7 @@ describe("admin user detail", () => {
     render(<Page />)
     expect(await screen.findByRole("link", { name: "KhCTF" })).toHaveAttribute("href", "/events/detail?id=ev-1")
     expect(screen.getByText("Лисиці · admin.userDetail.participationRole.captain")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "admin.userDetail.auditLink" })).toHaveAttribute("href", expect.stringContaining("/audit?actor=user-1"))
+    expect(screen.getByRole("link", { name: "admin.userDetail.auditLink" })).toHaveAttribute("href", expect.stringContaining("/audit?f.actor=in:user-1"))
   })
 
   it("says so when the person takes part in no event", async () => {

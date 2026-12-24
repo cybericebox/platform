@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { IndexTable } from "@/components/table/IndexTable"
 import { useIndexList, type ColumnDef, type ListQuery } from "@/components/table/useIndexList"
-import { isComplete, type FilterDef } from "@/components/table/filters"
+import { chosen, type FilterDef } from "@/components/table/filters"
 import { StatusPill } from "@/components/notifications/StatusPill"
 import { formatListDateTime } from "@/lib/locale"
 import { useRole } from "@/lib/useRole"
@@ -23,8 +23,7 @@ const COLUMNS = [
 ]
 
 function fetchBroadcasts(query: ListQuery) {
-  const status = isComplete(query.bag.status) ? query.bag.status.v[0] : ""
-  return listBroadcastsPage({ page: query.page, pageSize: query.pageSize, search: query.search, status, sortBy: query.sortBy, sortDir: query.sortDir })
+  return listBroadcastsPage({ page: query.page, pageSize: query.pageSize, search: query.search, statuses: chosen(query.bag, "status"), sortBy: query.sortBy, sortDir: query.sortDir })
 }
 
 /** The "Broadcasts" history on the table standard: server paging, sorting, search and the status filter. */
@@ -32,7 +31,7 @@ export function BroadcastsList() {
   const t = useT()
   const canSend = useRole().can("notifications.broadcast")
   const defs = useMemo<FilterDef[]>(() => [
-    { key: "status", label: t("admin.notif.logs.status"), type: "choice", single: true, ops: ["in"], options: STATUSES.map((status) => ({ value: status, label: broadcastStatusLabel(status) })) },
+    { key: "status", label: t("admin.notif.logs.status"), type: "choice", ops: ["in"], options: STATUSES.map((status) => ({ value: status, label: broadcastStatusLabel(status) })) },
   ], [t])
   const list = useIndexList<Broadcast>({
     table: "admin.notif.broadcasts", columns: COLUMNS, identity: "message", defs, defaultSort: { key: "created", dir: "desc" },

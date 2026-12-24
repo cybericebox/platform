@@ -58,8 +58,8 @@ export type IntegrityItem = {
 export type IntegrityCounts = Record<IntegrityKind, number>
 export type EventIntegrity = { Items: IntegrityItem[]; Total: number; Counts: IntegrityCounts }
 export type IntegrityReviewedFilter = "no" | "yes" | "all"
-export type IntegrityFilters = { signal: IntegrityKind | null; reviewed: IntegrityReviewedFilter }
-export const defaultIntegrityFilters: IntegrityFilters = { signal: null, reviewed: "no" }
+export type IntegrityFilters = { signals: IntegrityKind[]; reviewed: IntegrityReviewedFilter }
+export const defaultIntegrityFilters: IntegrityFilters = { signals: [], reviewed: "no" }
 
 export const getEventAnalyticsAccess = (eventID: string) => apiGet<EventAnalyticsAccess>(`${base(eventID)}/access`)
 export const getEventAnalyticsOverview = (eventID: string) => apiGet<EventAnalyticsOverview>(`${base(eventID)}/overview`)
@@ -75,7 +75,7 @@ function normalizeSignal(signal: IntegritySignal): IntegritySignal {
 
 export async function getEventIntegrity(eventID: string, filters: IntegrityFilters = defaultIntegrityFilters): Promise<EventIntegrity> {
   const params = new URLSearchParams()
-  if (filters.signal) params.set("signal", filters.signal)
+  for (const signal of filters.signals) params.append("signal", signal)
   if (filters.reviewed !== "all") params.set("reviewed", filters.reviewed)
   const query = params.toString()
   const data = await apiGet<EventIntegrity>(`${base(eventID)}/integrity${query ? `?${query}` : ""}`)

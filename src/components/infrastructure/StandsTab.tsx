@@ -48,9 +48,9 @@ export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: bo
   ], [t])
 
   const defs = useMemo<FilterDef[]>(() => [
-    { key: "event", label: t("admin.labs.stands.col.event"), type: "choice", single: true, ops: ["in"], options: events.map((e) => ({ value: e.ID, label: e.Name || e.Tag })) },
-    { key: "status", label: t("admin.labs.stands.col.status"), type: "choice", single: true, ops: ["in"], options: STAND_STATUS_FILTERS.map((value) => ({ value, label: t(`admin.labs.stands.status.${value}`) })) },
-    { key: "kind", label: t("admin.labs.stands.filterKind"), type: "choice", single: true, ops: ["in"], options: STAND_KIND_FILTERS.map((value) => ({ value, label: t(`admin.labs.stands.kind.${value}`) })) },
+    { key: "event", label: t("admin.labs.stands.col.event"), type: "choice", ops: ["in"], options: events.map((e) => ({ value: e.ID, label: e.Name || e.Tag })) },
+    { key: "status", label: t("admin.labs.stands.col.status"), type: "choice", ops: ["in"], options: STAND_STATUS_FILTERS.map((value) => ({ value, label: t(`admin.labs.stands.status.${value}`) })) },
+    { key: "kind", label: t("admin.labs.stands.filterKind"), type: "choice", ops: ["in"], options: STAND_KIND_FILTERS.map((value) => ({ value, label: t(`admin.labs.stands.kind.${value}`) })) },
   ], [events, t])
 
   const list = useIndexList<Stand>({

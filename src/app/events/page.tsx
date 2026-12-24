@@ -90,9 +90,9 @@ function EventsList() {
   ], [t])
 
   const defs = useMemo<FilterDef[]>(() => [
-    { key: "status", label: t("admin.events.col.status"), type: "choice", single: true, ops: ["in"], options: STATUS_FILTERS.map((value) => ({ value, label: t(`admin.events.lifecycle.${value}`) })) },
+    { key: "status", label: t("admin.events.col.status"), type: "choice", ops: ["in"], options: STATUS_FILTERS.map((value) => ({ value, label: t(`admin.events.lifecycle.${value}`) })) },
     { key: "period", label: t("admin.events.filterPeriod"), type: "date" },
-    { key: "organizer", label: t("admin.events.filterOrganizer"), type: "choice", single: true, ops: ["in"], options: organizers.map((o) => ({ value: o.UserID, label: o.Name || o.Email })) },
+    { key: "organizer", label: t("admin.events.filterOrganizer"), type: "choice", ops: ["in"], options: organizers.map((o) => ({ value: o.UserID, label: o.Name || o.Email })) },
     { key: "infrastructure", label: t("admin.events.filterInfrastructure"), type: "boolean", ops: ["is"] },
   ], [organizers, t])
 

@@ -50,7 +50,7 @@ export function GlobalSettingsTab() {
   const saves = useRowSaves<Setting>(rowKey, (row) => apiPut("/api/notifications/settings/global", row))
   const defs = useMemo<FilterDef[]>(() => [
     { key: "channel", label: t("admin.notif.settings.channel"), type: "choice", ops: ["in"], options: ["email", "in_app"].map((value) => ({ value, label: notifChannelLabel(value) })) },
-    ...FLAGS.map(({ key }): FilterDef => ({ key, label: t(`admin.notif.settings.${key}`), type: "choice", ops: ["in"], single: true, options: ["on", "off"].map((value) => ({ value, label: t(`admin.notif.settings.${value}`) })) })),
+    ...FLAGS.map(({ key }): FilterDef => ({ key, label: t(`admin.notif.settings.${key}`), type: "choice", ops: ["in"], options: ["on", "off"].map((value) => ({ value, label: t(`admin.notif.settings.${value}`) })) })),
   ], [t])
   const list = useIndexList<Setting>({
     table: "admin.notif.settings", columns: COLUMNS, identity: "type", defs, defaultSort: { key: "type", dir: "asc" }, rowId: rowKey,

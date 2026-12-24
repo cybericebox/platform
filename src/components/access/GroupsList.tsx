@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { listGroups, type Group } from "@/api/access"
 import { GroupWizard } from "@/components/access/GroupWizard"
-import type { FilterBag, FilterDef } from "@/components/table/filters"
+import { chosen, type FilterBag, type FilterDef } from "@/components/table/filters"
 import { IndexTable } from "@/components/table/IndexTable"
 import { localFacets, localPage, matchChoice, matchNumber, type LocalSpec } from "@/components/table/localList"
 import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
@@ -15,7 +15,7 @@ import { useAccess } from "@/lib/access"
 import { carries, rightLabel, roleName, sortRoles } from "@/lib/accessModel"
 
 const COLUMNS = [{ key: "name", width: 260 }, { key: "description", width: 340 }, { key: "roles", width: 320 }, { key: "members", width: 180 }] as const
-const read = (bag: FilterBag) => listGroups(bag.member?.v[0])
+const read = (bag: FilterBag) => listGroups(chosen(bag, "member"))
 
 function Groups() {
   const t = useT()

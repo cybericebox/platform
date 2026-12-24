@@ -8,7 +8,7 @@ const time = (iso: string | undefined) => (iso ? Date.parse(iso) : NaN)
 /** Whether a group belongs to the list the filters describe (the same rules the server applies). */
 export function groupMatches(group: ErrorGroup, filters: ErrorFilters): boolean {
   if (filters.kinds.length && !filters.kinds.includes(group.Kind)) return false
-  if (filters.status && group.Status !== filters.status) return false
+  if (filters.statuses.length && !filters.statuses.includes(group.Status)) return false
   const q = filters.q.trim().toLowerCase()
   if (q && !group.Title.toLowerCase().includes(q) && !group.Source.toLowerCase().includes(q)) return false
   const seen = Date.parse(group.LastSeenAt)

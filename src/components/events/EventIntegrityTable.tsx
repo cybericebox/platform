@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { SearchInput } from "@/components/ui/search-input"
 import { FilterBar } from "@/components/table/FilterBar"
 import { ResetFilters } from "@/components/table/ResetFilters"
-import { isComplete, type FilterBag, type FilterDef } from "@/components/table/filters"
+import { chosen, type FilterBag, type FilterDef } from "@/components/table/filters"
 import { cn } from "@/utils/cn"
 import { useEventSiteAddress } from "@/lib/eventSite"
 import {
@@ -63,16 +63,17 @@ export function EventIntegrityTable({ eventID, tag, canOpenJournal }: { eventID:
   const [pinned, setPinned] = useState<string[]>([])
   const [search, setSearch] = useState("")
   const filters: IntegrityFilters = {
-    signal: (isComplete(bag.signal) ? bag.signal.v[0] : null) as IntegrityKind | null,
-    reviewed: (isComplete(bag.reviewed) ? bag.reviewed.v[0] : "all") as IntegrityReviewedFilter,
+    signals: chosen(bag, "signal") as IntegrityKind[],
+    // Both boxes are the same as none: everything.
+    reviewed: (chosen(bag, "reviewed").length === 1 ? chosen(bag, "reviewed")[0] : "all") as IntegrityReviewedFilter,
   }
   const defs = useMemo<FilterDef[]>(() => [
-    { key: "signal", label: t(`${P}.signalFilter`), type: "choice", single: true, ops: ["in"], options: integrityKinds.map((kind) => ({ value: kind, label: kindLabel(kind) })) },
-    { key: "reviewed", label: t(`${P}.reviewedFilter`), type: "choice", single: true, ops: ["in"], options: reviewedOptions.map((value) => ({ value, label: t(`${P}.reviewedOption.${value}`) })) },
+    { key: "signal", label: t(`${P}.signalFilter`), type: "choice", ops: ["in"], options: integrityKinds.map((kind) => ({ value: kind, label: kindLabel(kind) })) },
+    { key: "reviewed", label: t(`${P}.reviewedFilter`), type: "choice", ops: ["in"], options: reviewedOptions.map((value) => ({ value, label: t(`${P}.reviewedOption.${value}`) })) },
   ], [t])
   const access = useEventReport(() => getEventAnalyticsAccess(eventID), eventID, { pollMs: 0 })
   const allowed = access.data?.Sensitive === true
-  const report = useEventReport(() => getEventIntegrity(eventID, filters), `${eventID}|${filters.signal}|${filters.reviewed}`, { enabled: allowed, pollMs: REPORT_POLL_MS })
+  const report = useEventReport(() => getEventIntegrity(eventID, filters), `${eventID}|${filters.signals.join()}|${filters.reviewed}`, { enabled: allowed, pollMs: REPORT_POLL_MS })
   const data = report.data
   const title = t(`${P}.title`)
 
@@ -91,7 +92,7 @@ export function EventIntegrityTable({ eventID, tag, canOpenJournal }: { eventID:
         : <span className="text-xs text-muted-foreground">{t(`${P}.notReviewed`)}</span> },
     ]
     if (canOpenJournal) columns.push({ key: "journal", header: t(`${P}.openJournal`), cell: (item) => <JournalLink tag={tag} item={item} /> })
-  const narrowed = needle !== "" || filters.signal !== null || filters.reviewed !== defaultIntegrityFilters.reviewed
+  const narrowed = needle !== "" || filters.signals.length > 0 || filters.reviewed !== defaultIntegrityFilters.reviewed
   const reset = () => { setBag(DEFAULT_BAG); setSearch("") }
   return <AnalyticsBlock title={title} hint={t(`${P}.notice`)}>
     <DataTable columns={columns} rows={forbidden ? [] : items} rowKey={(item) => item.TeamChallengeID} loading={!failure && !forbidden && (access.loading || report.loading)} error={forbidden ? undefined : failure} onRetry={access.failed ? access.retry : report.retry}

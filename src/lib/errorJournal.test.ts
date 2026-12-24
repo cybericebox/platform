@@ -6,7 +6,7 @@ const group = (over: Partial<ErrorGroup> = {}): ErrorGroup => ({
   ID: "g1", Kind: "http_5xx", Source: "/api/events/:id", Title: "boom", Status: "open", Occurrences: 1,
   FirstSeenAt: "2026-10-01T10:00:00Z", LastSeenAt: "2026-10-01T10:00:00Z", ResolvedAt: null, LastNotifiedAt: null, ...over,
 })
-const none: ErrorFilters = { kinds: [], status: "", q: "" }
+const none: ErrorFilters = { kinds: [], statuses: [], q: "" }
 const event = (g: ErrorGroup, isNew = false): ErrorStreamEvent => ({ Group: g, Sample: null, New: isNew })
 
 describe("groupMatches", () => {
@@ -14,7 +14,7 @@ describe("groupMatches", () => {
     expect(groupMatches(group(), none)).toBe(true)
     expect(groupMatches(group(), { ...none, kinds: ["panic"] })).toBe(false)
     expect(groupMatches(group(), { ...none, kinds: ["panic", "http_5xx"] })).toBe(true)
-    expect(groupMatches(group(), { ...none, status: "resolved" })).toBe(false)
+    expect(groupMatches(group(), { ...none, statuses: ["resolved"] })).toBe(false)
     expect(groupMatches(group(), { ...none, q: "EVENTS" })).toBe(true)
     expect(groupMatches(group(), { ...none, q: "nope" })).toBe(false)
     expect(groupMatches(group(), { ...none, from: "2026-10-02T00:00:00Z" })).toBe(false)
@@ -58,7 +58,7 @@ describe("applyStreamEvent", () => {
   it("ignores groups outside the filters and drops rows that stop matching", () => {
     const page = { items: [group({ ID: "a" })], total: 1 }
     expect(applyStreamEvent(page, event(group({ ID: "x", Kind: "panic" }), true), { ...none, kinds: ["http_5xx"] }, 50, 0)).toBe(page)
-    const dropped = applyStreamEvent(page, event(group({ ID: "a", Status: "resolved" })), { ...none, status: "open" }, 50, 0)
+    const dropped = applyStreamEvent(page, event(group({ ID: "a", Status: "resolved" })), { ...none, statuses: ["open"] }, 50, 0)
     expect(dropped).toEqual({ items: [], total: 0 })
   })
 })

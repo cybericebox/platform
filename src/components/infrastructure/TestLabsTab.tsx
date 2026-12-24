@@ -40,7 +40,7 @@ export function TestLabsTab({ canWrite, onDetails }: { canWrite: boolean; onDeta
     { key: "status", label: t("admin.labs.testLabs.col.status"), sort: "status", width: 200, cell: (lab) => <span className="inline-flex flex-wrap items-center gap-1.5"><TestLabStatusBadge status={lab.Status} /><LabQueueIndicator queue={lab.Queue} />{lab.ImageWarning && <ImageWarningIcon />}{lab.Expired && <Badge size="sm">{t("admin.labs.testLabs.expired")}</Badge>}</span> },
   ], [t])
   const defs = useMemo<FilterDef[]>(() => [
-    { key: "status", label: t("admin.labs.testLabs.col.status"), type: "choice", single: true, ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.labs.testLabs.statusFilter.${value}`) })) },
+    { key: "status", label: t("admin.labs.testLabs.col.status"), type: "choice", ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.labs.testLabs.statusFilter.${value}`) })) },
   ], [t])
   const list = useIndexList<TestLab>({
     table: "admin.labs.test-labs", columns, identity: IDENTITY, defs, defaultSort: { key: "createdAt", dir: "desc" },

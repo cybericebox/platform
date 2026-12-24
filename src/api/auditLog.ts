@@ -1,16 +1,17 @@
 /**
- * auditLog.ts — the admin audit log (platform.audit.read).
+ * auditLog.ts — the admin audit log (audit.view).
  *
- * GET /api/admin/audit-log  (daemon handler adminAudit, JSON PascalCase)
- *   query, all optional: actorID (uuid), permission (exact), route (template contains the text),
- *   method (POST/PUT/PATCH/DELETE; GET is only audited exports), status (code 409 or class 4xx),
- *   from / to (RFC3339, inclusive; to before from is a 400), targetKind (kind token),
- *   targetID (contains), cursor (opaque), limit (1-200, default 50).
- *   answer: { Items, NextCursor }, newest first; NextCursor is "" on the last page, Items is never null.
+ * GET /api/admin/audit-log, all parameters optional. Repeated, any of the values: actorID, permission, route, method,
+ * status (a code or a class like 4xx), targetKind. One value: targetName (contains), from / to (RFC3339, inclusive;
+ * to before from is a 400), cursor (opaque), limit (1-200, default 50).
+ * Newest first; NextCursor is "" on the last page.
  */
 import { apiGet } from "@/api/client"
 
 export const AUDIT_PAGE_SIZE = 50
+
+/** An object of an entry. The name stays after the object is deleted; Exists: it can still be opened. */
+export type AuditTarget = { Kind: string; ID: string; Name: string; Exists: boolean }
 
 export type AuditRecord = {
   ID: string
@@ -20,8 +21,7 @@ export type AuditRecord = {
   Route: string
   ResponseStatus: number
   CreatedAt: string
-  /** Space separated `kind:id` pairs, or empty. */
-  Target: string
+  Targets?: AuditTarget[] | null
   Changes?: AuditChange[] | null
 }
 
@@ -30,25 +30,15 @@ export type AuditChange = { Field: string; Before?: string | null; After?: strin
 
 export type AuditPage = { Items: AuditRecord[]; NextCursor: string; /** Of the whole filter; on the first page only. */ Total: number | null }
 
-export type AuditFilters = {
-  actorID: string
-  permission: string
-  route: string
-  method: string
-  /** Exact code («409») or a class («4xx»). */
-  status: string
-  /** RFC3339 instants, or "". */
-  from: string
-  to: string
-  targetKind: string
-  targetID: string
-}
+/** Parameter name to its values; an empty list is not sent. */
+export type AuditFilters = Partial<Record<"actorID" | "permission" | "route" | "method" | "status" | "targetKind" | "targetName" | "from" | "to", string[]>>
 
-export const EMPTY_AUDIT_FILTERS: AuditFilters = { actorID: "", permission: "", route: "", method: "", status: "", from: "", to: "", targetKind: "", targetID: "" }
+/** What the filters are chosen from. */
+export type AuditFacets = { Permissions: string[]; Routes: { Method: string; Route: string }[]; TargetKinds: string[] }
 
 export function auditQuery(filters: AuditFilters, cursor = ""): string {
   const params = new URLSearchParams()
-  for (const [name, value] of Object.entries(filters)) if (value) params.set(name, value)
+  for (const [name, values] of Object.entries(filters)) for (const value of values ?? []) if (value) params.append(name, value)
   if (cursor) params.set("cursor", cursor)
   const query = params.toString()
   return `/api/admin/audit-log${query ? `?${query}` : ""}`
@@ -57,6 +47,9 @@ export function auditQuery(filters: AuditFilters, cursor = ""): string {
 export function listAuditLog(filters: AuditFilters, cursor = ""): Promise<AuditPage> {
   return apiGet<AuditPage>(auditQuery(filters, cursor)).then((page) => ({ Items: page?.Items ?? [], NextCursor: page?.NextCursor ?? "", Total: page?.Total ?? null }))
 }
+
+export const getAuditFacets = () => apiGet<Partial<AuditFacets> | null>("/api/admin/audit-log/facets")
+  .then((facets): AuditFacets => ({ Permissions: facets?.Permissions ?? [], Routes: facets?.Routes ?? [], TargetKinds: facets?.TargetKinds ?? [] }))
 
 /** GET /api/admin/audit-log/export: the CSV of the same filter (the Changes column as text). */
 export function auditExportPath(filters: AuditFilters): string {
