@@ -180,7 +180,7 @@ func (h *Handler) access(ctx *gin.Context) {
 		return
 	}
 	out := accessSummaryResponse{IsAdmin: summary.IsAdmin, CanCreateCatalog: summary.CanCreateCatalog, CanPublish: summary.CanPublish,
-		CanDelete: summary.CanDelete, CanExport: summary.CanExport, CanImport: summary.CanImport, Events: make([]accessEventResponse, 0, len(summary.Events))}
+		CanDelete: summary.CanDelete, CanExport: summary.CanExport, CanImport: summary.CanImport, HasModuleGrants: summary.HasModuleGrants, Events: make([]accessEventResponse, 0, len(summary.Events))}
 	for _, e := range summary.Events {
 		out.Events = append(out.Events, accessEventResponse(e))
 	}

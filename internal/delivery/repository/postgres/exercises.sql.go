@@ -13,6 +13,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const anyCatalogModule = `-- name: AnyCatalogModule :one
+SELECT EXISTS (SELECT 1 FROM exercises WHERE id = ANY ($1::uuid[]) AND scope = 0)
+`
+
+// Whether any of the modules is a catalog one.
+func (q *Queries) AnyCatalogModule(ctx context.Context, exerciseIds []uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, anyCatalogModule, exerciseIds)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const archiveEventExercises = `-- name: ArchiveEventExercises :exec
 UPDATE exercises
 SET archived_at = COALESCE(archived_at, $1::timestamptz),

@@ -124,6 +124,16 @@ type ExercisePermissions struct {
 	CanManageAccess bool
 	CanPropose      bool
 	CanExport       bool
+	CanViewFlags    bool
+	// CanCopy: a copy of the module can be made (the right on it, and the right to create where it lives).
+	CanCopy    bool
+	CanArchive bool
+	// CanTest: test labs and checks.
+	CanTest             bool
+	CanViewUsage        bool
+	CanUse              bool
+	CanRequestResources bool
+	CanDownloadFiles    bool
 }
 
 // ProposalView is one proposal of an event exercise to the catalog.

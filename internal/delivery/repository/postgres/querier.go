@@ -60,6 +60,8 @@ type Querier interface {
 	AdvanceMediaUpload(ctx context.Context, arg AdvanceMediaUploadParams) (int64, error)
 	// One answer; no row when it is answered already.
 	AnswerFairPlayReport(ctx context.Context, arg AnswerFairPlayReportParams) (uuid.UUID, error)
+	// Whether any of the modules is a catalog one.
+	AnyCatalogModule(ctx context.Context, exerciseIds []uuid.UUID) (bool, error)
 	// Every task whose value was not set by hand takes the value its difficulty has in the event's table.
 	ApplyEventPointsTable(ctx context.Context, arg ApplyEventPointsTableParams) (int64, error)
 	// Folds one page of a group's activity into the running figures and moves the group's cursor, in one statement, so the page

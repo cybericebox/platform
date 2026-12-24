@@ -33,6 +33,11 @@ const (
 	ActionWrite
 	ActionPublish
 	ActionDelete
+	// ActionUsage, ActionArchive and ActionCopy have rights of their own: reading a module does not tell where it is
+	// used or copy it, and editing it does not archive it.
+	ActionUsage
+	ActionArchive
+	ActionCopy
 )
 
 // right is what an action needs on the module.
@@ -46,6 +51,12 @@ func (a Action) right() rights.Right {
 		return rights.ModuleDelete
 	case ActionReadPublished:
 		return rights.ModuleOpenParticipant
+	case ActionUsage:
+		return rights.ModuleUsage
+	case ActionArchive:
+		return rights.ModuleArchive
+	case ActionCopy:
+		return rights.ModuleCopy
 	}
 	return rights.ModuleOpenFull
 }
@@ -231,6 +242,9 @@ type AccessSummary struct {
 	// the tasks of an event only (per task: Permissions.CanExport).
 	CanImport bool
 	Events    []AccessEvent
+	// HasModuleGrants: the caller holds a grant on some catalog module, their own or through a group, that has not run
+	// out. It opens the catalog for somebody who holds nothing else.
+	HasModuleGrants bool
 }
 
 func (u *ExerciseUseCase) GetAccessSummary(ctx context.Context, actor Actor) (AccessSummary, error) {
@@ -255,6 +269,11 @@ func (u *ExerciseUseCase) GetAccessSummary(ctx context.Context, actor Actor) (Ac
 	listed, _, err := u.holdsSomewhere(ctx, actor, rights.ModuleList)
 	if err != nil {
 		return AccessSummary{}, err
+	}
+	if len(listed.Modules) > 0 {
+		if out.HasModuleGrants, err = u.exercises.AnyCatalog(ctx, listed.Modules); err != nil {
+			return AccessSummary{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+		}
 	}
 	events, err := u.exercises.EventsByIDs(ctx, listed.Events)
 	if err != nil {
@@ -294,6 +313,14 @@ func (u *ExerciseUseCase) permissionsFor(ctx context.Context, actor Actor, e exe
 		{rights.ModuleExport, &out.CanExport},
 		{rights.ModuleAccessGrant, &out.CanManageAccess},
 		{rights.ModulePropose, &out.CanPropose},
+		{rights.ModuleFlagsView, &out.CanViewFlags},
+		{rights.ModuleCopy, &out.CanCopy},
+		{rights.ModuleArchive, &out.CanArchive},
+		{rights.ModuleChecks, &out.CanTest},
+		{rights.ModuleUsage, &out.CanViewUsage},
+		{rights.ModuleUse, &out.CanUse},
+		{rights.ModuleElevationRequest, &out.CanRequestResources},
+		{rights.ModuleFiles, &out.CanDownloadFiles},
 	} {
 		held, err := u.can(ctx, actor, item.right, on)
 		if err != nil {
@@ -310,6 +337,18 @@ func (u *ExerciseUseCase) permissionsFor(ctx context.Context, actor Actor, e exe
 			return ExercisePermissions{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
 		}
 		out.CanManageAccess = author
+	}
+	// A copy is a new module: it also needs the right to create one where the original lives.
+	if out.CanCopy {
+		at := rights.All()
+		if e.IsEventScoped() && e.OwnerEventID.Valid {
+			at = rights.Event(e.OwnerEventID.UUID)
+		}
+		create, err := u.can(ctx, actor, rights.ModuleCreate, at)
+		if err != nil {
+			return ExercisePermissions{}, err
+		}
+		out.CanCopy = create && out.CanViewFlags
 	}
 	out.CanPropose = out.CanPropose && e.IsEventScoped() && e.OwnerEventID.Valid && e.PublishedVersionID.Valid && e.ArchivedAt == nil
 	return out, nil

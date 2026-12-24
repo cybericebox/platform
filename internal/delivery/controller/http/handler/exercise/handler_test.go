@@ -1908,7 +1908,7 @@ func TestDelete_InUseIsConflict(t *testing.T) {
 // data-dependent membership rules are covered by use-case tests).
 func fakeActionPermission(action exerciseUseCase.Action) rbac.Permission {
 	switch action {
-	case exerciseUseCase.ActionWrite:
+	case exerciseUseCase.ActionWrite, exerciseUseCase.ActionArchive:
 		return rbac.PermExercisesWrite
 	case exerciseUseCase.ActionPublish:
 		return rbac.PermExercisesPublish
