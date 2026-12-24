@@ -3400,7 +3400,7 @@
   "admin.access.subject.user": "Person",
   "admin.access.subject.group": "Group",
   "admin.access.journal.person": "Whom: name or e-mail",
-  "admin.nav.usersAndAccess": "Users and access",
+  "admin.nav.usersAndAccess": "People and access",
   "admin.nav.groups": "Groups",
   "admin.nav.roles": "Roles",
   "admin.nav.accessJournal": "Access journal",
@@ -3452,5 +3452,11 @@
   "admin.access.roles.inUse": "The role is given: {people} people, {groups} groups, {objects} objects, {invitations} invitations. Take it back first.",
   "admin.access.journal.clearRole": "Clear the role filter",
   "admin.access.journal.added": "+{count}",
-  "admin.access.journal.removed": "−{count}"
+  "admin.access.journal.removed": "−{count}",
+  "admin.access.roles.appliesTo": "Applies to: {kind}",
+  "admin.access.journal.system": "System",
+  "admin.access.journal.deletedEvent": "Deleted event",
+  "admin.access.journal.deletedModule": "Deleted module",
+  "admin.access.journal.invitation": "Invitation",
+  "admin.nav.journal": "Journal"
 }

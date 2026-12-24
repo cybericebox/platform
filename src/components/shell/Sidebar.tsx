@@ -48,7 +48,7 @@ const GROUPS: Group[] = [
       { href: "/users", label: "admin.nav.users", icon: UserRound, perm: "users.read" },
       { href: "/access/groups", label: "admin.nav.groups", icon: UsersRound, right: "groups.manage" },
       { href: "/access", label: "admin.nav.roles", icon: KeyRound, right: "roles.view", exact: true, also: "/access/role" },
-      { href: "/access/journal", label: "admin.nav.accessJournal", icon: History, right: "audit.view" },
+      { href: "/access/journal", label: "admin.nav.journal", icon: History, right: "audit.view" },
     ],
   },
   {

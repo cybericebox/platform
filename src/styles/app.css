@@ -88,6 +88,8 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
   .ib-table--cards > tbody:not(.ib-table__state) > tr > td:empty { display: none; }
   .ib-table--cards > tbody:not(.ib-table__state) > tr > td[data-label]::before { content: attr(data-label) " · "; color: var(--ib-dim); }
   .ib-table--cards > tbody.ib-table__state, .ib-table--cards > tbody.ib-table__state > tr, .ib-table--cards > tbody.ib-table__state > tr > td { display: block; }
+  /* The row height of a normal table would cut the loading, empty and error block to one line. */
+  .ib-table--cards > tbody.ib-table__state > tr, .ib-table--cards > tbody.ib-table__state > tr > td { height: auto; }
 }
 
 /* Index table (docs/specs/UI-TABLES.md): the page is a column (header, filters, selection bar, table, pagination); from md

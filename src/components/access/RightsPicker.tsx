@@ -66,7 +66,8 @@ export function RightsPicker({ kind, catalogue, chosen, held, readOnly, onChange
                 const expanded = filtering || open.has(group.block)
                 const on = group.rights.filter((r) => chosen.has(r.Right)).length
                 const changeable = visible.filter((r) => held.has(r.Right))
-                const all = changeable.length > 0 && changeable.every((r) => chosen.has(r.Right))
+                // The box shows what the role holds; a click acts on what the person may change.
+                const all = visible.every((r) => chosen.has(r.Right))
                 const some = !all && visible.some((r) => chosen.has(r.Right))
                 const name = t(`admin.access.block.${group.block}`)
                 const bodyID = `rights-${group.block}`
@@ -74,7 +75,7 @@ export function RightsPicker({ kind, catalogue, chosen, held, readOnly, onChange
                   <section key={group.block} aria-label={name}>
                     <div className="flex min-h-12 items-center gap-3 px-4">
                       <Checkbox ref={(node) => { if (node) node.indeterminate = some }} checked={all} disabled={readOnly || !changeable.length}
-                        aria-label={t("admin.access.rights.all", { name })} onChange={(event) => toggle(visible, event.target.checked)} />
+                        aria-label={t("admin.access.rights.all", { name })} onChange={() => toggle(visible, !changeable.every((r) => chosen.has(r.Right)))} />
                       <button type="button" aria-expanded={expanded} aria-controls={bodyID} disabled={filtering} onClick={() => fold(group.block)}
                         className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-3 text-left">
                         <span className="min-w-0 text-sm"><span className="font-semibold text-foreground">{name}</span>
