@@ -131,8 +131,10 @@ function StepRow({ step, index, state, now }: { step: StepState; index: number; 
       onClick={() => setChosen(!open)}
       className="flex min-h-9 w-full items-center gap-2 py-1.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
       <StepMark step={step} index={index} />
-      <span className={cn("min-w-0 flex-1 truncate", step.status === "pending" || step.status === "skipped" ? "text-muted-foreground" : "text-foreground")}>{label}</span>
+      <span className={cn("min-w-0 flex-1 truncate", step.status === "pending" || step.status === "queued" || step.status === "skipped" ? "text-muted-foreground" : "text-foreground")}>{label}</span>
       <span className="sr-only">{t(`exercises.assistant.stepStatus.${step.status}`)}</span>
+      {step.status === "queued" && <span aria-hidden="true" className="shrink-0 text-xs text-muted-foreground">{t("exercises.assistant.stepStatus.queued")}</span>}
+      {step.attempt && <span className="shrink-0 text-xs text-muted-foreground">{t("exercises.assistant.run", { n: step.attempt.n, total: step.attempt.of })}</span>}
       {duration !== null && <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{clock(duration)}</span>}
       <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180", detail === null && "invisible")} />
     </button>

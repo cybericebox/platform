@@ -14,6 +14,8 @@ export interface StepState {
   startedAt: number | null
   endedAt: number | null
   error: string | null
+  /** Which try of how many this is, when the service says it; the first one is not worth a word. */
+  attempt: { n: number; of: number } | null
 }
 
 export interface TestAction {
@@ -89,17 +91,30 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
       // A new plan is a new attempt: what the previous one produced no longer describes the task.
       return {
         ...next, logs: {}, runs: [], measure: null, archive: null, savedExerciseId: null,
-        steps: event.steps.map((key) => ({ key, status: "pending" as const, startedAt: null, endedAt: null, error: null })),
+        steps: event.steps.map((key) => ({ key, status: "pending" as const, startedAt: null, endedAt: null, error: null, attempt: null })),
       }
-    case "step":
+    case "step": {
+      const place = next.steps.findIndex((step) => step.key === event.key)
+      if (place < 0) return next
+      const waiting = event.status === "pending" || event.status === "queued"
+      // A stage that starts again makes what the stages after it produced out of date.
+      const restarts = (event.status === "running" || event.status === "queued") && next.steps[place].endedAt !== null
+      const solve = next.steps.findIndex((step) => step.key === "solve")
+      const measured = restarts && solve >= place ? { runs: [], measure: null } : {}
       return {
-        ...next,
-        steps: next.steps.map((step) => step.key !== event.key ? step : {
-          ...step, status: event.status, error: event.error ?? null,
-          startedAt: event.status === "running" ? event.at : step.startedAt,
-          endedAt: event.status === "running" || event.status === "pending" ? null : event.at,
+        ...next, ...measured,
+        steps: next.steps.map((step, index) => {
+          if (restarts && index > place) return { ...step, status: "pending" as const, startedAt: null, endedAt: null, error: null, attempt: null }
+          if (index !== place) return step
+          return {
+            ...step, status: event.status, error: event.error ?? null,
+            startedAt: event.status === "running" ? event.at : waiting ? null : step.startedAt,
+            endedAt: event.status === "running" || waiting ? null : event.at,
+            attempt: event.attempt && event.attempts && event.attempt > 1 ? { n: event.attempt, of: event.attempts } : event.attempt === 1 ? null : step.attempt,
+          }
         }),
       }
+    }
     case "log": {
       const lines = [...(next.logs[event.key] ?? []), event.line]
       return { ...next, logs: { ...next.logs, [event.key]: lines.length > LOG_LIMIT ? lines.slice(lines.length - LOG_LIMIT) : lines } }

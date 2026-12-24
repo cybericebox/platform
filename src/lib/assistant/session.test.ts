@@ -34,6 +34,28 @@ describe("applyEvent", () => {
     expect(again.messages[0].text).toBe("once")
   })
 
+  it("starts the later stages over when a stage runs again, and names the attempt", () => {
+    const state = play([
+      { type: "plan", steps: ["author", "build", "solve"] },
+      { type: "step", key: "author", status: "running", at: 1 },
+      { type: "step", key: "author", status: "done", at: 2 },
+      { type: "step", key: "build", status: "queued", at: 2 },
+      { type: "step", key: "build", status: "running", at: 3 },
+      { type: "step", key: "build", status: "done", at: 4 },
+      { type: "step", key: "solve", status: "running", at: 4 },
+      { type: "run", run: 1, total: 2, verdict: "stalled", actions: 20 },
+      { type: "step", key: "solve", status: "done", at: 5 },
+      { type: "step", key: "author", status: "running", at: 6, attempt: 2, attempts: 3 },
+    ])
+    expect(state.steps.map((step) => [step.key, step.status, step.startedAt])).toEqual([["author", "running", 6], ["build", "pending", null], ["solve", "pending", null]])
+    expect(state.steps[0].attempt).toEqual({ n: 2, of: 3 })
+    expect(state.runs).toEqual([])
+  })
+
+  it("takes no message while the sources of a module are on their way", () => {
+    expect(canSend(play([{ type: "status", status: "loading" }]))).toBe(false)
+  })
+
   it("tracks the stages, their times and their errors", () => {
     const state = play([
       { type: "plan", steps: ["app", "environment"] },

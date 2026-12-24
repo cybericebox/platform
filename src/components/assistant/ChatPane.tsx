@@ -65,7 +65,7 @@ function Ideas({ state, onRetry, onPick }: { state: IdeasState; onRetry: () => v
   </div>
 }
 
-export function ChatPane({ messages, failure = null, attachments, attaching, ideas, onRetryIdeas, busy, canSend, closed, specReady = false, onSend, onStop, onAttach, onDetach, className }: {
+export function ChatPane({ messages, failure = null, attachments, attaching, ideas, onRetryIdeas, busy, canSend, closed, specReady = false, opening = false, onSend, onStop, onAttach, onDetach, className }: {
   messages: ChatMessage[]
   attachments: Attachment[]
   /** A file is being uploaded. */
@@ -79,6 +79,8 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
   canSend: boolean
   /** The description of the module is complete and stands beside the conversation. */
   specReady?: boolean
+  /** The sources of an existing module are being handed over. */
+  opening?: boolean
   closed: boolean
   onSend: (text: string) => void
   onStop: () => void
@@ -140,7 +142,11 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
   return <section aria-label={t("exercises.assistant.chat")} className={cn("flex min-h-0 min-w-0 flex-col rounded-lg border border-border bg-card p-4", className)}>
     <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto"
       onScroll={(event) => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48 }}>
-      {messages.length === 0
+      {messages.length === 0 && failure
+        ? <div className="flex min-h-full items-center justify-center py-6"><FailureNote text={failure} /></div>
+        : messages.length === 0 && opening
+        ? <LoadingArea className="min-h-full" message={t("exercises.assistant.seed.loading")} />
+        : messages.length === 0
         ? <div className="flex min-h-full flex-col items-center justify-center gap-6 py-6">
           <p className="max-w-xl text-center text-sm text-muted-foreground">{t("exercises.assistant.lead")}</p>
           <Ideas state={ideas} onRetry={onRetryIdeas} onPick={(idea) => { setDraft(idea.text); field.current?.focus() }} />

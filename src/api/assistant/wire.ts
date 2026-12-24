@@ -5,8 +5,8 @@ import type { AssistantEvent, AssistantEventBody, Attachment, Measure, RunVerdic
 
 type Wire = Record<string, unknown>
 
-const STATUSES: SessionStatus[] = ["talking", "ready", "working", "done", "failed", "stopped", "closed"]
-const STEP_STATUSES: StepStatus[] = ["pending", "running", "done", "failed", "skipped"]
+const STATUSES: SessionStatus[] = ["loading", "talking", "ready", "working", "done", "failed", "stopped", "closed"]
+const STEP_STATUSES: StepStatus[] = ["pending", "queued", "running", "done", "failed", "skipped"]
 
 const VERDICTS: Record<string, RunVerdict> = {
   solved: "solved", gave_up: "gave_up", wrong_answers: "wrong_answers", stalled: "stalled", refused: "refused", done: "done", stopped: "stopped",
@@ -45,7 +45,7 @@ function body(type: string, w: Wire): AssistantEventBody | null {
       // The service says "error" for a stage that failed.
       const status = (text(w.status) === "error" ? "failed" : text(w.status)) as StepStatus
       if (!STEP_STATUSES.includes(status)) return null
-      return { type, key: text(w.key), status, at: count(w.at), error: text(w.error) || undefined }
+      return { type, key: text(w.key), status, at: count(w.at), error: text(w.error) || undefined, attempt: count(w.attempt) || undefined, attempts: count(w.attempts) || undefined }
     }
     case "log":
       return { type, key: text(w.key), line: text(w.line) }

@@ -201,7 +201,7 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
           <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)]">
             <ChatPane className={cn(!showChat && "hidden lg:flex")} messages={state.messages} failure={state.steps.some((step) => step.status === "failed") ? null : state.error} attachments={state.attachments} attaching={pending === "attach"}
               specReady={state.status === "ready" && state.spec !== null} ideas={ideas} onRetryIdeas={() => setIdeasKey((key) => key + 1)}
-              busy={busy} canSend={!closed && canSend(state)} closed={closed}
+              opening={state.status === "loading"} busy={busy} canSend={!closed && canSend(state)} closed={closed}
               onSend={(text) => void send(text)} onStop={() => void run("stop", (id) => source.stop(id))}
               onAttach={(file) => void run("attach", (id) => source.attach(id, file))}
               onDetach={(attachmentId) => void run("attach", (id) => source.detach(id, attachmentId))} />
