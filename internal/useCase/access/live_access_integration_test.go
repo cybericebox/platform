@@ -48,6 +48,7 @@ VALUES ($1, 'invite', 'event', $2, 'invitation', $3, 'event_jury'), ($1, 'grant'
 	require.True(t, page.Entries[0].ObjectDeleted)
 	require.False(t, page.Entries[1].ObjectDeleted)
 	require.Equal(t, "late@test.test", page.Entries[1].SubjectEmail)
+	require.Equal(t, "late@test.test", page.Entries[1].SubjectName)
 
 	viewer := f.user("auditor@test.test")
 	f.exec(`INSERT INTO access_roles (key, name, kind) VALUES ('custom_log', 'Log', 'platform')`)
@@ -57,5 +58,6 @@ VALUES ($1, 'invite', 'event', $2, 'invitation', $3, 'event_jury'), ($1, 'grant'
 	require.NoError(t, err)
 	require.Len(t, page.Entries, 2)
 	require.Empty(t, page.Entries[1].SubjectEmail)
+	require.Empty(t, page.Entries[1].SubjectName)
 	require.True(t, page.Entries[0].ObjectDeleted)
 }

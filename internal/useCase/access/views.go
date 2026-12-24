@@ -128,6 +128,10 @@ func (u *Roles) AccessJournal(ctx context.Context, f JournalFilter) (Journal, er
 			AddedRights: r.AddedRights, RemovedRights: r.RemovedRights, ObjectDeleted: r.ObjectDeleted}
 		if personal {
 			e.ActorName, e.SubjectName, e.SubjectEmail, e.Reason = r.ActorName, r.SubjectName, r.InvitedEmail, r.Reason
+			// An invited person has no account to take a name from: the address names them.
+			if e.SubjectName == "" {
+				e.SubjectName = r.InvitedEmail
+			}
 		}
 		out.Entries = append(out.Entries, e)
 	}
