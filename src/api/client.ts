@@ -6,6 +6,7 @@
 
 import { confirmIdentity } from "@/lib/identityConfirm"
 import { ACCESS_REFUSED_EVENT } from "@/lib/pageCache"
+import { needSecondFactor, SECOND_FACTOR_NEEDED } from "@/lib/secondFactorNeeded"
 import { apiOrigin, idOrigin, SECOND_FACTOR_ENROLMENT_REQUIRED, secondFactorURL } from "@/lib/origins"
 import { isNetworkOutage, isUnreachableResponse, reportServiceUnavailable } from "@/lib/serviceStatus"
 import { fetchWithOverloadRetry, parseRetryAfterSeconds } from "./retry"
@@ -51,6 +52,8 @@ export type ApiOptions = { required?: boolean; silentOutage?: boolean; retry?: b
 // request() asks for the confirmation (lib/identityConfirm) and repeats the request once; a caller sees this code only
 // when the person cancelled.
 export const STEP_UP_REQUIRED = 53801
+export { SECOND_FACTOR_NEEDED }
+
 // The confirmation itself never asks for a confirmation.
 const STEP_UP_PATH = "/api/auth/step-up"
 
@@ -116,7 +119,8 @@ export function redirectRequiredAuth(signInUrl: string | null): void {
 // Shared by request() and apiPostMultipart(): 401 redirect, then envelope
 // unwrap into ApiError/Data. Split out so the multipart path can skip the
 // JSON-only fetch() call above without duplicating this logic.
-async function finishRequest<T>(res: Response, opts: ApiOptions): Promise<T> {
+// byPerson: the answer to something the person did (a change, a download), not to a page reading its data.
+async function finishRequest<T>(res: Response, opts: ApiOptions, byPerson = true): Promise<T> {
   if (!opts.silentOutage && isUnreachableResponse(res.status, res.headers.get("X-Request-ID"), res.headers.get("Retry-After"))) reportServiceUnavailable()
 
   // Centralized auth handling: required (default true) → write cib_return_to cookie
@@ -153,6 +157,8 @@ async function finishRequest<T>(res: Response, opts: ApiOptions): Promise<T> {
     return new Promise<never>(() => {})
   }
 
+  // A page that cannot be read says so in its own place (LoadError); the dialog answers an action only.
+  if (byPerson && res.status === 403 && envelope?.Status?.Code === SECOND_FACTOR_NEEDED) needSecondFactor()
   if (res.status === 403 && typeof window !== "undefined") window.dispatchEvent(new Event(ACCESS_REFUSED_EVENT))
 
   if (!res.ok) {
@@ -204,7 +210,7 @@ async function request<T>(
     return request<T>(path, init, opts, true)
   }
 
-  return finishRequest<T>(res, opts)
+  return finishRequest<T>(res, opts, (init.method ?? "GET") !== "GET")
 }
 
 // apiPostMultipart — POST a FormData body (e.g. a file upload) with the same

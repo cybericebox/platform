@@ -8,6 +8,7 @@
 import { parseRetryAfterSeconds } from "@/api/retry"
 import { ApiError, redirectRequiredAuth, redirectToSecondFactor } from "@/api/client"
 import { apiOrigin, SECOND_FACTOR_ENROLMENT_REQUIRED } from "@/lib/origins"
+import { needSecondFactor, SECOND_FACTOR_NEEDED } from "@/lib/secondFactorNeeded"
 import { isNetworkOutage, isUnreachableResponse, reportServiceUnavailable } from "@/lib/serviceStatus"
 
 export type XhrOptions = {
@@ -63,6 +64,8 @@ export function sendXhr<T>(method: string, path: string, options: XhrOptions = {
         redirectToSecondFactor()
         return
       }
+      // Something the person is doing (an upload) says that their right needs a second factor; a read says it in its block.
+      if (request.status === 403 && envelope?.Status?.Code === SECOND_FACTOR_NEEDED && method !== "GET") needSecondFactor()
       if (request.status < 200 || request.status >= 300) {
         reject(new ApiError(request.status, parsed, envelope?.Status?.Message, request.getResponseHeader("X-Sign-In-URL") ?? undefined, envelope?.Status?.Code, parseRetryAfterSeconds(request.getResponseHeader("Retry-After")), request.getResponseHeader("X-Request-ID") ?? undefined))
         return
