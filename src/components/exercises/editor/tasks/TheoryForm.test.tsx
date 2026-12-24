@@ -127,6 +127,19 @@ describe("an upload that finishes late", () => {
   })
 })
 
+describe("files dropped on the text", () => {
+  it("land after it in the order they came", async () => {
+    api.upload.mockReset()
+    api.upload.mockImplementation(async (_id: string | null, file: File) => ({ FileID: `f-${file.name}`, Name: file.name, Size: 1 }))
+    const { values } = renderInEditor(<TasksView />, { variants: [{ tasks: [theory([stored[0]])] }] })
+    const box = await screen.findByRole("textbox", { name: "ed.b.theory.content" })
+    await act(async () => {})
+    const files = ["a.zip", "b.zip", "c.zip"].map((name) => new File(["x"], name))
+    fireEvent.drop(box, { dataTransfer: { files, types: ["Files"], getData: () => "" } })
+    await waitFor(() => expect(values().Variants[0].Tasks[0].Content.map((block) => block.Name)).toEqual(["", "a.zip", "b.zip", "c.zip"]))
+  })
+})
+
 describe("what a film carries beside it", () => {
   const film: ContentDTO = { Type: "video", FileID: "v1", Name: "a.mp4" }
 

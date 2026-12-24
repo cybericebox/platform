@@ -106,13 +106,24 @@ export function TheoryEditor({ base, blocks, disabled, invalid, describedBy, ari
     }
   }, [exerciseId, onStored])
 
-  const add = useCallback((file: File, kind: UploadKind, spot?: Spot) => {
-    const problem = full ? t("ed.b.val.blocksMax", { max: MAX_CONTENT_BLOCKS }) : refusal(file, kind)
-    if (problem) return setRefused(`${file.name}: ${problem}`)
-    setRefused("")
-    const block = newInsert(kind, file.name)
-    editor.current?.update(() => $putInsert(block, spot), { discrete: true })
-    void upload(block.Key, file)
+  /** Adds the inserts of new files and starts their uploads; a refused file is named, the others go on. */
+  const add = useCallback((files: File[], kind: UploadKind | null, spot?: Spot) => {
+    const added: { block: ContentFormValues; file: File }[] = []
+    let problems = ""
+    for (const file of files) {
+      const as = kind ?? kindOfFile(file)
+      const problem = full ? t("ed.b.val.blocksMax", { max: MAX_CONTENT_BLOCKS }) : refusal(file, as)
+      if (problem) problems = `${file.name}: ${problem}`
+      else added.push({ block: newInsert(as, file.name), file })
+    }
+    setRefused(problems)
+    if (!added.length) return
+    // One update, each insert after the one before it: put at the same spot again they would come out reversed.
+    editor.current?.update(() => {
+      let at = spot
+      for (const { block } of added) at = { key: $putInsert(block, at), place: "after" }
+    }, { discrete: true })
+    for (const { block, file } of added) void upload(block.Key, file)
   }, [upload, full])
 
   const open = useCallback((kind: UploadKind, spot?: Spot, replace?: string, slot?: Slot) => {
@@ -131,13 +142,13 @@ export function TheoryEditor({ base, blocks, disabled, invalid, describedBy, ari
       focus.current = block.Key
       editor.current?.update(() => $putInsert(block, spot), { discrete: true })
     },
-    addFiles: (files, spot) => { for (const file of files) add(file, kindOfFile(file), spot) },
+    addFiles: (files, spot) => add(files, null, spot),
   }), [add, open])
 
   const picked = (file: File | undefined) => {
     const { kind, spot, replace, slot } = picking.current
     if (!file) return
-    if (!replace) return add(file, kind, spot)
+    if (!replace) return add([file], kind, spot)
     const problem = slot ? slotRefusal(file, slot) : refusal(file, kind)
     if (problem) return setRefused(`${file.name}: ${problem}`)
     setRefused("")
