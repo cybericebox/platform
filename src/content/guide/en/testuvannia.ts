@@ -26,6 +26,7 @@ ${ul([
 ${ul([
   "“Open … in the browser” opens the web access of a device once it is ready.",
   "“Open the console” opens the console of a device (it needs a “Browser terminal” entry in the “Access” section and a ready device). The console can be opened in a separate tab or next to the description; you can upload a file to the device and download from it.",
+  "“Open the screen” shows the screen of a virtual machine. Next to it you see whether the guest agent answers and whether the clipboard works.",
   "“Reset the device” returns a device to its initial image: all changes on it are lost. The action is confirmed.",
   "The address of a device in the laboratory is shown while it is running.",
 ])}

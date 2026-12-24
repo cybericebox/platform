@@ -52,6 +52,7 @@ custom:
 export const html = `
 <p><strong>What it is.</strong> The “State” check asks the participant to type nothing. The laboratory looks at the devices itself and counts the task once all conditions hold. This suits tasks whose result is a change in the system: a configured network, a running service, correct permissions.</p>
 ${note("warn", "<strong>Academy only.</strong> A task with a state cannot be connected to an event: connecting, updating to such a version and going back to it are rejected (error 23513 with the name of the first such task). Use answers for competitions.")}
+<p>State checks do not read a device with the “Virtual machine” profile: use an answer for such tasks.</p>
 <h2>Check parameters</h2>
 ${fieldTable([
   [field("Mode", "“Check” section, kind “State”"), c("check.state.mode"), "When the state is counted.", items("Allowed values:", `“Once” (${c("once")}), the default: after the first success it is not checked again`, `“Continuously” (${c("continuous")}): shows the current state and can become not done again`)],

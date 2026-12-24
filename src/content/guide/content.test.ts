@@ -83,7 +83,7 @@ describe("the 2.0 model", () => {
 
   it("describes theory with every block and its limits", async () => {
     const { html } = await GUIDE_LOADERS.uk.pidzavdannia()
-    for (const term of ['id="theory"', "type: text", "type: image", "type: video", "type: embed", "type: file", "до 5 МБ", "до 50 МБ", "До 30 блоків"]) expect(html, term).toContain(term)
+    for (const term of ['id="theory"', "type: text", "type: image", "type: video", "type: embed", "type: file", "до 5 МБ", "до 50 МБ", "До 100 блоків", "type: video", "subtitles"]) expect(html, term).toContain(term)
   })
 
   it("describes every kind of answer", async () => {
