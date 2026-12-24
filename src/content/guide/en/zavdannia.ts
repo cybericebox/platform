@@ -19,14 +19,17 @@ ${fieldTable([
 <p>Next to the fields on “General” there is a small read-only panel: the published version, the number of tasks and variants, the average difficulty, the laboratory resources, the author and the usage (how many events have already connected the module). Nothing can be changed there.</p>
 <h2>Editor header</h2>
 ${table(["Element", "What it does"], [
-  ["Name, status, “Saved”", lines("Status: “Draft”, “Published” or “Archived”.", "Next to it you see that changes are being saved (“Saving…”) or are already saved (“Saved”).")],
-  ["“To the catalog”", "Returns to the list of modules."],
+  ["Name, status, “Saved”", lines("Status: “Draft”, “Published”, “Unpublished changes” or “Archived”.", "Next to it you see that changes are being saved (“Saving…”) or are already saved (“Saved”).")],
+  ["“Back to catalog”", "Returns to the list of modules."],
   ["“Test”", `Starts the module as the participant will see it. See “<a href="/guide/testuvannia/">Testing</a>”. Not available for an archived module.`],
   ["“Done” / “Edit”", "“Done” turns editing off so the module can be looked over safely. “Edit” turns it on again."],
   ["“Publish”", `Makes the version visible in the catalog after a check. See “<a href="/guide/publikatsiia/">Publishing and versions</a>”.`],
   ["The “More actions” menu (“…”)", ul([
-    "“Document (YAML of the current state)”: the document in the archive format as the editor builds it right now. Read only, with a “Copy” button.",
-    "“History”: the current copy, previous publications and versions that events still refer to.",
+    "“Module file (YAML)”: the “Document” window, the document in the archive format as the editor builds it right now. Read only, with a “Copy” button.",
+    "“Version history”: the current copy, previous publications and versions that events still refer to.",
+    "“Save a version”, “View as a participant”, “Discard changes”, “Delete”.",
+    "“Manage access”, “Propose to catalog”.",
+    "“Import update”, “Duplicate”.",
     "“Export”: see “<a href=\"/guide/arkhiv/\">Archive and examples</a>”.",
     "“Archive” / “Unarchive”.",
   ])],

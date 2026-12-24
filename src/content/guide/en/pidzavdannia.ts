@@ -30,7 +30,7 @@ ${fieldTable([
 <h2>Opens after</h2>
 <p>This is an order lock. Until the chosen tasks are done, the next one is closed. At an event these links become locks between the tasks of the board: a closed task shows only its name and difficulty and accepts neither answers nor a manual check. Organisers can change the links at the event later: the document sets them but does not fix them.</p>
 <h2>Placeholders in the description</h2>
-<p>A placeholder is a value that becomes known only after the laboratory is deployed: an address, a subnet, a link. In the editor it is inserted with the “Insert placeholder” button (the “Laboratory values” and “Created in this task” sections). In the file it is written in the ${c("placeholders")} list, and in the description as ${c("{{key}}")}.</p>
+<p>A placeholder is a value that becomes known only after the laboratory is deployed: an address, a subnet, a link. In the editor it is inserted with the “Insert placeholder” button. In the file it is written in the ${c("placeholders")} list, and in the description as ${c("{{key}}")}.</p>
 ${fieldTable([
   [field("Type", "“Insert placeholder” dialog"), c("kind"), "Which laboratory value to insert.", items("Allowed values:", `“Gateway subnet”: ${c("gateway.subnet")}`, `“IP address”: ${c("ip")}`, `“External link to a device”: ${c("external.link")}`, "The gateway or device must be in the infrastructure of the variant.")],
   [field("Gateway", "For “Gateway subnet” and “IP address” from a gateway"), c("gateway"), "The name of the laboratory gateway whose subnet is used.", "The name of a VPN or Internet gateway of this variant. If the gateway is renamed in the infrastructure, the placeholder does not change by itself: choose the gateway again."],
@@ -41,23 +41,23 @@ ${fieldTable([
   [field("Show mask", "For “IP address”"), c("show_mask"), "Adds the mask length to the address.", "Not used together with “As a link”."],
   [field("As a link", "For “IP address”"), c("as_link"), `Inserts a clickable scheme://IP:port/path link instead of text. Fields: “Scheme” (${c("http")} or ${c("https")}), “Port” (empty means the default), “Path”.`, "Port 1–65535. The path starts with “/”, up to 200 characters, without spaces and quotes."],
   [field("Device", "For “External link to a device”"), c("device_name"), "The device the participant reaches through the link in the description.", "The name of a device of the variant."],
-  [field("Kind of access", "For “External link to a device”"), c("access"), "What the link opens.", items("Allowed values:", `“Web access”: ${c("http")} (default): the web page of the device behind the platform proxy`, `“Browser terminal”: ${c("terminal")}: the console of the device`, `${c("vnc")} and ${c("rdp")}: reserved: accepted, but the link is empty for now. Do not use them.`)],
+  [field("Kind of access", "For “External link to a device”"), c("access"), "What the link opens.", items("Allowed values:", `“Web page”: ${c("http")} (default): the web page of the device behind the platform proxy`, `“Console”: ${c("terminal")}: the console of the device`, `${c("vnc")} and ${c("rdp")}: reserved: accepted, but the link is empty for now. Do not use them.`)],
 ])}
-<p>A rule for “External link to a device”: the device must have an access entry of the chosen kind (web access or terminal). Otherwise the document is rejected with the name of the device and the kind. All links lead to a web address under the laboratories domain.</p>
+<p>A rule for “External link to a device”: the device must have an access entry of the chosen kind (web page or console). Otherwise the document is rejected with the name of the device and the kind. All links lead to a web address under the laboratories domain.</p>
 ${note("note", "<strong>A flag in the description.</strong> Do not write the answer in the description in plain text. Answer values reach a device only through the device setup (see “<a href=\"/guide/prystroi/\">Device setup</a>”).")}
 <h2 id="theory">Theory</h2>
 <p>Theory is only read: it has no difficulty, description, check, hints or placeholders. Other tasks cannot wait for theory, while theory itself can open after others (“Opens after”). It does not count in the participant's progress. Instead of a description it has <strong>content</strong>: blocks in order, shared by all variants.</p>
 ${fieldTable([
   [field("Kind", "Task strip: “Add: Theory”"), c("tasks[].kind"), "Practice or theory.", items("Allowed values:", `${c("practice")}: the default, the key may be omitted`, `${c("theory")}: only with ${c("cib-exercise/2.0")}`)],
   [field("Name", "Theory form"), c("tasks[].name"), "The name the participant sees.", "3–50 characters."],
-  [field("Content", "“Add block”, “Move up”, “Move down”, “Remove”"), c("tasks[].content"), "Blocks in the order they are shown.", lines("Up to 30 blocks, at least one to publish.", "All the text of the blocks together is up to 200 KiB.")],
+  [field("Content", "“+” or “/”; “Move up”, “Move down”, “Remove block”"), c("tasks[].content"), "Blocks in the order they are shown.", lines("Up to 30 blocks, at least one to publish.", "All the text of the blocks together is up to 200 KiB.")],
 ])}
 <h3>Blocks</h3>
 ${table(["Block", "Keys in the file", "Values and limits"], [
   ["Text", c("type: text, doc"), "The same editor as in the description, without placeholders."],
   ["Image", c("type: image, file, name, alt"), "PNG, JPEG or WebP up to 5 MB. The picture description is up to 200 characters in the editor and up to 300 in the file."],
-  ["Video", c("type: video, file, name, title"), "MP4 or WebM up to 50 MB. The caption is up to 120 characters in the editor and up to 300 in the file. Insert a longer video by link."],
-  ["Video by link", c("type: embed, provider, video_id, title"), lines("YouTube or Vimeo. In the editor you paste a link; in the file you write only " + c("provider") + " (youtube or vimeo) and " + c("video_id") + ": addresses and HTML are not accepted.", "At an event the video loads only when the participant opens it; in a trial view it is a link to a new tab.")],
+  ["Video file", c("type: video, file, name, title"), "MP4 or WebM up to 50 MB. The caption is up to 120 characters in the editor and up to 300 in the file. Insert a longer video by link."],
+  ["YouTube / Vimeo", c("type: embed, provider, video_id, title"), lines("YouTube or Vimeo. In the editor you paste a link; in the file you write only " + c("provider") + " (youtube or vimeo) and " + c("video_id") + ": addresses and HTML are not accepted.", "At an event the video loads only when the participant opens it; in a trial view it is a link to a new tab.")],
   ["File", c("type: file, file, name"), "A file to download."],
 ])}
 ${pre(`- key: intro

@@ -34,7 +34,7 @@ ${fieldTable([
 <p>The address, default gateway, destination and next hop of an interface route can be taken from a gateway network: “from a gateway” and the name of the gateway. If the gateway is deleted, such references are cleared, while task placeholders that named it stay without a gateway and show an error next to the choice.</p>
 <h3>When to turn on “Allow reverse connections”</h3>
 <p>Turn it on only when the solution needs the laboratory to call the participant itself: a reverse shell, a callback (blind SSRF, XXE, SQL injection exfiltrating to the attacker's listener), a payload the target downloads from the participant's computer. A connection the participant starts to a device does not need it: a bind shell, a web shell, an ordinary login. The switch does not affect connections from the participant to devices or between devices of the laboratory. If the solution needs a callback and the switch is off, the module cannot be solved.</p>
-<p>The test screen and the stands page show what is in force: blocked, allowed or not confirmed (the laboratory could not confirm the blocking: connections are possible then, and this is a warning).</p>
+<p>The test screen and the stands page show what is in force: “Forbidden”, “Allowed” or “Not enforced: the laboratory does not confirm the ban” (connections are possible then, and this is a warning).</p>
 <h2>Connections</h2>
 ${fieldTable([
   [field("Connection", "“Connections” → “Add connection”; “Connect” on the diagram"), c("topology.connections[].endpoints"), "A cable between two ends: a device interface or a gateway port.", "Exactly two ends."],
@@ -50,7 +50,7 @@ Internet ── [hub] ──────────┬── web.eth1
 <p>A variable is a value, one for the whole infrastructure of a variant. It is inserted into device fields (environment variables, file content, script) and into the expectations of state conditions with the “Insert a value” button or by writing ${c("{{var.<name>}}")}. Renaming a variable updates all places. Variables of one device are its “Environment variables”.</p>
 ${fieldTable([
   [field("Name", "“Variables” → “Add variable”"), c("topology.variables[].name"), "The name of a diagram variable.", "Lower case Latin letters, digits, “_”; starts with a letter; up to 32 characters; unique. No more than 64 variables."],
-  [field("Kind of value", "“Fixed” / “Random by pattern”"), `${c("value")} or ${c("template")}`, items("Where the value comes from:", "“Fixed”: the same for all participants", "“Random by pattern”: new for every laboratory instance"), "Exactly one of the two. A value is up to 1024 bytes."],
+  [field("Kind", "“Fixed” / “Random by pattern”"), `${c("value")} or ${c("template")}`, items("Where the value comes from:", "“Fixed”: the same for all participants", "“Random by pattern”: new for every laboratory instance"), "Exactly one of the two. A value is up to 1024 bytes."],
   [field("Used in", "Table column"), fileOnly, "Devices and tasks that refer to the variable.", "Deleting a variable in use leaves the reference as an error until it is fixed."],
 ])}
 <p>Variable values in the table are hidden with dots; the eye button shows them. A random variable is created once for a team's laboratory at an event and stays the same when the laboratory is rebuilt or reset. In a test laboratory values are not kept between runs.</p>

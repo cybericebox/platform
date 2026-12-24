@@ -9,8 +9,8 @@ export const html = `
 ${table(["Element", "What it means"], [
   ["Variant", "The variant the laboratory starts from. Answer values are taken from it. Check every variant separately."],
   ["Test duration", "How long the laboratory lives before it is deleted automatically. The server sets the allowed values and the default. The time can be extended during the test."],
-  ["Result of the start check", "Either the start will succeed, or a reason: no free resources (the nearest window is shown), images unavailable (an image is not found in the registry), a missing capability (the laboratory does not support something the module needs, state checks for example)."],
-  ["Buttons", "“Start the test” (or “Open the test” if the laboratory of this module is already running), “Cancel”."],
+  ["Free resources", "If there is no room, the window says “There are no free resources now.”, shows the nearest free time and offers to book it."],
+  ["Buttons", "“Start the test”, “Cancel”. If the laboratory of this module is already running, the header shows “Test running · until …” and an “Open” button."],
 ])}
 <h2>The test screen</h2>
 ${ul([
@@ -24,7 +24,7 @@ ${ul([
 ])}
 <h2>Working with devices</h2>
 ${ul([
-  "“Open in browser” opens the web access of a device once it is ready.",
+  "“Open … in the browser” opens the web access of a device once it is ready.",
   "“Open the console” opens the console of a device (it needs a “Browser terminal” entry in the “Access” section and a ready device). The console can be opened in a separate tab or next to the description; you can upload a file to the device and download from it.",
   "“Reset the device” returns a device to its initial image: all changes on it are lost. The action is confirmed.",
   "The address of a device in the laboratory is shown while it is running.",

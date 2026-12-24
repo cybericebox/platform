@@ -34,7 +34,7 @@ ${table(["What", "What for"], [
 <p>In the editor a linked variant opens for viewing with a reminder that only answers, files and images can be its own. The “Set your own” button gives it its own list of answers. To change the rest, open the main variant.</p>
 ${note("note", "<strong>Detaching.</strong> The “Detach” item turns a linked variant into a separate one: the content stays, but changes of the main variant no longer arrive. The link cannot be restored.")}
 <h2>All variants</h2>
-<p>The “All variants” item opens a list (not a matrix). Every row starts with the same expand arrow. Columns: “Variant”, “Weight”, “What differs”, “Note”.</p>
+<p>The “All variants” item opens a list (not a matrix). Every row starts with the same expand arrow. Columns: “Variant”, “Weight”, “What differs”. An expanded row has the “Note for authors” field.</p>
 ${ul([
   "<strong>Variant.</strong> A main row has no indent. Linked ones are indented in this column only and labelled “based on N”.",
   "<strong>Weight.</strong> An ordinary number field, with the share in percent next to it.",
@@ -51,7 +51,7 @@ ${table(["Starting point", "What it creates", "Second step"], [
   [field("Empty variant"), "One empty task and an empty infrastructure.", "None: the button is “Create”."],
 ])}
 ${ul([
-  "Fields of the first step: the number of variants (1 to 50) and the weight of the new variants.",
+  "Fields of the first step: “Count” (1 to 50) and “Weight”.",
   "Buttons: “Next”, “Back”, “Create”, “Cancel”. In an answer field you can use “Paste a list”: one value per line, the first line goes to the first new variant, the second to the next one.",
   "The wizard rejects a value that is already in the main or another new variant, and an image equal to the main one (no variant is needed then).",
   "If all answers of the variant already go into the laboratory, the wizard explains that variants are not needed and offers “Add a value to the task”.",
@@ -60,7 +60,7 @@ ${ul([
 ${fieldTable([
   [field("Variant N", "The “Variant N” list; “Add variant”"), c("versions[].variants[]"), "One variant.", lines("A published version needs at least one.", "The order in the list is the order in the file.")],
   [fileOnly, c("index"), "The number of the variant for administrators.", lines("Only in the file, an integer.", "In the editor the number is the position in the list.")],
-  [field("Note", "“All variants”, column “Note”"), c("note"), "An internal note on the variant. More on the “<a href=\"/guide/notatky/\">Notes</a>” page.", "Optional. Not shown to participants."],
+  [field("Note for authors", "“All variants”, the expanded row of a variant"), c("note"), "An internal note on the variant. More on the “<a href=\"/guide/notatky/\">Notes</a>” page.", "Optional. Not shown to participants."],
   [field("Weight", "“All variants”, column “Weight”"), c("weight"), "How often the variant is given out compared with the others: weight 2 is twice as often as 1.", lines("An integer from 1 to 100; if absent, 1.", "Outside the range is an error.", "A linked variant has its own weight.")],
   [field("based on N", "Variant list; the “Add a variant” wizard"), c("linked_to"), "Makes the variant linked to a main one.", lines("The position of the main variant, starting from 1.", "The main variant cannot itself be linked.")],
   [field("Image", "Linked variant: device setup, “Basic”"), c("device_images"), "Own images of a linked variant for devices of the main one. The rest of the device is taken from the main variant.", items("Only in a linked variant.", "The key is the name of a device of the main variant.", "The value is an image reference or " + c("{file: images/db-2.tar}") + ".")],
