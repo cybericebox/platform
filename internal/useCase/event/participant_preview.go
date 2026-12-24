@@ -20,6 +20,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/platformSettingsRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
@@ -102,6 +103,8 @@ type PreviewBigTask struct {
 	// StoryPlaceholders are the values of the lab the story names.
 	StoryPlaceholders []exerciseModel.Placeholder `json:"StoryPlaceholders,omitempty"`
 	CoverURL          *string                     `json:"CoverURL"`
+	// Cover is the generated cover of the module, as the board gives it.
+	Cover *coverModel.Cover `json:"Cover,omitempty"`
 	// Files are the files of the whole module.
 	Files []ChallengeFileView `json:"Files"`
 }
@@ -1014,6 +1017,7 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 		}
 		selection := selectionIdentity(item.ExerciseVersionID, item.VariantID)
 		bigTask := PreviewBigTask{ID: selection, Name: entry.Name, Story: version.Narrative.Story, StoryPlaceholders: version.Narrative.Placeholders, Files: narrativeFiles(version.Narrative)}
+		bigTask.Cover = coverModel.Make(coverModel.Module(entry.ID, entry.IsEventScoped(), entry.ForkedFromExerciseID), entry.Name, version.Tags, version.Description)
 		if e = u.fillModuleFileSizes(ctx, bigTask.Files); e != nil {
 			return PreviewBoard{}, e
 		}

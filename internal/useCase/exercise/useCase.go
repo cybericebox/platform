@@ -272,6 +272,7 @@ func (u *ExerciseUseCase) exerciseView(ctx context.Context, e exerciseModel.Exer
 	}
 	v := toExerciseView(e)
 	v.HasChanges = hasChanges
+	v.Cover = cover(e, v.Name, v.Tags, v.Description)
 	author := u.moduleAuthors(ctx, e)[e.ID]
 	names := u.authorNames(ctx, author, e.UpdatedBy)
 	v.AuthorName, v.UpdatedByName = names[author.UUID], names[e.UpdatedBy.UUID]

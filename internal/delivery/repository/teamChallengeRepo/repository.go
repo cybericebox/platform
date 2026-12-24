@@ -81,9 +81,13 @@ type BigTaskOfTeam struct {
 	Place     Place
 	Stage     eventModel.StagePhase
 	Narrative exerciseModel.Narrative
-	Total     int32
-	Solved    int32
-	After     []BigTaskAfter
+	// ModuleID, Tags and Description are what the cover is chosen from. Nothing of them is sent to a participant.
+	ModuleID    uuid.UUID
+	Tags        []string
+	Description string
+	Total       int32
+	Solved      int32
+	After       []BigTaskAfter
 }
 
 // BigTaskAfter is a big task another one comes after, and whether the team finished it.
@@ -114,6 +118,7 @@ func (r *Repository) BigTasks(ctx context.Context, eventID, teamID uuid.UUID, at
 			narrative = exerciseModel.Narrative{}
 		}
 		out = append(out, BigTaskOfTeam{ID: row.ID, Name: row.Name, SortOrder: row.SortOrder, Stage: eventModel.StagePhase(row.StagePhase), Narrative: narrative,
+			ModuleID: row.ModuleID, Tags: row.Tags, Description: row.Description,
 			Total: row.Total, Solved: row.Solved, After: after[row.ID],
 			Place: Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), CloseAt: knownTime(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}})
 	}

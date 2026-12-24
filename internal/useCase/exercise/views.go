@@ -5,10 +5,13 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 )
 
 type ExerciseView struct {
+	// Cover is the generated cover of the module (nil: none).
+	Cover       *coverModel.Cover
 	ID          uuid.UUID
 	Name        string
 	Description string
@@ -41,6 +44,8 @@ type ExerciseView struct {
 }
 
 type ExerciseListItem struct {
+	// Cover is the generated cover of the module (nil: none).
+	Cover        *coverModel.Cover
 	ID           uuid.UUID
 	Name         string
 	Description  string
@@ -293,6 +298,8 @@ func uuidPtr(n uuid.NullUUID) *uuid.UUID {
 // VersionView is one exercise version's content, secrets masked. Consumed by
 // the SaveDraft/PublishDraft/RollbackToVersion/GetVersion handlers (Task 11).
 type VersionView struct {
+	// Cover is the generated cover of the module (nil: none).
+	Cover       *coverModel.Cover
 	ID          uuid.UUID
 	ExerciseID  uuid.UUID
 	Status      string

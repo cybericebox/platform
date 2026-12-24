@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
@@ -14,20 +15,22 @@ import (
 // ── catalog DTOs ──
 
 type exerciseResponse struct {
-	ID                 uuid.UUID  `json:"ID"`
-	Name               string     `json:"Name"`
-	Description        string     `json:"Description"`
-	Tags               []string   `json:"Tags"`
-	DraftVersionID     *uuid.UUID `json:"DraftVersionID"`
-	PublishedVersionID *uuid.UUID `json:"PublishedVersionID"`
-	ArchivedAt         *time.Time `json:"ArchivedAt"`
-	HasChanges         bool       `json:"HasChanges"`
-	CreatedAt          time.Time  `json:"CreatedAt"`
-	CreatedBy          *uuid.UUID `json:"CreatedBy"`
-	AuthorName         string     `json:"AuthorName"`
-	UpdatedAt          time.Time  `json:"UpdatedAt"`
-	UpdatedBy          *uuid.UUID `json:"UpdatedBy"`
-	UpdatedByName      string     `json:"UpdatedByName"`
+	// Cover is the generated cover of the module: part ids and a seed (absent: none).
+	Cover              *coverModel.Cover `json:"Cover,omitempty"`
+	ID                 uuid.UUID         `json:"ID"`
+	Name               string            `json:"Name"`
+	Description        string            `json:"Description"`
+	Tags               []string          `json:"Tags"`
+	DraftVersionID     *uuid.UUID        `json:"DraftVersionID"`
+	PublishedVersionID *uuid.UUID        `json:"PublishedVersionID"`
+	ArchivedAt         *time.Time        `json:"ArchivedAt"`
+	HasChanges         bool              `json:"HasChanges"`
+	CreatedAt          time.Time         `json:"CreatedAt"`
+	CreatedBy          *uuid.UUID        `json:"CreatedBy"`
+	AuthorName         string            `json:"AuthorName"`
+	UpdatedAt          time.Time         `json:"UpdatedAt"`
+	UpdatedBy          *uuid.UUID        `json:"UpdatedBy"`
+	UpdatedByName      string            `json:"UpdatedByName"`
 	// DraftRevision is the opaque revision of the working copy ("" when there is none): send it back, unchanged and
 	// unparsed, with the next write of the working copy. DraftUpdatedAt/By/ByName say when and by whom it was last saved.
 	DraftRevision      string     `json:"DraftRevision"`
@@ -189,12 +192,14 @@ func proposalToResponse(p exerciseUseCase.ProposalView) proposalResponse {
 }
 
 type exerciseListItemResponse struct {
-	ID           uuid.UUID `json:"ID"`
-	Name         string    `json:"Name"`
-	Description  string    `json:"Description"`
-	Tags         []string  `json:"Tags"`
-	HasDraft     bool      `json:"HasDraft"`
-	HasPublished bool      `json:"HasPublished"`
+	// Cover is the generated cover of the module: part ids and a seed (absent: none).
+	Cover        *coverModel.Cover `json:"Cover,omitempty"`
+	ID           uuid.UUID         `json:"ID"`
+	Name         string            `json:"Name"`
+	Description  string            `json:"Description"`
+	Tags         []string          `json:"Tags"`
+	HasDraft     bool              `json:"HasDraft"`
+	HasPublished bool              `json:"HasPublished"`
 	// Status: none | draft_only | changed | published | archived.
 	Status     string     `json:"Status" enums:"none,draft_only,changed,published,archived"`
 	ArchivedAt *time.Time `json:"ArchivedAt"`
@@ -218,7 +223,7 @@ type exerciseListItemResponse struct {
 
 func exerciseListItemToResponse(e exerciseUseCase.ExerciseListItem) exerciseListItemResponse {
 	return exerciseListItemResponse{
-		ID: e.ID, Name: e.Name, Description: e.Description, Tags: e.Tags,
+		Cover: e.Cover, ID: e.ID, Name: e.Name, Description: e.Description, Tags: e.Tags,
 		HasDraft: e.HasDraft, HasPublished: e.HasPublished, Status: e.Status, ArchivedAt: e.ArchivedAt,
 		CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt, AuthorID: e.AuthorID, AuthorName: e.AuthorName, AvgDifficulty: e.AvgDifficulty, TaskCount: e.TaskCount, TaskNames: taskNames(e.TaskNames), VariantCount: e.VariantCount,
 		exerciseScopeResponse: scopeToResponse(e.ExerciseScopeView),
@@ -1061,14 +1066,16 @@ type decideElevationRequest struct {
 }
 
 type versionResponse struct {
-	ID          uuid.UUID `json:"ID"`
-	ExerciseID  uuid.UUID `json:"ExerciseID"`
-	Status      string    `json:"Status"`
-	Name        string    `json:"Name"`
-	Description string    `json:"Description"`
-	Tags        []string  `json:"Tags"`
-	AdminNote   string    `json:"AdminNote"`
-	Label       string    `json:"Label"`
+	// Cover is the generated cover of the module: part ids and a seed (absent: none).
+	Cover       *coverModel.Cover `json:"Cover,omitempty"`
+	ID          uuid.UUID         `json:"ID"`
+	ExerciseID  uuid.UUID         `json:"ExerciseID"`
+	Status      string            `json:"Status"`
+	Name        string            `json:"Name"`
+	Description string            `json:"Description"`
+	Tags        []string          `json:"Tags"`
+	AdminNote   string            `json:"AdminNote"`
+	Label       string            `json:"Label"`
 	// Narrative is the cover and the story of the version.
 	Narrative   narrativeDTO `json:"Narrative"`
 	Variants    []variantDTO `json:"Variants"`
@@ -1712,7 +1719,7 @@ func elevationPtr(e *exerciseUseCase.ElevationView) *elevationResponse {
 
 func versionToResponse(v exerciseUseCase.VersionView) versionResponse {
 	return versionResponse{
-		ID: v.ID, ExerciseID: v.ExerciseID, Status: v.Status, AdminNote: v.AdminNote, Label: v.Label, Narrative: narrativeToDTO(v.Narrative, v.FileHashes),
+		Cover: v.Cover, ID: v.ID, ExerciseID: v.ExerciseID, Status: v.Status, AdminNote: v.AdminNote, Label: v.Label, Narrative: narrativeToDTO(v.Narrative, v.FileHashes),
 		Name: v.Name, Description: v.Description, Tags: taskNames(v.Tags),
 		Variants:  withFileSizes(withContentHashes(variantsToDTO(v.Variants), v.SecretGroups, v.FileHashes), v.FileSizes),
 		CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, AuthorName: v.AuthorName, PublishedAt: v.PublishedAt,
@@ -1777,7 +1784,7 @@ func withContentHashes(variants []variantDTO, groups [][][]int, fileHashes map[u
 
 func exerciseToResponse(e exerciseUseCase.ExerciseView) exerciseResponse {
 	return exerciseResponse{
-		ID: e.ID, Name: e.Name, Description: e.Description, Tags: e.Tags,
+		Cover: e.Cover, ID: e.ID, Name: e.Name, Description: e.Description, Tags: e.Tags,
 		DraftVersionID: e.DraftVersionID, PublishedVersionID: e.PublishedVersionID,
 		ArchivedAt: e.ArchivedAt, HasChanges: e.HasChanges,
 		CreatedAt: e.CreatedAt, CreatedBy: e.CreatedBy, AuthorName: e.AuthorName, UpdatedAt: e.UpdatedAt, UpdatedBy: e.UpdatedBy, UpdatedByName: e.UpdatedByName,
