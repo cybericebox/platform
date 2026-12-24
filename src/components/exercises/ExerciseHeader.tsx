@@ -9,6 +9,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { t } from "@/i18n/t"
+import { formatBookingRange } from "@/lib/bookingFormat"
 import { Spinner } from "@/components/ui/spinner"
 import type { AutosaveStatus } from "@/lib/autosaveQueue"
 import type { ReactNode } from "react"
@@ -42,6 +43,9 @@ export type ExerciseHeaderProps = {
   /** The test action is shown but disabled; the reason (when known) appears in a tooltip. */
   testBlocked?: boolean
   testBlockedReason?: string
+  /** The author's next booked window, and the way to give it up. */
+  booking?: { From: string; To: string }
+  onCancelBooking?: () => void
   usageEvents: string[]
   onRetrySave: () => void
   onCancelNew: (event: React.MouseEvent) => void
@@ -230,6 +234,10 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
         const button = <Button type="button" className="general-publish" busy={publishing} busyLabel={t("admin.exPage.action.publishing")} disabled={!created || !publishable || busy || Boolean(props.publishBlockedReason)} onClick={props.onPublish}>{t("admin.exPage.action.publish")}</Button>
         return props.publishBlockedReason ? <HoverTooltip text={props.publishBlockedReason} describe>{button}</HoverTooltip> : button
       })()}
+    </div>}
+    {created && testAvailable && props.booking && <div className="general-running-test">
+      <span>{t("exercises.start.own", { range: formatBookingRange(props.booking.From, props.booking.To) })}</span>
+      <Button type="button" variant="outline" size="sm" onClick={props.onCancelBooking}>{t("exercises.book.cancelShort")}</Button>
     </div>}
     {created && testAvailable && props.activeTestUntil && props.onOpenTest && <div className="general-running-test">
       <span>{t("admin.exPage.test.running", { time: new Date(props.activeTestUntil).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }) })}</span>

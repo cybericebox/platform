@@ -14,6 +14,8 @@
  *   ?age=N                             a test lab starts N seconds old
  *   ?shape=needless|rich                 the linked variant differs only by an answer that reaches the lab (needless) / the rich sample
  *   ?serverError=device|variables|access|profile|description|hint|answer|state|variable|unplaced|ambiguous|variant  a document error with its context on publish (&serverErrorAt=save: on the draft save); ?serverError= clears it
+ *   ?room=busy|none                     no free resources now (with / without a later window)
+ *   ?booked=1                           the author holds a booked window
  *   ?conflict=1                         the next draft write (PUT draft, PATCH identity) answers 409 70922, as if another author had saved meanwhile
  *   ?cables=on|unavailable|off          console lines: ports, cables, a defender block and a seated bot (on: the labs serve them; unavailable: none does), default off
  *   ?fx=reset                           forget the switches
@@ -163,6 +165,17 @@ export function installFixtures(): void {
     const ex = `/api/exercises/${FIXTURE_EXERCISE_ID}`
 
     if (path === "/api/auth/me") return json(FIXTURE_ME)
+    const query = new URLSearchParams(window.location.search)
+    const soon = (hours: number) => new Date(Math.ceil((Date.now() + hours * 3_600_000) / 900_000) * 900_000).toISOString()
+    if (path === "/api/exercises/test-labs/room") {
+      const room = query.get("room")
+      return json({ Available: !room, Via: room ? "" : "pool", NearestFrom: room === "busy" ? soon(1) : null })
+    }
+    if (path === "/api/exercises/test-labs/bookings") {
+      const booking = (from: string) => ({ ID: "fx-booking", From: from, To: new Date(new Date(from).getTime() + 3_600_000).toISOString(), Size: { CPUMillicores: 750, MemoryBytes: 805306368 } })
+      if (method === "POST") return json(booking(String(b.Start)))
+      return json(query.get("booked") ? [booking(soon(3))] : [])
+    }
     if (path === "/api/exercises/access") return json(FIXTURE_ACCESS)
     if (path === "/api/exercises/capabilities") {
       const caps = buildCapabilities(sw.labs, sw.maxGateways)

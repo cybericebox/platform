@@ -14,6 +14,7 @@ import { isNoTestLabRoom, nearestFromError } from "@/lib/noTestLabRoom"
 import { bookingWindow, toLocalInput } from "@/lib/bookingFormTime"
 export { toLocalInput } from "@/lib/bookingFormTime"
 import { durationLabel } from "@/lib/durations"
+import "@/styles/bookings.css"
 
 /** Lengths offered in the duration list, in minutes. */
 const DURATION_CHOICES = [15, 30, 45, 60, 120, 240, 480]

@@ -24,6 +24,10 @@ import { EditorProvider, type EditorApi } from "@/components/exercises/editor/co
 import { EditorHeader } from "@/components/exercises/editor/EditorHeader"
 import { EditorShell } from "@/components/exercises/editor/EditorShell"
 import { TestStartDialog } from "@/components/exercises/editor/slots"
+import { cancelBooking, type Booking } from "@/api/exercises/testLabs"
+import type { NormalizedVariant } from "@/api/exercises/versions"
+import { useTestBookings } from "./useTestBookings"
+import { variantBookingSize } from "@/lib/noTestLabRoom"
 import { DevicePersistenceProvider } from "@/components/exercises/DevicePersistenceContext"
 import { ExerciseIdProvider } from "@/components/exercises/ExerciseIdContext"
 import { ImageUploadsProvider } from "@/components/exercises/ImageUploads"
@@ -281,6 +285,31 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   }
 
 
+  const testBookings = useTestBookings(permissions.write && Boolean(exerciseId))
+  const [dropping, setDropping] = useState<Booking | null>(null)
+  const [dropBusy, setDropBusy] = useState(false)
+  const [dropError, setDropError] = useState("")
+  async function dropBooking() {
+    if (!dropping) return
+    setDropBusy(true)
+    setDropError("")
+    try {
+      await cancelBooking(dropping.ID)
+      setDropping(null)
+      await testBookings.reload()
+    } catch (cause) {
+      setDropError(exerciseErrorMessage(cause))
+    } finally {
+      setDropBusy(false)
+    }
+  }
+  // A static variant takes no room.
+  const versionResources = editor.version?.Resources ?? null
+  const testSize = useCallback((index: number) => {
+    const variant = editor.draftForm.getValues("Variants")[index] as unknown as NormalizedVariant | undefined
+    return variant?.Topology.Devices.length ? (config: ResourcesConfig) => variantBookingSize(variant, versionResources, config) : null
+  }, [editor.draftForm, versionResources])
+
   // The test lab: the draft is saved and checked first, then the page starts the lab for the chosen variant.
   const startTest = (index: number, leaseMinutes?: number) => {
     setDialog(null)
@@ -362,6 +391,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         activeTestUntil={activeDeploy?.ExpiresAt ?? null}
         onOpenTest={activeDeploy ? () => openTest() : undefined}
         onTest={() => setDialog("test")}
+        booking={testBookings.bookings[0]}
+        onCancelBooking={() => { setDropError(""); setDropping(testBookings.bookings[0] ?? null) }}
         onHistory={() => setDialog("history")}
         onEdit={() => setMode("edit")}
         onDone={() => void actions.done()}
@@ -417,7 +448,9 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
       </Form>
     </div>
 
-    {dialog === "test" && <TestStartDialog variants={getTestVariants()} current={position.variant} busy={actions.busy} onStart={startTest} onClose={() => setDialog(null)} />}
+    {dialog === "test" && <TestStartDialog variants={getTestVariants()} current={position.variant} busy={actions.busy} onStart={startTest} onClose={() => setDialog(null)} sizeOf={testSize} bookings={testBookings.bookings} onBooked={() => void testBookings.reload()} />}
+    <ConfirmDialog open={dropping !== null} tone="danger" busy={dropBusy} error={dropError} title={t("exercises.book.cancelTitle")} description={t("exercises.book.cancelDescription")}
+      confirmLabel={t("exercises.book.cancel")} busyLabel={t("exercises.book.cancelling")} cancelLabel={t("exercises.book.keep")} onCancel={() => setDropping(null)} onConfirm={() => void dropBooking()} />
     {dialog === "history" && exercise && <HistoryDialog exerciseId={exercise.ID} viewingVersionId={versionId}
       onClose={() => setDialog(null)}
       onView={(target) => { setDialog(null); void actions.openVersion(target) }} />}

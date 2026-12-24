@@ -8,7 +8,6 @@ vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { FirstName: "Ada", Last
 vi.mock("./AccessContext", () => ({ useExerciseAccess: () => ({ access: { IsAdmin: true } }) }))
 vi.mock("@/components/user-menus/InboxButton", () => ({ InboxButton: () => null }))
 vi.mock("./RunningTestsMenu", () => ({ RunningTestsMenu: () => null }))
-vi.mock("./BookingsMenu", () => ({ BookingsMenu: () => null }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 
 describe("TopBar sections", () => {

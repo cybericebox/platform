@@ -6,6 +6,8 @@ export const BOOKING_MIN_MINUTES = 15
 export const BOOKING_MAX_MINUTES = 480
 export const BOOKING_MAX_DAYS_AHEAD = 14
 export const BOOKING_MAX_ACTIVE = 3
+/** How far ahead the start of a test offers a window: today and tomorrow are enough for a test «now». */
+export const BOOKING_OFFER_DAYS = 2
 /** Default length of a booking made from «no free resources» (2 hours). */
 export const BOOKING_DEFAULT_MINUTES = 120
 
