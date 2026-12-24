@@ -96,7 +96,7 @@ func (u *NotificationDispatcher) ProcessNotification(
 		}
 		done := make(map[notificationTypes.NotificationChannel]bool, len(targets))
 		for _, t := range targets {
-			if t.Status == string(dispatchModel.TargetStatusDone) {
+			if t.Status == string(dispatchModel.TargetStatusDone) || t.Status == string(dispatchModel.TargetStatusSkipped) {
 				done[notificationTypes.NotificationChannel(t.Channel)] = true
 			}
 		}
@@ -145,8 +145,8 @@ func (u *NotificationDispatcher) ProcessNotification(
 			}
 			attempts[p.ch] += note.ExtraAttempts
 			if skipped, ok := dispatchModel.AsSkipped(hErr); ok {
-				// Deliberately not sent: the target is done, with the reason in the journal, and nothing is retried.
-				if err := u.dispatches.UpsertTarget(ctx, in.DispatchID, p.ch, dispatchRepo.TargetResult{Status: dispatchModel.TargetStatusDone, Error: skipped.Message, Attempts: attempts[p.ch] - 1, Note: *note}); err != nil {
+				// Deliberately not sent: the target is skipped, with the reason in the journal, and nothing is retried.
+				if err := u.dispatches.UpsertTarget(ctx, in.DispatchID, p.ch, dispatchRepo.TargetResult{Status: dispatchModel.TargetStatusSkipped, Error: skipped.Message, ReasonCode: skipped.Code, Attempts: attempts[p.ch] - 1, Note: *note}); err != nil {
 					return model.ErrPlatform.WithError(err).WithMessage("Failed to checkpoint notification target").Err()
 				}
 				attempts[p.ch]-- // nothing was sent: not a delivery attempt
@@ -183,26 +183,26 @@ func (u *NotificationDispatcher) ProcessNotification(
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		status, msg := dispatchModel.TargetStatusDone, ""
+		status, msg, reason := dispatchModel.TargetStatusDone, "", ""
 		if hErr := lastErr[p.ch]; hErr != nil {
 			if d, ok := dispatchModel.AsDeferred(hErr); ok {
-				status, msg = dispatchModel.TargetStatusDeferred, d.Message
+				status, msg, reason = dispatchModel.TargetStatusDeferred, d.Message, d.Code
 				if deferred == nil || d.RetryAfter > deferred.RetryAfter {
 					deferred = d
 				}
 			} else if notificationModel.ErrTemplateNotFound.Err().Is(hErr) {
-				status, msg = dispatchModel.TargetStatusError, "no template"
+				status, msg, reason = dispatchModel.TargetStatusError, "no template", dispatchModel.ReasonNoTemplate
 			} else if eventModel.ErrEventNotFound.Err().Is(hErr) {
 				// The event was deleted after the notice was queued: an expected, permanent drop, not a failure.
-				status, msg = dispatchModel.TargetStatusError, "event deleted"
+				status, msg, reason = dispatchModel.TargetStatusError, "event deleted", dispatchModel.ReasonEventDeleted
 				log.Debug().Str("dispatch_id", in.DispatchID.String()).Str("type", in.Type).Msg("notification dropped: event no longer exists")
 			} else {
-				status, msg = dispatchModel.TargetStatusError, hErr.Error()
+				status, msg, reason = dispatchModel.TargetStatusError, hErr.Error(), dispatchModel.ReasonCode(hErr)
 				deliveryErrors = append(deliveryErrors, hErr)
 				reportMailFailure(p.ch, in, hErr, attempts[p.ch])
 			}
 		}
-		result := dispatchRepo.TargetResult{Status: status, Error: msg, Attempts: attempts[p.ch]}
+		result := dispatchRepo.TargetResult{Status: status, Error: msg, ReasonCode: reason, Attempts: attempts[p.ch]}
 		if note := notes[p.ch]; note != nil {
 			result.Note = *note
 		}

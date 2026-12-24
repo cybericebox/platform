@@ -14187,7 +14187,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "target status (done, error)",
+                        "description": "target status (done, skipped, deferred, error)",
                         "name": "result",
                         "in": "query"
                     },
@@ -31464,7 +31464,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "target status (done, error)",
+                        "description": "target status (done, skipped, deferred, error)",
                         "name": "result",
                         "in": "query"
                     },
@@ -60102,6 +60102,14 @@ const docTemplate = `{
                 },
                 "FallbackErrorKind": {
                     "description": "FallbackErrorKind and FallbackErrorCode classify FallbackError the same way.",
+                    "type": "string"
+                },
+                "FallbackReasonCode": {
+                    "description": "FallbackReasonCode is ReasonCode of FallbackError.",
+                    "type": "string"
+                },
+                "ReasonCode": {
+                    "description": "ReasonCode says why the platform itself skipped, put off or failed the target: skipped_reserved_domain,\ndeferred_quota, deferred_rate, no_template, event_deleted, template_render_failed, inline_images_too_large,\nevent_sender_invalid, mail_not_configured, smtp_password_unreadable, smtp_destination_blocked. Empty for a\nreply of a mail server and for rows stored before there were codes: Error says what happened.",
                     "type": "string"
                 },
                 "Recipient": {

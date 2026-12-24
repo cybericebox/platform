@@ -328,3 +328,13 @@ func (passThroughProtection) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.Han
 		}
 	}
 }
+
+func TestDetailResponseCarriesTheReasonCodes(t *testing.T) {
+	out := toDetailResponse(dispatchModel.DispatchDetail{Targets: []dispatchModel.DispatchTarget{{
+		Channel: "email", Status: "skipped", ReasonCode: dispatchModel.ReasonSkippedReservedDomain,
+		FallbackReasonCode: dispatchModel.ReasonSMTPDestinationBlocked,
+	}}})
+	if got := out.Targets[0]; got.ReasonCode != "skipped_reserved_domain" || got.FallbackReasonCode != "smtp_destination_blocked" {
+		t.Fatalf("target = %+v", got)
+	}
+}

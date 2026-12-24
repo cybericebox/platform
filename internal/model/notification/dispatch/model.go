@@ -15,6 +15,9 @@ type TargetStatus string
 const (
 	TargetStatusDone  TargetStatus = "done"
 	TargetStatusError TargetStatus = "error"
+	// TargetStatusSkipped: the message was deliberately not sent and never will be (see SkippedError). It is final,
+	// like done, but it is not a delivery.
+	TargetStatusSkipped TargetStatus = "skipped"
 	// TargetStatusDeferred: the send limit of the SMTP transport was reached;
 	// the job runs again later and the row ends as done or error.
 	TargetStatusDeferred TargetStatus = "deferred"

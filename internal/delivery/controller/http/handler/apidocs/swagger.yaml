@@ -17094,6 +17094,16 @@ definitions:
         description: FallbackErrorKind and FallbackErrorCode classify FallbackError
           the same way.
         type: string
+      FallbackReasonCode:
+        description: FallbackReasonCode is ReasonCode of FallbackError.
+        type: string
+      ReasonCode:
+        description: |-
+          ReasonCode says why the platform itself skipped, put off or failed the target: skipped_reserved_domain,
+          deferred_quota, deferred_rate, no_template, event_deleted, template_render_failed, inline_images_too_large,
+          event_sender_invalid, mail_not_configured, smtp_password_unreadable, smtp_destination_blocked. Empty for a
+          reply of a mail server and for rows stored before there were codes: Error says what happened.
+        type: string
       Recipient:
         description: |-
           Recipient is the address of an email target; an in-app target has none
@@ -26576,7 +26586,7 @@ paths:
         in: query
         name: channel
         type: string
-      - description: target status (done, error)
+      - description: target status (done, skipped, deferred, error)
         in: query
         name: result
         type: string
@@ -38087,7 +38097,7 @@ paths:
         in: query
         name: channel
         type: string
-      - description: target status (done, error)
+      - description: target status (done, skipped, deferred, error)
         in: query
         name: result
         type: string

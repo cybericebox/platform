@@ -210,6 +210,7 @@ func TestProcess_InApp_NoTemplate(t *testing.T) {
 			Channel:    string(notificationTypes.NotificationChannelInApp),
 			Status:     "error",
 			Error:      "no template",
+			ReasonCode: dispatchModel.ReasonNoTemplate,
 		},
 	).Return(nil)
 	repo.EXPECT().
@@ -424,6 +425,7 @@ func TestProcess_TemplateNotFound_NotRetried(t *testing.T) {
 			Channel:    string(notificationTypes.NotificationChannelInApp),
 			Status:     "error",
 			Error:      "no template",
+			ReasonCode: dispatchModel.ReasonNoTemplate,
 		},
 	).Return(nil)
 	repo.EXPECT().
@@ -616,7 +618,7 @@ func TestProcess_DeferredEmail_RecordsDeferredAndSnoozes(t *testing.T) {
 	require.Equal(t, 10*time.Minute, got.RetryAfter)
 }
 
-func TestProcess_SkippedEmail_IsDoneWithReasonAndNotRetried(t *testing.T) {
+func TestProcess_SkippedEmail_IsSkippedWithReasonAndNotRetried(t *testing.T) {
 	ctrl, repo, handler, uc := setupFull(t)
 	defer ctrl.Finish()
 
@@ -626,9 +628,10 @@ func TestProcess_SkippedEmail_IsDoneWithReasonAndNotRetried(t *testing.T) {
 	repo.EXPECT().GetActiveChannels(gomock.Any(), gomock.Any()).Return([]string{string(notificationTypes.NotificationChannelInApp)}, nil)
 	// One call only: a skipped message is not retried.
 	handler.EXPECT().Handle(gomock.Any(), gomock.Any(), notificationTypes.NotificationTypeFlagAccepted, gomock.Any(), nil).
-		Return(&dispatchModel.SkippedError{Message: dispatchModel.SkippedMessageReserved}).Times(1)
+		Return(&dispatchModel.SkippedError{Message: dispatchModel.SkippedMessageReserved, Code: dispatchModel.ReasonSkippedReservedDomain}).Times(1)
 	repo.EXPECT().UpsertDispatchTarget(gomock.Any(), postgres.UpsertDispatchTargetParams{
-		DispatchID: id, Channel: string(notificationTypes.NotificationChannelInApp), Status: "done", Error: dispatchModel.SkippedMessageReserved,
+		DispatchID: id, Channel: string(notificationTypes.NotificationChannelInApp), Status: "skipped", Error: dispatchModel.SkippedMessageReserved,
+		ReasonCode: dispatchModel.ReasonSkippedReservedDomain,
 	}).Return(nil).Times(1)
 	repo.EXPECT().SetDispatchStatus(gomock.Any(), postgres.SetDispatchStatusParams{ID: id, Status: "done"}).Return(nil)
 
@@ -673,6 +676,21 @@ func TestProcess_SingleCompletedChannelIsNotDeliveredAgain(t *testing.T) {
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid}, nil)
 	repo.EXPECT().GetActiveChannels(gomock.Any(), gomock.Any()).Return([]string{"in_app"}, nil)
 	repo.EXPECT().ListDispatchTargets(gomock.Any(), id).Return([]postgres.NotificationDispatchTarget{{DispatchID: id, Channel: "in_app", Status: "done"}}, nil)
+	repo.EXPECT().SetDispatchStatus(gomock.Any(), postgres.SetDispatchStatusParams{ID: id, Status: "done"}).Return(nil)
+	require.NoError(t, uc.ProcessNotification(context.Background(), dispatchModel.ProcessInput{DispatchID: id, UserID: uid, Type: string(notificationTypes.NotificationTypeFlagAccepted)}))
+}
+
+func TestProcess_SkippedChannelIsNotTriedAgain(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	repo := postgresMocks.NewMockQuerier(ctrl)
+	handler := mocks.NewMockHandler(ctrl)
+	handler.EXPECT().Channel().Return(notificationTypes.NotificationChannelInApp)
+	uc := dispatcherUseCase.NewNotificationDispatcher(dispatcherUseCase.Dependencies{Repo: repo, Enqueuer: worker.NewEnqueuer(), Handlers: []dispatcherUseCase.Handler{handler}})
+	id, uid := tools.NewUUIDv7(), tools.NewUUIDv7()
+	repo.EXPECT().SetDispatchStatus(gomock.Any(), postgres.SetDispatchStatusParams{ID: id, Status: "started"}).Return(nil)
+	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid}, nil)
+	repo.EXPECT().GetActiveChannels(gomock.Any(), gomock.Any()).Return([]string{"in_app"}, nil)
+	repo.EXPECT().ListDispatchTargets(gomock.Any(), id).Return([]postgres.NotificationDispatchTarget{{DispatchID: id, Channel: "in_app", Status: "skipped"}}, nil)
 	repo.EXPECT().SetDispatchStatus(gomock.Any(), postgres.SetDispatchStatusParams{ID: id, Status: "done"}).Return(nil)
 	require.NoError(t, uc.ProcessNotification(context.Background(), dispatchModel.ProcessInput{DispatchID: id, UserID: uid, Type: string(notificationTypes.NotificationTypeFlagAccepted)}))
 }

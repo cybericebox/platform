@@ -9,9 +9,9 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/pkg/pagination"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
+	"github.com/cybericebox/backend/pkg/pagination"
 )
 
 // Queries is the narrow slice of the sqlc Querier this repository needs.
@@ -103,10 +103,12 @@ func (r *Repository) SetStatus(ctx context.Context, id uuid.UUID, status dispatc
 
 // TargetResult is the journal record of one channel of a dispatch run.
 type TargetResult struct {
-	Status   dispatchModel.TargetStatus
-	Error    string
-	Attempts int32
-	Note     dispatchModel.DeliveryNote
+	Status dispatchModel.TargetStatus
+	Error  string
+	// ReasonCode is the platform's code of Error (dispatchModel.Reason*).
+	ReasonCode string
+	Attempts   int32
+	Note       dispatchModel.DeliveryNote
 }
 
 func (r *Repository) UpsertTarget(
@@ -118,9 +120,11 @@ func (r *Repository) UpsertTarget(
 	return r.q.UpsertDispatchTarget(ctx, postgres.UpsertDispatchTargetParams{
 		DispatchID: dispatchID, Channel: string(channel), Status: string(result.Status), Error: result.Error,
 		Attempts: result.Attempts, Transport: result.Note.Transport, Recipient: result.Note.Recipient,
-		FallbackError:     result.Note.FallbackError,
-		SmtpConnectionKey: result.Note.SMTPConnectionKey,
-		SmtpProviderID:    nullableUUID(result.Note.SMTPProviderID),
+		FallbackError:      result.Note.FallbackError,
+		ReasonCode:         result.ReasonCode,
+		FallbackReasonCode: result.Note.FallbackReasonCode,
+		SmtpConnectionKey:  result.Note.SMTPConnectionKey,
+		SmtpProviderID:     nullableUUID(result.Note.SMTPProviderID),
 	})
 }
 
@@ -315,6 +319,7 @@ func toTarget(t postgres.NotificationDispatchTarget) dispatchModel.DispatchTarge
 	return dispatchModel.DispatchTarget{
 		Channel: t.Channel, Status: t.Status, Error: t.Error, Attempts: t.Attempts,
 		Transport: t.Transport, Recipient: t.Recipient, FallbackError: t.FallbackError, UpdatedAt: t.UpdatedAt,
+		ReasonCode: t.ReasonCode, FallbackReasonCode: t.FallbackReasonCode,
 	}
 }
 

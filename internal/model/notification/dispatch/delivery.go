@@ -27,6 +27,8 @@ type DeliveryNote struct {
 	Transport     string
 	Recipient     string
 	FallbackError string
+	// FallbackReasonCode is the platform's code of that failure, when it has one.
+	FallbackReasonCode string
 	// ExtraAttempts counts sends beyond the dispatcher's own call (an Event
 	// SMTP failure retried via the platform transport adds one).
 	ExtraAttempts int32
