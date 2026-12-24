@@ -105,4 +105,32 @@ func TestEventShowsOnlyThePinnedVersionToAnOrganiserWithoutAccess(t *testing.T) 
 		require.Error(t, shownErr, name)
 		require.ErrorIs(t, previewErr, preview.ErrUnavailable.Err(), name)
 	}
+
+	// A task chosen by who had the access stays shown to the others, exactly it: neither another task may be added nor
+	// the chosen one changed to another version of its module.
+	value, err = exerciseModel.NewExercise("Chosen", "", nil, uuid.Nil, now)
+	chosen := publishShownModule(t, f, value, err)
+	value, err = exerciseModel.NewExercise("Not chosen", "", nil, uuid.Nil, now)
+	other2 := publishShownModule(t, f, value, err)
+	save := func(by uuid.UUID, modules ...shownModule) (event.PreviewSettings, error) {
+		in := event.PreviewSettingsInput{}
+		for _, m := range modules {
+			in.Selections = append(in.Selections, event.PreviewSelection{ExerciseVersionID: m.version, VariantID: m.variant})
+		}
+		ctx := rbac.ContextWithCurrentUserSession(withAnyStaff(context.Background(), f.eventID), rbac.Claims{UserID: by, Role: rbac.RoleUser})
+		return f.uc.PutPreviewSettings(ctx, f.eventID, by, in)
+	}
+	_, err = save(organiser, chosen)
+	require.NoError(t, err)
+	view, err := f.uc.GetPreviewSettings(as, f.eventID, moderator)
+	require.NoError(t, err)
+	require.Len(t, view.Selections, 1)
+	view, err = save(moderator, chosen)
+	require.NoError(t, err)
+	require.Len(t, view.Selections, 1)
+	_, err = save(moderator, chosen, other2)
+	require.ErrorIs(t, err, preview.ErrUnavailable.Err())
+	newerChosen := publishShownVersion(t, f, chosen.id)
+	_, err = save(moderator, newerChosen)
+	require.ErrorIs(t, err, preview.ErrUnavailable.Err())
 }

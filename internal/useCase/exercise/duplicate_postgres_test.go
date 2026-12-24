@@ -43,6 +43,7 @@ func TestDuplicateExerciseMakesAClosedDraft(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, exerciseModel.AccessNone, created.AccessLevel)
 		require.False(t, created.PublishedVersionID.Valid)
+		requireOneOwner(t, db, view.ID, user.ID)
 		draft, err := repo.GetDraft(ctx, view.ID)
 		require.NoError(t, err)
 		require.Equal(t, "note", draft.AdminNote)

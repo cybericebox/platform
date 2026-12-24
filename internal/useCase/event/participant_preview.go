@@ -185,6 +185,9 @@ func (u *EventUseCase) previewCatalogVersion(ctx context.Context, event, version
 		available, e := u.pinnedOrUsable(ctx, event, entry, version.ID)
 		if e == nil && !available && entry.Scope == exerciseModel.ScopeCatalog {
 			available, e = u.inPreviewSample(ctx, version.ID)
+			if e == nil && !available {
+				available, e = u.savedForPreview(ctx, event, version.ID, variantID)
+			}
 		}
 		if e != nil {
 			return version, entry, exerciseModel.Variant{}, e
@@ -235,22 +238,20 @@ func (u *EventUseCase) validatePreviewSelections(ctx context.Context, event uuid
 	return stored, views, nil
 }
 
-// keepUnseenSelections adds back the chosen tasks the caller is not shown, so that saving the list does not drop what
-// somebody with access to the module chose.
-func (u *EventUseCase) keepUnseenSelections(ctx context.Context, event uuid.UUID, current, saved []preview.Selection) []preview.Selection {
-	for _, item := range current {
-		if slices.ContainsFunc(saved, func(s preview.Selection) bool { return s.ID == item.ID }) {
-			continue
-		}
-		if _, _, _, err := u.previewCatalogVersion(ctx, event, item.ExerciseVersionID, item.VariantID); err == nil {
-			continue
-		}
-		// Not shown to this caller: it stays only if the module itself is still there.
-		if _, _, _, err := u.previewCatalogVersion(ctx, uuid.Nil, item.ExerciseVersionID, item.VariantID); err == nil {
-			saved = append(saved, item)
-		}
+// savedForPreview reports whether the preview of the event holds exactly this task already: who could use the module
+// chose it, and it stays shown when that access is taken away. Another version or variant of the module is another
+// choice and needs the access.
+func (u *EventUseCase) savedForPreview(ctx context.Context, event, versionID, variantID uuid.UUID) (bool, error) {
+	config, err := participantPreviewRepo.New(u.repo).Configuration(ctx, event)
+	if repositoryTools.IsObjectNotFoundError(err) {
+		return false, nil
 	}
-	return saved
+	if err != nil {
+		return false, previewFailure(err)
+	}
+	return !config.Inherit && slices.ContainsFunc(config.Selections, func(s preview.Selection) bool {
+		return s.ExerciseVersionID == versionID && s.VariantID == variantID
+	}), nil
 }
 
 // inPreviewSample reports whether the platform sample holds this version.
@@ -387,7 +388,6 @@ func (u *EventUseCase) PutPreviewSettings(ctx context.Context, event, user uuid.
 		if err != nil {
 			return PreviewSettings{}, err
 		}
-		items = u.keepUnseenSelections(ctx, event, current, items)
 	}
 	if err = participantPreviewRepo.New(u.repo).SaveConfiguration(ctx, event, items, in.Inherit, time.Now()); err != nil {
 		return PreviewSettings{}, previewFailure(err)

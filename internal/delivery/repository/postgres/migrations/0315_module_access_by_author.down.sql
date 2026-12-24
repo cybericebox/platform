@@ -39,6 +39,15 @@ WHERE reason = 'migration 0315'
 INSERT INTO access_role_rights (role_key, right_key)
 SELECT r.key, x.right_key
 FROM access_roles r
-         CROSS JOIN (VALUES ('module.access.grant'), ('module.owner.replace')) AS x(right_key)
+         CROSS JOIN (VALUES ('module.access.grant'), ('module.owner.replace'), ('module.use')) AS x(right_key)
 WHERE r.key IN ('admin', 'catalog_manager')
 ON CONFLICT DO NOTHING;
+
+DELETE
+FROM access_role_rights
+WHERE role_key IN ('catalog_reader', 'catalog_editor')
+  AND right_key IN ('module.open.participant', 'module.use');
+
+UPDATE access_roles
+SET description = 'Every right on every module'
+WHERE key = 'catalog_manager';

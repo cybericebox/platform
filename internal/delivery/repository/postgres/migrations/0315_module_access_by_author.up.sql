@@ -63,11 +63,24 @@ INTO access_grant_log (action, scope_type, module_id, subject_id, role_key, reas
 SELECT 'grant', 'module', exercise_id, subject_id, role_key, 'migration 0315'
 FROM added;
 
--- Giving access to a module and handing it over are the author's, no longer part of the administrator and catalog roles.
+-- A module is added to an event by its author and by whoever was given access to it, and only the author gives that
+-- access: the administrator and catalog roles neither use every module nor share any.
 DELETE
 FROM access_role_rights
 WHERE role_key IN ('admin', 'catalog_manager')
-  AND right_key IN ('module.access.grant', 'module.owner.replace');
+  AND right_key IN ('module.access.grant', 'module.owner.replace', 'module.use');
+
+UPDATE access_roles
+SET description = 'Works with every module; adding one to an event and giving access are the author''s'
+WHERE key = 'catalog_manager';
+
+-- Access means the module may be added: reading and editing include using it.
+INSERT INTO access_role_rights (role_key, right_key)
+SELECT r.key, x.right_key
+FROM access_roles r
+         CROSS JOIN (VALUES ('module.open.participant'), ('module.use')) AS x(right_key)
+WHERE r.key IN ('catalog_reader', 'catalog_editor')
+ON CONFLICT DO NOTHING;
 
 -- Whether a person may connect a module to an event: a module of the event itself, or a catalog module they were given
 -- the use of (themself, through a group, or by a role on everything). A role held at an event gives no catalog module.

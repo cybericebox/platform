@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	accessRoleModel "github.com/cybericebox/backend/internal/model/accessRole"
 	"github.com/cybericebox/backend/internal/useCase/access"
 )
@@ -46,7 +47,7 @@ func TestAccessToAModuleIsGivenByItsAuthorAlone(t *testing.T) {
 	is(t, f.uc.RevokeAccessGrant(as(root), on, id), accessRoleModel.ErrNotAllowed.Err())
 	changed, err := f.uc.UpdateModuleGrant(as(author), module, id, access.GrantPatch{Role: rights.RoleModuleReads})
 	require.NoError(t, err)
-	require.False(t, f.usable(module, person, event), "reading is not using")
+	require.True(t, f.usable(module, person, event), "who was given access may add the module")
 	require.NoError(t, f.uc.RevokeAccessGrant(as(author), on, changed))
 
 	// The author's own place is not taken back and not given up.
@@ -66,6 +67,28 @@ func TestAccessToAModuleIsGivenByItsAuthorAlone(t *testing.T) {
 	offered, err := f.uc.ListModuleRoles(as(author), module)
 	require.NoError(t, err)
 	require.Len(t, offered, 3)
+}
+
+// An author whose account is deleted or blocked leaves the module and what was given on it; full access names the next
+// author.
+func TestModuleStaysWhenTheAccountOfItsAuthorIsDeleted(t *testing.T) {
+	f := setup(t)
+	root := f.holder("root@test.test", rights.RoleFullAccess)
+	author, person := f.user("author@test.test"), f.user("person@test.test")
+	f.user("next@test.test")
+	module, event := f.module(author), f.event()
+	_, err := f.uc.GrantAccessRole(as(author), access.Object{ModuleID: module}, access.GrantInput{SubjectType: "user", SubjectID: person, Role: rights.RoleModuleUses})
+	require.NoError(t, err)
+
+	// What deleting an account does to its access.
+	f.exec(`UPDATE users SET deleted_at = now() WHERE id = $1`, author)
+	require.NoError(t, f.db.Queries.RemoveAccountAccess(context.Background(), postgres.RemoveAccountAccessParams{ActorID: author, UserID: author}))
+
+	require.True(t, f.usable(module, person, event), "what was given stays")
+	grants, err := f.uc.ListAccessGrants(as(root), access.Object{ModuleID: module})
+	require.NoError(t, err)
+	require.Len(t, grants, 1)
+	require.NoError(t, f.uc.SetModuleAuthor(as(root), module, "next@test.test"))
 }
 
 // A module is handed over by its author; full access names an author only for a module left without one.
