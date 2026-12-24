@@ -2,7 +2,7 @@
 
 import { useT } from "@/i18n/useT"
 import Link from "next/link";
-import {smtpErrorLine, type MailJournalItem} from "@/api/manageMail";
+import {deliveryErrorLine, type MailJournalItem} from "@/api/manageMail";
 import "./journal.css";
 
 // The recipient user of a message: the name line, then the email muted. Without
@@ -28,13 +28,13 @@ export function DetailRecipient({item}: {item: MailJournalItem}) {
     return <Link className="ib-link" href={`/manage/people?person=${encodeURIComponent(id)}`}>{text}</Link>;
 }
 
-// A send failure: the human text of a known SMTP error kind with the raw
+// A send failure or a reason for not sending: the text of a known platform reason or SMTP error kind with the raw
 // server text under “Technical details”; anything else is the raw text itself.
-export function MailErrorText({kind, code, raw, wrapKey, className}: {kind: string; code: string; raw: string; wrapKey?: string; className?: string}) {
+export function MailErrorText({reason = "", kind, code, raw, wrapKey, className}: {reason?: string; kind: string; code: string; raw: string; wrapKey?: string; className?: string}) {
     const t = useT()
-    const line = smtpErrorLine(kind, code, raw);
+    const line = deliveryErrorLine(reason, kind, code, raw);
     return <div className={className}>
-        <span>{wrapKey ? t(wrapKey, {error: line.text}) : line.text}</span>
+        <span>{wrapKey ? t(wrapKey, {error: line.text, reason: line.text}) : line.text}</span>
         {line.technical && <details className="event-mail-technical"><summary>{t("manage.mail.journal.technical")}</summary><code>{line.technical}</code></details>}
     </div>;
 }
