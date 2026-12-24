@@ -55,6 +55,6 @@ describe("rights of a role", () => {
 
   it("shows a role of events only what it can hold", () => {
     render(<Picker kind="event" />)
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Заходи", "Модулі"])
+    expect(screen.getAllByRole("radio").map((kind) => kind.textContent)).toEqual(["Заходи", "Завдання"])
   })
 })

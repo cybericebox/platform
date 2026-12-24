@@ -49,8 +49,10 @@ describe("errors page", () => {
     render(<Page />)
     const link = await screen.findByRole("link", { name: "database is down" })
     expect(link).toHaveAttribute("href", "/errors?group=g1")
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.errors.filter.status" }), { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: "admin.errors.status.resolved" }))
+    // The list opens on the open errors: their chip is edited to the resolved ones.
+    fireEvent.click(screen.getByRole("button", { name: /admin.table.filterEdit .*statusLabel/ }))
+    fireEvent.click(await screen.findByRole("checkbox", { name: "admin.errors.status.resolved" }))
+    fireEvent.click(screen.getByRole("checkbox", { name: "admin.errors.status.open" }))
     await waitFor(() => expect(mocks.get).toHaveBeenCalledWith(expect.stringContaining("status=resolved"), expect.anything()))
     expect(screen.getByText("database is down")).toBeInTheDocument() // the rows stay while the next answer loads
   })
@@ -108,14 +110,14 @@ describe("errors page", () => {
     mocks.patch.mockImplementation(() => new Promise((_, no) => { reject = no }))
     render(<Page />)
     await screen.findByText("second")
-    const first = screen.getAllByRole("radio", { name: "admin.errors.status.ignored" })[0]
-    fireEvent.click(first)
-    expect(first).toHaveAttribute("aria-checked", "true") // before the server answers
-    expect(screen.getAllByRole("radio", { name: "admin.errors.status.resolved" })[1]).toBeEnabled()
+    const status = (title: string) => screen.getByRole("button", { name: `admin.errors.statusFor {"title":"${title}"}`, hidden: true })
+    fireEvent.keyDown(status("database is down"), { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "admin.errors.status.ignored" }))
+    expect(status("database is down")).toHaveTextContent("admin.errors.status.ignored") // before the server answers
+    expect(status("second")).toBeEnabled()
     await waitFor(() => expect(mocks.patch).toHaveBeenCalledWith("/api/admin/errors/g1/status", { Status: "ignored" }))
     await act(async () => { reject(new Error("boom")) })
-    await waitFor(() => expect(screen.getAllByRole("radio", { name: "admin.errors.status.ignored" })[0]).toHaveAttribute("aria-checked", "false"))
-    expect(screen.getAllByRole("radio", { name: "admin.errors.status.open" })[0]).toHaveAttribute("aria-checked", "true")
+    await waitFor(() => expect(status("database is down")).toHaveTextContent("admin.errors.status.open"))
     expect(toastError).toHaveBeenCalled()
   })
 
@@ -123,7 +125,8 @@ describe("errors page", () => {
     mocks.denied = new Set(["platform.errors.write"])
     render(<Page />)
     await screen.findByText("database is down")
-    expect(screen.queryByRole("radio")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /admin.errors.statusFor/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("checkbox", { name: "admin.table.selectAll" })).not.toBeInTheDocument()
   })
 
   it.each(["/errors/ID", "/errors?group=ID"])("renders the group at %s, its stack as text and the user as a link", async (address) => {

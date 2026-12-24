@@ -38,13 +38,13 @@ describe("error journal status filters", () => {
     expect(await screen.findByText(open.Title)).toBeInTheDocument()
     expect(screen.queryByText(resolved.Title)).not.toBeInTheDocument()
     expect(mocks.list.mock.lastCall?.[0].statuses).toEqual(["open"])
-    expect(screen.getByLabelText("admin.errors.filter.status")).toHaveValue("open")
+    expect(screen.getByRole("button", { name: "admin.table.filterEdit" })).toHaveTextContent("admin.errors.status.open")
   })
 
   it("preserves an explicit all-status choice when the page is reopened", async () => {
     const first = render(<ErrorGroupsList />)
     await screen.findByText(open.Title)
-    fireEvent.change(screen.getByLabelText("admin.errors.filter.status"), { target: { value: "" } })
+    fireEvent.click(screen.getByRole("button", { name: "admin.table.filterRemove" }))
     expect(await screen.findByText(resolved.Title)).toBeInTheDocument()
     first.unmount()
     render(<ErrorGroupsList />)

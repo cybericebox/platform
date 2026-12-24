@@ -31,7 +31,7 @@ describe("access journal", () => {
       SubjectEmail: "invited@example.com", GroupID: null, GroupName: "", AddedRights: null, RemovedRights: null, Role: "event_observer", RoleName: "Observer", Reason: "" }] as never })
     render(<Journal />)
     expect(await screen.findByText("invited@example.com")).toBeInTheDocument()
-    expect(screen.getByText("Видалений модуль")).toBeInTheDocument()
+    expect(screen.getByText("Видалене завдання")).toBeInTheDocument()
     expect(screen.queryByText("Запрошення")).not.toBeInTheDocument()
   })
 
