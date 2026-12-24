@@ -49796,6 +49796,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/exercise.accessEventResponse"
                     }
                 },
+                "HasModuleGrants": {
+                    "description": "HasModuleGrants: the caller holds a grant on some catalog module; it opens the catalog by itself.",
+                    "type": "boolean"
+                },
                 "IsAdmin": {
                     "type": "boolean"
                 }
@@ -51596,7 +51600,17 @@ const docTemplate = `{
         "exercise.exercisePermissionsResponse": {
             "type": "object",
             "properties": {
+                "CanArchive": {
+                    "type": "boolean"
+                },
+                "CanCopy": {
+                    "description": "CanCopy: a copy can be made (the right on the module, and the right to create where it lives).",
+                    "type": "boolean"
+                },
                 "CanDelete": {
+                    "type": "boolean"
+                },
+                "CanDownloadFiles": {
                     "type": "boolean"
                 },
                 "CanEdit": {
@@ -51615,6 +51629,22 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "CanRead": {
+                    "type": "boolean"
+                },
+                "CanRequestResources": {
+                    "type": "boolean"
+                },
+                "CanTest": {
+                    "description": "CanTest: test labs and checks.",
+                    "type": "boolean"
+                },
+                "CanUse": {
+                    "type": "boolean"
+                },
+                "CanViewFlags": {
+                    "type": "boolean"
+                },
+                "CanViewUsage": {
                     "type": "boolean"
                 }
             }

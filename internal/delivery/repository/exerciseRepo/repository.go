@@ -82,6 +82,7 @@ type Queries interface {
 	InsertExerciseEventAccess(ctx context.Context, arg postgres.InsertExerciseEventAccessParams) error
 	IsExerciseReadableBy(ctx context.Context, arg postgres.IsExerciseReadableByParams) (bool, error)
 	IsExerciseUsableBy(ctx context.Context, arg postgres.IsExerciseUsableByParams) (bool, error)
+	AnyCatalogModule(ctx context.Context, exerciseIds []uuid.UUID) (bool, error)
 	ListModuleAuthors(ctx context.Context, exerciseIds []uuid.UUID) ([]postgres.ListModuleAuthorsRow, error)
 	IsModuleAuthor(ctx context.Context, arg postgres.IsModuleAuthorParams) (bool, error)
 	GetExerciseInfrastructure(ctx context.Context, exerciseID uuid.UUID) (bool, error)
@@ -834,6 +835,11 @@ func (r *Repository) ReadableBy(ctx context.Context, exerciseID, viewerID uuid.U
 // UsableBy reports whether the person may connect the module to the event.
 func (r *Repository) UsableBy(ctx context.Context, exerciseID, userID, eventID uuid.UUID) (bool, error) {
 	return r.q.IsExerciseUsableBy(ctx, postgres.IsExerciseUsableByParams{ExerciseID: exerciseID, UserID: userID, EventID: eventID})
+}
+
+// AnyCatalog reports whether any of the modules is a catalog one.
+func (r *Repository) AnyCatalog(ctx context.Context, ids []uuid.UUID) (bool, error) {
+	return r.q.AnyCatalogModule(ctx, ids)
 }
 
 // AuthorsOf maps each catalog module of the list to who owns it now; one without an author is not in the map.

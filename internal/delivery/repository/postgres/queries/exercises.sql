@@ -464,3 +464,7 @@ FROM module_access_grants
 WHERE exercise_id = ANY (sqlc.arg(exercise_ids)::uuid[])
   AND role_key = 'module_owner'
   AND subject_type = 'user';
+
+-- name: AnyCatalogModule :one
+-- Whether any of the modules is a catalog one.
+SELECT EXISTS (SELECT 1 FROM exercises WHERE id = ANY (sqlc.arg(exercise_ids)::uuid[]) AND scope = 0);

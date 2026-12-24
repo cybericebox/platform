@@ -29,7 +29,7 @@ func (u *ExerciseUseCase) BulkSetArchived(ctx context.Context, actor Actor, ids 
 		apply = u.ArchiveExercise
 	}
 	return u.bulk(ids, func(id uuid.UUID) (ExerciseView, error) {
-		if _, err := u.AuthorizeExercise(ctx, actor, id, ActionWrite); err != nil {
+		if _, err := u.AuthorizeExercise(ctx, actor, id, ActionArchive); err != nil {
 			return ExerciseView{}, err
 		}
 		return apply(ctx, id, actor.UserID)

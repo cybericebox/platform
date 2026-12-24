@@ -87,6 +87,16 @@ type exercisePermissionsResponse struct {
 	CanManageAccess bool `json:"CanManageAccess"`
 	CanPropose      bool `json:"CanPropose"`
 	CanExport       bool `json:"CanExport"`
+	CanViewFlags    bool `json:"CanViewFlags"`
+	// CanCopy: a copy can be made (the right on the module, and the right to create where it lives).
+	CanCopy    bool `json:"CanCopy"`
+	CanArchive bool `json:"CanArchive"`
+	// CanTest: test labs and checks.
+	CanTest             bool `json:"CanTest"`
+	CanViewUsage        bool `json:"CanViewUsage"`
+	CanUse              bool `json:"CanUse"`
+	CanRequestResources bool `json:"CanRequestResources"`
+	CanDownloadFiles    bool `json:"CanDownloadFiles"`
 }
 
 func scopeToResponse(v exerciseUseCase.ExerciseScopeView) exerciseScopeResponse {
@@ -126,6 +136,8 @@ type accessSummaryResponse struct {
 	// CanImport: the caller may import tasks somewhere (the catalog with exercises.write, or an event they manage).
 	CanImport bool                  `json:"CanImport"`
 	Events    []accessEventResponse `json:"Events"`
+	// HasModuleGrants: the caller holds a grant on some catalog module; it opens the catalog by itself.
+	HasModuleGrants bool `json:"HasModuleGrants"`
 }
 
 type accessEventResponse struct {
