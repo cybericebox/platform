@@ -19,7 +19,8 @@ export function usePageTab<V extends string>(tabs: readonly V[], keep: readonly 
     for (const key of keep) { const value = from.get(key); if (value) to.set(key, value) }
     if (next !== tabs[0]) to.set("tab", next)
     const query = to.toString()
-    window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}`)
+    // Null, not the current state: with its own state Next takes the change for its own and later puts the old address back.
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`)
     setTab(next)
   }, [tabs, keep])
   return [tabs.includes(tab) ? tab : tabs[0], set]

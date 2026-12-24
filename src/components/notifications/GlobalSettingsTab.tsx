@@ -1,16 +1,16 @@
 "use client"
 import { useT } from "@/i18n/useT"
-import { hasCached, useCachedState } from "@/lib/pageCache"
-import { useEffect, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { apiGet, apiPut } from "@/api/client"
-import { errorOr } from "@/i18n/apiError"
 import { Switch } from "@/components/ui/switch"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { notifChannelLabel, notifTypeLabel } from "@/utils/notifType"
-import { TableState, TableWrap, Th } from "@/components/common/DsTable"
-import { SearchInput } from "@/components/ui/search-input"
-import { toast } from "@/components/ui/toast"
+import { IndexTable } from "@/components/table/IndexTable"
+import type { FilterDef } from "@/components/table/filters"
+import { localFacets, localPage, matchChoice, type LocalSpec } from "@/components/table/localList"
+import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
+import { useRowSaves } from "@/components/table/useRowSaves"
 import { useRole } from "@/lib/useRole"
+import { notifChannelLabel, notifTypeLabel } from "@/utils/notifType"
 
 type Setting = {
   NotificationType: string
@@ -19,91 +19,59 @@ type Setting = {
   UserCanChange: boolean
   UserDefault: boolean
 }
+type Flag = "Enabled" | "UserCanChange" | "UserDefault"
 
 // Without these messages people cannot sign up, sign in or get an invitation: turning one off asks first.
 const CRITICAL_TYPES = new Set(["continue_registration", "email_confirmation", "password_reset", "user_invitation", "account_exists"])
+const COLUMNS = [{ key: "type", width: 340 }, { key: "channel", width: 160 }, { key: "enabled", width: 130 }, { key: "userCanChange", width: 230 }, { key: "userDefault", width: 220 }]
+const FLAGS: { key: string; field: Flag }[] = [{ key: "enabled", field: "Enabled" }, { key: "userCanChange", field: "UserCanChange" }, { key: "userDefault", field: "UserDefault" }]
 
 const rowKey = (s: Setting) => `${s.NotificationType}::${s.Channel}`
+const label = (s: Setting) => notifTypeLabel(s.NotificationType)
+const onOff = (value: boolean) => (value ? "on" : "off")
+const read = async () => (await apiGet<Setting[] | null>("/api/notifications/settings/global")) ?? []
 
+const SPEC: LocalSpec<Setting> = {
+  search: label,
+  sort: { type: label, channel: (s) => notifChannelLabel(s.Channel), enabled: (s) => Number(s.Enabled), userCanChange: (s) => Number(s.UserCanChange), userDefault: (s) => Number(s.UserDefault) },
+  match: {
+    channel: (s, cond) => matchChoice([s.Channel], cond),
+    enabled: (s, cond) => matchChoice([onOff(s.Enabled)], cond),
+    userCanChange: (s, cond) => matchChoice([onOff(s.UserCanChange)], cond),
+    userDefault: (s, cond) => matchChoice([onOff(s.UserDefault)], cond),
+  },
+}
+
+/** The messages of the platform: which channel sends each one and what the person may change. */
 export function GlobalSettingsTab() {
   const t = useT()
   const canWrite = useRole().can("notifications.settings.write")
-  const [rows, setRows] = useCachedState<Setting[]>("notifications:global", [])
-  const [loading, setLoading] = useState(() => !hasCached("notifications:global"))
-  const [error, setError] = useState<{ cause: unknown } | null>(null)
-  const [attempt, setAttempt] = useState(0)
-  const [search, setSearch] = useState("")
-  // Saves run one after another; the switches react at once and are never disabled by a pending save.
-  // latest is set together with rows, so a click right after the load never sees an empty list.
-  const latest = useRef<Setting[]>(rows)
-  const queue = useRef<Promise<void>>(Promise.resolve())
   const [confirmOff, setConfirmOff] = useState<Setting | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    apiGet<Setting[]>("/api/notifications/settings/global")
-      .then((d) => {
-        if (cancelled) return
-        latest.current = d ?? []
-        setRows(latest.current)
-      })
-      .catch((cause) => { if (!cancelled) setError({ cause }) })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [attempt, setRows])
-
-  function patchRow(key: string, field: "Enabled" | "UserCanChange" | "UserDefault", value: boolean) {
-    const next = latest.current.map((r) => (rowKey(r) === key ? { ...r, [field]: value } : r))
-    latest.current = next
-    setRows(next)
-  }
-
-  const switchLabel = (s: Setting, flag: string) => t("admin.notif.settings.switchLabel", { type: notifTypeLabel(s.NotificationType), channel: notifChannelLabel(s.Channel), flag: t(`admin.notif.settings.${flag}`) })
-
-  function toggle(s: Setting, field: "Enabled" | "UserCanChange" | "UserDefault", value: boolean) {
-    const key = rowKey(s)
-    const previous = latest.current.find((r) => rowKey(r) === key)?.[field] ?? s[field]
-    patchRow(key, field, value) // optimistic
-    queue.current = queue.current.then(async () => {
-      const wanted = latest.current.find((r) => rowKey(r) === key)
-      if (!wanted) return
-      try {
-        await apiPut("/api/notifications/settings/global", wanted)
-      } catch (err) {
-        toast.error(errorOr(err, t("admin.notif.settings.saveError")))
-        // Roll back only this field, and only if the user has not changed it again since.
-        if (latest.current.find((r) => rowKey(r) === key)?.[field] === value) patchRow(key, field, previous)
-      }
-    })
-  }
-
-  const needle = search.trim().toLocaleLowerCase()
-  const shown = rows.filter((s) => notifTypeLabel(s.NotificationType).toLocaleLowerCase().includes(needle))
-  const state = error ? "error" : loading ? "loading" : shown.length === 0 ? "empty" : null
+  const saves = useRowSaves<Setting>(rowKey, (row) => apiPut("/api/notifications/settings/global", row))
+  const defs = useMemo<FilterDef[]>(() => [
+    { key: "channel", label: t("admin.notif.settings.channel"), type: "choice", ops: ["in"], options: ["email", "in_app"].map((value) => ({ value, label: notifChannelLabel(value) })) },
+    ...FLAGS.map(({ key }): FilterDef => ({ key, label: t(`admin.notif.settings.${key}`), type: "choice", ops: ["in"], single: true, options: ["on", "off"].map((value) => ({ value, label: t(`admin.notif.settings.${value}`) })) })),
+  ], [t])
+  const list = useIndexList<Setting>({
+    table: "admin.notif.settings", columns: COLUMNS, identity: "type", defs, defaultSort: { key: "type", dir: "asc" }, rowId: rowKey,
+    fetch: async (query) => { await saves.settled(); const all = await read(); saves.remember(all, rowKey); return localPage(all, query, SPEC) },
+  })
+  const toggle = (s: Setting, field: Flag, value: boolean) => saves.change(list.patch, s, { [field]: value })
+  const switchLabel = (s: Setting, flag: string) => t("admin.notif.settings.switchLabel", { type: label(s), channel: notifChannelLabel(s.Channel), flag: t(`admin.notif.settings.${flag}`) })
+  const columns: ColumnDef<Setting>[] = [
+    { key: "type", label: t("admin.notif.settings.type"), sort: "type", width: 340, cell: label },
+    { key: "channel", label: t("admin.notif.settings.channel"), sort: "channel", width: 160, dim: true, cell: (s) => notifChannelLabel(s.Channel) },
+    ...FLAGS.map(({ key, field }): ColumnDef<Setting> => ({ key, label: t(`admin.notif.settings.${key}`), sort: key, firstDesc: true, width: COLUMNS.find((c) => c.key === key)!.width,
+      cell: (s) => <Switch checked={s[field]} disabled={!canWrite} aria-label={switchLabel(s, key)} onCheckedChange={(v) => { if (field === "Enabled" && !v && CRITICAL_TYPES.has(s.NotificationType)) setConfirmOff(s); else toggle(s, field, v) }} /> })),
+  ]
 
   return <>
-    <TableWrap fill label={t("admin.notif.settings.tabPlatform")} rows={10} className="min-h-0"
-      toolbar={<SearchInput value={search} onChange={setSearch} label={t("admin.notif.settings.search")} />}
-      footer={<span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: shown.length })}</span>}>
-      <table className="ib-table" aria-label={t("admin.notif.settings.tabPlatform")}>
-        <thead><tr>{["type", "channel", "enabled", "userCanChange", "userDefault"].map((column) => <Th key={column}>{t(`admin.notif.settings.${column}`)}</Th>)}</tr></thead>
-        {state ? <TableState colSpan={5} kind={state} error={error?.cause} onRetry={() => { setError(null); setLoading(true); setAttempt((key) => key + 1) }} picture={needle ? "search" : "table"} onReset={needle ? () => setSearch("") : undefined}
-          message={t(state === "error" ? "admin.notif.loadError" : needle ? "admin.table.nothingFound" : "admin.notif.settings.empty")} /> : <tbody>
-          {shown.map((s) => (
-            <tr key={rowKey(s)}>
-              <td className="ib-table__primary">{notifTypeLabel(s.NotificationType)}</td>
-              <td className="ib-table__dim">{notifChannelLabel(s.Channel)}</td>
-              <td><Switch checked={s.Enabled} disabled={!canWrite} aria-label={switchLabel(s, "enabled")} onCheckedChange={(v) => { if (!v && CRITICAL_TYPES.has(s.NotificationType)) setConfirmOff(s); else toggle(s, "Enabled", v) }} /></td>
-              <td><Switch checked={s.UserCanChange} disabled={!canWrite} aria-label={switchLabel(s, "userCanChange")} onCheckedChange={(v) => toggle(s, "UserCanChange", v)} /></td>
-              <td><Switch checked={s.UserDefault} disabled={!canWrite} aria-label={switchLabel(s, "userDefault")} onCheckedChange={(v) => toggle(s, "UserDefault", v)} /></td>
-            </tr>
-          ))}
-        </tbody>}
-      </table>
-    </TableWrap>
-      <ConfirmDialog open={confirmOff !== null} onCancel={() => setConfirmOff(null)} tone="danger"
-        title={t("admin.notif.settings.critical.title", { type: confirmOff ? notifTypeLabel(confirmOff.NotificationType) : "", channel: confirmOff ? notifChannelLabel(confirmOff.Channel) : "" })}
-        description={t("admin.notif.settings.critical.body")} confirmLabel={t("admin.notif.settings.critical.confirm")}
-        onConfirm={() => { if (confirmOff) toggle(confirmOff, "Enabled", false); setConfirmOff(null) }} />
+    <IndexTable<Setting> bare list={list} columns={columns} identity="type" title={t("admin.notif.settings.tabPlatform")} rowId={rowKey} rowLabel={label} defs={defs}
+      facets={async (def, others) => localFacets(await read(), def, others, SPEC)}
+      searchLabel={t("admin.notif.settings.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t("admin.notif.settings.empty")} errorLabel={t("admin.notif.loadError")} actionsLabel={t("admin.notif.logs.actions")} />
+    <ConfirmDialog open={confirmOff !== null} onCancel={() => setConfirmOff(null)} tone="danger"
+      title={t("admin.notif.settings.critical.title", { type: confirmOff ? label(confirmOff) : "", channel: confirmOff ? notifChannelLabel(confirmOff.Channel) : "" })}
+      description={t("admin.notif.settings.critical.body")} confirmLabel={t("admin.notif.settings.critical.confirm")}
+      onConfirm={() => { if (confirmOff) toggle(confirmOff, "Enabled", false); setConfirmOff(null) }} />
   </>
 }

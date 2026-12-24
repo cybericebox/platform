@@ -19,7 +19,7 @@ import { broadcastChannelLabel, broadcastHeading, broadcastPillStatus, broadcast
 const STATUSES: BroadcastStatus[] = ["sending", "done", "failed", "canceled"]
 const COLUMNS = [
   { key: "message", width: 300 }, { key: "channels", width: 160 }, { key: "audience", width: 200 }, { key: "recipients", width: 130 },
-  { key: "delivery", width: 140 }, { key: "status", width: 140 }, { key: "author", width: 180 }, { key: "created", width: 180 },
+  { key: "delivery", width: 190 }, { key: "status", width: 140 }, { key: "author", width: 180 }, { key: "created", width: 180 },
 ]
 
 function fetchBroadcasts(query: ListQuery) {
@@ -49,7 +49,7 @@ export function BroadcastsList() {
     { key: "channels", label: t("admin.notif.broadcast.channels"), sort: "channels", width: 160, cell: (row) => row.Channels.map(broadcastChannelLabel).join(", ") },
     { key: "audience", label: t("admin.notif.broadcast.col.audience"), sort: "audience", width: 200, cell: (row) => audienceLabel(row.Audience) },
     { key: "recipients", label: t("admin.notif.broadcast.col.recipients"), sort: "recipients", width: 130, cell: (row) => row.RecipientCount },
-    { key: "delivery", label: t("admin.notif.broadcast.col.delivery"), sort: "delivered", width: 140, cell: (row) => <BroadcastDelivery broadcast={row} /> },
+    { key: "delivery", label: t("admin.notif.broadcast.col.delivery"), sort: "delivered", width: 190, cell: (row) => <BroadcastDelivery broadcast={row} /> },
     { key: "status", label: t("admin.notif.logs.status"), sort: "status", width: 140, cell: (row) => <StatusPill status={broadcastPillStatus(row.Status)} label={broadcastStatusLabel(row.Status)} /> },
     { key: "author", label: t("admin.notif.broadcast.col.author"), sort: "author", width: 180, cell: (row) => row.CreatedByName || "—" },
     { key: "created", label: t("admin.notif.logs.created"), sort: "created", firstDesc: true, dim: true, width: 180, cell: (row) => formatListDateTime(row.CreatedAt) },

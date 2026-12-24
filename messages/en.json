@@ -383,7 +383,7 @@
   "admin.notif.logs.allTransports": "All transports",
   "admin.notif.logs.delivery": "Delivery",
   "admin.notif.logs.fallback": "Fallback after Event SMTP error",
-  "admin.notif.settings.type": "Type",
+  "admin.notif.settings.type": "Notification",
   "admin.notif.settings.channel": "Channel",
   "admin.notif.settings.enabled": "Enabled",
   "admin.notif.settings.userCanChange": "User can change",
@@ -1486,7 +1486,6 @@
   "admin.platformAnalytics.tasks.unsolved.hint": "Tasks used in at least one event that no team solved. Worth checking that they work.",
   "admin.platformAnalytics.tasks.unsolved.empty": "Every used task was solved by someone",
   "admin.platformAnalytics.tasks.unsolved.error": "Could not load the unsolved tasks",
-  "admin.platformAnalytics.tasks.col.exercise": "Catalog task",
   "admin.platformAnalytics.tasks.col.task": "Task",
   "admin.platformAnalytics.tasks.col.level": "Level",
   "admin.platformAnalytics.tasks.col.categories": "Tags",
@@ -3679,5 +3678,7 @@
   "admin.nodeProfiles.noServer": "No server",
   "admin.settings.leave.confirm": "Leave",
   "admin.settings.leave.body": "The changes on this page will be lost.",
-  "admin.settings.leave.title": "Leave without saving?"
+  "admin.settings.leave.title": "Leave without saving?",
+  "admin.notif.settings.on": "Yes",
+  "admin.notif.settings.off": "No"
 }

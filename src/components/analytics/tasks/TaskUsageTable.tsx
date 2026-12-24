@@ -18,8 +18,10 @@ function rowKey(row: TaskUsageRow): string {
 
 function identityColumns(): Column<TaskUsageRow>[] {
   return [
-    { key: "exercise", header: t("admin.platformAnalytics.tasks.col.exercise"), sortValue: (row) => row.Exercise, cell: (row) => <a href={`${exercisesOrigin}/detail?id=${encodeURIComponent(row.ExerciseID)}`} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">{row.Exercise}</a> },
-    { key: "task", header: t("admin.platformAnalytics.tasks.col.task"), sortValue: (row) => row.Task, cell: (row) => row.Task || "–" },
+    { key: "task", header: t("admin.platformAnalytics.tasks.col.task"), sortValue: (row) => row.Task || row.Exercise, cell: (row) => <span className="flex min-w-0 flex-col">
+      <a href={`${exercisesOrigin}/detail?id=${encodeURIComponent(row.ExerciseID)}`} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">{row.Task || row.Exercise}</a>
+      {row.Task && row.Task !== row.Exercise && <span className="text-xs text-muted-foreground">{row.Exercise}</span>}
+    </span> },
     { key: "level", header: t("admin.platformAnalytics.tasks.col.level"), sortValue: (row) => row.Level, cell: (row) => levelLabel(row.Level), filterValues: (row) => row.Level ? [{ value: row.Level, label: levelLabel(row.Level) }] : [] },
     { key: "categories", header: t("admin.platformAnalytics.tasks.col.categories"), cell: (row) => row.Categories.length ? row.Categories.join(", ") : "–", filterValues: (row) => row.Categories.map((tag) => ({ value: tag, label: tag })) },
     { key: "eventsUsed", header: t("admin.platformAnalytics.tasks.col.events"), numeric: true, sortValue: (row) => row.EventsUsed, cell: (row) => formatCount(row.EventsUsed) },

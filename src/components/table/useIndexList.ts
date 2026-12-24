@@ -148,7 +148,7 @@ export function useIndexList<Row>({ table, scope = "", columns, identity, defs, 
   return {
     request, bag, setBag, search, setSearch, filtered: activeCount(bag) > 0 || query.q !== "", resetFilters,
     page, pageSize, sortBy, sortDir, sort, goToPage, setPageSize: (size: number) => change({ size: String(size), page: "1" }),
-    rows, total, loading, error, retry: () => { setError(null); setLoading(true); setReloadKey((k) => k + 1) }, reload: () => setReloadKey((k) => k + 1),
+    rows, total, loading, error, patch: (id: string, part: Partial<Row>) => setKept((kept) => ({ ...kept, rows: kept.rows.map((row) => (rowId(row) === id ? { ...row, ...part } : row)) })), retry: () => { setError(null); setLoading(true); setReloadKey((k) => k + 1) }, reload: () => setReloadKey((k) => k + 1),
     view, cols, update, resetView: reset, viewChanged: changed, allKeys, widthOf, setLive, scrollRef,
     selected, setSelected, toggle, toggleAll, allSelected, selectableIds, canSelectAll, gathering, selectAllMatching, allRows,
   }

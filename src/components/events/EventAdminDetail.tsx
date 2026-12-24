@@ -90,7 +90,7 @@ export function EventAdminDetail({ id, initialTab, initialReserve = false }: { i
     const url = new URL(window.location.href)
     if (!url.searchParams.has("reserve")) return
     url.searchParams.delete("reserve")
-    window.history.replaceState(window.history.state, "", url)
+    window.history.replaceState(null, "", url)
   }
   const [tab, setTab] = useState(initialTab === "analytics" ? "analytics" : "overview")
 
@@ -100,7 +100,7 @@ export function EventAdminDetail({ id, initialTab, initialReserve = false }: { i
     const url = new URL(window.location.href)
     if (next === "overview") url.searchParams.delete("tab")
     else url.searchParams.set("tab", next)
-    window.history.replaceState(window.history.state, "", url)
+    window.history.replaceState(null, "", url)
   }
   const [event, setEvent] = useCachedState<Event | null>(`event:${id}`, null)
   const [managers, setManagers] = useCachedState<EventManager[]>(`event:${id}:managers`, [])

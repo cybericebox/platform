@@ -25,6 +25,15 @@ export function matchNumber(value: number, { op, v }: Cond): boolean {
   return op === "gt" ? value > than : op === "gte" ? value >= than : op === "lt" ? value < than : value === than
 }
 
+/** By the day in the viewer's own time zone, both ends included. */
+export function matchDate(iso: string | null | undefined, { op, v }: Cond): boolean {
+  if (!iso) return false
+  const at = new Date(iso)
+  const day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`
+  const [from = "", to = ""] = v
+  return op === "before" ? day <= from : op === "between" ? day >= from && day <= to : day >= from
+}
+
 const fits = <Row>(row: Row, bag: FilterBag, spec: LocalSpec<Row>) => Object.entries(bag).every(([key, cond]) => spec.match?.[key]?.(row, cond) ?? true)
 
 export function localPage<Row>(rows: readonly Row[], query: ListQuery, spec: LocalSpec<Row>): ListPage<Row> {

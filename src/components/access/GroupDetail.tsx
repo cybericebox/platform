@@ -1,6 +1,6 @@
 "use client"
 import { useT } from "@/i18n/useT"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Archive, Pencil, Plus } from "lucide-react"
 import { addMember, archiveGroup, getGroup, removeMember, updateGroup, type GroupDetail as Detail, type GroupMember } from "@/api/access"
@@ -9,7 +9,8 @@ import { GroupDialog } from "@/components/access/GroupDialog"
 import { NotFoundBlock } from "@/components/ErrorPage"
 import { UserPicker, type PickedUser } from "@/components/notifications/broadcast/UserPicker"
 import { IndexTable } from "@/components/table/IndexTable"
-import { localPage, type LocalSpec } from "@/components/table/localList"
+import type { FilterDef } from "@/components/table/filters"
+import { localPage, matchDate, type LocalSpec } from "@/components/table/localList"
 import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
 import { Button, dangerIconClass } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -114,6 +115,7 @@ const asPerson = (m: GroupMember) => ({ ID: m.UserID, FirstName: m.FirstName, La
 const MEMBERS: LocalSpec<GroupMember> = {
   search: (m) => `${m.FirstName} ${m.LastName} ${m.Email}`,
   sort: { name: (m) => personName(asPerson(m)), added: (m) => m.AddedAt },
+  match: { added: (m, cond) => matchDate(m.AddedAt, cond) },
 }
 
 function Members({ groupID, canManage, onChanged }: { groupID: string; canManage: boolean; onChanged: () => void }) {
@@ -122,8 +124,9 @@ function Members({ groupID, canManage, onChanged }: { groupID: string; canManage
   const [removing, setRemoving] = useState<GroupMember | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const defs = useMemo<FilterDef[]>(() => [{ key: "added", label: t("admin.access.groups.addedAt"), type: "date" }], [t])
   const list = useIndexList<GroupMember>({
-    table: "admin.group.members", scope: groupID, columns: MEMBER_COLUMNS, identity: "name", defs: [], defaultSort: { key: "name", dir: "asc" }, rowId: (m) => m.UserID,
+    table: "admin.group.members", scope: groupID, columns: MEMBER_COLUMNS, identity: "name", defs, defaultSort: { key: "name", dir: "asc" }, rowId: (m) => m.UserID,
     fetch: async (query) => localPage((await getGroup(groupID)).Members ?? [], query, MEMBERS),
   })
   const columns: ColumnDef<GroupMember>[] = [
@@ -146,7 +149,7 @@ function Members({ groupID, canManage, onChanged }: { groupID: string; canManage
     }
   }
   return <>
-    <IndexTable bare list={list} columns={columns} identity="name" title={t("admin.access.groups.members")} rowId={(m) => m.UserID} rowLabel={(m) => personName(asPerson(m))} defs={[]}
+    <IndexTable bare list={list} columns={columns} identity="name" title={t("admin.access.groups.members")} rowId={(m) => m.UserID} rowLabel={(m) => personName(asPerson(m))} defs={defs}
       searchLabel={t("admin.users.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t("admin.access.groups.noMembers")} errorLabel={t("admin.access.groups.loadError")} actionsLabel={t("admin.users.col.actions")}
       rowActions={canManage ? (m) => <Button variant="outline" size="sm" className={dangerIconClass} onClick={() => act("groups.manage", () => { setError(null); setRemoving(m) })}>{t("admin.access.groups.remove")}</Button> : undefined} />
     <ConfirmDialog open={removing !== null} tone="danger" busy={busy} busyLabel={t("busy.removing")} error={error}
