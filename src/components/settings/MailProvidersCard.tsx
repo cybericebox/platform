@@ -242,9 +242,9 @@ export function MailProvidersCard({ settings, canWrite, update, reload }: {
 
   return (
     <Card>
-      <CardHeader className="flex flex-col items-start gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
         <CardTitle className="flex items-center gap-1.5 text-base">{t("admin.mail.providers.title")}<FieldHelp text={t("admin.mail.providers.description")} /></CardTitle>
-        {canWrite && providers.length > 0 && <Button size="sm" onClick={() => setEditing({ id: null })}>{t("admin.mail.providers.add")}</Button>}
+        {canWrite && <Button size="sm" className="ml-auto" onClick={() => setEditing({ id: null })}>{t("admin.mail.providers.add")}</Button>}
       </CardHeader>
       <CardContent className="space-y-4">
         {env && (
@@ -262,10 +262,7 @@ export function MailProvidersCard({ settings, canWrite, update, reload }: {
         )}
 
         {providers.length === 0 ? (
-          <div className="flex min-h-64 flex-col items-center justify-center pb-4">
-            <EmptyState picture="list" message={t(canWrite ? "admin.mail.providers.empty" : "admin.mail.providers.emptyReadonly")} />
-            {canWrite && <Button size="sm" onClick={() => setEditing({ id: null })}>{t("admin.mail.providers.add")}</Button>}
-          </div>
+          <EmptyState picture="list" className="min-h-64" message={t(canWrite ? "admin.mail.providers.empty" : "admin.mail.providers.emptyReadonly")} />
         ) : (
           <ul className={"divide-y divide-border rounded-lg border border-border"} data-testid="mail-providers">
             {providers.map((provider, index) => (
