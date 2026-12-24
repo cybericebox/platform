@@ -318,15 +318,10 @@ func (u *AuthUseCase) UpdateUserStatus(ctx context.Context, userID uuid.UUID, st
 				return err
 			}
 			if status == userModel.UserStatusBlocked {
-				// Blocking somebody who holds a role anywhere takes it out of use: that is confirmed.
-				holds, err := u.staffRights(ctx, userID)
-				if err != nil {
+				// Nobody is blocked without the confirmation of who does it; unblocking asks none, so the route leaves it
+				// to this place.
+				if err := secondFactorModel.RequireConfirmation(ctx); err != nil {
 					return err
-				}
-				if holds {
-					if err = secondFactorModel.RequireConfirmation(ctx); err != nil {
-						return err
-					}
 				}
 				// Blocking the last active super_admin locks the platform just like deleting them.
 				if err := u.guardLastSuperAdmin(ctx, users, target); err != nil {

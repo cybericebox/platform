@@ -78,8 +78,8 @@ var confirmations = map[string]Confirmation{
 	"POST /users/bulk/block":                             ConfirmAlways,
 	"POST /users/bulk/end-sessions":                      ConfirmAlways,
 
-	// A group with members; a module given or taken with more than viewing and using; blocking somebody who holds a
-	// role; an export that carries secret values.
+	// A group with members; a module given or taken with more than viewing and using; a status change that blocks
+	// (unblocking asks none); an export that carries secret values.
 	"DELETE /access/groups/:id":             ConfirmByCase,
 	"POST /exercises/:id/grants":            ConfirmByCase,
 	"PATCH /exercises/:id/grants/:grantID":  ConfirmByCase,

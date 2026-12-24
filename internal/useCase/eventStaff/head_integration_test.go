@@ -11,8 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
 	"github.com/cybericebox/backend/internal/useCase/eventStaff"
@@ -97,6 +97,8 @@ func TestSetHead_WhoMayAndTheReason(t *testing.T) {
 	_, err = f.uc.SetHead(f.as(admin), f.event.ID, eventStaff.HeadInput{Email: "next@x.test", Reason: "the head left"})
 	require.NoError(t, err)
 	require.Equal(t, next, f.head())
+	// The administrator appoints the owner only: the owner builds the team.
+	requireErr(t, f.give(f.as(admin), "mod@x.test", rights.RoleEventManager, nil), accessGroupModel.ErrNotHeld)
 	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_journal WHERE action = 'staff.head_changed' AND reason = 'the head left'`))
 
 	// The administrator appointing themselves is named as such.

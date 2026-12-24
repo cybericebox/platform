@@ -20,23 +20,17 @@ func unconfirmed(ctx context.Context) context.Context {
 	return secondFactorModel.WithConfirmation(ctx, func(context.Context) error { return secondFactorModel.ErrStepUpRequired.Err() })
 }
 
-// Blocking a person who holds nothing is routine; blocking somebody with a role asks a fresh confirmation.
-func TestBlockingSomebodyWithARoleIsConfirmed(t *testing.T) {
-	for role, asked := range map[rbac.Role]bool{rbac.RoleUser: false, rbac.RoleAdminViewer: true, rbac.RoleAdmin: true} {
+// Blocking anybody, with a role or without, asks a fresh confirmation.
+func TestEveryBlockIsConfirmed(t *testing.T) {
+	for _, role := range []rbac.Role{rbac.RoleUser, rbac.RoleAdmin} {
 		t.Run(string(role), func(t *testing.T) {
 			uc, repo := newAdminUC(t)
 			uid := uuid.Must(uuid.NewV7())
 			holdsRole(uid, role)
 			repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(postgres.User{ID: uid, Role: string(role), Status: "active"}, nil)
-			if !asked {
-				repo.EXPECT().CountUsers(gomock.Any(), gomock.Any()).Return(int64(2), nil).AnyTimes()
-				repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).Return(int64(1), nil)
-				repo.EXPECT().RevokeUserSessions(gomock.Any(), gomock.Any()).Return(revokedRows(0), nil)
-				repo.EXPECT().DeleteAllUserDraftKeys(gomock.Any(), uid).Return(int64(0), nil)
-			}
 			err := uc.UpdateUserStatus(unconfirmed(adminCtx(rbac.RoleSuperAdmin)), uid, userModel.UserStatusBlocked)
-			if asked != errors.Is(err, secondFactorModel.ErrStepUpRequired.Err()) || (!asked && err != nil) {
-				t.Fatalf("asked=%v, err=%v", asked, err)
+			if !errors.Is(err, secondFactorModel.ErrStepUpRequired.Err()) {
+				t.Fatalf("got %v, want the confirmation", err)
 			}
 		})
 	}
