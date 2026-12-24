@@ -4,7 +4,7 @@
 // and the browser stores/sends the host-scoped __Host-session cookie. No
 // silent-auth bootstrap — a plain credentialed fetch is authoritative.
 
-import { confirmIdentity } from "@/lib/identityConfirm"
+import { actionToConfirm, confirmIdentity } from "@/lib/identityConfirm"
 import { ACCESS_REFUSED_EVENT } from "@/lib/pageCache"
 import { needSecondFactor, SECOND_FACTOR_NEEDED } from "@/lib/secondFactorNeeded"
 import { apiOrigin, idOrigin, SECOND_FACTOR_ENROLMENT_REQUIRED, secondFactorURL } from "@/lib/origins"
@@ -206,7 +206,7 @@ async function request<T>(
     throw error
   }
 
-  if (!confirmed && !path.startsWith(STEP_UP_PATH) && mayAskStepUp(res) && await asksStepUp(res) && await confirmIdentity()) {
+  if (!confirmed && !path.startsWith(STEP_UP_PATH) && mayAskStepUp(res) && await asksStepUp(res) && await confirmIdentity(actionToConfirm(await res.clone().json()))) {
     return request<T>(path, init, opts, true)
   }
 
