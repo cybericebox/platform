@@ -97,6 +97,8 @@
 	/* The «ICE» of the wordmark: ice blue of the crest, per theme (not a DS token). */
 	:root, [data-theme="light"] { --ib-ice: #1070A0; }
 	[data-theme="dark"] { --ib-ice: #7FD0FA; }
+	/* The same on the brand-coloured sidebar, which is dark in both themes. */
+	:root { --ib-ice-on-brand: #7FD0FA; }
 
 	html {
 		-webkit-text-size-adjust: 100%;
