@@ -28,7 +28,7 @@ import {useManager} from "@/components/event/manage/ManagerShell";
 import {useCanExport} from "@/components/event/manage/managerContext";
 import {useJournalOptions} from "@/components/event/manage/journalShared";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
-import {EmptyState} from "@/components/ui/EmptyState";
+import {NoAccessPicture} from "@/components/state-pictures/StatePicture";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {useModeText} from "./modeText";
@@ -228,7 +228,7 @@ export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: Inte
         <div className="event-analytics__block"><EventLoadError message={t("manage.analytics.integrity.loadFailed")} error={access.error} onRetry={() => void access.refetch()} /></div>
     </AnalyticsPage>;
     if (!allowed) return <AnalyticsPage title={title} description={description}>
-        <div className="event-analytics__block"><EmptyState picture="table" message={t("manage.analytics.integrity.noAccess")} /></div>
+        <div className="event-analytics__block"><div data-empty-state className="event-block-state ib-empty"><NoAccessPicture /><p className="ib-empty__text">{t("manage.analytics.integrity.noAccess")}</p></div></div>
     </AnalyticsPage>;
     if (!data) return <AnalyticsPage title={title} description={description} actions={actions}>
         <div className="event-analytics__block"><EventLoadError message={t("manage.analytics.integrity.loadFailed")} error={query.error} onRetry={() => void query.refetch()} /></div>
