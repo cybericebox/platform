@@ -31,9 +31,9 @@ const infrastructureFilters: InfrastructureFilter[] = ["all", "yes", "no"];
 const attachedFilters: AttachedFilter[] = ["all", "no", "yes"];
 const suitabilityFilters: SuitabilityFilter[] = ["all", "competition", "mixed", "not_for_events"];
 // The catalog's levels in order, then sets without a difficulty.
-const difficultyFilters: CatalogDifficulty[] = ["elementary", "trivial", "easy", "medium", "hard", "insane", "none"];
+const difficultyFilters: CatalogDifficulty[] = ["elementary", "easy", "medium", "hard", "expert", "none"];
 
-const difficulties = new Set(["elementary", "trivial", "easy", "medium", "hard", "insane"]);
+const difficulties = new Set(["elementary", "easy", "medium", "hard", "expert"]);
 
 const monthYear = () => new Intl.DateTimeFormat(getLocale(), {month: "long", year: "numeric"});
 

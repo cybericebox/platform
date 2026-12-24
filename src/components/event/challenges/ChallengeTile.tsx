@@ -22,7 +22,7 @@ export function ChallengeTile({challenge, showDifficulty = true, accepted = fals
     const unavailable = !solved && (challenge.Closed || challenge.Withdrawn || (challenge.Locked && !loading));
     const points = theory ? "" : unscored ? t("challenges.points.none") : solved ? `+${awardedPoints(challenge)}` : String(challenge.Points);
     const scoreStyle = {"--ib-tile-score-scale": Math.min(1, 4 / Math.max(points.length, 1))} as CSSProperties;
-    const difficulty = showDifficulty && !theory && ["elementary", "trivial", "easy", "medium", "hard", "insane"].includes(challenge.Snapshot.difficulty)
+    const difficulty = showDifficulty && !theory && ["elementary", "easy", "medium", "hard", "expert"].includes(challenge.Snapshot.difficulty)
         ? difficultyLabel(challenge.Snapshot.difficulty) : null;
     const label = challenge.Locked ? lockedLabel(challenge) : "";
     const classes = ["ib-tile", !difficulty && !theory && "ib-tile--title-only", challenge.Locked && "is-locked", solved && "is-solved", unavailable && "is-closed", loading && "is-loading"].filter(Boolean).join(" ");

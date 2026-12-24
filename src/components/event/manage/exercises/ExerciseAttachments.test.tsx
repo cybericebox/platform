@@ -111,7 +111,7 @@ describe("compact set card", () => {
             expect(within(title).getByRole("button", {name: "Модуль з лабораторією: ресурси"})).toBeTruthy();
             expect(side.textContent).not.toContain("vCPU");
             expect(side.querySelector("[data-resources-short]")).toBeNull();
-            expect(within(side).getByLabelText("Середня, 4,0")).toBeTruthy();
+            expect(within(side).getByLabelText("Складний, 4,0")).toBeTruthy();
             expect(within(side).getByRole("button", {name: "Завдання: 3. Показати назви"}).textContent).toBe("3 завдання");
             expect(within(side).getByRole("button", {name: "Оцінювання: Як у заходу. Показати подробиці"})).toBeTruthy();
             // The long resource line and the meta line live in the open details, not in the header.
@@ -172,7 +172,7 @@ describe("the set's pinned stats", () => {
     it("shows the average difficulty and the subtask count; the count opens the names and never toggles the set", async () => {
         setup();
         const set = (await screen.findByRole("heading", {name: "Web"})).closest("article")!;
-        expect(within(set).getByLabelText("Складна, 4,5")).toBeTruthy();
+        expect(within(set).getByLabelText("Експертний, 4,5")).toBeTruthy();
         const count = within(set).getByRole("button", {name: "Завдання: 2. Показати назви"});
         const panel = document.getElementById(count.getAttribute("popovertarget")!)!;
         expect([...panel.querySelectorAll("li")].map(item => item.textContent)).toEqual(["Pinned one", "Pinned two"]);

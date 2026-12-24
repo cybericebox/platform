@@ -4,7 +4,7 @@ import {t} from "@/i18n/t";
 
 // Pure helpers of “Task” (§6.3): formatting, filters, totals and the sort values.
 
-export const difficultyOrder = ["elementary", "trivial", "easy", "medium", "hard", "insane"] as const;
+export const difficultyOrder = ["elementary", "easy", "medium", "hard", "expert"] as const;
 
 export const difficultyLabel = (difficulty: string) =>
     (difficultyOrder as readonly string[]).includes(difficulty) ? t(`manage.exercises.difficulty.${difficulty}`) : t("manage.analytics.tasks.difficultyUnknown");

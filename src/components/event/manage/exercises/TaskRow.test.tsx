@@ -24,7 +24,7 @@ const challenge = {
     Hints: [{ID: "01900000-0000-7000-8000-0000000000h1", Text: "Подивіться на запит", Level: "nudge", Cost: 20, Overridden: true}],
 } as EventBoardChallenge;
 const attachment = {ID: "01900000-0000-7000-8000-0000000000a1", Infrastructure: false} as EventExerciseAttachment;
-const scoring = {Mode: 0, MinPercent: 20, FloorAtPercent: 50, ForceEventScoring: false, PointsByDifficulty: {elementary: 50, trivial: 75, easy: 100, medium: 200, hard: 300, insane: 500}, UpdatedAt: ""} as ManageScoring;
+const scoring = {Mode: 0, MinPercent: 20, FloorAtPercent: 50, ForceEventScoring: false, PointsByDifficulty: {elementary: 50, easy: 100, medium: 200, hard: 300, expert: 500}, UpdatedAt: ""} as ManageScoring;
 const lifecycle = {JoinPolicy: 0, FinishAt: null} as unknown as ManageLifecycle;
 
 function renderRow(patch: Partial<ManageScoring> = {}, extra: {eventAttempts?: number | null; onMaxAttempts?: (challengeID: string, limit: number | null) => void; maxFlagAttempts?: number | null} = {}) {

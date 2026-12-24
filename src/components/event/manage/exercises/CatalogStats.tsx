@@ -4,12 +4,12 @@ import { useT } from "@/i18n/useT"
 import {useId, useRef, type ReactNode, type SyntheticEvent} from "react";
 import { tPlural } from "@/i18n/t";
 
-const LEVELS = ["elementary", "trivial", "easy", "medium", "hard", "insane"] as const;
+const LEVELS = ["elementary", "easy", "medium", "hard", "expert"] as const;
 const ONE_DECIMAL = new Intl.NumberFormat("uk", {minimumFractionDigits: 1, maximumFractionDigits: 1});
 
 /** The level an average rounds to (half up, like the catalog filter). */
 export function averageLevel(average: number): (typeof LEVELS)[number] {
-    return LEVELS[Math.min(6, Math.max(1, Math.floor(average + 0.5))) - 1];
+    return LEVELS[Math.min(5, Math.max(1, Math.floor(average + 0.5))) - 1];
 }
 
 /** “Easy 3.3”: the level and the number, as in the task catalog; “—” without a difficulty. */

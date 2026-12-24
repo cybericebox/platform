@@ -73,7 +73,7 @@ const snapshotSchema = z.object({
     content: z.array(contentBlockSchema).optional(),
     answer: answerOptionsSchema.nullish().catch(null).transform(value => value ?? {type: "flag" as const, input_hint: ""}),
     description: z.unknown().optional(),
-    difficulty: z.enum(["elementary", "trivial", "easy", "medium", "hard", "insane"]).catch("medium"),
+    difficulty: z.enum(["elementary", "easy", "medium", "hard", "expert"]).catch("medium"),
     attachments: z.array(attachmentSchema).nullish().transform(value => value ?? []),
     placeholders: z.array(placeholderSchema).nullish().transform(value => value ?? []),
 });

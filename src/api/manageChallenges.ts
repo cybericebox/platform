@@ -169,7 +169,7 @@ export type CatalogFilter = {
     suitability?: SuitabilityFilter;
 };
 export type SuitabilityFilter = "all" | "competition" | "mixed" | "not_for_events";
-export type CatalogDifficulty = "elementary" | "trivial" | "easy" | "medium" | "hard" | "insane" | "none";
+export type CatalogDifficulty = "elementary" | "easy" | "medium" | "hard" | "expert" | "none";
 export type AttachedFilter = "all" | "no" | "yes";
 
 const catalogQuery = ({search = "", infrastructure = "all", tags = [], difficulties = [], attached = "all", suitability = "all"}: CatalogFilter) => {
