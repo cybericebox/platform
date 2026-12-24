@@ -67,7 +67,8 @@ describe("admin audit log page", () => {
     render(<Page />)
     await screen.findByText("Spring Cup")
     await addChoice("admin.audit.col.permission", "events.read")
-    fireEvent.click(await screen.findByRole("checkbox", { name: "users.view" }))
+    // A right the catalog knows is offered in words.
+    fireEvent.click(await screen.findByRole("checkbox", { name: "admin.access.right.users_view" }))
     await waitFor(() => expect(mocks.get).toHaveBeenCalledWith("/api/admin/audit-log?permission=events.read&permission=users.view"))
     fireEvent.change(screen.getByLabelText("admin.audit.search"), { target: { value: "spring" } })
     await waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith("/api/admin/audit-log?permission=events.read&permission=users.view&targetName=spring"))
@@ -105,11 +106,10 @@ describe("admin audit log page", () => {
     })
     render(<Page />)
     await screen.findByText("Spring Cup")
-    fireEvent.click(screen.getByRole("button", { name: "admin.audit.showMore" }))
-    expect(await screen.findByText("users.write")).toBeInTheDocument()
-    expect(screen.getByText("Spring Cup")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "admin.table.showMore" }))
+    await waitFor(() => expect(screen.getAllByRole("link", { name: "Spring Cup" })).toHaveLength(2))
     expect(mocks.get).toHaveBeenCalledWith("/api/admin/audit-log?cursor=c1")
-    expect(screen.queryByRole("button", { name: "admin.audit.showMore" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "admin.table.allShown" })).toBeDisabled()
   })
 
   it("keeps the rows while a changed filter loads and ignores the stale answer", async () => {
@@ -134,8 +134,13 @@ describe("admin audit log page", () => {
     expect(await screen.findByText("admin.audit.empty")).toBeInTheDocument()
     unmount()
     mocks.get.mockReset()
+    let fail = true
     answer([row()])
-    mocks.get.mockRejectedValueOnce(new Error("boom"))
+    const served = mocks.get.getMockImplementation()!
+    mocks.get.mockImplementation((path: string) => {
+      if (fail && path.startsWith("/api/admin/audit-log") && !path.endsWith("/facets")) { fail = false; return Promise.reject(new Error("boom")) }
+      return served(path)
+    })
     render(<Page />)
     expect(await screen.findByText("admin.audit.loadError")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "error.load.retry" }))
@@ -149,13 +154,15 @@ describe("admin audit log page", () => {
     mocks.blob.mockResolvedValue({ blob: new Blob(["x"]), filename: "audit.csv" })
     URL.createObjectURL = vi.fn(() => "blob:x"); URL.revokeObjectURL = vi.fn()
     render(<Page />)
-    expect(await screen.findByText("Role")).toBeInTheDocument()
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("137")
+    fireEvent.click(await screen.findByRole("button", { name: "admin.audit.detailsOf" }))
+    expect(screen.getByText("Role")).toBeInTheDocument()
+    expect(screen.getByText("admin.table.shownOf")).toBeInTheDocument()
     expect(screen.getByText("user")).toBeInTheDocument()
     expect(screen.getByText("admin")).toBeInTheDocument()
     expect(screen.getByText("Password")).toBeInTheDocument()
     expect(screen.getByText("admin.audit.changes.hidden")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: /admin.audit.exportCsv/ }))
+    fireEvent.keyDown(screen.getByRole("button", { name: "ui.pageMenu" }), { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("menuitem", { name: "ui.pageMenu.export" }))
     await waitFor(() => expect(mocks.blob).toHaveBeenCalledWith("/api/admin/audit-log/export"))
   })
 })
