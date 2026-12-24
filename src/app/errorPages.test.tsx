@@ -33,8 +33,10 @@ describe("error pages", () => {
     expect(html).not.toContain("secret stack detail")
   })
 
-  it("not-found renders the i18n texts and a home link", () => {
+  it("not-found renders the i18n texts and a home link inside the site's header", () => {
     const html = renderToStaticMarkup(<NotFound />)
+    expect(html).toContain("data-topbar")
+    expect(html).not.toContain("ib-error__footer")
     expect(html).toContain("Сторінку не знайдено")
     expect(html).toContain(uk["error.notFoundDescription"])
     expect(html).toContain(uk["error.goHome"])

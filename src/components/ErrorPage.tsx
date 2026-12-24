@@ -31,7 +31,8 @@ export function goBack() {
  * one line, actions and, for errors with a platform code, "Error code: {code}".
  * `page` — the shell could not render (global error, route-level not found): centred in the viewport
  * with the thin footer. `block` — the shell is there and only the content failed: the same column
- * in the content area, no footer, no crest.
+ * in the content area, no footer, no crest. `frame` — the route-level 404 and error boundary: the column is the
+ * main of ErrorFrame, between the site's header and footer.
  */
 function Reference({ value }: { value: string }) {
   const t = useT()
@@ -60,14 +61,14 @@ export function ErrorPage({ status, title, body, onRetry, error, report = false,
   error?: unknown
   /** A 500 screen: the "Report details" link and, for a journaled 5xx, the reference number. */
   report?: boolean
-  mode?: "page" | "block"
+  mode?: "page" | "block" | "frame"
   fill?: boolean
 }) {
   const t = useT()
-  const page = mode === "page"
+  const block = mode === "block"
   const code = errorCode(error)
   const ref = report ? reference(error) : undefined
-  const Title = page ? "h1" : "h2"
+  const Title = block ? "h2" : "h1"
   const column = (
     <>
       {status === 404 ? <NotFoundPicture /> : <LoadErrorPicture />}
@@ -83,10 +84,17 @@ export function ErrorPage({ status, title, body, onRetry, error, report = false,
       {report && typeof window !== "undefined" && <Button asChild variant="link"><a href={reportHref(error, ref)}>{t("error.report.link")}</a></Button>}
     </>
   )
-  if (!page) {
+  if (block) {
     return (
       <div role="alert" className={cn("ib-error ib-error--block", fill && "ib-error--fill")}>
         <div className="ib-error__main">{column}</div>
+      </div>
+    )
+  }
+  if (mode === "frame") {
+    return (
+      <div className="ib-error flex-1">
+        <main id="main" tabIndex={-1} className="ib-error__main">{column}</main>
       </div>
     )
   }
@@ -108,14 +116,14 @@ export function ErrorPage({ status, title, body, onRetry, error, report = false,
 }
 
 /** The failed-load screen: 500 (an error boundary, a page whose load failed). */
-export function ErrorScreen({ onRetry, title, error, mode }: { onRetry: () => void; title?: string; error?: unknown; mode?: "page" | "block" }) {
+export function ErrorScreen({ onRetry, title, error, mode }: { onRetry: () => void; title?: string; error?: unknown; mode?: "page" | "block" | "frame" }) {
   const t = useT()
   const body = errorKind(error) === "reported" ? t("error.page.bodyReported") : t("error.page.body")
   return <ErrorPage status={500} title={title ?? t("error.page.title")} body={body} onRetry={onRetry} error={error} report mode={mode} />
 }
 
 /** «Not found» (404): app/not-found.tsx, or an in-shell «item not found» with a context title. */
-export function NotFoundScreen({ title, body, mode }: { title?: string; body?: string; mode?: "page" | "block" }) {
+export function NotFoundScreen({ title, body, mode }: { title?: string; body?: string; mode?: "page" | "block" | "frame" }) {
   const t = useT()
   return <ErrorPage status={404} title={title ?? t("error.notFound")} body={body ?? t("error.notFoundDescription")} mode={mode} />
 }
