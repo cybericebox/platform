@@ -40,6 +40,8 @@ describe("theory in the trial run", () => {
     const video = view.container.querySelector("video")!
     expect(video.getAttribute("poster")).toContain("/p1/inline")
     expect(video.getAttribute("crossorigin")).toBe("use-credentials")
+    // The film holds its place before the cover or the film's own size is known.
+    expect(video.className).toContain("aspect-video")
     expect(video.querySelector("track")?.getAttribute("src")).toContain("/s1/inline")
     expect(view.container.querySelector("img")?.getAttribute("src")).toContain("/p2/inline")
     expect(screen.getByText("Watch the flags")).toBeTruthy()
