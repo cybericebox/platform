@@ -7,19 +7,29 @@ vi.mock("@/api/agents", () => ({ enrollAgent: vi.fn(), reconnectAgent: vi.fn(), 
 
 it("validates every invalid enrollment field beside that control before contacting the API", () => {
   render(<EnrollDialog onClose={() => {}} onDone={() => {}} />)
-  const form = document.querySelector("form")!
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument()
-  fireEvent.submit(form)
-  for (const id of ["agent-name", "agent-endpoint", "agent-token"]) {
-    const control = document.getElementById(id)!
-    const group = control.closest('[role="group"]')!
+  const submit = () => fireEvent.submit(document.querySelector("form")!)
+  const fill = (id: string, value: string) => fireEvent.change(document.getElementById(id)!, { target: { value } })
+  const invalid = (id: string) => {
+    const group = document.getElementById(id)!.closest('[role="group"]')!
     expect(group).toHaveAttribute("aria-invalid", "true")
     expect(group).toContainElement(document.getElementById(group.getAttribute("aria-describedby")!))
   }
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  fill("agent-priority", "")
+  submit()
+  for (const id of ["agent-name", "agent-endpoint", "agent-priority"]) invalid(id)
   expect(screen.getAllByRole("alert")).toHaveLength(3)
-  expect(enrollAgent).not.toHaveBeenCalled()
-  fireEvent.change(document.getElementById("agent-name")!, { target: { value: "Cluster" } })
+  fill("agent-name", "Cluster")
   expect(screen.getAllByRole("alert")).toHaveLength(2)
+  fill("agent-endpoint", "agent.test:443")
+  fill("agent-priority", "1")
+  submit()
+  // The second step opens clean: its errors show only after its own button.
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  submit()
+  invalid("agent-token")
+  expect(screen.getAllByRole("alert")).toHaveLength(1)
+  expect(enrollAgent).not.toHaveBeenCalled()
 })
 
 const CERT = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----"
