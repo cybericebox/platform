@@ -20,7 +20,7 @@ import { setSharedTaskValue } from "./taskShared"
 import { TheoryForm } from "./TheoryForm"
 import { placeholderMessages, useTextEditor } from "./useTextEditor"
 
-const DIFFICULTIES =["elementary", "trivial", "easy", "medium", "hard", "insane"] as const
+const DIFFICULTIES =["elementary", "easy", "medium", "hard", "expert"] as const
 
 /**
  * The form of the selected subtask, in the order of D2: Name + Difficulty; Description; Files for participants; Check;
@@ -64,7 +64,7 @@ function PracticeForm({ variantIndex, taskIndex }: { variantIndex: number; taskI
         <Field path={`${base}.Name`} label={t("admin.exTask.name")} required help={{ intro: t("ed.b.name.help"), default: t("ed.b.name.default") }}>
           <TextControl path={`${base}.Name`} ariaLabel={t("admin.exTask.name")} disabled={lock} maxLength={60} onValue={(value) => setSharedTaskValue(form, taskIndex, "Name", value)} />
         </Field>
-        <Field path={`${base}.Difficulty`} label={t("admin.exTask.difficulty")} help={{ intro: t("ed.b.difficulty.help"), default: t("ed.b.difficulty.default") }}>
+        <Field path={`${base}.Difficulty`} label={t("admin.exTask.difficulty")} help={{ intro: t("ed.b.difficulty.help"), items: DIFFICULTIES.map((value) => ({ term: t(`admin.ex.difficulty.${value}`), text: t(`admin.ex.difficultyHelp.${value}`) })), default: t("ed.b.difficulty.default") }}>
           <ChoiceControl path={`${base}.Difficulty`} ariaLabel={t("admin.exTask.difficulty")} disabled={lock}
             options={DIFFICULTIES.map((value) => ({ value, label: t(`admin.ex.difficulty.${value}`) }))}
             onChoose={(value) => setSharedTaskValue(form, taskIndex, "Difficulty", value as Difficulty)} />

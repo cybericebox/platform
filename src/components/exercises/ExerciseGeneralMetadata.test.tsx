@@ -16,7 +16,7 @@ function draft(): DraftFormValues {
   const value = emptyDraft()
   value.Variants = [
     { ...emptyVariant(1), Tasks:[{ ...emptyTask(), Difficulty:"easy" }, { ...emptyTask(), Difficulty:"hard" }] },
-    { ...emptyVariant(2), Tasks:[{ ...emptyTask(), Difficulty:"insane" }, { ...emptyTask(), Difficulty:"insane" }] },
+    { ...emptyVariant(2), Tasks:[{ ...emptyTask(), Difficulty:"expert" }, { ...emptyTask(), Difficulty:"expert" }] },
   ]
   return value
 }
@@ -35,7 +35,7 @@ describe("General facts", () => {
     expect(fact("admin.exGeneral.status")).toHaveTextContent("exercises.status.short.changed")
     expect(fact("admin.exGeneral.published")).toBeInTheDocument()
     expect(fact("admin.exGeneral.counts")).toHaveTextContent('admin.exGeneral.countsValue {"subtasks":2,"variants":2}')
-    // (easy 3 + hard 5) / 2 = 4 → medium; variant 2 does not count.
+    // (easy 2 + hard 4) / 2 = 3 → medium; variant 2 does not count.
     expect(fact("admin.exGeneral.difficulty")).toHaveTextContent("admin.ex.difficulty.medium")
     expect(fact("admin.exGeneral.resources")).toHaveTextContent("admin.exGeneral.resourcesValue")
     expect(fact("admin.exGeneral.status")).toHaveTextContent("exercises.res.heavy")
@@ -55,7 +55,7 @@ describe("General facts", () => {
 
   it("computes the average level of the subtasks", () => {
     expect(averageDifficulty([])).toBeNull()
-    expect(averageDifficulty([{ Difficulty:"elementary" }, { Difficulty:"insane" }])).toBe(3.5)
+    expect(averageDifficulty([{ Difficulty:"elementary" }, { Difficulty:"expert" }])).toBe(3)
   })
 
 })

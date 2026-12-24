@@ -5,7 +5,7 @@ import { useCallback } from "react"
 import { ArrowDown, ArrowUp } from "lucide-react"
 import { listExerciseAuthors, type InfrastructureFilter, type ScopeFilter, type SuitabilityFilter } from "@/api/exercises/catalog"
 import type { EventOption } from "@/api/events/list"
-import { STATUS_FILTERS, type CatalogFilters, type StatusFilter } from "@/lib/catalogList"
+import { DIFFICULTY_LEVELS, STATUS_FILTERS, type CatalogFilters, type StatusFilter } from "@/lib/catalogList"
 import { SUITABILITY_OPTIONS } from "./CatalogToolbar"
 import { DifficultyRange, FilterField, helpLines, scopeTabs } from "./CatalogFilterFields"
 import { OptionsBlock, useLoadedOptions, type ChoiceOption } from "./FilterChip"
@@ -105,7 +105,7 @@ export function PhoneFilters({ filters, isAdmin, eventOptions, authorLabel, onAu
     <FilterField label={t("exercises.filter.tags.label")} help={helpLines("exercises.help.tags", ["cycle", "match", "existing"])}>
       <TagFilter tags={filters.tags} mode={filters.tagMode} notTags={filters.notTags} active={open} searchAutoFocus={false} onChange={onChange} />
     </FilterField>
-    <FilterField label={t("exercises.filter.difficulty.label")} help={helpLines("exercises.help.difficulty", ["average", "none"])}>
+    <FilterField label={t("exercises.filter.difficulty.label")} help={[...helpLines("exercises.help.difficulty", ["average", "none"]), ...DIFFICULTY_LEVELS.map((level) => t("exercises.help.difficulty.level", { level: t(`admin.ex.difficulty.${level}`), description: t(`admin.ex.difficultyHelp.${level}`) }))]}>
       <DifficultyRange min={filters.difficultyMin} max={filters.difficultyMax} onChange={(difficultyMin, difficultyMax) => onChange({ difficultyMin, difficultyMax })} />
     </FilterField>
   </div>

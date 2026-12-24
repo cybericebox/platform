@@ -348,7 +348,7 @@ export const taskSchema = z.object({
   Description: z.custom<Record<string, unknown> | null>(
     (v) => v === null || (typeof v === "object" && v !== null && !Array.isArray(v)),
   ),
-  Difficulty: z.enum(["elementary", "trivial", "easy", "medium", "hard", "insane"]),
+  Difficulty: z.enum(["elementary", "easy", "medium", "hard", "expert"]),
   Requires: z.array(z.string()).max(MAX_REQUIRES, { error: () => t("ed.b.val.requiresMax", { max: MAX_REQUIRES }) }),
   Kind: z.enum(["practice", "theory"]),
   Content: z.array(contentSchema).max(MAX_CONTENT_BLOCKS, { error: () => t("ed.b.val.blocksMax", { max: MAX_CONTENT_BLOCKS }) }),
