@@ -31,11 +31,12 @@ describe("guide content", () => {
   it("has a loader and a page for every slug", () => {
     expect(GUIDE_ORDER).toEqual(["index", ...GUIDE_SLUGS])
     expect(new Set(GUIDE_SLUGS).size).toBe(GUIDE_SLUGS.length)
-    expect(Object.keys(GUIDE_LOADERS).sort()).toEqual([...GUIDE_ORDER].sort())
+    expect(Object.keys(GUIDE_LOADERS.uk).sort()).toEqual([...GUIDE_ORDER].sort())
+    expect(Object.keys(GUIDE_LOADERS.en).sort()).toEqual([...GUIDE_ORDER].sort())
   })
 
   it.each(GUIDE_ORDER)("%s is not empty and has no stale keys or wrong words", async (slug) => {
-    const { html, lead } = await GUIDE_LOADERS[slug]()
+    const { html, lead } = await GUIDE_LOADERS.uk[slug]()
     expect(lead.length).toBeGreaterThan(10)
     expect(html.length).toBeGreaterThan(200)
     const text = `${lead} ${textOf(html)}`
@@ -45,14 +46,14 @@ describe("guide content", () => {
   })
 
   it.each(GUIDE_ORDER)("%s links only to existing guide pages", async (slug) => {
-    const { html } = await GUIDE_LOADERS[slug]()
+    const { html } = await GUIDE_LOADERS.uk[slug]()
     const known = new Set<string>(GUIDE_ORDER.map((s) => (s === "index" ? "/guide/" : `/guide/${s}/`)))
     for (const m of html.matchAll(/href="(\/guide\/[^"#]*)(#[^"]*)?"/g)) expect(known.has(m[1]), `${slug}: ${m[1]}`).toBe(true)
   })
 
   it("keeps the brand name unbroken", async () => {
     for (const slug of GUIDE_ORDER) {
-      const { html } = await GUIDE_LOADERS[slug]()
+      const { html } = await GUIDE_LOADERS.uk[slug]()
       expect(html, slug).not.toMatch(/Cyber ICE Box/)
     }
   })
@@ -60,7 +61,7 @@ describe("guide content", () => {
 
 describe("answer and state pages", () => {
   it("name all eight condition kinds and the Academy-only rule", async () => {
-    const { html } = await GUIDE_LOADERS.stan()
+    const { html } = await GUIDE_LOADERS.uk.stan()
     for (const kind of ["Файл", "Каталог", "Процес", "Порт", "Параметр ядра", "Запит до сервісу", "Права доступу", "Команда"]) expect(html, kind).toContain(kind)
     expect(html).toContain("Лише для Академії")
     expect(html).toContain("nobody")
@@ -68,7 +69,7 @@ describe("answer and state pages", () => {
   })
 
   it("keeps the flag format and the delivery rule", async () => {
-    const { html } = await GUIDE_LOADERS.prapory()
+    const { html } = await GUIDE_LOADERS.uk.prapory()
     expect(html).toContain("ICE{...}")
     expect(html).toContain("Куди передається відповідь")
   })
@@ -76,23 +77,23 @@ describe("answer and state pages", () => {
 
 describe("the 2.0 model", () => {
   it("names the module's levels, the cover and the story", async () => {
-    const { html } = await GUIDE_LOADERS.zavdannia()
+    const { html } = await GUIDE_LOADERS.uk.zavdannia()
     for (const term of ["Обкладинка", "Легенда", "versions[].narrative.cover", "versions[].narrative.story", "cib-exercise/2.0"]) expect(html, term).toContain(term)
   })
 
   it("describes theory with every block and its limits", async () => {
-    const { html } = await GUIDE_LOADERS.pidzavdannia()
+    const { html } = await GUIDE_LOADERS.uk.pidzavdannia()
     for (const term of ['id="theory"', "type: text", "type: image", "type: video", "type: embed", "type: file", "до 5 МБ", "до 50 МБ", "До 30 блоків"]) expect(html, term).toContain(term)
   })
 
   it("describes every kind of answer", async () => {
-    const { html } = await GUIDE_LOADERS.prapory()
+    const { html } = await GUIDE_LOADERS.uk.prapory()
     for (const term of ["Прапор", "Короткий текст", "Одна відповідь", "Кілька відповідей", "Відповідність", "check.answer.accept", "check.answer.pattern", "check.answer.options", "check.answer.pairs", "check.answer.distractors"]) expect(html, term).toContain(term)
   })
 
   it("speaks of no solution texts and no human grading", async () => {
     for (const slug of GUIDE_ORDER) {
-      const { html, lead } = await GUIDE_LOADERS[slug]()
+      const { html, lead } = await GUIDE_LOADERS.uk[slug]()
       expect(`${lead} ${textOf(html)}`, slug).not.toMatch(/пишуть розвʼязок|розвʼязок і коментарі|перевіряє людина|reviewed/i)
     }
     expect(llmDigest).not.toMatch(/розвʼязок для авторів|reviewed/)
@@ -101,13 +102,13 @@ describe("the 2.0 model", () => {
 
 describe("device and archive pages", () => {
   it("describe the five device sections", async () => {
-    const { html } = await GUIDE_LOADERS.prystroi()
+    const { html } = await GUIDE_LOADERS.uk.prystroi()
     for (const section of ["Основне", "Мережа", "Ініціалізація", "Сервіс", "Доступ"]) expect(html, section).toContain(section)
     expect(html).toContain("/run/ready")
   })
 
   it("explains full replacement, password-less export and keeps the examples slot", async () => {
-    const { html } = await GUIDE_LOADERS.arkhiv()
+    const { html } = await GUIDE_LOADERS.uk.arkhiv()
     expect(html).toContain("повністю замінює робочий вміст")
     expect(html).toContain("не публікує")
     expect(html).toContain("Експорт без пароля")

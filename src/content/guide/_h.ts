@@ -1,4 +1,4 @@
-// Small builders for the guide pages (uk only). They only assemble trusted static markup; no user data goes through them.
+// Small builders for the guide pages (both languages; ./en/_h.ts gives them the English table chrome). They only assemble trusted static markup; no user data goes through them.
 
 /** The brand name with non-breaking spaces: it never wraps. */
 export const BRAND = "Cyber ICE Box"
@@ -33,10 +33,10 @@ export const items = (head: string, ...list: string[]): string => `<span class="
 export const field = (label: string, where?: string): string => `<b class="g-label">${label}</b>${where ? `<small class="g-where">${where}</small>` : ""}`
 
 /** A table. Cells and headers are html. */
-export function table(head: string[], rows: string[][]): string {
+export function table(head: string[], rows: string[][], label = "Таблиця"): string {
   const th = head.map((cell) => `<th>${cell}</th>`).join("")
   const body = rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")
-  return `<div class="g-tablewrap" role="region" tabindex="0" aria-label="Таблиця"><table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`
+  return `<div class="g-tablewrap" role="region" tabindex="0" aria-label="${label}"><table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`
 }
 
 /** The usual four-column table: the label in the editor, the key in the file, what it is, values and limits. */

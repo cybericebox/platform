@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 
 const push = vi.fn()
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }))
@@ -7,11 +7,12 @@ vi.mock("@/api/exercises/archive", () => ({ getImportExampleDocument: vi.fn(() =
 
 import { llmDigest } from "@/content/guide/llm"
 import { GUIDE_LOADERS, GUIDE_ORDER, guideHref, type GuidePageSlug } from "@/content/guide/registry"
+import { switchLanguage } from "@/i18n/switchLanguage"
 import { t } from "@/i18n/t"
 import { GuidePage } from "./GuidePage"
 
 async function renderPage(slug: GuidePageSlug) {
-  const { html, lead } = await GUIDE_LOADERS[slug]()
+  const { html, lead } = await GUIDE_LOADERS.uk[slug]()
   render(<GuidePage slug={slug} html={html} lead={lead} llmText={slug === "index" ? llmDigest : undefined} />)
   return { html, lead }
 }
@@ -40,6 +41,18 @@ describe("guide pages", () => {
     if (slug === "index") expect(pager).toBeNull()
     else expect(pager).not.toBeNull()
     expect(screen.queryByRole("button", { name: t("exercises.guide.copyLlm") }) !== null).toBe(slug === "index")
+  })
+
+  it("shows the English text after a language switch, in place", async () => {
+    const uk = await GUIDE_LOADERS.uk.zavdannia()
+    const en = await GUIDE_LOADERS.en.zavdannia()
+    await renderPage("zavdannia")
+    expect(screen.getByText(uk.lead)).toBeInTheDocument()
+    await act(() => switchLanguage("en"))
+    expect(await screen.findByText(en.lead)).toBeInTheDocument()
+    expect(screen.queryByText(uk.lead)).toBeNull()
+    await act(() => switchLanguage("uk"))
+    expect(screen.getByText(uk.lead)).toBeInTheDocument()
   })
 
   it("links the pager to the neighbours (overview before the first page, none after the last)", async () => {
