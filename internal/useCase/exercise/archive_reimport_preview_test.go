@@ -29,6 +29,7 @@ import (
 
 func TestReimportPreviewReturnsDuplicateSuggestionsAndBindsExactSourceAndTarget(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectNoUsage(q)
 	media, sources := newFakeMedia(), newFakeSources()
 	id, draftID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -91,6 +92,7 @@ func TestReimportPreviewRejectsUnownedAndIncompleteSourcesBeforeAnyRepositoryAcc
 	for _, kind := range []string{"foreign", "wrong purpose", "incomplete"} {
 		t.Run(kind, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			sources := newFakeSources()
 			owner, purpose := importer, mediaModel.UploadPurposeExerciseArchive
 			if kind == "foreign" {
@@ -119,6 +121,7 @@ func TestReimportPreviewRejectsUnownedAndIncompleteSourcesBeforeAnyRepositoryAcc
 
 func TestReimportPreviewSummaryDoesNotExposeFlagsOrSecrets(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	sources := newFakeSources()
 	archive := mustExerciseArchive(
 		t,
@@ -139,6 +142,7 @@ func TestReimportPreviewSummaryDoesNotExposeFlagsOrSecrets(t *testing.T) {
 
 func TestReimportPreviewFixedTargetAndInvalidExplicitPlans(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectNoUsage(q)
 	sources := newFakeSources()
 	id, sourceID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -169,6 +173,7 @@ func TestReimportPreviewExplicitTargetDoesNotFallBackAndSuggestionsDoNotLeakName
 	for _, kind := range []string{"missing", "forbidden", "archived"} {
 		t.Run(kind, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			sources := newFakeSources()
 			id := uuid.Must(uuid.NewV7())
 			event := uuid.Must(uuid.NewV7())
@@ -225,6 +230,7 @@ func TestReimportPreviewStoredFileChecksOwnerBeforeOpening(t *testing.T) {
 	for _, owned := range []bool{false, true} {
 		t.Run(fmt.Sprint(owned), func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			id := uuid.Must(uuid.NewV7())
 			owner := otherUser
 			if owned {
@@ -253,6 +259,7 @@ func TestReimportPreviewUpdateUsesSaveDraftInfrastructureGateAndDefersPublishRes
 	archive, err := exercise.BuildArchiveNoManifest(examplePreset(t, "xlarge", false))
 	require.NoError(t, err)
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectNoUsage(q)
 	sources := newFakeSources()
 	sources.stage(archiveUpID, importer, archive, mediaModel.UploadPurposeExerciseArchive)
@@ -325,6 +332,7 @@ func TestReimportPreviewIndexesEveryImageBeforeReadOnlyInspectionAndCountsManife
 	for _, corrupt := range []bool{false, true} {
 		t.Run(fmt.Sprint(corrupt), func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			sources := newFakeSources()
 			images := &previewImages{fakeImages: &fakeImages{}}
 			second := webImageTar
@@ -356,6 +364,7 @@ func TestReimportPreviewIndexesEveryImageBeforeReadOnlyInspectionAndCountsManife
 
 func TestReimportPreviewRejectsWholeInvalidArchiveAndWrongPassword(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	sources := newFakeSources()
 	uc := newUC(q, newFakeMedia())
 	uc.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
@@ -382,6 +391,7 @@ func TestReimportPreviewRejectsWholeInvalidArchiveAndWrongPassword(t *testing.T)
 
 func TestReimportPreviewRejectsAChangedDraftPointer(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	sources := newFakeSources()
 	id, oldID, newID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id, Name: "Existing target", DraftVersionID: uuid.NullUUID{UUID: oldID, Valid: true}}, nil).AnyTimes()
@@ -396,6 +406,7 @@ func TestReimportPreviewRejectsAChangedDraftPointer(t *testing.T) {
 
 func TestReimportPreviewEventUpdateDoesNotNeedCatalogCreationRights(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectNoUsage(q)
 	sources := newFakeSources()
 	id, event := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -416,6 +427,7 @@ func TestReimportPreviewEventUpdateDoesNotNeedCatalogCreationRights(t *testing.T
 
 func TestReimportPreviewRejectsAnUnpublishedFormerCurrentVersion(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	sources := newFakeSources()
 	id, version := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id, Name: "Existing target", PublishedVersionID: uuid.NullUUID{UUID: version, Valid: true}}, nil).AnyTimes()
@@ -432,6 +444,7 @@ func TestReimportPreviewRejectsAnUnpublishedFormerCurrentVersion(t *testing.T) {
 // while it is still that one).
 func TestReimportPreviewNamesThePublishedVersionOfTheTarget(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	sources := newFakeSources()
 	id, version := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id, Name: "Existing target", PublishedVersionID: uuid.NullUUID{UUID: version, Valid: true}}, nil).AnyTimes()

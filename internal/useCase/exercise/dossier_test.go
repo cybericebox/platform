@@ -42,6 +42,7 @@ func TestTestDeployDossier(t *testing.T) {
 
 	setup := func(t *testing.T, row postgres.ExerciseTestDeployment, checker *rights.Checker) (*exercise.ExerciseUseCase, *postgresMocks.MockQuerier) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).AnyTimes()
 		q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, ExerciseID: exerciseID, Variants: variants}, nil).AnyTimes()
 		q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID}, nil).AnyTimes()

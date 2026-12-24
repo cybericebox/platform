@@ -82,6 +82,7 @@ type Queries interface {
 	InsertExerciseEventAccess(ctx context.Context, arg postgres.InsertExerciseEventAccessParams) error
 	IsExerciseReadableBy(ctx context.Context, arg postgres.IsExerciseReadableByParams) (bool, error)
 	IsExerciseUsableBy(ctx context.Context, arg postgres.IsExerciseUsableByParams) (bool, error)
+	ListModuleAuthors(ctx context.Context, exerciseIds []uuid.UUID) ([]postgres.ListModuleAuthorsRow, error)
 	IsModuleAuthor(ctx context.Context, arg postgres.IsModuleAuthorParams) (bool, error)
 	GetExerciseInfrastructure(ctx context.Context, exerciseID uuid.UUID) (bool, error)
 	GetEventInfrastructureAllowed(ctx context.Context, id uuid.UUID) (bool, error)
@@ -149,6 +150,7 @@ type Listed struct {
 	exerciseModel.Exercise
 	Status        exerciseModel.CatalogStatus
 	AuthorName    string
+	AuthorID      uuid.NullUUID
 	AvgDifficulty *float64
 	// TaskCount is the number of subtasks of the first variant (nil: no variant); TaskNames are their names in order.
 	TaskCount *int
@@ -244,7 +246,7 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]Listed, erro
 	}
 	out := make([]Listed, 0, len(rows))
 	for _, row := range rows {
-		item := Listed{Exercise: ToDomain(row.Exercise), Status: exerciseModel.CatalogStatus(row.Status), AuthorName: row.AuthorName}
+		item := Listed{Exercise: ToDomain(row.Exercise), Status: exerciseModel.CatalogStatus(row.Status), AuthorName: row.AuthorName, AuthorID: row.AuthorID}
 		if row.VisibleName != "" {
 			item.Name, item.Description, item.Tags = row.VisibleName, row.VisibleDescription, row.VisibleTags
 		}
@@ -832,6 +834,19 @@ func (r *Repository) ReadableBy(ctx context.Context, exerciseID, viewerID uuid.U
 // UsableBy reports whether the person may connect the module to the event.
 func (r *Repository) UsableBy(ctx context.Context, exerciseID, userID, eventID uuid.UUID) (bool, error) {
 	return r.q.IsExerciseUsableBy(ctx, postgres.IsExerciseUsableByParams{ExerciseID: exerciseID, UserID: userID, EventID: eventID})
+}
+
+// AuthorsOf maps each catalog module of the list to who owns it now; one without an author is not in the map.
+func (r *Repository) AuthorsOf(ctx context.Context, exerciseIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	rows, err := r.q.ListModuleAuthors(ctx, exerciseIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]uuid.UUID, len(rows))
+	for _, row := range rows {
+		out[row.ExerciseID] = row.UserID
+	}
+	return out, nil
 }
 
 // IsAuthor reports whether the person is the author of the module.

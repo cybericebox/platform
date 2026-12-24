@@ -279,6 +279,7 @@ func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, 
 		items := make([]ExerciseListItem, 0, len(exercises))
 		for _, e := range exercises {
 			item := toExerciseListItem(e.Exercise, e.Status)
+			item.AuthorID = uuidPtr(e.AuthorID)
 			item.AuthorName, item.AvgDifficulty, item.TaskCount, item.TaskNames, item.VariantCount = e.AuthorName, e.AvgDifficulty, e.TaskCount, e.TaskNames, e.VariantCount
 			items = append(items, item)
 		}
@@ -311,9 +312,16 @@ func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, 
 		hasMore = true
 		exercises = exercises[:limit]
 	}
+	listed := make([]exerciseModel.Exercise, len(exercises))
+	for i, e := range exercises {
+		listed[i] = e.Exercise
+	}
+	authors := u.moduleAuthors(ctx, listed...)
 	items := make([]ExerciseListItem, 0, len(exercises))
 	for _, e := range exercises {
-		items = append(items, toExerciseListItem(e.Exercise, e.Status))
+		item := toExerciseListItem(e.Exercise, e.Status)
+		item.AuthorID = uuidPtr(authors[e.ID])
+		items = append(items, item)
 	}
 	next := uuid.Nil
 	if hasMore && len(exercises) > 0 {

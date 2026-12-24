@@ -10,7 +10,6 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 )
@@ -273,12 +272,7 @@ func (h *Handler) approveProposal(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	level, valid := exerciseUseCase.ParseAccessLevel(req.AccessLevel)
-	if !valid {
-		response.AbortWithError(ctx, exerciseModel.ErrExerciseAccessInvalid.Err())
-		return
-	}
-	p, err := h.useCase.ApproveProposal(ctx, actor, proposalID, exerciseUseCase.ApproveProposalInput{Name: req.Name, AccessLevel: level, EventIDs: req.EventIDs, Note: req.Note})
+	p, err := h.useCase.ApproveProposal(ctx, actor, proposalID, exerciseUseCase.ApproveProposalInput{Name: req.Name, Note: req.Note})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

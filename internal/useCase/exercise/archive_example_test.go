@@ -125,6 +125,7 @@ func importExample(t *testing.T, files map[string][]byte) (*fakeMedia, [][]byte,
 	require.NoError(t, err)
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	expectFilesAdoptedAsIs(q)
 	media := newFakeMedia()
@@ -158,6 +159,7 @@ func importExamplePublishable(t *testing.T, files map[string][]byte) error {
 	archive, err := exercise.BuildArchiveNoManifest(files)
 	require.NoError(t, err)
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	return uc.ImportedVersionPublishable(context.Background(), archive)
@@ -204,6 +206,7 @@ func TestExampleArchive_ImportsCleanly(t *testing.T) {
 
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	expectFilesAdoptedAsIs(q)
 	media := newFakeMedia()

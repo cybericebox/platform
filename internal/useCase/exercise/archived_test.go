@@ -21,6 +21,7 @@ var archiveLoadedAt = time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 func TestArchiveExercise_WritesArchivedAtAndAudit(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	uc := newUC(q, newFakeMedia())
 	exID, adminID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -45,6 +46,7 @@ func TestArchiveExercise_WritesArchivedAtAndAudit(t *testing.T) {
 func TestUnarchiveExercise_ClearsArchivedAt(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID := uuid.Must(uuid.NewV7())
 	q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{
@@ -100,6 +102,7 @@ func TestArchivedExercise_RejectsMutations(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			exID := uuid.Must(uuid.NewV7())
 			q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{
 				ID: exID, Name: "Archived one", ArchivedAt: pgtype.Timestamptz{Time: archiveLoadedAt, Valid: true},

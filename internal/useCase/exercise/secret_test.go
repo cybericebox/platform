@@ -89,6 +89,7 @@ func expectUpsertCapture(t *testing.T, q *postgresMocks.MockQuerier, captured *p
 func TestSaveDraft_EncryptsSecrets(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, _ := secret.New(testKey)
 	m := newFakeMedia()
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: m})
@@ -116,6 +117,7 @@ func TestSaveDraft_EncryptsSecrets(t *testing.T) {
 func TestSaveDraft_SecretWithoutCipher(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: nil, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
 
@@ -134,6 +136,7 @@ func TestSaveDraft_SecretWithoutCipher(t *testing.T) {
 func TestSaveDraft_KeepsPriorSecret(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, _ := secret.New(testKey)
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
@@ -168,6 +171,7 @@ func TestSaveDraft_KeepsPriorSecret(t *testing.T) {
 func TestSaveDraft_FallsBackToPublishedWhenNoDraft(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, _ := secret.New(testKey)
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
@@ -210,6 +214,7 @@ func TestSaveDraft_FallsBackToPublishedWhenNoDraft(t *testing.T) {
 func TestSaveDraft_TwoVariants_NoCrossContamination(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, _ := secret.New(testKey)
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
@@ -278,6 +283,7 @@ func TestSaveDraft_TwoVariants_NoCrossContamination(t *testing.T) {
 func TestSaveDraft_VariantsReordered_SecretsFollowID(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, _ := secret.New(testKey)
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
@@ -345,6 +351,7 @@ func TestSaveDraft_VariantsReordered_SecretsFollowID(t *testing.T) {
 func TestSaveDraft_LegacySourceWithoutVariantIDs_KeepsSecrets(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, _ := secret.New(testKey)
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())
@@ -403,6 +410,7 @@ func TestSaveDraft_LegacySourceWithoutVariantIDs_KeepsSecrets(t *testing.T) {
 func TestSaveDraft_LegacySource_AddedVariantStoresEmpty(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, _ := secret.New(testKey)
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Cipher: cipher, Media: newFakeMedia()})
 	exID := uuid.Must(uuid.NewV7())

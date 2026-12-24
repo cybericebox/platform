@@ -62,6 +62,7 @@ func TestLookupExerciseFile_FoundAndMissing(t *testing.T) {
 	ctx := context.Background()
 	t.Run("found", func(t *testing.T) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		q.EXPECT().GetExerciseFileByHash(gomock.Any(), gomock.Any()).DoAndReturn(expectLookupOf(t, postgres.GetExerciseFileByHashRow{ID: filesHeldID, Name: "notes.txt", SizeBytes: 42}, nil))
 		got, err := newUC(q, newFakeMedia()).LookupExerciseFile(ctx, filesTaskID, filesHash)
 		require.NoError(t, err)
@@ -69,6 +70,7 @@ func TestLookupExerciseFile_FoundAndMissing(t *testing.T) {
 	})
 	t.Run("missing", func(t *testing.T) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		q.EXPECT().GetExerciseFileByHash(gomock.Any(), gomock.Any()).DoAndReturn(expectLookupOf(t, postgres.GetExerciseFileByHashRow{}, errNoRows()))
 		got, err := newUC(q, newFakeMedia()).LookupExerciseFile(ctx, filesTaskID, filesHash)
 		require.NoError(t, err)
@@ -76,6 +78,7 @@ func TestLookupExerciseFile_FoundAndMissing(t *testing.T) {
 	})
 	t.Run("a platform error is an error, not a miss", func(t *testing.T) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		q.EXPECT().GetExerciseFileByHash(gomock.Any(), gomock.Any()).Return(postgres.GetExerciseFileByHashRow{}, errFilesStore)
 		got, err := newUC(q, newFakeMedia()).LookupExerciseFile(ctx, filesTaskID, filesHash)
 		require.ErrorIs(t, err, errFilesStore)
@@ -98,6 +101,7 @@ func expectLookupOf(t *testing.T, row postgres.GetExerciseFileByHashRow, err err
 func TestSaveDraft_FileStoreErrorStopsSave(t *testing.T) {
 	setup := func(t *testing.T) *postgresMocks.MockQuerier {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 		expectUserNames(q)
 		q.EXPECT().GetDraftVersion(gomock.Any(), filesTaskID).Return(postgres.ExerciseVersion{}, errNoRows()).AnyTimes().AnyTimes()
 		q.EXPECT().GetExerciseByID(gomock.Any(), filesTaskID).Return(postgres.Exercise{ID: filesTaskID}, nil).AnyTimes().AnyTimes()
@@ -129,6 +133,7 @@ func TestSaveDraft_FileStoreErrorStopsSave(t *testing.T) {
 // Two uploads of the same bytes into one task end as one stored file: the draft names the task's file twice.
 func TestSaveDraft_DedupesSameBytes(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	q.EXPECT().GetDraftVersion(gomock.Any(), filesTaskID).Return(postgres.ExerciseVersion{}, errNoRows()).AnyTimes().AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), filesTaskID).Return(postgres.Exercise{ID: filesTaskID}, nil).AnyTimes().AnyTimes()
@@ -164,6 +169,7 @@ func TestSaveDraft_DedupesSameBytes(t *testing.T) {
 // may be attached.
 func TestSaveDraft_AcceptsFileHeldByTask(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	q.EXPECT().GetDraftVersion(gomock.Any(), filesTaskID).Return(postgres.ExerciseVersion{}, errNoRows()).AnyTimes().AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), filesTaskID).Return(postgres.Exercise{ID: filesTaskID}, nil).AnyTimes().AnyTimes()
@@ -187,6 +193,7 @@ func TestSaveDraft_AcceptsFileHeldByTask(t *testing.T) {
 // Two archive paths with equal bytes are uploaded once and stored as one file of the task.
 func TestImportExerciseArchive_UploadsEachContentOnce(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	var written []exerciseModel.Variant
 	expectImport(q, func(variants []exerciseModel.Variant) { written = variants })
 	var claimed []postgres.ClaimExerciseFileParams

@@ -23,6 +23,7 @@ func exportForEdit(t *testing.T, checker *rights.Checker, actor exercise.Actor, 
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	// no working copy: the version asked for is exported as it is
 	q.EXPECT().GetDraftRevision(gomock.Any(), id).Return(postgres.GetDraftRevisionRow{}, pgx.ErrNoRows).AnyTimes()
 	arrange(q)

@@ -42,6 +42,7 @@ func (f *fakeGate) ExtendTestLab(context.Context, uuid.UUID, uuid.UUID, calendar
 func gateFixture(t *testing.T) (*postgresMocks.MockQuerier, uuid.UUID, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	device := exerciseModel.Device{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}
@@ -105,6 +106,7 @@ func TestDeployTestTakesChosenLength(t *testing.T) {
 
 func TestDeployTestRejectsOtherLength(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	gate := &fakeGate{}
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	uc.SetTestLabGate(gate)

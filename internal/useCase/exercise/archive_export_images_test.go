@@ -164,6 +164,7 @@ type imageExportFixture struct {
 func newExportFixture(t *testing.T) *imageExportFixture {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, err := secret.NewFromBytes([]byte("0123456789abcdef0123456789abcdef"))
 	require.NoError(t, err)
 	f := &imageExportFixture{

@@ -135,6 +135,7 @@ func TestExtendTestDeploy_CappedByTheSavedMaximum(t *testing.T) {
 	createdAt := now.Add(-2 * time.Hour)
 	row := postgres.ExerciseTestDeployment{ID: deployID, CreatedBy: userID, CreatedAt: createdAt, ExpiresAt: now.Add(time.Minute)}
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
 	var extendedTo time.Time
 	q.EXPECT().ExtendOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).DoAndReturn(

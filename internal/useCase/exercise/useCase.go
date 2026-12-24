@@ -272,8 +272,9 @@ func (u *ExerciseUseCase) exerciseView(ctx context.Context, e exerciseModel.Exer
 	}
 	v := toExerciseView(e)
 	v.HasChanges = hasChanges
-	names := u.authorNames(ctx, e.CreatedBy, e.UpdatedBy)
-	v.AuthorName, v.UpdatedByName = names[e.CreatedBy.UUID], names[e.UpdatedBy.UUID]
+	author := u.moduleAuthors(ctx, e)[e.ID]
+	names := u.authorNames(ctx, author, e.UpdatedBy)
+	v.AuthorName, v.UpdatedByName = names[author.UUID], names[e.UpdatedBy.UUID]
 	if e.DraftVersionID.Valid {
 		// Best effort: a failed read leaves the revision empty, and a write that sends it is refused as stale (409).
 		if draft, readErr := u.exercises.GetDraftRevision(ctx, e.ID); readErr == nil {

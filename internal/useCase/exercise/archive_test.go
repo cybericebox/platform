@@ -59,6 +59,7 @@ func TestExpandExerciseArchiveBundle_RestoresFolderArchives(t *testing.T) {
 func TestImportExerciseArchive_ReassignsIdentityAndVersionIDs(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	expectUserNames(q)
 	owner := uuid.FromStringOrNil("0192f0a0-0000-7000-8000-0000000000aa")
 	sourceID := uuid.FromStringOrNil("0192f0a0-0000-7000-8000-000000000001")
@@ -97,6 +98,7 @@ func mustExerciseArchive(t *testing.T, exerciseJSON, versionsJSON string) []byte
 func TestImportExerciseArchive_AcceptsIncompleteDraft(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	archive := mustExerciseArchive(t, `{"name":"half done"}`, `[{"status":"draft","variants":[{"tasks":[{"name":""}]}]}]`)
 	q.EXPECT().CreateExercise(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.CreateExerciseParams) (postgres.Exercise, error) {
@@ -116,6 +118,7 @@ func TestImportExerciseArchive_AcceptsIncompleteDraft(t *testing.T) {
 func TestExportExerciseArchive_OmitsRegenerateFlags(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	exID := uuid.Must(uuid.NewV7())
 	q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID, Name: "portable"}, nil)
 	q.EXPECT().ListExerciseVersions(gomock.Any(), exID).Return([]postgres.ExerciseVersion{
@@ -133,6 +136,7 @@ func TestExportExerciseArchive_OmitsRegenerateFlags(t *testing.T) {
 func TestExportExerciseArchive_IncludesLabel(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	exID := uuid.Must(uuid.NewV7())
 	q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID, Name: "portable"}, nil)
 	q.EXPECT().ListExerciseVersions(gomock.Any(), exID).Return([]postgres.ExerciseVersion{
@@ -156,6 +160,7 @@ func TestExportExerciseArchive_IncludesLabel(t *testing.T) {
 func TestImportExerciseArchive_PublishedDocumentImportsAsDraft(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	archive := mustExerciseArchive(
 		t,
 		`{"name":"Published"}`,
@@ -187,6 +192,7 @@ func TestImportExerciseArchive_PublishedDocumentImportsAsDraft(t *testing.T) {
 func TestExportExerciseArchive_IsImportableSchema1(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	exID := uuid.FromStringOrNil("0192f0a0-0000-7000-8000-000000000001")
 	q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID, Name: "portable"}, nil)
 	q.EXPECT().ListExerciseVersions(gomock.Any(), exID).Return([]postgres.ExerciseVersion{
@@ -207,6 +213,7 @@ func TestExportExerciseArchive_IsImportableSchema1(t *testing.T) {
 func TestImportExerciseArchive_V2AttachmentUploaded(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	doc := "schema: cib-exercise/1.0\nexercise:\n  name: With files\nversions:\n  - status: draft\n    variants:\n      - tasks:\n" +
 		"          - name: first\n            attachments:\n              - {file: files/dump.bin, name: Dump.pcap}\n" +
 		"          - name: second\n            attachments:\n              - {file: shared/copy.bin}\n"

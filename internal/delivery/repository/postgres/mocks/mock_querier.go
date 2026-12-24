@@ -13924,6 +13924,21 @@ func (mr *MockQuerierMockRecorder) ListModeratorsTeamChallenges(ctx, eventID any
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListModeratorsTeamChallenges", reflect.TypeOf((*MockQuerier)(nil).ListModeratorsTeamChallenges), ctx, eventID)
 }
 
+// ListModuleAuthors mocks base method.
+func (m *MockQuerier) ListModuleAuthors(ctx context.Context, exerciseIds []uuid.UUID) ([]postgres.ListModuleAuthorsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListModuleAuthors", ctx, exerciseIds)
+	ret0, _ := ret[0].([]postgres.ListModuleAuthorsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListModuleAuthors indicates an expected call of ListModuleAuthors.
+func (mr *MockQuerierMockRecorder) ListModuleAuthors(ctx, exerciseIds any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListModuleAuthors", reflect.TypeOf((*MockQuerier)(nil).ListModuleAuthors), ctx, exerciseIds)
+}
+
 // ListNewInboxSince mocks base method.
 func (m *MockQuerier) ListNewInboxSince(ctx context.Context, arg postgres.ListNewInboxSinceParams) ([]postgres.ListNewInboxSinceRow, error) {
 	m.ctrl.T.Helper()

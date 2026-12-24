@@ -43,6 +43,7 @@ func editedFixture(t *testing.T, cipher *secret.Cipher) (exerciseModel.ExerciseV
 func editUseCase(t *testing.T, version exerciseModel.ExerciseVersion, cipher *secret.Cipher) *ExerciseUseCase {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variants, err := json.Marshal(version.Variants)
 	require.NoError(t, err)
 	q.EXPECT().GetExerciseByID(gomock.Any(), version.ExerciseID).Return(postgres.Exercise{ID: version.ExerciseID, Name: version.Name, Tags: version.Tags}, nil).AnyTimes()
@@ -228,12 +229,14 @@ func TestEditedArchiveTargetRefusesATaskThatIsArchivedOrGone(t *testing.T) {
 	require.NoError(t, err)
 
 	archived := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	archived.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	archived.EXPECT().GetExerciseByID(gomock.Any(), stored.ExerciseID).Return(postgres.Exercise{ID: stored.ExerciseID, Name: stored.Name,
 		ArchivedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true}}, nil).AnyTimes()
 	_, err = (&ExerciseUseCase{rights: everyRight(), exercises: exerciseRepo.New(archived), cipher: cipher}).EditedArchiveTarget(context.Background(), admin, archive, DefaultLimits())
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseArchived.Err())
 
 	gone := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	gone.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	gone.EXPECT().GetExerciseByID(gomock.Any(), stored.ExerciseID).Return(postgres.Exercise{}, pgx.ErrNoRows).AnyTimes()
 	_, err = (&ExerciseUseCase{rights: everyRight(), exercises: exerciseRepo.New(gone), cipher: cipher}).EditedArchiveTarget(context.Background(), admin, archive, DefaultLimits())
 	require.ErrorIs(t, err, exerciseModel.ErrExerciseNotFound.Err())
@@ -247,6 +250,7 @@ func TestEditExportRefusesAnArchivedTask(t *testing.T) {
 	variants, err := json.Marshal(stored.Variants)
 	require.NoError(t, err)
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), stored.ExerciseID).Return(postgres.Exercise{ID: stored.ExerciseID, Name: stored.Name,
 		ArchivedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true}}, nil).AnyTimes()
 	q.EXPECT().ListExerciseVersions(gomock.Any(), stored.ExerciseID).Return([]postgres.ExerciseVersion{{
@@ -268,6 +272,7 @@ func TestEditExportRecordsThePublishedVersion(t *testing.T) {
 	require.NoError(t, err)
 	published := freshID()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), stored.ExerciseID).Return(postgres.Exercise{ID: stored.ExerciseID, Name: stored.Name,
 		PublishedVersionID: uuid.NullUUID{UUID: published, Valid: true}}, nil).AnyTimes()
 	q.EXPECT().ListExerciseVersions(gomock.Any(), stored.ExerciseID).Return([]postgres.ExerciseVersion{{
@@ -293,6 +298,7 @@ func TestEditExportOfATaskWithAWorkingCopyIsTheWorkingCopy(t *testing.T) {
 	published, draft, foreign := freshID(), freshID(), freshID()
 	at := time.Date(2026, 11, 16, 10, 0, 0, 123456000, time.UTC)
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), stored.ExerciseID).Return(postgres.Exercise{ID: stored.ExerciseID, Name: stored.Name}, nil).AnyTimes()
 	q.EXPECT().ListExerciseVersions(gomock.Any(), stored.ExerciseID).Return([]postgres.ExerciseVersion{
 		{ID: published, ExerciseID: stored.ExerciseID, Status: "published", Variants: variants, AdminNote: "published"},

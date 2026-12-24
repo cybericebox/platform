@@ -121,18 +121,26 @@ WITH listed AS (SELECT e.id,
                                       ORDER BY task.position), '{}')::text[] AS task_names,
                        -- How many variants the visible snapshot has; NULL without a snapshot.
                        CASE WHEN jsonb_typeof(version.variants) = 'array' THEN jsonb_array_length(version.variants) END AS variant_count,
-                       COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS author_name
+                       COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS author_name,
+                       author.id AS author_id
                 FROM exercises e
                 -- The whole actor-visible snapshot: working for full readers, published for public readers.
                 LEFT JOIN exercise_versions version ON version.id = CASE WHEN sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1
                     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
-                LEFT JOIN users author ON author.id = e.created_by
+                -- The author of a catalog module is who owns it now (its creator stays history); a module of an event keeps
+                -- the one who created it.
+                LEFT JOIN users author ON author.id = CASE WHEN e.scope = 0
+                    THEN (SELECT g.subject_id
+                          FROM module_access_grants g
+                          WHERE g.exercise_id = e.id AND g.role_key = 'module_owner' AND g.subject_type = 'user'
+                          LIMIT 1)
+                    ELSE e.created_by END
                 WHERE (sqlc.arg(search)::text = '' OR COALESCE(version.name, e.name) ILIKE '%' || sqlc.arg(search)::text || '%'
                     OR COALESCE(version.description, e.description) ILIKE '%' || sqlc.arg(search)::text || '%')
                   AND (coalesce(cardinality(sqlc.arg(tags)::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) && sqlc.arg(tags)::text[])
                   AND (coalesce(cardinality(sqlc.arg(tags_all)::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) @> sqlc.arg(tags_all)::text[])
                   AND (coalesce(cardinality(sqlc.arg(tags_none)::text[]), 0) = 0 OR NOT COALESCE(version.tags, e.tags) && sqlc.arg(tags_none)::text[])
-                  AND (coalesce(cardinality(sqlc.arg(author_ids)::uuid[]), 0) = 0 OR e.created_by = ANY (sqlc.arg(author_ids)::uuid[]))
+                  AND (coalesce(cardinality(sqlc.arg(author_ids)::uuid[]), 0) = 0 OR author.id = ANY (sqlc.arg(author_ids)::uuid[]))
                   AND (CASE sqlc.arg(archived)::text
                            WHEN 'only' THEN e.archived_at IS NOT NULL
                            WHEN 'any' THEN true
@@ -151,7 +159,7 @@ WITH listed AS (SELECT e.id,
                   AND (sqlc.arg(difficulty_max)::int = 0 OR round(version.avg_difficulty) <= sqlc.arg(difficulty_max)::int)
                   AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(e.published_version_id) = sqlc.arg(fit)::text)
                   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(e.id, sqlc.narg(viewer_id)::uuid)))
-SELECT sqlc.embed(exercises), listed.status, listed.author_name,
+SELECT sqlc.embed(exercises), listed.status, listed.author_name, listed.author_id,
        listed.visible_name, listed.visible_description, listed.visible_tags,
        -- NULL scans badly into float64: the flag says whether there is one.
        (listed.avg_difficulty IS NOT NULL)::boolean AS has_avg_difficulty,
@@ -217,13 +225,20 @@ WITH listed AS (SELECT e.id,
                 -- The whole actor-visible snapshot: working for full readers, published for public readers.
                 LEFT JOIN exercise_versions version ON version.id = CASE WHEN sqlc.narg(viewer_id)::uuid IS NULL OR e.scope = 1
                     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
-                LEFT JOIN users author ON author.id = e.created_by
+                -- The author of a catalog module is who owns it now (its creator stays history); a module of an event keeps
+                -- the one who created it.
+                LEFT JOIN users author ON author.id = CASE WHEN e.scope = 0
+                    THEN (SELECT g.subject_id
+                          FROM module_access_grants g
+                          WHERE g.exercise_id = e.id AND g.role_key = 'module_owner' AND g.subject_type = 'user'
+                          LIMIT 1)
+                    ELSE e.created_by END
                 WHERE (sqlc.arg(search)::text = '' OR COALESCE(version.name, e.name) ILIKE '%' || sqlc.arg(search)::text || '%'
                     OR COALESCE(version.description, e.description) ILIKE '%' || sqlc.arg(search)::text || '%')
                   AND (coalesce(cardinality(sqlc.arg(tags)::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) && sqlc.arg(tags)::text[])
                   AND (coalesce(cardinality(sqlc.arg(tags_all)::text[]), 0) = 0 OR COALESCE(version.tags, e.tags) @> sqlc.arg(tags_all)::text[])
                   AND (coalesce(cardinality(sqlc.arg(tags_none)::text[]), 0) = 0 OR NOT COALESCE(version.tags, e.tags) && sqlc.arg(tags_none)::text[])
-                  AND (coalesce(cardinality(sqlc.arg(author_ids)::uuid[]), 0) = 0 OR e.created_by = ANY (sqlc.arg(author_ids)::uuid[]))
+                  AND (coalesce(cardinality(sqlc.arg(author_ids)::uuid[]), 0) = 0 OR author.id = ANY (sqlc.arg(author_ids)::uuid[]))
                   AND (CASE sqlc.arg(archived)::text
                            WHEN 'only' THEN e.archived_at IS NOT NULL
                            WHEN 'any' THEN true
@@ -254,7 +269,12 @@ SELECT author.id,
        COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS name,
        count(*)::bigint                                                             AS exercise_count
 FROM exercises e
-JOIN users author ON author.id = e.created_by
+JOIN users author ON author.id = CASE WHEN e.scope = 0
+    THEN (SELECT g.subject_id
+          FROM module_access_grants g
+          WHERE g.exercise_id = e.id AND g.role_key = 'module_owner' AND g.subject_type = 'user'
+          LIMIT 1)
+    ELSE e.created_by END
 WHERE (sqlc.arg(search)::text = ''
     OR concat_ws(' ', author.first_name, author.last_name) ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (coalesce(cardinality(sqlc.arg(ids)::uuid[]), 0) = 0 OR author.id = ANY (sqlc.arg(ids)::uuid[]))
@@ -436,3 +456,11 @@ LIMIT 200;
 SELECT infrastructure_allowed
 FROM events
 WHERE id = sqlc.arg(id);
+
+-- name: ListModuleAuthors :many
+-- Who owns each of the catalog modules now; a module left without an author has no row.
+SELECT exercise_id, subject_id AS user_id
+FROM module_access_grants
+WHERE exercise_id = ANY (sqlc.arg(exercise_ids)::uuid[])
+  AND role_key = 'module_owner'
+  AND subject_type = 'user';

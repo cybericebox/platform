@@ -64,6 +64,7 @@ func (f *fakeImageAccess) PrepareDeployImages(_ context.Context, scope imageRegi
 func imageFixture(t *testing.T, exerciseID uuid.UUID, image string) (*postgresMocks.MockQuerier, uuid.UUID, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(
 		uuid.NewV7(),
@@ -191,6 +192,7 @@ func TestEventPreviewDeploy_UsesTheEventScope(t *testing.T) {
 func TestDeployVariantTest_LinkedVariantRunsItsOwnImage(t *testing.T) {
 	exerciseID := uuid.Must(uuid.NewV7())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	baseID, linkedID, versionID, ownerID, deviceID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	version := exerciseModel.ExerciseVersion{Variants: []exerciseModel.Variant{

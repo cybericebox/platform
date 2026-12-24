@@ -144,6 +144,7 @@ func (f *fakeVPNStore) DeleteConfig(_ context.Context, _ uuid.UUID, _ vpnModel.S
 func TestDeployTestStatus_ReturnsTheAuthorsStoredVPNConfig(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: deployID, GroupName: "t-group", CreatedBy: userID}, nil)
 	infra := &fakeInfra{status: exerciseModel.LabDeployStatus{
@@ -166,6 +167,7 @@ func TestDeployTestStatus_ReturnsTheAuthorsStoredVPNConfig(t *testing.T) {
 func TestDeployTestStatus_NoConfig_NoStore(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: deployID, GroupName: "t-group", CreatedBy: userID}, nil)
 	infra := &fakeInfra{status: exerciseModel.LabDeployStatus{Phase: "Provisioning"}}
@@ -182,6 +184,7 @@ func TestDeployTestStatus_NoConfig_NoStore(t *testing.T) {
 func TestDeployVariantTest_DecryptsSecretsAndDeploys(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, err := secret.New(testKey)
 	if err != nil {
@@ -245,6 +248,7 @@ func TestDeployVariantTest_DecryptsSecretsAndDeploys(t *testing.T) {
 func TestDeployVariantTest_RejectsInvalidForwardingPortBeforeLease(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	swID, hostID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -280,6 +284,7 @@ func TestDeployVariantTest_RejectsInvalidForwardingPortBeforeLease(t *testing.T)
 func TestDeployVariantTest_RemovesPartiallyCreatedGroupOnFailure(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}}}}})
@@ -306,6 +311,7 @@ func TestDeployVariantTest_RemovesPartiallyCreatedGroupOnFailure(t *testing.T) {
 func TestDeployVariantTest_KeepsLeaseIfPartialGroupCleanupFails(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}}}}})
@@ -331,6 +337,7 @@ func TestDeployVariantTest_KeepsLeaseIfPartialGroupCleanupFails(t *testing.T) {
 func TestResolveDeployedTopology_UsesThePositionNotTheArchiveIndexAndDecryptsSecrets(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, err := secret.New(testKey)
 	if err != nil {
 		t.Fatal(err)
@@ -385,6 +392,7 @@ func TestResolveDeployedTopology_UsesThePositionNotTheArchiveIndexAndDecryptsSec
 func TestDeploy_NilInfra_Unavailable(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: nil})
 
 	if uc.InfrastructureAvailable() {
@@ -408,6 +416,7 @@ func TestDeploy_NilInfra_Unavailable(t *testing.T) {
 func TestExtendTestDeploy_CapsLeaseAtOriginalEightHourWindow(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	createdAt := time.Now().Add(-7*time.Hour - 30*time.Minute)
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{
@@ -429,6 +438,7 @@ func TestExtendTestDeploy_CapsLeaseAtOriginalEightHourWindow(t *testing.T) {
 func TestCleanupExpiredTestDeploys_DestroysGroupThenDeletesLease(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	id, owner := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().ListExpiredExerciseTestDeploys(gomock.Any(), gomock.Any()).Return([]postgres.ExerciseTestDeployment{{
 		ID: id, GroupName: "t-expired", CreatedBy: owner,
@@ -461,6 +471,7 @@ func (f *fakeSessions) Issue(_ context.Context, s labaccess.Session, _ time.Time
 func TestDeployVariantTest_AllowsTheAuthorInTheGroupPolicy(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}}}}})
@@ -482,6 +493,7 @@ func TestDeployVariantTest_AllowsTheAuthorInTheGroupPolicy(t *testing.T) {
 func TestDeployVariantTest_PolicyFailureCleansTheGroup(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}}}}})
@@ -505,6 +517,7 @@ func TestDeployVariantTest_PolicyFailureCleansTheGroup(t *testing.T) {
 func TestDeployVariantTest_CreatesTheAuthorsClientAtDeployAndKeepsItsConfig(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}}}}})
@@ -532,6 +545,7 @@ func TestDeployVariantTest_CreatesTheAuthorsClientAtDeployAndKeepsItsConfig(t *t
 func TestDeployVariantTest_WithVPNCreatesNoClientButTheAuthors(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	topo := exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}, {ID: uuid.Must(uuid.NewV7()), Name: "attack", Type: exerciseModel.DeviceTypeVPNGateway}}}
@@ -564,6 +578,7 @@ func TestDeployVariantTest_WithVPNCreatesNoClientButTheAuthors(t *testing.T) {
 func TestDeployTestStatus_NeverHandsOutThePlaceholderConfig(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: deployID, GroupName: "t-group", CreatedBy: userID}, nil).Times(2)
 	placeholder := "[Interface]\nPrivateKey = __PRIVATE_KEY__\n"
@@ -587,6 +602,7 @@ func deployFixture(t *testing.T, infra *fakeInfra, store *fakeVPNStore, cleanup 
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}}}}})
@@ -627,6 +643,7 @@ func TestDeployVariantTest_RefusesAConfigWithoutThePrivateKey(t *testing.T) {
 func TestDestroyDeployTest_DropsTheStoredConfig(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: deployID, GroupName: "tu-group", LabName: "l-one", CreatedBy: userID}
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
@@ -650,6 +667,7 @@ func TestDestroyDeployTest_DropsTheStoredConfig(t *testing.T) {
 func TestDestroyDeployTest_KeepsTheGroupWhileAnotherLabRuns(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID, otherID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: deployID, GroupName: "tu-group", LabName: "l-one", CreatedBy: userID}
 	other := postgres.ExerciseTestDeployment{ID: otherID, GroupName: "tu-group", LabName: "l-two", CreatedBy: userID}
@@ -677,6 +695,7 @@ func TestDestroyDeployTest_KeepsTheGroupWhileAnotherLabRuns(t *testing.T) {
 func TestDeployVariantTest_SecondLabJoinsTheAuthorsGroupAndReusesItsClient(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	running := postgres.ExerciseTestDeployment{ID: uuid.Must(uuid.NewV7()), GroupName: "tu-" + ownerID.String(), LabName: "l-first", CreatedBy: ownerID, ExpiresAt: time.Now().Add(time.Hour)}
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return([]postgres.ExerciseTestDeployment{running}, nil).AnyTimes()
@@ -708,6 +727,7 @@ func openSessionFixture(t *testing.T, ready bool, expires time.Time) (*exercise.
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: deployID, GroupName: "t-" + deployID.String(), CreatedBy: userID, ExpiresAt: expires}, nil)
 	sessions := &fakeSessions{}
@@ -732,6 +752,7 @@ func TestOpenTestDeployConsoleLink_OpensTheConsolePageOfTheDevice(t *testing.T) 
 	expires := time.Now().Add(90 * time.Minute)
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: deployID, GroupName: "t-" + deployID.String(), LabName: "l-one", CreatedBy: userID, ExpiresAt: expires}, nil).AnyTimes()
 	sessions := &fakeSessions{}
@@ -784,6 +805,7 @@ func TestOpenTestDeployLink_RefusesNotReadyExpiredAndUnknownDevice(t *testing.T)
 func TestOpenTestDeployLink_WithoutIssuerIsUnavailable(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{GroupName: "g", LabName: "l", ExpiresAt: time.Now().Add(time.Hour)}, nil)
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	if _, err := uc.OpenTestDeployLink(context.Background(), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), "web", 80); !errors.Is(err, infraModel.ErrInfrastructureUnavailable.Err()) {
@@ -794,6 +816,7 @@ func TestOpenTestDeployLink_WithoutIssuerIsUnavailable(t *testing.T) {
 func TestDeployVariantTest_ResolvesTaskValuesAndVariablesIntoDeviceBootstraps(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	deviceID := uuid.Must(uuid.NewV7())
@@ -894,6 +917,7 @@ func TestDeployVariantTest_ResolvesTaskValuesAndVariablesIntoDeviceBootstraps(t 
 func TestListTestDeploys_ScopesToTheExerciseAndKeepsExpiredUntilRemoved(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, exerciseID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Date(2026, 10, 5, 16, 20, 0, 0, time.UTC)
 	live := postgres.ExerciseTestDeployment{ID: uuid.Must(uuid.NewV7()), ExpiresAt: now.Add(time.Hour)}
@@ -926,6 +950,7 @@ func deviceVersion() postgres.ExerciseVersion {
 func TestDeployVariantTest_RefusesASecondActiveLabOfTheSameUser(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner := uuid.Must(uuid.NewV7())
 	live := postgres.ExerciseTestDeployment{ID: uuid.Must(uuid.NewV7()), ExpiresAt: time.Now().Add(time.Hour)}
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), owner).Return([]postgres.ExerciseTestDeployment{live}, nil)
@@ -944,6 +969,7 @@ func TestDeployVariantTest_RefusesASecondActiveLabOfTheSameUser(t *testing.T) {
 func TestCheckTestFlag_ExactCaseSensitiveAuthorOnly(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, deployID, taskID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	stored, _ := json.Marshal([]exerciseModel.DeployFlag{{TaskID: taskID, Name: "Login", Flag: "ICE{Abc}"}})
 	row := postgres.ExerciseTestDeployment{ID: deployID, CreatedBy: owner, ExpiresAt: time.Now().Add(time.Hour), Flags: stored}
@@ -963,6 +989,7 @@ func TestCheckTestFlag_ExactCaseSensitiveAuthorOnly(t *testing.T) {
 
 	row.ExpiresAt = time.Now().Add(-time.Minute)
 	q2 := postgresMocks.NewMockQuerier(ctrl)
+	q2.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q2.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
 	uc2 := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q2})
 	if _, err := uc2.CheckTestFlag(context.Background(), owner, deployID, taskID, "ICE{Abc}"); !errors.Is(err, exerciseModel.ErrTestDeployNotFound.Err()) {
@@ -987,6 +1014,7 @@ func TestDeployVariantTest_LimitIsConfigurable(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			owner := uuid.Must(uuid.NewV7())
 			rows := make([]postgres.ExerciseTestDeployment, tc.active)
 			for i := range rows {
@@ -1024,6 +1052,7 @@ func TestDeployTestStatus_VPNConnectedOnlyAfterARecentHandshakeOfTheAuthorsClien
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: deployID, GroupName: "t-group", CreatedBy: userID}, nil)
 			infra := &fakeInfra{status: exerciseModel.LabDeployStatus{Phase: "Ready"}, handshake: tc.handshake, handshakeErr: tc.err}
 			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
@@ -1058,6 +1087,7 @@ func TestCheckTestFlag_RemembersACorrectAnswerOnce(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: deployID, CreatedBy: userID, Flags: flags, Solved: []byte(tc.solved), ExpiresAt: time.Now().Add(time.Hour)}, nil)
 			q.EXPECT().MarkExerciseTestDeploySolved(gomock.Any(), postgres.MarkExerciseTestDeploySolvedParams{ID: deployID, CreatedBy: userID, TaskID: taskID.String()}).Return(postgres.ExerciseTestDeployment{}, nil).Times(tc.marks)
 			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q})
@@ -1072,6 +1102,7 @@ func TestCheckTestFlag_RemembersACorrectAnswerOnce(t *testing.T) {
 func TestDeployTestStatus_ReturnsTheSolvedTasks(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID, taskID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: deployID, GroupName: "t-group", CreatedBy: userID, Solved: []byte(`["` + taskID.String() + `"]`)}, nil)
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{status: exerciseModel.LabDeployStatus{Phase: "Ready"}}})
@@ -1084,6 +1115,7 @@ func TestDeployTestStatus_ReturnsTheSolvedTasks(t *testing.T) {
 func TestTestDeployDeviceActions_RunOnTheOwnedLab(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: deployID, GroupName: "t-group", LabName: "l-1", CreatedBy: userID}, nil).Times(2)
 	infra := &fakeInfra{}
@@ -1102,6 +1134,7 @@ func TestTestDeployDeviceActions_RunOnTheOwnedLab(t *testing.T) {
 func TestTestDeployDeviceActions_OnlyForTheOwnerAndALiveLease(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	infra := &fakeInfra{}
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
@@ -1123,6 +1156,7 @@ func TestTestDeployDeviceActions_OnlyForTheOwnerAndALiveLease(t *testing.T) {
 func TestResolveDeployedTopology_ASecretSealedForAnotherVariantDoesNotOpen(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	cipher, _ := secret.New(testKey)
 	sealedFor := uuid.Must(uuid.NewV7())
 	ct, _ := cipher.EncryptWithContext([]byte("FLAG{moved}"), exercise.EnvSecretContext(sealedFor, "web", "FLAG"))
@@ -1161,6 +1195,7 @@ func groupWaitFixture(t *testing.T, infra *fakeInfra, store *fakeVPNStore) (*exe
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().DeleteOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -1213,6 +1248,7 @@ func removingRow(owner uuid.UUID) (postgres.ExerciseTestDeployment, uuid.UUID) {
 func TestEndExpiredTestDeploy_KeepsTheRowUntilTheGroupIsGone(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner := uuid.Must(uuid.NewV7())
 	row, id := removingRow(owner)
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil).AnyTimes()
@@ -1239,6 +1275,7 @@ func TestEndExpiredTestDeploy_KeepsTheRowUntilTheGroupIsGone(t *testing.T) {
 func TestDestroyDeployTest_MarksRemovingKeepsRowAndIsIdempotent(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner := uuid.Must(uuid.NewV7())
 	row, id := removingRow(owner)
 	row.ExpiresAt = time.Now().Add(time.Hour) // the lease still runs
@@ -1277,6 +1314,7 @@ func TestDestroyDeployTest_MarksRemovingKeepsRowAndIsIdempotent(t *testing.T) {
 func TestListTestDeploys_ExpiredRowIsRemoving(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner := uuid.Must(uuid.NewV7())
 	row, _ := removingRow(owner)
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), owner).Return([]postgres.ExerciseTestDeployment{row}, nil)
@@ -1291,6 +1329,7 @@ func TestListTestDeploys_ExpiredRowIsRemoving(t *testing.T) {
 func TestDeployTestStatus_ExpiredRowAnswersRemoving(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner := uuid.Must(uuid.NewV7())
 	row, id := removingRow(owner)
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(row, nil)
@@ -1305,6 +1344,7 @@ func TestDeployTestStatus_ExpiredRowAnswersRemoving(t *testing.T) {
 func TestDeployVariantTest_OnlyRemovingLabsLeft_AnswersBusyWithoutCallingTheAgent(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner := uuid.Must(uuid.NewV7())
 	row, _ := removingRow(owner)
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return([]postgres.ExerciseTestDeployment{row}, nil).AnyTimes()
@@ -1366,6 +1406,7 @@ func TestDeployTestStatus_ProbeURLFromTheGroupsClientSubnetOnlyWhenReady(t *test
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: deployID, GroupName: "t-group", CreatedBy: userID}, nil)
 			infra := &fakeInfra{status: exerciseModel.LabDeployStatus{Phase: tc.phase, Ready: tc.ready}, subnet: tc.subnet, subnetErr: tc.err}
 			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: infra})
@@ -1388,6 +1429,7 @@ func TestDeployTestStatus_ProbeURLFromTheGroupsClientSubnetOnlyWhenReady(t *test
 func TestEndExpiredTestDeploy_WaitingLabGetsAFreshLease(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner := uuid.Must(uuid.NewV7())
 	now := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	row, id := removingRow(owner)
@@ -1442,6 +1484,7 @@ func (p *policyRefusingInfra) LabExists(_ context.Context, _, lab string) (bool,
 func TestDestroyDeployTest_StaleLabInThePolicyDoesNotFailTheDestroy(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID, staleID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	future := time.Now().Add(time.Hour)
 	row := postgres.ExerciseTestDeployment{ID: deployID, GroupName: "tu-group", LabName: "l-one", CreatedBy: userID, ExpiresAt: future}
@@ -1486,6 +1529,7 @@ func TestCheckTestFlag_TextAnswerOptions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			flags := []byte(
 				`[` + strings.Replace(
 					tc.flags,
@@ -1605,6 +1649,7 @@ func (f fileStore) GetFile(_ context.Context, id uuid.UUID) (mediaModel.File, er
 func TestDeployVariantTest_SendsBootstrapTerminalAndChecksToTheLab(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	r1, r2, fileID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -1690,6 +1735,7 @@ func TestDeployVariantTest_SendsBootstrapTerminalAndChecksToTheLab(t *testing.T)
 func TestOpenTestDeployConsoleLink_UsesTheTerminalEntryURL(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{ID: deployID, GroupName: "t-" + deployID.String(), LabName: "l-one", CreatedBy: userID, ExpiresAt: time.Now().Add(time.Hour)}, nil).AnyTimes()
 	sessions := &fakeSessions{}

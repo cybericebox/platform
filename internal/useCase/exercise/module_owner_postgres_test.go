@@ -47,7 +47,7 @@ func TestApprovedProposalIsOwnedByTheAuthorOfItsSource(t *testing.T) {
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: db.Queries, Media: newFakeMedia()})
 	proposal, err := uc.ProposeExercise(ctx, exercise.Actor{UserID: author}, source.ID, "")
 	require.NoError(t, err)
-	decided, err := uc.ApproveProposal(ctx, exercise.Actor{UserID: approver}, proposal.ID, exercise.ApproveProposalInput{AccessLevel: exerciseModel.AccessNone})
+	decided, err := uc.ApproveProposal(ctx, exercise.Actor{UserID: approver}, proposal.ID, exercise.ApproveProposalInput{})
 	require.NoError(t, err)
 	require.NotNil(t, decided.CatalogExerciseID)
 	requireOneOwner(t, db, *decided.CatalogExerciseID, author)
