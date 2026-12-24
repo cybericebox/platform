@@ -143,6 +143,7 @@ func TestPlacement_AnEventCopyKeepsTheOrderTheOpeningAndTheLinks(t *testing.T) {
 	_, err = userRepo.New(f.db.Queries).Create(ctx, userModel.NewIncompleteUser(admin, "admin@placement.test", time.Now()))
 	require.NoError(t, err)
 	mustUseEveryModule(t, f.db, admin)
+	ctx = asAdministrator(t, f, ctx, admin)
 	infra := true
 	view, err := f.uc.CreateEvent(ctx, event.CreateEventInput{Tag: "placement-copy", Name: "Placement copy", AvailableFrom: time.Now(), CreatedBy: admin, InfrastructureAllowed: &infra, CopyFromEventID: f.eventID})
 	require.NoError(t, err)
@@ -186,6 +187,7 @@ func TestPlacement_OpenedAtBelongsToTheButtonAndAnEventCopyNeverCarriesIt(t *tes
 	_, err = userRepo.New(f.db.Queries).Create(ctx, userModel.NewIncompleteUser(admin, "admin@opened.test", time.Now()))
 	require.NoError(t, err)
 	mustUseEveryModule(t, f.db, admin)
+	ctx = asAdministrator(t, f, ctx, admin)
 	infra := true
 	view, err := f.uc.CreateEvent(ctx, event.CreateEventInput{Tag: "opened-copy", Name: "Opened copy", AvailableFrom: time.Now(), CreatedBy: admin, InfrastructureAllowed: &infra, CopyFromEventID: f.eventID})
 	require.NoError(t, err)

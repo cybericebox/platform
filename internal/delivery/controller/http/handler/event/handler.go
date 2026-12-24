@@ -21,6 +21,7 @@ import (
 	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
+	authModel "github.com/cybericebox/backend/internal/model/auth"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
@@ -1865,10 +1866,21 @@ func (h *Handler) getManagementAccess(ctx *gin.Context) {
 // @Param    search    query  string  false  "tag/name substring"
 // @Param    cursor    query  string  false  "id of the last row of the previous page"
 // @Param    pageSize  query  int     false  "page size"
+// @Param    copySource  query  bool  false  "only the events the caller may copy"
 // @Success  200  {object}  response.Response{data=pagination.CursorPage[eventResponse]}
 // @Failure  400  {object}  response.Response
 // @Router   /events [get]
 func (h *Handler) list(ctx *gin.Context) {
+	// copySource keeps the events the caller may copy, for the picker of the event to start from.
+	var copyFor uuid.UUID
+	if ctx.Query("copySource") == "true" {
+		claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+		if !ok {
+			response.AbortWithError(ctx, authModel.ErrAuthInvalidSession.Err())
+			return
+		}
+		copyFor = claims.UserID
+	}
 	if ctx.Query("page") != "" {
 		page, err := utils.GetOffsetPaginationParams(ctx)
 		if err != nil {
@@ -1877,7 +1889,7 @@ func (h *Handler) list(ctx *gin.Context) {
 		}
 		filter := eventUseCase.ListEventsFilter{
 			Search: ctx.Query("search"), Status: ctx.Query("status"), Page: page.Page, PageSize: page.PageSize,
-			SortBy: ctx.Query("sortBy"), SortDir: ctx.Query("sortDir"),
+			SortBy: ctx.Query("sortBy"), SortDir: ctx.Query("sortDir"), CopySourceFor: copyFor,
 		}
 		if err = parseEventListFilters(ctx, &filter); err != nil {
 			response.AbortWithBadRequest(ctx, err)
@@ -1901,9 +1913,10 @@ func (h *Handler) list(ctx *gin.Context) {
 		return
 	}
 	res, err := h.useCase.ListEvents(ctx, eventUseCase.ListEventsFilter{
-		Search:   ctx.Query("search"),
-		Cursor:   page.Cursor,
-		PageSize: page.PageSize,
+		Search:        ctx.Query("search"),
+		Cursor:        page.Cursor,
+		PageSize:      page.PageSize,
+		CopySourceFor: copyFor,
 	})
 	if err != nil {
 		response.AbortWithError(ctx, err)

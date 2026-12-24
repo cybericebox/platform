@@ -59,7 +59,7 @@ type Queries interface {
 		ctx context.Context,
 		eventIds []uuid.UUID,
 	) ([]postgres.ListEventCountsRow, error)
-	CountEvents(ctx context.Context, search string) (int64, error)
+	CountEvents(ctx context.Context, arg postgres.CountEventsParams) (int64, error)
 	ListEventScheduleChanges(
 		ctx context.Context,
 		eventID uuid.UUID,
@@ -80,6 +80,8 @@ type ListParams struct {
 	CursorCreatedAt time.Time
 	CursorID        uuid.UUID
 	Limit           int32
+	// Only, when not nil, keeps these events.
+	Only []uuid.UUID
 }
 
 type PageParams struct {
@@ -97,6 +99,8 @@ type PageParams struct {
 	Infrastructure     string
 	// NeedsReservation "true" keeps the events that run stands, have not finished and have no active reservation.
 	NeedsReservation string
+	// Only, when not nil, keeps these events.
+	Only []uuid.UUID
 }
 
 type Repository struct {
@@ -120,6 +124,8 @@ func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]eventModel
 		CursorCreatedAt: p.CursorCreatedAt,
 		CursorID:        p.CursorID,
 		LimitVal:        p.Limit,
+		Narrowed:        p.Only != nil,
+		OnlyIds:         p.Only,
 	})
 	if err != nil {
 		return nil, err
@@ -145,6 +151,8 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]eventModel.E
 		OrganizerID:      p.OrganizerID,
 		Infrastructure:   p.Infrastructure,
 		NeedsReservation: p.NeedsReservation,
+		Narrowed:         p.Only != nil,
+		OnlyIds:          p.Only,
 	})
 	if err != nil {
 		return nil, err
@@ -158,6 +166,8 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]eventModel.E
 
 func (r *Repository) CountPage(ctx context.Context, p PageParams) (int64, error) {
 	return r.q.CountEventsPage(ctx, postgres.CountEventsPageParams{
+		Narrowed:         p.Only != nil,
+		OnlyIds:          p.Only,
 		Search:           p.Search,
 		Status:           p.Status,
 		Now:              p.Now,
@@ -203,8 +213,8 @@ func (r *Repository) CountsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 }
 
 // Count returns the number of events matching the search filter.
-func (r *Repository) Count(ctx context.Context, search string) (int64, error) {
-	return r.q.CountEvents(ctx, search)
+func (r *Repository) Count(ctx context.Context, search string, only []uuid.UUID) (int64, error) {
+	return r.q.CountEvents(ctx, postgres.CountEventsParams{Search: search, Narrowed: only != nil, OnlyIds: only})
 }
 
 func (r *Repository) Create(ctx context.Context, e eventModel.Event) (eventModel.Event, error) {

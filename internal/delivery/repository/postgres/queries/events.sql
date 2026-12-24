@@ -211,6 +211,7 @@ SELECT *
 FROM events
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
     OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
+  AND (NOT sqlc.arg(narrowed)::boolean OR id = ANY (sqlc.arg(only_ids)::uuid[]))
   AND (created_at, id) < (sqlc.arg(cursor_created_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
 ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(limit_val);
@@ -219,13 +220,15 @@ LIMIT sqlc.arg(limit_val);
 SELECT count(*)
 FROM events
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
-    OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%');
+    OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
+  AND (NOT sqlc.arg(narrowed)::boolean OR id = ANY (sqlc.arg(only_ids)::uuid[]));
 
 -- name: ListEventsPage :many
 SELECT *
 FROM events
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
     OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
+  AND (NOT sqlc.arg(narrowed)::boolean OR id = ANY (sqlc.arg(only_ids)::uuid[]))
   AND (sqlc.arg(status)::text = '' OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= sqlc.arg(now)::timestamptz THEN 'archived'
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
@@ -289,6 +292,7 @@ SELECT count(*)
 FROM events
 WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text || '%'
     OR internal_name ILIKE '%' || sqlc.arg(search)::text || '%')
+  AND (NOT sqlc.arg(narrowed)::boolean OR id = ANY (sqlc.arg(only_ids)::uuid[]))
   AND (sqlc.arg(status)::text = '' OR
     CASE WHEN archive_at IS NOT NULL AND archive_at <= sqlc.arg(now)::timestamptz THEN 'archived'
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'

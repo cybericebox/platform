@@ -213,7 +213,7 @@ type Querier interface {
 	CountEventTeamsFiltered(ctx context.Context, arg CountEventTeamsFilteredParams) (int64, error)
 	// Mirrors ListEventTeamsTable's filters.
 	CountEventTeamsTable(ctx context.Context, arg CountEventTeamsTableParams) (int64, error)
-	CountEvents(ctx context.Context, search string) (int64, error)
+	CountEvents(ctx context.Context, arg CountEventsParams) (int64, error)
 	// How many events have each value of a field under the other filters of the table (the caller leaves the faceted
 	// field's own filter empty). field: status, infrastructure or organizer (an event counts once per manager).
 	CountEventsFacet(ctx context.Context, arg CountEventsFacetParams) ([]CountEventsFacetRow, error)

@@ -5,6 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
+	eventModel "github.com/cybericebox/backend/internal/model/event"
+	"github.com/cybericebox/backend/internal/testhelpers"
+
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
@@ -75,15 +80,29 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 		Create(ctx, userModel.NewIncompleteUser(admin, "admin@copy.test", time.Now()))
 	require.NoError(t, err)
 	infra := true
+	create := event.CreateEventInput{Tag: "copy", Name: "Copy", AvailableFrom: time.Now(), CreatedBy: admin,
+		InfrastructureAllowed: &infra, CopyFromEventID: f.eventID}
+	// Who may create events but may not see into the source is told there is no such event, and learns no module of it.
+	_, err = f.db.Pool.Exec(ctx, `UPDATE users SET status = 'active' WHERE id = $1`, admin)
+	require.NoError(t, err)
+	testhelpers.GiveRole(t, f.db, admin, createOnlyRole(t, f))
+	ctx = asPerson(f, ctx)
+	_, err = f.uc.CreateEvent(ctx, create)
+	require.ErrorIs(t, err, eventModel.ErrEventNotFound.Err())
+	list, err := f.uc.ListEvents(ctx, event.ListEventsFilter{CopySourceFor: admin})
+	require.NoError(t, err)
+	require.Empty(t, list.Events)
+	require.Zero(t, list.Total)
+	list, err = f.uc.ListEvents(ctx, event.ListEventsFilter{CopySourceFor: admin, Page: 1})
+	require.NoError(t, err)
+	require.Empty(t, list.Events)
+	testhelpers.GiveRole(t, f.db, admin, "admin")
+	ctx = asPerson(f, context.Background())
+	list, err = f.uc.ListEvents(ctx, event.ListEventsFilter{CopySourceFor: admin})
+	require.NoError(t, err)
+	require.Len(t, list.Events, 1)
 	// Copying an event connects its modules: somebody without the use of them does not get them that way.
-	_, err = f.uc.CreateEvent(ctx, event.CreateEventInput{
-		Tag:                   "copy",
-		Name:                  "Copy",
-		AvailableFrom:         time.Now(),
-		CreatedBy:             admin,
-		InfrastructureAllowed: &infra,
-		CopyFromEventID:       f.eventID,
-	})
+	_, err = f.uc.CreateEvent(ctx, create)
 	require.ErrorIs(t, err, eventExerciseModel.ErrEventExerciseNotAvailable.Err())
 	// The refusal names the modules to ask for.
 	var refusal interface{ PublicContext() map[string]any }
@@ -93,14 +112,7 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 	require.NotEmpty(t, used)
 	require.ElementsMatch(t, used, refusal.PublicContext()[eventExerciseModel.ContextModules])
 	mustUseEveryModule(t, f.db, admin)
-	view, err := f.uc.CreateEvent(ctx, event.CreateEventInput{
-		Tag:                   "copy",
-		Name:                  "Copy",
-		AvailableFrom:         time.Now(),
-		CreatedBy:             admin,
-		InfrastructureAllowed: &infra,
-		CopyFromEventID:       f.eventID,
-	})
+	view, err := f.uc.CreateEvent(ctx, create)
 	require.NoError(t, err)
 	copyID := view.ID
 
@@ -254,4 +266,27 @@ func TestCreateEventAsACopyOfAMissingEventFails(t *testing.T) {
 		CopyFromEventID: uuid.Must(uuid.NewV7()),
 	})
 	require.Error(t, err)
+}
+
+// createOnlyRole is a platform role that creates events and sees their list, and nothing inside them.
+func createOnlyRole(t *testing.T, f *standFixture) string {
+	t.Helper()
+	ctx := context.Background()
+	_, err := f.db.Pool.Exec(ctx, `INSERT INTO access_roles (key, name, description, kind) VALUES ('creator', 'Creator', '', 'platform')`)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO access_role_rights (role_key, right_key) VALUES ('creator', 'event.see'), ('creator', 'event.create')`)
+	require.NoError(t, err)
+	return "creator"
+}
+
+// asPerson puts on the context the checker of a request, which reads the roles from the database.
+func asPerson(f *standFixture, ctx context.Context) context.Context {
+	return rights.WithChecker(ctx, rights.NewChecker(rightsRepo.New(f.db.Queries), rights.FactorsOff, nil))
+}
+
+// asAdministrator makes the person an administrator and returns the context of their request.
+func asAdministrator(t *testing.T, f *standFixture, ctx context.Context, person uuid.UUID) context.Context {
+	t.Helper()
+	testhelpers.GiveRole(t, f.db, person, "admin")
+	return asPerson(f, ctx)
 }

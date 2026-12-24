@@ -21131,6 +21131,10 @@ paths:
         in: query
         name: pageSize
         type: integer
+      - description: only the events the caller may copy
+        in: query
+        name: copySource
+        type: boolean
       produces:
       - application/json
       responses:
