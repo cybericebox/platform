@@ -1,7 +1,7 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { getLocale } from "@/lib/language"
+import { getLang, getLocale } from "@/lib/language"
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { X } from "lucide-react"
@@ -33,7 +33,7 @@ const TONE: Record<BannerLevel, string> = {
   critical: "border-[color-mix(in_srgb,var(--ib-danger)_25%,transparent)] bg-[var(--ib-danger-bg)] text-[var(--ib-danger)]",
 }
 
-export type SiteBannerView = Pick<SiteBannerDTO, "Text" | "LinkURL" | "LinkLabel" | "Level" | "Dismissible">
+export type SiteBannerView = Pick<SiteBannerDTO, "Text" | "TextEn" | "LinkURL" | "LinkLabel" | "Level" | "Dismissible">
 
 function safeHref(href: string): string | null {
   const trimmed = href.trim()
@@ -50,7 +50,7 @@ export function SiteBanner({ banner, onDismiss, extraAction, className }: { bann
   return (
     <div role="status" aria-live="polite" data-level={banner.Level} className={cn("flex items-start gap-3 border-b px-4 py-2.5 md:px-6", TONE[banner.Level] ?? TONE.info, className)}>
       <p className="min-w-0 flex-1 text-sm leading-6">
-        <span>{keepBrand(banner.Text)}</span>
+        <span>{keepBrand((getLang() === "en" && banner.TextEn) || banner.Text)}</span>
         {href && <>{" "}<a href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="admin-tap font-medium underline underline-offset-2">{keepBrand(banner.LinkLabel || t("admin.shell.banner.more"))}</a></>}
         {extraAction && <span className="ml-3 inline-block align-middle">{extraAction}</span>}
       </p>

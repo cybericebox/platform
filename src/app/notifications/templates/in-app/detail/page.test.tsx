@@ -159,6 +159,8 @@ function makeDraftTemplate(overrides?: Partial<InAppTemplate>): InAppTemplate {
     Status:           'draft',
     Title:            'Hello {{.name}}',
     Body:             'Welcome to the platform.',
+    TitleEn:          '',
+    BodyEn:           '',
     Link:             '',
     Icon:             'info',
     Tone:             'info',
@@ -222,6 +224,19 @@ describe('In-app template editor page', () => {
       const textboxes = screen.getAllByRole('textbox')
       expect(textboxes.length).toBeGreaterThanOrEqual(1)
     })
+  })
+
+  it('saves the optional English text written under its own tab', async () => {
+    vi.mocked(updateInAppTemplate).mockResolvedValue(makeDraftTemplate({ TitleEn: 'Welcome' }))
+    render(<Page />)
+    const english = await screen.findByRole('tab', { name: 'lang.en' })
+    fireEvent.mouseDown(english, { button: 0, ctrlKey: false })
+    const title = within(screen.getByRole('tabpanel', { name: 'lang.en' })).getByRole('textbox', { name: 'admin.notif.tpl.title' })
+    title.textContent = 'Welcome'
+    fireEvent.input(title)
+    fireEvent.click(screen.getByRole('button', { name: 'admin.notif.tpl.save' }))
+    await waitFor(() => expect(updateInAppTemplate).toHaveBeenCalledWith('tpl-001', expect.objectContaining({ Title: 'Hello {{.name}}', TitleEn: 'Welcome' })))
+    await waitFor(() => expect(screen.getByTestId('in-app-preview')).toHaveAttribute('data-title', 'Welcome'))
   })
 
   it('renders a unified appearance picker after load', async () => {

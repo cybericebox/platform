@@ -15,6 +15,6 @@ describe("template version diff", () => {
     expect(lines).toEqual(["Subject: Hi", "Hello {{user_name}}", "Welcome", "Button: Open → https://x"])
   })
   it("reads an in-app version as its title, body lines and link", () => {
-    expect(inAppLines({ Title: "T", Body: "one\n\ntwo", Link: "/x" }, { title: "Title", link: "Link" })).toEqual(["Title: T", "one", "two", "Link: /x"])
+    expect(inAppLines({ Title: "T", Body: "one\n\ntwo", Link: "/x" }, { title: "Title", titleEn: 'English title', link: "Link" })).toEqual(["Title: T", "one", "two", "Link: /x"])
   })
 })

@@ -35,8 +35,9 @@ export function emailLines(version: { Subject: string; Preheader: string; Body: 
   return lines
 }
 
-export function inAppLines(version: { Title: string; Body: string; Link: string }, label: { title: string; link: string }): string[] {
-  return [`${label.title}: ${version.Title}`, ...version.Body.split("\n").filter((line) => line.trim() !== ""), ...(version.Link ? [`${label.link}: ${version.Link}`] : [])]
+export function inAppLines(version: { Title: string; Body: string; TitleEn?: string; BodyEn?: string; Link: string }, label: { title: string; titleEn: string; link: string }): string[] {
+  const english = [...(version.TitleEn ? [`${label.titleEn}: ${version.TitleEn}`] : []), ...(version.BodyEn ?? "").split("\n").filter((line) => line.trim() !== "")]
+  return [`${label.title}: ${version.Title}`, ...version.Body.split("\n").filter((line) => line.trim() !== ""), ...english, ...(version.Link ? [`${label.link}: ${version.Link}`] : [])]
 }
 
 /** What changes going from `from` to `to`: removed lines, added lines, the rest unchanged, in reading order. */

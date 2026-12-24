@@ -27,7 +27,7 @@ export function VersionDiffDialog({ channel, versionId, currentId, onClose }: { 
         return lineDiff(emailLines(a, label), emailLines(b, label))
       })
       : Promise.all([getInAppTemplate(versionId), getInAppTemplate(currentId)]).then(([a, b]) => {
-        const label = { title: t("admin.notif.diff.title"), link: t("admin.notif.diff.link") }
+        const label = { title: t("admin.notif.diff.title"), titleEn: t("admin.notif.diff.titleEn"), link: t("admin.notif.diff.link") }
         return lineDiff(inAppLines(a, label), inAppLines(b, label))
       })
     load.then((lines) => { if (active) setState({ key, lines }) }).catch((error) => { if (active) setState({ key, error }) })
