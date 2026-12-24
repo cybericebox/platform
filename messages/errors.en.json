@@ -702,6 +702,7 @@
   "72623": "Laboratory lifecycle controls are unavailable",
   "72624": "The laboratory cannot perform this command in its current state",
   "72703": "Start the preview laboratory first",
+  "72706": "The preview laboratory is starting, wait until it is ready",
   "72801": "The image registry is not configured",
   "72802": "Image uploads are unavailable right now: the image registry is not configured or not responding",
   "72803": "Image unavailable",
