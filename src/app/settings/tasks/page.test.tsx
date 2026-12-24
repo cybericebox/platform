@@ -26,7 +26,8 @@ describe("settings tasks page", () => {
   it("shows the five cards in order", async () => {
     render(<Page />)
     await screen.findByText("Реєстр образів", { selector: "h2" })
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Модулі")
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Налаштування")
+    expect(screen.getByRole("link", { name: "Завдання" })).toHaveAttribute("aria-current", "page")
     const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
     expect(titles).toEqual(["Реєстр образів", "Ліміти архівів", "Тестові запуски", "Профілі вузлів", "Тестові модулі заходів за замовчуванням"])
   })
