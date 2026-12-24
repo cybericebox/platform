@@ -188,7 +188,7 @@ export function NowPage() {
             <div className="event-now__number ib-num" role="timer" aria-live="off" aria-label={t("manage.now.opensIn")}>{secondsUntil(part.StartAt, serverNow)}</div>
             <EventButton className="ib-btn" disabled={!canManage || !part.CanCancel || !!busy} busy={busy === "stop"} busyLabel={t("common.busy.stopping")} onClick={() => void stop()}>{t("manage.now.stopCountdown")}</EventButton>
         </section>}
-        {phase === "closed" && <EmptyState message={t("manage.now.over", {time: timeLabel(part.EndAt, serverNow)})} action={<Link className="ib-btn" href="/manage/results">{t("manage.nav.group.results")}</Link>} />}
+        {phase === "closed" && <EmptyState picture="cards" message={t("manage.now.over", {time: timeLabel(part.EndAt, serverNow)})} action={<Link className="ib-btn" href="/manage/results">{t("manage.nav.group.results")}</Link>} />}
         {!running && reports.length > 0 && <div className="event-now__blocks"><ReportsBlock reports={reports} /></div>}
         {next && <p className="event-now__next">{t("manage.now.next", {name: next.Name})} <span className="ib-num">{timeLabel(next.StartAt, serverNow)}</span></p>}
         <ConfirmDialog open={asking} onCancel={() => setAsking(false)} title={t("manage.now.confirmTitle")} confirmLabel={t("manage.now.begin")} busyLabel={t("common.busy.starting")} busy={busy === "start"} error={startError || undefined} onConfirm={() => void press(true)}

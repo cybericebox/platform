@@ -43,7 +43,7 @@ export function MatrixBlock({period, team, task}: {period: AnalyticsPeriod; team
     return <SectionBlock title={tm("manage.analytics.progress.matrix.title")} subtitle={t("manage.analytics.progress.matrix.subtitle")} hint={tm("manage.analytics.progress.matrix.hint")}
         actions={<CsvButton eventID={eventID} path={analyticsExportPath("progress/matrix", period)} name="analytics-progress-matrix" disabled={!matrixData} />}>
         <div className="event-analytics-tasks__table event-analytics-tasks__table--tall event-analytics-tasks__table--matrix">
-            <ManageTable event={event} state={matrixState} busy={matrix.isPlaceholderData} loadingLabel={t("manage.analytics.progress.loading")} emptyMessage={search || team ? tm("manage.analytics.progress.matrix.emptyFiltered") : tm("manage.analytics.progress.matrix.empty")} errorMessage={t("manage.analytics.progress.loadFailed")} onRetry={() => void matrix.refetch()} error={matrix.error}
+            <ManageTable emptyPicture={search || team ? "search" : "table"} event={event} state={matrixState} busy={matrix.isPlaceholderData} loadingLabel={t("manage.analytics.progress.loading")} emptyMessage={search || team ? tm("manage.analytics.progress.matrix.emptyFiltered") : tm("manage.analytics.progress.matrix.empty")} errorMessage={t("manage.analytics.progress.loadFailed")} onRetry={() => void matrix.refetch()} error={matrix.error}
                 toolbar={<>
                     <ManageTableSearch value={search} onChange={table.setSearch} label={tm("manage.analytics.progress.matrix.search")} />
                     <div className="event-analytics-tasks__legend" aria-label={t("manage.analytics.progress.matrix.legend")}>

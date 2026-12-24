@@ -55,7 +55,7 @@ export function BigTaskOrder() {
     const items = bigTaskOrder(attachments.data?.Items ?? []);
     return <section className="event-manage-section" aria-labelledby="big-task-order-title">
         <div className="event-manage-section__head"><h2 id="big-task-order-title">{t("manage.boardView.order")}</h2></div>
-        {items.length === 0 ? <EmptyState message={t("manage.exercises.empty")} /> : <SortableList ariaLabel={t("manage.boardView.order")} items={items}
+        {items.length === 0 ? <EmptyState picture="list" message={t("manage.exercises.empty")} /> : <SortableList ariaLabel={t("manage.boardView.order")} items={items}
             itemID={item => item.ID} itemName={item => item.ExerciseName || t("manage.exercises.set")} disabled={!canManage} onReorder={reorder}
             renderItem={(item, index) => ({content: <span className="event-board-order__task"><span className="event-group-order__position">{index + 1}</span><strong>{item.ExerciseName || t("manage.exercises.set")}</strong></span>})} />}
     </section>;

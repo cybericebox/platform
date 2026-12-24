@@ -42,7 +42,7 @@ function QuestionCard({question, event, respondents}: {question: AnalyticsQuesti
         </div>
         {list
             ? <ul className="event-analytics-values" aria-label={question.Label}>
-                {question.Buckets.length === 0 && <EmptyState message={question.Distinct > 0 ? t("manage.analytics.people.answers.noRepeats", {count: question.Distinct}) : t("manage.analytics.people.answers.noAnswers")} />}
+                {question.Buckets.length === 0 && <EmptyState picture="bars" message={question.Distinct > 0 ? t("manage.analytics.people.answers.noRepeats", {count: question.Distinct}) : t("manage.analytics.people.answers.noAnswers")} />}
                 {question.Buckets.map(bucket => <li key={bucket.Label}><span>{bucketLabel(question, bucket)}</span><strong>{number().format(bucket.Count)}</strong></li>)}
             </ul>
             : <AnalyticsChart event={event} state={questionHasData(question) ? "ready" : "empty"} option={questionHasData(question) ? questionChartOption(question) : undefined} height={220} emptyPicture="columns"

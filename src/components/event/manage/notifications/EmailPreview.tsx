@@ -26,7 +26,7 @@ export function EmailPreview({event, input, valid = true, invalidMessage, viewpo
             <div><dt>{t("manage.email.preheader")}</dt><dd>{preview.data?.Preheader || "—"}</dd></div>
         </dl>
         <EmailPreviewViewport viewport={viewport} html={input && valid && preview.data && !preview.isError ? emailPreviewDocument(preview.data.HTML) : undefined}>
-            {!input || !valid ? <EmptyState message={invalidMessage || t("manage.email.previewInvalid")} />
+            {!input || !valid ? <EmptyState picture="list" message={invalidMessage || t("manage.email.previewInvalid")} />
                 : preview.isPending ? <EventLoading event={event} label={t("manage.email.previewLoading")} />
                     : preview.isError ? <EventLoadError message={t("manage.email.previewError")} error={preview.error} onRetry={() => void preview.refetch()} />
                         : null}

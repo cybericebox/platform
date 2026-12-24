@@ -59,7 +59,7 @@ export function ResourcesPage() {
 
     return <div className="event-manage-settings event-resources">
         {heading}
-        {!resources.Reserved ? <section className="event-manage-section"><EmptyState message={t("manage.resources.notReserved")} /></section> : <>
+        {!resources.Reserved ? <section className="event-manage-section"><EmptyState picture="cards" message={t("manage.resources.notReserved")} /></section> : <>
             {!resources.Covered && <div className="event-manage-notice" role="status"><AlertTriangle size={18} aria-hidden="true" />{t("manage.resources.notCovered")}</div>}
             {shortageBytes(resources) > 0 && <div className="event-manage-notice" role="status" data-testid="resources-shortage"><AlertTriangle size={18} aria-hidden="true" />{t("manage.resources.shortage", {value: formatGB(shortageBytes(resources))})}</div>}
             <dl className="event-resources__facts">

@@ -50,7 +50,7 @@ export function CustomTemplateEditor({templateID, channel}: {templateID?: string
         enabled: !!templateID, refetchOnWindowFocus: false, retry: false,
     });
     const back = <Link className="event-template-header__back" href={page.basePath}><ArrowLeft size={15} aria-hidden="true" /> {t(page.title)}</Link>;
-    if (!canManage) return <div className="event-manage-settings">{back}<EmptyState message={t("manage.customTemplates.viewerCannotEdit")} /></div>;
+    if (!canManage) return <div className="event-manage-settings">{back}<EmptyState picture="list" message={t("manage.customTemplates.viewerCannotEdit")} /></div>;
     if (templateID && query.isPending) return <EventLoading event={event} label={t("manage.customTemplates.loadingOne")} />;
     if (templateID && query.isError) return <div className="event-manage-settings">{back}<EventLoadError message={t("manage.customTemplates.loadOneError")} error={query.error} onRetry={() => void query.refetch()} /></div>;
     // A saved template remounts the form only when another template is opened, never after its own save.

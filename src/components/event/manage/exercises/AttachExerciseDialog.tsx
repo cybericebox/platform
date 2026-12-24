@@ -233,8 +233,8 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
             {catalog.isPending ? <EventLoading compact label={t("manage.exercises.attachDialog.catalogLoading")} />
                 : catalog.isError ? <EventLoadError compact message={t("manage.exercises.attachDialog.catalogFailed")} error={catalog.error} onRetry={() => void catalog.refetch()} />
                 : catalog.data.length === 0 ? (filtered
-                    ? <EmptyState compact message={t("manage.exercises.attachDialog.noFilterResults")} action={<button className="ib-btn ib-btn--sm" type="button" onClick={resetFilters}>{t("manage.exercises.attachDialog.resetFilters")}</button>} />
-                    : <EmptyState compact message={t("manage.exercises.attachDialog.noResults")} />)
+                    ? <EmptyState picture="search" message={t("manage.exercises.attachDialog.noFilterResults")} action={<button className="ib-btn ib-btn--sm" type="button" onClick={resetFilters}>{t("manage.exercises.attachDialog.resetFilters")}</button>} />
+                    : <EmptyState picture="cards" message={t("manage.exercises.attachDialog.noResults")} />)
                 : <ul className="event-exercise-picker__list">{catalog.data.map(choice => <li key={choice.ID}
                     className={`event-exercise-picker__row${pickedIDs.has(choice.ID) ? " is-selected" : ""}${selectable(choice) ? "" : " is-disabled"}`}>
                     {/* The whole card is the checkbox's label: a click anywhere on it, or Space on the box, toggles the set. */}

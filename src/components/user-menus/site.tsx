@@ -70,7 +70,7 @@ export function Loader({ label }: { label: string; small?: boolean }) {
   return <EventLoading compact label={label} />
 }
 export function Empty({ message }: { message: string }) {
-  return <EmptyState compact message={message} />
+  return <EmptyState tray message={message} />
 }
 export function LoadFailed({ message, onRetry }: { message: string; error: unknown; onRetry: () => void }) {
   return <EventLoadError compact message={message} onRetry={onRetry} />

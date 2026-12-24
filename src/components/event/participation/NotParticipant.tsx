@@ -19,7 +19,7 @@ export function NotParticipant({eventID, message, action}: {eventID: string; mes
         refetchOnWindowFocus: true, refetchInterval: query => query.state.data === ParticipationStatusEnum.PendingParticipationStatus ? 60_000 : false});
     if (status.isPending) return <EventLoading label={t("participation.loading")} />;
     if (status.isError) return <EventLoadError message={t("join.loadFailed")} error={status.error} onRetry={() => void status.refetch()} />;
-    if (status.data === ParticipationStatusEnum.PendingParticipationStatus) return <EmptyState message={t("shell.join.pending")} />;
-    if (status.data === ParticipationStatusEnum.RejectedParticipationStatus) return <EmptyState message={t("shell.join.rejected")} />;
-    return <EmptyState message={message} action={<JoinLink eventID={eventID}>{action}</JoinLink>} />;
+    if (status.data === ParticipationStatusEnum.PendingParticipationStatus) return <EmptyState picture="list" message={t("shell.join.pending")} />;
+    if (status.data === ParticipationStatusEnum.RejectedParticipationStatus) return <EmptyState picture="list" message={t("shell.join.rejected")} />;
+    return <EmptyState picture="list" message={message} action={<JoinLink eventID={eventID}>{action}</JoinLink>} />;
 }

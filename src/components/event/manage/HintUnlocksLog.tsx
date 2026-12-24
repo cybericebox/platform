@@ -59,7 +59,7 @@ export function HintUnlocksLog({live: {stream, aliveAt}, onStatus}: {live: Journ
 
     const head = (key: string, label: string, numeric = false) => <SortHeader columnKey={key} label={label} numeric={numeric} sort={table.sort} onSort={table.setSort} />;
 
-    return <ManageTable cards event={event} state={state} busy={busy} loadingLabel={t("manage.hints.loading")} emptyMessage={filtered ? t("manage.hints.emptyFiltered") : t("manage.hints.empty")} emptyPicture={filtered ? undefined : "table"} errorMessage={t("manage.hints.loadFailed")} onRetry={() => void unlocks.refetch()} error={unlocks.error}
+    return <ManageTable cards event={event} state={state} busy={busy} loadingLabel={t("manage.hints.loading")} emptyMessage={filtered ? t("manage.hints.emptyFiltered") : t("manage.hints.empty")} emptyPicture={filtered ? "search" : "table"} onReset={filtered ? table.reset : undefined} errorMessage={t("manage.hints.loadFailed")} onRetry={() => void unlocks.refetch()} error={unlocks.error}
         toolbar={<TableToolbar table={table} specs={specs} />}
         head={<tr>
             {head("time", t("manage.attempts.col.time", {offset}))}

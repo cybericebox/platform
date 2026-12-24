@@ -113,7 +113,7 @@ export default function JoinPage() {
         {checking ? <EventLoading event={event} label={t("join.loading")} />
             : failed ? <EventLoadError message={t("join.loadFailed")} error={identity.error ?? join.error ?? registration.error ?? invitation.error ?? form.error} onRetry={() => void (identity.isError ? identity.refetch() : join.isError ? join.refetch() : registration.isError ? registration.refetch() : invitation.isError ? invitation.refetch() : form.refetch())} />
             : !identity.data ? <SignInRedirect event={event} />
-            : !register?.Allowed ? <EmptyState message={reasonText(register?.Reason ?? "") || t("join.closed")} />
+            : !register?.Allowed ? <EmptyState picture="list" message={reasonText(register?.Reason ?? "") || t("join.closed")} />
             : !form.data?.Enabled && (working || auto) ? <EventLoading event={event} label={t("common.busy.registering")} />
             : <form ref={formRef} className="ib-form" noValidate onSubmit={event => {event.preventDefault(); void submit();}}>
                 {form.data?.Enabled && <ParticipantFormFields form={form.data} answers={answers} onChange={setAnswers} errors={fieldErrors} />}

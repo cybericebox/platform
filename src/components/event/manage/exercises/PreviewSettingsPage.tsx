@@ -69,7 +69,7 @@ export function PreviewSettingsPage() {
                 onRemove={versionID => update(customDraft({Selections: selected.filter(x => x.ExerciseVersionID !== versionID)}))}
                 onAdd={(item, position) => select(item, position)} onVariant={(item, position) => select(item, position)} />}
             <div className="event-part__actions event-preview-heading"><h2>{t(model.Inherit ? "manage.previewSettings.platformSet" : "manage.previewSettings.eventSet")}</h2></div>
-            {selected.length === 0 ? <EmptyState compact className="event-preview-selection-empty" message={t("manage.previewSettings.empty")} /> : <ul className="event-preview-selection">{selected.map(item => <li key={item.ExerciseVersionID} className={item.Reason ? "is-unavailable" : undefined}>
+            {selected.length === 0 ? <EmptyState picture="list" className="event-preview-selection-empty" message={t("manage.previewSettings.empty")} /> : <ul className="event-preview-selection">{selected.map(item => <li key={item.ExerciseVersionID} className={item.Reason ? "is-unavailable" : undefined}>
                 <div className="event-preview-selection__item">
                     <PreviewExerciseDetails eventID={eventID} item={item} />
                     {/* A dynamic task the event cannot run (no infrastructure) stays listed, with why. */}

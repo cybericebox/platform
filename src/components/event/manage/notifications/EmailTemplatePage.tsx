@@ -201,6 +201,6 @@ export function EmailTemplatePage({signal, versionID}: {signal: string; versionI
                 <h2>{t("manage.email.previewTitle")}</h2>
                 <NotificationPreview email={{event, input: livePreview, valid: !validation}} />
             </div>
-        </div> : <EmptyState message={t("manage.email.noTemplate")} />}
+        </div> : <EmptyState picture="list" message={t("manage.email.noTemplate")} />}
     </div>;
 }

@@ -78,7 +78,7 @@ export function AnalyticsTasks() {
         </AnalyticsStatGrid>
 
         <ManageTable cards event={event} state={tableState} busy={tasks.isPlaceholderData}
-            loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={filtered ? t("manage.analytics.tasks.emptyFiltered") : t("manage.analytics.tasks.empty")} emptyPicture={filtered ? undefined : "table"} errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
+            loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={filtered ? t("manage.analytics.tasks.emptyFiltered") : t("manage.analytics.tasks.empty")} emptyPicture={filtered ? "search" : "table"} onReset={filtered ? () => {table.reset(); if (filter.task) filter.setTask("");} : undefined} errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
             toolbar={toolbar}
             head={<tr>
                 {head("task", t("manage.analytics.tasks.col.task"))}

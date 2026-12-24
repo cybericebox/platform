@@ -120,7 +120,7 @@ function ModeratorChallengesDialog({eventID, open, onClose}: {eventID: string; o
         footer={<button className="ib-btn" type="button" onClick={onClose}>{t("common.close")}</button>}>
         {challenges.isPending ? <EventLoading compact />
             : challenges.isError ? <EventLoadError compact message={standErrorMessage(challenges.error, t("manage.labs.moderators.loadFailed"))} error={challenges.error} onRetry={() => void challenges.refetch()} />
-            : challenges.data.length === 0 ? <EmptyState compact message={t("manage.labs.moderators.empty")} />
+            : challenges.data.length === 0 ? <EmptyState picture="list" message={t("manage.labs.moderators.empty")} />
             : <ul className="event-stands__challenges">{challenges.data.map(challenge => {
                 const lab = runtime[challenge.ChallengeID];
                 return <li key={challenge.ChallengeID}>
@@ -141,7 +141,7 @@ function StandsTable({event, items, expanded, row, detail}: {event: PublicEventI
     const rows = selectStands(items, table.debounced, table.appliedFilters, table.sort);
     const head = (key: string, label: string) => <SortHeader columnKey={key} label={label} sort={table.sort} onSort={table.setSort} />;
     return <ManageTable cards fit event={event} state={rows.length === 0 ? "empty" : "ready"} label={t("manage.labs.title")} loadingLabel={t("manage.labs.loading")} errorMessage={t("manage.labs.loadFailed")} onRetry={() => {}}
-        emptyMessage={table.filtered && items.length > 0 ? t("manage.labs.emptyFiltered") : t("manage.labs.empty")} emptyPicture={table.filtered && items.length > 0 ? undefined : "table"}
+        emptyMessage={table.filtered && items.length > 0 ? t("manage.labs.emptyFiltered") : t("manage.labs.empty")} emptyPicture={table.filtered && items.length > 0 ? "search" : "table"} onReset={table.filtered && items.length > 0 ? table.reset : undefined}
         toolbar={<TableToolbar table={table} specs={specs} searchLabel={t("manage.labs.search")} />}
         head={<tr>{head("team", t("manage.labs.column.team"))}{head("status", t("manage.labs.column.status"))}{head("updated", t("manage.labs.column.updated", {zone: zoneOffset()}))}{head("reason", t("manage.labs.column.reason"))}<th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.labs.column.actions")}</span></th></tr>}>
         <tbody>{rows.map(stand => <Fragment key={stand.TeamID}>{row(stand)}{detail(stand, expanded === stand.TeamID)}</Fragment>)}</tbody>

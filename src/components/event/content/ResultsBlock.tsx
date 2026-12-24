@@ -60,17 +60,17 @@ export function ResultsBlock({eventID, page, blockID, preview, builtin}: {eventI
     return <div className="ib-block-results" ref={boxRef}>{body()}</div>;
 
     function body(): ReactNode {
-        if (preview || !readable) return <EmptyState compact message={t("content.results.preview")} />;
+        if (preview || !readable) return <EmptyState picture="table" message={t("content.results.preview")} />;
         // Before the organizer opens the results the server answers 404 (403 when they are hidden from this reader): a calm line, not an error.
         const closedFor = (error: unknown) => error instanceof ManageApiError && [403, 404].includes(error.status);
         if (screen.isError) {
             const closed = closedFor(screen.error);
             return closed
-                ? <EmptyState compact message={t("content.results.closed")} />
+                ? <EmptyState picture="table" message={t("content.results.closed")} />
                 : <EventLoadError compact message={t("content.results.loadFailed")} error={screen.error} onRetry={() => void screen.refetch()} />;
         }
         if (!screen.data || !event || !state) return <div className="ib-block-results--loading"><EventLoading event={event} compact label={t("live.loading")} /></div>;
-        if (results.isError && !results.data && closedFor(results.error)) return <EmptyState compact message={t("content.results.closed")} />;
+        if (results.isError && !results.data && closedFor(results.error)) return <EmptyState picture="table" message={t("content.results.closed")} />;
         if (results.isError && !results.data) return <EventLoadError compact message={t("content.results.loadFailed")} error={results.error} onRetry={() => void results.refetch()} />;
         const scene = liveSceneLayout(screen.data.Layout, state);
         const layout = builtin ? {...scene, theme} : scene;

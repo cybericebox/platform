@@ -104,8 +104,8 @@ describe("Tasks", () => {
         await screen.findByText("Pwn 1");
         fireEvent.change(screen.getByRole("searchbox", {name: "Пошук завдання"}), {target: {value: "zzz"}});
         const block = screen.getAllByRole("table")[0].closest("section") as HTMLElement;
-        expect(await within(block).findByText("Немає завдань за цими фільтрами.")).toBeTruthy();
-        fireEvent.click(screen.getByRole("button", {name: "Скинути фільтри"}));
+        expect(await within(block).findByText("Завдань не знайдено")).toBeTruthy();
+        fireEvent.click(within(block.querySelector(".event-manage-table__state") as HTMLElement).getByRole("button", {name: "Скинути фільтри"}));
         expect(await screen.findByText("Pwn 1")).toBeTruthy();
     });
 
@@ -128,7 +128,7 @@ describe("Tasks", () => {
         renderTasks();
         await waitFor(() => expect(calls.some(url => url.includes("/analytics/tasks?from=2026-09-29T07"))).toBe(true));
         expect(screen.queryByText("Pwn 1")).toBeNull();
-        expect(await within(screen.getAllByRole("table")[0]).findByText("Немає завдань за цими фільтрами.")).toBeTruthy();
+        expect(await within(screen.getAllByRole("table")[0]).findByText("Завдань не знайдено")).toBeTruthy();
     });
 
     it("opens the drawer of a task without the wrong answers for a read-only viewer", async () => {

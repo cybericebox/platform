@@ -151,6 +151,6 @@ export function InAppTemplatePage({signal, versionID}: {signal: string; versionI
                 <NotificationPreview inApp={{template: textLang === "en" ? {...draft, Title: draft.TitleEn || draft.Title, Body: draft.BodyEn || draft.Body} : draft, values: sampleValues(type, event.Name)}} />
                 <small>{t("manage.notifications.previewHint")}</small>
             </div>
-        </div> : <EmptyState message={t("manage.notifications.noTemplate")} />}
+        </div> : <EmptyState picture="list" message={t("manage.notifications.noTemplate")} />}
     </div>;
 }

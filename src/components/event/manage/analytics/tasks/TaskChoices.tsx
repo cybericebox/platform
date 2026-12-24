@@ -21,7 +21,7 @@ export function TaskChoices({choices}: {choices: AnalyticsChoices}) {
         return <div key={variant.VariantIndex} className="event-analytics-drawer__variant">
             {choices.Variants.length > 1 && <h4>{tm("manage.analytics.tasks.detail.variant", {number: variant.VariantIndex + 1, teams: number().format(variant.Teams)})}</h4>}
             <div className="event-analytics-tasks__table event-analytics-tasks__table--drawer">
-                <ManageTable cards fit event={event} state={rows.length ? "ready" : "empty"} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.choicesEmpty")} errorMessage={t("manage.analytics.tasks.detail.choicesFailed")} onRetry={() => undefined}
+                <ManageTable emptyPicture="table" cards fit event={event} state={rows.length ? "ready" : "empty"} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.choicesEmpty")} errorMessage={t("manage.analytics.tasks.detail.choicesFailed")} onRetry={() => undefined}
                     head={<tr>
                         <th scope="col">{t(match ? "manage.analytics.tasks.detail.col.pair" : "manage.analytics.tasks.detail.col.option")}</th>
                         <th scope="col">{t("manage.analytics.tasks.detail.col.correct")}</th>

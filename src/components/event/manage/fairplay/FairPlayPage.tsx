@@ -50,8 +50,10 @@ function CasesTab({eventID, onOpen}: {eventID: string; onOpen: (id: string) => v
     const query = useQuery({queryKey: ["event-fairplay-cases", eventID, status, rule], queryFn: () => getCases(eventID, {status, rule: rule === all ? null : rule}), retry: false, refetchOnWindowFocus: false, refetchInterval: 30000});
     const items = query.data ?? [];
     const state = query.isPending ? "loading" : query.isError && !query.data ? "error" : items.length === 0 ? "empty" : "ready";
+    // The status buttons are views of the tab, not filters; only a chosen rule narrows one.
+    const filtered = rule !== all;
     const teams = (item: CaseItem) => item.Teams.map(team => team.Name).join(" · ");
-    return <ManageTable event={event} state={state} fit cards label={t("manage.fairplay.tab.cases")} loadingLabel={t("manage.fairplay.loading")} emptyMessage={t(status === "open" ? "manage.fairplay.emptyOpen" : "manage.fairplay.empty")} errorMessage={t("manage.fairplay.loadFailed")} onRetry={() => void query.refetch()} error={query.error}
+    return <ManageTable emptyPicture={filtered ? "search" : "table"} onReset={filtered ? () => setRule(all) : undefined} event={event} state={state} fit cards label={t("manage.fairplay.tab.cases")} loadingLabel={t("manage.fairplay.loading")} emptyMessage={t(filtered ? "manage.fairplay.casesNotFound" : status === "open" ? "manage.fairplay.emptyOpen" : "manage.fairplay.empty")} errorMessage={t("manage.fairplay.loadFailed")} onRetry={() => void query.refetch()} error={query.error}
         toolbar={<>
             <div className="ib-seg" role="group" aria-label={t("manage.fairplay.status")}>{CASE_STATUSES.map(item => <button key={item} type="button" aria-pressed={status === item} onClick={() => setStatus(item)}>{t(`manage.fairplay.status.${item}`)}</button>)}</div>
             <EventSelect prefix={t("manage.fairplay.filter.rule")} ariaLabel={t("manage.fairplay.filter.rule")} value={rule} options={[{value: all, label: t("manage.fairplay.filter.all")}, ...CASE_RULES.map(value => ({value, label: ruleLabel(value)}))]} onValueChange={setRule} />
@@ -74,7 +76,8 @@ function ReportsTab({eventID, onOpen}: {eventID: string; onOpen: (report: Report
     const query = useQuery({queryKey: ["event-fairplay-reports", eventID, kind, status], queryFn: () => getReports(eventID, {kind: kind === all ? null : kind as "problem" | "appeal", status: status === all ? null : status as "open" | "answered"}), retry: false, refetchOnWindowFocus: false, refetchInterval: 30000});
     const items = query.data ?? [];
     const state = query.isPending ? "loading" : query.isError && !query.data ? "error" : items.length === 0 ? "empty" : "ready";
-    return <ManageTable event={event} state={state} fit cards label={t("manage.fairplay.tab.reports")} loadingLabel={t("manage.fairplay.loading")} emptyMessage={t("manage.fairplay.reportsEmpty")} errorMessage={t("manage.fairplay.loadFailed")} onRetry={() => void query.refetch()} error={query.error}
+    const filtered = kind !== all;
+    return <ManageTable emptyPicture={filtered ? "search" : "table"} onReset={filtered ? () => setKind(all) : undefined} event={event} state={state} fit cards label={t("manage.fairplay.tab.reports")} loadingLabel={t("manage.fairplay.loading")} emptyMessage={t(filtered ? "manage.fairplay.reportsNotFound" : "manage.fairplay.reportsEmpty")} errorMessage={t("manage.fairplay.loadFailed")} onRetry={() => void query.refetch()} error={query.error}
         toolbar={<>
             <EventSelect prefix={t("manage.fairplay.filter.kind")} ariaLabel={t("manage.fairplay.filter.kind")} value={kind} options={[{value: all, label: t("manage.fairplay.filter.all")}, {value: "problem", label: t("manage.fairplay.kind.problem")}, {value: "appeal", label: t("manage.fairplay.kind.appeal")}]} onValueChange={setKind} />
             <div className="ib-seg" role="group" aria-label={t("manage.fairplay.status")}>{(["open", "answered", all] as const).map(item => <button key={item} type="button" aria-pressed={status === item} onClick={() => setStatus(item)}>{t(`manage.fairplay.reportStatus.${item}`)}</button>)}</div>

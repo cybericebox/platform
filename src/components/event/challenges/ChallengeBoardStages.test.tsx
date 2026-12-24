@@ -92,7 +92,7 @@ describe("the board filters", () => {
         window.history.replaceState(null, "", "/challenges?status=solved&stage=" + open.ID);
         cleanup();
         renderBoard(tasks, [closed, open]);
-        expect(screen.getByText("За цими фільтрами завдань немає")).toBeTruthy();
+        expect(screen.getByText("Завдань не знайдено")).toBeTruthy();
         fireEvent.click(screen.getByRole("button", {name: "Скинути фільтри"}));
         expect(names()).toEqual(["Завдання 1", "Завдання 2", "Завдання 3", "Завдання 4"]);
     });

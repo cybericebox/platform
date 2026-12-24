@@ -64,8 +64,8 @@ export function ParticipationPage() {
             <NotParticipant eventID={event.EventID} message={linkCode ? t("participation.team.linkRegister") : t("participation.unavailable")} action={linkCode ? t("shell.join.action") : t("participation.noTeam.join")} />
         </div>;
     }
-    if (previewing && previewStats.unavailable) return <div className="event-participation"><Heading /><EmptyState message={t("participation.preview.noModerators")} /></div>;
-    if (previewing && previewStats.notMember) return <div className="event-participation"><Heading /><EmptyState message={t("participation.preview.notMember")} /></div>;
+    if (previewing && previewStats.unavailable) return <div className="event-participation"><Heading /><EmptyState picture="list" message={t("participation.preview.noModerators")} /></div>;
+    if (previewing && previewStats.notMember) return <div className="event-participation"><Heading /><EmptyState picture="list" message={t("participation.preview.notMember")} /></div>;
     if (access && !info) return <EventLoading label={t("participation.loading")} />;
     if (!explicit && captain && members.isPending) return <EventLoading label={t("participation.loading")} />;
     const started = Date.parse(event.StartTime) <= now;
