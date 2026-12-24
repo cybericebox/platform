@@ -15,7 +15,7 @@ import { apiPost, ApiError } from "@/api/client"
 import type { SecondFactorStatus } from "@/api/secondFactor"
 import { PasskeysCard } from "@/components/profile/PasskeysCard"
 import type { Account } from "@/components/profile/types"
-import { IdentityConfirmDialog } from "./IdentityConfirmDialog"
+import { CONFIRMED_MS, IdentityConfirmDialog } from "./IdentityConfirmDialog"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -100,6 +100,8 @@ describe("IdentityConfirmDialog", () => {
     await tick()
     return result
   }
+  // after a confirmation the dialog shows the confirmed picture for a moment
+  const closed = () => act(async () => { await new Promise((r) => setTimeout(r, CONFIRMED_MS)) })
   const stepUps = () => calls.filter((c) => c.path === "/api/auth/step-up").map((c) => c.body)
 
   it("authenticator code: confirms and the action goes on", async () => {
@@ -111,6 +113,8 @@ describe("IdentityConfirmDialog", () => {
     await click(button("Підтвердити"))
     expect(stepUps()).toEqual([{ Method: "totp", Code: "123456" }])
     expect(result.value).toBe("done")
+    expect(top().querySelector('[data-state-picture="confirm"]')!.classList.contains("is-ok")).toBe(true)
+    await closed()
     expect(dialogs()).toHaveLength(0)
   })
 
@@ -215,6 +219,7 @@ describe("IdentityConfirmDialog", () => {
       await tick()
       expect(calls.filter((c) => c.path === "/api/auth/passkeys/registration/begin")).toHaveLength(2)
       expect(calls.at(-1)).toMatchObject({ path: "/api/auth/passkeys/registration/finish", body: { Name: "Ноутбук" } })
+      await closed()
       expect(dialogs()).toHaveLength(0)
       expect(card.textContent).toContain("Ноутбук")
       unmount()

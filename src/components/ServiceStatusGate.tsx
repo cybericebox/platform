@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 
-import { CREST_SRC } from "@/components/brand/Logo"
+import { ServerDownPicture } from "@/components/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 
 import { apiOrigin } from "@/lib/origins"
@@ -101,8 +101,7 @@ function ServiceDown({ onCheck }: { onCheck: () => Promise<void> }) {
   const seconds = Math.max(1, Math.ceil((deadline - now) / 1000))
   return <div ref={overlayRef} className="ib-service-down">
     <div ref={cardRef} className="ib-service-down__card" role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={textId} tabIndex={-1}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="ib-service-down__crest" src={CREST_SRC} alt="" width={36} height={35} />
+      <ServerDownPicture />
       <h2 className="ib-service-down__title" id={titleId}>{t("serviceGate.title")}</h2>
       <p className="ib-service-down__text" id={textId}>{t("serviceGate.body")}</p>
       <p className="ib-service-down__status">{checking ? t("serviceGate.checking") : t("serviceGate.nextTry", { seconds })}</p>

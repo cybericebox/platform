@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { apiPost } from "@/api/client"
 import { localizedError } from "@/i18n/apiError"
 
+import { MailPicture } from "@/components/state-pictures/StatePicture"
 import { PageFooter } from "@/components/PageFooter"
 import { inlineLinkClass } from "@/components/auth/parts"
 import { useUrlParams } from "@/lib/useUrlParams"
@@ -55,6 +56,7 @@ export default function ConfirmEmailPage() {
         <div role="status" className="flex flex-col items-center gap-3 rounded-lg border border-line bg-surface p-8 text-center">
           {(state.kind === "ready" || state.kind === "busy") && (
             <>
+              <MailPicture />
               <h1 className="text-lg font-semibold">{t("confirmEmail.title")}</h1>
               <p className="text-sm text-dim">{t("confirmEmail.body")}</p>
               <Button type="button" className="mt-2" busy={state.kind === "busy"} busyLabel={t("confirmEmail.inProgress")} onClick={() => void confirm()}>
