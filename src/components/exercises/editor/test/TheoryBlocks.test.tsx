@@ -32,6 +32,20 @@ describe("theory in the trial run", () => {
     expect(view.container.querySelector("iframe")).toBeNull()
   })
 
+  it("shows captions, the cover and the subtitles", () => {
+    const view = render(<TheoryBlocks renderText={() => null} blocks={[
+      { Type: "video", FileID: "v1", Caption: "Watch the flags", Poster: { FileID: "p1", Name: "p.png" }, Subtitles: { FileID: "s1", Name: "s.vtt" } },
+      { Type: "embed", Provider: "vimeo", VideoID: "123456789", Poster: { FileID: "p2", Name: "q.png" }, Caption: "The talk" },
+    ]} />)
+    const video = view.container.querySelector("video")!
+    expect(video.getAttribute("poster")).toContain("/p1/inline")
+    expect(video.getAttribute("crossorigin")).toBe("use-credentials")
+    expect(video.querySelector("track")?.getAttribute("src")).toContain("/s1/inline")
+    expect(view.container.querySelector("img")?.getAttribute("src")).toContain("/p2/inline")
+    expect(screen.getByText("Watch the flags")).toBeTruthy()
+    expect(screen.getByText("The talk")).toBeTruthy()
+  })
+
   it("links a Vimeo video, and nothing for an id that is not the provider's", () => {
     render(<TheoryBlocks renderText={() => null} blocks={[
       { Type: "embed", Provider: "vimeo", VideoID: "123456789" },
