@@ -2,12 +2,14 @@ package adminAudit
 
 import (
 	"context"
+	_ "embed"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -32,8 +34,10 @@ type IUseCase interface {
 	ExportAdminActions(
 		context.Context,
 		adminAuditUseCase.Filter,
-		func(postgres.AdminAuditLog) error,
+		func(postgres.AdminAuditLog, []adminAuditUseCase.Target) error,
 	) (bool, error)
+	FacetAdminActions(context.Context, string, adminAuditUseCase.Filter) (map[string]int64, error)
+	TargetsOf(context.Context, []postgres.AdminAuditLog) ([][]adminAuditUseCase.Target, error)
 }
 
 type IProtection interface {
@@ -53,6 +57,7 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	read := h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformAuditRead).WithData(authz.PlatformAddressesRead), h.prot.RequirePermission(rbac.PermPlatformAuditRead))
 	r.GET("admin/audit-log", read, h.list)
 	r.GET("admin/audit-log/export", read, h.export)
+	r.GET("admin/audit-log/facets", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformAuditRead), h.prot.RequirePermission(rbac.PermPlatformAuditRead)), h.facets)
 }
 
 type auditItem struct {
@@ -64,6 +69,8 @@ type auditItem struct {
 	ResponseStatus int32     `json:"ResponseStatus"`
 	CreatedAt      time.Time `json:"CreatedAt"`
 	Target         string    `json:"Target"`
+	// Targets are the objects named by Target, with their names; link only to those that exist.
+	Targets []adminAuditUseCase.Target `json:"Targets"`
 	// Changes are the fields the action changed, before and after; secrets carry Redacted and no value.
 	Changes []adminAuditUseCase.Change `json:"Changes"`
 	// IP is the client's public address, erased after 90 days; empty when none was kept. Platform admins only.
@@ -78,6 +85,91 @@ type auditPage struct {
 	NextCursor string `json:"NextCursor"`
 }
 
+// routesList is every "METHOD /path" the journal records, held against the route table by a test (protection).
+//
+//go:embed routes.txt
+var routesList string
+
+type auditRoute struct {
+	Method string `json:"Method"`
+	Route  string `json:"Route"`
+}
+
+// auditValues are the values the filters of the journal are chosen from; they come from the code, not the journal.
+type auditValues struct {
+	Permissions []string     `json:"Permissions"`
+	Routes      []auditRoute `json:"Routes"`
+	TargetKinds []string     `json:"TargetKinds"`
+}
+
+func filterValues() auditValues {
+	out := auditValues{TargetKinds: adminAuditUseCase.TargetKinds}
+	for _, spec := range rights.Catalogue() {
+		out.Permissions = append(out.Permissions, string(spec.Right))
+	}
+	for _, line := range strings.Split(strings.TrimSpace(routesList), "\n") {
+		method, route, _ := strings.Cut(line, " ")
+		out.Routes = append(out.Routes, auditRoute{Method: method, Route: route})
+	}
+	return out
+}
+
+type auditFacetResponse struct {
+	// Counts maps a value of the field to the number of entries with it under the other filters; values with no
+	// entries are absent. status has each code and each class (2xx, 4xx, 5xx).
+	Counts map[string]int64 `json:"Counts"`
+}
+
+var facetFields = []string{
+	adminAuditUseCase.FacetPermission, adminAuditUseCase.FacetRoute, adminAuditUseCase.FacetMethod,
+	adminAuditUseCase.FacetStatus, adminAuditUseCase.FacetTargetKind,
+}
+
+// facets godoc
+// @Summary  Filter values and facet counts of the audit journal
+// @Description Without field: the values the filters are chosen from (every right, every audited route, every target kind), read from the code, never from the journal. With field: how many entries have each value of field (permission, route, method, status or targetKind) under the same filters as GET /admin/audit-log except the field's own. status counts by exact code and by class. Only the newest 100000 matching entries are counted.
+// @Tags     admin
+// @Produce  json
+// @Param    field       query  string    false  "permission | route | method | status | targetKind; absent: the values to choose from"
+// @Param    actorID     query  []string  false  "as in GET /admin/audit-log"  collectionFormat(multi)
+// @Param    mine        query  bool      false  "as in GET /admin/audit-log"
+// @Param    permission  query  []string  false  "as in GET /admin/audit-log"  collectionFormat(multi)
+// @Param    route       query  []string  false  "as in GET /admin/audit-log"  collectionFormat(multi)
+// @Param    method      query  []string  false  "as in GET /admin/audit-log"  collectionFormat(multi)
+// @Param    status      query  []string  false  "as in GET /admin/audit-log"  collectionFormat(multi)
+// @Param    from        query  string    false  "as in GET /admin/audit-log"
+// @Param    to          query  string    false  "as in GET /admin/audit-log"
+// @Param    targetKind  query  []string  false  "as in GET /admin/audit-log"  collectionFormat(multi)
+// @Param    targetID    query  []string  false  "as in GET /admin/audit-log"  collectionFormat(multi)
+// @Param    targetName  query  string    false  "as in GET /admin/audit-log"
+// @Success  200  {object}  response.Response{data=auditValues}  "without field"
+// @Success  200  {object}  response.Response{data=auditFacetResponse}  "with field"
+// @Failure  400  {object}  response.Response
+// @Router   /admin/audit-log/facets [get]
+func (h *Handler) facets(c *gin.Context) {
+	field := c.Query("field")
+	if field == "" {
+		response.AbortWithData(c, filterValues())
+		return
+	}
+	if !slices.Contains(facetFields, field) {
+		response.AbortWithBadRequest(c, errors.New("field must be permission, route, method, status or targetKind"))
+		return
+	}
+	filter, err := parseFilter(c)
+	if err != nil {
+		response.AbortWithBadRequest(c, err)
+		return
+	}
+	counts, err := h.useCase.FacetAdminActions(c.Request.Context(), field, filter)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
+	response.AbortWithData(c, auditFacetResponse{Counts: counts})
+}
+
 var (
 	statusExact = regexp.MustCompile(`^[1-5][0-9]{2}$`)
 	statusClass = regexp.MustCompile(`^[1-5]xx$`)
@@ -88,16 +180,17 @@ var (
 // @Summary  Admin audit journal (filtered, keyset-paged, newest first)
 // @Tags     admin
 // @Produce  json
-// @Param    actorID     query  string  false  "actor user ID (exact)"
+// @Param    actorID     query  []string  false  "actor user IDs; repeat for several"  collectionFormat(multi)
 // @Param    mine        query  bool    false  "true: only the caller's own actions (overrides actorID)"
-// @Param    permission  query  string  false  "gating permission (exact), e.g. users.delete"
-// @Param    route       query  string  false  "route template contains this text"
-// @Param    method      query  string  false  "HTTP method (exact): POST PUT PATCH DELETE, GET for exports"
-// @Param    status      query  string  false  "final response status: exact (409) or a class (2xx, 4xx, 5xx)"
+// @Param    permission  query  []string  false  "rights the route asked (exact), e.g. mail.edit; repeat for several"  collectionFormat(multi)
+// @Param    route       query  []string  false  "route templates (exact); repeat for several"  collectionFormat(multi)
+// @Param    method      query  []string  false  "HTTP methods: POST PUT PATCH DELETE, GET for exports; repeat for several"  collectionFormat(multi)
+// @Param    status      query  []string  false  "final response statuses: exact (409) or a class (2xx, 4xx, 5xx); repeat for several"  collectionFormat(multi)
 // @Param    from        query  string  false  "not before (RFC3339)"
 // @Param    to          query  string  false  "not after (RFC3339)"
-// @Param    targetKind  query  string  false  "kind token of the target: event, team, agent, test-lab, exercise, userID, id..."
-// @Param    targetID    query  string  false  "an id contained in the target"
+// @Param    targetKind  query  []string  false  "kinds of Targets: event, team, user, agent, exercise...; repeat for several"  collectionFormat(multi)
+// @Param    targetID    query  []string  false  "ids contained in the target; repeat for several"  collectionFormat(multi)
+// @Param    targetName  query  string  false  "the name of an object of the entry contains this text"
 // @Param    cursor      query  string  false  "NextCursor of the previous page"
 // @Param    limit       query  int     false  "page size 1-200 (default 50)"
 // @Success  200  {object}  response.Response{data=auditPage}
@@ -118,10 +211,15 @@ func (h *Handler) list(c *gin.Context) {
 		response.AbortWithError(c, err)
 		return
 	}
+	targets, err := h.useCase.TargetsOf(c.Request.Context(), page.Items)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
 	addresses := seesAddresses(c.Request.Context())
 	out := auditPage{Items: make([]auditItem, 0, len(page.Items)), NextCursor: page.NextCursor}
-	for _, x := range page.Items {
-		out.Items = append(out.Items, toItem(x, addresses))
+	for i, x := range page.Items {
+		out.Items = append(out.Items, toItem(x, targets[i], addresses))
 	}
 	if filter.Cursor == "" {
 		total, countErr := h.useCase.CountAdminActions(c.Request.Context(), filter)
@@ -144,7 +242,7 @@ func seesAddresses(ctx context.Context) bool {
 	return err == nil && held
 }
 
-func toItem(x postgres.AdminAuditLog, addresses bool) auditItem {
+func toItem(x postgres.AdminAuditLog, targets []adminAuditUseCase.Target, addresses bool) auditItem {
 	ip := ""
 	if addresses {
 		ip = x.Ip.String
@@ -162,6 +260,7 @@ func toItem(x postgres.AdminAuditLog, addresses bool) auditItem {
 		x.ResponseStatus,
 		x.CreatedAt,
 		x.Target,
+		targets,
 		changes,
 		ip,
 	}
@@ -172,16 +271,17 @@ func toItem(x postgres.AdminAuditLog, addresses bool) auditItem {
 // @Description Newest first, at most 100000 rows. Each export is itself recorded in the journal.
 // @Tags     admin
 // @Produce  text/csv
-// @Param    actorID     query  string  false  "actor user ID (exact)"
+// @Param    actorID     query  []string  false  "actor user IDs; repeat for several"  collectionFormat(multi)
 // @Param    mine        query  bool    false  "true: only the caller's own actions (overrides actorID)"
-// @Param    permission  query  string  false  "gating permission (exact)"
-// @Param    route       query  string  false  "route template contains this text"
-// @Param    method      query  string  false  "HTTP method (exact)"
-// @Param    status      query  string  false  "final response status: exact (409) or a class (2xx, 4xx, 5xx)"
+// @Param    permission  query  []string  false  "rights the route asked (exact), e.g. mail.edit; repeat for several"  collectionFormat(multi)
+// @Param    route       query  []string  false  "route templates (exact); repeat for several"  collectionFormat(multi)
+// @Param    method      query  []string  false  "HTTP methods: POST PUT PATCH DELETE, GET for exports; repeat for several"  collectionFormat(multi)
+// @Param    status      query  []string  false  "final response statuses: exact (409) or a class (2xx, 4xx, 5xx); repeat for several"  collectionFormat(multi)
 // @Param    from        query  string  false  "not before (RFC3339)"
 // @Param    to          query  string  false  "not after (RFC3339)"
-// @Param    targetKind  query  string  false  "kind token of the target"
-// @Param    targetID    query  string  false  "an id contained in the target"
+// @Param    targetKind  query  []string  false  "kinds of Targets: event, team, user, agent, exercise...; repeat for several"  collectionFormat(multi)
+// @Param    targetID    query  []string  false  "ids contained in the target; repeat for several"  collectionFormat(multi)
+// @Param    targetName  query  string  false  "the name of an object of the entry contains this text"
 // @Success  200  {file}  file
 // @Failure  400  {object}  response.Response
 // @Router   /admin/audit-log/export [get]
@@ -206,13 +306,13 @@ func (h *Handler) export(c *gin.Context) {
 	_, _ = c.Writer.Write([]byte{0xEF, 0xBB, 0xBF})
 	w := csv.NewWriter(c.Writer)
 	_ = w.Write(
-		[]string{"Time", "ActorID", "Permission", "Method", "Route", "Status", "Target", "Changes", "IP"},
+		[]string{"Time", "ActorID", "Permission", "Method", "Route", "Status", "Target", "Names", "Changes", "IP"},
 	)
 	truncated, err := h.useCase.ExportAdminActions(
 		c.Request.Context(),
 		filter,
-		func(x postgres.AdminAuditLog) error {
-			item := toItem(x, addresses)
+		func(x postgres.AdminAuditLog, targets []adminAuditUseCase.Target) error {
+			item := toItem(x, targets, addresses)
 			return w.Write([]string{
 				item.CreatedAt.UTC().
 					Format(time.RFC3339),
@@ -224,6 +324,7 @@ func (h *Handler) export(c *gin.Context) {
 				),
 				strconv.Itoa(int(item.ResponseStatus)),
 				tools.CSVText(item.Target),
+				tools.CSVText(namesText(item.Targets)),
 				tools.CSVText(changesText(item.Changes)),
 				item.IP,
 			})
@@ -232,6 +333,7 @@ func (h *Handler) export(c *gin.Context) {
 	if truncated {
 		_ = w.Write(
 			[]string{
+				"",
 				"",
 				"",
 				"",
@@ -248,6 +350,17 @@ func (h *Handler) export(c *gin.Context) {
 	if err != nil {
 		log.Error().Err(err).Msg("audit export interrupted")
 	}
+}
+
+// namesText renders the named objects of one entry as "kind: name; ...".
+func namesText(targets []adminAuditUseCase.Target) string {
+	parts := make([]string, 0, len(targets))
+	for _, t := range targets {
+		if t.Name != "" {
+			parts = append(parts, t.Kind+": "+t.Name)
+		}
+	}
+	return strings.Join(parts, "; ")
 }
 
 // changesText renders the changes of one entry as "Field: before -> after; ...", a redacted field without values.
@@ -283,39 +396,70 @@ func parseFilter(c *gin.Context) (adminAuditUseCase.Filter, error) {
 		if !ok {
 			return f, errors.New("mine needs a signed-in caller")
 		}
-		f.ActorID = uuid.NullUUID{UUID: claims.UserID, Valid: true}
+		f.ActorIDs = []uuid.UUID{claims.UserID}
 	}
 	return f, nil
 }
 
+// maxValues bounds how many values one filter takes.
+const maxValues = 100
+
+var (
+	permissionName = regexp.MustCompile(`^[a-z0-9_.*-]{1,100}$`)
+	routeTemplate  = regexp.MustCompile(`^/[A-Za-z0-9_./:-]{0,200}$`)
+)
+
+// values are the non-empty values of a repeated query parameter, each of them accepted by valid.
+func values(c *gin.Context, name string, valid func(string) bool) ([]string, error) {
+	out := slices.DeleteFunc(c.QueryArray(name), func(v string) bool { return v == "" })
+	if len(out) > maxValues {
+		return nil, fmt.Errorf("%s takes at most %d values", name, maxValues)
+	}
+	for _, v := range out {
+		if !valid(v) {
+			return nil, fmt.Errorf("%s has a value it cannot take", name)
+		}
+	}
+	return out, nil
+}
+
 func parseFilterFields(c *gin.Context) (adminAuditUseCase.Filter, error) {
-	f := adminAuditUseCase.Filter{
-		Permission: c.Query("permission"), Route: c.Query("route"),
-		TargetKind: c.Query("targetKind"), TargetID: c.Query("targetID"), Cursor: c.Query("cursor"),
-	}
-	if raw := c.Query("actorID"); raw != "" {
-		id, err := uuid.FromString(raw)
+	f := adminAuditUseCase.Filter{TargetName: c.Query("targetName"), Cursor: c.Query("cursor")}
+	var actors, methods, statuses []string
+	for _, p := range []struct {
+		name  string
+		valid func(string) bool
+		into  *[]string
+	}{
+		{"actorID", func(v string) bool { _, err := uuid.FromString(v); return err == nil }, &actors},
+		{"permission", permissionName.MatchString, &f.Permissions},
+		{"route", routeTemplate.MatchString, &f.Routes},
+		{"method", methodName.MatchString, &methods},
+		{"status", func(v string) bool {
+			v = strings.ToLower(v)
+			return statusExact.MatchString(v) || statusClass.MatchString(v)
+		}, &statuses},
+		{"targetKind", func(v string) bool { return slices.Contains(adminAuditUseCase.TargetKinds, v) }, &f.TargetKinds},
+		{"targetID", func(v string) bool { return len(v) <= 100 }, &f.TargetIDs},
+	} {
+		out, err := values(c, p.name, p.valid)
 		if err != nil {
-			return f, fmt.Errorf("actorID is not a UUID")
+			return f, err
 		}
-		f.ActorID = uuid.NullUUID{UUID: id, Valid: true}
+		*p.into = out
 	}
-	if raw := c.Query("method"); raw != "" {
-		if !methodName.MatchString(raw) {
-			return f, fmt.Errorf("method is not an HTTP method")
-		}
-		f.Method = strings.ToUpper(raw)
+	for _, raw := range actors {
+		f.ActorIDs = append(f.ActorIDs, uuid.FromStringOrNil(raw))
 	}
-	if raw := strings.ToLower(c.Query("status")); raw != "" {
-		switch {
-		case statusExact.MatchString(raw):
+	for _, raw := range methods {
+		f.Methods = append(f.Methods, strings.ToUpper(raw))
+	}
+	for _, raw := range statuses {
+		if raw = strings.ToLower(raw); statusClass.MatchString(raw) {
+			f.StatusClasses = append(f.StatusClasses, int32(raw[0]-'0'))
+		} else {
 			n, _ := strconv.ParseInt(raw, 10, 32) // three digits, checked by statusExact
-			f.StatusMin, f.StatusMax = int32(n), int32(n)
-		case statusClass.MatchString(raw):
-			n := int32(raw[0]-'0') * 100
-			f.StatusMin, f.StatusMax = n, n+99
-		default:
-			return f, fmt.Errorf("status must be a code (409) or a class (4xx)")
+			f.Statuses = append(f.Statuses, int32(n))
 		}
 	}
 	for name, dst := range map[string]**time.Time{"from": &f.From, "to": &f.To} {

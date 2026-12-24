@@ -165,6 +165,10 @@ type Querier interface {
 	CountActiveExerciseTestDeploys(ctx context.Context, arg CountActiveExerciseTestDeploysParams) (int64, error)
 	// How many journal rows the filters match (no cursor, no limit).
 	CountAdminAuditLog(ctx context.Context, arg CountAdminAuditLogParams) (int64, error)
+	// How many entries have each value of a field under the other filters (the caller leaves the faceted field's own
+	// filter empty). field: permission, route, method, status (a code and its class) or targetKind. Only the newest
+	// scan_limit matching entries are counted, so the cost does not grow with the journal.
+	CountAdminAuditLogFacet(ctx context.Context, arg CountAdminAuditLogFacetParams) ([]CountAdminAuditLogFacetRow, error)
 	CountApprovedEventTeams(ctx context.Context, eventID uuid.UUID) (int64, error)
 	CountBroadcastDeliveries(ctx context.Context, arg CountBroadcastDeliveriesParams) (int64, error)
 	CountDispatches(ctx context.Context, arg CountDispatchesParams) (int64, error)
@@ -1221,12 +1225,11 @@ type Querier interface {
 	// (not yet started ones too, so they appear on time without a reload). The
 	// window, scope, targeting and audience are applied in memory per viewer.
 	ListActiveSiteBanners(ctx context.Context) ([]SiteBanner, error)
-	// One page of the journal, newest first, keyset-paged by (created_at, id).
-	// Every filter is optional. route and target_id are "contains" matches
-	// (strpos, so no LIKE escaping); target_kind matches the "kind:" token of the
-	// space-separated target ("event:<id> team:<id>"); a status class is
-	// status_min..status_max; cursor_created_at/cursor_id continue after the
-	// last row of the previous page.
+	// One page of the journal, newest first, keyset-paged by (created_at, id). Every filter is optional and takes several
+	// values (any of them matches): statuses are exact codes and status_classes hundreds (4 = 4xx); target_ids are
+	// "contains" matches (strpos, so no LIKE escaping) on the space-separated target; target_name is a case-insensitive
+	// "contains" match on the stored names and on the current names of the people the entry refers to.
+	// cursor_created_at/cursor_id continue after the last row of the previous page.
 	ListAdminAuditLog(ctx context.Context, arg ListAdminAuditLogParams) ([]AdminAuditLog, error)
 	// The approved values of every approved elevation of the given exercises.
 	ListApprovedExerciseResourceElevations(ctx context.Context, exerciseIds []uuid.UUID) ([]ListApprovedExerciseResourceElevationsRow, error)
@@ -2810,6 +2813,11 @@ type Querier interface {
 	// already published ones stay on the team's board (the ACL still requires a
 	// ready Lab, so access returns only once the new Lab is ready).
 	ResetUnpublishedTeamChallengesForRecreate(ctx context.Context, eventTeamID uuid.UUID) error
+	// The objects behind the ids of a page of the journal (or of one new entry), in one query: ids are unique across the
+	// tables, so every table is asked for all of them. ref is the id as the entry holds it, object_id the one to open.
+	// person_id and person_name are the person an object stands for (a one-person team, the holder of a grant).
+	// Never selects an address, a token or a login.
+	ResolveAuditTargets(ctx context.Context, arg ResolveAuditTargetsParams) ([]ResolveAuditTargetsRow, error)
 	ResolveErrorGroupByFingerprint(ctx context.Context, arg ResolveErrorGroupByFingerprintParams) error
 	// System resolution of every open request whose subject matches the LIKE
 	// pattern (an Event's applications, a user's applications); each resolved

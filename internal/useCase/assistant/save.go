@@ -14,11 +14,11 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/model"
 	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	appErr "github.com/cybericebox/backend/pkg/err"
@@ -323,7 +323,7 @@ func (u *UseCase) recordAudit(ctx context.Context, rec assistantModel.Save) {
 		return
 	}
 	err := u.audit(context.WithoutCancel(ctx), adminAuditUseCase.Entry{
-		ActorID: rec.Author, Permission: string(rbac.PermSelf), Method: http.MethodPost,
+		ActorID: rec.Author, Permission: string(rights.BrainUse), Method: http.MethodPost,
 		Route: "/api/assistant/sessions/:id/save", ResponseStatus: http.StatusOK,
 		Target: "exercise:" + rec.ExerciseID.String() + " source:assistant",
 	})

@@ -27,6 +27,7 @@ GET    /api/admin/assistant/statistics/events/:eventID | keys: anyOf(cyberbrain.
 PUT    /api/admin/assistant/statistics/events/:eventID | keys: anyOf(cyberbrain.stats.update,events.stats_source.update) @ platform | data: - | A.3 #51
 GET    /api/admin/audit-log | keys: platform.audit.read @ platform | data: platform.addresses.read | A.3 #52; override: owner decision 2026-11-28 Q7: the recorded client address is a platform.addresses.read answer field, masked without the key
 GET    /api/admin/audit-log/export | keys: platform.audit.read @ platform | data: platform.addresses.read | A.3 #53; override: owner decision 2026-11-28 Q7: the recorded client address is a platform.addresses.read answer field, masked without the key
+GET    /api/admin/audit-log/facets | keys: platform.audit.read @ platform | data: - | override: owner decision 2026-12-24: the filters of the journal are chosen from lists
 GET    /api/admin/client-addresses | keys: platform.addresses.read @ platform | data: - | not in A.3; override: admin API for the stored client addresses (no UI yet); owner decision 2026-11-28 Q7: platform.addresses.read
 GET    /api/admin/dashboard | keys: anyOf(events.list,infrastructure.read,exercises.elevations.read,platform.errors.read,analytics.read,users.list) @ platform | data: events.list,infrastructure.read,exercises.elevations.read,platform.errors.read,analytics.read,users.list | A.3 #54
 GET    /api/admin/errors | keys: platform.errors.read @ platform | data: - | A.3 #55
@@ -713,7 +714,7 @@ POST   /api/infrastructure/test-labs/bulk/terminate | keys: infrastructure.updat
 GET    /api/infrastructure/test-labs/facets | keys: infrastructure.read @ platform | data: - | A.3 #587
 GET    /api/mail/settings | keys: platform.settings.read @ platform | data: - | A.3 #588
 PUT    /api/mail/settings/footer | keys: platform.settings.update @ platform | data: - | A.3 #589
-POST   /api/mail/settings/footer/preview | keys: platform.settings.update @ platform | data: - | A.3 #590
+POST   /api/mail/settings/footer/preview | keys: platform.settings.read @ platform | data: - | A.3 #590; override: owner decision 2026-12-24: a preview changes nothing, so the right to view opens it
 PUT    /api/mail/settings/identity | keys: platform.settings.update @ platform | data: - | A.3 #591
 POST   /api/mail/settings/providers | keys: platform.settings.update @ platform | data: - | A.3 #592
 DELETE /api/mail/settings/providers/:providerId | keys: platform.settings.delete @ platform | data: - | A.3 #593

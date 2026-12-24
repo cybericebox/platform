@@ -138,3 +138,7 @@ func TestBoardRoute_CoverOnlyOfAShownBigTask(t *testing.T) {
 		})
 	}
 }
+
+func (participantSession) SnapshotTargets(context.Context, string, string) []adminAuditUseCase.StoredTarget {
+	return nil
+}

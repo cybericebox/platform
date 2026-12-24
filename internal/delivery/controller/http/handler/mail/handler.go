@@ -15,6 +15,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/notification/stats"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
@@ -152,7 +153,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 	platform.GET("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsRead), h.prot.RequirePermission(rbac.PermPlatformSettingsRead)), h.getPlatform)
 	platform.PUT("identity", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)), h.updatePlatformIdentity)
 	platform.PUT("footer", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)), h.updatePlatformFooter)
-	platform.POST("footer/preview", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)), h.previewPlatformFooter)
+	platform.POST("footer/preview", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsRead), h.prot.RequirePermission(rbac.PermPlatformSettingsRead)), h.previewPlatformFooter)
 	write := h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)
 	platform.POST("providers", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), write), h.createProvider)
 	platform.PUT("providers/order", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), write), h.reorderProviders)
@@ -263,6 +264,10 @@ func (h *Handler) createProvider(ctx *gin.Context) {
 		return
 	}
 	view, err := h.useCase.CreatePlatformProvider(ctx.Request.Context(), req.input(), userID)
+	if err == nil && len(view.Providers) > 0 {
+		// A new provider goes to the end of the priority order.
+		audit.AddCreated(ctx, "mail-provider", view.Providers[len(view.Providers)-1].ID.String())
+	}
 	respond(ctx, view, err)
 }
 

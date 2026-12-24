@@ -54,15 +54,21 @@ const (
 )
 
 // Admit says what the rights of a caller answer on a route. listed is false for a route without a line in the table:
-// its declaration alone (a session, a relation, a public flow) says who passes.
-func Admit(ctx context.Context, c Checker, o Objects, r Request) (v Verdict, listed bool, err error) {
+// its declaration alone (a session, a relation, a public flow) says who passes. by is the right that opened the route
+// (of alternatives, the one the caller holds), empty unless the verdict is Admitted.
+func Admit(
+	ctx context.Context,
+	c Checker,
+	o Objects,
+	r Request,
+) (v Verdict, by rights.Right, listed bool, err error) {
 	need, listed := Of(r.Method, r.Path)
 	if !listed {
-		return Refused, false, nil
+		return Refused, "", false, nil
 	}
 	objects, anywhere, err := objectsOf(ctx, o, r)
 	if err != nil {
-		return Refused, true, err
+		return Refused, "", true, err
 	}
 	// holds answers one right: held and awake on one of the objects (or somewhere), or held and asleep.
 	holds := func(right rights.Right) (Verdict, error) {
@@ -98,28 +104,34 @@ func Admit(ctx context.Context, c Checker, o Objects, r Request) (v Verdict, lis
 	for _, right := range need.All {
 		got, err := holds(right)
 		if err != nil || got == Refused {
-			return Refused, true, err
+			return Refused, "", true, err
 		}
 		if got == SecondFactorNeeded {
 			verdict = SecondFactorNeeded
 		}
 	}
 	if len(need.Any) == 0 {
-		return verdict, true, nil
+		if verdict == Admitted && len(need.All) > 0 {
+			by = need.All[0]
+		}
+		return verdict, by, true, nil
 	}
 	best := Refused
 	for _, right := range need.Any {
 		got, err := holds(right)
 		switch {
 		case err != nil:
-			return Refused, true, err
+			return Refused, "", true, err
 		case got == Admitted:
-			return verdict, true, nil
+			if verdict == Admitted {
+				by = right
+			}
+			return verdict, by, true, nil
 		case got == SecondFactorNeeded:
 			best = SecondFactorNeeded
 		}
 	}
-	return best, true, nil
+	return best, "", true, nil
 }
 
 // objectsOf resolves what the scope of the declaration addresses. anywhere is true when the route names no single

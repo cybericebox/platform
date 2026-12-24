@@ -120,7 +120,7 @@ func (h *Handler) bulkArchive(ctx *gin.Context) {
 		out.Results = append(out.Results, item)
 		_ = h.useCase.RecordAdminAction(ctx.Request.Context(), adminAuditUseCase.Entry{
 			ActorID:        claims.UserID,
-			Permission:     string(rbac.PermEventsWrite),
+			Permission:     audit.Permission(ctx, rbac.PermEventsWrite),
 			Method:         ctx.Request.Method,
 			Route:          ctx.FullPath(),
 			ResponseStatus: status,

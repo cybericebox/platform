@@ -91,6 +91,39 @@ func TestARouteOpensByTheRightsOfItsObject(t *testing.T) {
 	}
 }
 
+// The journal keeps the right that opened the route: of alternatives the one the caller holds, and the first one the
+// route names when nobody was let in.
+func TestTheAuditKeepsTheRightThatLetTheRequestIn(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const route = "/events/:id/manage/answer-files"
+	event := uuid.Must(uuid.NewV7())
+	for name, tc := range map[string]struct {
+		held []rights.Right
+		want string
+	}{
+		"the second alternative": {[]rights.Right{rights.EventSee, rights.EventOpen, rights.EventTeamsView, rights.EventTeamsEdit}, "event.teams.edit"},
+		"the first alternative":  {[]rights.Right{rights.EventSee, rights.EventOpen, rights.EventParticipantsView, rights.EventParticipantsEdit}, "event.participants.edit"},
+		"refused":                {[]rights.Right{rights.EventSee}, "event.participants.edit"},
+	} {
+		uc := &fakeUseCase{sessionResult: &authUseCase.SessionAuthResult{Claims: authModel.AuthClaims{
+			SessionID: uuid.Must(uuid.NewV7()), UserID: uuid.Must(uuid.NewV7())}}}
+		p := protection.New(protection.Dependencies{
+			UseCase: uc, Factors: rights.FactorsOff,
+			Rights: eventStore{event: event, role: rights.Grant{Rights: tc.held}},
+		})
+		r := gin.New()
+		r.Use(response.WithErrorHandler)
+		r.POST(route, p.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), p.RequirePermission("self")),
+			func(c *gin.Context) { c.Status(http.StatusOK) })
+		req := httptest.NewRequest(http.MethodPost, replaceID(route, event), nil)
+		req.AddCookie(&http.Cookie{Name: authModel.SessionCookie, Value: "session"})
+		r.ServeHTTP(httptest.NewRecorder(), req)
+		if len(uc.auditEntries) != 1 || uc.auditEntries[0].Permission != tc.want {
+			t.Errorf("%s: %+v, want %s", name, uc.auditEntries, tc.want)
+		}
+	}
+}
+
 // allStore gives full access.
 type allStore struct{ eventStore }
 

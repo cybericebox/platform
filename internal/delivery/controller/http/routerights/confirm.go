@@ -112,7 +112,6 @@ var confirmations = map[string]Confirmation{
 	"PUT /settings/test-runs":                                           ConfirmNever,
 	"DELETE /settings/test-runs":                                        ConfirmNever,
 	"PUT /mail/settings/footer":                                         ConfirmNever,
-	"POST /mail/settings/footer/preview":                                ConfirmNever,
 	"POST /users/bulk/unblock":                                          ConfirmNever,
 }
 

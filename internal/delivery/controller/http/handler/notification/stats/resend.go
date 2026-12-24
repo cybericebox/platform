@@ -70,7 +70,7 @@ func (h *Handler) resendDispatches(ctx *gin.Context) {
 		out.Results = append(out.Results, item)
 		_ = h.useCase.RecordAdminAction(ctx.Request.Context(), adminAuditUseCase.Entry{
 			ActorID:        claims.UserID,
-			Permission:     string(rbac.PermNotificationsBroadcast),
+			Permission:     audit.Permission(ctx, rbac.PermNotificationsBroadcast),
 			Method:         ctx.Request.Method,
 			Route:          ctx.FullPath(),
 			ResponseStatus: status,

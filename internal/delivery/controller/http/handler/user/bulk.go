@@ -233,7 +233,7 @@ func (h *Handler) auditBulkItem(
 	status int,
 ) {
 	_ = h.useCase.RecordAdminAction(ctx.Request.Context(), adminAuditUseCase.Entry{
-		ActorID: actor, Permission: string(permission), Method: ctx.Request.Method,
+		ActorID: actor, Permission: audit.Permission(ctx, permission), Method: ctx.Request.Method,
 		Route: ctx.FullPath(), ResponseStatus: status, Target: "user:" + target.String(),
 	})
 }

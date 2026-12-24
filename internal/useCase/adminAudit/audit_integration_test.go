@@ -2,6 +2,7 @@ package adminAudit_test
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -50,25 +51,52 @@ func TestListAdminActionsFiltersAndPages(t *testing.T) {
 		f    adminAudit.Filter
 		want int
 	}{
-		"all":             {adminAudit.Filter{}, 5},
-		"actor":           {adminAudit.Filter{ActorID: uuid.NullUUID{UUID: actorA, Valid: true}}, 3},
-		"permission":      {adminAudit.Filter{Permission: "events.write"}, 2},
-		"route contains":  {adminAudit.Filter{Route: "/manage/teams"}, 2},
-		"route with %":    {adminAudit.Filter{Route: "100%"}, 0},
-		"method":          {adminAudit.Filter{Method: "delete"}, 2},
-		"status exact":    {adminAudit.Filter{StatusMin: 409, StatusMax: 409}, 1},
-		"status 2xx":      {adminAudit.Filter{StatusMin: 200, StatusMax: 299}, 2},
-		"status 4xx":      {adminAudit.Filter{StatusMin: 400, StatusMax: 499}, 2},
-		"status 5xx":      {adminAudit.Filter{StatusMin: 500, StatusMax: 599}, 1},
-		"kind event":      {adminAudit.Filter{TargetKind: "event"}, 2},
-		"kind team":       {adminAudit.Filter{TargetKind: "team"}, 2},
-		"kind vent (not)": {adminAudit.Filter{TargetKind: "vent"}, 0},
-		"kind userID":     {adminAudit.Filter{TargetKind: "userID"}, 2},
-		"target id":       {adminAudit.Filter{TargetID: event1}, 2},
-		"kind and id":     {adminAudit.Filter{TargetKind: "agent", TargetID: "ag1"}, 1},
+		"all":                   {adminAudit.Filter{}, 5},
+		"actor":                 {adminAudit.Filter{ActorIDs: []uuid.UUID{actorA}}, 3},
+		"two actors":            {adminAudit.Filter{ActorIDs: []uuid.UUID{actorA, actorB}}, 5},
+		"permission":            {adminAudit.Filter{Permissions: []string{"events.write"}}, 2},
+		"two permissions":       {adminAudit.Filter{Permissions: []string{"events.write", "users.delete"}}, 3},
+		"route exact":           {adminAudit.Filter{Routes: []string{"/users/:userID"}}, 1},
+		"route not contained":   {adminAudit.Filter{Routes: []string{"/manage/teams"}}, 0},
+		"two routes":            {adminAudit.Filter{Routes: []string{"/users/:userID", "/infrastructure/agents"}}, 2},
+		"method":                {adminAudit.Filter{Methods: []string{"DELETE"}}, 2},
+		"two methods":           {adminAudit.Filter{Methods: []string{"DELETE", "PATCH"}}, 3},
+		"status exact":          {adminAudit.Filter{Statuses: []int32{409}}, 1},
+		"status 2xx":            {adminAudit.Filter{StatusClasses: []int32{2}}, 2},
+		"status 4xx":            {adminAudit.Filter{StatusClasses: []int32{4}}, 2},
+		"status 5xx":            {adminAudit.Filter{StatusClasses: []int32{5}}, 1},
+		"code or class":         {adminAudit.Filter{Statuses: []int32{409}, StatusClasses: []int32{5}}, 2},
+		"kind event":            {adminAudit.Filter{TargetKinds: []string{"event"}}, 2},
+		"kind vent (not)":       {adminAudit.Filter{TargetKinds: []string{"vent"}}, 0},
+		"kind of a route param": {adminAudit.Filter{TargetKinds: []string{"user"}}, 2},
+		"two kinds":             {adminAudit.Filter{TargetKinds: []string{"user", "agent"}}, 3},
+		"target id":             {adminAudit.Filter{TargetIDs: []string{event1}}, 2},
+		"two target ids":        {adminAudit.Filter{TargetIDs: []string{"t9", "ag1"}}, 2},
+		"kind and id":           {adminAudit.Filter{TargetKinds: []string{"agent"}, TargetIDs: []string{"ag1"}}, 1},
 	} {
 		if got := count(c.f); got != c.want {
 			t.Errorf("%s: %d rows, want %d", name, got, c.want)
+		}
+	}
+	for name, c := range map[string]struct {
+		field string
+		f     adminAudit.Filter
+		want  map[string]int64
+	}{
+		"permission ignores its own filter": {adminAudit.FacetPermission, adminAudit.Filter{Permissions: []string{"users.delete"}},
+			map[string]int64{"events.write": 2, "users.delete": 1, "users.role.write": 1, "infrastructure.write": 1}},
+		"method under another filter": {adminAudit.FacetMethod, adminAudit.Filter{Permissions: []string{"events.write"}},
+			map[string]int64{"POST": 1, "DELETE": 1}},
+		"status by code and class": {adminAudit.FacetStatus, adminAudit.Filter{Methods: []string{"POST"}},
+			map[string]int64{"4xx": 1, "409": 1, "5xx": 1, "500": 1}},
+		"target kind": {adminAudit.FacetTargetKind, adminAudit.Filter{},
+			map[string]int64{"user": 2, "event": 2, "team": 2, "agent": 1}},
+		"route": {adminAudit.FacetRoute, adminAudit.Filter{ActorIDs: []uuid.UUID{actorB}},
+			map[string]int64{"/events/:id/manage/teams": 1, "/events/:id/manage/teams/:teamID": 1}},
+	} {
+		got, err := uc.FacetAdminActions(ctx, c.field, c.f)
+		if err != nil || !maps.Equal(got, c.want) {
+			t.Errorf("facet %s: %v %v, want %v", name, got, err, c.want)
 		}
 	}
 	from, to := t0.Add(2*time.Minute), t0.Add(4*time.Minute)
@@ -111,9 +139,9 @@ func TestListAdminActionsFiltersAndPages(t *testing.T) {
 	}{
 		"all":           {adminAudit.Filter{}, 5},
 		"paged ignored": {adminAudit.Filter{Limit: 2, Cursor: seenCursor(t, uc)}, 5},
-		"actor":         {adminAudit.Filter{ActorID: uuid.NullUUID{UUID: actorA, Valid: true}}, 3},
-		"4xx":           {adminAudit.Filter{StatusMin: 400, StatusMax: 499}, 2},
-		"none":          {adminAudit.Filter{TargetKind: "nope"}, 0},
+		"actor":         {adminAudit.Filter{ActorIDs: []uuid.UUID{actorA}}, 3},
+		"4xx":           {adminAudit.Filter{StatusClasses: []int32{4}}, 2},
+		"none":          {adminAudit.Filter{TargetKinds: []string{"nope"}}, 0},
 	} {
 		n, err := uc.CountAdminActions(ctx, c.f)
 		if err != nil || n != c.want {
@@ -126,7 +154,7 @@ func TestListAdminActionsFiltersAndPages(t *testing.T) {
 	truncated, err := uc.ExportAdminActions(
 		ctx,
 		adminAudit.Filter{Limit: 1, Cursor: "ignored"},
-		func(postgres.AdminAuditLog) error { exported++; return nil },
+		func(postgres.AdminAuditLog, []adminAudit.Target) error { exported++; return nil },
 	)
 	if err != nil || truncated || exported != 5 {
 		t.Fatalf("export: %d rows truncated=%v err=%v", exported, truncated, err)
@@ -207,7 +235,7 @@ func TestRecordedChangesNeverStoreASecret(t *testing.T) {
 	}
 	page, err := uc.ListAdminActions(
 		ctx,
-		adminAudit.Filter{ActorID: uuid.NullUUID{UUID: actor, Valid: true}},
+		adminAudit.Filter{ActorIDs: []uuid.UUID{actor}},
 	)
 	if err != nil || len(page.Items) != 2 {
 		t.Fatalf("list: %d %v", len(page.Items), err)

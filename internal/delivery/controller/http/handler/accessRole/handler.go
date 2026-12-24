@@ -13,6 +13,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
@@ -382,6 +383,7 @@ func (h *Handler) createRole(c *gin.Context) {
 		response.AbortWithError(c, err)
 		return
 	}
+	audit.AddCreated(c, "role", role.Key)
 	response.AbortWithData(c, roleOf(role))
 }
 
@@ -522,6 +524,8 @@ func (h *Handler) grant(c *gin.Context) {
 			response.AbortWithError(c, err)
 			return
 		}
+		// Given by address: the person is not named, only the role.
+		audit.AddCreated(c, "role", req.Role)
 		response.AbortWithSuccess(c)
 		return
 	}
@@ -531,6 +535,7 @@ func (h *Handler) grant(c *gin.Context) {
 		response.AbortWithError(c, err)
 		return
 	}
+	audit.AddCreated(c, "grant", id.String())
 	response.AbortWithData(c, createdResponse{ID: id})
 }
 

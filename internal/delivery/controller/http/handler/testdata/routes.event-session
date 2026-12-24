@@ -23,6 +23,7 @@ GET /api/admin/assistant/statistics/events/:eventID | refused
 PUT /api/admin/assistant/statistics/events/:eventID | refused
 GET /api/admin/audit-log | refused
 GET /api/admin/audit-log/export | refused
+GET /api/admin/audit-log/facets | refused
 GET /api/admin/client-addresses | refused
 GET /api/admin/dashboard | refused
 GET /api/admin/errors | refused
