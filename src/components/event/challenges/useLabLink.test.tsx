@@ -71,6 +71,19 @@ describe("useLabLink", () => {
         expect(openLink).toHaveBeenCalledWith("e", "c1", "web", 80, false);
     });
 
+    it("asks for the screen of a virtual machine and names the screen when it cannot open", async () => {
+        function ScreenProbe() {
+            const {state, open} = useLabLink("e", "c1");
+            return <><button onClick={() => open("desktop", 0, undefined, true)}>screen</button><output>{state.status === "error" ? labLinkErrorMessage(state.error, state.screen) : state.status}</output></>;
+        }
+        openLink.mockRejectedValue(new Error("no screen"));
+        renderProbe(<ScreenProbe />);
+        fireEvent.click(screen.getByText("screen")); await flush();
+        expect(openLink).toHaveBeenCalledWith("e", "c1", "desktop", 0, false, undefined, true);
+        expect(screen.getByRole("status").textContent).toBe("Екран недоступний. Спробуйте трохи пізніше.");
+        expect(tab.close).toHaveBeenCalled();
+    });
+
     it("uses a different tab name on every click", async () => {
         renderProbe(<Probe />);
         fireEvent.click(screen.getByText("open")); await flush();

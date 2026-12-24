@@ -296,14 +296,15 @@ export async function getOwnChallengeLab(eventID: string, challengeID: string): 
 // The grant is short-lived, so it is fetched on every click and never kept. The page posts it in a form body
 // (never in a URL) and the lab proxy turns it into its own cookie on the lab domain; the platform sets none.
 // Staff testing tasks as the moderators team use the manage route.
-export async function openLabLink(eventID: string, challengeID: string, device: string, port: number, moderators = false, expectedLab?: Pick<LabLifecycle, "ID" | "Revision">): Promise<{url: string; grant: string; expiresAt: number; labID: string | null; revision: string | null}> {
+export async function openLabLink(eventID: string, challengeID: string, device: string, port: number, moderators = false, expectedLab?: Pick<LabLifecycle, "ID" | "Revision">, screen = false): Promise<{url: string; grant: string; expiresAt: number; labID: string | null; revision: string | null}> {
     const path = moderators
         ? `${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/labs/moderators/challenges/${encodeURIComponent(challengeID)}`
         : `${baseUrl(eventID)}/${encodeURIComponent(challengeID)}`;
     const response = await fetch(`${path}/lab/link`, {
         method: "POST", credentials: "include", cache: "no-store",
         headers: {Accept: "application/json", "Content-Type": "application/json"},
-        body: JSON.stringify({Device: device, Port: port}),
+        // The screen of a virtual machine has no port: it is asked for by its access kind.
+        body: JSON.stringify(screen ? {Device: device, Access: "vnc"} : {Device: device, Port: port}),
     });
     if (!response.ok) throw await failure(response);
     const schema = z.object({

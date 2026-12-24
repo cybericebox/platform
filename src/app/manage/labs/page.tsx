@@ -6,8 +6,9 @@ import {eventVpnFileName} from "@/utils/wireguard";
 import Link from "next/link";
 import {Fragment, useState, type FormEvent, type ReactNode} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {AlertTriangle, ChevronDown, Download, Layers, ListChecks, RotateCcw} from "lucide-react";
+import {AlertTriangle, ChevronDown, Download, Layers, ListChecks, Monitor, RotateCcw} from "lucide-react";
 import {toast} from "react-hot-toast";
+import {labLinkErrorMessage, useLabLink} from "@/components/event/challenges/useLabLink";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {isOverloadOrRateLimit} from "@/api/apiErrors";
 import {
@@ -88,6 +89,16 @@ function ScheduleSection({eventID, labs, canManage}: {eventID: string; labs: Man
     </form>;
 }
 
+// A screen is never a bare link: it opens with a grant asked for on the click.
+function ModeratorScreen({eventID, challengeID, device, ready}: {eventID: string; challengeID: string; device: string; ready: boolean}) {
+    const link = useLabLink(eventID, challengeID, true);
+    if (!ready) return <span role="status">{t("challenges.machines.starting")}</span>;
+    return <>
+        <EventButton className="ib-btn ib-btn--sm" type="button" busy={link.state.status === "pending"} busyLabel={t("challenges.machines.opening")} onClick={() => link.open(device, 0, undefined, true)}><Monitor size={14} aria-hidden="true" />{t("challenges.machines.screen")}</EventButton>
+        {link.state.status === "error" && <small className="event-stands__error" role="alert">{labLinkErrorMessage(link.state.error, true)}</small>}
+    </>;
+}
+
 function ModeratorChallengesDialog({eventID, open, onClose}: {eventID: string; open: boolean; onClose: () => void}) {
     const challenges = useQuery({queryKey: ["event-management-labs-moderator-challenges", eventID], queryFn: () => getModeratorChallenges(eventID), enabled: open, refetchOnWindowFocus: false});
     const [runtime, setRuntime] = useState<Record<string, LabRuntime | "loading" | "error">>({});
@@ -112,7 +123,7 @@ function ModeratorChallengesDialog({eventID, open, onClose}: {eventID: string; o
                     {challenge.Lab ? <div className="event-stands__challenge-lab"><StatusBadge label={labStatusLabel[challenge.Lab.Status]} tone={labStatusTone[challenge.Lab.Status]} />{challenge.Lab.Status === "ready" && lab === undefined && <button className="ib-btn ib-btn--sm" type="button" onClick={() => void loadLab(challenge.ChallengeID)}>{t("manage.labs.moderators.showAddresses")}</button>}</div> : <small className="event-participants-table__dim">{t("manage.labs.moderators.noLab")}</small>}
                     {lab === "loading" && <EventLoading compact label={t("manage.labs.moderators.addressesLoading")} />}
                     {lab === "error" && <small className="event-stands__error">{t("manage.labs.moderators.labFailed")} <button className="ib-btn ib-btn--sm" type="button" onClick={() => void loadLab(challenge.ChallengeID)}>{t("common.retry")}</button></small>}
-                    {lab && typeof lab === "object" && (lab.Access.length === 0 ? <small className="event-participants-table__dim">{noWebText(lab.Gateways)}</small> : <ul className="event-stands__access">{lab.Access.map(entry => <li key={`${entry.Device}-${entry.Protocol}-${entry.Port}`}><span>{entry.Protocol === "terminal" ? t("manage.labs.moderators.accessTerminal", {device: entry.Device}) : `${entry.Device}:${entry.Port}`}</span>{entry.URL ? <a href={entry.URL} target="_blank" rel="noreferrer">{entry.URL}</a> : <span>{entry.Protocol}</span>}</li>)}</ul>)}
+                    {lab && typeof lab === "object" && (lab.Access.length === 0 ? <small className="event-participants-table__dim">{noWebText(lab.Gateways)}</small> : <ul className="event-stands__access">{lab.Access.map(entry => <li key={`${entry.Device}-${entry.Protocol}-${entry.Port}`}><span>{entry.Protocol === "terminal" ? t("manage.labs.moderators.accessTerminal", {device: entry.Device}) : entry.Protocol === "vnc" ? t("manage.labs.moderators.accessScreen", {device: entry.Device}) : `${entry.Device}:${entry.Port}`}</span>{entry.Protocol === "vnc" ? <ModeratorScreen eventID={eventID} challengeID={challenge.ChallengeID} device={entry.Device} ready={!!entry.URL} /> : entry.URL ? <a href={entry.URL} target="_blank" rel="noreferrer">{entry.URL}</a> : <span>{entry.Protocol}</span>}</li>)}</ul>)}
                 </li>;
             })}</ul>}
     </ManageDialog>;

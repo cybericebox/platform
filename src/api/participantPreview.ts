@@ -72,7 +72,7 @@ export async function getPreviewLab(eventID: string, selectionID: string) {
     return lab.Expired || lab.Removing || !lab.Ready ? {...lab, Ready: false, Access: []} : lab;
 }
 export const getPreviewVPNConfig = async (eventID: string, selectionID: string) => (await request(eventID, `${selectionPath(selectionID)}/vpn`, z.object({Config: z.string()}))).Config;
-export async function openPreviewLabLink(eventID: string, selectionID: string, Device: string, Port: number) {
-    const result = await request(eventID, `${selectionPath(selectionID)}/proxy`, z.object({URL: z.string().refine(value => !/[?#]/.test(value)), Grant: z.string().min(1), ExpiresAt: z.string()}), "POST", {Device, Port});
+export async function openPreviewLabLink(eventID: string, selectionID: string, Device: string, Port: number, screen = false) {
+    const result = await request(eventID, `${selectionPath(selectionID)}/proxy`, z.object({URL: z.string().refine(value => !/[?#]/.test(value)), Grant: z.string().min(1), ExpiresAt: z.string()}), "POST", screen ? {Device, Access: "vnc"} : {Device, Port});
     return {url: result.URL, grant: result.Grant, expiresAt: Date.parse(result.ExpiresAt), labID: null, revision: null};
 }

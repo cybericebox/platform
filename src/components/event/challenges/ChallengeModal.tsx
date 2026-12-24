@@ -3,7 +3,7 @@
 import {useNativeDialogLayer} from "@/components/ui/useNativeDialogLayer";
 import {useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode, useLayoutEffect} from "react";
 import {ChallengeSolvesTab} from "./ChallengeSolvesTab";
-import {MachineList, TaskSolves} from "./TaskParts";
+import {isScreen, MachineList, TaskSolves} from "./TaskParts";
 import {labAccessScope} from "./labAccessScope";
 import {LabControls} from "./LabControls";
 import {ChallengeLabStatus} from "./ChallengeLabStatus";
@@ -118,7 +118,8 @@ function ModeratorsBlock({lab, lifecycle, infrastructure}: {lab: LabRuntime | un
     const access = hasCurrentRuntime(lab, lifecycle) ? lab?.Access ?? [] : [];
     const methods = [
         access.some(item => !item.URL && !/^https?$/i.test(item.Protocol)) && t("challenges.moderators.access.vpn"),
-        access.some(item => !!item.URL || /^https?$/i.test(item.Protocol)) && t("challenges.moderators.access.web"),
+        access.some(item => !isScreen(item) && (!!item.URL || /^https?$/i.test(item.Protocol))) && t("challenges.moderators.access.web"),
+        access.some(isScreen) && t("challenges.moderators.access.screen"),
     ].filter(Boolean);
     return <section className="event-cmodal__mods" aria-label={t("challenges.moderators.only")}>
         <p className="event-cmodal__mods-caption">{t("challenges.moderators.only")}</p>
@@ -572,7 +573,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     };
     const openersOf = (placeholders: SnapshotPlaceholder[]) => Object.fromEntries(placeholders.filter(item => item.kind === "external.link").map(item => {
         const access = runtime?.Access.find(access => access.Device === item.device_name);
-        return [item.key, (destinationURL?: string) => {if (access) labLink.open(access.Device, access.Port, destinationURL);}];
+        return [item.key, (destinationURL?: string) => {if (access) labLink.open(access.Device, access.Port, destinationURL, ...(isScreen(access) ? [true] as const : []));}];
     }));
     const openVariables = openersOf(challenge?.Snapshot.placeholders ?? []);
     const files = challenge ? challengeFiles(challenge) : [];
@@ -644,15 +645,19 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 </section>}
                 {!noPreviewRun && <EventLoadError compact error={runtimeFailure} message={t("challenges.lab.unavailable")} onRetry={() => void retryRuntime()} />}
             </div>;
+    const openMachine = (device: string, port: number, screen?: boolean) => screen ? labLink.open(device, port, undefined, true) : labLink.open(device, port);
+    // A task in the dialog has no machine list (its web links are in the text): the screens of virtual machines get one.
+    const screens = challenge?.Infrastructure && !runtimeWithdrawn && (moderators || labBlocked.length === 0) && hasCurrentRuntime(runtime, effectiveLifecycle) ? (runtime?.Access ?? []).filter(isScreen) : [];
     const standState = challenge && <>
                 {challenge.Infrastructure && (!isPreview || previewRunStarted) && (!moderators || isPreview) && <ChallengeLabStatus lab={runtime} lifecycle={effectiveLifecycle} withdrawn={runtimeWithdrawn} error={runtimeFailure} onRetry={() => void lab.refetch()} />}
-                {labLink.state.status === "error" && <EventLoadError compact className="event-cmodal__lab-error" error={labLink.state.error} message={labLinkErrorMessage(labLink.state.error)} onRetry={labLink.retry} />}
+                {labLink.state.status === "error" && <EventLoadError compact className="event-cmodal__lab-error" error={labLink.state.error} message={labLinkErrorMessage(labLink.state.error, labLink.state.screen)} onRetry={labLink.retry} />}
                 {challenge.Infrastructure && (!isPreview || previewRunStarted) && (!moderators || isPreview) && effectiveLifecycle && !runtimeWithdrawn && !preview.active && <LabControls key={effectiveLifecycle.ID} eventID={eventID} lab={effectiveLifecycle} onRefresh={() => void lab.refetch()} />}
+                {!inline && screens.length > 0 && <MachineList access={screens} onOpen={openMachine} />}
                 {moderatorPresentation && <ModeratorsBlock lab={runtime} lifecycle={effectiveLifecycle ?? null} infrastructure={!!challenge.Infrastructure} />}
     </>;
     const machines = challenge && <>
                 {inline && challenge.Infrastructure && labBlocked.length > 0 && !moderators && <section className="event-machines"><BlockedLines items={labBlocked} /></section>}
-                {inline && challenge.Infrastructure && runtime && !runtimeWithdrawn && (moderators || labBlocked.length === 0) && <MachineList access={runtime.Access} connectVpn={vpn.available && vpn.connected !== true ? vpn.openVpn : undefined} onOpen={(device, port) => labLink.open(device, port)} />}
+                {inline && challenge.Infrastructure && runtime && !runtimeWithdrawn && (moderators || labBlocked.length === 0) && <MachineList access={runtime.Access} connectVpn={vpn.available && vpn.connected !== true ? vpn.openVpn : undefined} onOpen={openMachine} />}
     </>;
     const content = labOnly ? challenge && <>
         {showTask ? <>{standState}{machines}</> : setupBlock}
