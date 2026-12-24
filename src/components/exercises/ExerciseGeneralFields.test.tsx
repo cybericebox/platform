@@ -21,7 +21,7 @@ describe("ExerciseGeneralFields", () => {
     expect(screen.getByDisplayValue("Web 101")).toBeEnabled()
     expect(screen.getByLabelText("ed.a.general.description.label").tagName).toBe("TEXTAREA")
     expect(screen.getByRole("textbox", { name: "ed.a.general.note.label" })).toHaveValue("Day one")
-    expect(screen.getAllByRole("button", { name: "ui.help" })).toHaveLength(7)
+    expect(screen.getAllByRole("button", { name: "ui.help" })).toHaveLength(6)
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
   })
 
@@ -41,8 +41,8 @@ describe("ExerciseGeneralFields", () => {
 
   it("reads natural selectable values without a duplicate Name or disabled form", () => {
     render(<Harness disabled />)
-    // The name is read in the page header; here it is only written on the drawn cover.
-    expect(screen.queryByText("Web 101", { ignore: ".ib-cover__title" })).not.toBeInTheDocument()
+    // The name is read in the page header.
+    expect(screen.queryByText("Web 101")).not.toBeInTheDocument()
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
     expect(screen.getByText("About")).toBeInTheDocument()
     expect(screen.getByText("Day one")).toBeInTheDocument()
@@ -52,16 +52,16 @@ describe("ExerciseGeneralFields", () => {
   it("shows every read field in the same outlined box as its edit field, never as loose text", () => {
     render(<Harness disabled />)
     for (const text of ["About", "Day one", "web"]) expect(screen.getByText(text).closest("[data-read-field]")).toHaveClass("general-read-box")
-    // The cover is a picture, uploaded or drawn, not a read field; an empty list of module files is one.
+    // An empty list of module files is one of them.
     expect(document.querySelectorAll("[data-read-field]")).toHaveLength(5)
   })
 
   it.each([true, false])("exposes read sections to heading navigation (private notes=%s)", (showNotes) => {
     render(<Harness disabled showNotes={showNotes} />)
     const titles = (level: number) => screen.getAllByRole("heading", { level }).map((heading) => heading.textContent)
-    expect(titles(2)).toEqual(["ed.a.general.section.authors", "ed.a.general.cover.label", "ed.a.general.section.participant"])
-    // The administrator's note opens the authors' part.
-    expect(titles(3)).toEqual([...(showNotes ? ["ed.a.general.note.label"] : []), "ed.a.general.description.label", "ed.a.general.tags.label", "ed.a.general.story.label", "ed.a.general.files.label"])
+    expect(titles(2)).toEqual(["ed.a.general.section.authors", "ed.a.general.section.participant"])
+    // The administrator's note closes the authors' part.
+    expect(titles(3)).toEqual(["ed.a.general.description.label", "ed.a.general.tags.label", ...(showNotes ? ["ed.a.general.note.label"] : []), "ed.a.general.story.label", "ed.a.general.files.label"])
     expect(screen.queryByRole("heading", { name: "ed.a.general.name.label" })).not.toBeInTheDocument()
   })
 
