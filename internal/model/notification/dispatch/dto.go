@@ -117,7 +117,11 @@ type DispatchTarget struct {
 	Transport     string
 	Recipient     string
 	FallbackError string
-	UpdatedAt     time.Time
+	// ReasonCode and FallbackReasonCode are the platform's codes of Error and FallbackError (Reason*); empty for a
+	// reply of a mail server and for rows stored before there were codes.
+	ReasonCode         string
+	FallbackReasonCode string
+	UpdatedAt          time.Time
 }
 
 // DispatchDetail is a dispatch plus its targets.

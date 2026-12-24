@@ -108,7 +108,7 @@ func (h *Handler) Handle(
 		AssetSrc: cidSrc,
 	})
 	if err != nil {
-		return err
+		return dispatchModel.WithReason(dispatchModel.ReasonTemplateRenderFailed, err)
 	}
 	inline, err := h.loadInline(ctx, composed.Assets, brand)
 	if err != nil {
@@ -187,7 +187,8 @@ func (h *Handler) loadInline(ctx context.Context, assets []render.Asset, brand B
 		return data, f.ContentType, err
 	})
 	if errors.Is(err, errInlineTooLarge) {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Inline images exceed email size limit").Err()
+		return nil, dispatchModel.WithReason(dispatchModel.ReasonInlineImagesTooLarge,
+			model.ErrPlatform.WithError(err).WithMessage("Inline images exceed email size limit").Err())
 	}
 	return parts, err
 }

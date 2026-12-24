@@ -73,11 +73,11 @@ func (h *Handler) Handle(
 	}
 	title, err := render.RenderText(tmpl.Title, vars)
 	if err != nil {
-		return err
+		return dispatchModel.WithReason(dispatchModel.ReasonTemplateRenderFailed, err)
 	}
 	body, err := render.RenderHTML(tmpl.Body, vars)
 	if err != nil {
-		return err
+		return dispatchModel.WithReason(dispatchModel.ReasonTemplateRenderFailed, err)
 	}
 	// The server keeps the body to the small in-app format; the browser sanitizes again, but is not the only defence.
 	body = inAppModel.SanitizeBody(body)
@@ -86,16 +86,16 @@ func (h *Handler) Handle(
 	enVars := inappdefaults.EnglishVars(vars)
 	titleEn, err := render.RenderText(tmpl.TitleEn, enVars)
 	if err != nil {
-		return err
+		return dispatchModel.WithReason(dispatchModel.ReasonTemplateRenderFailed, err)
 	}
 	bodyEn, err := render.RenderHTML(tmpl.BodyEn, enVars)
 	if err != nil {
-		return err
+		return dispatchModel.WithReason(dispatchModel.ReasonTemplateRenderFailed, err)
 	}
 	bodyEn = inAppModel.SanitizeBody(bodyEn)
 	link, err := render.RenderText(tmpl.Link, vars)
 	if err != nil {
-		return err
+		return dispatchModel.WithReason(dispatchModel.ReasonTemplateRenderFailed, err)
 	}
 	// What the variables turned into is checked again: a value may not become a javascript: link.
 	if !inAppModel.ValidLink(link, false) {

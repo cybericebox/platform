@@ -14,6 +14,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/dispatchRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/siteBannerRepo"
 	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
+	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
 	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
 	"github.com/cybericebox/backend/internal/testhelpers"
@@ -173,15 +174,34 @@ func TestBroadcast_DispatchesLinkAndCounters(t *testing.T) {
 	rtExec(t, db, `UPDATE notification_dispatches SET status = 'done' WHERE id = $1`, dc)
 	rtExec(t, db, `INSERT INTO notification_dispatch_targets (dispatch_id, channel, status, error) VALUES ($1, 'email', 'done', 'skipped')`, dc)
 
+	// d's letter was skipped as the journal records it now: its own status, with the reason and its code.
+	d := mustSeedUser(t, db, "bc-link-d@test.test")
+	dd := uuid.Must(uuid.NewV7())
+	if err := dispatches.CreateForBroadcast(ctx, dd, "broadcast", d, nil, &bc.ID); err != nil {
+		t.Fatal(err)
+	}
+	rtExec(t, db, `UPDATE notification_dispatches SET status = 'done' WHERE id = $1`, dd)
+	if err := dispatches.UpsertTarget(ctx, dd, notificationTypes.NotificationChannelEmail, dispatchRepo.TargetResult{
+		Status: dispatchModel.TargetStatusSkipped, Error: "skipped", ReasonCode: dispatchModel.ReasonSkippedReservedDomain,
+		Note: dispatchModel.DeliveryNote{FallbackError: "blocked", FallbackReasonCode: dispatchModel.ReasonSMTPDestinationBlocked},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := dispatches.ListTargets(ctx, dd)
+	if err != nil || len(stored) != 1 || stored[0].ReasonCode != dispatchModel.ReasonSkippedReservedDomain ||
+		stored[0].FallbackReasonCode != dispatchModel.ReasonSMTPDestinationBlocked {
+		t.Fatalf("stored codes = %+v err %v", stored, err)
+	}
+
 	got, err := repo.Get(ctx, bc.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.SentCount != 1 || got.FailedCount != 1 || got.SkippedCount != 1 || got.Status != broadcastModel.StatusSending {
+	if got.SentCount != 1 || got.FailedCount != 1 || got.SkippedCount != 2 || got.Status != broadcastModel.StatusSending {
 		t.Fatalf("counters = sent %d failed %d skipped %d status %s", got.SentCount, got.FailedCount, got.SkippedCount, got.Status)
 	}
 	list, err := repo.List(ctx, broadcastModel.ListFilter{Limit: 10})
-	if err != nil || len(list) != 1 || list[0].SentCount != 1 || list[0].FailedCount != 1 || list[0].SkippedCount != 1 {
+	if err != nil || len(list) != 1 || list[0].SentCount != 1 || list[0].FailedCount != 1 || list[0].SkippedCount != 2 {
 		t.Fatalf("history counters = %+v err %v", list, err)
 	}
 	queued, err := repo.QueuedUserIDs(ctx, bc.ID)
@@ -189,7 +209,7 @@ func TestBroadcast_DispatchesLinkAndCounters(t *testing.T) {
 		t.Fatalf("queued = %v err %v", queued, err)
 	}
 	deliveries, err := repo.Deliveries(ctx, bc.ID, "", 10, 0)
-	if err != nil || len(deliveries) != 3 || deliveries[0].TargetStatus != "error" || deliveries[0].Error != "mailbox full" {
+	if err != nil || len(deliveries) != 4 || deliveries[0].TargetStatus != "error" || deliveries[0].Error != "mailbox full" {
 		t.Fatalf("deliveries = %+v err %v (failures must come first)", deliveries, err)
 	}
 	info, err := dispatches.Get(ctx, da)

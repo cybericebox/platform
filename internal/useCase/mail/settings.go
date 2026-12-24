@@ -186,10 +186,12 @@ type (
 
 	// TestResult reports a synchronous test send to the current user.
 	TestResult struct {
-		Sent              bool
-		Recipient         string
-		Transport         string
-		Error             string
+		Sent      bool
+		Recipient string
+		Transport string
+		Error     string
+		// ReasonCode is the platform's code of Error, for the journal.
+		ReasonCode        string     `json:"-"`
 		SMTPConnectionKey string     `json:"-"`
 		SMTPProviderID    *uuid.UUID `json:"-"`
 	}
@@ -907,7 +909,7 @@ func (u *MailUseCase) journalTest(ctx context.Context, userID uuid.UUID, scope *
 			SMTPConnectionKey: res.SMTPConnectionKey, SMTPProviderID: res.SMTPProviderID},
 	}
 	if !res.Sent {
-		target.Status, target.Error = dispatchModel.TargetStatusError, res.Error
+		target.Status, target.Error, target.ReasonCode = dispatchModel.TargetStatusError, res.Error, res.ReasonCode
 	}
 	id := tools.NewUUIDv7()
 	if err := u.dispatches.Create(ctx, id, dispatchModel.TypeSMTPTest, userID, scope); err != nil {
@@ -929,7 +931,7 @@ func (u *MailUseCase) testSend(ctx context.Context, t transport, identity mailMo
 		Text:    usertext.TestMailText(label),
 	}, identity)
 	if err := u.send(ctx, t, msg); err != nil {
-		result.Error = err.Error()
+		result.Error, result.ReasonCode = err.Error(), dispatchModel.ReasonCode(err)
 		return result
 	}
 	result.Sent = true

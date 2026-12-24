@@ -69,6 +69,11 @@ type (
 		// the SMTP reply code); empty when the text is not a transport error.
 		ErrorKind string `json:"ErrorKind"`
 		ErrorCode string `json:"ErrorCode"`
+		// ReasonCode says why the platform itself skipped, put off or failed the target: skipped_reserved_domain,
+		// deferred_quota, deferred_rate, no_template, event_deleted, template_render_failed, inline_images_too_large,
+		// event_sender_invalid, mail_not_configured, smtp_password_unreadable, smtp_destination_blocked. Empty for a
+		// reply of a mail server and for rows stored before there were codes: Error says what happened.
+		ReasonCode string `json:"ReasonCode"`
 		// Recipient is the address of an email target; an in-app target has none
 		// of its own, so it shows the dispatch's recipient user. RecipientName is
 		// that user's name when the target belongs to them.
@@ -76,9 +81,11 @@ type (
 		RecipientName string `json:"RecipientName"`
 		FallbackError string `json:"FallbackError"`
 		// FallbackErrorKind and FallbackErrorCode classify FallbackError the same way.
-		FallbackErrorKind string    `json:"FallbackErrorKind"`
-		FallbackErrorCode string    `json:"FallbackErrorCode"`
-		UpdatedAt         time.Time `json:"UpdatedAt"`
+		FallbackErrorKind string `json:"FallbackErrorKind"`
+		FallbackErrorCode string `json:"FallbackErrorCode"`
+		// FallbackReasonCode is ReasonCode of FallbackError.
+		FallbackReasonCode string    `json:"FallbackReasonCode"`
+		UpdatedAt          time.Time `json:"UpdatedAt"`
 	}
 	dispatchDetailResponse struct {
 		dispatchResponse
@@ -148,6 +155,7 @@ func toTargetResponse(d dispatchModel.DispatchInfo, t dispatchModel.DispatchTarg
 	out := targetResponse{
 		Channel: t.Channel, Status: t.Status, Error: t.Error, Attempts: t.Attempts,
 		Transport: t.Transport, Recipient: t.Recipient, FallbackError: t.FallbackError, UpdatedAt: t.UpdatedAt,
+		ReasonCode: t.ReasonCode, FallbackReasonCode: t.FallbackReasonCode,
 	}
 	switch {
 	case t.Channel == "in_app" && t.Recipient == "":
@@ -211,7 +219,7 @@ func (h *Handler) getStats(ctx *gin.Context) {
 // @Param    user    query  string  false  "filter by recipient user id (must be a valid UUID)"
 // @Param    event      query  string  false  "filter by Event id"
 // @Param    channel    query  string  false  "target channel (email, in_app)"
-// @Param    result     query  string  false  "target status (done, error)"
+// @Param    result     query  string  false  "target status (done, skipped, deferred, error)"
 // @Param    transport  query  string  false  "email route (event, platform, env)"
 // @Param    recipient  query  string  false  "part of the recipient email or name"
 // @Param    from       query  string  false  "created at or after (RFC 3339)"

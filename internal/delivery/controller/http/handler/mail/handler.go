@@ -553,7 +553,7 @@ func (h *Handler) testEventSMTP(ctx *gin.Context) {
 // @Param    id         path   string  true   "Event ID"
 // @Param    type       query  string  false  "notification type"
 // @Param    channel    query  string  false  "target channel (email, in_app)"
-// @Param    result     query  string  false  "target status (done, error)"
+// @Param    result     query  string  false  "target status (done, skipped, deferred, error)"
 // @Param    transport  query  string  false  "email route (event, platform, env)"
 // @Param    limit      query  int     false  "page size (default 50)"
 // @Param    cursor     query  string  false  "last dispatch ID from the previous page; with sortBy the NextCursor of the previous page"

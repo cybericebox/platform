@@ -92,7 +92,7 @@ func (l *sendLimiter) wait(ctx context.Context, key string, interval time.Durati
 	delay := slot.Sub(now)
 	if delay > maxRateWait {
 		l.mu.Unlock()
-		return &dispatchModel.DeferredError{Message: dispatchModel.DeferredRateMessage, RetryAfter: delay}
+		return &dispatchModel.DeferredError{Message: dispatchModel.DeferredRateMessage, Code: dispatchModel.ReasonDeferredRate, RetryAfter: delay}
 	}
 	l.next[key] = slot.Add(interval)
 	l.mu.Unlock()
@@ -152,7 +152,7 @@ func (u *MailUseCase) throttle(ctx context.Context, t transport) error {
 			return err
 		}
 		if used >= int64(q) {
-			return &dispatchModel.DeferredError{Message: dispatchModel.DeferredQuotaMessage, RetryAfter: quotaRetryAfter}
+			return &dispatchModel.DeferredError{Message: dispatchModel.DeferredQuotaMessage, Code: dispatchModel.ReasonDeferredQuota, RetryAfter: quotaRetryAfter}
 		}
 	}
 	return u.limiter.wait(ctx, key, t.limits.Interval())

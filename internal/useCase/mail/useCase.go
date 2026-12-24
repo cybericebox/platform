@@ -28,7 +28,7 @@ import (
 
 // ErrNotConfigured is the delivery error when neither the database nor the
 // environment defines a platform transport.
-var ErrNotConfigured = errors.New("mail is not configured: no platform SMTP settings")
+var ErrNotConfigured = dispatchModel.WithReason(dispatchModel.ReasonMailNotConfigured, errors.New("mail is not configured: no platform SMTP settings"))
 
 type (
 	repoPort interface {
@@ -279,11 +279,12 @@ func (u *MailUseCase) connection(cfg mailModel.SMTPConfig, plainPassword string)
 	password := plainPassword
 	if password == "" && cfg.PasswordCiphertext != "" {
 		if u.cipher == nil {
-			return email.Config{}, mailModel.ErrSecretsUnavailable.Err()
+			return email.Config{}, dispatchModel.WithReason(dispatchModel.ReasonSMTPPasswordUnreadable, mailModel.ErrSecretsUnavailable.Err())
 		}
 		plain, err := u.cipher.DecryptWithContext(cfg.PasswordCiphertext, PasswordContext(cfg.ID))
 		if err != nil {
-			return email.Config{}, model.ErrPlatform.WithError(err).WithMessage("Stored SMTP password cannot be decrypted").Err()
+			return email.Config{}, dispatchModel.WithReason(dispatchModel.ReasonSMTPPasswordUnreadable,
+				model.ErrPlatform.WithError(err).WithMessage("Stored SMTP password cannot be decrypted").Err())
 		}
 		password = string(plain)
 	}
@@ -354,7 +355,7 @@ func (u *MailUseCase) reserve(ctx context.Context, t transport) error {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to count the SMTP provider send").Err()
 	}
 	if !ok {
-		return &dispatchModel.DeferredError{Message: dispatchModel.DeferredQuotaMessage, RetryAfter: quotaRetryAfter}
+		return &dispatchModel.DeferredError{Message: dispatchModel.DeferredQuotaMessage, Code: dispatchModel.ReasonDeferredQuota, RetryAfter: quotaRetryAfter}
 	}
 	return nil
 }

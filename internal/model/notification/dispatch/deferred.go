@@ -18,10 +18,12 @@ const (
 // again after RetryAfter, and the journal shows the target as deferred.
 type DeferredError struct {
 	Message    string
+	Code       string
 	RetryAfter time.Duration
 }
 
-func (e *DeferredError) Error() string { return e.Message }
+func (e *DeferredError) Error() string      { return e.Message }
+func (e *DeferredError) ReasonCode() string { return e.Code }
 
 // AsDeferred returns the DeferredError in err's chain, if any.
 func AsDeferred(err error) (*DeferredError, bool) {
