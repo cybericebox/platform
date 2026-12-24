@@ -26,7 +26,7 @@ export type GroupGrant = { ID: string; Scope: string; EventID: string | null; Mo
 export type JournalEntry = {
   ID: number; At: string; ActorID: string | null; ActorName: string; Action: string; Scope: string
   EventID: string | null; ModuleID: string | null; ObjectName: string
-  SubjectType: string; SubjectID: string | null; SubjectName: string; GroupID: string | null; GroupName: string; Role: string; RoleName: string; Reason: string
+  SubjectType: string; SubjectID: string | null; SubjectName: string; SubjectEmail?: string; ObjectDeleted?: boolean; GroupID: string | null; GroupName: string; Role: string; RoleName: string; Reason: string
   /** The rights a change of a role added and took away. */
   AddedRights: string[] | null; RemovedRights: string[] | null
 }

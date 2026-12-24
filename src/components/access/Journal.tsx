@@ -82,8 +82,9 @@ export function Journal() {
     }
     if (!kind) return t("admin.access.kind.platform")
     const id = (entry.EventID ?? entry.ModuleID)!
-    // No name: the event or module is gone.
-    const name = entry.ObjectName || t(kind === "event" ? "admin.access.journal.deletedEvent" : "admin.access.journal.deletedModule")
+    // A server without the flag sends no name for what is gone.
+    const gone = entry.ObjectDeleted ?? !entry.ObjectName
+    const name = gone ? t(kind === "event" ? "admin.access.journal.deletedEvent" : "admin.access.journal.deletedModule") : entry.ObjectName || t(`admin.access.kind.${kind}`)
     return <button type="button" className="text-left hover:underline" aria-label={t("admin.access.journal.filterBy", { name })} onClick={() => setObject({ kind, id, name })}>{name}</button>
   }
 
@@ -107,8 +108,8 @@ export function Journal() {
                 <td data-label={t("admin.access.journal.action")}>{t(`admin.access.action.${entry.Action.replace(".", "_")}`)}</td>
                 <td data-label={t("admin.access.journal.subject")}>{entry.SubjectType === "group"
                   ? entry.SubjectID ? <Link href={`/access/groups/detail?id=${encodeURIComponent(entry.SubjectID)}`} className="hover:underline">{entry.SubjectName || entry.GroupName || entry.SubjectID.slice(0, 8)}</Link> : null
-                  // An invitation has no account yet; the server gives no address for it.
-                  : entry.SubjectType === "invitation" ? entry.SubjectName || t("admin.access.journal.invitation")
+                  // An invitation has no account yet; its address is personal data, so it may be empty.
+                  : entry.SubjectType === "invitation" ? entry.SubjectEmail || t("admin.access.journal.invitation")
                   : who(entry.SubjectID, entry.SubjectName)}</td>
                 {/* An empty cell carries no label, so a phone card does not list it. */}
                 <td data-label={entry.Role ? t("admin.access.journal.role") : undefined} className={entry.Role ? undefined : "max-md:hidden"}>{entry.Role && <>

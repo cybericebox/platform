@@ -4,6 +4,7 @@ import { NoAccess } from "@/components/rbac/NoAccess"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { ImageRegistrySection } from "@/components/settings/ImageRegistrySection"
 import { LimitSettingsCard } from "@/components/settings/LimitSettingsCard"
+import { NodeProfilesCard } from "@/components/settings/NodeProfilesCard"
 import { PreviewDefaultsEditor } from "@/components/settings/PreviewDefaultsEditor"
 import { SettingsTabs } from "@/components/settings/SettingsTabs"
 import { PageHeader } from "@/components/ui/page-header"
@@ -28,6 +29,7 @@ export default function Page() {
           groups={ARCHIVE_GROUPS} units={ARCHIVE_UNITS} labelKey={labelKey} />
         <LimitSettingsCard card="test-runs" title={t("admin.limits.card.testRuns.title")} description={t("admin.limits.card.testRuns.description")}
           groups={TEST_RUN_GROUPS} units={TEST_RUN_UNITS} labelKey={labelKey} />
+        <NodeProfilesCard />
         <PreviewDefaultsEditor />
       </div>
     </RequirePermission>
