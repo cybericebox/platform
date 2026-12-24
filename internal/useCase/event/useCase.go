@@ -6,6 +6,8 @@ package event
 import (
 	"context"
 	"errors"
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
+	"github.com/cybericebox/backend/pkg/secret"
 	"io"
 	"time"
 
@@ -216,6 +218,8 @@ func (u *EventUseCase) RequireReadEvent(ctx context.Context, eventID, userID uui
 }
 
 type EventUseCase struct {
+	// covers makes the generated covers of the modules; nil without the exercise cipher.
+	covers                                     *coverModel.Maker
 	previewLabs                                PreviewTestLabs
 	lifecycleControls                          bool
 	repo                                       IRepository
@@ -370,8 +374,10 @@ type Dependencies struct {
 	// RevealDecline keeps the teams declined from a cohort; nil switches the decline off (the cohort is all or nothing).
 	RevealDecline RevealDeclineStore
 	// AutoRecreate counts the automatic recreations of failed Labs; nil switches them off.
-	AutoRecreate                               AutoRecreateStore
-	PreviewLabs                                PreviewTestLabs
+	AutoRecreate AutoRecreateStore
+	PreviewLabs  PreviewTestLabs
+	// ExerciseCipher keys the seeds of the module covers, as in the exercise use case; nil: no covers.
+	ExerciseCipher                             *secret.Cipher
 	LabLifecycleBatch                          int32
 	LabLifecycleRetryMin, LabLifecycleRetryMax time.Duration
 	// LabLifecycleWorkers is how many labs one lifecycle pass handles at once; 0 means the default.
@@ -475,7 +481,11 @@ func NewEventUseCase(deps Dependencies) *EventUseCase {
 	if retryMax < retryMin {
 		retryMax = 5 * time.Minute
 	}
-	return &EventUseCase{previewLabs: deps.PreviewLabs, repo: deps.Repo, labLifecycleBatch: batch, labLifecycleRetryMin: retryMin, labLifecycleRetryMax: retryMax, labLifecycleWorkers: labLifecycleWorkers(deps.LabLifecycleWorkers), labBusy: &labBusySet{}, labPolls: &labPollTimes{},
+	var covers *coverModel.Maker
+	if deps.ExerciseCipher != nil {
+		covers = coverModel.NewMaker(deps.ExerciseCipher)
+	}
+	return &EventUseCase{covers: covers, previewLabs: deps.PreviewLabs, repo: deps.Repo, labLifecycleBatch: batch, labLifecycleRetryMin: retryMin, labLifecycleRetryMax: retryMax, labLifecycleWorkers: labLifecycleWorkers(deps.LabLifecycleWorkers), labBusy: &labBusySet{}, labPolls: &labPollTimes{},
 		standDeployBudget:        standDeployBudget,
 		prewarmLead:              deps.StandPrewarmLead,
 		prewarmWait:              deps.StandPrewarmWait,

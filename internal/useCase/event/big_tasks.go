@@ -10,6 +10,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
 	"github.com/cybericebox/backend/internal/model"
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
@@ -37,6 +38,8 @@ type BigTaskView struct {
 	CoverFileID *uuid.UUID
 	// CoverURL is the address of the cover; nil when the task has none.
 	CoverURL *string
+	// Cover is the generated cover; nil while the task is closed, as the story is.
+	Cover *coverModel.Cover
 	// Files are the files of the whole module; empty while the task is closed.
 	Files []ChallengeFileView
 	// State is open | closed | over. Reason is "" | time | button | dependency | confirmation.
@@ -53,7 +56,7 @@ type BigTaskView struct {
 }
 
 // bigTaskViews decides every big task of the team with the one rule and projects what the board may show.
-func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, now time.Time) ([]BigTaskView, map[uuid.UUID]teamChallengeRepo.Place) {
+func bigTaskViews(covers *coverModel.Maker, tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, now time.Time) ([]BigTaskView, map[uuid.UUID]teamChallengeRepo.Place) {
 	places := make(map[uuid.UUID]teamChallengeRepo.Place, len(tasks))
 	out := make([]BigTaskView, 0, len(tasks))
 	decide := func(task teamChallengeRepo.BigTaskOfTeam) taskAccessModel.BigTask {
@@ -82,6 +85,7 @@ func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, no
 		}
 		view.CoverFileID = task.Narrative.CoverFileID
 		if decision.State != taskAccessModel.BigTaskClosed {
+			view.Cover = covers.Make(task.ModuleID, task.Name, task.Tags, task.Description)
 			view.Story = task.Narrative.Story
 			view.StoryPlaceholders = task.Narrative.Placeholders
 			view.Files = narrativeFiles(task.Narrative)

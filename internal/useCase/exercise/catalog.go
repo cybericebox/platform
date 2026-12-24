@@ -2,6 +2,8 @@ package exercise
 
 import (
 	"context"
+	"github.com/cybericebox/backend/internal/authz/rights"
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	"strings"
 	"time"
 
@@ -76,6 +78,11 @@ func (u *ExerciseUseCase) GetExerciseFor(ctx context.Context, actor Actor, id uu
 		draft, readErr := u.exercises.GetDraft(ctx, id)
 		if readErr == nil && draft.Name != "" {
 			view.Name, view.Description, view.Tags = draft.Name, draft.Description, draft.Tags
+			e, entityErr := u.exercises.GetByID(ctx, id)
+			if entityErr != nil {
+				return ExerciseView{}, model.ErrPlatform.WithError(entityErr).WithMessage("Failed to get exercise").Err()
+			}
+			view.Cover = u.cover(e, view.Name, view.Tags, view.Description)
 		} else if readErr != nil && !repositoryTools.IsObjectNotFoundError(readErr) {
 			return ExerciseView{}, model.ErrPlatform.WithError(readErr).WithMessage("Failed to read working metadata").Err()
 		}
@@ -279,6 +286,7 @@ func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, 
 		items := make([]ExerciseListItem, 0, len(exercises))
 		for _, e := range exercises {
 			item := toExerciseListItem(e.Exercise, e.Status)
+			item.Cover = u.cover(e.Exercise, item.Name, item.Tags, item.Description)
 			item.AuthorID = uuidPtr(e.AuthorID)
 			item.AuthorName, item.AvgDifficulty, item.TaskCount, item.TaskNames, item.VariantCount = e.AuthorName, e.AvgDifficulty, e.TaskCount, e.TaskNames, e.VariantCount
 			items = append(items, item)
@@ -320,6 +328,7 @@ func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, 
 	items := make([]ExerciseListItem, 0, len(exercises))
 	for _, e := range exercises {
 		item := toExerciseListItem(e.Exercise, e.Status)
+		item.Cover = u.cover(e.Exercise, item.Name, item.Tags, item.Description)
 		item.AuthorID = uuidPtr(authors[e.ID])
 		items = append(items, item)
 	}
@@ -418,10 +427,55 @@ func (u *ExerciseUseCase) ListExerciseTags(ctx context.Context, actor Actor, pre
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list exercise tags").Err()
 	}
 	out := make([]ExerciseTagSuggestion, 0, len(items))
+	listed := make(map[string]bool, len(items))
 	for _, item := range items {
+		listed[strings.ToLower(item.Tag)] = true
 		out = append(out, ExerciseTagSuggestion{Tag: item.Tag, Count: item.Count})
 	}
+	// An empty query lists what is in use (the filter of the catalog); the known tags answer a typed one.
+	if prefix == "" {
+		return out, nil
+	}
+	edits, err := u.editsModules(ctx, actor)
+	if err != nil || !edits {
+		return out, err
+	}
+	// Then the known technology tags the query means, with how often each is used already.
+	used, err := u.exercises.ListTags(ctx, "", viewer, safeconv.Int32(pagination.MaxPageSize))
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list exercise tags").Err()
+	}
+	counts := make(map[string]int64, len(used))
+	for _, item := range used {
+		counts[strings.ToLower(item.Tag)] += item.Count
+	}
+	for _, tag := range coverModel.KnownTags(prefix) {
+		if len(out) >= limit {
+			break
+		}
+		if !listed[tag] {
+			out = append(out, ExerciseTagSuggestion{Tag: tag, Count: counts[tag]})
+		}
+	}
 	return out, nil
+}
+
+// editsModules reports whether the actor may edit some module, or make one.
+func (u *ExerciseUseCase) editsModules(ctx context.Context, actor Actor) (bool, error) {
+	ctx, checker := u.checker(ctx)
+	if checker == nil || actor.UserID == uuid.Nil {
+		return false, nil
+	}
+	for _, right := range []rights.Right{rights.ModuleEdit, rights.ModuleCreate} {
+		scopes, err := checker.Scopes(ctx, actor.UserID, right)
+		if err != nil {
+			return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+		}
+		if scopes.All || len(scopes.Events) > 0 || len(scopes.Modules) > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // UpdateExerciseIdentity preserves the PATCH DTO while editing the full draft

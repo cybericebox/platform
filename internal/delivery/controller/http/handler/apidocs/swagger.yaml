@@ -1050,6 +1050,15 @@ definitions:
       Outcome:
         type: string
     type: object
+  coverModel.Cover:
+    properties:
+      Objects:
+        items:
+          type: string
+        type: array
+      Seed:
+        type: string
+    type: object
   dashboard.attentionItemResponse:
     properties:
       At:
@@ -8209,6 +8218,11 @@ definitions:
         type: array
       ClosesAt:
         type: string
+      Cover:
+        allOf:
+        - $ref: '#/definitions/coverModel.Cover'
+        description: Cover is the generated cover of the module; absent while the
+          task is closed.
       CoverURL:
         type: string
       Files:
@@ -11050,6 +11064,11 @@ definitions:
           AvgDifficulty is the mean level (1 elementary … 6 insane) of the subtasks of the first variant of the
           published version, else the working copy; null without one (offset pages only).
         type: number
+      Cover:
+        allOf:
+        - $ref: '#/definitions/coverModel.Cover'
+        description: 'Cover is the generated cover of the module: part ids and a seed
+          (absent: none).'
       CreatedAt:
         type: string
       Description:
@@ -11203,6 +11222,11 @@ definitions:
         type: string
       AuthorName:
         type: string
+      Cover:
+        allOf:
+        - $ref: '#/definitions/coverModel.Cover'
+        description: 'Cover is the generated cover of the module: part ids and a seed
+          (absent: none).'
       CreatedAt:
         type: string
       CreatedBy:
@@ -11925,6 +11949,11 @@ definitions:
         type: string
       AuthorName:
         type: string
+      Cover:
+        allOf:
+        - $ref: '#/definitions/coverModel.Cover'
+        description: 'Cover is the generated cover of the module: part ids and a seed
+          (absent: none).'
       CreatedAt:
         type: string
       CreatedBy:
@@ -12464,6 +12493,11 @@ definitions:
         type: string
       AuthorName:
         type: string
+      Cover:
+        allOf:
+        - $ref: '#/definitions/coverModel.Cover'
+        description: 'Cover is the generated cover of the module: part ids and a seed
+          (absent: none).'
       CreatedAt:
         type: string
       CreatedBy:

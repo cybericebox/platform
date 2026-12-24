@@ -433,6 +433,12 @@ SELECT ee.id,
        ee.opened_at,
        pinned.name::text AS name,
        pinned.narrative AS narrative,
+       -- What the generated cover of the module is chosen from, of the connected version; an event copy takes the
+       -- arrangement of the catalog module it was made from.
+       COALESCE(pinned.description, '')::text AS description,
+       COALESCE(pinned.tags, '{}')::text[] AS tags,
+       (SELECT CASE WHEN ex.owner_event_id IS NOT NULL THEN COALESCE(ex.forked_from_exercise_id, ex.id) ELSE ex.id END
+        FROM exercises ex WHERE ex.id = pinned.exercise_id)::uuid AS module_id,
        event_team_part_phase(stage.id, sqlc.arg(event_team_id)::uuid, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase,
        COALESCE(NOT EXISTS (SELECT 1
                             FROM event_exercise_after a

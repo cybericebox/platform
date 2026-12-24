@@ -735,6 +735,12 @@ SELECT ee.id,
        ee.opened_at,
        pinned.name::text AS name,
        pinned.narrative AS narrative,
+       -- What the generated cover of the module is chosen from, of the connected version; an event copy takes the
+       -- arrangement of the catalog module it was made from.
+       COALESCE(pinned.description, '')::text AS description,
+       COALESCE(pinned.tags, '{}')::text[] AS tags,
+       (SELECT CASE WHEN ex.owner_event_id IS NOT NULL THEN COALESCE(ex.forked_from_exercise_id, ex.id) ELSE ex.id END
+        FROM exercises ex WHERE ex.id = pinned.exercise_id)::uuid AS module_id,
        event_team_part_phase(stage.id, $1::uuid, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $2::timestamptz) AS stage_phase,
        COALESCE(NOT EXISTS (SELECT 1
                             FROM event_exercise_after a
@@ -768,18 +774,21 @@ type ListTeamBigTasksParams struct {
 }
 
 type ListTeamBigTasksRow struct {
-	ID         uuid.UUID          `json:"id"`
-	SortOrder  int32              `json:"sort_order"`
-	OpenMode   int16              `json:"open_mode"`
-	OpenAt     time.Time          `json:"open_at"`
-	CloseAt    time.Time          `json:"close_at"`
-	OpenedAt   pgtype.Timestamptz `json:"opened_at"`
-	Name       string             `json:"name"`
-	Narrative  []byte             `json:"narrative"`
-	StagePhase int16              `json:"stage_phase"`
-	AfterDone  bool               `json:"after_done"`
-	Total      int32              `json:"total"`
-	Solved     int32              `json:"solved"`
+	ID          uuid.UUID          `json:"id"`
+	SortOrder   int32              `json:"sort_order"`
+	OpenMode    int16              `json:"open_mode"`
+	OpenAt      time.Time          `json:"open_at"`
+	CloseAt     time.Time          `json:"close_at"`
+	OpenedAt    pgtype.Timestamptz `json:"opened_at"`
+	Name        string             `json:"name"`
+	Narrative   []byte             `json:"narrative"`
+	Description string             `json:"description"`
+	Tags        []string           `json:"tags"`
+	ModuleID    uuid.UUID          `json:"module_id"`
+	StagePhase  int16              `json:"stage_phase"`
+	AfterDone   bool               `json:"after_done"`
+	Total       int32              `json:"total"`
+	Solved      int32              `json:"solved"`
 }
 
 // The big tasks the team has on its board (at least one published question prepared for it), with their place, the
@@ -803,6 +812,9 @@ func (q *Queries) ListTeamBigTasks(ctx context.Context, arg ListTeamBigTasksPara
 			&i.OpenedAt,
 			&i.Name,
 			&i.Narrative,
+			&i.Description,
+			&i.Tags,
+			&i.ModuleID,
 			&i.StagePhase,
 			&i.AfterDone,
 			&i.Total,

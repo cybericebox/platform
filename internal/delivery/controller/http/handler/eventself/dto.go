@@ -7,6 +7,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
@@ -160,6 +161,8 @@ type bigTaskResponse struct {
 	Name     string          `json:"Name"`
 	Story    json.RawMessage `json:"Story" swaggertype:"object"`
 	CoverURL *string         `json:"CoverURL"`
+	// Cover is the generated cover of the module; absent while the task is closed.
+	Cover *coverModel.Cover `json:"Cover,omitempty"`
 	// StoryPlaceholders are the values of the lab the story names; empty while it is closed.
 	StoryPlaceholders []exerciseModel.Placeholder `json:"StoryPlaceholders,omitempty"`
 	// Files are the files of the whole module; empty while it is closed.
@@ -201,7 +204,7 @@ func toOwnBoardResponse(v eventUseCase.OwnBoardView) ownBoardResponse {
 		for _, f := range task.Files {
 			files = append(files, challengeFileResponse{FileID: f.FileID, Name: f.Name, Size: f.Size})
 		}
-		out.BigTasks = append(out.BigTasks, bigTaskResponse{Files: files, ID: task.ID, Name: task.Name, Story: task.Story, StoryPlaceholders: task.StoryPlaceholders, CoverURL: task.CoverURL, Order: task.Order, State: task.State, Reason: task.Reason,
+		out.BigTasks = append(out.BigTasks, bigTaskResponse{Cover: task.Cover, Files: files, ID: task.ID, Name: task.Name, Story: task.Story, StoryPlaceholders: task.StoryPlaceholders, CoverURL: task.CoverURL, Order: task.Order, State: task.State, Reason: task.Reason,
 			OpensAt: task.OpensAt, ClosesAt: task.ClosesAt, After: after, Total: task.Total, Solved: task.Solved})
 	}
 	for _, item := range v.Blocking {

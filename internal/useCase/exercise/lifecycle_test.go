@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -72,6 +73,8 @@ func TestGetVersion_MasksSecrets(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	// The cover of a version asks for its module; here it is not read.
+	q.EXPECT().GetExerciseByID(gomock.Any(), gomock.Any()).Return(postgres.Exercise{}, pgx.ErrNoRows).AnyTimes()
 	uc := newUC(q, newFakeMedia())
 	exID, vID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 

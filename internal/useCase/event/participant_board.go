@@ -608,7 +608,7 @@ func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.
 	if err != nil {
 		return ownBoardResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the big tasks of the team").Err()
 	}
-	result.BigTasks, places = bigTaskViews(bigTasks, access, now)
+	result.BigTasks, places = bigTaskViews(u.covers, bigTasks, access, now)
 	moduleFiles := make([][]ChallengeFileView, len(result.BigTasks))
 	for i := range result.BigTasks {
 		moduleFiles[i] = result.BigTasks[i].Files

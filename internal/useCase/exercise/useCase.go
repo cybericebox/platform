@@ -16,6 +16,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/testDeployRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
+	coverModel "github.com/cybericebox/backend/internal/model/cover"
 	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
@@ -46,7 +47,8 @@ type ExerciseUseCase struct {
 	testDeploys *testDeployRepo.Repository
 	deployUoW   postgres.IUnitOfWorker[testDeployRepo.Queries]
 	catalogUoW  postgres.IUnitOfWorker[CatalogRepository]
-	cipher      *secret.Cipher // nil when EXERCISE_SECRETS_KEY is unset
+	cipher      *secret.Cipher    // nil when EXERCISE_SECRETS_KEY is unset
+	covers      *coverModel.Maker // nil without the cipher: no cover is sent
 	media       IMedia
 	infra       IInfrastructure // nil when no infrastructure agent is configured
 	vpnStore    IVPNStore       // nil when secret storage is not configured
@@ -186,7 +188,12 @@ func (u *ExerciseUseCase) FlagPolicy() FlagPolicy {
 }
 
 func NewExerciseUseCase(deps Dependencies) *ExerciseUseCase {
+	var covers *coverModel.Maker
+	if deps.Cipher != nil {
+		covers = coverModel.NewMaker(deps.Cipher)
+	}
 	return &ExerciseUseCase{
+		covers:      covers,
 		rights:      deps.Rights,
 		repo:        deps.Repo,
 		exercises:   exerciseRepo.New(deps.Repo),
@@ -272,6 +279,7 @@ func (u *ExerciseUseCase) exerciseView(ctx context.Context, e exerciseModel.Exer
 	}
 	v := toExerciseView(e)
 	v.HasChanges = hasChanges
+	v.Cover = u.cover(e, v.Name, v.Tags, v.Description)
 	author := u.moduleAuthors(ctx, e)[e.ID]
 	names := u.authorNames(ctx, author, e.UpdatedBy)
 	v.AuthorName, v.UpdatedByName = names[author.UUID], names[e.UpdatedBy.UUID]

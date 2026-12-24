@@ -37213,6 +37213,20 @@ const docTemplate = `{
                 }
             }
         },
+        "coverModel.Cover": {
+            "type": "object",
+            "properties": {
+                "Objects": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Seed": {
+                    "type": "string"
+                }
+            }
+        },
         "dashboard.attentionItemResponse": {
             "type": "object",
             "properties": {
@@ -47502,6 +47516,14 @@ const docTemplate = `{
                 "ClosesAt": {
                     "type": "string"
                 },
+                "Cover": {
+                    "description": "Cover is the generated cover of the module; absent while the task is closed.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/coverModel.Cover"
+                        }
+                    ]
+                },
                 "CoverURL": {
                     "type": "string"
                 },
@@ -51484,6 +51506,14 @@ const docTemplate = `{
                     "description": "AvgDifficulty is the mean level (1 elementary … 6 insane) of the subtasks of the first variant of the\npublished version, else the working copy; null without one (offset pages only).",
                     "type": "number"
                 },
+                "Cover": {
+                    "description": "Cover is the generated cover of the module: part ids and a seed (absent: none).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/coverModel.Cover"
+                        }
+                    ]
+                },
                 "CreatedAt": {
                     "type": "string"
                 },
@@ -51684,6 +51714,14 @@ const docTemplate = `{
                 },
                 "AuthorName": {
                     "type": "string"
+                },
+                "Cover": {
+                    "description": "Cover is the generated cover of the module: part ids and a seed (absent: none).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/coverModel.Cover"
+                        }
+                    ]
                 },
                 "CreatedAt": {
                     "type": "string"
@@ -52706,6 +52744,14 @@ const docTemplate = `{
                 "AuthorName": {
                     "type": "string"
                 },
+                "Cover": {
+                    "description": "Cover is the generated cover of the module: part ids and a seed (absent: none).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/coverModel.Cover"
+                        }
+                    ]
+                },
                 "CreatedAt": {
                     "type": "string"
                 },
@@ -53446,6 +53492,14 @@ const docTemplate = `{
                 },
                 "AuthorName": {
                     "type": "string"
+                },
+                "Cover": {
+                    "description": "Cover is the generated cover of the module: part ids and a seed (absent: none).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/coverModel.Cover"
+                        }
+                    ]
                 },
                 "CreatedAt": {
                     "type": "string"
