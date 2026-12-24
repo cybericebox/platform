@@ -53,12 +53,12 @@ export function TemplateKindSelect({ value, onChange }: { value: TemplateKindFil
 // "Create template" of a templates page: a new custom template on the page's channel.
 export function CreateCustomTemplateButton({ channel }: { channel: TemplateChannel }) {
   const t = useT()
-  return <Button asChild><Link href={customTemplateHref(channel)}><Plus aria-hidden className="h-4 w-4" />{t("admin.notif.customTpl.create")}</Link></Button>
+  return <Button asChild><Link href={customTemplateHref(channel)}><Plus aria-hidden className="mr-1.5 h-4 w-4" />{t("admin.notif.customTpl.create")}</Link></Button>
 }
 
 export function TriggeredKindCell() {
   const t = useT()
-  return <td className="px-4 py-3"><Badge size="sm">{t("admin.notif.customTpl.kind.triggered")}</Badge></td>
+  return <td><Badge size="sm">{t("admin.notif.customTpl.kind.triggered")}</Badge></td>
 }
 
 // One custom template row in the columns of the templates table: template, type, status, updated, updated by.
@@ -66,15 +66,15 @@ export function CustomTemplateRow({ template, channel }: { template: BroadcastTe
   const t = useT()
   const channels = (template.Channels ?? []).map(broadcastChannelLabel).join(", ")
   return (
-    <tr className="hover:bg-[var(--ib-hover)] transition-colors">
-      <td className="px-4 py-3">
+    <tr>
+      <td>
         <Link href={customTemplateHref(channel, template.ID)} className="font-medium text-foreground hover:text-primary hover:underline">{template.Name}</Link>
         <div className="text-xs text-muted-foreground">{t("admin.notif.customTpl.channels", { channels })}</div>
       </td>
-      <td className="px-4 py-3"><Badge tone="ok" size="sm">{t("admin.notif.customTpl.kind.custom")}</Badge></td>
-      <td className="px-4 py-3 text-xs text-muted-foreground">{t("admin.notif.customTpl.manualOnly")}</td>
-      <td className="px-4 py-3 text-muted-foreground">{formatDateTime(template.UpdatedAt, { dateStyle: "short", timeStyle: "short" })}</td>
-      <td className="px-4 py-3">{template.UpdatedByName || <span className="text-muted-foreground">—</span>}</td>
+      <td><Badge tone="ok" size="sm">{t("admin.notif.customTpl.kind.custom")}</Badge></td>
+      <td className="ib-table__dim">{t("admin.notif.customTpl.manualOnly")}</td>
+      <td className="ib-table__dim">{formatDateTime(template.UpdatedAt, { dateStyle: "short", timeStyle: "short" })}</td>
+      <td>{template.UpdatedByName || <span className="text-muted-foreground">—</span>}</td>
     </tr>
   )
 }

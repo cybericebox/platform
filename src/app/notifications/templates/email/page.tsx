@@ -20,8 +20,7 @@ import { Suspense, useEffect, useState } from "react"
 import Link from "next/link"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { NoAccess } from "@/components/rbac/NoAccess"
-import { EmptyState } from "@/components/ui/empty-state"
-import { LoadError } from "@/components/ui/load-error"
+import { TableState, TableWrap, Th } from "@/components/common/DsTable"
 import { StatusPill } from "@/components/notifications/StatusPill"
 import {
   latestEmailTemplates,
@@ -41,7 +40,7 @@ import { PageHeader } from "@/components/ui/page-header"
 import { TemplateChannelTabs } from "@/components/notifications/templates/TemplateChannelTabs"
 import { SortableHeading, compareEntries, nextSort, type TemplateSort } from "@/components/notifications/templates/templateSort"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { Badge } from "@/components/ui/badge"
 import { formatDateTime } from "@/lib/locale"
 import { Plus } from "lucide-react"
@@ -106,52 +105,40 @@ function EmailTemplateList() {
 
   const userNames = useUserNames(userIds)
 
-  // ── Loading state ─────────────────────────────────────────────────────────
-  if ((!entries && !loadError) || custom.loading) {
-    return (
-      <LoadingArea className="frost-panel frost-in h-full rounded-lg" label={t("admin.loading")} />
-    )
-  }
-
-  // ── Error state ───────────────────────────────────────────────────────────
-  if (loadError || custom.error) {
-    return (
-      <LoadError message={t("admin.notif.list.loadError")} error={(loadError ?? custom.error)?.cause} onRetry={() => { if (loadError) { setLoadError(null); setAttempt((key) => key + 1) } if (custom.error) custom.retry() }} className="frost-panel frost-in h-full rounded-lg" />
-    )
-  }
+  const loading = (!entries && !loadError) || custom.loading
+  const failure = loadError ?? custom.error
+  const retry = () => { if (loadError) { setLoadError(null); setAttempt((key) => key + 1) } if (custom.error) custom.retry() }
 
   const needle = search.trim().toLocaleLowerCase()
   const customShown = kind === "triggered" ? [] : custom.rows.filter((row) => row.Name.toLocaleLowerCase().includes(needle))
   const list = kind === "custom" ? [] : [...(entries ?? [])].filter((entry) => notifTypeLabel(entry.NotificationType).toLocaleLowerCase().includes(search.toLocaleLowerCase()) || entry.NotificationType.toLowerCase().includes(search.toLowerCase())).sort(compareEntries(sort, (id) => (id ? userNames[id]?.name ?? "" : "")))
 
+  const total = list.length + customShown.length
+  const narrowed = needle !== "" || kind !== "all"
+  const state = failure ? "error" : loading ? "loading" : total === 0 ? "empty" : null
+  const title = t("admin.notif.list.title")
+
   return (
-    <div className="frost-in space-y-4">
-      <PageHeader
-        title={t("admin.notif.list.title")}
-        actions={canCustom ? <CreateCustomTemplateButton channel="email" /> : canWrite && <Button asChild><Link href="/notifications/templates/email/detail"><Plus aria-hidden className="h-4 w-4" />{t("admin.notif.list.new")}</Link></Button>}
-        filters={<div className="flex flex-wrap items-center gap-2"><Input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-          aria-label={t("admin.notif.list.search")} placeholder={t("admin.notif.list.search")} className="max-w-sm" />{canCustom && <TemplateKindSelect value={kind} onChange={setKind} />}</div>}
-      />
-
+    <div className="ib-index">
+      <PageHeader title={t("admin.nav.notif.templates")}
+        actions={canCustom ? <CreateCustomTemplateButton channel="email" /> : canWrite && <Button asChild><Link href="/notifications/templates/email/detail"><Plus aria-hidden className="h-4 w-4" />{t("admin.notif.list.new")}</Link></Button>} />
       <TemplateChannelTabs />
-
-      {/* Empty state */}
-      {list.length === 0 && customShown.length === 0 ? (
-        <div className="rounded-lg border border-border bg-background"><EmptyState picture="list" message={t(canCustom || canWrite ? "admin.notif.list.empty" : "admin.notif.list.emptyReadonly")} /></div>
-      ) : (
-        /* Grouped version table */
-        <div role="region" tabIndex={0} aria-label={t("admin.notif.list.title")} className="max-w-full overflow-auto rounded-lg border border-border bg-background">
-          <table className="w-full text-sm">
+      <TableWrap fill label={title} rows={10} className="min-h-0"
+        toolbar={<><SearchInput value={search} onChange={setSearch} label={t("admin.notif.list.search")} />{canCustom && <TemplateKindSelect value={kind} onChange={setKind} />}</>}
+        footer={<span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total })}</span>}>
+          <table className="ib-table" aria-label={title}>
             <thead>
-              <tr className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
+              <tr>
                 <SortableHeading label={canCustom ? t("admin.notif.customTpl.col.template") : t("admin.notif.list.colType")} field="type" sort={sort} onSort={(field) => setSort(nextSort(sort, field))} />
-                {canCustom && <th className="px-4 py-2.5 text-left">{t("admin.notif.customTpl.col.kind")}</th>}
+                {canCustom && <Th>{t("admin.notif.customTpl.col.kind")}</Th>}
                 <SortableHeading label={t("admin.notif.list.colStatus")} field="status" sort={sort} onSort={(field) => setSort(nextSort(sort, field))} />
                 <SortableHeading label={t("admin.notif.list.colUpdated")} field="updated" sort={sort} onSort={(field) => setSort(nextSort(sort, field))} />
                 <SortableHeading label={t("admin.notif.list.colUpdatedBy")} field="updatedBy" sort={sort} onSort={(field) => setSort(nextSort(sort, field))} />
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            {state ? <TableState colSpan={canCustom ? 5 : 4} kind={state} error={failure?.cause} onRetry={retry} picture={narrowed ? "search" : "table"} onReset={narrowed ? () => { setSearch(""); setKind("all") } : undefined}
+              message={t(state === "error" ? "admin.notif.list.loadError" : narrowed ? "admin.table.nothingFound" : canCustom || canWrite ? "admin.notif.list.empty" : "admin.notif.list.emptyReadonly")} /> :
+            <tbody>
               {list.map((entry) => {
                 const status = effectiveStatus(entry)
                 const draftPending = hasDraftPending(entry)
@@ -179,10 +166,9 @@ function EmailTemplateList() {
                 return (
                   <tr
                     key={entry.NotificationType}
-                    className="hover:bg-[var(--ib-hover)] transition-colors"
                   >
                     {/* Type */}
-                    <td className="px-4 py-3">
+                    <td>
                       {version || canWrite ? <Link
                         href={rowHref}
                         className="font-medium text-foreground hover:text-primary hover:underline"
@@ -193,7 +179,7 @@ function EmailTemplateList() {
                     {canCustom && <TriggeredKindCell />}
 
                     {/* Status */}
-                    <td className="px-4 py-3">
+                    <td>
                       <div className="flex flex-wrap items-center gap-2">
                         {status ? (
                           <StatusPill
@@ -214,12 +200,12 @@ function EmailTemplateList() {
                     </td>
 
                     {/* Updated at */}
-                    <td className="px-4 py-3 text-muted-foreground">
+                    <td className="ib-table__dim">
                       {updatedAt}
                     </td>
 
                     {/* Updated by */}
-                    <td className="px-4 py-3">
+                    <td>
                       {editor ? (
                         <Link
                           href={editor.href}
@@ -235,10 +221,9 @@ function EmailTemplateList() {
                 )
               })}
               {customShown.map((template) => <CustomTemplateRow key={`custom:${template.ID}`} template={template} channel="email" />)}
-            </tbody>
+            </tbody>}
           </table>
-        </div>
-      )}
+      </TableWrap>
     </div>
   )
 }
@@ -254,7 +239,7 @@ export default function Page() {
     >
       <Suspense
         fallback={
-          <LoadingArea className="frost-panel frost-in h-full rounded-lg" label={t("admin.loading")} />
+          <LoadingArea className="h-full" label={t("admin.loading")} />
         }
       >
         <EmailTemplateList />

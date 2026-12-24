@@ -5,7 +5,7 @@ import { Fragment, useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  ArrowLeft, Bell, BellRing, CalendarCheck, CalendarDays, ChartNoAxesCombined, ChevronDown, ClipboardList, ExternalLink, Gauge, Layers,
+  ArrowLeft, Bell, CalendarCheck, CalendarDays, ChartNoAxesCombined, ChevronDown, ClipboardList, ExternalLink, Gauge, Layers,
   History, KeyRound, LayoutDashboard, UserRound, UsersRound, Mail, Megaphone, PanelLeftClose, PanelLeftOpen, MessageSquare, Puzzle, ScrollText, Send, Server, Settings, ShieldCheck, Bug, Settings2, Cpu, Users, UserSearch, X, Activity, Cable, CalendarClock,
   type LucideIcon,
 } from "lucide-react"
@@ -72,8 +72,7 @@ const GROUPS: Group[] = [
     children: [
       { href: "/notifications/broadcasts", label: "admin.nav.notif.broadcasts", icon: Send, perm: "notifications.broadcast" },
       { href: "/notifications/banners", label: "admin.nav.notif.banners", icon: Megaphone, perm: "notifications.banners.read" },
-      { href: "/notifications/templates/in-app", label: "admin.nav.notif.tplInApp", icon: BellRing, perm: "notifications.templates.read", divider: true },
-      { href: "/notifications/templates/email", label: "admin.nav.notif.tplEmail", icon: Mail, perm: "notifications.templates.read" },
+      { href: "/notifications/templates/email", label: "admin.nav.notif.templates", icon: Mail, perm: "notifications.templates.read", also: "/notifications/templates", divider: true },
       { href: "/notifications/settings", label: "admin.nav.notif.settings", icon: Settings2, perm: "notifications.settings.read" },
       { href: "/notifications/logs", label: "admin.nav.notif.logs", icon: ScrollText, perm: "notifications.templates.read", divider: true },
     ],

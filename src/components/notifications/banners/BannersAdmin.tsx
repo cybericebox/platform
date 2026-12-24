@@ -2,7 +2,7 @@
 import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { ApiError } from "@/api/client"
-import { Pencil, Power, Trash2 } from "lucide-react"
+import { Pencil, Plus, Power, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { t } from "@/i18n/t"
 import { getLocale } from "@/lib/language"
@@ -13,14 +13,13 @@ import { EventPicker } from "./EventPicker"
 import { Button, dangerIconClass } from "@/components/ui/button"
 import { SaveButton } from "@/components/ui/save-button"
 import { useSavedDraft } from "@/lib/useSavedDraft"
+import { TableState, TableWrap, Th } from "@/components/common/DsTable"
+import { SearchInput } from "@/components/ui/search-input"
 import { PageHeader } from "@/components/ui/page-header"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { EmptyState } from "@/components/ui/empty-state"
 import { Input } from "@/components/ui/input"
-import { LoadError } from "@/components/ui/load-error"
-import { LoadingArea } from "@/components/ui/spinner"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
@@ -250,6 +249,7 @@ export function BannersAdmin() {
   const [removeBusy, setRemoveBusy] = useState(false)
   const [removeError, setRemoveError] = useState("")
   const [actionError, setActionError] = useState("")
+  const [search, setSearch] = useState("")
   // Activate/deactivate saves run one after another; the row reacts at once and no button waits for the server.
   const toggleQueue = useRef<Promise<void>>(Promise.resolve())
   const latest = useRef<Banner[] | null>(banners)
@@ -292,65 +292,50 @@ export function BannersAdmin() {
     }
   }
 
+  const needle = search.trim().toLocaleLowerCase()
+  const shown = (banners ?? []).filter((banner) => banner.Text.toLocaleLowerCase().includes(needle))
+  const state = error && !banners ? "error" : banners === null ? "loading" : shown.length === 0 ? "empty" : null
+
   return (
-    <div className="flex min-h-full min-w-0 flex-col md:h-full md:min-h-0 gap-4">
+    <div className="ib-index">
       <PageHeader title={t("admin.notif.banners.title")}
-        actions={canWrite ? <Button onClick={() => setEditing("new")}>{t("admin.notif.banners.create")}</Button> : undefined} />
-    <div className="frost-panel frost-in flex min-h-0 flex-col overflow-hidden rounded-lg p-6">
-      {actionError && <p role="alert" className="mb-2 text-sm text-destructive">{actionError}</p>}
-      {banners !== null && banners.length > 0 && <section aria-labelledby="banners-where" className="mb-4">
-        <h2 id="banners-where" className="mb-2 text-sm font-semibold text-foreground">{t("admin.notif.banners.where")}</h2>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {SUMMARY_SITES.map((site) => <div key={site} className="rounded-lg border border-border bg-card px-3 py-2"><dt className="text-xs text-muted-foreground">{t(`admin.notif.banners.targets.site.${site}`)}</dt><dd className="text-lg font-semibold tabular-nums text-foreground">{bannersBySite(banners)[site]}</dd></div>)}
-        </dl>
-      </section>}
-      <div className="relative min-h-0 overflow-auto [--ib-state-h:400px]" aria-busy={banners === null && !error}>
-        {error && !banners ? (
-          <LoadError message={t("admin.notif.banners.loadError")} error={error.cause} className="h-[var(--ib-state-h)]" onRetry={() => { setError(null); load() }} />
-        ) : banners === null ? (
-          <LoadingArea className="h-[var(--ib-state-h)]" label={t("admin.loading")} />
-        ) : banners.length === 0 ? (
-          <EmptyState picture="list" message={t(canWrite ? "admin.notif.banners.empty" : "admin.notif.banners.emptyReadonly")} className="h-[var(--ib-state-h)]" />
-        ) : (
-          <table className="w-full min-w-[820px] text-sm">
-            <thead>
-              <tr className="sticky top-0 z-10 border-b border-border bg-[var(--ib-table-head)] text-left text-[length:var(--ib-fs-13)] font-medium text-muted-foreground">
-                <th className="px-3 py-2 font-medium">{t("admin.notif.banners.text")}</th>
-                <th className="px-3 py-2 font-medium">{t("admin.notif.banners.level")}</th>
-                <th className="px-3 py-2 font-medium">{t("admin.notif.banners.window")}</th>
-                <th className="px-3 py-2 font-medium">{t("admin.notif.banners.targets.title")}</th>
-                <th className="px-3 py-2 font-medium">{t("admin.notif.banners.audience")}</th>
-                <th className="px-3 py-2 font-medium">{t("admin.notif.banners.state")}</th>
-                {canWrite && <th className="px-3 py-2 text-right font-medium">{t("admin.notif.banners.actions")}</th>}
-              </tr>
-            </thead>
+        actions={canWrite ? <Button onClick={() => setEditing("new")}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.notif.banners.create")}</Button> : undefined} />
+      {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
+      <TableWrap fill label={t("admin.notif.banners.title")} rows={10} className="min-h-0"
+        toolbar={<SearchInput value={search} onChange={setSearch} label={t("admin.notif.banners.search")} />}
+        footer={banners ? <span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: shown.length })}</span> : null}>
+        <table className="ib-table" aria-label={t("admin.notif.banners.title")}>
+          <thead><tr>
+            {["text", "level", "window", "targets.title", "audience", "state"].map((key) => <Th key={key}>{t(`admin.notif.banners.${key}`)}</Th>)}
+            {canWrite && <Th className="ib-table__actions"><span className="sr-only">{t("admin.notif.banners.actions")}</span></Th>}
+          </tr></thead>
+          {state ? <TableState colSpan={canWrite ? 7 : 6} kind={state} error={error?.cause} onRetry={() => { setError(null); load() }} picture={needle ? "search" : "table"} onReset={needle ? () => setSearch("") : undefined}
+            message={t(state === "error" ? "admin.notif.banners.loadError" : needle ? "admin.table.nothingFound" : canWrite ? "admin.notif.banners.empty" : "admin.notif.banners.emptyReadonly")} /> :
             <tbody>
-              {banners.map((banner) => (
-                <tr key={banner.ID} className="border-b border-border/50">
-                  <td className="max-w-80 px-3 py-2 text-foreground">
+              {shown.map((banner) => (
+                <tr key={banner.ID}>
+                  <td className="max-w-80 text-foreground">
                     <HoverTooltip text={banner.Text} truncated className="max-w-full"><span className="block truncate">{banner.Text}</span></HoverTooltip>
                   </td>
-                  <td className="px-3 py-2"><span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", LEVEL_CHIP[banner.Level])}>{t(`admin.notif.banners.level.${banner.Level}`)}</span></td>
-                  <td className="px-3 py-2 text-muted-foreground">{windowLabel(banner)}</td>
-                  <td className="max-w-64 px-3 py-2 text-foreground">{targetSummary(banner)}</td>
-                  <td className="px-3 py-2 text-foreground">{t(`admin.notif.banners.audience.${banner.Audience}`)}</td>
-                  <td className="px-3 py-2 text-foreground">{t(BANNER_STATE_KEY[bannerState(banner)])}</td>
+                  <td><span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", LEVEL_CHIP[banner.Level])}>{t(`admin.notif.banners.level.${banner.Level}`)}</span></td>
+                  <td className="text-muted-foreground">{windowLabel(banner)}</td>
+                  <td className="max-w-64 text-foreground">{targetSummary(banner)}</td>
+                  <td className="text-foreground">{t(`admin.notif.banners.audience.${banner.Audience}`)}</td>
+                  <td className="text-foreground">{t(BANNER_STATE_KEY[bannerState(banner)])}</td>
                   {canWrite && (
-                    <td className="px-3 py-2">
+                    <td>
                       <div className="flex justify-end gap-2">
-                        <HoverTooltip text={t("admin.notif.banners.edit")}><Button variant="outline" size="icon" aria-label={t("admin.notif.banners.edit")} onClick={() => setEditing(banner)}><Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" /></Button></HoverTooltip>
-                        <HoverTooltip text={t(banner.IsActive ? "admin.notif.banners.deactivate" : "admin.notif.banners.activate")}><Button variant="outline" size="icon" aria-label={t(banner.IsActive ? "admin.notif.banners.deactivate" : "admin.notif.banners.activate")} onClick={() => void toggle(banner)}><Power className="h-4 w-4" strokeWidth={2} aria-hidden="true" /></Button></HoverTooltip>
-                        <HoverTooltip text={t("admin.notif.banners.delete")}><Button variant="outline" size="icon" className={dangerIconClass} aria-label={t("admin.notif.banners.delete")} onClick={() => { setRemoveError(""); setRemoving(banner) }}><Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" /></Button></HoverTooltip>
+                        <HoverTooltip text={t("admin.notif.banners.edit")}><Button variant="ghost" size="icon" aria-label={t("admin.notif.banners.edit")} onClick={() => setEditing(banner)}><Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" /></Button></HoverTooltip>
+                        <HoverTooltip text={t(banner.IsActive ? "admin.notif.banners.deactivate" : "admin.notif.banners.activate")}><Button variant="ghost" size="icon" aria-label={t(banner.IsActive ? "admin.notif.banners.deactivate" : "admin.notif.banners.activate")} onClick={() => void toggle(banner)}><Power className="h-4 w-4" strokeWidth={2} aria-hidden="true" /></Button></HoverTooltip>
+                        <HoverTooltip text={t("admin.notif.banners.delete")}><Button variant="ghost" size="icon" className={dangerIconClass} aria-label={t("admin.notif.banners.delete")} onClick={() => { setRemoveError(""); setRemoving(banner) }}><Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" /></Button></HoverTooltip>
                       </div>
                     </td>
                   )}
                 </tr>
               ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-    </div>
+            </tbody>}
+        </table>
+      </TableWrap>
       {editing && <BannerDialog banner={editing} onClose={() => setEditing(null)} onSaved={(saved, close) => { setEditing(close ? null : saved); load() }} />}
       <ConfirmDialog
         open={removing !== null}

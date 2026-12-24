@@ -2,6 +2,7 @@
 import { useT } from "@/i18n/useT"
 import { useMemo } from "react"
 import Link from "next/link"
+import { Plus } from "lucide-react"
 import { listBroadcastsPage, type Broadcast, type BroadcastStatus } from "@/api/notifications/broadcasts"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -46,7 +47,7 @@ export function BroadcastsList() {
       </HoverTooltip>
     ) },
     { key: "channels", label: t("admin.notif.broadcast.channels"), sort: "channels", width: 160, cell: (row) => row.Channels.map(broadcastChannelLabel).join(", ") },
-    { key: "audience", label: t("admin.notif.broadcast.audience.title"), sort: "audience", width: 200, cell: (row) => audienceLabel(row.Audience) },
+    { key: "audience", label: t("admin.notif.broadcast.col.audience"), sort: "audience", width: 200, cell: (row) => audienceLabel(row.Audience) },
     { key: "recipients", label: t("admin.notif.broadcast.col.recipients"), sort: "recipients", width: 130, cell: (row) => row.RecipientCount },
     { key: "delivery", label: t("admin.notif.broadcast.col.delivery"), sort: "delivered", width: 140, cell: (row) => <BroadcastDelivery broadcast={row} /> },
     { key: "status", label: t("admin.notif.logs.status"), sort: "status", width: 140, cell: (row) => <StatusPill status={broadcastPillStatus(row.Status)} label={broadcastStatusLabel(row.Status)} /> },
@@ -60,7 +61,7 @@ export function BroadcastsList() {
         list={list} columns={columns} identity="message" title={t("admin.notif.broadcast.title")} rowId={(row) => row.ID} rowLabel={broadcastHeading}
         defs={defs} searchLabel={t("admin.notif.broadcast.search")} emptyLabel={t("admin.notif.broadcast.emptyFiltered")} emptyInitialLabel={t(canSend ? "admin.notif.broadcast.empty" : "admin.notif.broadcast.emptyReadonly")} errorLabel={t("admin.notif.broadcast.loadError")}
         actionsLabel={t("admin.notif.logs.actions")}
-        actions={canSend ? <Button asChild><Link href="/notifications/broadcasts/new">{t("admin.notif.broadcast.send")}</Link></Button> : undefined}
+        actions={canSend ? <Button asChild><Link href="/notifications/broadcasts/new"><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.notif.broadcast.send")}</Link></Button> : undefined}
       />
     </div>
   )

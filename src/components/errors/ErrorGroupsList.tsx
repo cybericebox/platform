@@ -4,20 +4,19 @@ import Link from "next/link"
 import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { bulkErrorGroups, listErrorGroups, parseReference, setErrorGroupStatus, type BulkErrorAction, ERROR_KINDS, ERROR_STATUSES, type ErrorFilters, type ErrorKind, type ErrorStatus } from "@/api/errorJournal"
-import { Input } from "@/components/ui/input"
-import { FilterField } from "@/components/common/FilterField"
 import { SortTh, TableState, TableWrap, TimeText } from "@/components/common/DsTable"
 import { useUrlState } from "@/lib/useUrlState"
-import { SelectMenu } from "@/components/ui/select-menu"
 import { TablePagination } from "@/components/ui/table-pagination"
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { FilterBar } from "@/components/table/FilterBar"
+import { ResetFilters } from "@/components/table/ResetFilters"
+import type { FilterBag, FilterDef } from "@/components/table/filters"
+import { SearchInput } from "@/components/ui/search-input"
 import { SelectionBar } from "@/components/table/SelectionBar"
 import { tPlural } from "@/i18n/plural"
 import { toast } from "@/components/ui/toast"
-import { ChevronDown } from "lucide-react"
 import { errorOr } from "@/i18n/apiError"
 import { formatDateTime, formatNumber } from "@/lib/locale"
 import { applyStreamEvent, replaceGroup, type GroupPage } from "@/lib/errorJournal"
@@ -57,6 +56,7 @@ export function ErrorGroupsList() {
   // Groups that appeared (or came back) since the page was opened; "Show" refetches and clears the count.
   const [newCount, setNewCount] = useState(0)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [pinned, setPinned] = useState<string[]>([])
   const [bulk, setBulk] = useState<BulkErrorAction | null>(null)
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkError, setBulkError] = useState<string | null>(null)
@@ -144,53 +144,38 @@ export function ErrorGroupsList() {
   const setPage = (value: number) => setUrl({ page: String(value) })
   const resetPage = () => setUrl({ page: "1" })
 
+  const defs: FilterDef[] = [
+    { key: "kind", label: t("admin.errors.filter.kindLabel"), type: "choice", ops: ["in"], options: ERROR_KINDS.map((kind) => ({ value: kind, label: kindLabel(kind) })) },
+    { key: "status", label: t("admin.errors.filter.statusLabel"), type: "choice", single: true, ops: ["in"], options: ERROR_STATUSES.map((value) => ({ value, label: t(`admin.errors.status.${value}`) })) },
+    { key: "period", label: t("admin.errors.filter.periodLabel"), type: "choice", single: true, ops: ["in"], options: PERIOD_KEYS.map((value) => ({ value, label: t(`admin.errors.filter.period${cap(value)}`) })) },
+    { key: "ref", label: t("admin.errors.filter.refLabel"), type: "text", ops: ["is"] },
+  ]
+  const bag: FilterBag = {
+    ...(kinds.length ? { kind: { op: "in", v: kinds } } : {}), ...(status ? { status: { op: "in", v: [status] } } : {}),
+    ...(period ? { period: { op: "in", v: [period] } } : {}), ...(refInput.trim() ? { ref: { op: "is", v: [refInput.trim()] } } : {}),
+  }
+  const setBag = (next: FilterBag) => {
+    setRefInput(next.ref?.v[0] ?? "")
+    setUrl({ kind: (next.kind?.v ?? []).join(","), status: next.status?.v[0] ?? "all", period: next.period?.v[0] ?? "", page: "1" })
+  }
+  const toolbar = canWrite && selected.size > 0
+    ? <SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>
+      {(["resolve", "ignore", "reopen"] as const).map((action) => <Button key={action} type="button" variant="outline" size="sm" onClick={() => { setBulkError(null); setBulk(action) }}>{t(`admin.errors.bulk.${action}`)}</Button>)}
+    </SelectionBar>
+    : <>
+      <SearchInput value={qInput} onChange={(value) => { setQInput(value); resetPage() }} label={t("admin.errors.filter.search")} />
+      <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />
+      <ResetFilters active={filtered} onReset={resetFilters} />
+      <span className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
+        {newCount > 0 && <Button type="button" variant="outline" size="sm" onClick={showNew}>{tPlural("admin.errors.newGroups", newCount)}</Button>}
+        <span data-stream-mode={mode}>{t(`admin.errors.stream.${mode}`)}</span>
+      </span>
+      {refInvalid && <p role="alert" className="w-full text-xs text-destructive">{t("admin.errors.filter.refInvalid")}</p>}
+    </>
+
   return (
-    <div className="flex min-h-full min-w-0 flex-col md:h-full md:min-h-0">
-      <div className="mb-4 flex flex-wrap items-end gap-x-3 gap-y-3">
-        <FilterField label={t("admin.errors.filter.searchLabel")} className="min-w-[min(100%,14rem)] flex-1 lg:max-w-xs">
-          <Input value={qInput} onChange={(event) => { setQInput(event.target.value); resetPage() }} placeholder={t("admin.errors.filter.search")} aria-label={t("admin.errors.filter.search")} />
-        </FilterField>
-        <FilterField label={t("admin.errors.filter.refLabel")} className="min-w-[min(100%,12rem)] flex-1 lg:max-w-[14rem]">
-          <Input value={refInput} onChange={(event) => { setRefInput(event.target.value); resetPage() }} placeholder={t("admin.errors.filter.refPlaceholder")} aria-label={t("admin.errors.filter.refLabel")} aria-invalid={refInvalid || undefined} aria-describedby={refInvalid ? "error-reference-validation" : undefined} className="font-mono" />
-          {refInvalid && <p id="error-reference-validation" role="alert" className="text-xs text-destructive">{t("admin.errors.filter.refInvalid")}</p>}
-        </FilterField>
-        <FilterField label={t("admin.errors.filter.kindLabel")} className="min-w-44">
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" className="min-w-44 justify-between font-normal" aria-label={t("admin.errors.filter.kind")}>
-                <span className="truncate">{kinds.length === 0 ? t("admin.errors.filter.kindAll") : kinds.length === 1 ? kindLabel(kinds[0]) : t("admin.errors.filter.kindCount", { count: kinds.length })}</span>
-                <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-60" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-80 overflow-auto">
-              {ERROR_KINDS.map((kind) => (
-                <DropdownMenuCheckboxItem key={kind} checked={kinds.includes(kind)} onSelect={(event) => event.preventDefault()}
-                  onCheckedChange={(checked) => { setUrl({ kind: (checked ? [...kinds, kind] : kinds.filter((value) => value !== kind)).join(","), page: "1" }) }}>
-                  {kindLabel(kind)}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </FilterField>
-        <FilterField label={t("admin.errors.filter.statusLabel")} className="min-w-44">
-          <SelectMenu value={status} onChange={(value) => setUrl({ status: value || "all", page: "1" })} ariaLabel={t("admin.errors.filter.status")}
-            options={[{ value: "", label: t("admin.errors.filter.statusAll") }, ...ERROR_STATUSES.map((value) => ({ value, label: t(`admin.errors.status.${value}`) }))]} />
-        </FilterField>
-        <FilterField label={t("admin.errors.filter.periodLabel")} className="min-w-44">
-          <SelectMenu value={period} onChange={(value) => setUrl({ period: value, page: "1" })} ariaLabel={t("admin.errors.filter.period")}
-            options={[{ value: "", label: t("admin.errors.filter.periodAll") }, ...PERIOD_KEYS.map((value) => ({ value, label: t(`admin.errors.filter.period${cap(value)}`) }))]} />
-        </FilterField>
-        <span className="ml-auto flex items-center gap-3 pb-2 text-xs text-muted-foreground">
-          {newCount > 0 && <Button type="button" variant="outline" size="sm" onClick={showNew}>{tPlural("admin.errors.newGroups", newCount)}</Button>}
-          <span data-stream-mode={mode}>{t(`admin.errors.stream.${mode}`)}</span>
-        </span>
-      </div>
-
-      {canWrite && selected.size > 0 && <div className="mb-3"><SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>
-        {(["resolve", "ignore", "reopen"] as const).map((action) => <Button key={action} type="button" variant="outline" size="sm" onClick={() => { setBulkError(null); setBulk(action) }}>{t(`admin.errors.bulk.${action}`)}</Button>)}
-      </SelectionBar></div>}
-
-      <TableWrap fill label={t("admin.errors.table")} rows={10} className="min-h-0"
+    <div className="ib-index">
+      <TableWrap fill label={t("admin.errors.table")} rows={10} className="min-h-0" toolbar={toolbar}
         footer={data && !failed ? <TablePagination page={page} pageSize={pageSize} total={data.page.total} busy={refreshing} onPage={setPage} onPageSize={(size) => setUrl({ size: String(size), page: "1" })} /> : null}>
         <table aria-label={t("admin.errors.table")} aria-busy={refreshing} className="ib-table min-w-[960px]">
           <thead>

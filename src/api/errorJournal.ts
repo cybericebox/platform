@@ -5,7 +5,7 @@
 import { apiGet, apiPatch, apiPost, apiPut } from "@/api/client"
 import { apiOrigin } from "@/lib/origins"
 
-export const ERROR_KINDS = ["http_5xx", "panic", "http_403", "http_429", "job", "queue", "mail", "lab_agent_offline", "lab_deploy", "lab_cert_expiry", "lab_component"] as const
+export const ERROR_KINDS = ["http_5xx", "panic", "http_403", "http_429", "job", "queue", "mail", "lab_agent_offline", "lab_deploy", "lab_cert_expiry", "lab_component", "lab_readiness", "security"] as const
 export type ErrorKind = (typeof ERROR_KINDS)[number]
 export const ERROR_STATUSES = ["open", "resolved", "ignored"] as const
 export type ErrorStatus = (typeof ERROR_STATUSES)[number]

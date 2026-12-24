@@ -1,7 +1,7 @@
 "use client"
 
 import { getLocale } from "@/lib/language"
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
+import { SortTh } from "@/components/common/DsTable"
 import { effectiveStatus } from "@/lib/templateStatus"
 import { notifTypeLabel } from "@/utils/notifType"
 
@@ -32,11 +32,7 @@ export function compareEntries(sort: TemplateSort, nameOf: (userId: string | nul
 
 /** A sortable column heading of the template lists. */
 export function SortableHeading({ label, field, sort, onSort }: { label: string; field: TemplateSortKey; sort: TemplateSort; onSort: (field: TemplateSortKey) => void }) {
-  const active = sort.key === field
-  const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown
-  return <th scope="col" aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"} className="px-4 py-2.5 text-left">
-    <button type="button" onClick={() => onSort(field)} className="inline-flex items-center gap-1.5 font-medium hover:text-foreground">{label}<Icon aria-hidden="true" className="h-3.5 w-3.5" /></button>
-  </th>
+  return <SortTh label={label} field={field} activeField={sort.key} direction={sort.dir} onSort={() => onSort(field)} />
 }
 
 /** The next sort after a click on a column: the same column flips, another one starts ascending (dates descending). */

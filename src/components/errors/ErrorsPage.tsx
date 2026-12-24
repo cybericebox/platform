@@ -38,14 +38,14 @@ function ErrorsList() {
   return <>
     <PageHeader title={t("admin.nav.errors")} help={t("admin.errors.sub")} />
     <Tabs value={tab} onValueChange={(value) => setUrl({ tab: value })} className="flex min-h-0 flex-1 flex-col">
-      <TabsList className="mb-4 w-fit" aria-label={t("admin.errors.tabs")}>
+      <TabsList aria-label={t("admin.errors.tabs")}>
         <TabsTrigger value="journal">{t("admin.errors.tab.journal")}</TabsTrigger>
         <TabsTrigger value="notFound">{t("admin.errors.tab.notFound")}</TabsTrigger>
         <TabsTrigger value="notify">{t("admin.errors.tab.notify")}</TabsTrigger>
       </TabsList>
-      <TabsContent value="journal" forceMount className="mt-0 min-h-0 flex-1 data-[state=inactive]:hidden"><ErrorGroupsList /></TabsContent>
-      <TabsContent value="notFound" className="mt-0 min-h-0 flex-1 overflow-auto"><NotFoundStats /></TabsContent>
-      <TabsContent value="notify" className="mt-0 min-h-0 flex-1 overflow-auto"><ErrorNotifySettings /></TabsContent>
+      <TabsContent value="journal" forceMount className="min-h-0 flex-1 !pt-3 data-[state=inactive]:hidden"><ErrorGroupsList /></TabsContent>
+      <TabsContent value="notFound" className="min-h-0 flex-1 overflow-auto !pt-3"><NotFoundStats /></TabsContent>
+      <TabsContent value="notify" className="min-h-0 flex-1 overflow-auto !pt-3"><ErrorNotifySettings /></TabsContent>
     </Tabs>
   </>
 }

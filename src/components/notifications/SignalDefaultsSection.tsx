@@ -7,7 +7,7 @@
  * (signal, channel) pair. Defaults are seeded disabled — this is how the
  * platform turns them on. Audience is shown read-only (not editable here).
  *
- * Rendered inside GlobalSettingsTab, below the global settings table.
+ * The second tab of the notification settings page.
  */
 
 import { useT } from "@/i18n/useT"
@@ -16,9 +16,8 @@ import { useEffect, useRef, useState } from "react"
 import { errorOr } from "@/i18n/apiError"
 import { Switch } from "@/components/ui/switch"
 import { notifTypeLabel, notifChannelLabel, notifAudienceLabel } from "@/utils/notifType"
-import { LoadingArea } from "@/components/ui/spinner"
-import { EmptyState } from "@/components/ui/empty-state"
-import { LoadError } from "@/components/ui/load-error"
+import { TableState, TableWrap, Th } from "@/components/common/DsTable"
+import { SearchInput } from "@/components/ui/search-input"
 import { toast } from "@/components/ui/toast"
 import { useRole } from "@/lib/useRole"
 import { listSignalDefaults, updateSignalDefault, type SignalDefault } from "@/api/notifications/signalDefaults"
@@ -57,6 +56,7 @@ export function SignalDefaultsSection() {
   const [loading, setLoading] = useState(() => !hasCached("notifications:signals"))
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const [search, setSearch] = useState("")
   // Saves run one after another; the switches react at once and are never disabled by a pending save.
   // latest is set together with items, so a click right after the load never sees an empty list.
   const latest = useRef<SignalDefault[]>(items)
@@ -105,35 +105,29 @@ export function SignalDefaultsSection() {
     })
   }
 
-  if (error) return <LoadError message={t("admin.notif.loadError")} error={error.cause} onRetry={() => { setError(null); setLoading(true); setAttempt((key) => key + 1) }} />
-  if (loading) return <LoadingArea label={t("admin.loading")} />
-
   const rows = groupBySignalType(items)
-  if (rows.length === 0) return <EmptyState picture="table" message={t("admin.notif.settings.empty")} />
+  const needle = search.trim().toLocaleLowerCase()
+  const shown = rows.filter((row) => notifTypeLabel(row.signalType).toLocaleLowerCase().includes(needle))
+  const state = error ? "error" : loading ? "loading" : shown.length === 0 ? "empty" : null
 
-  return (
-    <div className="space-y-3 pt-6">
-      <h3 className="text-sm font-semibold text-foreground">{t("admin.notif.signalDefaults.title")}</h3>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-              <th className="px-3 py-2 font-medium">{t("admin.notif.settings.type")}</th>
-              <th className="px-3 py-2 font-medium text-center">{t("admin.notif.channel.email")}</th>
-              <th className="px-3 py-2 font-medium text-center">{t("admin.notif.channel.in_app")}</th>
-              <th className="px-3 py-2 font-medium">{t("admin.notif.signalDefaults.colAudience")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
+  return <TableWrap fill label={t("admin.notif.signalDefaults.title")} rows={10} className="min-h-0"
+    toolbar={<SearchInput value={search} onChange={setSearch} label={t("admin.notif.settings.search")} />}
+    footer={<span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: shown.length })}</span>}>
+    <table className="ib-table" aria-label={t("admin.notif.signalDefaults.title")}>
+      <thead><tr>
+        <Th>{t("admin.notif.settings.type")}</Th><Th>{t("admin.notif.channel.email")}</Th><Th>{t("admin.notif.channel.in_app")}</Th><Th>{t("admin.notif.signalDefaults.colAudience")}</Th>
+      </tr></thead>
+      {state ? <TableState colSpan={4} kind={state} error={error?.cause} onRetry={() => { setError(null); setLoading(true); setAttempt((key) => key + 1) }} picture={needle ? "search" : "table"} onReset={needle ? () => setSearch("") : undefined}
+        message={t(state === "error" ? "admin.notif.loadError" : needle ? "admin.table.nothingFound" : "admin.notif.settings.empty")} /> : <tbody>
+            {shown.map((row) => {
               const label = notifTypeLabel(row.signalType)
               const emailItem = row.email
               const inAppItem = row.inApp
               const audienceKind = emailItem?.Audience?.kind ?? inAppItem?.Audience?.kind
               return (
-                <tr key={row.signalType} className="border-b border-border/50">
-                  <td className="px-3 py-2 font-medium text-foreground">{label}</td>
-                  <td className="px-3 py-2 text-center">
+                <tr key={row.signalType} >
+                  <td className="ib-table__primary">{label}</td>
+                  <td>
                     {emailItem && (
                       <Switch
                         checked={emailItem.Enabled}
@@ -143,7 +137,7 @@ export function SignalDefaultsSection() {
                       />
                     )}
                   </td>
-                  <td className="px-3 py-2 text-center">
+                  <td>
                     {inAppItem && (
                       <Switch
                         checked={inAppItem.Enabled}
@@ -153,15 +147,13 @@ export function SignalDefaultsSection() {
                       />
                     )}
                   </td>
-                  <td className="px-3 py-2 text-muted-foreground">
+                  <td className="ib-table__dim">
                     {audienceKind ? notifAudienceLabel(audienceKind) : "—"}
                   </td>
                 </tr>
               )
             })}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
+          </tbody>}
+    </table>
+  </TableWrap>
 }
