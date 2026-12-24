@@ -74,7 +74,7 @@ describe("MailProvidersCard", () => {
 
   it("shows the empty state with the add button when there are no providers", () => {
     render(<Host initial={settings([])} />)
-    expect(screen.getByText("Провайдерів ще немає. Додайте першого, щоб платформа надсилала листи.")).toBeInTheDocument()
+    expect(screen.getByText("Без провайдера платформа не надсилає листи.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Додати провайдера" })).toBeInTheDocument()
   })
 

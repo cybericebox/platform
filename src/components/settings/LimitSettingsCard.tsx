@@ -14,12 +14,13 @@ import { bestUnit, fromBase, toBase, type Unit } from "@/lib/limitUnits"
 import { useRole } from "@/lib/useRole"
 import { cn } from "@/utils/cn"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { LoadError } from "@/components/ui/load-error"
 import { NumberInput, parseNumberInput } from "@/components/ui/number-input"
-import { SaveButton } from "@/components/ui/save-button"
+import { CardActions } from "@/components/settings/CardActions"
+import { FieldHelp } from "@/components/ui/field-help"
 import { Select } from "@/components/ui/select"
 import { LoadingArea, Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
@@ -227,6 +228,13 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
     }
   }
 
+  function cancel() {
+    if (!settings) return
+    setDraft(draftOf(settings, fixedUnits))
+    setChecked(false)
+    setServerErrors({})
+  }
+
   async function reset() {
     setResetBusy(true)
     setResetError("")
@@ -311,8 +319,7 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
+        <CardTitle className="flex items-center gap-1.5 text-base">{title}{description && <FieldHelp text={description} />}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         {loadError ? (
@@ -338,12 +345,11 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
               )
             })}
             {canWrite && (
-              <div className="flex flex-wrap items-center gap-3">
-                <SaveButton dirty={dirty} busy={saveBusy} onClick={() => void save()}>{t("admin.limits.save")}</SaveButton>
+              <CardActions dirty={dirty} busy={saveBusy} saveLabel={t("admin.limits.save")} onSave={() => void save()} onCancel={cancel}>
                 {settings.Custom && (
                   <Button type="button" variant="outline" onClick={() => { setResetError(""); setResetting(true) }}>{t("admin.limits.reset")}</Button>
                 )}
-              </div>
+              </CardActions>
             )}
           </>
         )}

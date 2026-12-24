@@ -26,23 +26,32 @@ describe("NodeProfilesCard", () => {
     api.save.mockReset()
   })
 
-  it("shows the choice before the server answers and saves one after another", async () => {
+  it("saves the changed set only with Save, and shows the missing server at the row", async () => {
     let answer: (value: unknown) => void = () => {}
-    api.save.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve })).mockResolvedValue(view(1, 1, 1))
+    api.save.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
     render(<NodeProfilesCard />)
     await screen.findByRole("switch", { name: "Контейнер" })
-    expect(screen.queryByText("Жоден агент зараз не може його запустити.")).toBeNull()
+    expect(screen.queryByText("Немає сервера")).toBeNull()
+    expect(screen.getByRole("button", { name: "Зберегти" })).toBeDisabled()
 
     fireEvent.click(toggle("МікроВМ"))
-    expect(toggle("МікроВМ").getAttribute("aria-checked")).toBe("true")
-    expect(screen.getAllByText("Жоден агент зараз не може його запустити.")).toHaveLength(1)
-    expect(toggle("Віртуальна машина").hasAttribute("disabled")).toBe(false)
+    expect(screen.getAllByText("Немає сервера")).toHaveLength(1)
+    expect(api.save).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }))
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith({ Container: 1, MicroVM: 1, VM: 0 }))
+    // Switched while saving: stays unsaved.
     fireEvent.click(toggle("Віртуальна машина"))
-    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1))
     answer(view(1, 1, 0))
-    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(2))
-    expect(api.save).toHaveBeenLastCalledWith({ Container: 1, MicroVM: 1, VM: 1 })
+    await waitFor(() => expect(screen.getByRole("button", { name: "Зберегти" })).toBeEnabled())
     expect(toggle("Віртуальна машина").getAttribute("aria-checked")).toBe("true")
+  })
+
+  it("returns to the saved set on Cancel", async () => {
+    render(<NodeProfilesCard />)
+    fireEvent.click(await screen.findByRole("switch", { name: "МікроВМ" }))
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати" }))
+    expect(toggle("МікроВМ").getAttribute("aria-checked")).toBe("false")
+    expect(api.save).not.toHaveBeenCalled()
   })
 
   it("keeps the last profile on and says why beside it", async () => {
@@ -53,12 +62,14 @@ describe("NodeProfilesCard", () => {
     expect(api.save).not.toHaveBeenCalled()
   })
 
-  it("rolls back a refused save", async () => {
+  it("keeps the change and says why when the save is refused", async () => {
     api.save.mockRejectedValue(new Error("no"))
     render(<NodeProfilesCard />)
     fireEvent.click(await screen.findByRole("switch", { name: "МікроВМ" }))
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }))
     await waitFor(() => expect(api.toast).toHaveBeenCalled())
-    await waitFor(() => expect(toggle("МікроВМ").getAttribute("aria-checked")).toBe("false"))
+    expect(toggle("МікроВМ").getAttribute("aria-checked")).toBe("true")
+    await waitFor(() => expect(screen.getByRole("button", { name: "Зберегти" })).toBeEnabled())
   })
 
   it("is read-only without the right to change settings", async () => {

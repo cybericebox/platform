@@ -6,10 +6,11 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useS
 import { X } from "lucide-react"
 import { getPreviewCatalog, getPreviewSettings, previewSelectionIdentity, savePreviewSettings, type PreviewDefaultsDraft, type PreviewSettings, type PreviewCatalogItem } from "@/api/participantPreviewSettings"
 import { useRole } from "@/lib/useRole"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button, dangerIconClass } from "@/components/ui/button"
-import { SaveButton } from "@/components/ui/save-button"
+import { CardActions } from "@/components/settings/CardActions"
+import { FieldHelp } from "@/components/ui/field-help"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
@@ -90,12 +91,13 @@ export function PreviewDefaultsEditor() {
       toast.success(t("admin.previewSettings.saved"))
     } catch (err) { setSaveError(errorOr(err, t("admin.previewSettings.saveFailed"))) } finally { setSaving(false) }
   }
-  if (query.isPending) return <LoadingArea className="min-h-72" label={t("admin.loading")} />
-  if (query.error) return <LoadError className="min-h-72" message={t("admin.previewSettings.loadFailed")} error={query.error} onRetry={() => void load()} />
-  return <form onSubmit={save} className="space-y-5">
-    <Card><CardHeader><CardTitle className="text-base">{t("admin.previewSettings.title")}</CardTitle><CardDescription>{t("admin.previewSettings.description")}</CardDescription></CardHeader><CardContent className="space-y-5">
-      <p className="text-sm text-muted-foreground">{t("admin.previewSettings.inheritance")}</p>
-      <p className="text-sm text-muted-foreground">{t("admin.previewSettings.visibility")}</p>
+  const loaded = !query.isPending && !query.error
+  return <form onSubmit={save}>
+    <Card><CardHeader><CardTitle className="flex items-center gap-1.5 text-base">{t("admin.previewSettings.title")}<FieldHelp text={t("admin.previewSettings.help")} /></CardTitle></CardHeader><CardContent className="space-y-5">
+      {!loaded ? <div className="flex min-h-72 flex-col">
+        {query.isPending ? <LoadingArea className="flex-1" label={t("admin.loading")} />
+          : <LoadError className="flex-1" message={t("admin.previewSettings.loadFailed")} error={query.error} onRetry={() => void load()} />}
+      </div> : <>
       {canWrite && <div ref={boxRef} className="relative space-y-2" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false) }}>
         <label className="block text-sm font-medium" htmlFor="preview-catalog-search">{t("admin.previewSettings.catalog")}</label>
         <Input id="preview-catalog-search" role="combobox" aria-expanded={open} aria-controls="preview-catalog-list" aria-autocomplete="list" aria-activedescendant={open && active >= 0 ? `preview-option-${active}` : undefined} autoComplete="off" value={search} placeholder={t("admin.previewSettings.search")}
@@ -117,8 +119,9 @@ export function PreviewDefaultsEditor() {
         <span className="min-w-0 break-words">{item.Name || item.ExerciseVersionID}</span>
         {canWrite && <Button type="button" size="icon" variant="ghost" className={dangerIconClass} aria-label={t("admin.previewSettings.remove", { name: item.Name || item.ExerciseVersionID })} onClick={() => updateSelection(selected.filter(x => x.ExerciseVersionID !== item.ExerciseVersionID))}><X className="h-4 w-4" aria-hidden="true" /></Button>}
       </li>)}</ul>}
+      {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
+      {canWrite && <CardActions submit dirty={dirty} busy={saving} onCancel={() => { setDraft(null); setSaveError("") }} />}
+      </>}
     </CardContent></Card>
-    {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
-    {canWrite && <SaveButton type="submit" dirty={dirty} busy={saving}>{t("admin.settings.save")}</SaveButton>}
   </form>
 }
