@@ -12,6 +12,8 @@ export type FilterDef = {
   options?: FilterOption[]
   /** A choice that holds one value: picking another replaces it. */
   single?: boolean
+  /** The server does not count the values of this field. */
+  uncounted?: boolean
   /** The operators the backend of the page understands; defaults by type. */
   ops?: Op[]
 }

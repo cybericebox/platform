@@ -55,6 +55,10 @@ export function userFilterParams(bag: FilterBag, p: URLSearchParams = new URLSea
   if (value("confirmed")[0]) p.set("emailConfirmed", value("confirmed")[0])
   if (value("signIn")[0]) p.set("signIn", value("signIn")[0])
   if (value("inactive")[0]) p.set("inactiveDays", value("inactive")[0])
+  value("event").forEach((event) => p.append("event", event))
+  if (value("part").length) p.set("eventPart", value("part").length > 1 ? "everyone" : value("part")[0])
+  value("group").forEach((group) => p.append("group", group))
+  if (value("active")[0]) p.set("active", value("active")[0])
   return p
 }
 

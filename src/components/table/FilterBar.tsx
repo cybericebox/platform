@@ -18,6 +18,10 @@ export type Facets = Record<string, number> | null
 /** Counts of a choice field's values under the other filters; null when they cannot be read (shown as «—»). */
 export type FacetSource = (def: FilterDef, others: FilterBag) => Promise<Facets>
 
+/** A list up to this long is shown whole; a longer one shows this many and gets a search. */
+const SHORT_LIST = 10
+const SEARCHED_LIST = 50
+
 const opText = (op: Op) => t(`admin.table.op.${op}`)
 const daysAgo = (days: number) => new Date(Date.now() - days * 86400e3).toISOString().slice(0, 10)
 const countText = (count: number | null | undefined) => count === undefined ? "·" : count === null ? "—" : String(count)
@@ -29,12 +33,12 @@ function useFacets(def: FilterDef, bag: FilterBag, source: FacetSource | undefin
   const latest = useRef({ others, def })
   useEffect(() => { latest.current = { others, def } })
   useEffect(() => {
-    if (!enabled || !source || def.type !== "choice") return
+    if (!enabled || !source || def.uncounted || def.type !== "choice") return
     let active = true
     source(latest.current.def, latest.current.others).then((counts) => { if (active) setState({ signature, counts }) }).catch(() => { if (active) setState({ signature, counts: null }) })
     return () => { active = false }
   }, [enabled, source, signature, def.type, def])
-  if (!source) return null
+  if (!source || def.uncounted) return null
   return state?.signature === signature ? state.counts : undefined
 }
 
@@ -49,9 +53,13 @@ function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Co
   const counts = useFacets(def, bag, facets, true)
   // A long list of values gets its own search.
   const [find, setFind] = useState("")
-  const long = (def.options?.length ?? 0) > 10
-  const options = orderFacetOptions(def.options ?? [], counts).filter((option) => option.label.toLowerCase().includes(find.trim().toLowerCase()))
+  const long = (def.options?.length ?? 0) > SHORT_LIST
   const values = cond?.v ?? []
+  // What was chosen before the list opened stands first, so it is seen without a search; a click never moves a row.
+  const [first] = useState(() => new Set(values))
+  const needle = find.trim().toLowerCase()
+  const fitting = orderFacetOptions(def.options ?? [], counts).filter((option) => option.label.toLowerCase().includes(needle)).sort((a, b) => Number(first.has(b.value)) - Number(first.has(a.value)))
+  const options = long ? fitting.slice(0, Math.max(SHORT_LIST, needle ? SEARCHED_LIST : first.size)) : fitting
   const apply = (next: Cond | undefined) => onChange(next && isComplete(next) ? next : undefined)
   return <div className="flex w-72 max-w-full flex-col gap-3">
     {ops.length > 1 && <SelectMenu value={op} onChange={(next) => { const o = next as Op; apply({ op: o, v: isValueless(o) ? [] : values }) }} ariaLabel={t("admin.table.filterOperator")}
@@ -62,12 +70,13 @@ function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Co
       {options.length === 0 && <li className="py-3 text-sm text-muted-foreground">{t("admin.table.nothingFound")}</li>}
       {options.map((option) => {
         const picked = values.includes(option.value)
-        const trailing = facets && <span className={`text-xs leading-5 tabular-nums text-muted-foreground ${option.count === 0 ? "opacity-50" : ""}`}>{countText(option.count)}</span>
+        const trailing = facets && !def.uncounted && <span className={`text-xs leading-5 tabular-nums text-muted-foreground ${option.count === 0 ? "opacity-50" : ""}`}>{countText(option.count)}</span>
         return <li key={option.value}>{def.single
           ? <DotChoice name={name} checked={picked} label={option.label} trailing={trailing} onPick={() => apply({ op, v: [option.value] })} />
           : <CheckChoice checked={picked} label={option.label} trailing={trailing} onPick={() => apply({ op, v: picked ? values.filter((x) => x !== option.value) : [...values, option.value] })} />}</li>
       })}
     </ul>}
+    {!isValueless(op) && def.type === "choice" && options.length < fitting.length && <p className="text-xs text-muted-foreground">{t("admin.table.valuesShown", { shown: options.length, total: fitting.length })}</p>}
     {!isValueless(op) && def.type === "boolean" && <div role="radiogroup" aria-label={def.label} className="-mx-2 -my-1 flex flex-col">
       {["true", "false"].map((value) => <DotChoice key={value} name={name} checked={values[0] === value} label={t(value === "true" ? "admin.table.yes" : "admin.table.no")} onPick={() => apply({ op: "is", v: [value] })} />)}
     </div>}

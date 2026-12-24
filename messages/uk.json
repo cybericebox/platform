@@ -3733,5 +3733,6 @@
   "admin.brain.disconnected": "Cyber Brain відʼєднано.",
   "admin.brain.loadError": "Не вдалося завантажити стан Cyber Brain",
   "admin.brain.noAccess": "Cyber Brain підключає лише повний доступ",
-  "busy.connecting": "Підключаємо…"
+  "busy.connecting": "Підключаємо…",
+  "admin.table.valuesShown": "Показано {shown} з {total}"
 }

@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { useRole } from "@/lib/useRole"
 import { PLATFORM_ROLES, roleLabel } from "@/lib/roles"
+import { PEOPLE_FILTER_KEYS, usePeopleFilters, withEventPart } from "@/components/users/peopleFilters"
 import { useAccess, useManagesAccounts } from "@/lib/access"
 import { roleName } from "@/lib/accessModel"
 import InviteUsersDialog from "@/components/users/InviteUsersDialog"
@@ -65,7 +66,7 @@ const COLUMNS = [
 const ALL_KEYS = COLUMNS.map((c) => c.key)
 const IDENTITY = "user"
 const colOf = (key: string) => COLUMNS.find((c) => c.key === key)!
-const FILTER_KEYS = ["role", "status", "confirmed", "signIn", "inactive"]
+const FILTER_KEYS = ["role", "status", "confirmed", "signIn", "inactive", ...PEOPLE_FILTER_KEYS]
 
 // What a bulk action does: the permission it needs, the confirmation texts and the busy label (AGENTS.md: ConfirmDialog, busy buttons).
 const BULK: Record<BulkAction, { permission: string; danger: boolean; busy: string }> = {
@@ -106,6 +107,7 @@ function UsersList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts come from helpers that read the language, t stands for it
     : PLATFORM_ROLES.map((value) => ({ value, label: roleLabel(value) })), [byAccess, access.roles, t])
 
+  const people = usePeopleFilters(!!(query as Record<string, string>)[urlKey("event")])
   // The page declares its fields once; the operators are the ones the API understands.
   const defs = useMemo<FilterDef[]>(() => [
     { key: "role", label: roleHeader, type: "choice", ops: ["in"], options: roleOptions },
@@ -113,7 +115,8 @@ function UsersList() {
     { key: "confirmed", label: t("admin.users.filterConfirmed"), type: "boolean", ops: ["is"] },
     { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", single: true, ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: t(`admin.method.${value === "password" ? "email" : value}`) })) },
     { key: "inactive", label: t("admin.users.filterInactive"), type: "number", ops: ["gte"] },
-  ], [roleHeader, roleOptions, t])
+    ...people,
+  ], [roleHeader, roleOptions, people, t])
   const bag = bagFromUrl(query, defs)
 
   const [search, setSearch] = useState(query.q)
@@ -144,8 +147,9 @@ function UsersList() {
     setQuery(patch)
     if ("size" in patch) update({ size: patch.size })
   }
-  function setBag(next: FilterBag) {
-    change({ page: "1", ...Object.fromEntries(defs.map((def) => [urlKey(def.key), serializeCond(next[def.key])])) })
+  function setBag(chosen: FilterBag) {
+    const next = withEventPart(chosen)
+    change({ page: "1", ...Object.fromEntries(FILTER_KEYS.map((key) => [urlKey(key), serializeCond(next[key])])) })
   }
 
   // Debounce the search box into the URL; an unchanged query must not reset the page the user moved to.

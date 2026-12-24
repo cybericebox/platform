@@ -3733,5 +3733,6 @@
   "admin.brain.disconnected": "Cyber Brain is disconnected.",
   "admin.brain.loadError": "The state of Cyber Brain did not load",
   "admin.brain.noAccess": "Only full access connects Cyber Brain",
-  "busy.connecting": "Connecting…"
+  "busy.connecting": "Connecting…",
+  "admin.table.valuesShown": "{shown} of {total} shown"
 }

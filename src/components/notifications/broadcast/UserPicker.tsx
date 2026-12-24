@@ -5,7 +5,7 @@ import { X } from "lucide-react"
 import { listUsers, type UserQuery } from "@/api/users"
 import { TableWrap } from "@/components/common/DsTable"
 import { FilterBar } from "@/components/table/FilterBar"
-import { activeCount, type FilterBag, type FilterDef } from "@/components/table/filters"
+import { activeCount, isComplete, type FilterBag, type FilterDef } from "@/components/table/filters"
 import { ResetFilters } from "@/components/table/ResetFilters"
 import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -14,6 +14,7 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { SearchInput } from "@/components/ui/search-input"
 import { TablePagination } from "@/components/ui/table-pagination"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
+import { usePeopleFilters, withEventPart } from "@/components/users/peopleFilters"
 import { PersonRow } from "@/components/users/PersonRow"
 import { useAccess } from "@/lib/access"
 import { roleName } from "@/lib/accessModel"
@@ -41,9 +42,10 @@ export function UserPicker({ value, onChange, selection = "user", maxSelected, s
   const [pinned, setPinned] = useState<string[]>([])
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
-  const defs = useMemo<FilterDef[]>(() => status !== "ready" ? [] : [
+  const people = usePeopleFilters(isComplete(bag.event))
+  const defs = useMemo<FilterDef[]>(() => status !== "ready" ? [] : [...people,
     { key: "role", label: t("admin.access.grants.role"), type: "choice", ops: ["in"], options: ["user", ...roles.filter((role) => role.Kind === "platform").map((role) => role.Key)].map((key) => ({ value: key, label: key === "user" ? roleLabel(key) : roleName(key, roles.find((role) => role.Key === key)?.Name) })) },
-  ], [t, status, roles])
+  ], [t, status, roles, people])
   const [{ rows, total }, setList] = useState<{ rows: UserRow[]; total: number }>({ rows: [], total: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
@@ -95,7 +97,7 @@ export function UserPicker({ value, onChange, selection = "user", maxSelected, s
       )}
       <TableWrap fill={fill} minHeight={fill ? undefined : 224} label={t("admin.notif.broadcast.audience.users")} className={fill ? "min-h-0" : "h-80"}
         toolbar={<><SearchInput value={search} onChange={setSearch} label={t("admin.notif.broadcast.users.search")} />
-          {defs.length > 0 && <FilterBar defs={defs} bag={bag} onChange={(next) => { setBag(next); setPage(1) }} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={narrowed} onReset={reset} /></>}
+          {defs.length > 0 && <FilterBar defs={defs} bag={bag} onChange={(next) => { setBag(withEventPart(next)); setPage(1) }} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={narrowed} onReset={reset} /></>}
         footer={<TablePagination page={page} pageSize={pageSize} total={total} busy={loading} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1) }} />}>
         {error ? (
           <LoadError message={t("admin.notif.broadcast.users.loadError")} error={error.cause} compact className="h-full" onRetry={() => setReload((n) => n + 1)} />
