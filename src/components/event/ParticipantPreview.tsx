@@ -5,6 +5,8 @@ import {useQuery, useQueryClient, type QueryClient} from "@tanstack/react-query"
 import {toastFailure} from "@/components/ui/toastApiError";
 import {getPreviewBoard, previewBoardKey, resetPreviewRuns, startPreviewRun, stopPreviewRun} from "@/api/participantPreview";
 import {previewRunStartsSuspended, suspendPreviewRunStarts} from "@/api/previewRunLifecycle";
+import {ApiErrorCode} from "@/api/apiErrors";
+import {ParticipantChallengeError} from "@/api/participantChallenges";
 import type {OwnBoard} from "@/api/participantChallenges";
 import {BusyMark, EventButton} from "@/components/ui/EventButton";
 import {usePathname, useRouter} from "next/navigation";
@@ -254,7 +256,14 @@ function PreviewInfrastructure({owner, stopping, onBusy}: {owner: ParticipantPre
             try {
                 for (const id of wanted) {
                     if (previewRunStartsSuspended(eventID) || !current()) break;
-                    const run = await startPreviewRun(eventID, id);
+                    let run: Awaited<ReturnType<typeof startPreviewRun>>;
+                    try {
+                        run = await startPreviewRun(eventID, id);
+                    } catch (failure) {
+                        // Already starting elsewhere (another tab): the board poll picks the run up.
+                        if (failure instanceof ParticipantChallengeError && failure.code === ApiErrorCode.PreviewLabStarting) continue;
+                        throw failure;
+                    }
                     if (!current()) break;
                     queryClient.setQueryData<OwnBoard>(key, current => current && ({...current, Challenges: current.Challenges.map(task => task.PreviewSelectionID === id ? {...task, PreviewRunID: run.ID, PreviewExpiresAt: run.ExpiresAt} : task)}));
                 }

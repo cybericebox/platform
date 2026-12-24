@@ -104,6 +104,15 @@ it.each([[172509], [172517], [172508]])("says there are no free resources when t
     expect(screen.getByRole("button", {name: "Спробувати ще раз"})).toBeTruthy();
 });
 
+it("treats a laboratory that is still starting as a wait, not a failure", async () => {
+    mount({...base, Infrastructure: true, PreviewDynamic: true});
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({Status: {Code: 72706, Message: "starting"}, Data: null}), {status: 409}));
+    fireEvent.click(screen.getByRole("button", {name: "Запустити середовище"}));
+    expect((await screen.findByText("Тестова лабораторія запускається, зачекайте, доки вона буде готова")).getAttribute("role")).toBe("status");
+    expect(screen.queryByRole("button", {name: "Спробувати ще раз"})).toBeNull();
+    expect(screen.getByRole("button", {name: "Запустити середовище"})).toBeTruthy();
+});
+
 it("names the running labs at the test-lab cap and stops only the one chosen, then starts", async () => {
     mount({...base, Infrastructure: true, PreviewDynamic: true});
     const running = [{ID: "lab-studio", Name: "SQL injection", ExpiresAt: "2099-01-01T00:00:00Z"}, {ID: "lab-preview", Name: "Port scan", EventID: "other-event", ExpiresAt: "2099-01-01T00:00:00Z"}];
