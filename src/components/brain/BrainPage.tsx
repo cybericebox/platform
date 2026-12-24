@@ -57,7 +57,6 @@ export function BrainPage() {
   const on = data !== null && data.State !== "off"
   const facts: [string, string][] = !on ? [] : [
     [t("admin.brain.endpoint"), data.Endpoint],
-    [t("admin.brain.grpc"), data.GRPCEndpoint || t("admin.brain.grpcNone")],
     [t("admin.brain.tenant"), data.Tenant],
     [t("admin.brain.connectedAt"), data.ConnectedAt ? formatDateTime(data.ConnectedAt) : "—"],
     [t("admin.agents.fact.cert"), data.CertExpiresAt ? t("admin.agents.cert.until", { date: formatDateTime(data.CertExpiresAt) }) : "—"],
@@ -71,7 +70,7 @@ export function BrainPage() {
         <Button type="button" busy={checking} busyLabel={t("busy.checking")} onClick={() => void check()}>{t("admin.brain.check")}</Button>
       </>} />
     {!data ? error ? <LoadError className="flex-1" message={t("admin.brain.loadError")} error={error.cause} onRetry={() => void refresh(true)} /> : <LoadingArea className="flex-1" label={t("admin.loading")} />
-      : !on ? <EmptyState className="flex-1" picture="cards" message={t("admin.brain.off")} action={<Button type="button" onClick={() => setConnecting(true)}>{t("admin.brain.connect")}</Button>} />
+      : !on ? <EmptyState className="flex-1" picture="brain" message={t("admin.brain.off")} action={<Button type="button" onClick={() => setConnecting(true)}>{t("admin.brain.connect")}</Button>} />
       : <AnalyticsBlock title={t("admin.brain.connection")}>
         {data.State === "unreachable" && <p role="status" className="mb-4 rounded-md bg-[var(--ib-warn-bg)] p-3 text-sm text-[var(--ib-warn)]">{t(`admin.brain.error.${data.Error || "unreachable"}`)}</p>}
         <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">

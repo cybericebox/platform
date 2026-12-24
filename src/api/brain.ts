@@ -19,7 +19,7 @@ export type BrainConnection = {
   /** Why it does not answer, as a code: `admin.brain.error.<code>`. */
   Error: "" | "secrets_key" | "stored" | "certificate_refused" | "certificate_untrusted" | "failure" | "unreachable" | "grpc_unreachable"
 }
-export type BrainConnectInput = { Endpoint: string; GRPCEndpoint: string; EnrollmentToken: string; CAPEM: string }
+export type BrainConnectInput = { Endpoint: string; EnrollmentToken: string; CAPEM: string }
 
 export const getBrainConnection = () => apiGet<BrainConnection>(BASE)
 /** Connects, or connects again: the stored connection is replaced only when the new one works. */
