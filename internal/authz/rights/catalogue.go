@@ -182,7 +182,7 @@ var catalogue = []Spec{
 	{EventTeamsEdit, ClassEvent, false, []Right{EventTeamsView}, 0, 0, "Create and change teams", false},
 	{EventTeamsDelete, ClassEvent, false, []Right{EventTeamsView}, 0, Destroys, "Delete a team or a member of it", false},
 	{EventTasksView, ClassEvent, false, []Right{EventOpen}, 0, 0, "Modules of the event, stages, showing and hints, without flags", false},
-	{EventTasksEdit, ClassEvent, false, []Right{EventTasksView, ModuleUse}, 0, 0, "Add modules, their order, stages and versions", false},
+	{EventTasksEdit, ClassEvent, false, []Right{EventTasksView}, 0, 0, "Add modules, their order, stages and versions", false},
 	{EventTasksShow, ClassEvent, false, []Right{EventTasksView}, 0, 0, "Show and open modules and tasks", false},
 	{EventTasksHints, ClassEvent, false, []Right{EventTasksView}, 0, 0, "Hints of tasks", false},
 	{EventTasksScoring, ClassEvent, false, []Right{EventTasksView}, 0, Destroys, "Points and scoring rules", false},

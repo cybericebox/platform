@@ -325,6 +325,15 @@ func applyOverrides(routes map[string]*expected, text string) error {
 			continue
 		}
 		parts := strings.Split(line, " | ")
+		// "-METHOD /api/path | reason" retires a route of A.3 that is not mounted any more.
+		if retired, found := strings.CutPrefix(parts[0], "-"); found {
+			id := strings.Join(strings.Fields(retired), " ")
+			if _, ok := routes[id]; !ok || len(parts) != 2 {
+				return fmt.Errorf("overrides.txt:%d: want \"-METHOD /api/path | reason\" for a route of Appendix A.3", n+1)
+			}
+			delete(routes, id)
+			continue
+		}
 		added := strings.HasPrefix(parts[0], "+")
 		id := strings.Join(strings.Fields(strings.TrimPrefix(parts[0], "+")), " ")
 		e, ok := routes[id]

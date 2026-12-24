@@ -188,42 +188,6 @@ func (h *Handler) access(ctx *gin.Context) {
 	response.AbortWithData(ctx, out)
 }
 
-// setAccess godoc
-// @Summary  Set which events may use a catalog exercise
-// @Tags     exercises
-// @Accept   json
-// @Produce  json
-// @Param    id    path  string            true  "exercise ID"
-// @Param    body  body  setAccessRequest  true  "all | selected (+EventIDs) | own | none (no event may use it)"
-// @Success  200  {object}  response.Response{data=exerciseResponse}
-// @Router   /exercises/{id}/access [put]
-func (h *Handler) setAccess(ctx *gin.Context) {
-	id, ok := parseExerciseID(ctx)
-	if !ok {
-		return
-	}
-	actor, ok := actorFrom(ctx)
-	if !ok {
-		return
-	}
-	var req setAccessRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	level, valid := exerciseUseCase.ParseAccessLevel(req.AccessLevel)
-	if !valid {
-		response.AbortWithBadRequest(ctx, errors.New("AccessLevel must be selected, own or none"))
-		return
-	}
-	v, err := h.useCase.SetExerciseAccess(ctx, actor, id, exerciseUseCase.SetAccessInput{AccessLevel: level, EventIDs: req.EventIDs, UpdatedBy: actor.UserID})
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	response.AbortWithData(ctx, exerciseToResponse(v))
-}
-
 // propose godoc
 // @Summary  Propose a published event exercise to the platform catalog
 // @Tags     exercises

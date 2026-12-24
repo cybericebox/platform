@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
+	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/useCase/event"
 )
@@ -74,6 +75,17 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 		Create(ctx, userModel.NewIncompleteUser(admin, "admin@copy.test", time.Now()))
 	require.NoError(t, err)
 	infra := true
+	// Copying an event connects its modules: somebody without the use of them does not get them that way.
+	_, err = f.uc.CreateEvent(ctx, event.CreateEventInput{
+		Tag:                   "copy",
+		Name:                  "Copy",
+		AvailableFrom:         time.Now(),
+		CreatedBy:             admin,
+		InfrastructureAllowed: &infra,
+		CopyFromEventID:       f.eventID,
+	})
+	require.ErrorIs(t, err, eventExerciseModel.ErrEventExerciseNotAvailable.Err())
+	mustUseEveryModule(t, f.db, admin)
 	view, err := f.uc.CreateEvent(ctx, event.CreateEventInput{
 		Tag:                   "copy",
 		Name:                  "Copy",

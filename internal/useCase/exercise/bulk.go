@@ -36,14 +36,6 @@ func (u *ExerciseUseCase) BulkSetArchived(ctx context.Context, actor Actor, ids 
 	})
 }
 
-// BulkSetAccess sets the same access on every task of ids through SetExerciseAccess (route gate: exercises.write,
-// as for one task). An event task or an invalid level for a task is reported and the rest go on.
-func (u *ExerciseUseCase) BulkSetAccess(ctx context.Context, actor Actor, ids []uuid.UUID, in SetAccessInput) ([]BulkResult, error) {
-	return u.bulk(ids, func(id uuid.UUID) (ExerciseView, error) {
-		return u.SetExerciseAccess(ctx, actor, id, in)
-	})
-}
-
 func (u *ExerciseUseCase) bulk(ids []uuid.UUID, apply func(uuid.UUID) (ExerciseView, error)) ([]BulkResult, error) {
 	ids = uniqueIDs(ids)
 	if len(ids) > MaxBulkExercises {

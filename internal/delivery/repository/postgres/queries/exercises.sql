@@ -56,8 +56,9 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
     OR (sqlc.arg(scope)::text = 'event' AND scope = 1))
   AND (COALESCE(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 OR owner_event_id = ANY (sqlc.arg(event_ids)::uuid[])
     OR (scope = 0 AND EXISTS (SELECT 1
-                              FROM unnest(sqlc.arg(event_ids)::uuid[]) AS selected(event_id)
-                              WHERE exercise_available_to_event(exercises.id, selected.event_id))))
+                              FROM event_exercises ee
+                              WHERE ee.exercise_id = exercises.id AND ee.status = 0
+                                AND ee.event_id = ANY (sqlc.arg(event_ids)::uuid[]))))
   AND (sqlc.arg(infrastructure)::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
   AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(exercises.published_version_id) = sqlc.arg(fit)::text)
@@ -81,8 +82,9 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
     OR (sqlc.arg(scope)::text = 'event' AND scope = 1))
   AND (COALESCE(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 OR owner_event_id = ANY (sqlc.arg(event_ids)::uuid[])
     OR (scope = 0 AND EXISTS (SELECT 1
-                              FROM unnest(sqlc.arg(event_ids)::uuid[]) AS selected(event_id)
-                              WHERE exercise_available_to_event(exercises.id, selected.event_id))))
+                              FROM event_exercises ee
+                              WHERE ee.exercise_id = exercises.id AND ee.status = 0
+                                AND ee.event_id = ANY (sqlc.arg(event_ids)::uuid[]))))
   AND (sqlc.arg(infrastructure)::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
   AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(exercises.published_version_id) = sqlc.arg(fit)::text)
@@ -139,8 +141,9 @@ WITH listed AS (SELECT e.id,
                     OR (sqlc.arg(scope)::text = 'event' AND e.scope = 1))
                   AND (COALESCE(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 OR e.owner_event_id = ANY (sqlc.arg(event_ids)::uuid[])
                     OR (e.scope = 0 AND EXISTS (SELECT 1
-                                                FROM unnest(sqlc.arg(event_ids)::uuid[]) AS selected(event_id)
-                                                WHERE exercise_available_to_event(e.id, selected.event_id))))
+                                                FROM event_exercises ee
+                                                WHERE ee.exercise_id = e.id AND ee.status = 0
+                                                  AND ee.event_id = ANY (sqlc.arg(event_ids)::uuid[]))))
                   AND (sqlc.arg(infrastructure)::text = ''
                     OR COALESCE(exercise_variants_have_infrastructure(version.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
                   -- The level shown is the rounded average; a task without one never passes a range.
@@ -229,8 +232,9 @@ WITH listed AS (SELECT e.id,
                     OR (sqlc.arg(scope)::text = 'event' AND e.scope = 1))
                   AND (COALESCE(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 OR e.owner_event_id = ANY (sqlc.arg(event_ids)::uuid[])
                     OR (e.scope = 0 AND EXISTS (SELECT 1
-                                                FROM unnest(sqlc.arg(event_ids)::uuid[]) AS selected(event_id)
-                                                WHERE exercise_available_to_event(e.id, selected.event_id))))
+                                                FROM event_exercises ee
+                                                WHERE ee.exercise_id = e.id AND ee.status = 0
+                                                  AND ee.event_id = ANY (sqlc.arg(event_ids)::uuid[]))))
                   AND (sqlc.arg(infrastructure)::text = ''
                     OR COALESCE(exercise_variants_have_infrastructure(version.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
                   -- The level shown is the rounded average; a task without one never passes a range.
@@ -327,8 +331,9 @@ ON CONFLICT DO NOTHING;
 -- name: IsExerciseReadableBy :one
 SELECT exercise_readable_by(sqlc.arg(exercise_id), sqlc.arg(viewer_id))::boolean;
 
--- name: IsExerciseAvailableToEvent :one
-SELECT exercise_available_to_event(sqlc.arg(exercise_id), sqlc.arg(event_id))::boolean;
+-- name: IsExerciseUsableBy :one
+-- Whether the person may connect the module to the event.
+SELECT exercise_usable_by(sqlc.arg(exercise_id), sqlc.arg(user_id), sqlc.arg(event_id))::boolean;
 
 -- name: GetExerciseInfrastructure :one
 SELECT exercise_has_infrastructure(sqlc.arg(exercise_id))::boolean;

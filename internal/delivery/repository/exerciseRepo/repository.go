@@ -81,7 +81,8 @@ type Queries interface {
 	DeleteExerciseEventAccess(ctx context.Context, exerciseID uuid.UUID) error
 	InsertExerciseEventAccess(ctx context.Context, arg postgres.InsertExerciseEventAccessParams) error
 	IsExerciseReadableBy(ctx context.Context, arg postgres.IsExerciseReadableByParams) (bool, error)
-	IsExerciseAvailableToEvent(ctx context.Context, arg postgres.IsExerciseAvailableToEventParams) (bool, error)
+	IsExerciseUsableBy(ctx context.Context, arg postgres.IsExerciseUsableByParams) (bool, error)
+	IsModuleAuthor(ctx context.Context, arg postgres.IsModuleAuthorParams) (bool, error)
 	GetExerciseInfrastructure(ctx context.Context, exerciseID uuid.UUID) (bool, error)
 	GetEventInfrastructureAllowed(ctx context.Context, id uuid.UUID) (bool, error)
 	FindEventFork(ctx context.Context, arg postgres.FindEventForkParams) (postgres.Exercise, error)
@@ -828,8 +829,14 @@ func (r *Repository) ReadableBy(ctx context.Context, exerciseID, viewerID uuid.U
 	return r.q.IsExerciseReadableBy(ctx, postgres.IsExerciseReadableByParams{ExerciseID: exerciseID, ViewerID: viewerID})
 }
 
-func (r *Repository) AvailableToEvent(ctx context.Context, exerciseID, eventID uuid.UUID) (bool, error) {
-	return r.q.IsExerciseAvailableToEvent(ctx, postgres.IsExerciseAvailableToEventParams{ExerciseID: exerciseID, EventID: eventID})
+// UsableBy reports whether the person may connect the module to the event.
+func (r *Repository) UsableBy(ctx context.Context, exerciseID, userID, eventID uuid.UUID) (bool, error) {
+	return r.q.IsExerciseUsableBy(ctx, postgres.IsExerciseUsableByParams{ExerciseID: exerciseID, UserID: userID, EventID: eventID})
+}
+
+// IsAuthor reports whether the person is the author of the module.
+func (r *Repository) IsAuthor(ctx context.Context, exerciseID, userID uuid.UUID) (bool, error) {
+	return r.q.IsModuleAuthor(ctx, postgres.IsModuleAuthorParams{ModuleID: exerciseID, UserID: userID})
 }
 
 func (r *Repository) HasInfrastructure(ctx context.Context, exerciseID uuid.UUID) (bool, error) {

@@ -55,6 +55,8 @@ type Repository interface {
 	UpsertPlatformGrant(context.Context, postgres.UpsertPlatformGrantParams) (uuid.UUID, error)
 	UpsertEventGrant(context.Context, postgres.UpsertEventGrantParams) (uuid.UUID, error)
 	UpsertModuleGrant(context.Context, postgres.UpsertModuleGrantParams) (uuid.UUID, error)
+	IsModuleAuthor(context.Context, postgres.IsModuleAuthorParams) (bool, error)
+	CountModuleEventsBySubject(context.Context, uuid.UUID) ([]postgres.CountModuleEventsBySubjectRow, error)
 	DeletePlatformGrant(context.Context, uuid.UUID) error
 	DeleteEventGrant(context.Context, uuid.UUID) error
 	DeleteModuleGrant(context.Context, uuid.UUID) error
@@ -303,7 +305,7 @@ func (u *Roles) ListModuleRoles(ctx context.Context, moduleID uuid.UUID) ([]Role
 	}
 	var out []Role
 	for _, row := range rows {
-		if rights.Kind(row.Kind) != rights.KindModule || row.Key == rights.RoleModuleOwner {
+		if !moduleDialogRole(row.Key) {
 			continue
 		}
 		out = append(out, roleOf(row.Key, row.Name, row.Description, row.Kind, row.EventID, row.Builtin, row.System, row.Rights))

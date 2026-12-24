@@ -127,7 +127,8 @@ func newPreviewFixtureWith(t *testing.T, dynamic bool, check exerciseModel.Check
 		return postgres.ExerciseVersion{ID: f.version, ExerciseID: f.exercise, Status: "published", PublishedAt: pgtype.Timestamptz{Time: now, Valid: true}, Variants: f.variants, Narrative: f.narrative}, nil
 	}).AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), f.exercise).Return(postgres.Exercise{ID: f.exercise, Name: "Catalog"}, nil).AnyTimes()
-	q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), postgres.IsExerciseAvailableToEventParams{EventID: f.event, ExerciseID: f.exercise}).Return(true, nil).AnyTimes()
+	q.EXPECT().EventPinsExerciseVersion(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
+	q.EXPECT().IsExerciseUsableBy(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
 	q.EXPECT().GetEventByID(gomock.Any(), f.event).DoAndReturn(func(context.Context, uuid.UUID) (postgres.Event, error) {
 		return postgres.Event{ID: f.event, InfrastructureAllowed: f.infrastructureAllowed}, nil
 	}).AnyTimes()
@@ -365,7 +366,7 @@ func (previewFailSave) Restore() error { return nil }
 
 // previewFailWorker fails the commit of one unit of work: failAt counts from one.
 type previewFailWorker struct {
-	repo          event.IRepository
+	repo           event.IRepository
 	opened, failAt *int
 }
 
@@ -567,7 +568,7 @@ func TestPreviewSettingsExposePlatformDefaultsSeparatelyFromCurrentSelection(t *
 	data, _ := json.Marshal([]exerciseModel.Variant{{ID: variant, Index: 7}})
 	f.q.EXPECT().GetExerciseVersionByID(gomock.Any(), version).Return(postgres.ExerciseVersion{ID: version, ExerciseID: exercise, Status: "published", PublishedAt: pgtype.Timestamptz{Time: now, Valid: true}, Variants: data}, nil).AnyTimes()
 	f.q.EXPECT().GetExerciseByID(gomock.Any(), exercise).Return(postgres.Exercise{ID: exercise, Name: "Default exercise"}, nil).AnyTimes()
-	f.q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), postgres.IsExerciseAvailableToEventParams{EventID: f.event, ExerciseID: exercise}).Return(false, nil).AnyTimes() // closed to the event, yet in the platform sample
+	f.q.EXPECT().IsExerciseUsableBy(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes() // closed to the event, yet in the platform sample
 	view, err := f.uc.GetPreviewSettings(f.ctx(), f.event, f.user)
 	if err != nil || view.Inherit || len(view.EffectiveSelections) != 1 || view.EffectiveSelections[0].ExerciseVersionID != f.version || len(view.DefaultSelections) != 1 || view.DefaultSelections[0].ExerciseVersionID != version || view.DefaultSelections[0].VariantPosition != 0 || view.DefaultSelections[0].VariantIndex != 7 {
 		t.Fatalf("restore preview %+v %v", view, err)

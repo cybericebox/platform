@@ -577,6 +577,7 @@ func newStandFixture(t *testing.T) *standFixture {
 		t.Fatal(err)
 	}
 	f.eventID = created.ID
+	mustUseEveryModule(t, db, f.ownerID)
 	config := eventConfigModel.NewEventConfig(f.eventID, now)
 	team := eventConfigModel.ParticipationTeam
 	config.Participation = &team
@@ -613,6 +614,17 @@ func newStandFixture(t *testing.T) *standFixture {
 	f.topologies = standTopologies{deviceID: f.infraDevice, taskID: f.infraTaskID, sets: f.sets}
 	f.uc = f.newUseCase(200)
 	return f
+}
+
+// mustUseEveryModule gives the person the use of every catalog module, as an organiser who was given them has.
+func mustUseEveryModule(t *testing.T, db *testhelpers.TestDB, userID uuid.UUID) {
+	t.Helper()
+	if _, err := db.Pool.Exec(context.Background(), `UPDATE users SET status = 'active' WHERE id = $1`, userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Pool.Exec(context.Background(), `INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'module_uses') ON CONFLICT DO NOTHING`, userID); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // newUseCase builds the event use case over the fixture with a stand deploy budget per pass.

@@ -73,6 +73,7 @@ func newVariantEvent(t *testing.T, weights []int) *variantEvent {
 		t.Fatal(err)
 	}
 	f := &standFixture{db: db, eventID: created.ID, ownerID: ownerID}
+	mustUseEveryModule(t, db, ownerID)
 	f.shiftLifecycle(t, 10*time.Minute, 2*time.Hour)
 	if _, err = db.Pool.Exec(ctx, `UPDATE events SET infrastructure_allowed = false WHERE id = $1`, created.ID); err != nil {
 		t.Fatal(err)

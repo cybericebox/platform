@@ -14,6 +14,7 @@ import (
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
+	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
 // publishSetVersion publishes the next version of the set's exercise after mutate changed a copy of the pinned one.
@@ -199,7 +200,7 @@ func TestRecreateTeamStand_TakesTheNextFreeGeneration(t *testing.T) {
 // The dry run says what the update would do and changes nothing.
 func TestPreviewEventExerciseUpdate(t *testing.T) {
 	f, set := readySetFixture(t)
-	ctx := context.Background()
+	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: f.ownerID})
 	_, gensBefore, _ := f.bindings(t, f.blueID, set.challenges)
 
 	text := publishSetVersion(t, f, set, changeText)

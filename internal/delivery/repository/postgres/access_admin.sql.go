@@ -138,6 +138,47 @@ func (q *Queries) CountAccessRoleHolders(ctx context.Context, arg CountAccessRol
 	return items, nil
 }
 
+const countModuleEventsBySubject = `-- name: CountModuleEventsBySubject :many
+SELECT g.id, count(DISTINCT ee.event_id)::bigint AS events
+FROM module_access_grants g
+         JOIN event_exercises ee
+              ON ee.exercise_id = g.exercise_id AND ee.status = 0 AND ee.detached_at IS NULL
+                  AND ((g.subject_type = 'user' AND ee.created_by = g.subject_id)
+                      OR (g.subject_type = 'group' AND EXISTS (SELECT 1
+                                                               FROM access_group_members m
+                                                               WHERE m.group_id = g.subject_id
+                                                                 AND m.user_id = ee.created_by)))
+WHERE g.exercise_id = $1::uuid
+GROUP BY g.id
+`
+
+type CountModuleEventsBySubjectRow struct {
+	ID     uuid.UUID `json:"id"`
+	Events int64     `json:"events"`
+}
+
+// For each grant on a module: in how many events the module is connected by the person, or by a member of the group.
+// A number only: who gives access has no right to learn which events those are.
+func (q *Queries) CountModuleEventsBySubject(ctx context.Context, moduleID uuid.UUID) ([]CountModuleEventsBySubjectRow, error) {
+	rows, err := q.db.Query(ctx, countModuleEventsBySubject, moduleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountModuleEventsBySubjectRow{}
+	for rows.Next() {
+		var i CountModuleEventsBySubjectRow
+		if err := rows.Scan(&i.ID, &i.Events); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countOpenRoleInvitations = `-- name: CountOpenRoleInvitations :one
 SELECT count(*)::bigint
 FROM event_staff_invitations
@@ -385,6 +426,28 @@ func (q *Queries) InsertAccessRoleLog(ctx context.Context, arg InsertAccessRoleL
 		arg.RemovedRights,
 	)
 	return err
+}
+
+const isModuleAuthor = `-- name: IsModuleAuthor :one
+SELECT EXISTS (SELECT 1
+               FROM module_access_grants
+               WHERE exercise_id = $1::uuid
+                 AND subject_type = 'user'
+                 AND subject_id = $2::uuid
+                 AND role_key = 'module_owner')
+`
+
+type IsModuleAuthorParams struct {
+	ModuleID uuid.UUID `json:"module_id"`
+	UserID   uuid.UUID `json:"user_id"`
+}
+
+// Whether the person is the author of the module: the one who holds its ownership.
+func (q *Queries) IsModuleAuthor(ctx context.Context, arg IsModuleAuthorParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isModuleAuthor, arg.ModuleID, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const listAccessGrantsOn = `-- name: ListAccessGrantsOn :many

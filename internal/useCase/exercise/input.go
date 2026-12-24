@@ -16,13 +16,6 @@ type CreateExerciseInput struct {
 	OwnerEventID *uuid.UUID
 }
 
-// SetAccessInput changes which events may use a catalog exercise.
-type SetAccessInput struct {
-	AccessLevel exerciseModel.AccessLevel
-	EventIDs    []uuid.UUID
-	UpdatedBy   uuid.UUID
-}
-
 // ApproveProposalInput: Name overrides the copy's name (empty = source name).
 type ApproveProposalInput struct {
 	Name        string

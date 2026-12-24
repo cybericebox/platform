@@ -121,6 +121,10 @@ func TestSourceReimportAtomicallyUpdatesDraftAndCreatesNewFamily(t *testing.T) {
 				require.Equal(t, 1, result.Created)
 				require.Equal(t, 1, result.Updated)
 				require.Len(t, result.Results, 2)
+				var imported uuid.UUID
+				require.NoError(t, db.Pool.QueryRow(ctx, `SELECT id FROM exercises WHERE id <> $1`, entity.ID).Scan(&imported))
+				requireOneOwner(t, db, imported, user.ID)
+				requireOneOwner(t, db, entity.ID, user.ID)
 			}
 			identity, loadErr := repo.GetByID(ctx, entity.ID)
 			require.NoError(t, loadErr)
@@ -305,6 +309,9 @@ func TestReimportRechecksPreviewAgainstConcurrentFamilyAndActorChanges(t *testin
 					_, err = repo.Delete(ctx, e.ID)
 				case "role-revoked":
 					_, err = db.Pool.Exec(ctx, `DELETE FROM access_grants WHERE subject_id=$1`, user.ID)
+					require.NoError(t, err)
+					// The author keeps the module they made; that goes too.
+					_, err = db.Pool.Exec(ctx, `DELETE FROM module_access_grants WHERE subject_id=$1`, user.ID)
 				}
 				require.NoError(t, err)
 				before = state()

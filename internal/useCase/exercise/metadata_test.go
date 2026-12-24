@@ -49,6 +49,7 @@ func TestExerciseMetadataCardProjectsWorkingSnapshotOnlyForFullReaders(t *testin
 			q.EXPECT().ExerciseDraftDiffersFromPublished(gomock.Any(), exID).Return(true, nil)
 			q.EXPECT().ListExerciseCardExtras(gomock.Any(), gomock.Any()).Return(nil, nil)
 			q.EXPECT().ListExercisesEventAccess(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+			q.EXPECT().IsModuleAuthor(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
 			q.EXPECT().ListVisibleVariantDevices(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().ListApprovedExerciseResourceElevations(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			// Every reader's event roles are read (an admin who manages the owner event may propose).

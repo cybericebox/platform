@@ -21,6 +21,7 @@ import (
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	preview "github.com/cybericebox/backend/internal/model/participantPreview"
+	"github.com/cybericebox/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	event "github.com/cybericebox/backend/internal/useCase/event"
@@ -95,9 +96,9 @@ func (l *slowPreviewLabs) hold(slow bool) {
 }
 
 type previewTxFixture struct {
-	db                                   *testhelpers.TestDB
-	uc                                   *event.EventUseCase
-	labs                                 *slowPreviewLabs
+	db                                    *testhelpers.TestDB
+	uc                                    *event.EventUseCase
+	labs                                  *slowPreviewLabs
 	event, user, selection, task, variant uuid.UUID
 }
 
@@ -117,6 +118,8 @@ func newPreviewTxFixture(t *testing.T) *previewTxFixture {
 	require.NoError(t, err)
 	_, err = db.Pool.Exec(ctx, `UPDATE events SET infrastructure_allowed = true WHERE id = $1`, created.ID)
 	require.NoError(t, err)
+
+	mustUseEveryModule(t, db, user.ID)
 
 	exercises := exerciseRepo.New(db.Queries)
 	exercise, err := exerciseModel.NewExercise("Preview task", "desc", []string{"web"}, uuid.Nil, now)
@@ -142,7 +145,7 @@ func newPreviewTxFixture(t *testing.T) *previewTxFixture {
 // within gives a call a deadline: a call that waits for the laboratory of another one fails instead of hanging.
 func (f *previewTxFixture) within(t *testing.T) context.Context {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(withAnyStaff(context.Background(), f.event), 20*time.Second)
+	ctx, cancel := context.WithTimeout(rbac.ContextWithCurrentUserSession(withAnyStaff(context.Background(), f.event), rbac.Claims{UserID: f.user}), 20*time.Second)
 	t.Cleanup(cancel)
 	return ctx
 }
@@ -244,7 +247,9 @@ func TestPreviewStart_AnAbandonedClaimRunsOut(t *testing.T) {
 
 func TestPreviewEnd_ASlowRemovalHoldsNothing(t *testing.T) {
 	for name, end := range map[string]func(*previewTxFixture, context.Context) error{
-		"one run":  func(f *previewTxFixture, ctx context.Context) error { return f.uc.EndPreviewRun(ctx, f.event, f.user, f.selection) },
+		"one run": func(f *previewTxFixture, ctx context.Context) error {
+			return f.uc.EndPreviewRun(ctx, f.event, f.user, f.selection)
+		},
 		"all runs": func(f *previewTxFixture, ctx context.Context) error { return f.uc.EndPreviewRuns(ctx, f.event, f.user) },
 		"the laboratory": func(f *previewTxFixture, ctx context.Context) error {
 			return f.uc.StopOwnTestLab(ctx, f.event, f.user, f.labs.deployed[0])

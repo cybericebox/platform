@@ -1,5 +1,6 @@
 # Owner and review decisions the access spec does not show yet (tools/routekeys reads them over Appendix A.3).
 # METHOD /api/path | keys: <declaration> | data: <key,key> | reason; "+METHOD /api/path" adds a mounted route A.3 lacks.
+# "-METHOD /api/path | reason" retires a route of A.3 that the platform no longer mounts.
 # The spec commit these overrides were last read against; routes.expected-keys must name the same one.
 # spec: 83580d5e49a72263df33a3ab0edde11582f6d801
 +GET /api/auth/sign-in/second-step | keys: - @ public | second step of a sign-in (owner decision 2026-12-23): the mark of the first step is the credential
@@ -124,3 +125,7 @@ POST /api/access/grants | keys: access.grants.create @ platform | roles and gran
 +GET /api/exercises/:id/grants | keys: exercises.audiences.update @ object(exercise) | roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
 +POST /api/exercises/:id/grants | keys: exercises.audiences.update @ object(exercise) | roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
 +DELETE /api/exercises/:id/grants/:grantID | keys: exercises.audiences.update @ object(exercise) | roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
+-PUT /api/exercises/:id/access | events hold no access to modules any more: access to a module is given by its author to people and groups (owner decision 2026-12-24)
+-PUT /api/exercises/bulk/access | events hold no access to modules any more: access to a module is given by its author to people and groups (owner decision 2026-12-24)
++PATCH /api/exercises/:id/grants/:grantID | keys: exercises.audiences.update @ object(exercise) | access to a module is given by its author to people and groups (owner decision 2026-12-24)
++PUT /api/exercises/:id/owner | keys: exercises.audiences.update @ object(exercise) | access to a module is given by its author to people and groups (owner decision 2026-12-24)

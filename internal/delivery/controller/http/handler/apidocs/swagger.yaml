@@ -99,6 +99,14 @@ definitions:
       ID:
         type: string
     type: object
+  accessRole.grantPatchRequest:
+    properties:
+      ExpiresAt:
+        description: 'ExpiresAt: absent leaves the end, null removes it.'
+        type: string
+      Role:
+        type: string
+    type: object
   accessRole.grantRequest:
     properties:
       Email:
@@ -125,6 +133,10 @@ definitions:
     type: object
   accessRole.grantResponse:
     properties:
+      AttachedEvents:
+        description: 'AttachedEvents, on a module: in how many events the module is
+          connected by this person or a member of this group.'
+        type: integer
       ExpiresAt:
         type: string
       GrantedAt:
@@ -240,6 +252,13 @@ definitions:
         items:
           $ref: '#/definitions/accessRole.ownGrantResponse'
         type: array
+    type: object
+  accessRole.moduleOwnerRequest:
+    properties:
+      Email:
+        type: string
+    required:
+    - Email
     type: object
   accessRole.ownGrantResponse:
     properties:
@@ -2616,10 +2635,19 @@ definitions:
     type: object
   event.eventExerciseResponse:
     properties:
+      AccessLost:
+        type: boolean
       After:
         items:
           type: string
         type: array
+      AttachedBy:
+        description: |-
+          AttachedBy is who connected the module. AccessLost: they may no longer use it; it keeps working in the event and
+          cannot be updated or copied by them.
+        type: string
+      AttachedByName:
+        type: string
       AvgDifficulty:
         description: |-
           The pinned version (event_exercises.exercise_version_id): the mean difficulty (1 elementary … 6 insane; null:
@@ -10004,28 +10032,6 @@ definitions:
       Source:
         $ref: '#/definitions/exercise.attachmentDTO'
     type: object
-  exercise.bulkAccessRequest:
-    properties:
-      AccessLevel:
-        enum:
-        - selected
-        - own
-        - none
-        type: string
-      EventIDs:
-        items:
-          type: string
-        maxItems: 500
-        type: array
-      IDs:
-        items:
-          type: string
-        maxItems: 200
-        minItems: 1
-        type: array
-    required:
-    - IDs
-    type: object
   exercise.bulkExercisesRequest:
     properties:
       IDs:
@@ -12111,20 +12117,6 @@ definitions:
         type: string
       Path:
         type: string
-    type: object
-  exercise.setAccessRequest:
-    properties:
-      AccessLevel:
-        enum:
-        - selected
-        - own
-        - none
-        type: string
-      EventIDs:
-        items:
-          type: string
-        maxItems: 500
-        type: array
     type: object
   exercise.startUploadRequest:
     properties:
@@ -33212,37 +33204,6 @@ paths:
       summary: Update exercise identity (name/description/tags)
       tags:
       - exercises
-  /exercises/{id}/access:
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: exercise ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: all | selected (+EventIDs) | own | none (no event may use it)
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/exercise.setAccessRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/exercise.exerciseResponse'
-              type: object
-      summary: Set which events may use a catalog exercise
-      tags:
-      - exercises
   /exercises/{id}/archive:
     post:
       parameters:
@@ -33661,6 +33622,45 @@ paths:
       summary: Take a role back
       tags:
       - access
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: module
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: grant
+        in: path
+        name: grantID
+        required: true
+        type: string
+      - description: 'Role and/or ExpiresAt (null: no end)'
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/accessRole.grantPatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/accessRole.createdResponse'
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Change the role or the end of a grant on a module (its author)
+      tags:
+      - access
   /exercises/{id}/images:
     post:
       consumes:
@@ -33953,6 +33953,37 @@ paths:
       summary: What the images themselves run (entrypoint, cmd, user, working directory)
       tags:
       - exercises
+  /exercises/{id}/owner:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: module
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: exact address of the account
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/accessRole.moduleOwnerRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 'Name the author of a catalog module: the author hands it over; full
+        access only for a module left without one'
+      tags:
+      - access
   /exercises/{id}/proposals:
     post:
       consumes:
@@ -34582,36 +34613,6 @@ paths:
             $ref: '#/definitions/response.Response'
       summary: Authors of the exercises the caller may read, by use (the author filter);
         names only, never emails
-      tags:
-      - exercises
-  /exercises/bulk/access:
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: exercise IDs (1..200); all | selected (+EventIDs) | own | none
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/exercise.bulkAccessRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/exercise.bulkResultResponse'
-              type: object
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Set the same access on the selected catalog exercises
       tags:
       - exercises
   /exercises/bulk/archive:
