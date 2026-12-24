@@ -49,6 +49,7 @@ SELECT count(*)
 FROM exercises
 LEFT JOIN exercise_versions visible ON visible.id = CASE
     WHEN $1::uuid IS NULL OR exercises.scope = 1
+                           OR exercise_draft_open_to(exercises.id, $1::uuid)
         THEN COALESCE(exercises.draft_version_id, exercises.published_version_id)
     ELSE exercises.published_version_id END
 WHERE ($2::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || $2::text || '%'
@@ -101,7 +102,8 @@ WITH listed AS (SELECT e.id,
                        COALESCE(version.description, e.description)::text AS visible_description,
                        COALESCE(version.tags, e.tags)::text[] AS visible_tags,
                        exercise_status(e.draft_version_id, e.published_version_id, e.archived_at IS NOT NULL,
-                                       $2::uuid IS NULL OR e.scope = 1)::text AS status,
+                                       $2::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, $2::uuid))::text AS status,
                        version.avg_difficulty,
                        -- Subtasks of the first variant (the same content as the difficulty); NULL without a variant.
                        CASE
@@ -122,6 +124,7 @@ WITH listed AS (SELECT e.id,
                 FROM exercises e
                 -- The whole actor-visible snapshot: working for full readers, published for public readers.
                 LEFT JOIN exercise_versions version ON version.id = CASE WHEN $2::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, $2::uuid)
                     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
                 -- The author of a catalog module is who owns it now (its creator stays history); a module of an event keeps
                 -- the one who created it.
@@ -747,6 +750,7 @@ const listExerciseTags = `-- name: ListExerciseTags :many
 SELECT tag::text AS tag, count(DISTINCT e.id)::bigint AS exercise_count
 FROM exercises AS e
 LEFT JOIN exercise_versions version ON version.id = CASE WHEN $1::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, $1::uuid)
     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
 CROSS JOIN LATERAL unnest(COALESCE(version.tags, e.tags)) AS tag
 WHERE ($2::text = ''
@@ -845,10 +849,12 @@ SELECT exercises.id, exercises.name, exercises.description, exercises.tags, exer
        COALESCE(visible.description, exercises.description)::text AS visible_description,
        COALESCE(visible.tags, exercises.tags)::text[] AS visible_tags,
        exercise_status(draft_version_id, published_version_id, archived_at IS NOT NULL,
-                       $1::uuid IS NULL OR scope = 1)::text AS status
+                       $1::uuid IS NULL OR scope = 1
+                           OR exercise_draft_open_to(exercises.id, $1::uuid))::text AS status
 FROM exercises
 LEFT JOIN exercise_versions visible ON visible.id = CASE
     WHEN $1::uuid IS NULL OR exercises.scope = 1
+                           OR exercise_draft_open_to(exercises.id, $1::uuid)
         THEN COALESCE(exercises.draft_version_id, exercises.published_version_id)
     ELSE exercises.published_version_id END
 WHERE ($2::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || $2::text || '%'
@@ -996,7 +1002,8 @@ WITH listed AS (SELECT e.id,
                        COALESCE(version.description, e.description)::text AS visible_description,
                        COALESCE(version.tags, e.tags)::text[] AS visible_tags,
                        exercise_status(e.draft_version_id, e.published_version_id, e.archived_at IS NOT NULL,
-                                       $6::uuid IS NULL OR e.scope = 1)::text AS status,
+                                       $6::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, $6::uuid))::text AS status,
                        version.avg_difficulty,
                        -- Subtasks of the first variant (the same content as the difficulty); NULL without a variant.
                        CASE
@@ -1020,6 +1027,7 @@ WITH listed AS (SELECT e.id,
                 FROM exercises e
                 -- The whole actor-visible snapshot: working for full readers, published for public readers.
                 LEFT JOIN exercise_versions version ON version.id = CASE WHEN $6::uuid IS NULL OR e.scope = 1
+                           OR exercise_draft_open_to(e.id, $6::uuid)
                     THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
                 -- The author of a catalog module is who owns it now (its creator stays history); a module of an event keeps
                 -- the one who created it.

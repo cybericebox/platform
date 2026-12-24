@@ -298,59 +298,68 @@ func (u *ExerciseUseCase) GetAccessSummary(ctx context.Context, actor Actor) (Ac
 	return out, nil
 }
 
-// permissionsFor is what the actor may do with one module.
+// permissionsFor is what the actor may do with one module. A right that is held and sleeps for the lack of a second
+// factor is named in Inactive instead of being switched on, so it is told apart from one that is not held.
 func (u *ExerciseUseCase) permissionsFor(ctx context.Context, actor Actor, e exerciseModel.Exercise) (ExercisePermissions, error) {
-	on := moduleOf(e)
-	var out ExercisePermissions
-	for _, item := range []struct {
-		right rights.Right
-		dst   *bool
-	}{
-		{rights.ModuleOpenFull, &out.CanRead},
-		{rights.ModuleEdit, &out.CanEdit},
-		{rights.ModulePublish, &out.CanPublish},
-		{rights.ModuleDelete, &out.CanDelete},
-		{rights.ModuleExport, &out.CanExport},
-		{rights.ModuleAccessGrant, &out.CanManageAccess},
-		{rights.ModulePropose, &out.CanPropose},
-		{rights.ModuleFlagsView, &out.CanViewFlags},
-		{rights.ModuleCopy, &out.CanCopy},
-		{rights.ModuleArchive, &out.CanArchive},
-		{rights.ModuleChecks, &out.CanTest},
-		{rights.ModuleUsage, &out.CanViewUsage},
-		{rights.ModuleUse, &out.CanUse},
-		{rights.ModuleElevationRequest, &out.CanRequestResources},
-		{rights.ModuleFiles, &out.CanDownloadFiles},
-	} {
-		held, err := u.can(ctx, actor, item.right, on)
-		if err != nil {
-			return ExercisePermissions{}, err
-		}
-		*item.dst = held
+	out := ExercisePermissions{Inactive: []string{}}
+	ctx, checker := u.checker(ctx)
+	if checker == nil || actor.UserID == uuid.Nil {
+		return out, nil
 	}
-	// Who may use a catalog module is its access list; a module of an event is proposed to the catalog once published.
-	out.CanManageAccess = out.CanManageAccess && !e.IsEventScoped()
-	if out.CanManageAccess {
-		// Access to a catalog module is given by its author alone.
-		author, err := u.exercises.IsAuthor(ctx, e.ID, actor.UserID)
-		if err != nil {
-			return ExercisePermissions{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
-		}
-		out.CanManageAccess = author
+	held, err := checker.Access(ctx, actor.UserID, moduleOf(e))
+	if err != nil {
+		return ExercisePermissions{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
 	}
 	// A copy is a new module: it also needs the right to create one where the original lives.
-	if out.CanCopy {
-		at := rights.All()
-		if e.IsEventScoped() && e.OwnerEventID.Valid {
-			at = rights.Event(e.OwnerEventID.UUID)
-		}
-		create, err := u.can(ctx, actor, rights.ModuleCreate, at)
-		if err != nil {
-			return ExercisePermissions{}, err
-		}
-		out.CanCopy = create && out.CanViewFlags
+	at := rights.All()
+	if e.IsEventScoped() && e.OwnerEventID.Valid {
+		at = rights.Event(e.OwnerEventID.UUID)
 	}
-	out.CanPropose = out.CanPropose && e.IsEventScoped() && e.OwnerEventID.Valid && e.PublishedVersionID.Valid && e.ArchivedAt == nil
+	where, err := checker.Access(ctx, actor.UserID, at)
+	if err != nil {
+		return ExercisePermissions{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+	}
+	// Access to a catalog module is given by its author alone.
+	author := false
+	if !e.IsEventScoped() && (held.Active.Has(rights.ModuleAccessGrant) || held.Inactive.Has(rights.ModuleAccessGrant)) {
+		if author, err = u.exercises.IsAuthor(ctx, e.ID, actor.UserID); err != nil {
+			return ExercisePermissions{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+		}
+	}
+	// A module of an event is proposed to the catalog once published.
+	proposable := e.IsEventScoped() && e.OwnerEventID.Valid && e.PublishedVersionID.Valid && e.ArchivedAt == nil
+	for _, item := range []struct {
+		name  string
+		right rights.Right
+		dst   *bool
+		// applies: the action exists for this module and this person at all.
+		applies bool
+	}{
+		{"CanRead", rights.ModuleOpenFull, &out.CanRead, true},
+		{"CanViewDraft", rights.ModuleOpenFull, &out.CanViewDraft, true},
+		{"CanEdit", rights.ModuleEdit, &out.CanEdit, true},
+		{"CanPublish", rights.ModulePublish, &out.CanPublish, true},
+		{"CanDelete", rights.ModuleDelete, &out.CanDelete, true},
+		{"CanExport", rights.ModuleExport, &out.CanExport, true},
+		{"CanManageAccess", rights.ModuleAccessGrant, &out.CanManageAccess, author},
+		{"CanPropose", rights.ModulePropose, &out.CanPropose, proposable},
+		{"CanViewFlags", rights.ModuleFlagsView, &out.CanViewFlags, true},
+		{"CanCopy", rights.ModuleCopy, &out.CanCopy, held.Active.Has(rights.ModuleFlagsView) && where.Active.Has(rights.ModuleCreate)},
+		{"CanArchive", rights.ModuleArchive, &out.CanArchive, true},
+		{"CanTest", rights.ModuleChecks, &out.CanTest, true},
+		{"CanViewUsage", rights.ModuleUsage, &out.CanViewUsage, true},
+		{"CanUse", rights.ModuleUse, &out.CanUse, true},
+		{"CanRequestResources", rights.ModuleElevationRequest, &out.CanRequestResources, true},
+		{"CanDownloadFiles", rights.ModuleFiles, &out.CanDownloadFiles, true},
+	} {
+		if !item.applies {
+			continue
+		}
+		*item.dst = held.Active.Has(item.right)
+		if !*item.dst && held.Inactive.Has(item.right) {
+			out.Inactive = append(out.Inactive, item.name)
+		}
+	}
 	return out, nil
 }
 

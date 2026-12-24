@@ -65,6 +65,8 @@ type catalogEntry struct {
 	mine, foreign  uuid.UUID
 	author, theirs uuid.UUID
 	version        uuid.UUID
+	// noFactor: the person has added no second factor.
+	noFactor bool
 }
 
 func newCatalogEntry(t *testing.T) *catalogEntry {
@@ -115,10 +117,14 @@ func (f *catalogEntry) call(person uuid.UUID, method, path string) (int, string)
 	hosts := config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"}
 	auth := config.AuthConfig{SessionEncryptionKey: "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", Hosts: hosts}
 	store := rightsRepo.New(f.db.Queries)
-	prot := protection.New(protection.Dependencies{UseCase: personSession{id: person}, Config: auth, Rights: store, Factors: rights.FactorsOff})
+	var factors rights.Factors = rights.FactorsOff
+	if f.noFactor {
+		factors = noFactors{}
+	}
+	prot := protection.New(protection.Dependencies{UseCase: personSession{id: person}, Config: auth, Rights: store, Factors: factors})
 	router := gin.New()
 	router.Use(gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, _ any) { c.AbortWithStatus(http.StatusTeapot) }), response.WithErrorHandler)
-	uc := exerciseUseCase.NewExerciseUseCase(exerciseUseCase.Dependencies{Rights: rights.NewChecker(store, rights.FactorsOff, nil), Repo: f.db.Queries})
+	uc := exerciseUseCase.NewExerciseUseCase(exerciseUseCase.Dependencies{Rights: rights.NewChecker(store, factors, nil), Repo: f.db.Queries})
 	exerciseHandler.NewExerciseAPIHandler(catalogUseCase{ExerciseUseCase: uc, MediaUseCase: mediaUseCase.NewMediaUseCase(mediaUseCase.Dependencies{Repo: f.db.Queries, Storage: testhelpers.NewMemoryStorage(), FilesSealer: testhelpers.FilesSealer()})}, prot).Init(router.Group("api"))
 	req := httptest.NewRequest(method, path, strings.NewReader("{}"))
 	req.Host = hosts.API
@@ -182,7 +188,7 @@ func TestCatalogOpensByAGrantOnOneModule(t *testing.T) {
 			type card struct {
 				ID          uuid.UUID
 				Permissions struct {
-					CanRead, CanEdit, CanViewFlags, CanManageAccess, CanUse, CanCopy, CanViewUsage, CanTest bool
+					CanRead, CanViewDraft, CanEdit, CanViewFlags, CanManageAccess, CanUse, CanCopy, CanViewUsage, CanTest bool
 				}
 			}
 			for _, path := range []string{"/api/exercises", "/api/exercises?page=1"} {
@@ -203,6 +209,7 @@ func TestCatalogOpensByAGrantOnOneModule(t *testing.T) {
 			var one card
 			f.data(person, "/api/exercises/"+f.mine.String(), &one)
 			p := one.Permissions
+			require.Equal(t, c.content, p.CanViewDraft)
 			require.Equal(t, []bool{c.content, c.edit, c.flags, c.manage, true, false, c.usage, c.authoring},
 				[]bool{p.CanRead, p.CanEdit, p.CanViewFlags, p.CanManageAccess, p.CanUse, p.CanCopy, p.CanViewUsage, p.CanTest})
 
@@ -242,6 +249,128 @@ func TestCatalogOpensByAGrantOnOneModule(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The list shows the working copy and the real status of a module to whoever reads all of it by a grant, as its card
+// does (owner, editor, reader); a user of the module keeps seeing what is published.
+func TestCatalogListShowsTheWorkingCopyToWhoReadsItByAGrant(t *testing.T) {
+	f := newCatalogEntry(t)
+	ctx := context.Background()
+	repo := exerciseRepo.New(f.db.Queries)
+	// mine: published, then changed. fresh: never published.
+	edit := func(id uuid.UUID, name string) {
+		value, err := repo.GetByID(ctx, id)
+		require.NoError(t, err)
+		_, err = repo.ForceUpsertDraft(ctx, id, uuid.Must(uuid.NewV7()), exerciseModel.ExerciseVersion{Name: name,
+			Variants: []exerciseModel.Variant{{ID: uuid.Must(uuid.NewV7())}}}, time.Now(), value.DraftVersionID)
+		require.NoError(t, err)
+		f.exec(`UPDATE exercise_versions SET name = $2 WHERE id = (SELECT draft_version_id FROM exercises WHERE id = $1)`, id, name)
+	}
+	edit(f.mine, "Held module, reworked")
+	draft, err := exerciseModel.NewExercise("Fresh module", "", []string{"fresh"}, f.author, time.Now())
+	require.NoError(t, err)
+	draft, err = repo.Create(ctx, draft)
+	require.NoError(t, err)
+	edit(draft.ID, "Fresh module")
+
+	type item struct {
+		ID           uuid.UUID
+		Name, Status string
+		HasDraft     bool
+	}
+	working := map[uuid.UUID]item{
+		f.mine:   {f.mine, "Held module, reworked", "changed", true},
+		draft.ID: {draft.ID, "Fresh module", "draft_only", true},
+	}
+	// What was never published stays "a draft" for everybody; a user of the module does not learn of a working copy.
+	published := map[uuid.UUID]item{
+		f.mine:   {f.mine, "Held module", "published", false},
+		draft.ID: {draft.ID, "Fresh module", "draft_only", false},
+	}
+	for _, c := range []struct {
+		role  string
+		group bool
+		sees  map[uuid.UUID]item
+	}{
+		{role: rights.RoleModuleOwner, sees: working},
+		{role: rights.RoleModuleEditor, sees: working},
+		{role: rights.RoleModuleEditor, group: true, sees: working},
+		{role: rights.RoleModuleReads, sees: working},
+		{role: rights.RoleModuleUses, sees: published},
+	} {
+		name := c.role
+		if c.group {
+			name += " through a group"
+		}
+		t.Run(name, func(t *testing.T) {
+			f.t = t
+			person := f.person(uuid.Must(uuid.NewV7()).String()+"@list.test", "Grantee")
+			var group uuid.UUID
+			if c.group {
+				require.NoError(t, f.db.Pool.QueryRow(ctx, `INSERT INTO access_groups (name) VALUES ($1) RETURNING id`, person.String()).Scan(&group))
+				f.exec(`INSERT INTO access_group_members (group_id, user_id) VALUES ($1, $2)`, group, person)
+			}
+			for id := range c.sees {
+				switch {
+				case c.group:
+					f.exec(`INSERT INTO module_access_grants (exercise_id, subject_type, subject_id, role_key) VALUES ($1, 'group', $2, $3)`, id, group, c.role)
+				case c.role == rights.RoleModuleOwner:
+					// A module has one owner: it passes to this person.
+					f.exec(`DELETE FROM module_access_grants WHERE exercise_id = $1 AND role_key = 'module_owner'`, id)
+					f.exec(`INSERT INTO module_access_grants (exercise_id, subject_id, role_key) VALUES ($1, $2, $3)`, id, person, c.role)
+				default:
+					f.exec(`INSERT INTO module_access_grants (exercise_id, subject_id, role_key) VALUES ($1, $2, $3)`, id, person, c.role)
+				}
+			}
+			for _, path := range []string{"/api/exercises", "/api/exercises?page=1", "/api/exercises?page=1&sort=name"} {
+				var list struct{ Items []item }
+				f.data(person, path, &list)
+				got := map[uuid.UUID]item{}
+				for _, i := range list.Items {
+					got[i.ID] = i
+				}
+				require.Equal(t, c.sees, got, path)
+			}
+			// The status filter and the search follow what is shown.
+			var changed struct{ Items []item }
+			f.data(person, "/api/exercises?page=1&status=changed", &changed)
+			var reworked struct{ Items []item }
+			f.data(person, "/api/exercises?page=1&search=reworked", &reworked)
+			if c.sees[f.mine].Status == "changed" {
+				require.Len(t, changed.Items, 1)
+				require.Len(t, reworked.Items, 1)
+			} else {
+				require.Empty(t, changed.Items)
+				require.Empty(t, reworked.Items)
+			}
+		})
+	}
+}
+
+type noFactors struct{}
+
+func (noFactors) HasSecondFactor(context.Context, uuid.UUID) (bool, error) { return false, nil }
+
+// A right that waits for a second factor is told apart from one that is not held.
+func TestModulePermissionsSayWhatWaitsForASecondFactor(t *testing.T) {
+	f := newCatalogEntry(t)
+	reader := f.person("reader@factor.test", "Reader")
+	f.exec(`INSERT INTO module_access_grants (exercise_id, subject_id, role_key) VALUES ($1, $2, 'catalog_reader')`, f.mine, reader)
+	f.noFactor = true
+	type card struct {
+		Permissions struct {
+			CanEdit, CanDelete, CanManageAccess bool
+			Inactive                            []string
+		}
+	}
+	var author card
+	f.data(f.author, "/api/exercises/"+f.mine.String(), &author)
+	require.True(t, author.Permissions.CanEdit)
+	require.False(t, author.Permissions.CanDelete || author.Permissions.CanManageAccess)
+	require.ElementsMatch(t, []string{"CanDelete", "CanManageAccess"}, author.Permissions.Inactive)
+	var other card
+	f.data(reader, "/api/exercises/"+f.mine.String(), &other)
+	require.Empty(t, other.Permissions.Inactive, "nothing is held that could wait")
 }
 
 // Without a grant that is in force there is no catalog.

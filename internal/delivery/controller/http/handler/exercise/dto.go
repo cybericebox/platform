@@ -80,7 +80,9 @@ type forkSourceResponse struct {
 }
 
 type exercisePermissionsResponse struct {
-	CanRead         bool `json:"CanRead"`
+	CanRead bool `json:"CanRead"`
+	// CanViewDraft: the working copy of the module and its real status are shown (module.open.full).
+	CanViewDraft    bool `json:"CanViewDraft"`
 	CanEdit         bool `json:"CanEdit"`
 	CanPublish      bool `json:"CanPublish"`
 	CanDelete       bool `json:"CanDelete"`
@@ -97,6 +99,8 @@ type exercisePermissionsResponse struct {
 	CanUse              bool `json:"CanUse"`
 	CanRequestResources bool `json:"CanRequestResources"`
 	CanDownloadFiles    bool `json:"CanDownloadFiles"`
+	// Inactive names the permissions above that are held and wait for a second factor: the control stays and says so.
+	Inactive []string `json:"Inactive"`
 }
 
 func scopeToResponse(v exerciseUseCase.ExerciseScopeView) exerciseScopeResponse {

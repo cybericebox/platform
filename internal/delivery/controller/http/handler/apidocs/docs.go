@@ -51641,11 +51641,22 @@ const docTemplate = `{
                 "CanUse": {
                     "type": "boolean"
                 },
+                "CanViewDraft": {
+                    "description": "CanViewDraft: the working copy of the module and its real status are shown (module.open.full).",
+                    "type": "boolean"
+                },
                 "CanViewFlags": {
                     "type": "boolean"
                 },
                 "CanViewUsage": {
                     "type": "boolean"
+                },
+                "Inactive": {
+                    "description": "Inactive names the permissions above that are held and wait for a second factor: the control stays and says so.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },

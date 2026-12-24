@@ -117,7 +117,9 @@ type ExerciseForkSource struct {
 }
 
 type ExercisePermissions struct {
-	CanRead         bool
+	CanRead bool
+	// CanViewDraft: the working copy of the module and its real status are shown (module.open.full).
+	CanViewDraft    bool
 	CanEdit         bool
 	CanPublish      bool
 	CanDelete       bool
@@ -134,6 +136,8 @@ type ExercisePermissions struct {
 	CanUse              bool
 	CanRequestResources bool
 	CanDownloadFiles    bool
+	// Inactive names the permissions above that are held and wait for a second factor.
+	Inactive []string
 }
 
 // ProposalView is one proposal of an event exercise to the catalog.
