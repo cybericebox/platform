@@ -121,6 +121,8 @@
   "manage.scoring.minPercentHelp": "The points of a task never go below this share.",
   "manage.challenges.task.pointsManual": "Points set by hand",
   "manage.challenges.task.pointsFromTable": "Take from the table",
+  "manage.exercises.accessLost": "Connected by {name}, who no longer has access to the module. It keeps working.",
+  "manage.exercises.accessLostUnknown": "Whoever connected the module no longer has access to it. It keeps working.",
   "manage.exercises.scoringInfo.dynamicOwn": "Dynamic · minimum {min}%",
   "manage.challenges.task.kind.theory": "Theory",
   "manage.challenges.task.kind.text": "Text",

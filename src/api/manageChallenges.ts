@@ -37,6 +37,9 @@ const forkSchema = z.object({
 const attachmentSchema = z.object({
     ID: id, ExerciseID: id, ExerciseName: z.string(), ExerciseVersionID: id, VariantMode: z.number().int(),
     FixedVariantIndex: z.number().int().nullable(), Revision: z.number().int(),
+    // Who connected the module. AccessLost: they may no longer use it; it keeps working in the event.
+    AttachedByName: z.string().nullish().transform(value => value ?? ""),
+    AccessLost: z.boolean().nullish().transform(value => value ?? false),
     Status: z.number().int(), ReplacesID: id.nullish().transform(value => value ?? null),
     SupersededAt: z.string().nullish().transform(value => value ?? null),
     DetachedAt: z.string().nullish().transform(value => value ?? null), CreatedAt: z.string(),
