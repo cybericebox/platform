@@ -41,6 +41,7 @@ type PreviewTestLabs interface {
 	PreviewDeployStatus(context.Context, uuid.UUID, uuid.UUID) (exerciseModel.LabDeployStatus, error)
 	CheckTestFlag(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) (bool, error)
 	OpenTestDeployLink(context.Context, uuid.UUID, uuid.UUID, string, int32) (labaccess.Link, error)
+	OpenTestDeployScreenLink(context.Context, uuid.UUID, uuid.UUID, string) (labaccess.Link, error)
 	DestroyDeployTest(context.Context, uuid.UUID, uuid.UUID) error
 }
 type PreviewSelection struct {
@@ -1122,6 +1123,18 @@ func (u *EventUseCase) PreviewProxyLink(ctx context.Context, event, user, select
 		return labaccess.Link{}, previewUnavailable()
 	}
 	return u.previewLabs.OpenTestDeployLink(ctx, user, run.DeployID.UUID, device, port)
+}
+
+// PreviewScreenLink is the same for the screen of one vm device.
+func (u *EventUseCase) PreviewScreenLink(ctx context.Context, event, user, selection uuid.UUID, device string) (labaccess.Link, error) {
+	run, err := u.ownedPreviewRun(ctx, event, user, selection)
+	if err != nil {
+		return labaccess.Link{}, err
+	}
+	if !run.DeployID.Valid || u.previewLabs == nil {
+		return labaccess.Link{}, previewUnavailable()
+	}
+	return u.previewLabs.OpenTestDeployScreenLink(ctx, user, run.DeployID.UUID, device)
 }
 // EndPreviewRun removes the laboratory of a run and then the run.
 func (u *EventUseCase) EndPreviewRun(ctx context.Context, event, user, selection uuid.UUID) error {

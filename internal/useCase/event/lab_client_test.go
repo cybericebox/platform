@@ -113,14 +113,14 @@ func TestIssueLabLinkUsesTheDeviceAddressGroupAndClient(t *testing.T) {
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	binding := labBindingModel.Binding{LabGroupName: "e-x-t-y", LabName: "c-1"}
 
-	link, err := uc.issueLabLink(context.Background(), eventID, userID, binding, "web", 80)
+	link, err := uc.issueLabLink(context.Background(), eventID, userID, binding, labaccess.KindWeb, "web", 80)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(issuer.got) != 1 || issuer.got[0].Group != "e-x-t-y" || issuer.got[0].Client != labBindingModel.ParticipantClientName(userID) || issuer.got[0].AccessURL != "https://web-abc123w.challenges.example.com" || issuer.got[0].Lab != "c-1" || issuer.got[0].Device != "web" || issuer.got[0].Kind != labaccess.KindWeb || link.Grant != "x" {
 		t.Fatalf("session = %+v", issuer.got)
 	}
-	if _, err = uc.issueLabLink(context.Background(), eventID, userID, binding, "db", 5432); !errors.Is(err, eventStandModel.ErrStandLabNoWebDevice.Err()) {
+	if _, err = uc.issueLabLink(context.Background(), eventID, userID, binding, labaccess.KindWeb, "db", 5432); !errors.Is(err, eventStandModel.ErrStandLabNoWebDevice.Err()) {
 		t.Fatalf("an unknown device must get no link: %v", err)
 	}
 	if len(issuer.got) != 1 {

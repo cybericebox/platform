@@ -9,6 +9,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	"github.com/cybericebox/backend/pkg/labaccess"
 )
@@ -20,9 +21,16 @@ type labLinkOpener interface {
 	OpenOwnLabLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, device string, port int32) (labaccess.Link, error)
 }
 
+// labScreenOpener opens the screen of a vm device; asserted like labLinkOpener.
+type labScreenOpener interface {
+	OpenOwnScreenLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, device string) (labaccess.Link, error)
+}
+
 type labLinkRequest struct {
 	Device string `json:"Device" binding:"required"`
 	Port   int32  `json:"Port"`
+	// Access is http (default) or vnc: the screen of a vm device, for which Port is ignored.
+	Access string `json:"Access,omitempty" binding:"omitempty,oneof=http vnc" enums:"http,vnc"`
 }
 
 type labLinkResponse struct {
@@ -69,7 +77,17 @@ func (h *Handler) openLabLink(ctx *gin.Context) {
 		response.AbortWithError(ctx, infraModel.ErrInfrastructureUnavailable.Err())
 		return
 	}
-	link, err := opener.OpenOwnLabLink(ctx, eventID, claims.UserID, challengeID, req.Device, req.Port)
+	var link labaccess.Link
+	if req.Access == string(exerciseModel.AccessVNC) {
+		screen, offers := h.useCase.(labScreenOpener)
+		if !offers {
+			response.AbortWithError(ctx, infraModel.ErrInfrastructureUnavailable.Err())
+			return
+		}
+		link, err = screen.OpenOwnScreenLink(ctx, eventID, claims.UserID, challengeID, req.Device)
+	} else {
+		link, err = opener.OpenOwnLabLink(ctx, eventID, claims.UserID, challengeID, req.Device, req.Port)
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

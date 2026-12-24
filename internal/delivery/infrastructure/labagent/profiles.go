@@ -260,24 +260,27 @@ func consoleRunners(ctx context.Context, members []*Member, needs exerciseModel.
 	return kept, nil
 }
 
-// requireProfiles refuses a topology that asks for a node profile the lab cannot get: the VM profile is not run yet,
-// and another one needs an agent that reports it runnable. An agent that has not reported yet is not refused here:
-// it answers for itself when the lab is created.
+// offersProfile reports whether the agent may be asked to run the profile. An agent that has not reported yet is not
+// refused: it answers for itself when the lab is created. A vm is the exception, it goes only where it is reported: an
+// agent that says nothing knows nothing of it.
+func offersProfile(m *Member, profile exerciseModel.NodeProfile) bool {
+	if profile == "" || profile == exerciseModel.NodeProfileContainer {
+		return true
+	}
+	capacity, known := m.Profiles.Get(profile)
+	if !known {
+		return profile != exerciseModel.NodeProfileVM
+	}
+	return capacity.Runnable()
+}
+
+// requireProfiles refuses a topology that asks for a node profile the lab cannot get.
 func requireProfiles(m *Member, topo exerciseModel.Topology) error {
 	for _, d := range topo.Devices {
-		profile := d.EffectiveProfile()
-		switch profile { //nolint:exhaustive // the other profiles take the default
-		case "", exerciseModel.NodeProfileContainer:
-		case exerciseModel.NodeProfileVM:
-			return exerciseModel.ErrNodeProfileVMUnsupported.WithPublicContext("device", d.Name).
+		if profile := d.EffectiveProfile(); !offersProfile(m, profile) {
+			return exerciseModel.ErrNodeProfileUnavailable.WithPublicContext("device", d.Name).
 				WithPublicContext("profile", string(profile)).
 				Err()
-		default:
-			if capacity, known := m.Profiles.Get(profile); known && !capacity.Runnable() {
-				return exerciseModel.ErrNodeProfileUnavailable.WithPublicContext("device", d.Name).
-					WithPublicContext("profile", string(profile)).
-					Err()
-			}
 		}
 	}
 	return nil
@@ -297,18 +300,7 @@ func (f *Fleet) requireProfilesSomewhere(topo exerciseModel.Topology) error {
 		if profile == "" || profile == exerciseModel.NodeProfileContainer {
 			continue
 		}
-		if profile == exerciseModel.NodeProfileVM {
-			return exerciseModel.ErrNodeProfileVMUnsupported.WithPublicContext("device", d.Name).
-				WithPublicContext("profile", string(profile)).
-				Err()
-		}
-		runnable := false
-		for _, m := range members {
-			capacity, known := m.Profiles.Get(profile)
-			if !known || capacity.Runnable() {
-				runnable = true
-			}
-		}
+		runnable := slices.ContainsFunc(members, func(m *Member) bool { return offersProfile(m, profile) })
 		if len(members) > 0 && !runnable {
 			return exerciseModel.ErrNodeProfileUnavailable.WithPublicContext("device", d.Name).
 				WithPublicContext("profile", string(profile)).
@@ -331,10 +323,6 @@ func profileRunners(members []*Member, profiles exerciseModel.NodeProfileSet) ([
 		return kept, nil
 	}
 	for _, profile := range profiles.List() {
-		if profile == exerciseModel.NodeProfileVM {
-			return nil, exerciseModel.ErrNodeProfileVMUnsupported.WithPublicContext("profile", string(profile)).
-				Err()
-		}
 		if !slices.ContainsFunc(
 			members,
 			func(m *Member) bool { return canRunAll(m, exerciseModel.NodeProfileSet(0).Add(profile)) },
@@ -350,18 +338,7 @@ func profileRunners(members []*Member, profiles exerciseModel.NodeProfileSet) ([
 }
 
 func canRunAll(m *Member, profiles exerciseModel.NodeProfileSet) bool {
-	for _, profile := range profiles.List() {
-		switch profile { //nolint:exhaustive // the other profiles take the default
-		case exerciseModel.NodeProfileContainer:
-		case exerciseModel.NodeProfileVM:
-			return false
-		default:
-			if capacity, known := m.Profiles.Get(profile); known && !capacity.Runnable() {
-				return false
-			}
-		}
-	}
-	return true
+	return !slices.ContainsFunc(profiles.List(), func(profile exerciseModel.NodeProfile) bool { return !offersProfile(m, profile) })
 }
 
 type storedProfile struct {

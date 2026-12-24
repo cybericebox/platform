@@ -345,6 +345,10 @@ func (f *fakeUC) OpenTestDeployConsoleLink(_ context.Context, _, _ uuid.UUID, de
 	f.consoleDevice = device
 	return f.sessionLink, f.err
 }
+func (f *fakeUC) OpenTestDeployScreenLink(_ context.Context, _, _ uuid.UUID, device string) (labaccess.Link, error) {
+	f.consoleDevice = device
+	return f.sessionLink, f.err
+}
 func (f *fakeUC) ArchiveLimits(context.Context) exerciseModel.ArchiveLimits {
 	f.limitReads++
 	if f.limits != nil {
@@ -2112,7 +2116,7 @@ func TestDeployLink_AccessTerminalOpensTheConsole(t *testing.T) {
 	if code := post(`{"Device":"db","Access":"terminal"}`); code != http.StatusOK || uc.consoleDevice != "db" {
 		t.Fatalf("terminal: status %d device %q", code, uc.consoleDevice)
 	}
-	if code := post(`{"Device":"db","Access":"vnc"}`); code != http.StatusBadRequest {
+	if code := post(`{"Device":"db","Access":"rdp"}`); code != http.StatusBadRequest {
 		t.Fatalf("an access kind with no link: status %d", code)
 	}
 }

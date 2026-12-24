@@ -1121,6 +1121,24 @@ func (u *ExerciseUseCase) OpenTestDeployConsoleLink(ctx context.Context, userID,
 	return link, nil
 }
 
+// OpenTestDeployScreenLink is the same for the screen of one vm device (the `vnc` access entry). A lab that serves no
+// screen, a device the lab does not have, or an entry with no url yet answers ErrTestDeployNoConsole.
+func (u *ExerciseUseCase) OpenTestDeployScreenLink(ctx context.Context, userID, deployID uuid.UUID, device string) (labaccess.Link, error) {
+	deploy, status, now, err := u.readyOwnedDeploy(ctx, userID, deployID)
+	if err != nil {
+		return labaccess.Link{}, err
+	}
+	accessURL, ok := status.EntryURL(device, exerciseModel.AccessVNC, 0)
+	if !ok || u.LabCapabilities(ctx).Access["vnc"] == infraModel.AvailabilityNone {
+		return labaccess.Link{}, exerciseModel.ErrTestDeployNoConsole.Err()
+	}
+	link, err := u.sessions.Issue(ctx, labaccess.Session{Group: deploy.GroupName, Client: testClientName(userID), Lab: deploy.LabName, Device: device, Kind: labaccess.KindScreen, AccessURL: accessURL, ExpiresAt: deploy.ExpiresAt}, now)
+	if err != nil {
+		return labaccess.Link{}, model.ErrPlatform.WithError(err).WithMessage("Failed to issue the test laboratory screen grant").Err()
+	}
+	return link, nil
+}
+
 // readyOwnedDeploy loads the author's own test deploy and its status, refusing one that is gone, expired or not ready.
 func (u *ExerciseUseCase) readyOwnedDeploy(ctx context.Context, userID, deployID uuid.UUID) (exerciseModel.TestDeploy, exerciseModel.LabDeployStatus, time.Time, error) {
 	deploy, err := u.testDeploys.GetOwned(ctx, deployID, userID)

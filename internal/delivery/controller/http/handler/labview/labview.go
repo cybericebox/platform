@@ -183,6 +183,20 @@ func Bootstrap(b *exerciseModel.DeviceBootstrapStatus) *BootstrapResponse {
 	return &BootstrapResponse{Phase: b.Phase, Attempts: b.Attempts, Reason: b.Reason}
 }
 
+// GuestResponse says which agents run in the guest of a vm device.
+type GuestResponse struct {
+	ClipboardAgent bool `json:"ClipboardAgent"`
+	GuestAgent     bool `json:"GuestAgent"`
+}
+
+// Guest maps the agents of a vm guest; nil stays nil.
+func Guest(g *exerciseModel.DeviceGuestAgents) *GuestResponse {
+	if g == nil {
+		return nil
+	}
+	return &GuestResponse{ClipboardAgent: g.ClipboardAgent, GuestAgent: g.GuestAgent}
+}
+
 // Device maps one device.
 func Device(d exerciseModel.LabDeployedDevice) DeviceResponse {
 	return DeviceResponse{Name: d.Name, Ready: d.Ready, Reason: d.Reason, Scheduling: Scheduling(d.Scheduling), Snapshot: Snapshot(d.Snapshot), Bootstrap: Bootstrap(d.Bootstrap)}

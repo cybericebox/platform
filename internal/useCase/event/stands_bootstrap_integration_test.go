@@ -26,7 +26,7 @@ func (f *standFixture) versionOfInfra(t *testing.T) uuid.UUID {
 	return versionID
 }
 
-// A variant that asks for what needs a guest agent (a bootstrap script on a vm-profile device here) never reaches the agent:
+// A variant that asks for what needs a guest agent (a bootstrap script on a Windows virtual machine here) never reaches the agent:
 // the stands fail with the reason instead of starting half-working.
 func TestStandEngine_RefusesAVariantTheLaboratoryCannotApplyYet(t *testing.T) {
 	f := newStandFixture(t)
@@ -34,7 +34,7 @@ func TestStandEngine_RefusesAVariantTheLaboratoryCannotApplyYet(t *testing.T) {
 	versionID := f.versionOfInfra(t)
 	variant := standVariant(f.infraTaskID)
 	variant.Topology.Devices = []exerciseModel.Device{
-		{ID: f.infraDevice, Name: "web", Type: exerciseModel.DeviceTypeNode, Profile: exerciseModel.NodeProfileVM,
+		{ID: f.infraDevice, Name: "web", Type: exerciseModel.DeviceTypeNode, Profile: exerciseModel.NodeProfileVM, System: exerciseModel.SystemWindows,
 			Bootstrap: exerciseModel.Bootstrap{Script: "echo hi"}},
 	}
 	f.sets.variants[versionID] = variant
@@ -49,7 +49,7 @@ func TestStandEngine_RefusesAVariantTheLaboratoryCannotApplyYet(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, item := range view.Items {
-		if !strings.Contains(item.Reason, "device web: bootstrap.script") {
+		if !strings.Contains(item.Reason, "device web: bootstrap") {
 			t.Fatalf("stand %s reason %q must name what is not applied", item.TeamName, item.Reason)
 		}
 	}

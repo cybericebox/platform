@@ -68,6 +68,7 @@ type (
 		GetModeratorsVPNProbeStatus(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.VPNProbeStatusView, error)
 		GetModeratorsVPNConfig(ctx context.Context, eventID, userID uuid.UUID) (string, error)
 		OpenModeratorsLabLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, device string, port int32) (labaccess.Link, error)
+		OpenModeratorsScreenLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, device string) (labaccess.Link, error)
 		ListModeratorsBoard(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.OwnChallengeView, error)
 		GetModeratorsTeam(ctx context.Context, eventID uuid.UUID) (eventUseCase.ModeratorsTeamView, error)
 		SubmitModeratorsChallenge(ctx context.Context, eventID, userID, challengeID uuid.UUID, in eventUseCase.SubmitChallengeInput) (eventUseCase.SubmitChallengeResult, error)

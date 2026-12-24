@@ -288,7 +288,7 @@ func TestValidateDeviceRuntime(t *testing.T) {
 		"access every kind": {func(d *exerciseModel.Device) {
 			d.Access = []exerciseModel.Access{
 				{Kind: exerciseModel.AccessHTTP, Port: 443, Protocol: "https"}, {Kind: exerciseModel.AccessTerminal},
-				{Kind: exerciseModel.AccessVNC, Port: 5900}, {Kind: exerciseModel.AccessRDP, Port: 3389},
+				{Kind: exerciseModel.AccessVNC}, {Kind: exerciseModel.AccessRDP, Port: 3389},
 			}
 		}, true},
 		"access http without port": {func(d *exerciseModel.Device) { d.Access = []exerciseModel.Access{{Kind: exerciseModel.AccessHTTP}} }, false},
@@ -307,7 +307,9 @@ func TestValidateDeviceRuntime(t *testing.T) {
 		"access terminal bad user": {func(d *exerciseModel.Device) {
 			d.Access = []exerciseModel.Access{{Kind: exerciseModel.AccessTerminal, User: "Root!"}}
 		}, false},
-		"access vnc without port": {func(d *exerciseModel.Device) { d.Access = []exerciseModel.Access{{Kind: exerciseModel.AccessVNC}} }, false},
+		"access vnc with a port": {func(d *exerciseModel.Device) {
+			d.Access = []exerciseModel.Access{{Kind: exerciseModel.AccessVNC, Port: 5900}}
+		}, false},
 		"access rdp with a protocol": {func(d *exerciseModel.Device) {
 			d.Access = []exerciseModel.Access{{Kind: exerciseModel.AccessRDP, Port: 1, Protocol: "http"}}
 		}, false},

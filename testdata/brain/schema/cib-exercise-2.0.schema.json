@@ -488,6 +488,25 @@
       ],
       "type": "object"
     },
+    "VMSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "clipboard_agent": {
+          "type": "boolean"
+        },
+        "disk_size_gib": {
+          "type": "integer"
+        },
+        "firmware": {
+          "enum": [
+            "bios",
+            "uefi"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "archiveAnswerV2": {
       "additionalProperties": false,
       "allOf": [
@@ -1797,6 +1816,9 @@
             "internet_gateway"
           ],
           "type": "string"
+        },
+        "vm": {
+          "$ref": "#/$defs/VMSettings"
         },
         "wait_ready_file": {
           "type": "boolean"

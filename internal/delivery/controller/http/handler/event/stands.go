@@ -14,6 +14,7 @@ import (
 	"github.com/cybericebox/backend/internal/model/rbac"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/backend/pkg/labaccess"
 )
 
 type standsResponse struct {
@@ -386,6 +387,8 @@ func (h *Handler) moderatorsVPNConfig(ctx *gin.Context) {
 type moderatorsLabLinkRequest struct {
 	Device string `json:"Device" binding:"required"`
 	Port   int32  `json:"Port"`
+	// Access is http (default) or vnc: the screen of a vm device, for which Port is ignored.
+	Access string `json:"Access,omitempty" binding:"omitempty,oneof=http vnc" enums:"http,vnc"`
 }
 
 type moderatorsLabLinkResponse struct {
@@ -426,7 +429,12 @@ func (h *Handler) moderatorsLabLink(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	link, err := h.useCase.OpenModeratorsLabLink(ctx, eventID, claims.UserID, challengeID, req.Device, req.Port)
+	var link labaccess.Link
+	if req.Access == string(exerciseModel.AccessVNC) {
+		link, err = h.useCase.OpenModeratorsScreenLink(ctx, eventID, claims.UserID, challengeID, req.Device)
+	} else {
+		link, err = h.useCase.OpenModeratorsLabLink(ctx, eventID, claims.UserID, challengeID, req.Device, req.Port)
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

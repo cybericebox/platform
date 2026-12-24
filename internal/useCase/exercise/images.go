@@ -79,6 +79,45 @@ func (u *ExerciseUseCase) requireServiceUsersKnown(ctx context.Context, exercise
 	return nil
 }
 
+// requireDiskImages is the publish gate of a vm device's image: it carries a disk, so an image whose configuration
+// declares a program to start is an application image picked by mistake. Only the configuration is read, never the
+// layers: an image that cannot be read, or an application image that declares nothing, is found out when the lab starts.
+func (u *ExerciseUseCase) requireDiskImages(ctx context.Context, exerciseID uuid.UUID, variants []exerciseModel.Variant) error {
+	reader, ok := u.images.(imageServiceReader)
+	if !ok {
+		return nil
+	}
+	var images []string
+	for _, variant := range variants {
+		for _, device := range variant.Topology.Devices {
+			if device.IsVM() && device.Image != "" {
+				images = append(images, device.Image)
+			}
+		}
+	}
+	if len(images) == 0 {
+		return nil
+	}
+	scope, err := u.images.ExerciseImageScope(ctx, exerciseID)
+	if err != nil {
+		return err
+	}
+	applications := map[string]bool{}
+	for _, info := range reader.ResolveImageServices(ctx, scope, images) {
+		applications[info.Image] = info.Known && (len(info.Service.Entrypoint) > 0 || len(info.Service.Cmd) > 0)
+	}
+	for position, variant := range variants {
+		for _, device := range variant.Topology.Devices {
+			if device.IsVM() && applications[device.Image] {
+				return exerciseModel.ErrDeviceRuntimeInvalid.WithPublicContext("variant", position+1).
+					WithPublicContext("device", device.Name).WithPublicContext("field", "image").
+					WithPublicContext("reason", exerciseModel.ReasonNotADisk).Err()
+			}
+		}
+	}
+	return nil
+}
+
 // SetImageAccess wires the image registry; nil (narrow constructions) deploys
 // the topology as stored, without checks or credentials.
 func (u *ExerciseUseCase) SetImageAccess(a IImageAccess) { u.images = a }

@@ -332,6 +332,9 @@ func (u *ExerciseUseCase) requirePublishable(ctx context.Context, e exerciseMode
 	if err := u.requireServiceUsersKnown(ctx, e.ID, version.Variants); err != nil {
 		return err
 	}
+	if err := u.requireDiskImages(ctx, e.ID, version.Variants); err != nil {
+		return err
+	}
 	if err := u.requireInfrastructureAllowed(ctx, e, version.Variants); err != nil {
 		return err
 	}

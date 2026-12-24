@@ -31,6 +31,8 @@ type previewFlagRequest struct {
 type previewProxyRequest struct {
 	Device string `json:"Device"`
 	Port   int32  `json:"Port"`
+	// Access is http (default) or vnc: the screen of a vm device, for which Port is ignored.
+	Access string `json:"Access,omitempty" binding:"omitempty,oneof=http vnc" enums:"http,vnc"`
 }
 
 type previewUseCase interface {
@@ -52,6 +54,7 @@ type previewUseCase interface {
 	PreviewLabStatus(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (exerciseModel.LabDeployStatus, error)
 	PreviewVPNConfig(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (string, error)
 	PreviewProxyLink(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, int32) (labaccess.Link, error)
+	PreviewScreenLink(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) (labaccess.Link, error)
 	EndPreviewRun(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
 }
 
@@ -314,7 +317,13 @@ func (h *Handler) previewProxy(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	v, e := h.useCase.PreviewProxyLink(ctx.Request.Context(), event, user, selection, in.Device, in.Port)
+	var v labaccess.Link
+	var e error
+	if in.Access == string(exerciseModel.AccessVNC) {
+		v, e = h.useCase.PreviewScreenLink(ctx.Request.Context(), event, user, selection, in.Device)
+	} else {
+		v, e = h.useCase.PreviewProxyLink(ctx.Request.Context(), event, user, selection, in.Device, in.Port)
+	}
 	previewReply(ctx, v, e)
 }
 

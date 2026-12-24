@@ -109,6 +109,8 @@ type Policy struct {
 	// Frame and Ceiling are the same limits as amounts.
 	Frame   Amount
 	Ceiling Amount
+	// VM are the sizes of vm devices; the presets, frame and ceiling above are those of containers and microVMs.
+	VM VMSizes
 	// Overheads are the fixed cost a microVM node adds to its pod, as the agents report it. Shared by the copies
 	// of the policy; nil adds nothing.
 	Overheads *ProfileOverheads
@@ -163,6 +165,12 @@ func ParsePolicy(presets, defaultPreset, framePreset, ceilingPreset string) (Pol
 		return Policy{}, fmt.Errorf("the ceiling preset %q is not among the presets", ceilingPreset)
 	}
 	p.FrameBlocks, p.Frame, p.CeilingBlocks, p.Ceiling = frame.Blocks, frame.Amount, ceiling.Blocks, ceiling.Amount
+	// The vm sizes are the defaults until the settings give others.
+	vm, err := ParseVMSizes(DefaultVMPresets, DefaultVMPreset, DefaultVMFramePreset, DefaultVMCeilingPreset, p.Block)
+	if err != nil {
+		return Policy{}, err
+	}
+	p.VM = vm
 	return p, p.Validate()
 }
 
@@ -184,6 +192,9 @@ func (p Policy) fit(a Amount) (Preset, bool) {
 
 // offers reports whether the amount is exactly one of the preset sizes.
 func (p Policy) offers(a Amount) bool {
+	if _, ok := p.VM.presetOf(a); ok {
+		return true
+	}
 	for _, preset := range p.Presets {
 		if preset.Amount == a {
 			return true
@@ -223,6 +234,10 @@ func (p Policy) FitHint(hint Amount) (Preset, bool) {
 func (p Policy) BlocksOf(a Amount) int {
 	if p.Block.MemoryBytes <= 0 || a == (Amount{}) {
 		return 0
+	}
+	// A vm size is counted by its memory, whatever container preset would hold its CPU.
+	if preset, ok := p.VM.presetOf(a); ok {
+		return preset.Blocks
 	}
 	if preset, ok := p.fit(a); ok {
 		return preset.Blocks
@@ -327,6 +342,13 @@ func (p Policy) Default() Amount {
 }
 
 func (p Policy) resolvePreset(d exerciseModel.Device) Preset {
+	if d.IsVM() {
+		if preset, ok := p.VM.Preset(d.ResourcePreset); ok {
+			return preset
+		}
+		preset, _ := p.VM.Preset(p.VM.DefaultPreset)
+		return preset
+	}
 	if preset, ok := p.Preset(d.ResourcePreset); ok {
 		return preset
 	}
@@ -344,6 +366,10 @@ func (p Policy) Resolve(d exerciseModel.Device) Amount {
 func (p Policy) InvalidPreset(d exerciseModel.Device) bool {
 	if d.ResourcePreset == "" {
 		return false
+	}
+	if d.IsVM() {
+		_, ok := p.VM.Preset(d.ResourcePreset)
+		return !ok
 	}
 	_, ok := p.Preset(d.ResourcePreset)
 	return !ok
@@ -368,7 +394,12 @@ func CPULimitFor(requestMillicores int64) int64 {
 func (p Policy) Explicit(d exerciseModel.Device) *exerciseModel.DeviceResources {
 	a := p.Resolve(d)
 	cpu := resource.NewMilliQuantity(a.CPUMillicores, resource.DecimalSI).String()
-	cpuLimit := resource.NewMilliQuantity(CPULimitFor(a.CPUMillicores), resource.DecimalSI).String()
+	limit := CPULimitFor(a.CPUMillicores)
+	// A vm's vCPUs are its CPU limit: it takes what it has, no burst and no overcommit.
+	if d.IsVM() {
+		limit = a.CPUMillicores
+	}
+	cpuLimit := resource.NewMilliQuantity(limit, resource.DecimalSI).String()
 	mem := resource.NewQuantity(a.MemoryBytes, resource.BinarySI).String()
 	return &exerciseModel.DeviceResources{CPURequest: cpu, CPULimit: cpuLimit, MemoryRequest: mem, MemoryLimit: mem}
 }
@@ -395,6 +426,9 @@ type DeviceUsage struct {
 	Name     string
 	Blocks   int
 	Amount
+	// Size is the device's own size, without what its profile costs on top: what a device maximum is compared with.
+	Size Amount
+	VM   bool
 }
 
 // Devices lists the container devices of a topology (switches and hubs run no pod).
@@ -410,6 +444,8 @@ func (p Policy) Devices(t exerciseModel.Topology) []DeviceUsage {
 			Name:     d.Name,
 			Blocks:   preset.Blocks,
 			Amount:   preset.Amount,
+			Size:     preset.Amount,
+			VM:       d.IsVM(),
 		}
 		// The author sets only the device's own size; the platform adds what the profile costs on top (a microVM's
 		// guest and its monitor), in the amount and in whole blocks.
@@ -461,6 +497,8 @@ type Outside struct {
 	Amount
 	// AboveCeiling: no approval can cover it.
 	AboveCeiling bool
+	// VM: the vm frame and ceiling are the ones passed.
+	VM bool
 }
 
 // OutsideFrame lists the devices of the variants that pass the frame.
@@ -468,6 +506,13 @@ func (p Policy) OutsideFrame(variants []exerciseModel.Variant) []Outside {
 	var out []Outside
 	for _, v := range variants {
 		for _, d := range p.Devices(v.Topology) {
+			// A vm is measured by its preset against the vm limits.
+			if d.VM {
+				if !d.Size.Within(p.VM.Frame) {
+					out = append(out, Outside{VariantID: v.ID, DeviceID: d.DeviceID, Name: d.Name, Blocks: p.BlocksOf(d.Size), Amount: d.Size, AboveCeiling: !d.Size.Within(p.VM.Ceiling), VM: true})
+				}
+				continue
+			}
 			if d.Blocks > p.FrameBlocks {
 				out = append(out, Outside{VariantID: v.ID, DeviceID: d.DeviceID, Name: d.Name, Blocks: d.Blocks, Amount: d.Amount, AboveCeiling: d.Blocks > p.CeilingBlocks})
 			}
@@ -481,6 +526,14 @@ type Approval struct {
 	DeviceID uuid.UUID `json:"device_id"`
 	Name     string    `json:"name"`
 	Amount
+}
+
+// LimitsFor is the frame and the ceiling of a kind of device.
+func (p Policy) LimitsFor(vm bool) (frame, ceiling Amount) {
+	if vm {
+		return p.VM.Frame, p.VM.Ceiling
+	}
+	return p.Frame, p.Ceiling
 }
 
 // Covered reports whether the device is inside the approved values (each resource at or below them).

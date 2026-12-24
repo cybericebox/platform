@@ -112,6 +112,7 @@ var schemaEnums = map[reflect.Type][]string{
 	},
 	reflect.TypeFor[exerciseModel.SystemKind]():   {string(exerciseModel.SystemLinux), string(exerciseModel.SystemWindows)},
 	reflect.TypeFor[exerciseModel.HardwareKind](): {string(exerciseModel.HardwareFast), string(exerciseModel.HardwareCompatible)},
+	reflect.TypeFor[exerciseModel.VMFirmware]():   {string(exerciseModel.VMFirmwareBIOS), string(exerciseModel.VMFirmwareUEFI)},
 	reflect.TypeFor[exerciseModel.PlaceholderKind](): {
 		string(exerciseModel.PlaceholderGatewaySubnet), string(exerciseModel.PlaceholderIP), string(exerciseModel.PlaceholderExternalLink),
 	},

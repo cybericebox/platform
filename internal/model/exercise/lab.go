@@ -93,7 +93,8 @@ func (d Device) HasBootstrapList() bool {
 // service, and the laboratory refuses such a device without a service command and its user) or the author set a command or
 // arguments.
 func (d Device) NeedsServiceCommand() bool {
-	return d.IsNode() && (d.HasBootstrapList() || d.HasPorts() || len(d.Command) > 0 || len(d.Args) > 0)
+	// A vm runs no service of the platform's: its guest starts its own.
+	return d.IsNode() && !d.IsVM() && (d.HasBootstrapList() || d.HasPorts() || len(d.Command) > 0 || len(d.Args) > 0)
 }
 
 // LabService resolves the service command of the device: the author's command and args when set, else the values of the

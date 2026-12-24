@@ -576,6 +576,12 @@ type (
 		FramePreset string `env:"FRAME_PRESET" envDefault:"large"`
 		// CeilingPreset is the largest size an approved elevation may give a device.
 		CeilingPreset string `env:"CEILING_PRESET" envDefault:"max"`
+		// VMPresets are the sizes of vm devices as id=vcpus/memory separated by commas, with their own default, frame
+		// and ceiling.
+		VMPresets       string `env:"VM_PRESETS"        envDefault:"vm-small=1/2Gi,vm-medium=2/4Gi,vm-large=4/8Gi,vm-max=8/16Gi"`
+		VMDefaultPreset string `env:"VM_DEFAULT_PRESET" envDefault:"vm-medium"`
+		VMFramePreset   string `env:"VM_FRAME_PRESET"   envDefault:"vm-large"`
+		VMCeilingPreset string `env:"VM_CEILING_PRESET" envDefault:"vm-max"`
 	}
 
 	// CalendarConfig is the resource calendar (CALENDAR_*): how an event reservation is sized and windowed, and
@@ -1023,6 +1029,12 @@ func (c ResourcesConfig) Policy() (resourcesModel.Policy, error) {
 	policy, err := resourcesModel.ParsePolicy(c.Presets, c.DefaultPreset, c.FramePreset, c.CeilingPreset)
 	if err != nil {
 		return resourcesModel.Policy{}, fmt.Errorf("resources: RESOURCES_*: %w", err)
+	}
+	if c.VMPresets != "" {
+		policy.VM, err = resourcesModel.ParseVMSizes(c.VMPresets, c.VMDefaultPreset, c.VMFramePreset, c.VMCeilingPreset, policy.Block)
+		if err != nil {
+			return resourcesModel.Policy{}, fmt.Errorf("resources: RESOURCES_VM_*: %w", err)
+		}
 	}
 	return policy, nil
 }

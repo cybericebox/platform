@@ -10,11 +10,13 @@ import (
 
 func TestValidateForPublish_Placeholders(t *testing.T) {
 	webExt := dev("web", exerciseModel.DeviceTypeContainer, "eth0")
-	webExt.Access = []exerciseModel.Access{{Kind: exerciseModel.AccessHTTP, Port: 8080, Protocol: "http"}, {Kind: exerciseModel.AccessTerminal}, {Kind: exerciseModel.AccessVNC, Port: 5900}}
+	webExt.Access = []exerciseModel.Access{{Kind: exerciseModel.AccessHTTP, Port: 8080, Protocol: "http"}, {Kind: exerciseModel.AccessTerminal}}
+	screen := dev("desk", exerciseModel.DeviceTypeContainer, "eth0")
+	screen.Profile, screen.Access = exerciseModel.NodeProfileVM, []exerciseModel.Access{{Kind: exerciseModel.AccessVNC}}
 	plain := dev("plain", exerciseModel.DeviceTypeContainer, "eth0")
 
 	base := exerciseModel.Topology{
-		Devices: []exerciseModel.Device{webExt, plain, gw("vpn", exerciseModel.DeviceTypeVPNGateway)},
+		Devices: []exerciseModel.Device{webExt, plain, screen, gw("vpn", exerciseModel.DeviceTypeVPNGateway)},
 	}
 	noVPN := exerciseModel.Topology{Devices: []exerciseModel.Device{webExt, plain}}
 
@@ -42,7 +44,7 @@ func TestValidateForPublish_Placeholders(t *testing.T) {
 		{"external link unknown device", base, exerciseModel.Placeholder{Kind: exerciseModel.PlaceholderExternalLink, DeviceName: "ghost"}, exerciseModel.ErrPlaceholderNode.Err()},
 		{"external link device without an http entry", base, exerciseModel.Placeholder{Kind: exerciseModel.PlaceholderExternalLink, DeviceName: "plain"}, exerciseModel.ErrPlaceholderNode.Err()},
 		{"external link to the console", base, exerciseModel.Placeholder{Kind: exerciseModel.PlaceholderExternalLink, DeviceName: "web", Access: exerciseModel.AccessTerminal}, nil},
-		{"external link to vnc validates", base, exerciseModel.Placeholder{Kind: exerciseModel.PlaceholderExternalLink, DeviceName: "web", Access: exerciseModel.AccessVNC}, nil},
+		{"external link to vnc validates", base, exerciseModel.Placeholder{Kind: exerciseModel.PlaceholderExternalLink, DeviceName: "desk", Access: exerciseModel.AccessVNC}, nil},
 		{"external link to a missing rdp entry", base, exerciseModel.Placeholder{Kind: exerciseModel.PlaceholderExternalLink, DeviceName: "web", Access: exerciseModel.AccessRDP}, exerciseModel.ErrPlaceholderNode.Err()},
 		{"external link to a missing console", base, exerciseModel.Placeholder{Kind: exerciseModel.PlaceholderExternalLink, DeviceName: "plain", Access: exerciseModel.AccessTerminal}, exerciseModel.ErrPlaceholderNode.Err()},
 		{"external link unknown access kind", base, exerciseModel.Placeholder{Kind: exerciseModel.PlaceholderExternalLink, DeviceName: "web", Access: "ssh"}, exerciseModel.ErrPlaceholderInvalid.Err()},

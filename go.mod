@@ -7,7 +7,7 @@ toolchain go1.27.4
 require (
 	cloud.google.com/go/recaptchaenterprise/v2 v2.30.0
 	github.com/caarlos0/env/v11 v11.4.2
-	github.com/cybericebox/laboratory v1.11.0-rc.1.0.20261220221701-caeac69e9a32
+	github.com/cybericebox/laboratory v1.11.0-rc.1.0.20261223134014-d20730de9989
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/gofrs/uuid v4.4.0+incompatible
@@ -42,7 +42,7 @@ require (
 	golang.org/x/sync v0.25.0
 	golang.org/x/text v0.45.0
 	golang.org/x/time v0.16.0
-	golang.org/x/tools v0.53.0
+	golang.org/x/tools v0.54.0
 	google.golang.org/api v0.319.0
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb
 	google.golang.org/grpc v1.86.0

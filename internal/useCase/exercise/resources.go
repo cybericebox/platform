@@ -185,15 +185,21 @@ func (u *ExerciseUseCase) requireResourcesAllowed(ctx context.Context, exerciseI
 	if len(outside) == 0 {
 		return nil
 	}
+	// The limits named are those of the kind of the first device that passes them.
+	limitsVM := false
 	var above []DeviceOutside
 	for _, o := range outside {
 		if o.AboveCeiling {
+			if len(above) == 0 {
+				limitsVM = o.VM
+			}
 			above = append(above, DeviceOutside{VariantID: o.VariantID, DeviceID: o.DeviceID, Name: o.Name, Blocks: o.Blocks, CPUMillicores: o.CPUMillicores, MemoryBytes: o.MemoryBytes, AboveCeiling: true})
 		}
 	}
 	if len(above) > 0 {
+		_, ceiling := policy.LimitsFor(limitsVM)
 		return exerciseModel.ErrDeviceResourcesAboveCeiling.WithPublicContext("devices", describeOutside(above)).
-			WithPublicContext("ceilingCpuMillicores", policy.Ceiling.CPUMillicores).WithPublicContext("ceilingMemoryBytes", policy.Ceiling.MemoryBytes).Err()
+			WithPublicContext("ceilingCpuMillicores", ceiling.CPUMillicores).WithPublicContext("ceilingMemoryBytes", ceiling.MemoryBytes).Err()
 	}
 	approved, err := u.approvals(ctx, exerciseID)
 	if err != nil {
@@ -202,12 +208,16 @@ func (u *ExerciseUseCase) requireResourcesAllowed(ctx context.Context, exerciseI
 	var uncovered []DeviceOutside
 	for _, o := range outside {
 		if !resourcesModel.Covered(o, approved) {
+			if len(uncovered) == 0 {
+				limitsVM = o.VM
+			}
 			uncovered = append(uncovered, DeviceOutside{VariantID: o.VariantID, DeviceID: o.DeviceID, Name: o.Name, Blocks: o.Blocks, CPUMillicores: o.CPUMillicores, MemoryBytes: o.MemoryBytes})
 		}
 	}
 	if len(uncovered) > 0 {
+		frame, _ := policy.LimitsFor(limitsVM)
 		return exerciseModel.ErrDevicesNeedElevation.WithPublicContext("devices", describeOutside(uncovered)).
-			WithPublicContext("frameCpuMillicores", policy.Frame.CPUMillicores).WithPublicContext("frameMemoryBytes", policy.Frame.MemoryBytes).Err()
+			WithPublicContext("frameCpuMillicores", frame.CPUMillicores).WithPublicContext("frameMemoryBytes", frame.MemoryBytes).Err()
 	}
 	return nil
 }

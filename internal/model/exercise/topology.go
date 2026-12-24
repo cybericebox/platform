@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -59,8 +60,7 @@ type NodeProfile string
 const (
 	NodeProfileContainer NodeProfile = "container"
 	NodeProfileMicroVM   NodeProfile = "microvm"
-	// NodeProfileVM is reserved in the model: it is refused where a lab would be deployed.
-	NodeProfileVM NodeProfile = "vm"
+	NodeProfileVM        NodeProfile = "vm"
 )
 
 // NodeProfiles lists every profile of the model in display order.
@@ -172,6 +172,8 @@ type (
 		// System and Hardware are reserved for the vm profile (default linux / fast).
 		System   SystemKind   `json:"system,omitempty"`
 		Hardware HardwareKind `json:"hardware,omitempty"`
+		// VM holds the settings of a vm device.
+		VM VMSettings `json:"vm,omitzero"`
 		// Bootstrap is what happens to a clean device before its service starts; its Env are the variables of the
 		// service process.
 		Bootstrap Bootstrap `json:"bootstrap,omitzero"`
@@ -826,6 +828,13 @@ func (d *Device) Normalize() {
 	}
 	if d.Type == DeviceTypeNode && d.Profile == "" {
 		d.Profile = NodeProfileContainer
+	}
+	// The screen is the virtual machine's own, not a port of the guest: a port once stored for it is dropped.
+	for i, a := range d.Access {
+		if a.Kind == AccessVNC && a.Port != 0 {
+			d.Access = slices.Clone(d.Access)
+			d.Access[i].Port = 0
+		}
 	}
 }
 
