@@ -20,7 +20,6 @@
   "error.report.did": "What were you doing?",
   "error.report.subject": "Page error",
   "error.report.subjectRef": "Error {ref}",
-  "error.page.links": "Links",
   "error.page.back": "Back",
   "error.load.title": "Couldn't load the data",
   "error.load.body": "Check your connection and try again.",

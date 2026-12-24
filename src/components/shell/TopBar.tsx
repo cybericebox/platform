@@ -1,6 +1,7 @@
 "use client"
 import { useT } from "@/i18n/useT"
 import Link from "next/link"
+import { Wordmark } from "@/components/brand/Wordmark"
 import { AccountMenu } from "@/components/user-menus/AccountMenu"
 import { accountLinks } from "@/components/user-menus/accountLinks"
 import { InboxButton } from "@/components/user-menus/InboxButton"
@@ -34,7 +35,8 @@ async function signOutAndRedirect(): Promise<void> {
 // Only the section belongs in the top bar; the object's full title lives in PageHeader.
 // On a phone the menu button opens the menu under the bar and, while it is open, shows «×» (the menu closes on any tap
 // outside it, this button included).
-export function TopBar({ crumbs, onMenuClick, menuOpen = false, ref }: { crumbs: readonly Crumb[]; onMenuClick?: () => void; menuOpen?: boolean; ref?: React.Ref<HTMLElement> }) {
+// brand: a screen without the side menu shows the logo link where the menu button and the section stand.
+export function TopBar({ crumbs = [], onMenuClick, menuOpen = false, brand = false, ref }: { crumbs?: readonly Crumb[]; onMenuClick?: () => void; menuOpen?: boolean; brand?: boolean; ref?: React.Ref<HTMLElement> }) {
   const t = useT()
   const section = crumbs[0]
   const { me, role, can, identity } = useRole()
@@ -44,7 +46,7 @@ export function TopBar({ crumbs, onMenuClick, menuOpen = false, ref }: { crumbs:
   return (
     <header ref={ref} className="ib-topbar sticky top-0 z-40 justify-between max-md:px-4!">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <button type="button" aria-label={t(menuOpen ? "admin.shell.closeMenu" : "admin.shell.openMenu")} aria-expanded={menuOpen} onClick={onMenuClick} className="admin-tap shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent md:hidden">{menuOpen ? <X aria-hidden="true" className="h-5 w-5" /> : <Menu aria-hidden="true" className="h-5 w-5" />}</button>
+        {brand ? <Wordmark size="sm" /> : <button type="button" aria-label={t(menuOpen ? "admin.shell.closeMenu" : "admin.shell.openMenu")} aria-expanded={menuOpen} onClick={onMenuClick} className="admin-tap shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent md:hidden">{menuOpen ? <X aria-hidden="true" className="h-5 w-5" /> : <Menu aria-hidden="true" className="h-5 w-5" />}</button>}
         {section && <nav aria-label={t("ui.breadcrumbs")} className="min-w-0">
           {section.href && crumbs.length > 1
             ? <Link href={section.href} className="block truncate rounded-sm text-sm text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ib-action)]">{section.label}</Link>

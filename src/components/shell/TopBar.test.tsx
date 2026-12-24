@@ -27,6 +27,16 @@ describe("top bar", () => {
     catalog.access = { IsAdmin: false, Events: [] }
   })
 
+  it("on a screen without the side menu: the logo link stands where the menu button and the section were", () => {
+    role.value = "user"
+    render(<TopBar brand />)
+    expect(screen.getAllByRole("link", { name: "CyberICEBox" }).length).toBeGreaterThan(0)
+    expect(screen.queryByRole("button", { name: "admin.shell.openMenu" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "inbox" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "accountMenu.label" })).toBeInTheDocument()
+  })
+
   it("keeps Profile first without access to the catalog", () => {
     role.value = "admin"
     render(<TopBar crumbs={[]} />)

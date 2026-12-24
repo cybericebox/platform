@@ -7,6 +7,7 @@ import { TopBar } from "./TopBar"
 import { useRole } from "@/lib/useRole"
 import { useAccess } from "@/lib/access"
 import { ShellFrame } from "./ShellFrame"
+import { BareShell } from "./BareShell"
 import { ErrorPage } from "@/components/ErrorPage"
 import { SiteBannerBar } from "./SiteBanner"
 import { NoAccessScreen } from "./NoAccessScreen"
@@ -18,7 +19,8 @@ import { routeTitleKey } from "./routeTitles"
 import { useMediaQuery } from "./useMediaQuery"
 import { useScrollMemory } from "./useScrollMemory"
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
+// failure: the global error screen. The frame stands around it, with no loader, redirect or page in its place.
+export function AdminShell({ children, failure }: { children?: React.ReactNode; failure?: React.ReactNode }) {
   const t = useT()
   const { role, identity, isLoading, error, retry } = useRole()
   useScrollMemory()
@@ -57,22 +59,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   // Until the session is known: the frame stands, only the content area waits.
   if (isLoading) {
-    return <ShellFrame />
+    return <ShellFrame>{failure}</ShellFrame>
   }
 
-  // The session check failed (5xx / network error): never the endless loader, the 500 page with a retry.
-  if (error) {
-    return <ErrorPage mode="page" status={500} title={t("error.page.title")} text={t("error.page.body")} error={error} report onRetry={retry} />
-  }
+  // The session check failed (5xx / network error): never the endless loader, the 500 block with a retry inside the frame.
+  const sessionFailure = error ? <ErrorPage mode="page" status={500} title={t("error.page.title")} text={t("error.page.body")} error={error} report onRetry={retry} /> : null
 
   // Not authenticated (401) → straight to the id sign-in with return_to, behind the loader.
-  if (role === null) {
-    return <SignInRedirect />
+  if (!error && role === null) {
+    return failure ? <ShellFrame>{failure}</ShellFrame> : <SignInRedirect />
   }
 
   // Authenticated but unprivileged (403) → the no-access screen (do NOT loop to sign-in).
   // By the new access model a role given on its own opens the panel too.
   if (role === "user" && access.held.size === 0) {
+    if (failure) return <BareShell bar={<TopBar brand />}>{failure}</BareShell>
     return access.status === "loading" ? <ShellFrame /> : <NoAccessScreen />
   }
 
@@ -86,7 +87,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           {!desktop && <MobileDrawer open={menuOpen} onOpenChange={setMenuOpen} top={menuTop} />}
           <div className="flex min-w-0 flex-1 flex-col bg-[var(--ib-surface)]">
             <TopBar ref={topBarRef} crumbs={crumbs} menuOpen={menuOpen} onMenuClick={() => { measureMenuTop(); setMenuOpen((open) => !open) }} />
-            <main key={identity} id="main" tabIndex={-1} data-admin-scroll-root className="min-h-0 flex-1 overflow-auto bg-background p-4 md:p-6">{children}</main>
+            <main key={identity} id="main" tabIndex={-1} data-admin-scroll-root className="min-h-0 flex-1 overflow-auto bg-background p-4 md:p-6">{failure ?? sessionFailure ?? children}</main>
           </div>
         </div>
       </div>

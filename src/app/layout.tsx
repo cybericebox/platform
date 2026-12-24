@@ -1,16 +1,11 @@
 import "./globals.css"
 import { GeistSans } from "geist/font/sans"
 import { GeistMono } from "geist/font/mono"
-import { RoleProvider } from "@/lib/useRole"
-import { AccessProvider } from "@/lib/access"
-import { IdentityConfirmDialog } from "@/components/auth/IdentityConfirmDialog"
-import { SecondFactorNeededDialog } from "@/components/auth/SecondFactorNeededDialog"
-import { AdminShell } from "@/components/shell/AdminShell"
+import { AppFrame } from "@/components/shell/AppFrame"
 import { ServiceStatusGate } from "@/components/ServiceStatusGate"
 import { ChunkRecovery } from "@/components/ChunkRecovery"
 import { CHUNK_RECOVERY_BOOT_SCRIPT } from "@/lib/chunkRecovery"
 import { THEME_BOOT_SCRIPT } from "@/lib/theme"
-import { ToastProvider } from "@/components/ui/toast"
 import { OverflowTipLayer } from "@/components/ui/overflow-tip"
 import { APP_ROOT_ID } from "@/lib/appRoot"
 import { t } from "@/i18n/t"
@@ -33,13 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <DocumentLanguage />
         {/* the outage overlay dims and inerts this root; it stays rendered */}
         <div id={APP_ROOT_ID}>
-          <RoleProvider>
-            <AccessProvider>
-              <ToastProvider><AdminShell>{children}</AdminShell></ToastProvider>
-              <IdentityConfirmDialog />
-              <SecondFactorNeededDialog />
-            </AccessProvider>
-          </RoleProvider>
+          <AppFrame>{children}</AppFrame>
         </div>
         <ServiceStatusGate />
         <OverflowTipLayer />

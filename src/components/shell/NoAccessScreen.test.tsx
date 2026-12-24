@@ -5,6 +5,7 @@ import { NoAccessScreen } from "./NoAccessScreen"
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { Email: "a@example.test" } }) }))
 vi.mock("@/api/client", () => ({ apiPost: vi.fn().mockResolvedValue({}) }))
 vi.mock("@/lib/signInRedirect", () => ({ signInRedirectTarget: () => "" }))
+vi.mock("./TopBar", () => ({ TopBar: ({ brand }: { brand?: boolean }) => <header>{brand ? "bar with logo" : "bar with a menu"}</header> }))
 vi.mock("./SignInRedirect", () => ({ SignInRedirect: () => null }))
 
 const replace = vi.fn()
@@ -19,6 +20,13 @@ afterEach(() => {
 })
 
 describe("NoAccessScreen", () => {
+  it("has the top bar (logo, bell, account) and no side menu", () => {
+    render(<NoAccessScreen />)
+    expect(screen.getByRole("banner")).toHaveTextContent("bar with logo")
+    expect(screen.getByRole("main")).toContainElement(screen.getByRole("alert"))
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument()
+  })
+
   it("the home button is a main-site link that the stylesheet hides when there is no main site", () => {
     vi.stubEnv("NEXT_PUBLIC_MAIN_SITE_URL", "https://example.org")
     render(<NoAccessScreen />)

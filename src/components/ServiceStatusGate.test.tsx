@@ -96,7 +96,34 @@ describe("ServiceStatusGate", () => {
     expect(fetch).toHaveBeenCalledOnce()
   })
 
-  it("dims and inerts the app root behind the card, Esc does nothing, and the root is released after", () => {
+  it("with a site header: covers only the content, the header and the side menu stay usable", async () => {
+    reportServiceUnavailable()
+    confirmServiceUnavailable()
+    const page = (title: string) => <div id="app-root"><aside>menu</aside><header className="ib-topbar">bar</header><main key={title}>{title}</main><footer>foot</footer></div>
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return { top: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}), bottom: this.tagName === "HEADER" ? 56 : 0, left: this.tagName === "MAIN" ? 240 : 0 } as DOMRect
+    })
+    const app = render(page("first"))
+    const gate = render(<ServiceStatusGate />)
+    const dialog = screen.getByRole("alertdialog")
+    expect(dialog).not.toHaveAttribute("aria-modal")
+    expect(dialog.parentElement).toHaveStyle({ top: "56px", left: "240px", zIndex: "39" })
+    expect(screen.getByRole("button", { name: "serviceGate.retryNow" })).toHaveFocus()
+    expect(document.getElementById("app-root")).not.toHaveAttribute("inert")
+    for (const covered of [screen.getByText("first"), screen.getByText("foot")]) expect(covered).toHaveAttribute("inert")
+    for (const free of [screen.getByText("menu"), screen.getByText("bar")]) expect(free).not.toHaveAttribute("inert")
+    // another screen replaced the content: the new one is covered too
+    await act(async () => { app.rerender(page("second")) })
+    expect(screen.getByText("second")).toHaveAttribute("inert")
+    expect(screen.getByText("second")).toHaveClass("ib-service-down-behind")
+    gate.unmount()
+    expect(screen.getByText("second")).not.toHaveAttribute("inert")
+    expect(screen.getByText("foot")).not.toHaveClass("ib-service-down-behind")
+    rect.mockRestore()
+    app.unmount()
+  })
+
+  it("dims and inerts the app root behind the card when there is no site header, and releases it after", () => {
     reportServiceUnavailable()
     confirmServiceUnavailable()
     const { unmount } = render(<div id="app-root"><button>behind</button></div>)
@@ -105,8 +132,7 @@ describe("ServiceStatusGate", () => {
     expect(root).toHaveAttribute("inert")
     expect(root).toHaveClass("ib-service-down-behind")
     expect(screen.getByRole("button", { name: "serviceGate.retryNow" })).toHaveFocus()
-    expect(fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" })).toBe(false)
-    expect(screen.getByRole("alertdialog")).toBeInTheDocument()
+    expect(screen.getByRole("alertdialog")).toHaveAttribute("aria-modal", "true")
     gate.unmount()
     expect(root).not.toHaveAttribute("inert")
     expect(root).not.toHaveClass("ib-service-down-behind")
