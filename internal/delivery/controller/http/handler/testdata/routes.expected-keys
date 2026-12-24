@@ -60,6 +60,7 @@ GET    /api/analytics/users | keys: analytics.read @ platform | data: - | A.3 #7
 GET    /api/analytics/users/export.csv | keys: analytics.read @ platform | data: - | A.3 #79
 GET    /api/analytics/users/people | keys: analytics.users.read @ platform | data: - | A.3 #80
 GET    /api/assistant/ideas | keys: cyberbrain.chat.use @ platform | data: - | A.3 #81
+GET    /api/assistant/status | keys: cyberbrain.chat.use @ platform | data: - | A.3 #81
 POST   /api/assistant/sessions | keys: cyberbrain.chat.use @ platform | data: - | A.3 #82
 DELETE /api/assistant/sessions/:id | keys: cyberbrain.chat.use @ platform | data: - | A.3 #83
 GET    /api/assistant/sessions/:id/archive | keys: cyberbrain.sessions.read @ platform | data: - | A.3 #84

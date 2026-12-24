@@ -92,7 +92,7 @@ func (h *Handler) get(ctx *gin.Context) {
 // @Tags     brain
 // @Accept   json
 // @Produce  json
-// @Param    body  body      connectRequest  true  "Endpoint host:port, GRPCEndpoint host:port or empty, EnrollmentToken, CAPEM optional"
+// @Param    body  body      connectRequest  true  "Endpoint host:port, GRPCEndpoint host:port or empty (the same address), EnrollmentToken, CAPEM optional"
 // @Success  200   {object}  response.Response{data=connectionResponse}
 // @Failure  400   {object}  response.Response  "bad endpoint, token refused, bad CA (Context.field)"
 // @Failure  409   {object}  response.Response  "PLATFORM_SECRETS_KEY is not configured"

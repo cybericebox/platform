@@ -2921,6 +2921,37 @@
                 }
             }
         },
+        "/assistant/status": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "assistant"
+                ],
+                "summary": "Whether the authoring assistant is connected; the sites show it only then",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/assistant.statusResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/auth/account": {
             "get": {
                 "produces": [
@@ -5295,7 +5326,7 @@
                 "summary": "Connect or reconnect cyber-brain with a one-time enrollment token; the old connection stays on failure",
                 "parameters": [
                     {
-                        "description": "Endpoint host:port, GRPCEndpoint host:port or empty, EnrollmentToken, CAPEM optional",
+                        "description": "Endpoint host:port, GRPCEndpoint host:port or empty (the same address), EnrollmentToken, CAPEM optional",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -37340,6 +37371,14 @@
                     "items": {
                         "type": "integer"
                     }
+                }
+            }
+        },
+        "assistant.statusResponse": {
+            "type": "object",
+            "properties": {
+                "Connected": {
+                    "type": "boolean"
                 }
             }
         },

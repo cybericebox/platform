@@ -581,6 +581,11 @@ definitions:
           type: integer
         type: array
     type: object
+  assistant.statusResponse:
+    properties:
+      Connected:
+        type: boolean
+    type: object
   auth.accountResponse:
     properties:
       CreatedAt:
@@ -20157,6 +20162,24 @@ paths:
       summary: The most active users (per-user rows)
       tags:
       - platform-analytics
+  /assistant/status:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/assistant.statusResponse'
+              type: object
+      summary: Whether the authoring assistant is connected; the sites show it only
+        then
+      tags:
+      - assistant
   /auth/account:
     delete:
       consumes:
@@ -21665,8 +21688,8 @@ paths:
       consumes:
       - application/json
       parameters:
-      - description: Endpoint host:port, GRPCEndpoint host:port or empty, EnrollmentToken,
-          CAPEM optional
+      - description: Endpoint host:port, GRPCEndpoint host:port or empty (the same
+          address), EnrollmentToken, CAPEM optional
         in: body
         name: body
         required: true

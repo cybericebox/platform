@@ -66,6 +66,7 @@ POST /api/assistant/sessions/:id/messages | refused
 POST /api/assistant/sessions/:id/save | refused
 POST /api/assistant/sessions/:id/start | refused
 POST /api/assistant/sessions/:id/stop | refused
+GET /api/assistant/status | refused
 DELETE /api/auth/account | refused
 GET /api/auth/account | refused
 DELETE /api/auth/account/avatar | refused

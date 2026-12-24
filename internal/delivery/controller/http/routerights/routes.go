@@ -78,6 +78,7 @@ var routes = map[string]Need{
 	"GET /analytics/users/export.csv":                                       oneOf(rights.AnalyticsView),
 	"GET /analytics/users/people":                                           oneOf(rights.AnalyticsPeople),
 	"GET /assistant/ideas":                                                  oneOf(rights.BrainUse),
+	"GET /assistant/status":                                                 oneOf(rights.BrainUse),
 	"POST /assistant/sessions":                                              oneOf(rights.BrainUse),
 	"DELETE /assistant/sessions/:id":                                        oneOf(rights.BrainUse),
 	"GET /assistant/sessions/:id/archive":                                   oneOf(rights.BrainUse),

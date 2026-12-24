@@ -33,7 +33,7 @@ const (
 )
 
 type (
-	// ConnectInput is what the administrator gives to connect.
+	// ConnectInput is what the administrator gives to connect. Without a GRPCEndpoint the control plane is on Endpoint.
 	ConnectInput struct {
 		Endpoint, GRPCEndpoint, EnrollmentToken, CAPEM string
 	}
@@ -64,7 +64,10 @@ func (u *UseCase) ConnectBrain(ctx context.Context, in ConnectInput) (Connection
 	if !hostPort(endpoint) {
 		return none, assistantModel.ErrBrainEndpoint.WithPublicContext("field", "Endpoint").Err()
 	}
-	if grpcEndpoint != "" && !hostPort(grpcEndpoint) {
+	if grpcEndpoint == "" {
+		grpcEndpoint = endpoint // the brain answers both on one address
+	}
+	if !hostPort(grpcEndpoint) {
 		return none, assistantModel.ErrBrainEndpoint.WithPublicContext("field", "GRPCEndpoint").Err()
 	}
 	token := strings.TrimSpace(in.EnrollmentToken)
@@ -147,6 +150,12 @@ func (u *UseCase) reload() {
 	if _, err := u.connection(context.Background()); err != nil && !errors.Is(err, assistantModel.ErrAssistantUnavailable.Err()) {
 		log.Warn().Err(err).Msg("Loading the cyber-brain connection failed")
 	}
+}
+
+// Connected says whether there is a brain to work with, without asking it: the sites offer the assistant only then.
+func (u *UseCase) Connected(ctx context.Context) (bool, error) {
+	_, ok, err := u.current(ctx)
+	return ok, err
 }
 
 // BrainConnection is the stored connection with the answer of its last check; the brain is asked again when the answer is

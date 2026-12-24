@@ -229,6 +229,7 @@ func (p port) RequireAuthor(_ context.Context, a exerciseUseCase.Actor) error {
 func (p port) AssistantProxy(ctx context.Context, u uuid.UUID, c assistantUseCase.Call) (*http.Response, error) {
 	return p.Proxy(ctx, u, c)
 }
+func (p port) AssistantConnected(ctx context.Context) (bool, error) { return p.Connected(ctx) }
 func (p port) AssistantSaveSession(ctx context.Context, a exerciseUseCase.Actor, id string) (bool, error) {
 	return p.SaveSession(ctx, a, id)
 }

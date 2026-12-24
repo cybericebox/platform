@@ -26,6 +26,11 @@ func (u *UseCase) DisconnectBrain(ctx context.Context) error {
 	return u.Assistant.DisconnectBrain(ctx)
 }
 
+// AssistantConnected says whether cyber-brain is connected (the HTTP handler's port).
+func (u *UseCase) AssistantConnected(ctx context.Context) (bool, error) {
+	return u.Assistant.Connected(ctx)
+}
+
 // AssistantProxy passes one call of the authoring chat to cyber-brain as the user (the HTTP handler's port).
 func (u *UseCase) AssistantProxy(ctx context.Context, user uuid.UUID, call assistantUseCase.Call) (*http.Response, error) {
 	return u.Assistant.Proxy(ctx, user, call)
