@@ -12,7 +12,6 @@ import (
 
 	notificationModel "github.com/cybericebox/backend/internal/model/notification"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
 // Status is the lifecycle of a broadcast.
@@ -31,7 +30,8 @@ type AudienceKind string
 
 const (
 	// Platform scope.
-	KindAll   AudienceKind = "all"
+	KindAll AudienceKind = "all"
+	// KindRoles is read in stored broadcasts only; new ones use KindFilter.
 	KindRoles AudienceKind = "roles"
 	KindUsers AudienceKind = "users"
 	// KindFilter narrows the platform's accounts by the fields of the audience.
@@ -139,14 +139,8 @@ func (a Audience) Validate(eventScoped bool) error {
 	case KindFilter:
 		return a.validateFilter()
 	case KindRoles:
-		if len(a.Roles) == 0 {
-			return invalid("Select at least one role")
-		}
-		for _, role := range a.Roles {
-			if !rbac.ValidRole(role) {
-				return invalid("Unknown role")
-			}
-		}
+		// Stored broadcasts keep it; a new one says the same with a filter.
+		return invalid("The audience by roles is replaced by the filter")
 	case KindUsers:
 		if len(a.UserIDs) == 0 || len(a.UserIDs) > MaxSelected {
 			return invalid("Select at least one user")

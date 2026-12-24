@@ -174,7 +174,11 @@ func (u *NotificationBroadcastUseCase) SendBroadcast(ctx context.Context, in Sen
 		return broadcastModel.Broadcast{}, err
 	}
 
-	return b, u.nameAudiences(ctx, &b)
+	// The broadcast is stored and queued: an error now would make its author send it again.
+	if err := u.nameAudiences(ctx, &b); err != nil {
+		log.Warn().Err(err).Str("broadcast", b.ID.String()).Msg("Failed to name the audience of a sent broadcast")
+	}
+	return b, nil
 }
 
 // checkFilter refuses a filter that names an event, a group or a platform role that is not there.
