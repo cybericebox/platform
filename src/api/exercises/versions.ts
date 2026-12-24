@@ -19,6 +19,7 @@
  *    is stored; an empty Value on save means "keep the stored one";
  *  - VisualRender is opaque backend JSON; the editor preserves its canvas layout.
  */
+import type { ModuleCoverData } from "@/lib/moduleCover"
 import { apiGet, apiPost, apiPut, apiKeepalive } from "@/api/client"
 import { normalizeElevation, type Elevation } from "./elevation"
 import { readPublishWarnings, type PublishWarning } from "./publishWarnings"
@@ -395,6 +396,8 @@ export type VersionResources = {
 }
 
 export type Version = {
+  /** The drawn cover of this version of the module (absent from an older API). */
+  Cover?: ModuleCoverData | null
   /** Absent only on legacy responses; explicit empty values belong to this snapshot. */
   Name?: string
   Description?: string

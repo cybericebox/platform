@@ -1,5 +1,6 @@
 "use client"
 
+import type { ModuleCoverData } from "@/lib/moduleCover"
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type MutableRefObject, type ReactNode } from "react"
 import { useWatch, type UseFormReturn } from "react-hook-form"
 import type { Exercise } from "@/api/exercises/catalog"
@@ -31,6 +32,8 @@ export type EditorPageData = {
   resources: VersionResources | null
   usageEvents: string[]
   autoFocusName: boolean
+  /** The drawn cover of the saved module; it follows each save, nothing is guessed here. */
+  cover?: ModuleCoverData | null
   /** Viewing, not editing: values show as read-only text. */
   viewing: boolean
 }

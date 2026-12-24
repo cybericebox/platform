@@ -35,7 +35,7 @@ export function TagFilter({ tags, mode, notTags, active, onChange, searchAutoFoc
 }) {
   const t = useT()
   const load = useCallback(async (query: string): Promise<ChoiceOption[]> =>
-    (await listExerciseTags(query, TAG_LIMIT)).map(({ Tag, Count }) => ({ value: Tag, label: Tag, meta: String(Count) })), [])
+    (await listExerciseTags(query, TAG_LIMIT)).filter(({ Count }) => Count > 0).map(({ Tag, Count }) => ({ value: Tag, label: Tag, meta: String(Count) })), [])
   const { query, setQuery, loaded, retry } = useLoadedOptions(load, active)
   const chosen = [...tags, ...notTags]
   // The chosen tags stay listed (first) while the search shows other matches.

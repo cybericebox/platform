@@ -9,7 +9,7 @@ import { useEditor } from "../kit"
 export function GeneralView() {
   const { form, page, disabled, showNotes } = useEditor()
   return <div className="editor-general">
-    <ExerciseGeneralFields identityForm={page.identityForm} draftForm={form} disabled={disabled} readOnly={page.viewing} autoFocusName={page.autoFocusName} showNotes={showNotes} />
+    <ExerciseGeneralFields identityForm={page.identityForm} draftForm={form} disabled={disabled} readOnly={page.viewing} autoFocusName={page.autoFocusName} showNotes={showNotes} cover={page.cover} />
     {page.exercise && <ExerciseGeneralMetadata exercise={page.exercise} publishedVersion={page.publishedVersion} publishedAt={page.publishedAt}
       draftForm={form} status={page.status} resources={page.resources} usageEvents={page.usageEvents} />}
   </div>

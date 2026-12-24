@@ -391,6 +391,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     resources: editor.version?.Resources ?? null,
     usageEvents: actions.usageEvents.map((event) => event.Name),
     autoFocusName: !exerciseId,
+    cover: editor.version?.Cover ?? exercise?.Cover,
     viewing: !editing && Boolean(exercise),
   }
 
