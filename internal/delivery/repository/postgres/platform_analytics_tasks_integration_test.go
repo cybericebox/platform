@@ -51,7 +51,7 @@ VALUES ($1, $2, $3, $4, $5, $6, 5)`, f.teamChallenge, uuid.Must(uuid.NewV7()), f
 	day := time.Date(2026, 9, 29, 0, 0, 0, 0, time.UTC)
 	from, to := day.AddDate(0, 0, -1), day.AddDate(0, 0, 2)
 
-	rows, total, err := repo.TaskCatalog(ctx, from, to, "", "", 5000)
+	rows, total, err := repo.TaskCatalog(ctx, from, to, nil, nil, 5000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,18 +78,18 @@ VALUES ($1, $2, $3, $4, $5, $6, 5)`, f.teamChallenge, uuid.Must(uuid.NewV7()), f
 	}
 
 	// Filters.
-	if rows, total, err = repo.TaskCatalog(ctx, from, to, "web", "hard", 5000); err != nil || total != 1 || len(rows) != 1 || rows[0].TaskName != "Hidden flag" {
+	if rows, total, err = repo.TaskCatalog(ctx, from, to, []string{"web"}, []string{"hard"}, 5000); err != nil || total != 1 || len(rows) != 1 || rows[0].TaskName != "Hidden flag" {
 		t.Fatalf("category+level filter = %+v, %d, %v", rows, total, err)
 	}
-	if rows, total, err = repo.TaskCatalog(ctx, from, to, "crypto", "", 5000); err != nil || len(rows) != 0 || total != 0 {
+	if rows, total, err = repo.TaskCatalog(ctx, from, to, []string{"crypto"}, nil, 5000); err != nil || len(rows) != 0 || total != 0 {
 		t.Fatalf("unknown category = %+v, %d, %v", rows, total, err)
 	}
 	// The row limit bounds the result, the total stays.
-	if rows, total, err = repo.TaskCatalog(ctx, from, to, "", "", 1); err != nil || len(rows) != 1 || total != 2 {
+	if rows, total, err = repo.TaskCatalog(ctx, from, to, nil, nil, 1); err != nil || len(rows) != 1 || total != 2 {
 		t.Fatalf("limit 1 = %+v, %d, %v", rows, total, err)
 	}
 	// Period: events that start outside the window are not counted.
-	if rows, total, err = repo.TaskCatalog(ctx, day.AddDate(0, 0, -10), day.AddDate(0, 0, -8), "", "", 5000); err != nil || len(rows) != 0 || total != 0 {
+	if rows, total, err = repo.TaskCatalog(ctx, day.AddDate(0, 0, -10), day.AddDate(0, 0, -8), nil, nil, 5000); err != nil || len(rows) != 0 || total != 0 {
 		t.Fatalf("empty period = %+v, %d, %v", rows, total, err)
 	}
 

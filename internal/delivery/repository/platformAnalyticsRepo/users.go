@@ -21,6 +21,7 @@ type UsersQueries interface {
 	ListPlatformUsersDailyActive(context.Context, postgres.ListPlatformUsersDailyActiveParams) ([]postgres.ListPlatformUsersDailyActiveRow, error)
 	GetPlatformUsersMethods(context.Context, postgres.GetPlatformUsersMethodsParams) (postgres.GetPlatformUsersMethodsRow, error)
 	GetPlatformUsersRetention(context.Context, time.Time) (postgres.GetPlatformUsersRetentionRow, error)
+	ListPlatformAnalyticsRoleKeys(context.Context) ([]string, error)
 	ListPlatformUsersPeople(context.Context, int32) ([]postgres.ListPlatformUsersPeopleRow, error)
 	ListPlatformUsersPeoplePage(
 		context.Context,
@@ -123,14 +124,20 @@ func (r *Repository) UsersPeople(ctx context.Context, limit int32) ([]UsersPerso
 	return out, nil
 }
 
-// UsersPeoplePage reads one page of the accounts that joined an event: filtered by the search, sorted, with the size
-// of the filtered list.
+// RoleKeys lists the platform roles.
+func (r *Repository) RoleKeys(ctx context.Context) ([]string, error) {
+	return r.q.ListPlatformAnalyticsRoleKeys(ctx)
+}
+
+// UsersPeoplePage reads one page of the accounts that joined an event: filtered by the search and the roles, sorted,
+// with the size of the filtered list.
 func (r *Repository) UsersPeoplePage(
 	ctx context.Context,
 	q TableQuery,
 ) ([]UsersPerson, int64, error) {
 	rows, err := r.q.ListPlatformUsersPeoplePage(ctx, postgres.ListPlatformUsersPeoplePageParams{
 		Search:    q.Search,
+		Roles:     filterList(q.Roles),
 		SortBy:    q.SortBy,
 		SortDir:   q.SortDir,
 		LimitVal:  q.Limit,

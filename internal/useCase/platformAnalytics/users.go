@@ -30,6 +30,9 @@ type UsersStore interface {
 	UsersPeople(ctx context.Context, limit int32) ([]platformAnalyticsRepo.UsersPerson, error)
 }
 
+// roleNone stands in the role filter for the accounts with no platform role.
+const roleNone = "user"
+
 // GetUsers is the "Users" report: the aggregates of the admin user
 // stats (total, blocked, by role, new and active accounts, registrations per
 // day) bound to the chosen period, plus daily and weekly active accounts,

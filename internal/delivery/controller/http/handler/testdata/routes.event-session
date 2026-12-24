@@ -51,6 +51,7 @@ GET /api/analytics/overview/export.csv | refused
 GET /api/analytics/tasks | refused
 GET /api/analytics/tasks/export.csv | refused
 GET /api/analytics/tasks/table | refused
+GET /api/analytics/tasks/unsolved | refused
 GET /api/analytics/users | refused
 GET /api/analytics/users/export.csv | refused
 GET /api/analytics/users/people | refused

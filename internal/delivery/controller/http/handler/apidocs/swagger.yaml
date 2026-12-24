@@ -19229,6 +19229,13 @@ paths:
         in: query
         name: to
         type: string
+      - collectionFormat: multi
+        description: 'table=events: lifecycle status, repeated'
+        in: query
+        items:
+          type: string
+        name: status
+        type: array
       produces:
       - text/csv
       responses:
@@ -19258,6 +19265,14 @@ paths:
         in: query
         name: search
         type: string
+      - collectionFormat: multi
+        description: 'lifecycle status, repeated: not_published, published, started,
+          finished, withdrawn'
+        in: query
+        items:
+          type: string
+        name: status
+        type: array
       - description: start | name | tag | status | participants | teams | solves |
           teamsSolved
         in: query
@@ -19518,14 +19533,20 @@ paths:
         in: query
         name: to
         type: string
-      - description: exercise tag
+      - collectionFormat: multi
+        description: 'exercise tag, repeated: any of them'
         in: query
+        items:
+          type: string
         name: category
-        type: string
-      - description: 'difficulty: trivial, easy, medium, hard, insane'
+        type: array
+      - collectionFormat: multi
+        description: 'difficulty, repeated: trivial, easy, medium, hard, insane'
         in: query
+        items:
+          type: string
         name: level
-        type: string
+        type: array
       produces:
       - application/json
       responses:
@@ -19544,7 +19565,8 @@ paths:
   /analytics/tasks/export.csv:
     get:
       description: table=tasks (usage and calibration) or table=unsolved (used tasks
-        nobody solved). The category and level filters apply.
+        nobody solved). The category and level filters, the search and the sorting
+        apply to both.
       parameters:
       - description: tasks or unsolved
         in: query
@@ -19559,14 +19581,20 @@ paths:
         in: query
         name: to
         type: string
-      - description: exercise tag
+      - collectionFormat: multi
+        description: 'exercise tag, repeated: any of them'
         in: query
+        items:
+          type: string
         name: category
-        type: string
-      - description: 'difficulty: trivial, easy, medium, hard, insane'
+        type: array
+      - collectionFormat: multi
+        description: 'difficulty, repeated: trivial, easy, medium, hard, insane'
         in: query
+        items:
+          type: string
         name: level
-        type: string
+        type: array
       produces:
       - text/csv
       responses:
@@ -19592,14 +19620,20 @@ paths:
         in: query
         name: to
         type: string
-      - description: exercise tag
+      - collectionFormat: multi
+        description: 'exercise tag, repeated: any of them'
         in: query
+        items:
+          type: string
         name: category
-        type: string
-      - description: difficulty
+        type: array
+      - collectionFormat: multi
+        description: 'difficulty, repeated: any of them'
         in: query
+        items:
+          type: string
         name: level
-        type: string
+        type: array
       - description: exercise or task name
         in: query
         name: search
@@ -19634,6 +19668,70 @@ paths:
                   $ref: '#/definitions/pagination.OffsetPage-platformAnalytics_taskRowResponse'
               type: object
       summary: 'Platform analytics: the task usage table (searched, sorted, paged)'
+      tags:
+      - platform-analytics
+  /analytics/tasks/unsolved:
+    get:
+      description: The rows of the task usage table without a single solve, with the
+        same filters, search and sorting.
+      parameters:
+      - description: period start (RFC 3339); absent = all time
+        in: query
+        name: from
+        type: string
+      - description: period end, exclusive (RFC 3339); absent = now
+        in: query
+        name: to
+        type: string
+      - collectionFormat: multi
+        description: 'exercise tag, repeated: any of them'
+        in: query
+        items:
+          type: string
+        name: category
+        type: array
+      - collectionFormat: multi
+        description: 'difficulty, repeated: any of them'
+        in: query
+        items:
+          type: string
+        name: level
+        type: array
+      - description: exercise or task name
+        in: query
+        name: search
+        type: string
+      - description: column
+        in: query
+        name: sortBy
+        type: string
+      - description: asc | desc
+        in: query
+        name: sortDir
+        type: string
+      - description: 1-based page
+        in: query
+        name: page
+        required: true
+        type: integer
+      - description: page size
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/pagination.OffsetPage-platformAnalytics_taskRowResponse'
+              type: object
+      summary: 'Platform analytics: the used tasks nobody solved (searched, sorted,
+        paged)'
       tags:
       - platform-analytics
   /analytics/users:
@@ -19686,6 +19784,13 @@ paths:
         in: query
         name: to
         type: string
+      - collectionFormat: multi
+        description: 'table=people: platform role key, repeated; user = none'
+        in: query
+        items:
+          type: string
+        name: role
+        type: array
       produces:
       - text/csv
       responses:

@@ -291,11 +291,11 @@ WITH scoped AS (
            e.publish_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.created_at
     FROM events e
     WHERE ((e.lifecycle_configured
-           AND e.start_at < $6::timestamptz
-           AND COALESCE(LEAST(e.finish_at, e.manual_finished_at), 'infinity'::timestamptz) > $7::timestamptz)
+           AND e.start_at < $7::timestamptz
+           AND COALESCE(LEAST(e.finish_at, e.manual_finished_at), 'infinity'::timestamptz) > $8::timestamptz)
        OR (NOT e.lifecycle_configured
-           AND e.created_at >= $7::timestamptz AND e.created_at < $6::timestamptz))
-      AND ($8::text = '' OR e.tag ILIKE '%' || $8::text || '%' OR e.name ILIKE '%' || $8::text || '%')
+           AND e.created_at >= $8::timestamptz AND e.created_at < $7::timestamptz))
+      AND ($9::text = '' OR e.tag ILIKE '%' || $9::text || '%' OR e.name ILIKE '%' || $9::text || '%')
 ), participants AS (
     SELECT p.event_id, count(*) AS n
     FROM event_participants p
@@ -342,14 +342,24 @@ FROM scoped s
 LEFT JOIN participants pa ON pa.event_id = s.id
 LEFT JOIN teams te ON te.event_id = s.id
 LEFT JOIN solves so ON so.event_id = s.id
+WHERE COALESCE(cardinality($2::smallint[]), 0) = 0
+   OR (CASE
+            WHEN NOT s.lifecycle_configured THEN 0
+            WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= $1::timestamptz THEN 4
+            WHEN $1::timestamptz < s.publish_at THEN 0
+            WHEN $1::timestamptz < s.start_at THEN 1
+            WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= $1::timestamptz)
+                 OR (s.finish_at IS NOT NULL AND s.finish_at <= $1::timestamptz) THEN 3
+            ELSE 2
+        END)::smallint = ANY ($2::smallint[])
 ORDER BY
-  CASE WHEN $2::text = 'start' AND $3::text = 'asc' THEN s.start_at END ASC,
-  CASE WHEN $2::text = 'start' AND $3::text = 'desc' THEN s.start_at END DESC,
-  CASE WHEN $2::text = 'name' AND $3::text = 'asc' THEN lower(s.name) END ASC,
-  CASE WHEN $2::text = 'name' AND $3::text = 'desc' THEN lower(s.name) END DESC,
-  CASE WHEN $2::text = 'tag' AND $3::text = 'asc' THEN lower(s.tag) END ASC,
-  CASE WHEN $2::text = 'tag' AND $3::text = 'desc' THEN lower(s.tag) END DESC,
-  CASE WHEN $2::text = 'status' AND $3::text = 'asc' THEN (CASE
+  CASE WHEN $3::text = 'start' AND $4::text = 'asc' THEN s.start_at END ASC,
+  CASE WHEN $3::text = 'start' AND $4::text = 'desc' THEN s.start_at END DESC,
+  CASE WHEN $3::text = 'name' AND $4::text = 'asc' THEN lower(s.name) END ASC,
+  CASE WHEN $3::text = 'name' AND $4::text = 'desc' THEN lower(s.name) END DESC,
+  CASE WHEN $3::text = 'tag' AND $4::text = 'asc' THEN lower(s.tag) END ASC,
+  CASE WHEN $3::text = 'tag' AND $4::text = 'desc' THEN lower(s.tag) END DESC,
+  CASE WHEN $3::text = 'status' AND $4::text = 'asc' THEN (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= $1::timestamptz THEN 4
             WHEN $1::timestamptz < s.publish_at THEN 0
@@ -358,7 +368,7 @@ ORDER BY
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= $1::timestamptz) THEN 3
             ELSE 2
         END) END ASC,
-  CASE WHEN $2::text = 'status' AND $3::text = 'desc' THEN (CASE
+  CASE WHEN $3::text = 'status' AND $4::text = 'desc' THEN (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= $1::timestamptz THEN 4
             WHEN $1::timestamptz < s.publish_at THEN 0
@@ -367,20 +377,21 @@ ORDER BY
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= $1::timestamptz) THEN 3
             ELSE 2
         END) END DESC,
-  CASE WHEN $2::text = 'participants' AND $3::text = 'asc' THEN COALESCE(pa.n, 0) END ASC,
-  CASE WHEN $2::text = 'participants' AND $3::text = 'desc' THEN COALESCE(pa.n, 0) END DESC,
-  CASE WHEN $2::text = 'teams' AND $3::text = 'asc' THEN COALESCE(te.n, 0) END ASC,
-  CASE WHEN $2::text = 'teams' AND $3::text = 'desc' THEN COALESCE(te.n, 0) END DESC,
-  CASE WHEN $2::text = 'solves' AND $3::text = 'asc' THEN COALESCE(so.n, 0) END ASC,
-  CASE WHEN $2::text = 'solves' AND $3::text = 'desc' THEN COALESCE(so.n, 0) END DESC,
-  CASE WHEN $2::text = 'teamsSolved' AND $3::text = 'asc' THEN COALESCE(so.teams, 0) END ASC,
-  CASE WHEN $2::text = 'teamsSolved' AND $3::text = 'desc' THEN COALESCE(so.teams, 0) END DESC,
+  CASE WHEN $3::text = 'participants' AND $4::text = 'asc' THEN COALESCE(pa.n, 0) END ASC,
+  CASE WHEN $3::text = 'participants' AND $4::text = 'desc' THEN COALESCE(pa.n, 0) END DESC,
+  CASE WHEN $3::text = 'teams' AND $4::text = 'asc' THEN COALESCE(te.n, 0) END ASC,
+  CASE WHEN $3::text = 'teams' AND $4::text = 'desc' THEN COALESCE(te.n, 0) END DESC,
+  CASE WHEN $3::text = 'solves' AND $4::text = 'asc' THEN COALESCE(so.n, 0) END ASC,
+  CASE WHEN $3::text = 'solves' AND $4::text = 'desc' THEN COALESCE(so.n, 0) END DESC,
+  CASE WHEN $3::text = 'teamsSolved' AND $4::text = 'asc' THEN COALESCE(so.teams, 0) END ASC,
+  CASE WHEN $3::text = 'teamsSolved' AND $4::text = 'desc' THEN COALESCE(so.teams, 0) END DESC,
   s.start_at DESC, s.id DESC
-LIMIT $5 OFFSET $4
+LIMIT $6 OFFSET $5
 `
 
 type ListPlatformAnalyticsEventsPageParams struct {
 	AsOf      time.Time `json:"as_of"`
+	Statuses  []int16   `json:"statuses"`
 	SortBy    string    `json:"sort_by"`
 	SortDir   string    `json:"sort_dir"`
 	OffsetVal int32     `json:"offset_val"`
@@ -414,6 +425,7 @@ type ListPlatformAnalyticsEventsPageRow struct {
 func (q *Queries) ListPlatformAnalyticsEventsPage(ctx context.Context, arg ListPlatformAnalyticsEventsPageParams) ([]ListPlatformAnalyticsEventsPageRow, error) {
 	rows, err := q.db.Query(ctx, listPlatformAnalyticsEventsPage,
 		arg.AsOf,
+		arg.Statuses,
 		arg.SortBy,
 		arg.SortDir,
 		arg.OffsetVal,

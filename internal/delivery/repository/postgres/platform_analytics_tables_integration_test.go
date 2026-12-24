@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/platformAnalyticsRepo"
@@ -94,4 +95,47 @@ func TestPlatformAnalyticsTables_SearchSortAndPage(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, total)
 	require.Empty(t, none)
+
+	// The role filter: a role held directly or through a group, several of them, and "user" for none.
+	rtExec(t, db, `INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'support')`, second)
+	group := uuid.Must(uuid.NewV7())
+	rtExec(t, db, `INSERT INTO access_groups (id, name) VALUES ($1, 'pat-viewers')`, group)
+	rtExec(t, db, `INSERT INTO access_group_members (group_id, user_id) VALUES ($1, $2)`, group, second)
+	rtExec(t, db, `INSERT INTO access_grants (subject_type, subject_id, role_key) VALUES ('group', $1, 'admin_viewer')`, group)
+	for name, c := range map[string]struct {
+		roles []string
+		want  int64
+	}{
+		"direct":        {[]string{"support"}, 1},
+		"group":         {[]string{"admin_viewer"}, 1},
+		"no role":       {[]string{"user"}, 1},
+		"any of them":   {[]string{"user", "support"}, 2},
+		"nobody holds":  {[]string{"sysadmin"}, 0},
+		"nothing asked": {nil, 2},
+	} {
+		_, got, err := repo.UsersPeoplePage(ctx, platformAnalyticsRepo.TableQuery{Roles: c.roles, Limit: 10})
+		require.NoError(t, err, name)
+		require.Equal(t, c.want, got, name)
+	}
+	keys, err := repo.RoleKeys(ctx)
+	require.NoError(t, err)
+	require.Contains(t, keys, "support")
+
+	// The status filter keeps the events in one of the statuses, and the total follows.
+	at := anStart.Add(time.Hour)
+	one, _, err := repo.EventsPage(ctx, from, to, at, platformAnalyticsRepo.TableQuery{Limit: 10})
+	require.NoError(t, err)
+	status := one[0].Status
+	for name, c := range map[string]struct {
+		statuses []int16
+		want     int64
+	}{
+		"its status":     {[]int16{status}, 1},
+		"one of several": {[]int16{status, 4}, 1},
+		"another status": {[]int16{(status + 1) % 5}, 0},
+	} {
+		_, got, err := repo.EventsPage(ctx, from, to, at, platformAnalyticsRepo.TableQuery{Statuses: c.statuses, Limit: 10})
+		require.NoError(t, err, name)
+		require.Equal(t, c.want, got, name)
+	}
 }

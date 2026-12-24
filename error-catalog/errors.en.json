@@ -234,6 +234,7 @@
   "22207": "This integrity pattern cannot be dismissed",
   "22301": "The analytics period is invalid",
   "22302": "The analytics export table is unknown",
+  "22303": "The analytics filter value is unknown",
   "22402": "The error journal filter is invalid",
   "22403": "The error group status is invalid",
   "22404": "The notification address is not a valid e-mail address",

@@ -24,9 +24,9 @@ type catalogFakeStore struct {
 	cats     []string
 	calls    int
 
-	category, level string
-	seriesFrom      time.Time
-	seriesTo        time.Time
+	categories, levels []string
+	seriesFrom         time.Time
+	seriesTo           time.Time
 }
 
 func (f *catalogFakeStore) EventSeries(_ context.Context, from, to time.Time) ([]platformAnalyticsRepo.EventDay, error) {
@@ -43,9 +43,9 @@ func (f *catalogFakeStore) Events(context.Context, time.Time, time.Time, time.Ti
 func (f *catalogFakeStore) UpcomingEvents(context.Context, time.Time, int32) ([]platformAnalyticsRepo.UpcomingEvent, error) {
 	return f.upcoming, nil
 }
-func (f *catalogFakeStore) TaskCatalog(_ context.Context, _, _ time.Time, category, level string, _ int32) ([]platformAnalyticsRepo.CatalogTask, int64, error) {
+func (f *catalogFakeStore) TaskCatalog(_ context.Context, _, _ time.Time, categories, levels []string, _ int32) ([]platformAnalyticsRepo.CatalogTask, int64, error) {
 	f.calls++
-	f.category, f.level = category, level
+	f.categories, f.levels = categories, levels
 	return f.tasks, int64(len(f.tasks)), nil
 }
 func (f *catalogFakeStore) TaskCategories(context.Context, time.Time, time.Time) ([]string, error) {

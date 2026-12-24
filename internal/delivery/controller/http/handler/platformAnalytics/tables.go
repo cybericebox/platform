@@ -9,6 +9,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
+	platformAnalyticsModel "github.com/cybericebox/backend/internal/model/platformAnalytics"
 	platformAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/platformAnalytics"
 	"github.com/cybericebox/backend/pkg/pagination"
 )
@@ -55,6 +56,7 @@ func parseTableQuery(
 // @Param from query string false "period start (RFC 3339); absent = all time"
 // @Param to query string false "period end, exclusive (RFC 3339); absent = now"
 // @Param search query string false "tag or name"
+// @Param status query []string false "lifecycle status, repeated: not_published, published, started, finished, withdrawn" collectionFormat(multi)
 // @Param sortBy query string false "start | name | tag | status | participants | teams | solves | teamsSolved"
 // @Param sortDir query string false "asc | desc"
 // @Param page query int true "1-based page"
@@ -67,7 +69,7 @@ func (h *Handler) eventsTable(ctx *gin.Context) {
 		return
 	}
 	q, ok := parseTableQuery(ctx, platformAnalyticsUseCase.EventSortColumns, true)
-	if !ok {
+	if !ok || !parseStatuses(ctx, &q) {
 		return
 	}
 	answer(
@@ -92,8 +94,8 @@ func (h *Handler) eventsTable(ctx *gin.Context) {
 // @Produce json
 // @Param from query string false "period start (RFC 3339); absent = all time"
 // @Param to query string false "period end, exclusive (RFC 3339); absent = now"
-// @Param category query string false "exercise tag"
-// @Param level query string false "difficulty"
+// @Param category query []string false "exercise tag, repeated: any of them" collectionFormat(multi)
+// @Param level query []string false "difficulty, repeated: any of them" collectionFormat(multi)
 // @Param search query string false "exercise or task name"
 // @Param sortBy query string false "column"
 // @Param sortDir query string false "asc | desc"
@@ -115,14 +117,7 @@ func (h *Handler) tasksTable(ctx *gin.Context) {
 		from,
 		to,
 		func(from, to *time.Time) (pagination.OffsetPage[taskRowResponse], error) {
-			table, err := h.useCase.GetTasksTable(
-				ctx,
-				from,
-				to,
-				ctx.Query("category"),
-				ctx.Query("level"),
-				q,
-			)
+			table, err := h.useCase.GetTasksTable(ctx, from, to, ctx.QueryArray("category"), ctx.QueryArray("level"), q)
 			return pagination.NewOffsetPage(
 				toTaskRows(table.Rows),
 				table.Total,
@@ -133,12 +128,57 @@ func (h *Handler) tasksTable(ctx *gin.Context) {
 	)
 }
 
+// unsolvedTable godoc
+// @Summary Platform analytics: the used tasks nobody solved (searched, sorted, paged)
+// @Description The rows of the task usage table without a single solve, with the same filters, search and sorting.
+// @Tags platform-analytics
+// @Produce json
+// @Param from query string false "period start (RFC 3339); absent = all time"
+// @Param to query string false "period end, exclusive (RFC 3339); absent = now"
+// @Param category query []string false "exercise tag, repeated: any of them" collectionFormat(multi)
+// @Param level query []string false "difficulty, repeated: any of them" collectionFormat(multi)
+// @Param search query string false "exercise or task name"
+// @Param sortBy query string false "column"
+// @Param sortDir query string false "asc | desc"
+// @Param page query int true "1-based page"
+// @Param pageSize query int false "page size"
+// @Success 200 {object} response.Response{data=pagination.OffsetPage[taskRowResponse]}
+// @Router /analytics/tasks/unsolved [get]
+func (h *Handler) unsolvedTable(ctx *gin.Context) {
+	from, to, ok := parsePeriod(ctx)
+	if !ok {
+		return
+	}
+	q, ok := parseTableQuery(ctx, platformAnalyticsUseCase.TaskSortColumns, true)
+	if !ok {
+		return
+	}
+	q.Unsolved = true
+	answer(ctx, from, to, func(from, to *time.Time) (pagination.OffsetPage[taskRowResponse], error) {
+		table, err := h.useCase.GetTasksTable(ctx, from, to, ctx.QueryArray("category"), ctx.QueryArray("level"), q)
+		return pagination.NewOffsetPage(toTaskRows(table.Rows), table.Total, q.Page, q.PageSize), err
+	})
+}
+
+// parseStatuses reads the status filter of the events table; an unknown status is refused.
+func parseStatuses(ctx *gin.Context, q *platformAnalyticsUseCase.TableQuery) bool {
+	for _, name := range ctx.QueryArray("status") {
+		if _, ok := platformAnalyticsUseCase.EventStatusOf(name); !ok {
+			response.AbortWithError(ctx, platformAnalyticsModel.ErrPlatformAnalyticsFilterUnknown.Err())
+			return false
+		}
+		q.Statuses = append(q.Statuses, name)
+	}
+	return true
+}
+
 // usersPeopleTable serves GET /analytics/users/people with page: the whole people table, searched, sorted and paged.
 func (h *Handler) usersPeopleTable(ctx *gin.Context) {
 	q, ok := parseTableQuery(ctx, platformAnalyticsUseCase.PeopleSortColumns, true)
 	if !ok {
 		return
 	}
+	q.Roles = ctx.QueryArray("role")
 	table, err := h.useCase.GetUsersPeoplePage(ctx, q)
 	if err != nil {
 		response.AbortWithError(ctx, err)

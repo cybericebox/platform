@@ -2,6 +2,7 @@ package platformAnalytics
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -23,6 +24,11 @@ type TableQuery struct {
 	Search          string
 	SortBy, SortDir string
 	Page, PageSize  int
+	// Statuses filters the events table by lifecycle status; Roles the people table by platform role ("user": none).
+	// Unsolved keeps the tasks nobody solved.
+	Statuses []string
+	Roles    []string
+	Unsolved bool
 }
 
 func (q TableQuery) limitOffset() (int32, int32) {
@@ -42,12 +48,20 @@ func (q TableQuery) repo() platformAnalyticsRepo.TableQuery {
 	if dir != "asc" {
 		dir = "desc"
 	}
+	var statuses []int16
+	for _, name := range q.Statuses {
+		if status, ok := EventStatusOf(name); ok {
+			statuses = append(statuses, status)
+		}
+	}
 	return platformAnalyticsRepo.TableQuery{
-		Search:  strings.TrimSpace(q.Search),
-		SortBy:  q.SortBy,
-		SortDir: dir,
-		Limit:   limit,
-		Offset:  offset,
+		Statuses: statuses,
+		Roles:    q.Roles,
+		Search:   strings.TrimSpace(q.Search),
+		SortBy:   q.SortBy,
+		SortDir:  dir,
+		Limit:    limit,
+		Offset:   offset,
 	}
 }
 
@@ -88,6 +102,7 @@ type pagedEventsStore interface {
 }
 
 type pagedPeopleStore interface {
+	RoleKeys(ctx context.Context) ([]string, error)
 	UsersPeoplePage(
 		ctx context.Context,
 		q platformAnalyticsRepo.TableQuery,
@@ -143,6 +158,17 @@ func (u *PlatformAnalyticsUseCase) GetUsersPeoplePage(
 	if !ok {
 		return PeopleTable{}, fail(nil, "The people table is not available")
 	}
+	if len(q.Roles) > 0 {
+		keys, err := store.RoleKeys(ctx)
+		if err != nil {
+			return PeopleTable{}, fail(err, "Failed to read the roles")
+		}
+		for _, role := range q.Roles {
+			if role != roleNone && !slices.Contains(keys, role) {
+				return PeopleTable{}, platformAnalyticsModel.ErrPlatformAnalyticsFilterUnknown.Err()
+			}
+		}
+	}
 	rows, total, err := store.UsersPeoplePage(ctx, q.repo())
 	if err != nil {
 		return PeopleTable{}, fail(err, "Failed to read the users")
@@ -174,25 +200,18 @@ type TasksTable struct {
 func (u *PlatformAnalyticsUseCase) GetTasksTable(
 	ctx context.Context,
 	from, to *time.Time,
-	category, level string,
+	categories, levels []string,
 	q TableQuery,
 ) (TasksTable, error) {
 	period, err := u.period(from, to)
 	if err != nil {
 		return TasksTable{}, err
 	}
-	category, level = strings.TrimSpace(category), strings.TrimSpace(level)
-	if len(category) > filterMaxLen {
+	categories, levels, possible := taskFilters(categories, levels)
+	if !possible {
 		return TasksTable{Period: period, Rows: []TaskRowView{}}, nil
 	}
-	rows, _, err := u.store.TaskCatalog(
-		ctx,
-		period.From,
-		period.To,
-		category,
-		level,
-		taskCatalogScan,
-	)
+	rows, _, err := u.store.TaskCatalog(ctx, period.From, period.To, categories, levels, taskCatalogScan)
 	if err != nil {
 		return TasksTable{}, fail(err, "Failed to read the task catalog usage")
 	}
@@ -200,6 +219,9 @@ func (u *PlatformAnalyticsUseCase) GetTasksTable(
 	views := make([]TaskRowView, 0, len(rows))
 	for _, row := range rows {
 		view := taskRowView(row)
+		if q.Unsolved && row.Solves != 0 {
+			continue
+		}
 		if needle == "" || strings.Contains(strings.ToLower(view.Exercise), needle) ||
 			strings.Contains(strings.ToLower(view.Task), needle) {
 			views = append(views, view)
