@@ -172,24 +172,30 @@ func (p *Protection) RequireStepUp(maxAge time.Duration, requireFactor bool) gin
 
 // stepUp reports whether the session was confirmed recently enough; if not, it has answered the request.
 func (p *Protection) stepUp(ctx *gin.Context, maxAge time.Duration, requireFactor bool) bool {
-	if !p.stepUpRequired {
-		return true
-	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok || claims.SessionID == uuid.Nil {
-		response.AbortWithError(ctx, secondFactorModel.ErrStepUpRequired.Err())
-		return false
-	}
-	s, err := p.useCase.StepUpState(ctx.Request.Context(), claims.SessionID)
-	if err != nil {
+	if err := p.checkStepUp(ctx.Request.Context(), maxAge, requireFactor); err != nil {
 		response.AbortWithError(ctx, err)
 		return false
 	}
-	if !s.Fresh(time.Now(), maxAge) || (requireFactor && !s.Method.IsSecondFactor()) {
-		response.AbortWithError(ctx, secondFactorModel.ErrStepUpRequired.Err())
-		return false
-	}
 	return true
+}
+
+// checkStepUp is the confirmation of the session of the context: nil, or why it does not count.
+func (p *Protection) checkStepUp(ctx context.Context, maxAge time.Duration, requireFactor bool) error {
+	if !p.stepUpRequired {
+		return nil
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx)
+	if !ok || claims.SessionID == uuid.Nil {
+		return secondFactorModel.ErrStepUpRequired.Err()
+	}
+	s, err := p.useCase.StepUpState(ctx, claims.SessionID)
+	if err != nil {
+		return err
+	}
+	if !s.Fresh(time.Now(), maxAge) || (requireFactor && !s.Method.IsSecondFactor()) {
+		return secondFactorModel.ErrStepUpRequired.Err()
+	}
+	return nil
 }
 
 // auditRecordTimeout bounds writing one audit entry, detached from the request.

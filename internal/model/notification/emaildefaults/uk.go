@@ -161,16 +161,16 @@ func ukTemplates() []Template {
 				rich(para("Перевірте лабораторію команди на сторінці «Лабораторії» панелі заходу."))),
 		},
 		{
-			Type: "event.modules.unscheduled", Subject: "Модулів без показу: {{.count}}. Захід «{{.event_name}}»", Preheader: "Вони не покажуться учасникам",
+			Type: "event.modules.unscheduled", Subject: "Завдань без показу: {{.count}}. Захід «{{.event_name}}»", Preheader: "Вони не покажуться учасникам",
 			Body: blocks(logo(),
-				rich(heading("Модулі без часу показу"), para("У заході «", variable("event_name"), "» (старт ", variable("start_at"), ") модулів без вибраного показу: ", variable("count"), ". Учасники їх не побачать.")),
-				button("Переглянути модулі", "{{manage_url}}")),
+				rich(heading("Завдання без часу показу"), para("У заході «", variable("event_name"), "» (старт ", variable("start_at"), ") завдань без вибраного показу: ", variable("count"), ". Учасники їх не побачать.")),
+				button("Переглянути завдання", "{{manage_url}}")),
 		},
 		{
-			Type: "event.modules.none_visible", Subject: "Учасники не бачать жодного модуля. Захід «{{.event_name}}»", Preheader: "Захід почався без модулів",
+			Type: "event.modules.none_visible", Subject: "Учасники не бачать жодного завдання. Захід «{{.event_name}}»", Preheader: "Захід почався без завдань",
 			Body: blocks(logo(),
-				rich(heading("Учасники не бачать жодного модуля"), para("Захід «", variable("event_name"), "» почався (", variable("start_at"), "), а жоден модуль не показано і показ жодного не запланований.")),
-				button("Переглянути модулі", "{{manage_url}}")),
+				rich(heading("Учасники не бачать жодного завдання"), para("Захід «", variable("event_name"), "» почався (", variable("start_at"), "), а жодне завдання не показано і показ жодного не запланований.")),
+				button("Переглянути завдання", "{{manage_url}}")),
 		},
 		{
 			Type: "participant.approval_registration.submitted", Participant: true,

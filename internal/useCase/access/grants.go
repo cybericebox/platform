@@ -428,6 +428,9 @@ func (u *Roles) GrantAccessRole(ctx context.Context, o Object, in GrantInput) (u
 	if err = u.subject(txCtx, repo, o, in.SubjectType, in.SubjectID); err != nil {
 		return uuid.Nil, err
 	}
+	if err = confirmModuleGrant(txCtx, o, role); err != nil {
+		return uuid.Nil, err
+	}
 	var expires pgtype.Timestamptz
 	if in.ExpiresAt != nil {
 		expires = pgtype.Timestamptz{Time: *in.ExpiresAt, Valid: true}
@@ -543,49 +546,13 @@ func (u *Roles) RevokeAccessGrant(ctx context.Context, o Object, id uuid.UUID) e
 	if setElsewhere(grant.SubjectType, o, role.Key) {
 		return accessRoleModel.ErrRoleSetElsewhere.Err()
 	}
+	if err = confirmModuleGrant(txCtx, o, role); err != nil {
+		return err
+	}
 	if err = u.remove(txCtx, repo, o, id); err != nil {
 		return err
 	}
 	if err = u.logGrant(txCtx, repo, actor, "revoke", o, grant.SubjectType, grant.SubjectID, role.Key, ""); err != nil {
-		return err
-	}
-	if err = unit.Save(); err != nil {
-		return platformErr(err, "Failed to save the change")
-	}
-	return nil
-}
-
-// LeaveAccessGrant gives up a role the caller was given themself: the one change of their own rights. The owner of an event does
-// not leave, and the last holder of full access does not either.
-func (u *Roles) LeaveAccessGrant(ctx context.Context, id uuid.UUID) error {
-	actor, err := actorID(ctx)
-	if err != nil {
-		return err
-	}
-	txCtx, repo, unit, err := u.uow.UnitOfWork(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = unit.Restore() }()
-	own, err := repo.ListOwnAccessGrants(txCtx, actor)
-	if err != nil {
-		return platformErr(err, "Failed to read your roles")
-	}
-	i := slices.IndexFunc(own, func(r postgres.ListOwnAccessGrantsRow) bool { return r.ID == id })
-	if i < 0 {
-		return accessRoleModel.ErrGrantNotFound.Err()
-	}
-	o := Object{EventID: own[i].EventID.UUID, ModuleID: own[i].ModuleID.UUID}
-	if own[i].RoleKey == rights.RoleEventOwner || own[i].RoleKey == rights.RoleModuleOwner {
-		return accessRoleModel.ErrRoleNotForObject.Err()
-	}
-	if setElsewhere(subjectUser, o, own[i].RoleKey) {
-		return accessRoleModel.ErrRoleSetElsewhere.Err()
-	}
-	if err = u.remove(txCtx, repo, o, id); err != nil {
-		return err
-	}
-	if err = u.logGrant(txCtx, repo, actor, "revoke", o, subjectUser, actor, own[i].RoleKey, "left"); err != nil {
 		return err
 	}
 	if err = unit.Save(); err != nil {

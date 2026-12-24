@@ -362,6 +362,16 @@ func (u *Groups) ArchiveGroup(ctx context.Context, id uuid.UUID) error {
 	if err := u.requireHoldsGroup(txCtx, repo, s.UserID, id); err != nil {
 		return err
 	}
+	// Deleting a group that has people takes what it gives from them.
+	members, err := repo.ListAccessGroupMembers(txCtx, id)
+	if err != nil {
+		return platformErr(err, "Failed to read the members of the access group")
+	}
+	if len(members) > 0 {
+		if err := secondFactorModel.RequireConfirmation(ctx); err != nil {
+			return err
+		}
+	}
 	if err := accessUseCase.KeepFullAccess(txCtx, repo, func() error {
 		if _, err := repo.ArchiveAccessGroup(txCtx, id); err != nil {
 			return platformErr(err, "Failed to archive the access group")

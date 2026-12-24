@@ -18463,26 +18463,6 @@ paths:
         factor, and the roles given to them'
       tags:
       - access
-  /access/me/grants/{grantID}:
-    delete:
-      parameters:
-      - description: grant
-        in: path
-        name: grantID
-        required: true
-        type: string
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Give up a role given to the caller
-      tags:
-      - access
   /access/rights:
     get:
       produces:

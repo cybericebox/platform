@@ -14,7 +14,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
-	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	eventStaffUseCase "github.com/cybericebox/backend/internal/useCase/eventStaff"
 )
 
@@ -31,7 +30,6 @@ type IUseCase interface {
 type IProtection interface {
 	RequirePermission(rbac.Permission) gin.HandlerFunc
 	Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
-	RequireStepUp(maxAge time.Duration, requireFactor bool) gin.HandlerFunc
 }
 
 type Handler struct {
@@ -43,23 +41,22 @@ func New(useCase IUseCase, prot IProtection) *Handler { return &Handler{useCase,
 
 // Init mounts the routes under /events/:id/manage/staff. The route declares the keys; the use case checks them at the
 // event of the path, the delegation rule against the body and the row, and the rules of the owner and of the person. A
-// change needs a step-up (spec §6.6) and an event that is not archived (taking a role away stays open on an archived event).
+// change needs a confirmation (routerights) and an event that is not archived (taking a role away stays open on an archived event).
 func (h *Handler) Init(r *gin.RouterGroup) {
 	scope := authz.SourceEventParam("id")
 	read := h.prot.Route(authz.AnyOf(scope, authz.EventStaffRead, authz.EventsRead), nil)
 	update := h.prot.Route(authz.AnyOf(scope, authz.EventStaffUpdate, authz.EventsStaffUpdate), nil)
 	remove := h.prot.Route(authz.AnyOf(scope, authz.EventStaffDelete, authz.EventsStaffDelete), nil)
-	stepUp := h.prot.RequireStepUp(secondFactorModel.StepUpWindow, false)
 
 	transfer := h.prot.Route(authz.AnyOf(scope, authz.EventOwnerTransfer, authz.EventsOwnerTransfer), nil)
 	head := r.Group("events/:id/manage/head", h.prot.RequirePermission(rbac.PermSelf))
-	head.PUT("", transfer, h.requireHeadTransfer, h.writable, stepUp, h.setHead)
+	head.PUT("", transfer, h.requireHeadTransfer, h.writable, h.setHead)
 
 	staff := r.Group("events/:id/manage/staff", h.prot.RequirePermission(rbac.PermSelf))
 	staff.GET("", read, h.requireStaffRead, h.list)
-	staff.POST("", update, h.requireStaffUpdate, h.writable, stepUp, h.grant)
-	staff.PATCH(":staffID", update, h.requireStaffUpdate, h.writable, stepUp, h.changeUntil)
-	staff.DELETE(":staffID", remove, h.requireStaffDelete, h.writable, stepUp, h.remove)
+	staff.POST("", update, h.requireStaffUpdate, h.writable, h.grant)
+	staff.PATCH(":staffID", update, h.requireStaffUpdate, h.writable, h.changeUntil)
+	staff.DELETE(":staffID", remove, h.requireStaffDelete, h.writable, h.remove)
 }
 
 // requireStaffRead, requireStaffUpdate and requireStaffDelete are the layer of the route that holds the keys of the

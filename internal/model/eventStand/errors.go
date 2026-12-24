@@ -8,7 +8,7 @@ import (
 // EventStandObjectCode — next free detail code: 10
 var (
 	ErrStandInfrastructureNotAllowed = err.ErrConflict.WithObjectCode(model.EventStandObjectCode).
-						WithMessage("Infrastructure modules are not allowed for this event").WithDetailCode(1)
+						WithMessage("Infrastructure tasks are not allowed for this event").WithDetailCode(1)
 	ErrStandSettingsInvalid = err.ErrInvalidData.WithObjectCode(model.EventStandObjectCode).
 				WithMessage("Laboratory deploy lead must be 5-1440 minutes and teardown delay 0-10080 minutes").WithDetailCode(2)
 	ErrStandTeamNotFound = err.ErrObjectNotFound.WithObjectCode(model.EventStandObjectCode).

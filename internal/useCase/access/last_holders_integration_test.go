@@ -55,16 +55,9 @@ func TestTheTwoLastHoldersOfFullAccessCannotBothGo(t *testing.T) {
 	for round := range 20 {
 		ids, grants := holders()
 		require.Len(t, ids, 2)
-		var failed int
-		if round%2 == 0 {
-			failed = together(
-				func() error { return f.uc.LeaveAccessGrant(as(ids[0]), grants[0]) },
-				func() error { return f.uc.LeaveAccessGrant(as(ids[1]), grants[1]) })
-		} else {
-			failed = together(
-				func() error { return f.uc.RevokeAccessGrant(as(ids[0]), access.Object{}, grants[1]) },
-				func() error { return f.uc.RevokeAccessGrant(as(ids[1]), access.Object{}, grants[0]) })
-		}
+		failed := together(
+			func() error { return f.uc.RevokeAccessGrant(as(ids[0]), access.Object{}, grants[1]) },
+			func() error { return f.uc.RevokeAccessGrant(as(ids[1]), access.Object{}, grants[0]) })
 		require.Equalf(t, 1, failed, "round %d", round)
 		left, _ := holders()
 		require.Lenf(t, left, 1, "round %d", round)

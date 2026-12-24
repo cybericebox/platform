@@ -16,7 +16,6 @@ DELETE /api/access/groups/:id/members/:userID | keys: access.groups.manage @ pla
 PUT    /api/access/groups/:id/members/:userID | keys: access.groups.manage @ platform | data: - | A.3 #N13
 GET    /api/access/journal | keys: access.audit.read @ platform | data: - | A.3 #N15
 GET    /api/access/me | keys: self @ self | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
-DELETE /api/access/me/grants/:grantID | keys: self @ self | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
 GET    /api/access/rights | keys: self @ self | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
 GET    /api/access/roles | keys: access.grants.read @ platform | data: - | not in A.3; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights
 POST   /api/access/roles | keys: roles.manage @ platform | data: - | A.3 #N4; override: roles and grants of the access model (owner decision 2026-12-23: roles are data, given to people and groups); the use case decides by the rights

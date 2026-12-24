@@ -25,7 +25,6 @@ import (
 
 type IUseCase interface {
 	MyRights(ctx context.Context) (accessUseCase.Mine, error)
-	LeaveAccessGrant(ctx context.Context, id uuid.UUID) error
 	ListModuleRoles(ctx context.Context, moduleID uuid.UUID) ([]accessUseCase.Role, error)
 	PersonAccessGrants(ctx context.Context, userID uuid.UUID) ([]accessUseCase.PersonGrant, error)
 	AccessJournal(ctx context.Context, f accessUseCase.JournalFilter) (accessUseCase.Journal, error)
@@ -61,33 +60,31 @@ type Handler struct {
 
 func New(useCase IUseCase, prot IProtection) *Handler { return &Handler{useCase: useCase, prot: prot} }
 
-// Init mounts the routes. Every change needs a confirmation (a step-up) and, at an event, an event that is not archived
+// Init mounts the routes. Which change asks a confirmation is in routerights (confirmations); at an event it needs, an event that is not archived
 // (taking a role away stays open).
 func (h *Handler) Init(r *gin.RouterGroup) {
 	self := h.prot.Route(authz.OwnData(), nil)
 	signedIn := h.prot.RequirePermission(rbac.PermSelf)
-	stepUp := h.prot.RequireStepUp(secondFactorModel.StepUpWindow, false)
 	h.fullStepUp = h.prot.RequireStepUp(secondFactorModel.StepUpWindow, true)
 
 	me := r.Group("access", signedIn)
 	me.GET("rights", self, h.catalogue)
 	me.GET("me", self, h.mine)
-	me.DELETE("me/grants/:grantID", self, stepUp, h.leave)
 
 	platform := func(keys ...authz.Key) gin.HandlerFunc {
 		return h.prot.Route(authz.AnyOf(authz.SourcePlatform, keys...), nil)
 	}
 	roles := r.Group("access/roles", signedIn)
 	roles.GET("", platform(authz.AccessGrantsRead), h.requireRead, h.listRoles)
-	roles.POST("", platform(authz.RolesManage), h.requireManage, stepUp, h.createRole)
-	roles.PATCH(":key", platform(authz.RolesManage), h.requireManage, stepUp, h.updateRole)
-	roles.DELETE(":key", platform(authz.RolesManage), h.requireManage, stepUp, h.deleteRole)
+	roles.POST("", platform(authz.RolesManage), h.requireManage, h.createRole)
+	roles.PATCH(":key", platform(authz.RolesManage), h.requireManage, h.updateRole)
+	roles.DELETE(":key", platform(authz.RolesManage), h.requireManage, h.deleteRole)
 
 	byAddress := middleware.RateLimitPerUser(grantsPerMinute, time.Minute)
 	grants := r.Group("access/grants", signedIn)
 	grants.GET("", platform(authz.AccessGrantsRead), h.requireRead, h.listGrants)
-	grants.POST("", platform(authz.AccessGrantsCreate), h.requireManage, byAddress, stepUp, h.grant)
-	grants.DELETE(":grantID", platform(authz.AccessGrantsDelete), h.requireManage, stepUp, h.revoke)
+	grants.POST("", platform(authz.AccessGrantsCreate), h.requireManage, byAddress, h.grant)
+	grants.DELETE(":grantID", platform(authz.AccessGrantsDelete), h.requireManage, h.revoke)
 
 	journal := r.Group("access/journal", signedIn)
 	journal.GET("", platform(authz.AccessAuditRead), h.requireRead, h.journal)
@@ -100,22 +97,22 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	remove := h.prot.Route(authz.AnyOf(scope, authz.EventStaffDelete, authz.EventsStaffDelete), nil)
 	event := r.Group("events/:id/manage", signedIn)
 	event.GET("roles", read, h.requireRead, h.listRoles)
-	event.POST("roles", update, h.requireManage, h.writable, stepUp, h.createRole)
-	event.PATCH("roles/:key", update, h.requireManage, h.writable, stepUp, h.updateRole)
-	event.DELETE("roles/:key", remove, h.requireManage, h.writable, stepUp, h.deleteRole)
+	event.POST("roles", update, h.requireManage, h.writable, h.createRole)
+	event.PATCH("roles/:key", update, h.requireManage, h.writable, h.updateRole)
+	event.DELETE("roles/:key", remove, h.requireManage, h.writable, h.deleteRole)
 	event.GET("grants", read, h.requireRead, h.listGrants)
-	event.POST("grants", update, h.requireManage, h.writable, stepUp, h.grant)
-	event.DELETE("grants/:grantID", remove, h.requireManage, h.writable, stepUp, h.revoke)
+	event.POST("grants", update, h.requireManage, h.writable, h.grant)
+	event.DELETE("grants/:grantID", remove, h.requireManage, h.writable, h.revoke)
 
 	module := h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesAudiencesUpdate), nil)
 	moduleRoles := r.Group("exercises/:id/roles", signedIn)
 	moduleRoles.GET("", module, h.requireRead, h.moduleRoles)
 	modules := r.Group("exercises/:id/grants", signedIn)
 	modules.GET("", module, h.requireRead, h.listGrants)
-	modules.POST("", module, h.requireManage, byAddress, stepUp, h.grant)
-	modules.PATCH(":grantID", module, h.requireManage, stepUp, h.updateModuleGrant)
-	modules.DELETE(":grantID", module, h.requireManage, stepUp, h.revoke)
-	r.PUT("exercises/:id/owner", signedIn, module, h.requireManage, byAddress, stepUp, h.setModuleAuthor)
+	modules.POST("", module, h.requireManage, byAddress, h.grant)
+	modules.PATCH(":grantID", module, h.requireManage, h.updateModuleGrant)
+	modules.DELETE(":grantID", module, h.requireManage, h.revoke)
+	r.PUT("exercises/:id/owner", signedIn, module, h.requireManage, byAddress, h.setModuleAuthor)
 }
 
 // requireRead and requireManage are the layer of a route that asks the right of its line in the table of rights, on
@@ -260,25 +257,6 @@ func (h *Handler) mine(c *gin.Context) {
 	}
 	c.Header("Cache-Control", "private, no-store")
 	response.AbortWithData(c, out)
-}
-
-// leave godoc
-// @Summary  Give up a role given to the caller
-// @Tags     access
-// @Param    grantID  path  string  true  "grant"
-// @Success  200  {object}  response.Response
-// @Failure  409  {object}  response.Response
-// @Router   /access/me/grants/{grantID} [delete]
-func (h *Handler) leave(c *gin.Context) {
-	id, ok := param(c, "grantID")
-	if !ok {
-		return
-	}
-	if err := h.useCase.LeaveAccessGrant(c.Request.Context(), id); err != nil {
-		response.AbortWithError(c, err)
-		return
-	}
-	response.AbortWithSuccess(c)
 }
 
 type roleResponse struct {

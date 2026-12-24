@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
@@ -59,55 +58,48 @@ func (f *fakeUC) ListGroupGrants(context.Context, uuid.UUID) ([]accessGroupUseCa
 	return nil, f.err
 }
 
-type openProt struct{ stepUps *int }
+type openProt struct{}
 
 func (openProt) RequirePermission(rbac.Permission) gin.HandlerFunc          { return func(*gin.Context) {} }
 func (openProt) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc { return legacy }
-func (p openProt) RequireStepUp(time.Duration, bool) gin.HandlerFunc {
-	return func(*gin.Context) { *p.stepUps++ }
-}
 
-func serve(uc *fakeUC, method, path, body string) (*httptest.ResponseRecorder, int) {
+func serve(uc *fakeUC, method, path, body string) *httptest.ResponseRecorder {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(response.WithErrorHandler)
-	stepUps := 0
-	accessGroupHandler.New(uc, openProt{&stepUps}).Init(r.Group("api"))
+	accessGroupHandler.New(uc, openProt{}).Init(r.Group("api"))
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(method, "/api/access/groups"+path, bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	r.ServeHTTP(w, req)
-	return w, stepUps
+	return w
 }
 
-func TestEveryChangeAsksForAStepUpAndReadsDoNot(t *testing.T) {
+// Which change asks a confirmation is the matter of the gate (routerights); here each route reaches its use case.
+func TestEveryRouteReachesItsUseCase(t *testing.T) {
 	g, u := uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String()
 	for _, tc := range []struct {
 		method, path, body string
-		stepUp             bool
 		call               string
 	}{
-		{http.MethodGet, "", "", false, "list"},
-		{http.MethodGet, "?member=" + u, "", false, "list of " + u},
-		{http.MethodGet, "/" + g, "", false, "get"},
-		{http.MethodGet, "/" + g + "/grants", "", false, "grants"},
-		{http.MethodPost, "", `{"Name":"Jury"}`, true, "create Jury"},
-		{http.MethodPatch, "/" + g, `{"Name":"Jury"}`, true, "update"},
-		{http.MethodDelete, "/" + g, "", true, "archive"},
-		{http.MethodPut, "/" + g + "/members/" + u, "", true, "add"},
-		{http.MethodDelete, "/" + g + "/members/" + u, "", true, "remove"},
+		{http.MethodGet, "", "", "list"},
+		{http.MethodGet, "?member=" + u, "", "list of " + u},
+		{http.MethodGet, "/" + g, "", "get"},
+		{http.MethodGet, "/" + g + "/grants", "", "grants"},
+		{http.MethodPost, "", `{"Name":"Jury"}`, "create Jury"},
+		{http.MethodPatch, "/" + g, `{"Name":"Jury"}`, "update"},
+		{http.MethodDelete, "/" + g, "", "archive"},
+		{http.MethodPut, "/" + g + "/members/" + u, "", "add"},
+		{http.MethodDelete, "/" + g + "/members/" + u, "", "remove"},
 	} {
 		uc := &fakeUC{}
-		w, stepUps := serve(uc, tc.method, tc.path, tc.body)
+		w := serve(uc, tc.method, tc.path, tc.body)
 		if w.Code != http.StatusOK {
 			t.Errorf("%s %s: %d %s", tc.method, tc.path, w.Code, w.Body.String())
 			continue
 		}
 		if len(uc.calls) != 1 || uc.calls[0] != tc.call {
 			t.Errorf("%s %s: calls %v, want %q", tc.method, tc.path, uc.calls, tc.call)
-		}
-		if (stepUps == 1) != tc.stepUp || stepUps > 1 {
-			t.Errorf("%s %s: step-up asked %d times, want %v", tc.method, tc.path, stepUps, tc.stepUp)
 		}
 	}
 }
@@ -121,7 +113,7 @@ func TestRefusesBadInput(t *testing.T) {
 		{http.MethodPut, "/" + g + "/members/nope", ""},
 	} {
 		uc := &fakeUC{}
-		if w, _ := serve(uc, tc.method, tc.path, tc.body); w.Code != http.StatusBadRequest || len(uc.calls) != 0 {
+		if w := serve(uc, tc.method, tc.path, tc.body); w.Code != http.StatusBadRequest || len(uc.calls) != 0 {
 			t.Errorf("%s %s %q: %d, calls %v, want 400 and no call", tc.method, tc.path, tc.body, w.Code, uc.calls)
 		}
 	}
@@ -137,7 +129,7 @@ func TestDomainErrorsKeepTheirStatus(t *testing.T) {
 		{accessGroupModel.ErrOwnGroup.Err(), http.StatusForbidden},
 		{accessGroupModel.ErrParticipantConflict.Err(), http.StatusConflict},
 	} {
-		if w, _ := serve(&fakeUC{err: tc.err}, http.MethodDelete, "/"+g, ""); w.Code != tc.code {
+		if w := serve(&fakeUC{err: tc.err}, http.MethodDelete, "/"+g, ""); w.Code != tc.code {
 			t.Errorf("%v: %d, want %d", tc.err, w.Code, tc.code)
 		}
 	}
