@@ -1,4 +1,7 @@
 {
+  "admin.shell.fold": "Collapse menu",
+  "admin.shell.unfold": "Expand menu",
+  "admin.shell.inbox": "Notifications",
   "ui.pageMenu": "Page actions",
   "ui.pageMenu.export": "Export CSV",
   "ui.pageMenu.exportError": "Could not export",

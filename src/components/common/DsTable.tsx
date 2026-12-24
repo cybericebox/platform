@@ -16,6 +16,11 @@ import { cn } from "@/utils/cn"
 const ROW_H = 40
 const HEAD_H = 36
 
+// The pinned column gets its edge only while other columns are scrolled under it.
+function markScrolled(event: React.UIEvent<HTMLDivElement>) {
+  event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollLeft > 0)
+}
+
 /** Focusable scroll region around a table. `rows` fixes the block height of the state row. `fill` makes it the one scroll container of an index page (UI-TABLES.md): it takes the page height from md up. */
 export function TableWrap({ label, rows = 6, minHeight, fill, scrollRef, className, toolbar, footer, children }: {
   label: string
@@ -34,10 +39,10 @@ export function TableWrap({ label, rows = 6, minHeight, fill, scrollRef, classNa
   const style = { "--ib-state-h": minHeight ? `${Math.max(120, minHeight - HEAD_H)}px` : `${rows * ROW_H}px`, minHeight } as React.CSSProperties
   if (footer !== undefined || toolbar !== undefined) return <div className={cn("flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card", fill && "ib-table-frame--fill", className)}>
     {toolbar && <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-3">{toolbar}</div>}
-    <div ref={scrollRef} data-scroll-memory role="region" tabIndex={0} aria-label={label} style={style} className={cn("ib-table-wrap min-h-0 [container-type:inline-size]", fill && "ib-table-wrap--fill")}>{children}</div>
+    <div ref={scrollRef} data-scroll-memory onScroll={markScrolled} role="region" tabIndex={0} aria-label={label} style={style} className={cn("ib-table-wrap min-h-0 [container-type:inline-size]", fill && "ib-table-wrap--fill")}>{children}</div>
     {footer && <div className="shrink-0 border-t border-border bg-[var(--ib-table-head)] px-3 py-2">{footer}</div>}
   </div>
-  return <div ref={scrollRef} data-scroll-memory role="region" tabIndex={0} aria-label={label} style={style} className={cn("ib-table-wrap [container-type:inline-size] rounded-lg border border-border bg-card", fill && "ib-table-wrap--fill", className)}>{children}</div>
+  return <div ref={scrollRef} data-scroll-memory onScroll={markScrolled} role="region" tabIndex={0} aria-label={label} style={style} className={cn("ib-table-wrap [container-type:inline-size] rounded-lg border border-border bg-card", fill && "ib-table-wrap--fill", className)}>{children}</div>
 }
 
 export type TableStateKind = "loading" | "empty" | "error"

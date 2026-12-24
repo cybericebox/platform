@@ -1,6 +1,8 @@
 "use client"
 
 import type { ReactNode } from "react"
+import Link from "next/link"
+import { ArrowLeft } from "lucide-react"
 import type { Crumb } from "@/components/ui/breadcrumbs"
 import { FieldHelp } from "@/components/ui/field-help"
 import { cn } from "@/utils/cn"
@@ -20,8 +22,11 @@ export function PageHeader({ title, help, sub, actions, crumbs, filters, onTitle
   onTitleLine?: boolean | "always"
 }) {
   usePageMeta(typeof title === "string" ? title : null, crumbs)
+  // The way back of a detail page; on a phone the bar shows the same path.
+  const back = crumbs && crumbs.length > 1 ? crumbs[crumbs.length - 2] : undefined
   return (
     <header className="ib-page-header">
+      {back?.href && <Link href={back.href} className="ib-page-header__back"><ArrowLeft aria-hidden="true" />{back.label}</Link>}
       <div className={cn("ib-page-header__top", onTitleLine && "!items-start", onTitleLine === "always" && "!flex-row [&_.ib-page-header\\_\\_actions>*]:!flex-none")}>
         <div className="ib-page-header__heading">
           <div className="flex min-w-0 items-center gap-2"><h1 className="ib-page-header__title">{title}</h1>{help && <FieldHelp text={help} />}</div>

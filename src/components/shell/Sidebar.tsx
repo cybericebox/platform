@@ -6,10 +6,14 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   ArrowLeft, Bell, BellRing, CalendarCheck, CalendarDays, ChartNoAxesCombined, ChevronDown, ClipboardList, ExternalLink, Gauge, Layers,
-  History, KeyRound, LayoutDashboard, UserRound, UsersRound, Mail, Megaphone, MessageSquare, Puzzle, ScrollText, Send, Server, Settings, ShieldCheck, Bug, Settings2, Cpu, Users, UserSearch, X, Activity, Cable, CalendarClock,
+  History, KeyRound, LayoutDashboard, UserRound, UsersRound, Mail, Megaphone, PanelLeftClose, PanelLeftOpen, MessageSquare, Puzzle, ScrollText, Send, Server, Settings, ShieldCheck, Bug, Settings2, Cpu, Users, UserSearch, X, Activity, Cable, CalendarClock,
   type LucideIcon,
 } from "lucide-react"
 import { BRAND_HEAD, BRAND_TAIL } from "@/i18n/brand"
+import { HoverTooltip } from "@/components/ui/hover-tooltip"
+import { functionalAllowed } from "@/lib/consent"
+import { STORAGE_SIDE_COLLAPSED } from "@/lib/storageKeys"
+import { ShellAccount } from "./ShellAccount"
 import { Logo } from "@/components/brand/Logo"
 import { ELEVATION_READ_PERM } from "@/lib/elevationPermission"
 import { useRole } from "@/lib/useRole"
@@ -100,10 +104,22 @@ export function navGroupLabel(pathname: string): string | null {
   return GROUPS.find((group) => group.children.some((child) => isActive(pathname, child.href) || (!!child.also && isActive(pathname, child.also))))?.label ?? null
 }
 
-export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: () => void }) {
+function readFolded(): boolean {
+  try { return window.localStorage.getItem(STORAGE_SIDE_COLLAPSED) === "1" } catch { return false }
+}
+function keepFolded(folded: boolean) {
+  if (!functionalAllowed()) return
+  try { if (folded) window.localStorage.setItem(STORAGE_SIDE_COLLAPSED, "1"); else window.localStorage.removeItem(STORAGE_SIDE_COLLAPSED) } catch { /* Blocked storage: the choice lives until a reload. */ }
+}
+
+// account: the bell and the account menu stand at the bottom (a wide screen; on a phone they are in the top bar).
+export function Sidebar({ onNavigate, onClose, account = false }: { onNavigate?: () => void; onClose?: () => void; account?: boolean }) {
   const t = useT()
   const pathname = usePathname()
   const { can } = useRole()
+  // Folded to a strip of icons by hand (a wide screen only); kept in this browser.
+  const [folded, setFolded] = useState(() => account && readFolded())
+  const fold = (next: boolean) => { setFolded(next); keepFolded(next) }
   const allowed = (perm?: string | string[]) => !perm || (Array.isArray(perm) ? perm.some(can) : can(perm))
 
   const { has } = useAccess()
@@ -137,29 +153,31 @@ export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onCl
   }, [])
 
   return (
-    <aside className="ib-admin-side h-full w-[var(--ib-admin-side-w)] shrink-0 bg-[var(--ib-brand)] text-[var(--ib-on-brand)]" aria-label={t("admin.shell.title")}>
+    <aside data-folded={folded || undefined} className="ib-admin-side h-full w-[var(--ib-admin-side-w)] shrink-0 bg-[var(--ib-brand)] text-[var(--ib-on-brand)]" aria-label={t("admin.shell.title")}>
       <div className="ib-admin-side__head">
         <Logo size={32} />
         <div className="ib-admin-side__title">
           <b className="truncate">{BRAND_HEAD}<span className="text-[var(--ib-ice-on-brand)]">ICE</span>{BRAND_TAIL}</b>
           <small>{t("admin.shell.title")}</small>
         </div>
+        {account && <HoverTooltip text={t(folded ? "admin.shell.unfold" : "admin.shell.fold")} side="right"><button type="button" onClick={() => fold(!folded)} aria-expanded={!folded} aria-label={t(folded ? "admin.shell.unfold" : "admin.shell.fold")} className="ib-admin-side__fold">{folded ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}</button></HoverTooltip>}
         {onClose && <button type="button" onClick={onClose} aria-label={t("admin.shell.closeMenu")} className="rounded p-1.5 hover:bg-[var(--ib-brand-hover)] md:hidden"><X className="h-5 w-5" /></button>}
       </div>
       <nav className="ib-admin-side__nav" aria-label={t("admin.shell.navLabel")}>
         {items.map((item) => <Fragment key={item.href}>
           {item.external
-            ? <ExternalNavLink item={item} />
-            : <Link className="ib-admin-side__item" href={item.href} aria-current={isActive(pathname, item.href) ? "page" : undefined} onClick={onNavigate}>
+            ? <ExternalNavLink item={item} folded={folded} />
+            : <Link className="ib-admin-side__item" title={folded ? t(item.label) : undefined} href={item.href} aria-current={isActive(pathname, item.href) ? "page" : undefined} onClick={onNavigate}>
               <item.icon aria-hidden="true" /><span className="ib-admin-side__label">{t(item.label)}</span>
             </Link>}
           {item.dividerAfter && <hr className="ib-admin-side__rule" />}
         </Fragment>)}
         {groups.map((group) => {
-          const isOpen = openGroupID === group.id
+          const isOpen = !folded && openGroupID === group.id
           return (
             <section className="ib-admin-side__section" key={group.id} aria-label={t(group.label)}>
-              <button className="ib-admin-side__item ib-admin-side__heading" type="button" aria-expanded={isOpen} aria-controls={`admin-group-${group.id}`} onClick={() => setOpenGroupID((current) => current === group.id ? null : group.id)}>
+              <button className="ib-admin-side__item ib-admin-side__heading" type="button" aria-expanded={isOpen} aria-controls={`admin-group-${group.id}`} data-current={(folded && group.id === activeGroupID) || undefined} title={folded ? t(group.label) : undefined}
+                onClick={() => { if (folded) { fold(false); setOpenGroupID(group.id) } else setOpenGroupID((current) => current === group.id ? null : group.id) }}>
                 <group.icon aria-hidden="true" /><span className="ib-admin-side__label !whitespace-normal leading-tight">{t(group.label)}</span><ChevronDown aria-hidden="true" />
               </button>
               <div id={`admin-group-${group.id}`} className="ib-admin-side__items" hidden={!isOpen}>
@@ -177,20 +195,19 @@ export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onCl
           )
         })}
       </nav>
-      {origin && (
-        <div className="ib-admin-side__foot">
-          <a className="ib-admin-side__item" href={origin.url}><ArrowLeft aria-hidden="true" /><span className="ib-admin-side__label">{origin.name ? t("admin.nav.returnToEvent", { name: origin.name }) : t("admin.nav.returnToEventNoName")}</span></a>
-        </div>
-      )}
+      {(origin || account) && <div className="ib-admin-side__foot">
+        {origin && <a className="ib-admin-side__item" href={origin.url}><ArrowLeft aria-hidden="true" /><span className="ib-admin-side__label">{origin.name ? t("admin.nav.returnToEvent", { name: origin.name }) : t("admin.nav.returnToEventNoName")}</span></a>}
+        {account && <ShellAccount place="side" />}
+      </div>}
     </aside>
   )
 }
 
-function ExternalNavLink({ item }: { item: Item }) {
+function ExternalNavLink({ item, folded }: { item: Item; folded: boolean }) {
   const t = useT()
   const returnTo = typeof window !== "undefined" ? window.location.href : ""
   return (
-    <a className="ib-admin-side__item" href={withReturnTo(item.href, returnTo)}>
+    <a className="ib-admin-side__item" title={folded ? t(item.label) : undefined} href={withReturnTo(item.href, returnTo)}>
       <item.icon aria-hidden="true" /><span className="ib-admin-side__label">{t(item.label)}</span><ExternalLink aria-hidden="true" className="!h-3.5 !w-3.5 text-[var(--ib-on-brand-3)]" />
     </a>
   )

@@ -51,7 +51,7 @@ export function SelectMenu({ value, onChange, options, disabled, placeholder, cl
           aria-label={ariaLabel}
           variant={triggerVariant}
           disabled={disabled}
-          className={cn("h-10 justify-between font-normal", className)}
+          className={cn("h-8 justify-between font-normal", className)}
         >
           <span className={cn("truncate", !selected && "text-placeholder", selected?.unavailable && "text-destructive")}>{selected ? selected.label : (placeholder ?? "")}</span>
           <ChevronDown className={cn(compactChevron ? "ml-1" : "ml-2", "h-4 w-4 shrink-0 opacity-60")} />

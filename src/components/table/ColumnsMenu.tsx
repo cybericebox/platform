@@ -58,7 +58,7 @@ export function ColumnsMenu({ cols, allKeys, identity, label, onChange, onReset,
 
   return <Popover.Root onOpenChange={(open) => { if (!open) { setSearch(""); setDrag(null) } }}>
     <Popover.Trigger asChild>
-      <Button type="button" variant="outline" className="h-10 shrink-0 text-sm"><Columns3 aria-hidden="true" className="mr-2 h-4 w-4" />{t("admin.table.columns")}</Button>
+      <Button type="button" variant="outline" className="shrink-0"><Columns3 aria-hidden="true" className="mr-2 h-4 w-4" />{t("admin.table.columns")}</Button>
     </Popover.Trigger>
     <Popover.Portal>
       <Popover.Content align="end" sideOffset={6} collisionPadding={12} aria-label={t("admin.table.columns")}

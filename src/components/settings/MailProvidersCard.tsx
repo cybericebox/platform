@@ -506,7 +506,7 @@ function ProviderDialog({ provider, onClose, onSaved, onTested }: {
             ) : (
               <div className="flex gap-2">
                 <PasswordInput id="mail-password" value={form.Password} onChange={(event) => change("Password", event.target.value)} autoComplete="new-password" placeholder={passwordSet ? t("admin.mail.passwordSet") : ""} />
-                {passwordSet && <Button type="button" variant="outline" className="h-10 shrink-0" onClick={() => { change("ClearPassword", true); change("Password", "") }}>{t("admin.mail.clearPassword")}</Button>}
+                {passwordSet && <Button type="button" variant="outline" className="shrink-0" onClick={() => { change("ClearPassword", true); change("Password", "") }}>{t("admin.mail.clearPassword")}</Button>}
               </div>
             )}
             {passwordSet && !form.ClearPassword && <p className="text-xs text-muted-foreground">{t("admin.mail.passwordKeepHint")}</p>}

@@ -39,8 +39,8 @@ export function TasksAnalytics() {
 
   return <div className="space-y-6">
     <div className="flex flex-wrap items-center gap-3">
-      <SelectMenu value={category} onChange={setCategory} options={categoryChoices} ariaLabel={t("admin.platformAnalytics.tasks.filter.category")} className="h-10 min-w-44 text-sm" />
-      <SelectMenu value={level} onChange={setLevel} options={levelChoices} ariaLabel={t("admin.platformAnalytics.tasks.filter.level")} className="h-10 min-w-44 text-sm" />
+      <SelectMenu value={category} onChange={setCategory} options={categoryChoices} ariaLabel={t("admin.platformAnalytics.tasks.filter.category")} className="min-w-44 text-sm" />
+      <SelectMenu value={level} onChange={setLevel} options={levelChoices} ariaLabel={t("admin.platformAnalytics.tasks.filter.level")} className="min-w-44 text-sm" />
     </div>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <KpiTile label={t("admin.platformAnalytics.tasks.kpi.used")} hint={t("admin.platformAnalytics.tasks.kpi.usedHint")}

@@ -69,7 +69,7 @@ function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Co
     </div>}
     {!isValueless(op) && (def.type === "number" || def.type === "text") && <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); apply({ op, v: [draft.trim()] }) }}>
       <Input value={draft} inputMode={def.type === "number" ? "numeric" : undefined} onChange={(event) => setDraft(event.target.value)} aria-label={def.label} />
-      <Button type="submit" size="sm" className="h-10" disabled={draft.trim() === ""}>{t("admin.table.apply")}</Button>
+      <Button type="submit" className="shrink-0" disabled={draft.trim() === ""}>{t("admin.table.apply")}</Button>
     </form>}
   </div>
 }

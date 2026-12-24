@@ -571,7 +571,7 @@ export function BlockEditor({
                       updateBlock(i, { ...(block as LogoBlock), width_px: parseInt(e.target.value, 10) || 64 })
                     }
                     className={cn(
-                      "mt-1 flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground",
+                      "mt-1 flex h-8 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground",
                       "focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
                     )}
                   />

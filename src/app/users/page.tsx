@@ -309,7 +309,7 @@ function UsersList() {
   return (
     <div className="ib-index">
       <PageHeader title={t("admin.users.title")} onTitleLine="always"
-        actions={can("users.invite") ? <Button className="h-10 shrink-0 text-sm" onClick={() => setInviteOpen(true)}>{t("admin.users.invite.button")}</Button> : undefined} />
+        actions={can("users.invite") ? <Button className="shrink-0" onClick={() => setInviteOpen(true)}>{t("admin.users.invite.button")}</Button> : undefined} />
 
       <InviteUsersDialog
         open={inviteOpen}

@@ -125,7 +125,7 @@ function EventsList() {
         defs={defs} facets={facets} searchLabel={t("admin.events.search")}
         emptyLabel={t("admin.events.empty")} emptyInitialLabel={t(writable ? "admin.events.emptyInitial" : "admin.events.emptyInitialReadonly")} errorLabel={t("admin.events.loadError")}
         exportName="events"
-        actions={writable ? <Button className="h-10 shrink-0 text-sm" asChild><Link href="/events/new"><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.events.create.button")}</Link></Button> : undefined}
+        actions={writable ? <Button className="shrink-0" asChild><Link href="/events/new"><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.events.create.button")}</Link></Button> : undefined}
         actionsLabel={t("admin.events.col.actions")} actionsWidth={writable ? 100 : 56}
         selectable={(ev) => ev.Status !== "archived"}
         bulk={writable ? <Button type="button" variant="outline" size="sm" onClick={() => { setConfirmError(null); setBulkArchive(true) }}>{t("admin.events.bulk.archive")}</Button> : undefined}

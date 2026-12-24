@@ -566,7 +566,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                   }
                 }}
                 placeholder={t("admin.notif.inapp.autoDismissPlaceholder")}
-                className="h-10 w-40 rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="h-8 w-40 rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               />
             </div>}
 

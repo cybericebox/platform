@@ -93,6 +93,20 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
    scrollbars are always drawn (the classic ones, so a mouse can drag them), not the hiding overlay ones. */
 .ib-index { display: flex; min-width: 0; min-height: 100%; flex-direction: column; gap: var(--ib-3); }
 .ib-index > .ib-page-header { margin-bottom: 0; }
+/* The page header: the title and the page's buttons on one line, on a phone too. */
+.ib-page-header { gap: var(--ib-2); }
+.ib-page-header .ib-page-header__top { flex-direction: row; align-items: center; gap: var(--ib-3); }
+.ib-page-header .ib-page-header__title { font-size: var(--ib-fs-20); line-height: 32px; }
+.ib-page-header .ib-page-header__actions > * { flex: none; }
+.ib-page-header__back { display: inline-flex; align-items: center; gap: var(--ib-1); align-self: flex-start; font-size: var(--ib-fs-13); color: var(--ib-dim); }
+.ib-page-header__back:hover { color: var(--ib-ink); }
+.ib-page-header__back svg { width: 14px; height: 14px; }
+@media (max-width: 767px) { .ib-page-header__back { display: none; } }
+/* Sorting arrows: always on the sorted column, on the others when the header is pointed at or focused. */
+@media (hover: hover) {
+  .ib-table th[aria-sort="none"] .ib-table__sort svg { opacity: 0; }
+  .ib-table th[aria-sort="none"]:is(:hover, :focus-within) .ib-table__sort svg { opacity: 1; }
+}
 .ib-index .ib-page-header__filters { flex-wrap: wrap; }
 .ib-table-wrap--fill { overflow: auto; }
 @supports not selector(::-webkit-scrollbar) { .ib-table-wrap--fill { scrollbar-width: auto; scrollbar-color: var(--ib-dim) var(--ib-table-head); } }
@@ -109,7 +123,8 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 .ib-table :is(th, td).ib-table__select { position: sticky; left: 0; width: 44px; min-width: 44px; max-width: 44px; padding: 0 0 0 var(--ib-3); }
 .ib-table th.ib-table__select { z-index: 3; background: var(--ib-table-head); }
 .ib-table td.ib-table__select { z-index: 1; background: var(--card); }
-.ib-table :is(th, td).ib-table__pin { position: sticky; border-right: 1px solid var(--ib-line); }
+.ib-table :is(th, td).ib-table__pin { position: sticky; }
+.ib-table-wrap[data-scrolled] .ib-table :is(th, td).ib-table__pin { border-right: 1px solid var(--ib-line); }
 .ib-table--selectable :is(th, td).ib-table__pin { left: 44px; }
 .ib-table:not(.ib-table--selectable) :is(th, td).ib-table__pin { left: 0; }
 .ib-table th.ib-table__pin { z-index: 3; background: var(--ib-table-head); }
@@ -130,7 +145,8 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 .ib-table--fixed { table-layout: fixed; }
 .ib-table--fixed :is(th, td):not(.ib-table__actions) { overflow: hidden; text-overflow: ellipsis; }
 .ib-resize { position: absolute; top: 0; right: 0; z-index: 4; width: 8px; height: 100%; cursor: col-resize; touch-action: none; }
-.ib-resize::after { content: ""; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 1px; background: var(--ib-line); }
+.ib-resize::after { content: ""; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 1px; background: transparent; }
+.ib-table thead:hover .ib-resize::after { background: var(--ib-line); }
 .ib-resize:hover::after, .ib-resize:focus-visible::after { background: var(--ib-action); width: 2px; left: 3px; }
 .ib-resize:focus-visible { outline: none; }
 @container (max-width: 767px) {
@@ -141,3 +157,22 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 
 /* Menu badge: a count beside a menu item (requests that wait for a decision). */
 .ib-admin-side__count { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: var(--ib-r-pill); background: var(--ib-on-brand); color: var(--ib-brand); font: var(--ib-w-semibold) var(--ib-fs-12)/20px var(--ib-font); text-align: center; font-variant-numeric: tabular-nums; }
+
+/* The side menu folded to icons (Sidebar): the labels stay for screen readers. */
+.ib-admin-side__fold { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: var(--ib-r); background: none; color: var(--ib-on-brand-3); cursor: pointer; }
+.ib-admin-side__fold:hover { background: var(--ib-brand-hover); color: var(--ib-on-brand); }
+.ib-admin-side__fold svg { width: 14px; height: 14px; }
+/* The bell and the account at the bottom stand on the same line as the menu items: one icon column, one text column. */
+.ib-admin-side__user { min-height: var(--ib-nav-item-h); gap: 9px; padding: var(--ib-1) var(--ib-3) var(--ib-1) 9px; }
+.ib-admin-side__avatar { width: 24px; height: 24px; font-size: 10px; }
+.ib-admin-side[data-folded] { width: 56px; }
+.ib-admin-side[data-folded] .ib-admin-side__head { flex-direction: column; gap: var(--ib-2); padding: var(--ib-3) 0; }
+.ib-admin-side[data-folded] :is(.ib-admin-side__title, .ib-admin-side__label, .ib-admin-side__person) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ib-admin-side[data-folded] .ib-admin-side__item { justify-content: center; padding: 0; }
+.ib-admin-side[data-folded] .ib-admin-side__item > svg ~ svg, .ib-admin-side[data-folded] .ib-admin-side__user > svg { display: none; }
+.ib-admin-side[data-folded] .ib-admin-side__heading[data-current] { background: var(--ib-admin-active); color: var(--ib-on-brand); }
+.ib-admin-side[data-folded] .ib-admin-side__user { justify-content: center; padding: var(--ib-1) 0; }
+.ib-admin-side[data-folded] .ib-admin-side__count { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; }
+
+/* The panel is a working tool: its body text is one step smaller than on the public sites. */
+:root { --ib-fs-14: 13px; }

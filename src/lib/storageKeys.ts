@@ -2,6 +2,7 @@
 // Keys with a scope are built by a function; the scope goes in after an underscore.
 
 export const STORAGE_INBOX_READ = "cib_inbox_read"
+export const STORAGE_SIDE_COLLAPSED = "cib_side_collapsed"
 export const STORAGE_RETURN_EVENT = "cib_return_event"
 const SITE_BANNER_DISMISSED = "cib_site_banner_dismissed"
 
@@ -16,7 +17,7 @@ export const COOKIE_SIGNED_IN = "cib_signed_in"
 export const COOKIE_LANGUAGE = "cib_lang"
 // Functional category (conveniences): written only with functional consent, removed when it is withdrawn.
 export const FUNCTIONAL_STORAGE = {
-  local: [STORAGE_INBOX_READ],
+  local: [STORAGE_INBOX_READ, STORAGE_SIDE_COLLAPSED],
   localPrefixes: ["ib.view."] as string[],
   session: [STORAGE_RETURN_EVENT],
   sessionPrefixes: [] as string[],

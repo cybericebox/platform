@@ -30,7 +30,7 @@ export function RolesList() {
 
   return (
     <div className="flex min-h-full min-w-0 flex-col gap-4 md:h-full md:min-h-0">
-      <PageHeader title={t("admin.nav.roles")} actions={has("roles.manage") ? <Button className="h-10 shrink-0" onClick={() => act("roles.manage", () => router.push("/access/role?new=1"))}>{t("admin.access.roles.create")}</Button> : undefined} />
+      <PageHeader title={t("admin.nav.roles")} actions={has("roles.manage") ? <Button className="shrink-0" onClick={() => act("roles.manage", () => router.push("/access/role?new=1"))}>{t("admin.access.roles.create")}</Button> : undefined} />
       <TableWrap label={t("admin.nav.roles")} rows={10} className="min-h-0">
         <table aria-label={t("admin.nav.roles")} className="ib-table ib-table--cards">
           <thead><tr><Th>{t("admin.access.roles.name")}</Th><Th>{t("admin.access.roles.kind")}</Th><Th className="ib-table__num">{t("admin.access.roles.people")}</Th><Th className="ib-table__num">{t("admin.access.roles.groups")}</Th></tr></thead>

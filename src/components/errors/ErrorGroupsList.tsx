@@ -155,7 +155,7 @@ export function ErrorGroupsList() {
         <FilterField label={t("admin.errors.filter.kindLabel")} className="min-w-44">
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" className="h-10 min-w-44 justify-between font-normal" aria-label={t("admin.errors.filter.kind")}>
+              <Button type="button" variant="outline" className="min-w-44 justify-between font-normal" aria-label={t("admin.errors.filter.kind")}>
                 <span className="truncate">{kinds.length === 0 ? t("admin.errors.filter.kindAll") : kinds.length === 1 ? kindLabel(kinds[0]) : t("admin.errors.filter.kindCount", { count: kinds.length })}</span>
                 <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-60" />
               </Button>
