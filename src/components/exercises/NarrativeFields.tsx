@@ -68,25 +68,16 @@ export function DrawnCover({ name, cover, hint = false }: { name: string; cover:
   </div>
 }
 
-/**
- * The module's own face, above its tasks: a cover picture and a story. Both are optional and belong to the version, so
- * they are saved with the draft.
- */
-export function NarrativeFields({ draftForm, disabled, readOnly, name, drawn }: { draftForm: UseFormReturn<DraftFormValues>; disabled: boolean; readOnly: boolean; name: string; drawn?: ModuleCoverData | null }) {
+/** The cover of the module: the uploaded picture or the drawn one. Optional, saved with the draft. */
+export function CoverSection({ draftForm, disabled, readOnly, name, drawn }: { draftForm: UseFormReturn<DraftFormValues>; disabled: boolean; readOnly: boolean; name: string; drawn?: ModuleCoverData | null }) {
   const t = useT()
   const cover = useWatch({ control: draftForm.control, name: "Narrative.Cover" }) ?? ""
-  const story = useWatch({ control: draftForm.control, name: "Narrative.Story" }) ?? null
   const { errors } = useFormState({ control: draftForm.control, name: "Narrative" })
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<number | null>(null)
   const [refused, setRefused] = useState("")
   const [removing, setRemoving] = useState(false)
   const coverError = refused || errors.Narrative?.Cover?.message
-  const storyError = errors.Narrative?.Story?.message as string | undefined
-  const filesError = errors.Narrative?.Files?.message
-  // The story opens every variant; its placeholders are picked from the first one and checked against all at publication.
-  const { config, dialog } = useTextEditor(0, "Narrative.Placeholders")
-  const placeholderError = placeholderMessages(useErrorsAt("Narrative.Placeholders"), "Narrative.Placeholders").join(" ")
 
   const setCover = (id: string) => { draftForm.setValue("Narrative.Cover", id, { shouldDirty: true }); draftForm.clearErrors("Narrative.Cover") }
 
@@ -107,46 +98,57 @@ export function NarrativeFields({ draftForm, disabled, readOnly, name, drawn }: 
     }
   }
 
-  return <>
-    <section className="general-section general-field" aria-label={t("ed.a.general.cover.label")}>
-      <FieldLabel as="h2" text={t("ed.a.general.cover.label")} help={helpOf("cover")} labelClassName="general-section-title" />
-      {cover ? <CoverPicture fileId={cover} /> : <DrawnCover name={name} cover={drawn} hint={!readOnly} />}
-      {!readOnly && <div {...fieldProps("Narrative.Cover", coverError)} tabIndex={-1} className="flex flex-wrap items-center gap-2">
-        <input ref={input} type="file" className="hidden" data-testid="cover-input" accept={COVER.accept.join(",")} onChange={picked} />
-        <Button type="button" variant="outline" size="sm" disabled={disabled} busy={busy !== null} busyLabel={t("admin.exFiles.uploadingProgress", { percent: busy ?? 0 })} onClick={() => input.current?.click()}>
-          <Upload aria-hidden="true" className="mr-2 h-4 w-4" />{t(cover ? "ed.a.general.cover.replace" : "ed.a.general.cover.upload")}
-        </Button>
-        {cover && <Button type="button" variant="ghost" size="sm" disabled={disabled || busy !== null} onClick={() => setRemoving(true)}>
-          <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />{t("ed.a.general.cover.remove")}
-        </Button>}
-      </div>}
-      {!readOnly && <FieldError path="Narrative.Cover" message={coverError} />}
-      <ConfirmDialog open={removing} tone="danger" title={t("ed.a.general.cover.removeTitle")} description={t("ed.a.general.cover.removeDescription")}
-        confirmLabel={t("ed.a.general.cover.remove")} onCancel={() => setRemoving(false)} onConfirm={() => { setCover(""); setRefused(""); setRemoving(false) }} />
-    </section>
-    <section className="general-section" aria-labelledby="general-participant">
-    <h2 id="general-participant" className="general-section-title">{t("ed.a.general.section.participant")}</h2>
-    <div className="general-field">
-      {readOnly ? <FieldLabel as="h3" text={t("ed.a.general.story.label")} help={helpOf("story")} /> : <FieldLabel as="span" text={t("ed.a.general.story.label")} help={helpOf("story")} />}
-      {readOnly
-        ? <div className="general-read-box [overflow-wrap:anywhere]" data-read-field>{story && richTextHasContent(story) ? <TaskRichTextView value={story} variables={Object.fromEntries((config.variables ?? []).map((variable) => [variable.name, variable.example ?? variable.name]))} /> : <span className="text-sm text-muted-foreground">{t("ed.a.general.story.empty")}</span>}</div>
-        : <>
-          <div {...fieldProps("Narrative.Story", storyError)} tabIndex={-1}>
-            <Controller control={draftForm.control} name="Narrative.Story" render={({ field }) => (
-              <RichTextEditor {...config} fieldName={field.name} ariaLabel={t("ed.a.general.story.label")} invalid={Boolean(storyError) || Boolean(placeholderError)} value={field.value ?? null} disabled={disabled}
-                // An untouched empty editor writes nothing: an empty document is not a story.
-                onChange={(value) => { if (!field.value && !richTextHasContent(value)) return; field.onChange(value); if (storyError) draftForm.clearErrors("Narrative.Story") }} />
-            )} />
-          </div>
-          <FieldError path="Narrative.Story" message={storyError} />
-          {placeholderError && <div {...fieldProps("Narrative.Placeholders", placeholderError)} tabIndex={-1}><FieldError path="Narrative.Placeholders" message={placeholderError} /></div>}
-          {dialog}
-        </>}
-    </div>
-    <div className="general-field">
-      <div {...fieldProps("Narrative.Files", filesError)} tabIndex={-1}><AttachmentList module disabled={disabled || readOnly} /></div>
-      {!readOnly && <FieldError path="Narrative.Files" message={filesError} />}
-    </div>
-    </section>
-  </>
+  return <section className="general-section general-cover" aria-label={t("ed.a.general.cover.label")}>
+    <FieldLabel as="h2" text={t("ed.a.general.cover.label")} help={helpOf("cover")} labelClassName="general-section-title" />
+    {cover ? <CoverPicture fileId={cover} /> : <DrawnCover name={name} cover={drawn} hint={!readOnly} />}
+    {!readOnly && <div {...fieldProps("Narrative.Cover", coverError)} tabIndex={-1} className="flex flex-wrap items-center gap-2">
+      <input ref={input} type="file" className="hidden" data-testid="cover-input" accept={COVER.accept.join(",")} onChange={picked} />
+      <Button type="button" variant="outline" size="sm" disabled={disabled} busy={busy !== null} busyLabel={t("admin.exFiles.uploadingProgress", { percent: busy ?? 0 })} onClick={() => input.current?.click()}>
+        <Upload aria-hidden="true" className="mr-2 h-4 w-4" />{t(cover ? "ed.a.general.cover.replace" : "ed.a.general.cover.upload")}
+      </Button>
+      {cover && <Button type="button" variant="ghost" size="sm" disabled={disabled || busy !== null} onClick={() => setRemoving(true)}>
+        <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />{t("ed.a.general.cover.remove")}
+      </Button>}
+    </div>}
+    {!readOnly && <FieldError path="Narrative.Cover" message={coverError} />}
+    <ConfirmDialog open={removing} tone="danger" title={t("ed.a.general.cover.removeTitle")} description={t("ed.a.general.cover.removeDescription")}
+      confirmLabel={t("ed.a.general.cover.remove")} onCancel={() => setRemoving(false)} onConfirm={() => { setCover(""); setRefused(""); setRemoving(false) }} />
+  </section>
+}
+
+/** What the participant reads above the tasks: a story and files. Both are optional and saved with the draft. */
+export function NarrativeFields({ draftForm, disabled, readOnly }: { draftForm: UseFormReturn<DraftFormValues>; disabled: boolean; readOnly: boolean }) {
+  const t = useT()
+  const story = useWatch({ control: draftForm.control, name: "Narrative.Story" }) ?? null
+  const { errors } = useFormState({ control: draftForm.control, name: "Narrative" })
+  const storyError = errors.Narrative?.Story?.message as string | undefined
+  const filesError = errors.Narrative?.Files?.message
+  // The story opens every variant; its placeholders are picked from the first one and checked against all at publication.
+  const { config, dialog } = useTextEditor(0, "Narrative.Placeholders")
+  const placeholderError = placeholderMessages(useErrorsAt("Narrative.Placeholders"), "Narrative.Placeholders").join(" ")
+
+  return <section className="general-section" aria-labelledby="general-participant">
+  <h2 id="general-participant" className="general-section-title">{t("ed.a.general.section.participant")}</h2>
+  <div className="general-field">
+    {readOnly ? <FieldLabel as="h3" text={t("ed.a.general.story.label")} help={helpOf("story")} /> : <FieldLabel as="span" text={t("ed.a.general.story.label")} help={helpOf("story")} />}
+    {readOnly
+      ? <div className="general-read-box [overflow-wrap:anywhere]" data-read-field>{story && richTextHasContent(story) ? <TaskRichTextView value={story} variables={Object.fromEntries((config.variables ?? []).map((variable) => [variable.name, variable.example ?? variable.name]))} /> : <span className="text-sm text-muted-foreground">{t("ed.a.general.story.empty")}</span>}</div>
+      : <>
+        <div {...fieldProps("Narrative.Story", storyError)} tabIndex={-1}>
+          <Controller control={draftForm.control} name="Narrative.Story" render={({ field }) => (
+            <RichTextEditor {...config} fieldName={field.name} ariaLabel={t("ed.a.general.story.label")} invalid={Boolean(storyError) || Boolean(placeholderError)} value={field.value ?? null} disabled={disabled}
+              // An untouched empty editor writes nothing: an empty document is not a story.
+              onChange={(value) => { if (!field.value && !richTextHasContent(value)) return; field.onChange(value); if (storyError) draftForm.clearErrors("Narrative.Story") }} />
+          )} />
+        </div>
+        <FieldError path="Narrative.Story" message={storyError} />
+        {placeholderError && <div {...fieldProps("Narrative.Placeholders", placeholderError)} tabIndex={-1}><FieldError path="Narrative.Placeholders" message={placeholderError} /></div>}
+        {dialog}
+      </>}
+  </div>
+  <div className="general-field">
+    <div {...fieldProps("Narrative.Files", filesError)} tabIndex={-1}><AttachmentList module disabled={disabled || readOnly} /></div>
+    {!readOnly && <FieldError path="Narrative.Files" message={filesError} />}
+  </div>
+  </section>
 }

@@ -68,10 +68,13 @@ export function Sidebar({ onNavigate, onClose, account = false }: { onNavigate?:
           <item.icon aria-hidden="true" /><span className="ib-admin-side__label">{t(item.label)}</span>
         </Link></FoldedTip>)}
       </nav>
-      {(leads || account) && <div className="ib-admin-side__foot">
-        {leads && <FoldedTip text={folded ? t(BACK_LABELS[leads.kind]) : ""}><a href={leads.href} className="ib-admin-side__item min-w-0"><ArrowLeft aria-hidden="true" /><span className="ib-admin-side__label">{t(BACK_LABELS[leads.kind])}</span></a></FoldedTip>}
-        {account && <RunningTestsMenu side />}
-        {account && <ShellAccount place="side" />}
+      {/* the way back to the site the person came from: a block of its own */}
+      {leads && <div className="ib-admin-side__foot">
+        <FoldedTip text={folded ? t(BACK_LABELS[leads.kind]) : ""}><a href={leads.href} className="ib-admin-side__item min-w-0"><ArrowLeft aria-hidden="true" /><span className="ib-admin-side__label" data-overflow-tip={t(BACK_LABELS[leads.kind])}>{t(BACK_LABELS[leads.kind])}</span></a></FoldedTip>
+      </div>}
+      {account && <div className="ib-admin-side__foot">
+        <RunningTestsMenu side />
+        <ShellAccount place="side" />
       </div>}
     </aside>
   )

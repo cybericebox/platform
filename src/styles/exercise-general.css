@@ -1,6 +1,6 @@
 /* The editor: a full-width screen — one header row, one tab row (“General” | variant numbers), the open tab. */
 /* Fills the main area (its padding stays outside) and grows with long content, which then scrolls the main area. */
-.exercise-general-screen { --ctl:36px; display:flex; flex:1 0 auto; flex-direction:column; gap:12px; min-width:0; container:task-screen / inline-size; }
+.exercise-general-screen { --ctl:32px; display:flex; flex:1 0 auto; flex-direction:column; gap:12px; min-width:0; container:task-screen / inline-size; }
 @media(pointer:coarse){ .exercise-general-screen { --ctl:44px; } }
 .general-shared-header { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-height:var(--ctl); }
 .general-back { display:inline-flex; width:var(--ctl); height:var(--ctl); flex:none; align-items:center; justify-content:center; border-radius:6px; color:var(--ib-dim); }
@@ -29,7 +29,7 @@
 .editor-tablist[data-overflow=start] { mask-image:linear-gradient(to left, #000 calc(100% - 24px), transparent); }
 .editor-tablist[data-overflow=both] { mask-image:linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 .editor-variant-strip,.editor-variant-strip>span,.editor-tablist>span:not(.editor-tabs-divider):not(.editor-tabs-label) { display:flex; align-items:stretch; }
-.editor-tab { --tab-pad:12px; position:relative; display:inline-flex; align-items:center; justify-content:center; height:100%; padding:0 var(--tab-pad); font-size:14px; line-height:20px; color:var(--ib-dim); white-space:nowrap; flex:none; }
+.editor-tab { --tab-pad:12px; position:relative; display:inline-flex; align-items:center; justify-content:center; height:100%; padding:0 var(--tab-pad); font-size:13px; line-height:20px; color:var(--ib-dim); white-space:nowrap; flex:none; }
 .editor-tab-number { --tab-pad:8px; min-width:34px; font-variant-numeric:tabular-nums; }
 .editor-tab-icon { --tab-pad:8px; width:36px; padding:0; }
 .editor-tab-picker { gap:6px; }
@@ -38,21 +38,21 @@
 .editor-tab[aria-selected=true]::after { content:""; position:absolute; left:var(--tab-pad); right:var(--tab-pad); bottom:0; height:2px; border-radius:1px 1px 0 0; background:var(--ib-action); }
 .editor-tab:focus-visible { outline:2px solid var(--ib-action); outline-offset:-2px; border-radius:6px; }
 .editor-tabs-divider { width:1px; align-self:center; height:20px; margin:0 8px; background:var(--ib-line); flex:none; }
-.editor-tabs-label { align-self:center; margin-right:4px; font-size:12.5px; line-height:20px; color:var(--ib-faint); white-space:nowrap; flex:none; }
+.editor-tabs-label { align-self:center; margin-right:4px; font-size:12px; line-height:20px; color:var(--ib-faint); white-space:nowrap; flex:none; }
 .editor-panel { display:flex; flex:1; flex-direction:column; min-width:0; padding-top:16px; }
 .editor-panel[hidden] { display:none; }
 .variant-workspace { display:flex; flex:1; flex-direction:column; gap:12px; min-width:0; }
 .variant-modebar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
 .variant-modes { display:inline-flex; flex:none; overflow:hidden; border:1px solid var(--ib-line); border-radius:6px; }
-.variant-mode { display:inline-flex; align-items:center; gap:6px; height:calc(var(--ctl) - 2px); padding:0 14px; font-size:13.5px; color:var(--ib-dim); }
+.variant-mode { display:inline-flex; align-items:center; gap:6px; height:calc(var(--ctl) - 2px); padding:0 14px; font-size:13px; color:var(--ib-dim); }
 .variant-mode+.variant-mode { border-left:1px solid var(--ib-line); }
 .variant-mode:hover { color:var(--ib-ink); }
 .variant-mode[aria-selected=true] { background:var(--ib-action); color:var(--ib-on-action); }
 .variant-mode:focus-visible { outline:2px solid var(--ib-action); outline-offset:-4px; }
-.variant-summary { flex:1; min-width:200px; font-size:12.5px; color:var(--ib-dim); }
+.variant-summary { flex:1; min-width:200px; font-size:12px; color:var(--ib-dim); }
 .variant-note { display:flex; flex-direction:column; gap:6px; max-width:760px; }
 .editor-general { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-items:start; }
-@container task-screen (min-width:1100px) { .editor-general { grid-template-columns:minmax(0,860px) minmax(280px,340px); justify-content:space-between; } }
+@container task-screen (min-width:1100px) { .editor-general { grid-template-columns:minmax(0,1fr) minmax(260px,320px); } }
 @media(max-width:767px) {
   /* Phone: the main actions in a bar fixed at the bottom, within thumb reach; the page keeps room for it. */
   .exercise-general-screen:has(.general-primary-actions) { padding-bottom:72px; }
@@ -75,9 +75,9 @@
 .general-access { min-height:40px; padding:4px 6px; border-radius:4px; color:var(--ib-action); font-size:13px; text-decoration:underline; text-underline-offset:3px; }
 .exercise-general-fields { width:100%; }
 .general-primary-fields { display:contents; }
-.general-field { max-width:800px; min-width:0; display:flex; flex-direction:column; gap:8px; margin-bottom:24px; }
+.general-field { min-width:0; display:flex; flex-direction:column; gap:8px; margin-bottom:24px; }
 .general-field>div:first-child { min-height:28px; margin-bottom:0; }
-.general-read-value { max-width:70ch; font-size:14px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+.general-read-value { max-width:70ch; font-size:13px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
 /* A read-mode field: the same outline, radius, padding and height as the edit field, so it never reads as loose text. */
 .general-read-box { max-width:none; min-height:var(--ctl); padding:7px 12px; border:1px solid var(--ib-line); border-radius:6px; background:var(--card); color:var(--ib-ink); }
 .general-read-tags { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:5px 8px; }
@@ -99,33 +99,33 @@
 }
 
 /* “General”: the fields in one column, the task's facts in a card beside them. */
-.exercise-general-fields { display:flex; flex-direction:column; gap:16px; max-width:860px; }
+.exercise-general-fields { display:flex; flex-direction:column; gap:16px; }
 .exercise-general-fields .general-field { max-width:none; margin:0; gap:6px; }
 .exercise-general-fields .general-editor { height:auto; min-height:0; max-height:none; resize:vertical; }
 .general-section { display:flex; flex-direction:column; gap:16px; min-width:0; border:1px solid var(--ib-line); border-radius:8px; padding:16px; }
 .exercise-general-fields .general-section.general-field { gap:8px; }
-.general-section-title { font-size:15px; font-weight:600; color:var(--ib-ink); }
+.general-section-title { font-size:14px; font-weight:600; color:var(--ib-ink); }
 @media(max-width:767px) { .general-section { padding:12px; } }
 .general-facts { border:1px solid var(--ib-line); border-radius:8px; padding:12px 16px; background:var(--ib-paper); }
 .general-facts dl { display:flex; flex-direction:column; }
 .general-facts dl>div { display:flex; flex-direction:column; gap:2px; padding:8px 0; border-top:1px solid var(--ib-line); }
 .general-facts dl>div:first-child { border-top:0; padding-top:2px; }
 .general-facts dt { font-size:12px; color:var(--ib-dim); }
-.general-facts dd { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0; font-size:13.5px; color:var(--ib-ink); overflow-wrap:anywhere; }
+.general-facts dd { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0; font-size:13px; color:var(--ib-ink); overflow-wrap:anywhere; }
 .general-facts .general-access { min-height:0; padding:0; text-align:left; }
 
 /* Subtasks: the list with numbers on the left, the open subtask on the right. */
 .subtasks { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start; }
 @container task-screen (min-width:900px) { .subtasks { grid-template-columns:220px minmax(0,1fr); } .subtasks-rail { position:sticky; top:0; } }
 .subtasks-rail { border:1px solid var(--ib-line); border-radius:8px; padding:6px; background:var(--ib-surface); }
-.subtasks-picker { display:flex; width:100%; min-width:0; height:var(--ctl); align-items:center; gap:8px; padding:0 12px; border:1px solid var(--ib-line); border-radius:6px; background:var(--card); font-size:14px; color:var(--ib-ink); text-align:left; }
+.subtasks-picker { display:flex; width:100%; min-width:0; height:var(--ctl); align-items:center; gap:8px; padding:0 12px; border:1px solid var(--ib-line); border-radius:6px; background:var(--card); font-size:13px; color:var(--ib-ink); text-align:left; }
 .subtasks-picker:focus-visible { outline:2px solid var(--ib-action); outline-offset:2px; }
 @media (pointer:coarse) { .subtasks-picker { height:44px; } }
 .subtasks-rail-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:var(--ctl); padding:0 0 6px 8px; margin-bottom:4px; border-bottom:1px solid var(--ib-line); }
-.subtasks-rail-head h3 { font-size:12.5px; font-weight:500; color:var(--ib-dim); }
+.subtasks-rail-head h3 { font-size:12px; font-weight:500; color:var(--ib-dim); }
 .subtasks-item { position:relative; display:flex; align-items:center; border-radius:6px; }
 .subtasks-item>span:last-child { position:absolute; right:0; }
-.subtasks-item>button { display:flex; flex:1; min-width:0; align-items:center; gap:8px; min-height:var(--ctl); padding:0 8px; border-radius:6px; text-align:left; font-size:13.5px; color:var(--ib-body); }
+.subtasks-item>button { display:flex; flex:1; min-width:0; align-items:center; gap:8px; min-height:var(--ctl); padding:0 8px; border-radius:6px; text-align:left; font-size:13px; color:var(--ib-body); }
 .subtasks-item[draggable=true] { cursor:grab; }
 .subtasks-item[data-drop] { outline:2px dashed var(--ib-action); outline-offset:-2px; }
 .subtasks-item>button:hover { background:var(--ib-paper); }
@@ -136,14 +136,14 @@
 .subtasks-remove { visibility:hidden; }
 .subtasks-item:hover .subtasks-remove,.subtasks-item:focus-within .subtasks-remove { visibility:visible; }
 @media(pointer:coarse) { .subtasks-remove { visibility:visible; } }
-.subtasks-pane { min-width:0; max-width:1100px; }
+.subtasks-pane { min-width:0; }
 .subtask-form { position:relative; display:flex; flex-direction:column; gap:12px; min-width:0; }
 .subtask-fields { display:flex; flex-direction:column; gap:12px; }
 .subtask-head { display:grid; grid-template-columns:minmax(0,1fr) 200px auto; gap:12px; align-items:start; }
 .subtask-menu { padding-top:26px; }
 @container task-screen (max-width:640px) { .subtask-head { grid-template-columns:minmax(0,1fr) auto; } .subtask-head>:nth-child(2) { grid-column:1; grid-row:2; } .subtask-menu { grid-column:2; grid-row:1; } }
-.subtask-section-title,.subtask-flag-title { display:flex; align-items:center; gap:6px; font-size:14px; font-weight:500; color:var(--ib-ink); }
-.subtask-section-title h4,.subtask-flag-title h4 { font-size:14px; font-weight:500; }
+.subtask-section-title,.subtask-flag-title { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:500; color:var(--ib-ink); }
+.subtask-section-title h4,.subtask-flag-title h4 { font-size:13px; font-weight:500; }
 .subtask-files,.subtask-flag,.subtask-hints { display:flex; flex-direction:column; gap:8px; }
 .hint-list { display:flex; flex-direction:column; gap:0; margin:0; padding:0; list-style:none; }
 .hint-row { border:1px solid var(--ib-line); border-radius:8px; background:var(--card); }
@@ -151,7 +151,7 @@
    field. The actions sit flush right, shown on hover or focus. An open row's header is a light band. */
 .hint-row-head { display:flex; flex-wrap:wrap; align-items:center; gap:0 8px; min-height:36px; padding-right:4px; border-radius:8px; cursor:pointer; }
 .hint-row-open .hint-row-head { border-radius:8px 8px 0 0; background:var(--ib-paper); }
-.hint-row-toggle { display:flex; flex:1; min-width:0; align-items:center; gap:6px; min-height:36px; padding:0 12px 0 8px; border-radius:8px; text-align:left; font-size:14px; color:var(--ib-ink); }
+.hint-row-toggle { display:flex; flex:1; min-width:0; align-items:center; gap:6px; min-height:36px; padding:0 12px 0 8px; border-radius:8px; text-align:left; font-size:13px; color:var(--ib-ink); }
 .hint-row-open .hint-row-toggle { flex:none; }
 .hint-row-head:hover { background:var(--ib-soft); }
 .hint-row-toggle:focus-visible { outline:2px solid var(--ib-action); outline-offset:-2px; }
@@ -171,7 +171,7 @@
 .hint-row-panel { display:flex; flex-direction:column; gap:12px; padding:12px; border-top:1px solid var(--ib-line); }
 /* A section's "+ Add …" sits at the right end of its header. */
 .subtask-section-action { margin-left:auto; }
-.subtask-filebar { display:flex; flex-wrap:wrap; align-items:center; min-width:0; font-size:13.5px; }
+.subtask-filebar { display:flex; flex-wrap:wrap; align-items:center; min-width:0; font-size:13px; }
 .subtask-filebar>:first-child { flex:1; min-width:0; }
 /* An editable row: the name (a click renames it) and its actions flush at the right padding, shown on hover or focus. */
 .subtask-filebar.group { gap:2px; min-height:var(--ctl); padding-right:2px; border:1px solid var(--ib-line); border-radius:6px; background:var(--card); }
@@ -196,7 +196,7 @@ button.subtask-drop:focus-visible { outline:2px solid var(--ib-action); outline-
    6px radius round its outer corners, the inner side is square with a divider before the input. */
 .flag-mode-switch { display:inline-flex; flex:none; height:100%; border-right:1px solid var(--ib-line); background:var(--ib-hero); }
 .flag-mode-switch>* { height:100%; }
-.flag-mode-switch>button,.flag-mode-switch>span>button,.flag-mode-switch>span:not([role]) { display:inline-flex; align-items:center; height:100%; padding:0 12px; border-radius:0; font-size:12.5px; color:var(--ib-dim); white-space:nowrap; }
+.flag-mode-switch>button,.flag-mode-switch>span>button,.flag-mode-switch>span:not([role]) { display:inline-flex; align-items:center; height:100%; padding:0 12px; border-radius:0; font-size:12px; color:var(--ib-dim); white-space:nowrap; }
 .flag-mode-switch>*+* { border-left:1px solid var(--ib-line); }
 .flag-mode-switch button:not(.on):not([aria-disabled=true]):hover { color:var(--ib-ink); }
 .flag-mode-switch .on.on { background:var(--ib-action); color:var(--ib-on-action); }
@@ -210,7 +210,7 @@ button.subtask-drop:focus-visible { outline:2px solid var(--ib-action); outline-
 /* On a narrow screen the tabs scroll sideways; a shade at an edge says there is more. */
 .topology-views { display:inline-flex; max-width:100%; min-width:0; overflow-x:auto; scrollbar-width:none; gap:2px; padding:2px; border-radius:6px; background:linear-gradient(to right,var(--ib-hero),var(--ib-hero)) left/24px 100% no-repeat local, linear-gradient(to left,var(--ib-hero),var(--ib-hero)) right/24px 100% no-repeat local, linear-gradient(to right,color-mix(in srgb,var(--ib-ink) 16%,transparent),transparent) left/16px 100% no-repeat scroll, linear-gradient(to left,color-mix(in srgb,var(--ib-ink) 16%,transparent),transparent) right/16px 100% no-repeat scroll, var(--ib-hero); }
 .topology-views>button { flex-shrink:0; white-space:nowrap; }
-.topology-views>button { height:calc(var(--ctl) - 4px); padding:0 12px; border-radius:4px; font-size:13.5px; color:var(--ib-dim); }
+.topology-views>button { height:calc(var(--ctl) - 4px); padding:0 12px; border-radius:4px; font-size:13px; color:var(--ib-dim); }
 .topology-views>button:hover { color:var(--ib-ink); }
 .topology-views>button[aria-current=page] { background:var(--ib-surface); color:var(--ib-ink); font-weight:500; }
 .topology-views>button:focus-visible { outline:2px solid var(--ib-action); outline-offset:1px; }

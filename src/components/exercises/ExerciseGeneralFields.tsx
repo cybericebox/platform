@@ -10,7 +10,6 @@ import type { HelpContent } from "@/components/ui/help-content"
 import { FieldError } from "@/components/exercises/editor/fieldErrors"
 import { NarrativeFields } from "@/components/exercises/NarrativeFields"
 import { TagInput } from "@/components/exercises/TagInput"
-import type { ModuleCoverData } from "@/lib/moduleCover"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { DraftFormValues, IdentityFormValues } from "@/lib/exerciseSchemas"
@@ -34,18 +33,16 @@ function GeneralSectionHeading({ field }: { field: FieldKey }) {
  * showNotes: the internal notes are for full access only (admins, the owner event's owners/managers); the API
  * blanks them for everyone else, and the field is left out rather than shown empty.
  */
-export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoFocusName = false, showNotes = true, readOnly = disabled, cover }: {
+export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoFocusName = false, showNotes = true, readOnly = disabled }: {
   identityForm: UseFormReturn<IdentityFormValues>
   draftForm: UseFormReturn<DraftFormValues>
   disabled: boolean
   autoFocusName?: boolean
   showNotes?: boolean
   readOnly?: boolean
-  cover?: ModuleCoverData | null
 }) {
   const t = useT()
   const tags = useWatch({ control: identityForm.control, name: "Tags" })
-  const name = useWatch({ control: identityForm.control, name: "Name" }) ?? ""
   const description = useWatch({ control: identityForm.control, name: "Description" })
   const adminNote = useWatch({ control: draftForm.control, name: "AdminNote" })
   const { errors } = useFormState({ control: identityForm.control })
@@ -74,13 +71,9 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
     : tagError?.message ?? (tagError as { 0?: { message?: string } } | undefined)?.[0]?.message
 
   return <div className="exercise-general-fields">
-    {/* Three parts, by who it is for: the authors' own, the cover, what the participant reads. */}
+    {/* Two parts, by who it is for: the authors' own and what the participant reads. The cover stands beside them (GeneralView). */}
     <section className="general-section" aria-labelledby="general-authors">
     <h2 id="general-authors" className="general-section-title">{t("ed.a.general.section.authors")}</h2>
-    {showNotes && <div className="general-field">
-      {readOnly ? <GeneralSectionHeading field="note" /> : <FieldLabel text={t("ed.a.general.note.label")} htmlFor="draft-admin-note" help={helpOf("note")} />}
-      {readOnly ? <p className="general-read-value general-read-box" data-read-field>{adminNote || <span className="text-muted-foreground">{t("ed.a.general.note.empty")}</span>}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}
-    </div>}
     {!readOnly && <div className="general-field">
       <FieldLabel text={t("ed.a.general.name.label")} htmlFor="exercise-name" required help={helpOf("name")} />
       <Input disabled={disabled} id="exercise-name" autoFocus={autoFocusName} aria-invalid={Boolean(errors.Name)} aria-describedby={errors.Name ? "fe-Name-error" : undefined} {...identityForm.register("Name", { onChange: () => { if (errors.Name?.type === "server") identityForm.clearErrors("Name") } })} />
@@ -102,7 +95,11 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
         <FieldError path="Tags" message={tagErrorMessage} />
       </>}
     </div>
+    {showNotes && <div className="general-field">
+      {readOnly ? <GeneralSectionHeading field="note" /> : <FieldLabel text={t("ed.a.general.note.label")} htmlFor="draft-admin-note" help={helpOf("note")} />}
+      {readOnly ? <p className="general-read-value general-read-box" data-read-field>{adminNote || <span className="text-muted-foreground">{t("ed.a.general.note.empty")}</span>}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}
+    </div>}
     </section>
-    <NarrativeFields draftForm={draftForm} disabled={disabled} readOnly={readOnly} name={name} drawn={cover} />
+    <NarrativeFields draftForm={draftForm} disabled={disabled} readOnly={readOnly} />
   </div>
 }

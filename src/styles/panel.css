@@ -22,3 +22,7 @@
 :root { --ib-fs-14: 13px; }
 /* The page is grey, its blocks are white, as in the admin panel. */
 .general-section, .general-facts { background: var(--card); }
+.general-section.general-section, .general-facts.general-facts { background: var(--card); }
+.general-aside { display: flex; min-width: 0; flex-direction: column; gap: 16px; }
+.general-cover { display: flex; flex-direction: column; gap: 8px; }
+.subtasks-pane { padding: 16px; border: 1px solid var(--ib-line); border-radius: 8px; background: var(--card); }

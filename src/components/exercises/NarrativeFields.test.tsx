@@ -11,13 +11,13 @@ vi.mock("@/api/exercises/files", () => ({ uploadExerciseFile: vi.fn(), uploadExe
 import { apiGetBlob } from "@/api/client"
 import { uploadExerciseAttachment, uploadExerciseFile } from "@/api/exercises/files"
 import { emptyDraft, toSaveDraftInput, type DraftFormValues } from "@/lib/exerciseSchemas"
-import { NarrativeFields } from "./NarrativeFields"
+import { CoverSection, NarrativeFields } from "./NarrativeFields"
 
 let form: UseFormReturn<DraftFormValues>
 function Harness({ cover = "", readOnly = false, drawn }: { cover?: string; readOnly?: boolean; drawn?: { Objects: string[]; Seed: string } }) {
   const own = useForm<DraftFormValues>({ defaultValues: { ...emptyDraft(), Narrative: { Cover: cover, Story: null, Files: [] } } })
   useEffect(() => { form = own }, [own])
-  return <FormProvider {...own}><NarrativeFields draftForm={own} disabled={false} readOnly={readOnly} name="Трафік Пекіну" drawn={drawn} /></FormProvider>
+  return <FormProvider {...own}><><CoverSection draftForm={own} disabled={false} readOnly={readOnly} name="Трафік Пекіну" drawn={drawn} /><NarrativeFields draftForm={own} disabled={false} readOnly={readOnly} /></></FormProvider>
 }
 const pick = (type: string, size = 10) => fireEvent.change(screen.getByTestId("cover-input"), { target: { files: [Object.defineProperty(new File(["x"], "c", { type }), "size", { value: size })] } })
 
