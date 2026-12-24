@@ -17,6 +17,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/model"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
@@ -640,25 +641,23 @@ type journalResponse struct {
 // @Summary  The journal of the roles given and taken back, newest first
 // @Tags     access
 // @Produce  json
-// @Param    eventID   query  string  false  "one event"
-// @Param    moduleID  query  string  false  "one module"
-// @Param    personID  query  string  false  "one person"
+// @Param    eventID   query  []string  false  "events; with moduleID one filter, any of them"  collectionFormat(multi)
+// @Param    moduleID  query  []string  false  "modules; with eventID one filter, any of them"  collectionFormat(multi)
+// @Param    personID  query  []string  false  "people, any of them"  collectionFormat(multi)
 // @Param    before    query  int     false  "the last entry of the page before"
-// @Param    role      query  string  false  "one role"
+// @Param    role      query  []string  false  "role keys, any of them"  collectionFormat(multi)
 // @Success  200  {object}  response.Response{data=journalResponse}
 // @Failure  403  {object}  response.Response
 // @Router   /access/journal [get]
 func (h *Handler) journal(c *gin.Context) {
-	f := accessUseCase.JournalFilter{Role: c.Query("role")}
-	for name, to := range map[string]*uuid.UUID{"eventID": &f.EventID, "moduleID": &f.ModuleID, "personID": &f.PersonID} {
-		if raw := c.Query(name); raw != "" {
-			id, err := uuid.FromString(raw)
-			if err != nil {
-				response.AbortWithBadRequest(c, err)
-				return
-			}
-			*to = id
+	f := accessUseCase.JournalFilter{Roles: utils.QueryValues(c, "role")}
+	for name, to := range map[string]*[]uuid.UUID{"eventID": &f.EventIDs, "moduleID": &f.ModuleIDs, "personID": &f.PersonIDs} {
+		ids, err := utils.ParseIDs(c.QueryArray(name))
+		if err != nil {
+			response.AbortWithBadRequest(c, err)
+			return
 		}
+		*to = ids
 	}
 	if raw := c.Query("before"); raw != "" {
 		before, err := strconv.ParseInt(raw, 10, 64)

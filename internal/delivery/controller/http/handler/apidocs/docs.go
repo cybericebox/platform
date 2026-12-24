@@ -158,8 +158,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "only the groups this person is in; for a holder of access.groups.manage",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "only the groups any of these people is in; for a holder of access.groups.manage",
                         "name": "member",
                         "in": "query"
                     }
@@ -509,20 +513,32 @@ const docTemplate = `{
                 "summary": "The journal of the roles given and taken back, newest first",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "one event",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "events; with moduleID one filter, any of them",
                         "name": "eventID",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "one module",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "modules; with eventID one filter, any of them",
                         "name": "moduleID",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "one person",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "people, any of them",
                         "name": "personID",
                         "in": "query"
                     },
@@ -533,8 +549,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "one role",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "role keys, any of them",
                         "name": "role",
                         "in": "query"
                     }
@@ -6962,14 +6982,22 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "only this team",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "only this team (repeat: any of them)",
                         "name": "teamId",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "only this task",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "only this task (repeat: any of them)",
                         "name": "challengeId",
                         "in": "query"
                     },
@@ -24844,8 +24872,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "user ID: only the requests this person made (their history)",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "user IDs: only the requests these people made",
                         "name": "author",
                         "in": "query"
                     }
@@ -30581,14 +30613,22 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "author user ID",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "author user ID, any of them",
                         "name": "author",
                         "in": "query"
                     },
                     {
-                        "type": "string",
-                        "description": "exercise ID",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "exercise ID, any of them",
                         "name": "exercise",
                         "in": "query"
                     },

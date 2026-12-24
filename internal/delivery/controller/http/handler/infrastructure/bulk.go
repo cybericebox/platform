@@ -89,15 +89,11 @@ func testLabsFilter(q testLabsQuery) (infrastructureUseCase.TestLabsFilter, erro
 	if !validSort(q.SortBy, q.SortDir, "exercise", "author", "variant", "status", "createdAt", "expiresAt") {
 		return filter, errInvalidSort
 	}
-	for raw, target := range map[string]*uuid.NullUUID{q.Author: &filter.AuthorID, q.Exercise: &filter.ExerciseID} {
-		if raw == "" {
-			continue
-		}
-		id, parseErr := uuid.FromString(raw)
-		if parseErr != nil {
-			return filter, errors.New("author and exercise must be ids")
-		}
-		*target = uuid.NullUUID{UUID: id, Valid: true}
+	var authorErr, exerciseErr error
+	filter.AuthorIDs, authorErr = utils.ParseIDs(q.Author)
+	filter.ExerciseIDs, exerciseErr = utils.ParseIDs(q.Exercise)
+	if authorErr != nil || exerciseErr != nil {
+		return filter, errors.New("author and exercise must be ids")
 	}
 	return filter, nil
 }

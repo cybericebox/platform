@@ -49,7 +49,7 @@ type fakeUC struct {
 	archiveExport         archiveExportCalls
 	elevation             exerciseUseCase.ElevationView
 	elevationReason       string
-	elevationAuthor       uuid.UUID
+	elevationAuthors      []uuid.UUID
 	freeCapacity          calendarUseCase.FreeCapacityView
 	elevationStatuses     []string
 	elevationDecision     exerciseUseCase.DecideElevationInput
@@ -2022,10 +2022,10 @@ func (f *fakeUC) GetElevation(_ context.Context, _ uuid.UUID) (exerciseUseCase.E
 func (f *fakeUC) ListElevations(
 	_ context.Context,
 	statuses []string,
-	author uuid.UUID,
+	authors []uuid.UUID,
 ) ([]exerciseUseCase.ElevationView, error) {
 	f.elevationStatuses = statuses
-	f.elevationAuthor = author
+	f.elevationAuthors = authors
 	return []exerciseUseCase.ElevationView{f.elevation}, f.err
 }
 func (f *fakeUC) CountPendingElevations(context.Context) (int64, error) { return 3, f.err }
@@ -2475,8 +2475,8 @@ func TestElevationCardCapacityHistoryAndPendingCount(t *testing.T) {
 	if w = get(
 		"/api/exercises/elevations?author=" + author.String(),
 	); w.Code != http.StatusOK ||
-		uc.elevationAuthor != author {
-		t.Fatalf("history: %d author=%s", w.Code, uc.elevationAuthor)
+		!slices.Equal(uc.elevationAuthors, []uuid.UUID{author}) {
+		t.Fatalf("history: %d authors=%s", w.Code, uc.elevationAuthors)
 	}
 	if w = get("/api/exercises/elevations?author=nope"); w.Code != http.StatusBadRequest {
 		t.Fatalf("a bad author id is refused: %d", w.Code)

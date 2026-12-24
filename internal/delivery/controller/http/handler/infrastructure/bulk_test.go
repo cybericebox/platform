@@ -149,7 +149,7 @@ func TestListFiltersAndSortingAreValidated(t *testing.T) {
 	)
 	if w.Code != http.StatusOK || !slices.Equal(uc.testLabsFilter.Statuses, []string{"expired"}) ||
 		uc.testLabsFilter.SortBy != "author" ||
-		uc.testLabsFilter.AuthorID.UUID != author {
+		!slices.Equal(uc.testLabsFilter.AuthorIDs, []uuid.UUID{author}) {
 		t.Fatalf("status = %d filter = %+v", w.Code, uc.testLabsFilter)
 	}
 	w = httptest.NewRecorder()
@@ -197,7 +197,7 @@ func TestFacetsReadTheListFilters(t *testing.T) {
 	}
 	author := uuid.Must(uuid.NewV7())
 	w = get("/api/infrastructure/test-labs/facets?field=status&author=" + author.String() + "&status=active&sortBy=author")
-	if w.Code != http.StatusOK || uc.facetField != "status" || uc.testLabsFilter.AuthorID.UUID != author ||
+	if w.Code != http.StatusOK || uc.facetField != "status" || !slices.Equal(uc.testLabsFilter.AuthorIDs, []uuid.UUID{author}) ||
 		uc.testLabsFilter.SortBy != "" || !strings.Contains(w.Body.String(), `"Counts":{"active":3}`) {
 		t.Fatalf("test lab facets: %d %s %+v", w.Code, w.Body.String(), uc.testLabsFilter)
 	}
@@ -210,6 +210,10 @@ func TestFacetsReadTheListFilters(t *testing.T) {
 	w = get("/api/infrastructure/test-labs/facets?field=author&status=active&status=expired")
 	if w.Code != http.StatusOK || !slices.Equal(uc.testLabsFilter.Statuses, []string{"active", "expired"}) {
 		t.Fatalf("several test lab statuses: %d %+v", w.Code, uc.testLabsFilter)
+	}
+	w = get("/api/infrastructure/test-labs/facets?field=status&author=" + first.String() + "&author=" + second.String() + "&exercise=" + first.String() + "&exercise=" + second.String())
+	if w.Code != http.StatusOK || !slices.Equal(uc.testLabsFilter.AuthorIDs, []uuid.UUID{first, second}) || !slices.Equal(uc.testLabsFilter.ExerciseIDs, []uuid.UUID{first, second}) {
+		t.Fatalf("several authors and exercises: %d %+v", w.Code, uc.testLabsFilter)
 	}
 	for _, path := range []string{
 		"/api/infrastructure/stands/facets?field=bogus",

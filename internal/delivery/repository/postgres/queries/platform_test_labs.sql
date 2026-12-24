@@ -26,8 +26,8 @@ WHERE NOT (d.group_name = '' AND d.lab_name = '' AND d.event_id IS NULL)
   AND (coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0
     OR ('active' = ANY (sqlc.arg(statuses)::text[]) AND d.expires_at > sqlc.arg(now)::timestamptz)
     OR ('expired' = ANY (sqlc.arg(statuses)::text[]) AND d.expires_at <= sqlc.arg(now)::timestamptz))
-  AND (sqlc.narg(author_id)::uuid IS NULL OR d.created_by = sqlc.narg(author_id)::uuid)
-  AND (sqlc.narg(exercise_id)::uuid IS NULL OR v.exercise_id = sqlc.narg(exercise_id)::uuid)
+  AND (coalesce(cardinality(sqlc.arg(author_ids)::uuid[]), 0) = 0 OR d.created_by = ANY (sqlc.arg(author_ids)::uuid[]))
+  AND (coalesce(cardinality(sqlc.arg(exercise_ids)::uuid[]), 0) = 0 OR v.exercise_id = ANY (sqlc.arg(exercise_ids)::uuid[]))
 ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'exercise' AND sqlc.arg(sort_dir)::text = 'asc' THEN lower(v.name) END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'exercise' AND sqlc.arg(sort_dir)::text = 'desc' THEN lower(v.name) END DESC,
@@ -82,7 +82,7 @@ FROM (SELECT CASE sqlc.arg(field)::text
         AND (sqlc.arg(field)::text = 'status' OR coalesce(cardinality(sqlc.arg(statuses)::text[]), 0) = 0
           OR ('active' = ANY (sqlc.arg(statuses)::text[]) AND d.expires_at > sqlc.arg(now)::timestamptz)
           OR ('expired' = ANY (sqlc.arg(statuses)::text[]) AND d.expires_at <= sqlc.arg(now)::timestamptz))
-        AND (sqlc.arg(field)::text = 'author' OR sqlc.narg(author_id)::uuid IS NULL OR d.created_by = sqlc.narg(author_id)::uuid)
-        AND (sqlc.arg(field)::text = 'exercise' OR sqlc.narg(exercise_id)::uuid IS NULL OR v.exercise_id = sqlc.narg(exercise_id)::uuid)) x
+        AND (sqlc.arg(field)::text = 'author' OR coalesce(cardinality(sqlc.arg(author_ids)::uuid[]), 0) = 0 OR d.created_by = ANY (sqlc.arg(author_ids)::uuid[]))
+        AND (sqlc.arg(field)::text = 'exercise' OR coalesce(cardinality(sqlc.arg(exercise_ids)::uuid[]), 0) = 0 OR v.exercise_id = ANY (sqlc.arg(exercise_ids)::uuid[]))) x
 WHERE x.key IS NOT NULL
 GROUP BY x.key;

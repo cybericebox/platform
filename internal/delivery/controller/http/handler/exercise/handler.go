@@ -161,7 +161,7 @@ type (
 		ListElevations(
 			ctx context.Context,
 			statuses []string,
-			author uuid.UUID,
+			authors []uuid.UUID,
 		) ([]exerciseUseCase.ElevationView, error)
 		CountPendingElevations(ctx context.Context) (int64, error)
 		ClusterFreeCapacity(ctx context.Context) (calendarUseCase.FreeCapacityView, error)

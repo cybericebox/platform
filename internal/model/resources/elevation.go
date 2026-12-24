@@ -159,5 +159,5 @@ type ElevationListed struct {
 type ElevationFilter struct {
 	Statuses    []ElevationStatus
 	ExerciseID  uuid.NullUUID
-	RequestedBy uuid.NullUUID
+	RequestedBy []uuid.UUID
 }

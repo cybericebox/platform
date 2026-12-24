@@ -210,11 +210,11 @@ func (u *ExerciseUseCase) GetElevation(ctx context.Context, id uuid.UUID) (Eleva
 }
 
 // ListElevations is the platform admin's list of requests; statuses are pending, approved, rejected or decided
-// (approved or rejected), any of them; empty (or only unknown ones) lists all. author (when not nil) keeps the requests one person made. Route gate: exercises.elevations.read.
+// (approved or rejected), any of them; empty (or only unknown ones) lists all. authors (when not empty) keeps the requests any of these people made. Route gate: exercises.elevations.read.
 func (u *ExerciseUseCase) ListElevations(
 	ctx context.Context,
 	statuses []string,
-	author uuid.UUID,
+	authors []uuid.UUID,
 ) ([]ElevationView, error) {
 	if u.elevations == nil {
 		return []ElevationView{}, nil
@@ -229,7 +229,7 @@ func (u *ExerciseUseCase) ListElevations(
 		ctx,
 		resourcesModel.ElevationFilter{
 			Statuses:    filter,
-			RequestedBy: uuid.NullUUID{UUID: author, Valid: author != uuid.Nil},
+			RequestedBy: authors,
 		},
 	)
 	if err != nil {

@@ -189,8 +189,8 @@ type (
 // @Param from query string false "period start (RFC 3339)"
 // @Param to query string false "period end, exclusive (RFC 3339)"
 // @Param signal query []string false "only solves with this signal (repeat: any of them)"  collectionFormat(multi)
-// @Param teamId query string false "only this team"
-// @Param challengeId query string false "only this task"
+// @Param teamId query []string false "only this team (repeat: any of them)"  collectionFormat(multi)
+// @Param challengeId query []string false "only this task (repeat: any of them)"  collectionFormat(multi)
 // @Param reviewed query string false "yes or no; default both"
 // @Param floorElementary query int false "shortest plausible time from the first open, seconds (0-3600, default 0 = off)"
 // @Param floorEasy query int false "same for easy (default 20)"
@@ -341,15 +341,13 @@ func parseIntegrityFilter(ctx *gin.Context) (eventAnalyticsUseCase.IntegrityFilt
 		}
 		filter.Signals = append(filter.Signals, eventAnalyticsModel.IntegrityKind(raw))
 	}
-	for name, target := range map[string]*uuid.UUID{"teamId": &filter.TeamID, "challengeId": &filter.ChallengeID} {
-		if raw := ctx.Query(name); raw != "" {
-			id, err := uuid.FromString(raw)
-			if err != nil {
-				response.AbortWithBadRequest(ctx, err)
-				return filter, false
-			}
-			*target = id
+	for name, target := range map[string]*[]uuid.UUID{"teamId": &filter.TeamIDs, "challengeId": &filter.ChallengeIDs} {
+		ids, err := utils.ParseIDs(ctx.QueryArray(name))
+		if err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return filter, false
 		}
+		*target = ids
 	}
 	switch raw := ctx.Query("reviewed"); raw {
 	case "":

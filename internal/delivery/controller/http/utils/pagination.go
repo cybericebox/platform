@@ -2,6 +2,7 @@ package http_utils
 
 import (
 	"github.com/gin-gonic/gin"
+	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/pkg/pagination"
 )
@@ -40,4 +41,17 @@ func NonEmpty(values []string) []string {
 		}
 	}
 	return out
+}
+
+// ParseIDs reads the values of a repeated id filter; the empty ones are left out.
+func ParseIDs(values []string) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	for _, v := range NonEmpty(values) {
+		id, err := uuid.FromString(v)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, nil
 }

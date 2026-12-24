@@ -12,6 +12,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	accessGroupUseCase "github.com/cybericebox/backend/internal/useCase/accessGroup"
 )
@@ -124,19 +125,17 @@ func param(c *gin.Context, name string) (uuid.UUID, bool) {
 // @Tags     access
 // @Produce  json
 // @Param    archived  query  bool    false  "include the archived groups"
-// @Param    member    query  string  false  "only the groups this person is in; for a holder of access.groups.manage"
+// @Param    member    query  []string  false  "only the groups any of these people is in; for a holder of access.groups.manage"  collectionFormat(multi)
 // @Success  200  {object}  response.Response{data=[]groupItem}
 // @Router   /access/groups [get]
 func (h *Handler) list(c *gin.Context) {
 	filter := accessGroupUseCase.Filter{IncludeArchived: c.Query("archived") == "true"}
-	if raw := c.Query("member"); raw != "" {
-		id, err := uuid.FromString(raw)
-		if err != nil {
-			response.AbortWithBadRequest(c, err)
-			return
-		}
-		filter.MemberID = &id
+	members, err := utils.ParseIDs(c.QueryArray("member"))
+	if err != nil {
+		response.AbortWithBadRequest(c, err)
+		return
 	}
+	filter.MemberIDs = members
 	groups, err := h.useCase.ListGroups(c.Request.Context(), filter)
 	if err != nil {
 		response.AbortWithError(c, err)

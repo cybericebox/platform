@@ -56,10 +56,11 @@ FROM access_grant_log l
          LEFT JOIN events e ON e.id = l.event_id
          LEFT JOIN exercises x ON x.id = l.module_id
          LEFT JOIN event_staff_invitations i ON l.subject_type = 'invitation' AND i.id = l.subject_id
-WHERE (sqlc.arg(role_key)::text = '' OR l.role_key = sqlc.arg(role_key)::text)
+WHERE (coalesce(cardinality(sqlc.arg(role_keys)::text[]), 0) = 0 OR l.role_key = ANY (sqlc.arg(role_keys)::text[]))
   AND (sqlc.arg(before_id)::bigint = 0 OR l.id < sqlc.arg(before_id)::bigint)
-  AND (sqlc.narg(event_id)::uuid IS NULL OR l.event_id = sqlc.narg(event_id)::uuid)
-  AND (sqlc.narg(module_id)::uuid IS NULL OR l.module_id = sqlc.narg(module_id)::uuid)
-  AND (sqlc.narg(person_id)::uuid IS NULL OR (l.subject_type = 'user' AND l.subject_id = sqlc.narg(person_id)::uuid))
+  -- events and modules are one filter (the object of the change): a row of any of them
+  AND ((coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 AND coalesce(cardinality(sqlc.arg(module_ids)::uuid[]), 0) = 0)
+    OR l.event_id = ANY (sqlc.arg(event_ids)::uuid[]) OR l.module_id = ANY (sqlc.arg(module_ids)::uuid[]))
+  AND (coalesce(cardinality(sqlc.arg(person_ids)::uuid[]), 0) = 0 OR (l.subject_type = 'user' AND l.subject_id = ANY (sqlc.arg(person_ids)::uuid[])))
 ORDER BY l.id DESC
 LIMIT sqlc.arg(limit_val);

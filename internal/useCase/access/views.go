@@ -56,12 +56,12 @@ func (u *Roles) PersonAccessGrants(ctx context.Context, userID uuid.UUID) ([]Per
 	return out, nil
 }
 
-// JournalFilter narrows the journal of the grants to one object or one person; Before is the last entry of the page
-// before.
+// JournalFilter narrows the journal of the grants: any of the values of a filter, empty does not narrow. Events and
+// modules are one filter (the object). Before is the last entry of the page before.
 type JournalFilter struct {
-	EventID, ModuleID, PersonID uuid.UUID
-	Before                      int64
-	Role                        string
+	EventIDs, ModuleIDs, PersonIDs []uuid.UUID
+	Before                         int64
+	Roles                          []string
 }
 
 // JournalEntry is one change of a grant. Names of people and the reason, a free text, are empty for who holds no right
@@ -112,8 +112,8 @@ func (u *Roles) AccessJournal(ctx context.Context, f JournalFilter) (Journal, er
 	if err != nil {
 		return Journal{}, platformErr(err, "Failed to read your rights")
 	}
-	rows, err := u.repo.ListAccessJournal(ctx, postgres.ListAccessJournalParams{BeforeID: f.Before, RoleKey: f.Role, EventID: nullable(f.EventID),
-		ModuleID: nullable(f.ModuleID), PersonID: nullable(f.PersonID), LimitVal: journalPage + 1})
+	rows, err := u.repo.ListAccessJournal(ctx, postgres.ListAccessJournalParams{BeforeID: f.Before, RoleKeys: f.Roles, EventIds: f.EventIDs,
+		ModuleIds: f.ModuleIDs, PersonIds: f.PersonIDs, LimitVal: journalPage + 1})
 	if err != nil {
 		return Journal{}, platformErr(err, "Failed to read the journal of the roles")
 	}

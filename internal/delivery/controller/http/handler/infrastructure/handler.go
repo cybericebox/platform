@@ -280,10 +280,10 @@ type (
 	testLabsQuery struct {
 		pagination.OffsetParams
 		Search string `form:"search"`
-		// Status is active (the lease runs) or expired and repeats; Author and Exercise are ids.
+		// Status is active (the lease runs) or expired; Author and Exercise are ids. All three repeat.
 		Status   []string `form:"status"`
-		Author   string   `form:"author"`
-		Exercise string   `form:"exercise"`
+		Author   []string `form:"author"`
+		Exercise []string `form:"exercise"`
 		// SortBy is exercise, author, createdAt or expiresAt; SortDir asc or desc.
 		SortBy  string `form:"sortBy"`
 		SortDir string `form:"sortDir"`
@@ -637,8 +637,8 @@ func (h *Handler) recreateStand(ctx *gin.Context) {
 //	@Produce	json
 //	@Param		search		query	string	false	"exercise name, author name or email"
 //	@Param		status		query	[]string	false	"active | expired (repeat: any of them)"  collectionFormat(multi)
-//	@Param		author		query	string	false	"author user ID"
-//	@Param		exercise	query	string	false	"exercise ID"
+//	@Param		author		query	[]string	false	"author user ID, any of them"  collectionFormat(multi)
+//	@Param		exercise	query	[]string	false	"exercise ID, any of them"  collectionFormat(multi)
 //	@Param		sortBy		query	string	false	"exercise | author | variant | status | createdAt | expiresAt"
 //	@Param		sortDir		query	string	false	"asc | desc"
 //	@Param		page		query	int		false	"1-based page"

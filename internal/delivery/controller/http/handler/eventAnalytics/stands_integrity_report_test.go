@@ -117,7 +117,7 @@ func TestIntegrityIsSensitiveAndReadsThresholdsAndFilter(t *testing.T) {
 	want.BruteForceAttempts, want.BruteForceWindow, want.FollowGap = 9, 45*time.Second, 20*time.Second
 	require.Equal(t, want, uc.thresholds)
 	require.Equal(t, eventAnalyticsUseCase.IntegrityFilter{
-		Signals: []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityTooFast}, TeamID: team, ChallengeID: task, Reviewed: eventAnalyticsUseCase.ReviewedNotYet,
+		Signals: []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityTooFast}, TeamIDs: []uuid.UUID{team}, ChallengeIDs: []uuid.UUID{task}, Reviewed: eventAnalyticsUseCase.ReviewedNotYet,
 	}, uc.filter)
 
 	uc = &sectionsUseCase{}

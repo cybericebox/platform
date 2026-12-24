@@ -87,8 +87,8 @@ func (r *Repository) ListElevations(
 	f resourcesModel.ElevationFilter,
 ) ([]resourcesModel.ElevationListed, error) {
 	params := postgres.ListExerciseResourceElevationsParams{
-		ExerciseID:  f.ExerciseID,
-		RequestedBy: f.RequestedBy,
+		ExerciseID:   f.ExerciseID,
+		RequestedBys: f.RequestedBy,
 	}
 	for _, status := range f.Statuses {
 		params.Statuses = append(params.Statuses, int16(status))

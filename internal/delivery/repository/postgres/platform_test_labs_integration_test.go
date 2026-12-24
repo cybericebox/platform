@@ -97,15 +97,18 @@ func TestPlatformTestLabs_ListsEveryAuthorWithExerciseVariantAndCounts(t *testin
 	if _, count := filtered(platformStandRepo.TestLabFilter{Statuses: []string{"active", "expired"}}); count != 2 {
 		t.Fatalf("two statuses give their union: %d", count)
 	}
+	if _, count := filtered(platformStandRepo.TestLabFilter{AuthorIDs: []uuid.UUID{first, second}}); count != 2 {
+		t.Fatalf("two authors give their union: %d", count)
+	}
 	if rows, count := filtered(
-		platformStandRepo.TestLabFilter{AuthorID: uuid.NullUUID{UUID: first, Valid: true}},
+		platformStandRepo.TestLabFilter{AuthorIDs: []uuid.UUID{first}},
 	); count != 1 ||
 		rows[0].AuthorID != first {
 		t.Fatalf("author filter: %d %+v", count, rows)
 	}
 	if _, count := filtered(
 		platformStandRepo.TestLabFilter{
-			ExerciseID: uuid.NullUUID{UUID: uuid.Must(uuid.NewV7()), Valid: true},
+			ExerciseIDs: []uuid.UUID{uuid.Must(uuid.NewV7())},
 		},
 	); count != 0 {
 		t.Fatalf("another exercise: %d", count)
@@ -138,7 +141,7 @@ func TestPlatformTestLabs_ListsEveryAuthorWithExerciseVariantAndCounts(t *testin
 	if got := facet("status", platformStandRepo.TestLabFilter{Statuses: []string{"active"}}); got["active"] != 1 || got["expired"] != 1 {
 		t.Fatalf("status facet ignores the status filter: %v", got)
 	}
-	if got := facet("status", platformStandRepo.TestLabFilter{AuthorID: uuid.NullUUID{UUID: first, Valid: true}}); got["active"] != 1 || got["expired"] != 0 {
+	if got := facet("status", platformStandRepo.TestLabFilter{AuthorIDs: []uuid.UUID{first}}); got["active"] != 1 || got["expired"] != 0 {
 		t.Fatalf("status facet follows the author filter: %v", got)
 	}
 	if got := facet("author", platformStandRepo.TestLabFilter{Statuses: []string{"expired"}}); got[second.String()] != 1 || got[first.String()] != 0 {

@@ -81,7 +81,7 @@ func (f *fakeRepo) LockAccessGroup(_ context.Context, g uuid.UUID) (postgres.Loc
 func (f *fakeRepo) ListAccessGroups(_ context.Context, a postgres.ListAccessGroupsParams) ([]postgres.ListAccessGroupsRow, error) {
 	var out []postgres.ListAccessGroupsRow
 	for g := range f.groups {
-		if a.MemberID.Valid && !slices.Contains(f.members[g], a.MemberID.UUID) {
+		if len(a.MemberIds) > 0 && !slices.ContainsFunc(a.MemberIds, func(m uuid.UUID) bool { return slices.Contains(f.members[g], m) }) {
 			continue
 		}
 		out = append(out, postgres.ListAccessGroupsRow{ID: g, Roles: []string{rights.RoleObserver}})
@@ -360,7 +360,7 @@ func TestListGroupsShowsRolesAndFindsByAPersonOnlyForAGroupManager(t *testing.T)
 		require.Len(t, all, 2)
 		assert.Equal(t, manages, all[0].Roles != nil, role)
 
-		found, err := h.uc.ListGroups(ctx, accessGroup.Filter{MemberID: &user})
+		found, err := h.uc.ListGroups(ctx, accessGroup.Filter{MemberIDs: []uuid.UUID{user, uuid.Must(uuid.NewV7())}})
 		require.NoError(t, err)
 		if !manages {
 			assert.Empty(t, found, role)

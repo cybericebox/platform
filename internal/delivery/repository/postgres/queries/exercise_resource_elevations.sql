@@ -27,7 +27,7 @@ FROM exercise_resource_elevations elevation
          JOIN exercises exercise ON exercise.id = elevation.exercise_id
 WHERE (coalesce(cardinality(sqlc.arg(statuses)::smallint[]), 0) = 0 OR elevation.status = ANY (sqlc.arg(statuses)::smallint[]))
   AND (sqlc.narg(exercise_id)::uuid IS NULL OR elevation.exercise_id = sqlc.narg(exercise_id)::uuid)
-  AND (sqlc.narg(requested_by)::uuid IS NULL OR elevation.requested_by = sqlc.narg(requested_by)::uuid)
+  AND (coalesce(cardinality(sqlc.arg(requested_bys)::uuid[]), 0) = 0 OR elevation.requested_by = ANY (sqlc.arg(requested_bys)::uuid[]))
 ORDER BY elevation.requested_at DESC, elevation.id DESC;
 
 -- name: CountPendingExerciseResourceElevations :one

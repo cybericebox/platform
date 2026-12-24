@@ -131,10 +131,13 @@ func TestElevationHistoryByAuthorAndPendingCount(t *testing.T) {
 
 	byAnn, err := repo.ListElevations(
 		ctx,
-		resourcesModel.ElevationFilter{RequestedBy: uuid.NullUUID{UUID: ann.ID, Valid: true}},
+		resourcesModel.ElevationFilter{RequestedBy: []uuid.UUID{ann.ID}},
 	)
 	require.NoError(t, err)
 	require.Len(t, byAnn, 2, "only Ann's requests")
+	both, err := repo.ListElevations(ctx, resourcesModel.ElevationFilter{RequestedBy: []uuid.UUID{ann.ID, bob.ID}})
+	require.NoError(t, err)
+	require.Len(t, both, 3, "two authors give their union")
 	all, err := repo.ListElevations(ctx, resourcesModel.ElevationFilter{})
 	require.NoError(t, err)
 	require.Len(t, all, 3)

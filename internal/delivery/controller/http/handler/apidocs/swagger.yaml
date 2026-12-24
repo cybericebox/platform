@@ -18271,10 +18271,13 @@ paths:
         in: query
         name: archived
         type: boolean
-      - description: only the groups this person is in; for a holder of access.groups.manage
+      - collectionFormat: multi
+        description: only the groups any of these people is in; for a holder of access.groups.manage
         in: query
+        items:
+          type: string
         name: member
-        type: string
+        type: array
       produces:
       - application/json
       responses:
@@ -18490,26 +18493,38 @@ paths:
   /access/journal:
     get:
       parameters:
-      - description: one event
+      - collectionFormat: multi
+        description: events; with moduleID one filter, any of them
         in: query
+        items:
+          type: string
         name: eventID
-        type: string
-      - description: one module
+        type: array
+      - collectionFormat: multi
+        description: modules; with eventID one filter, any of them
         in: query
+        items:
+          type: string
         name: moduleID
-        type: string
-      - description: one person
+        type: array
+      - collectionFormat: multi
+        description: people, any of them
         in: query
+        items:
+          type: string
         name: personID
-        type: string
+        type: array
       - description: the last entry of the page before
         in: query
         name: before
         type: integer
-      - description: one role
+      - collectionFormat: multi
+        description: role keys, any of them
         in: query
+        items:
+          type: string
         name: role
-        type: string
+        type: array
       produces:
       - application/json
       responses:
@@ -22143,14 +22158,20 @@ paths:
           type: string
         name: signal
         type: array
-      - description: only this team
+      - collectionFormat: multi
+        description: 'only this team (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: teamId
-        type: string
-      - description: only this task
+        type: array
+      - collectionFormat: multi
+        description: 'only this task (repeat: any of them)'
         in: query
+        items:
+          type: string
         name: challengeId
-        type: string
+        type: array
       - description: yes or no; default both
         in: query
         name: reviewed
@@ -35481,10 +35502,13 @@ paths:
           type: string
         name: status
         type: array
-      - description: 'user ID: only the requests this person made (their history)'
+      - collectionFormat: multi
+        description: 'user IDs: only the requests these people made'
         in: query
+        items:
+          type: string
         name: author
-        type: string
+        type: array
       produces:
       - application/json
       responses:
@@ -37758,14 +37782,20 @@ paths:
           type: string
         name: status
         type: array
-      - description: author user ID
+      - collectionFormat: multi
+        description: author user ID, any of them
         in: query
+        items:
+          type: string
         name: author
-        type: string
-      - description: exercise ID
+        type: array
+      - collectionFormat: multi
+        description: exercise ID, any of them
         in: query
+        items:
+          type: string
         name: exercise
-        type: string
+        type: array
       - description: exercise | author | variant | status | createdAt | expiresAt
         in: query
         name: sortBy

@@ -185,12 +185,12 @@ func (r *Repository) ListTestLabs(ctx context.Context, search string, limit, off
 // TestLabFilter narrows and orders the test labs. Statuses are "active" (the lease runs) or "expired"; SortBy is
 // exercise, author, createdAt or expiresAt ("": the newest first).
 type TestLabFilter struct {
-	Search               string
-	Statuses             []string
-	AuthorID, ExerciseID uuid.NullUUID
-	SortBy, SortDir      string
-	Now                  time.Time
-	Limit, Offset        int32
+	Search                 string
+	Statuses               []string
+	AuthorIDs, ExerciseIDs []uuid.UUID
+	SortBy, SortDir        string
+	Now                    time.Time
+	Limit, Offset          int32
 }
 
 // ListTestLabsFiltered returns one page of the catalog test labs and the total behind the filter.
@@ -199,15 +199,15 @@ func (r *Repository) ListTestLabsFiltered(
 	f TestLabFilter,
 ) ([]TestLab, int64, error) {
 	rows, err := r.q.ListPlatformTestLabs(ctx, postgres.ListPlatformTestLabsParams{
-		Search:     f.Search,
-		Statuses:   f.Statuses,
-		Now:        f.Now,
-		AuthorID:   f.AuthorID,
-		ExerciseID: f.ExerciseID,
-		SortBy:     f.SortBy,
-		SortDir:    f.SortDir,
-		LimitVal:   f.Limit,
-		OffsetVal:  f.Offset,
+		Search:      f.Search,
+		Statuses:    f.Statuses,
+		Now:         f.Now,
+		AuthorIds:   f.AuthorIDs,
+		ExerciseIds: f.ExerciseIDs,
+		SortBy:      f.SortBy,
+		SortDir:     f.SortDir,
+		LimitVal:    f.Limit,
+		OffsetVal:   f.Offset,
 	})
 	if err != nil {
 		return nil, 0, err
@@ -291,7 +291,7 @@ func TestLabFacetFields() []string { return []string{"status", "author", "exerci
 // the table; the field's own filter is ignored.
 func (r *Repository) TestLabFacet(ctx context.Context, field string, f TestLabFilter) (map[string]int64, error) {
 	rows, err := r.q.FacetPlatformTestLabs(ctx, postgres.FacetPlatformTestLabsParams{
-		Field: field, Now: f.Now, Search: f.Search, Statuses: f.Statuses, AuthorID: f.AuthorID, ExerciseID: f.ExerciseID,
+		Field: field, Now: f.Now, Search: f.Search, Statuses: f.Statuses, AuthorIds: f.AuthorIDs, ExerciseIds: f.ExerciseIDs,
 	})
 	if err != nil {
 		return nil, err
