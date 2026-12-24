@@ -22,12 +22,13 @@ export function IdentityConfirmDialog() {
     const [open, setOpen] = useState(false);
     const [confirmed, setConfirmed] = useState(false);
     const settle = useRef<((confirmed: boolean) => void) | null>(null);
+    const action = useRef<string | undefined>(undefined);
     const closingRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
     const answer = useCallback((yes: boolean) => {settle.current?.(yes); settle.current = null;}, []);
 
     const {state, status, link, start, openTab, stop} = useConfirmWindow({
-        url: () => confirmWindowURL(stepUpPage(idOrigin), window.location.href),
+        url: () => confirmWindowURL(stepUpPage(idOrigin), window.location.href, action.current),
         getStatus: getStepUpStatus,
         isFresh: stepUpFresh,
         // The request that was waiting goes on; the dialog stays for a moment to show that it is done.
@@ -39,7 +40,8 @@ export function IdentityConfirmDialog() {
     });
 
     useEffect(() => {
-        const unregister = registerIdentityConfirm(() => new Promise<boolean>(resolve => {
+        const unregister = registerIdentityConfirm(code => new Promise<boolean>(resolve => {
+            action.current = code;
             settle.current = resolve;
             clearTimeout(closingRef.current);
             setConfirmed(false);
