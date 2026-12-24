@@ -13,6 +13,7 @@ import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { useT, useTextState } from "@/i18n/useT"
 import { confirmWindowURL, useConfirmWindow } from "@/lib/confirmWindow"
+import { confirmReason } from "@/lib/confirmAction"
 import { registerIdentityConfirm } from "@/lib/identityConfirm"
 import { appPath } from "@/lib/language"
 import { passkeysSupported } from "@/lib/passkey"
@@ -23,9 +24,9 @@ type Loaded = { status: SecondFactorStatus; hasPassword: boolean }
 /** How long the confirmed picture stays before the dialog closes; the held request goes on at once. */
 export const CONFIRMED_MS = 700
 
-const stepUpURL = () => confirmWindowURL(`${window.location.origin}${appPath("/step-up/")}`, window.location.href)
+const stepUpURL = (action?: string) => confirmWindowURL(`${window.location.origin}${appPath("/step-up/")}`, window.location.href, action)
 // A new sign-in in the window, then the /step-up page confirms and closes it.
-const signInAgainURL = () => `${window.location.origin}${appPath("/sign-in/")}?reauth=1&return_to=${encodeURIComponent(`${stepUpURL()}&signed=1`)}`
+const signInAgainURL = (action?: string) => `${window.location.origin}${appPath("/sign-in/")}?reauth=1&return_to=${encodeURIComponent(`${stepUpURL(action)}&signed=1`)}`
 
 /**
  * "Confirm it is you", over whatever the person was doing: any request the backend answers with STEP_UP_REQUIRED opens it
@@ -38,6 +39,7 @@ export function IdentityConfirmDialog() {
   const settle = useRef<((confirmed: boolean) => void) | null>(null)
   const [data, setData] = useState<Loaded | null>(null)
   const [loadError, setLoadError] = useState<unknown>(null)
+  const [action, setAction] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const closingRef = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -59,7 +61,7 @@ export function IdentityConfirmDialog() {
   }
 
   const { state: windowState, link: windowLink, start: startWindow, openTab, stop: stopWindow } = useConfirmWindow({
-    url: () => (recovering.current ? signInAgainURL() : stepUpURL()),
+    url: () => (recovering.current ? signInAgainURL(action) : stepUpURL(action)),
     getStatus: getSecondFactorStatus,
     isFresh: (status) => (recovering.current ? factorStepUpFresh(status) : stepUpFresh(status)),
     onConfirmed: done,
@@ -109,7 +111,8 @@ export function IdentityConfirmDialog() {
     }
   })
   useEffect(() => {
-    const unregister = registerIdentityConfirm(() => new Promise<boolean>((resolve) => {
+    const unregister = registerIdentityConfirm((code) => new Promise<boolean>((resolve) => {
+      setAction(code)
       settle.current = resolve
       start.current()
     }))
@@ -156,6 +159,7 @@ export function IdentityConfirmDialog() {
       open={open}
       onCancel={() => close(false)}
       title={t("stepUp.title")}
+      description={confirmReason(t, action)}
       confirmLabel={inWindow ? windowLabel : methodLabel}
       busyLabel={t("common.busy.confirming")}
       busy={busy}

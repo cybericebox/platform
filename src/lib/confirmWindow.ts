@@ -13,9 +13,11 @@ const HEIGHT = 640
 
 /**
  * The address of the window on the sign-in site; `path` is its /step-up/ page as this site links it. return_to is the
- * page that waits, checked there against the platform's own sites.
+ * page that waits, checked there against the platform's own sites. action is the code the server named the held request
+ * by; the sign-in site has the words for it, so nothing readable goes through the address.
  */
-export const confirmWindowURL = (path: string, returnTo: string) => `${path}?window=1&return_to=${encodeURIComponent(returnTo)}`
+export const confirmWindowURL = (path: string, returnTo: string, action?: string) =>
+  `${path}?window=1${action ? `&action=${encodeURIComponent(action)}` : ""}&return_to=${encodeURIComponent(returnTo)}`
 
 // Every wait has its own name, so a window left from an earlier one is never taken for this one.
 let opens = 0

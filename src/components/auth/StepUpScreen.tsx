@@ -13,6 +13,7 @@ import { LoadingArea } from "@/components/ui/spinner"
 
 import { redirectToSignInAgain, safeReturnTo } from "@/lib/auth"
 import { passkeysSupported } from "@/lib/passkey"
+import { confirmReason } from "@/lib/confirmAction"
 import { confirmMethods, stepUpFresh } from "@/lib/stepUp"
 import { Wordmark } from "@/components/brand/Wordmark"
 import { useUrlParams } from "@/lib/useUrlParams"
@@ -121,7 +122,7 @@ export function StepUpScreen() {
     </AuthPane>
   ) : (
     <AuthPane>
-      <AuthHeading title={t("stepUp.title")} subtitle={t("stepUp.subtitle")} />
+      <AuthHeading title={t("stepUp.title")} subtitle={confirmReason(t, params?.get("action"))} />
       <div className="min-h-40">
         {data === null && !loadError ? (
           <LoadingArea label={t("common.loading")} />
