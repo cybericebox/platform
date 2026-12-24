@@ -25,6 +25,16 @@ describe("access journal", () => {
     expect(screen.queryByText(/a5694b69|99999999/)).not.toBeInTheDocument()
   })
 
+  it("shows the address of an invitation and what the server says is gone", async () => {
+    api.listJournal.mockResolvedValueOnce({ More: false, Entries: [{ ID: 4, At: "2026-12-23T09:41:00Z", ActorID: null, ActorName: "", Action: "invite", Scope: "module",
+      EventID: null, ModuleID: "99999999-0000-4000-8000-000000000000", ObjectName: "", ObjectDeleted: true, SubjectType: "invitation", SubjectID: "a5694b69-0000-4000-8000-000000000000", SubjectName: "",
+      SubjectEmail: "invited@example.com", GroupID: null, GroupName: "", AddedRights: null, RemovedRights: null, Role: "event_observer", RoleName: "Observer", Reason: "" }] as never })
+    render(<Journal />)
+    expect(await screen.findByText("invited@example.com")).toBeInTheDocument()
+    expect(screen.getByText("Видалений модуль")).toBeInTheDocument()
+    expect(screen.queryByText("Запрошення")).not.toBeInTheDocument()
+  })
+
   it("names the group a person was added to", async () => {
     render(<Journal />)
     expect(await screen.findByRole("link", { name: "Викладачі" })).toHaveAttribute("href", "/access/groups/detail?id=g1")
