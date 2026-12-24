@@ -79,6 +79,10 @@ func (q *Queries) CountNotificationBroadcasts(ctx context.Context, arg CountNoti
 }
 
 const createNotificationBroadcast = `-- name: CreateNotificationBroadcast :one
+WITH referenced AS (
+    INSERT INTO file_references (ref_type, ref_id, file_id)
+        SELECT $14::text, $1::uuid, unnest($15::uuid[])
+        ON CONFLICT DO NOTHING)
 INSERT INTO notification_broadcasts (id, scope_event_id, created_by, channels, subject, preheader, email_body, email_styling,
                                      inapp_title, inapp_body, inapp_link, audience, recipient_count, status)
 VALUES ($1, $2, $3, $4::text[], $5,
@@ -101,8 +105,12 @@ type CreateNotificationBroadcastParams struct {
 	InappLink      string        `json:"inapp_link"`
 	Audience       []byte        `json:"audience"`
 	RecipientCount int32         `json:"recipient_count"`
+	RefType        string        `json:"ref_type"`
+	FileIds        []uuid.UUID   `json:"file_ids"`
 }
 
+// The broadcast owns references to the uploaded images of its email body (file_ids): the copy opened from the journal
+// keeps them after the templates it was made from are gone.
 func (q *Queries) CreateNotificationBroadcast(ctx context.Context, arg CreateNotificationBroadcastParams) (NotificationBroadcast, error) {
 	row := q.db.QueryRow(ctx, createNotificationBroadcast,
 		arg.ID,
@@ -118,6 +126,8 @@ func (q *Queries) CreateNotificationBroadcast(ctx context.Context, arg CreateNot
 		arg.InappLink,
 		arg.Audience,
 		arg.RecipientCount,
+		arg.RefType,
+		arg.FileIds,
 	)
 	var i NotificationBroadcast
 	err := row.Scan(

@@ -13,6 +13,10 @@ import (
 )
 
 const createNotificationBroadcastTemplate = `-- name: CreateNotificationBroadcastTemplate :one
+WITH referenced AS (
+    INSERT INTO file_references (ref_type, ref_id, file_id)
+        SELECT $13::text, $1::uuid, unnest($14::uuid[])
+        ON CONFLICT DO NOTHING)
 INSERT INTO notification_broadcast_templates (id, scope_event_id, name, channels, subject, preheader, email_body,
                                               email_styling, inapp_title, inapp_body, inapp_link, created_by, updated_by)
 VALUES ($1, $2, $3, $4::text[], $5,
@@ -34,8 +38,11 @@ type CreateNotificationBroadcastTemplateParams struct {
 	InappBody    string        `json:"inapp_body"`
 	InappLink    string        `json:"inapp_link"`
 	Actor        uuid.NullUUID `json:"actor"`
+	RefType      string        `json:"ref_type"`
+	FileIds      []uuid.UUID   `json:"file_ids"`
 }
 
+// The template owns references to the uploaded images of its email body (file_ids), so the media cleanup keeps them.
 func (q *Queries) CreateNotificationBroadcastTemplate(ctx context.Context, arg CreateNotificationBroadcastTemplateParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, createNotificationBroadcastTemplate,
 		arg.ID,
@@ -50,6 +57,8 @@ func (q *Queries) CreateNotificationBroadcastTemplate(ctx context.Context, arg C
 		arg.InappBody,
 		arg.InappLink,
 		arg.Actor,
+		arg.RefType,
+		arg.FileIds,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -57,20 +66,28 @@ func (q *Queries) CreateNotificationBroadcastTemplate(ctx context.Context, arg C
 }
 
 const deleteNotificationBroadcastTemplate = `-- name: DeleteNotificationBroadcastTemplate :execrows
-DELETE
-FROM notification_broadcast_templates
-WHERE id = $1
-  AND (($2::text = 'platform' AND scope_event_id IS NULL)
-    OR scope_event_id::text = $2::text)
+WITH removed AS (
+    DELETE FROM notification_broadcast_templates
+        WHERE id = $1
+            AND (($2::text = 'platform' AND scope_event_id IS NULL)
+                OR scope_event_id::text = $2::text)
+        RETURNING id),
+     released AS (
+         DELETE FROM file_references
+             WHERE ref_type = $3::text
+                 AND ref_id IN (SELECT id FROM removed))
+SELECT id
+FROM removed
 `
 
 type DeleteNotificationBroadcastTemplateParams struct {
 	ID          uuid.UUID `json:"id"`
 	ScopeFilter string    `json:"scope_filter"`
+	RefType     string    `json:"ref_type"`
 }
 
 func (q *Queries) DeleteNotificationBroadcastTemplate(ctx context.Context, arg DeleteNotificationBroadcastTemplateParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteNotificationBroadcastTemplate, arg.ID, arg.ScopeFilter)
+	result, err := q.db.Exec(ctx, deleteNotificationBroadcastTemplate, arg.ID, arg.ScopeFilter, arg.RefType)
 	if err != nil {
 		return 0, err
 	}
@@ -210,21 +227,35 @@ func (q *Queries) ListNotificationBroadcastTemplates(ctx context.Context, arg Li
 }
 
 const updateNotificationBroadcastTemplate = `-- name: UpdateNotificationBroadcastTemplate :execrows
-UPDATE notification_broadcast_templates
-SET name          = $1,
-    channels      = $2::text[],
-    subject       = $3,
-    preheader     = $4,
-    email_body    = $5,
-    email_styling = $6,
-    inapp_title   = $7,
-    inapp_body    = $8,
-    inapp_link    = $9,
-    updated_by    = $10,
-    updated_at    = now()
-WHERE id = $11
-  AND (($12::text = 'platform' AND scope_event_id IS NULL)
-    OR scope_event_id::text = $12::text)
+WITH saved AS (
+    UPDATE notification_broadcast_templates
+        SET name = $1,
+            channels = $2::text[],
+            subject = $3,
+            preheader = $4,
+            email_body = $5,
+            email_styling = $6,
+            inapp_title = $7,
+            inapp_body = $8,
+            inapp_link = $9,
+            updated_by = $10,
+            updated_at = now()
+        WHERE id = $11
+            AND (($12::text = 'platform' AND scope_event_id IS NULL)
+                OR scope_event_id::text = $12::text)
+        RETURNING id),
+     released AS (
+         DELETE FROM file_references
+             WHERE ref_type = $13::text
+                 AND ref_id IN (SELECT id FROM saved)
+                 AND NOT (file_id = ANY (COALESCE($14::uuid[], '{}')))),
+     referenced AS (
+         INSERT INTO file_references (ref_type, ref_id, file_id)
+             SELECT $13::text, saved.id, unnest($14::uuid[])
+             FROM saved
+             ON CONFLICT DO NOTHING)
+SELECT id
+FROM saved
 `
 
 type UpdateNotificationBroadcastTemplateParams struct {
@@ -240,9 +271,11 @@ type UpdateNotificationBroadcastTemplateParams struct {
 	Actor        uuid.NullUUID `json:"actor"`
 	ID           uuid.UUID     `json:"id"`
 	ScopeFilter  string        `json:"scope_filter"`
+	RefType      string        `json:"ref_type"`
+	FileIds      []uuid.UUID   `json:"file_ids"`
 }
 
-// Only within its own scope: scope_filter is 'platform' or the Event id.
+// Only within its own scope: scope_filter is 'platform' or the Event id. The image references follow the new body.
 func (q *Queries) UpdateNotificationBroadcastTemplate(ctx context.Context, arg UpdateNotificationBroadcastTemplateParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateNotificationBroadcastTemplate,
 		arg.Name,
@@ -257,6 +290,8 @@ func (q *Queries) UpdateNotificationBroadcastTemplate(ctx context.Context, arg U
 		arg.Actor,
 		arg.ID,
 		arg.ScopeFilter,
+		arg.RefType,
+		arg.FileIds,
 	)
 	if err != nil {
 		return 0, err

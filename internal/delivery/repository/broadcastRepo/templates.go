@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	broadcastModel "github.com/cybericebox/backend/internal/model/notification/broadcast"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
 )
@@ -29,8 +30,9 @@ type TemplateRepository struct {
 func NewTemplates(q TemplateQueries) *TemplateRepository { return &TemplateRepository{q: q} }
 
 // CreateTemplate stores a new template authored by actor.
-func (r *TemplateRepository) CreateTemplate(ctx context.Context, id uuid.UUID, scope *uuid.UUID, actor uuid.UUID, in broadcastModel.TemplateInput) error {
+func (r *TemplateRepository) CreateTemplate(ctx context.Context, id uuid.UUID, scope *uuid.UUID, actor uuid.UUID, in broadcastModel.TemplateInput, images ...uuid.UUID) error {
 	_, err := r.q.CreateNotificationBroadcastTemplate(ctx, postgres.CreateNotificationBroadcastTemplateParams{
+		RefType: mediaModel.RefTypeBroadcastTemplate, FileIds: fileIDs(images),
 		ID: id, ScopeEventID: nullUUID(scope), Name: in.Name, Channels: channelStrings(in.Content.Channels),
 		Subject: in.Content.Subject, Preheader: in.Content.Preheader,
 		EmailBody: orDefault(in.Content.EmailBody, "[]"), EmailStyling: orDefault(in.Content.EmailStyling, "{}"),
@@ -42,8 +44,9 @@ func (r *TemplateRepository) CreateTemplate(ctx context.Context, id uuid.UUID, s
 
 // UpdateTemplate replaces the template's name and content; pgx.ErrNoRows when
 // the scope has no such template.
-func (r *TemplateRepository) UpdateTemplate(ctx context.Context, id uuid.UUID, scope *uuid.UUID, actor uuid.UUID, in broadcastModel.TemplateInput) error {
+func (r *TemplateRepository) UpdateTemplate(ctx context.Context, id uuid.UUID, scope *uuid.UUID, actor uuid.UUID, in broadcastModel.TemplateInput, images ...uuid.UUID) error {
 	n, err := r.q.UpdateNotificationBroadcastTemplate(ctx, postgres.UpdateNotificationBroadcastTemplateParams{
+		RefType: mediaModel.RefTypeBroadcastTemplate, FileIds: fileIDs(images),
 		ID: id, ScopeFilter: broadcastModel.ScopeFilter(scope), Name: in.Name, Channels: channelStrings(in.Content.Channels),
 		Subject: in.Content.Subject, Preheader: in.Content.Preheader,
 		EmailBody: orDefault(in.Content.EmailBody, "[]"), EmailStyling: orDefault(in.Content.EmailStyling, "{}"),
@@ -59,9 +62,11 @@ func (r *TemplateRepository) UpdateTemplate(ctx context.Context, id uuid.UUID, s
 	return nil
 }
 
-// DeleteTemplate removes the template; pgx.ErrNoRows when the scope has no such template.
+// DeleteTemplate removes the template and its image references; pgx.ErrNoRows when the scope has no such template.
 func (r *TemplateRepository) DeleteTemplate(ctx context.Context, id uuid.UUID, scope *uuid.UUID) error {
-	n, err := r.q.DeleteNotificationBroadcastTemplate(ctx, postgres.DeleteNotificationBroadcastTemplateParams{ID: id, ScopeFilter: broadcastModel.ScopeFilter(scope)})
+	n, err := r.q.DeleteNotificationBroadcastTemplate(ctx, postgres.DeleteNotificationBroadcastTemplateParams{
+		RefType: mediaModel.RefTypeBroadcastTemplate, ID: id, ScopeFilter: broadcastModel.ScopeFilter(scope),
+	})
 	if err != nil {
 		return err
 	}
@@ -69,6 +74,11 @@ func (r *TemplateRepository) DeleteTemplate(ctx context.Context, id uuid.UUID, s
 		return pgx.ErrNoRows
 	}
 	return nil
+}
+
+// fileIDs is the set as a non-NULL array parameter.
+func fileIDs(ids []uuid.UUID) []uuid.UUID {
+	return append([]uuid.UUID{}, ids...)
 }
 
 // GetTemplate loads one template of the scope. Not found propagates raw.

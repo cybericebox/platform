@@ -83,7 +83,7 @@ func TestBroadcastTemplate_AnotherScopeIsNotFound(t *testing.T) {
 	_, err := h.uc.UpdateBroadcastTemplate(context.Background(), &event, id, uuid.Must(uuid.NewV7()), templateInput())
 	require.True(t, notificationModel.ErrBroadcastTemplateNotFound.Err().Is(err), "update err = %v", err)
 
-	h.repo.EXPECT().DeleteNotificationBroadcastTemplate(gomock.Any(), postgres.DeleteNotificationBroadcastTemplateParams{ID: id, ScopeFilter: "platform"}).Return(int64(0), nil)
+	h.repo.EXPECT().DeleteNotificationBroadcastTemplate(gomock.Any(), postgres.DeleteNotificationBroadcastTemplateParams{ID: id, ScopeFilter: "platform", RefType: "notification_broadcast_template"}).Return(int64(0), nil)
 	err = h.uc.DeleteBroadcastTemplate(context.Background(), nil, id)
 	require.True(t, notificationModel.ErrBroadcastTemplateNotFound.Err().Is(err), "delete err = %v", err)
 

@@ -399,7 +399,10 @@ type Querier interface {
 	// The hidden moderators team: captained by the event owner, admitted and
 	// locked, excluded from every participant, scoring and team-management read.
 	CreateModeratorsTeam(ctx context.Context, arg CreateModeratorsTeamParams) error
+	// The broadcast owns references to the uploaded images of its email body (file_ids): the copy opened from the journal
+	// keeps them after the templates it was made from are gone.
 	CreateNotificationBroadcast(ctx context.Context, arg CreateNotificationBroadcastParams) (NotificationBroadcast, error)
+	// The template owns references to the uploaded images of its email body (file_ids), so the media cleanup keeps them.
 	CreateNotificationBroadcastTemplate(ctx context.Context, arg CreateNotificationBroadcastTemplateParams) (uuid.UUID, error)
 	CreatePlatformLabCapacityObservation(ctx context.Context, arg CreatePlatformLabCapacityObservationParams) (PlatformLabCapacityObservation, error)
 	CreateQuestionCorrection(ctx context.Context, arg CreateQuestionCorrectionParams) error
@@ -3142,7 +3145,7 @@ type Querier interface {
 	// Replaces the data only if nobody changed it since it was read (another scrub); the caller reads again otherwise.
 	UpdateLabArchiveChunkData(ctx context.Context, arg UpdateLabArchiveChunkDataParams) (int64, error)
 	UpdateLabBindingReadiness(ctx context.Context, arg UpdateLabBindingReadinessParams) (int64, error)
-	// Only within its own scope: scope_filter is 'platform' or the Event id.
+	// Only within its own scope: scope_filter is 'platform' or the Event id. The image references follow the new body.
 	UpdateNotificationBroadcastTemplate(ctx context.Context, arg UpdateNotificationBroadcastTemplateParams) (int64, error)
 	UpdatePlatformSMTPProvider(ctx context.Context, arg UpdatePlatformSMTPProviderParams) (MailSmtpConfig, error)
 	UpdateResourceAlarm(ctx context.Context, arg UpdateResourceAlarmParams) (int64, error)
