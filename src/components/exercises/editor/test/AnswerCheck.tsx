@@ -88,8 +88,8 @@ export function AnswerCheck({ deployId, taskId, taskName, answer, runAnswer, sol
           {result}
           <div className="mt-1 flex justify-end">{button}</div>
         </>
-        : <div className="mt-2 flex items-start gap-2">
-          <div className="min-w-0 flex-1">
+        : <div className="mt-2 flex flex-wrap items-start gap-2">
+          <div className="min-w-[min(100%,14rem)] flex-1">
             <Input id={inputId} value={value} autoComplete="off" spellCheck={false} className={flag ? "font-mono" : undefined}
               aria-invalid={state.kind === "wrong"} aria-describedby={described}
               placeholder={answer.InputHint || t(flag ? "ed.d.answer.placeholderFlag" : "ed.d.answer.placeholderText")}
