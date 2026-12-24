@@ -1,4 +1,7 @@
 {
+  "admin.events.head.found": "People found",
+  "admin.events.analytics.usage.search": "Search a participant or a team",
+  "admin.events.analytics.integrity.search": "Search a team or a task",
   "admin.access.roles.search": "Search roles",
   "admin.access.groups.search": "Search groups",
   "admin.table.nothingFound": "Nothing found",

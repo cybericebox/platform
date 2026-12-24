@@ -167,19 +167,19 @@ export function Sidebar({ onNavigate, onClose, account = false }: { onNavigate?:
         {items.map((item) => <Fragment key={item.href}>
           {item.external
             ? <ExternalNavLink item={item} folded={folded} />
-            : <Link className="ib-admin-side__item" title={folded ? t(item.label) : undefined} href={item.href} aria-current={isActive(pathname, item.href) ? "page" : undefined} onClick={onNavigate}>
+            : <FoldedTip text={folded ? t(item.label) : ""}><Link className="ib-admin-side__item" href={item.href} aria-current={isActive(pathname, item.href) ? "page" : undefined} onClick={onNavigate}>
               <item.icon aria-hidden="true" /><span className="ib-admin-side__label">{t(item.label)}</span>
-            </Link>}
+            </Link></FoldedTip>}
           {item.dividerAfter && <hr className="ib-admin-side__rule" />}
         </Fragment>)}
         {groups.map((group) => {
           const isOpen = !folded && openGroupID === group.id
           return (
             <section className="ib-admin-side__section" key={group.id} aria-label={t(group.label)}>
-              <button className="ib-admin-side__item ib-admin-side__heading" type="button" aria-expanded={isOpen} aria-controls={`admin-group-${group.id}`} data-current={(folded && group.id === activeGroupID) || undefined} title={folded ? t(group.label) : undefined}
+              <FoldedTip text={folded ? t(group.label) : ""}><button className="ib-admin-side__item ib-admin-side__heading" type="button" aria-expanded={isOpen} aria-controls={`admin-group-${group.id}`} data-current={(folded && group.id === activeGroupID) || undefined}
                 onClick={() => { if (folded) { fold(false); setOpenGroupID(group.id) } else setOpenGroupID((current) => current === group.id ? null : group.id) }}>
                 <group.icon aria-hidden="true" /><span className="ib-admin-side__label !whitespace-normal leading-tight">{t(group.label)}</span><ChevronDown aria-hidden="true" />
-              </button>
+              </button></FoldedTip>
               <div id={`admin-group-${group.id}`} className="ib-admin-side__items" hidden={!isOpen}>
                 {group.children.map((child, index) => (
                   <Fragment key={child.href}>
@@ -203,12 +203,17 @@ export function Sidebar({ onNavigate, onClose, account = false }: { onNavigate?:
   )
 }
 
+/** The name of an item beside its icon while the menu is folded. */
+function FoldedTip({ text, children }: { text: string; children: React.ReactElement }) {
+  return text ? <HoverTooltip text={text} side="right">{children}</HoverTooltip> : children
+}
+
 function ExternalNavLink({ item, folded }: { item: Item; folded: boolean }) {
   const t = useT()
   const returnTo = typeof window !== "undefined" ? window.location.href : ""
   return (
-    <a className="ib-admin-side__item" title={folded ? t(item.label) : undefined} href={withReturnTo(item.href, returnTo)}>
+    <FoldedTip text={folded ? t(item.label) : ""}><a className="ib-admin-side__item" href={withReturnTo(item.href, returnTo)}>
       <item.icon aria-hidden="true" /><span className="ib-admin-side__label">{t(item.label)}</span><ExternalLink aria-hidden="true" className="!h-3.5 !w-3.5 text-[var(--ib-on-brand-3)]" />
-    </a>
+    </a></FoldedTip>
   )
 }

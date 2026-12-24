@@ -23,7 +23,7 @@ export type Column<Row> = {
  * (LoadError) and empty (EmptyState) are one centred body cell, and the block keeps `minHeight`, so it
  * does not jump. Wide tables scroll inside a focusable region.
  */
-export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail }: {
+export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, toolbar, footer }: {
   columns: Column<Row>[]
   rows: Row[] | undefined
   rowKey: (row: Row) => string
@@ -41,6 +41,10 @@ export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false
   defaultSort?: { field: string; direction: "asc" | "desc" }
   sort?: { field: string; direction: "asc" | "desc" }
   onSort?: (field: string) => void
+  /** Search and filters, the top row inside the frame. */
+  toolbar?: ReactNode
+  /** The bottom row inside the frame. */
+  footer?: ReactNode
   /** A full-width row under a row (an opened detail); null renders nothing. */
   renderDetail?: (row: Row) => ReactNode
 }) {
@@ -68,7 +72,7 @@ export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false
   }, [rows, columns, active.field, active.direction, onSort])
 
   const state = loading ? "loading" : failed ? "error" : !rows || rows.length === 0 ? "empty" : "ready"
-  return <TableWrap label={ariaLabel} minHeight={minHeight}>
+  return <TableWrap label={ariaLabel} minHeight={minHeight} toolbar={toolbar} footer={footer}>
     <table aria-label={ariaLabel} aria-busy={loading} className="ib-table">
       <thead>
         <tr>{columns.map((column) => column.sortValue

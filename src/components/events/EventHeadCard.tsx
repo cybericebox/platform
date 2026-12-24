@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldValidation } from "@/components/ui/field-validation"
-import { Input } from "@/components/ui/input"
+import { EmailSuggest } from "@/components/users/EmailSuggest"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
@@ -64,8 +64,8 @@ export function EventHeadCard({ eventID, head, editable, onChanged }: {
       confirmLabel={t(current ? "admin.events.head.change" : "admin.events.head.assign")} onConfirm={() => void confirm()}>
       <div className="space-y-3">
         <div className="space-y-1.5"><label htmlFor="head-email" className="text-sm font-medium">{t("admin.events.head.email")}</label>
-          <FieldValidation label={t("admin.events.head.email")} error={email.trim() && !EMAIL_RE.test(email.trim()) ? t("admin.events.head.emailInvalid") : ""}>
-            <Input id="head-email" type="email" autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} />
+          <FieldValidation label={t("admin.events.head.email")} error={email.includes("@") && !EMAIL_RE.test(email.trim()) ? t("admin.events.head.emailInvalid") : ""}>
+            <EmailSuggest id="head-email" value={email} onChange={setEmail} />
           </FieldValidation></div>
         <div className="space-y-1.5"><label htmlFor="head-reason" className="text-sm font-medium">{t("admin.events.head.reason")}</label>
           <Textarea id="head-reason" rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></div>
