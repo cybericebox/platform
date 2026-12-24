@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useWatch } from "react-hook-form"
 import { useRouter } from "next/navigation"
-import { getExerciseCapabilities } from "@/api/exercises/capabilities"
+import { getExerciseCapabilities, type ExerciseCapabilities } from "@/api/exercises/capabilities"
 import type { Exercise } from "@/api/exercises/catalog"
 import { listDeploys, type DeployListItem } from "@/api/exercises/deploy"
 import { getVersion, type DeviceOutside, type Version } from "@/api/exercises/versions"
@@ -208,11 +208,14 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     })
   }
 
+  // Virtual machines switched off on the platform: their sizes stay (a device that holds one shows it), no new one is offered.
+  const resourcesOf = ({ Resources, LabCapabilities: lab }: ExerciseCapabilities) => Resources?.VM && lab?.PlatformProfiles?.vm !== true ? { ...Resources, VM: { ...Resources.VM, Offered: false } } : Resources ?? null
+
   useEffect(() => {
     if (!permissions.write || isVersion) return
     let cancelled = false
     getExerciseCapabilities()
-      .then((capabilities) => { if (!cancelled) { setLaboratories(capabilities.Laboratories); setMaxTests(Math.max(1, capabilities.MaxActiveTestDeploys ?? 1)); setDevicePersistence(capabilities.DevicePersistence ?? false); setResourcesConfig(capabilities.Resources ?? null); setMaxGateways(capabilities.MaxLabGateways ?? null); setLabCapabilities(capabilities.LabCapabilities ?? null); setConsoleCables(capabilities.ConsoleCablesAvailable ?? null); setKernelLog(capabilities.KernelLogAvailable ?? null); setConsoleLimits(capabilities.Resources); setCapabilitiesDone(true) } })
+      .then((capabilities) => { if (!cancelled) { setLaboratories(capabilities.Laboratories); setMaxTests(Math.max(1, capabilities.MaxActiveTestDeploys ?? 1)); setDevicePersistence(capabilities.DevicePersistence ?? false); setResourcesConfig(resourcesOf(capabilities)); setMaxGateways(capabilities.MaxLabGateways ?? null); setLabCapabilities(capabilities.LabCapabilities ?? null); setConsoleCables(capabilities.ConsoleCablesAvailable ?? null); setKernelLog(capabilities.KernelLogAvailable ?? null); setConsoleLimits(capabilities.Resources); setCapabilitiesDone(true) } })
       .catch(() => { if (!cancelled) { setLaboratories(false); setCapabilitiesDone(true) } })
     return () => { cancelled = true }
   }, [permissions.write, isVersion])
@@ -350,7 +353,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
 
   const resourcesButton = infraAllowed ? <TopologyResourcesButton form={editor.draftForm} exerciseId={exercise?.ID ?? null} resources={editor.version?.Resources ?? null} elevation={editor.version?.Elevation ?? null}
     config={resourcesConfig} canRequest={editing} canPublish={permissions.publish}
-    flush={() => editor.autosave.flush()} onRequested={editor.setElevation} onPickBlock={pickDeviceBlock} /> : undefined
+    flush={() => editor.autosave.flush()} onRequested={editor.setElevation} onPickBlock={pickDeviceBlock}
+    isVm={(issue) => editor.draftForm.getValues("Variants").some((variant) => variant.Topology.Devices.some((device) => device.ID === issue.DeviceID && device.Profile === "vm"))} /> : undefined
   const pageData = {
     identityForm: editor.identityForm, exercise, publishedVersion, publishedAt,
     eventName: (id: string) => access?.Events.find((event) => event.ID === id)?.Name,

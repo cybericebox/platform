@@ -14,7 +14,7 @@ import { t } from "@/i18n/t"
 import { GATEWAY_PORT, isForwardingPort } from "@/lib/topologyPorts"
 import {
   MAX_ACCESS_ENTRIES, MAX_BOOTSTRAP_CONTENT_BYTES, MAX_BOOTSTRAP_ENV, MAX_BOOTSTRAP_FILES, MAX_BOOTSTRAP_SCRIPT_BYTES, MAX_DEVICE_ARGS, MAX_DEVICE_COMMAND,
-  MAX_VARIABLES, MAX_VARIABLE_VALUE_BYTES, TASK_KEY_RE, type AccessKind, type AccessProtocol, type BootstrapDTO, type EnvVarDTO, type VariableDTO,
+  MAX_VM_DISK_GIB, MAX_VM_INTERFACES, MAX_VARIABLES, MAX_VARIABLE_VALUE_BYTES, TASK_KEY_RE, type AccessKind, type AccessProtocol, type BootstrapDTO, type EnvVarDTO, type VariableDTO,
 } from "@/api/exercises/model"
 import { isGatewayType, type GatewayDeviceType } from "@/lib/gatewayTypes"
 import type {
@@ -115,7 +115,9 @@ export type BootstrapFileForm = {
 export type EnvFormValues = NormalizedEnvVar & { ClientKey?: string }
 export type BootstrapFormValues = { Timeout: string; Env: EnvFormValues[]; Files: BootstrapFileForm[]; Script: string; Interpreter: string }
 
-export type DeviceFormValues = Omit<NormalizedDevice, "Access" | "Bootstrap" | "Persistence" | "ConsolePorts" | "SerialPorts"> & {
+export type DeviceFormValues = Omit<NormalizedDevice, "Access" | "Bootstrap" | "Persistence" | "ConsolePorts" | "SerialPorts" | "VM"> & {
+  /** The settings of a virtual machine as typed; kept (not sent) while the device has another profile. */
+  VM?: { Firmware: "bios" | "uefi"; DiskSizeGiB: string; ClipboardAgent: boolean }
   /** Form-only: the stable identity of the device in this browser (lib/clientKeys); never sent. */
   ClientKey?: string
   Access: AccessFormEntry[]
@@ -227,6 +229,8 @@ const accessSchema = z.object({
   Command: z.string(),
   User: z.string(),
 }).superRefine((entry, ctx) => {
+  // The screen is the machine's own: it has no port.
+  if (entry.Kind === "vnc") return
   if (entry.Kind === "terminal") {
     if (entry.Command && !entry.Command.startsWith("/")) ctx.addIssue({ code: "custom", path: ["Command"], message: t("ed.c.val.terminalCommand") })
     if (entry.User && !USER_RE.test(entry.User)) ctx.addIssue({ code: "custom", path: ["User"], message: t("ed.c.val.terminalUser") })
@@ -362,6 +366,7 @@ const deviceSchema = z
     Args: z.array(z.string()),
     System: z.enum(["linux", "windows"]),
     Hardware: z.enum(["fast", "compatible"]),
+    VM: z.object({ Firmware: z.enum(["bios", "uefi"]), DiskSizeGiB: z.string(), ClipboardAgent: z.boolean() }).optional(),
     Bootstrap: bootstrapSchema,
     Persistence: z.object({ Enabled: z.boolean(), Debounce: z.string() }).optional(),
     WaitReadyFile: z.boolean().optional(),
@@ -415,6 +420,12 @@ const deviceSchema = z
       const message = interfaceNameError(iface.Name, d.Interfaces.filter((_, other) => other !== index).map((other) => other.Name))
       if (message) ctx.addIssue({ code: "custom", path: ["Interfaces", index, "Name"], message })
     })
+    if (node && d.Profile === "vm") {
+      const disk = Number(d.VM?.DiskSizeGiB || 0)
+      if (!Number.isInteger(disk) || disk < 0 || disk > MAX_VM_DISK_GIB) ctx.addIssue({ code: "custom", path: ["VM", "DiskSizeGiB"], message: t("ed.c.val.diskSize", { max: MAX_VM_DISK_GIB }) })
+      if (d.Interfaces.length > MAX_VM_INTERFACES) ctx.addIssue({ code: "custom", path: ["Interfaces"], message: t("ed.c.val.vmInterfaces", { max: MAX_VM_INTERFACES }) })
+      if (d.System === "windows" && hasBootstrap(d.Bootstrap)) ctx.addIssue({ code: "custom", path: ["Bootstrap", "Script"], message: t("ed.c.val.windowsBootstrap") })
+    }
     if (node && d.Profile !== "vm" && (d.System === "windows" || d.Hardware === "compatible")) {
       ctx.addIssue({ code: "custom", path: [d.System === "windows" ? "System" : "Hardware"], message: t("ed.c.val.vmOnly") })
     }
@@ -575,7 +586,7 @@ export const emptyBootstrap = (): BootstrapFormValues => ({ Timeout: "", Env: []
 
 export const emptyAccess = (kind: AccessKind): AccessFormEntry => ({
   Kind: kind,
-  Port: kind === "http" ? "80" : kind === "vnc" ? "5900" : kind === "rdp" ? "3389" : "",
+  Port: kind === "http" ? "80" : kind === "rdp" ? "3389" : "",
   Protocol: "http",
   Command: "",
   User: "",
@@ -584,6 +595,8 @@ export const emptyAccess = (kind: AccessKind): AccessFormEntry => ({
 export const emptyBootstrapFile = (): BootstrapFileForm => ({ Path: "", From: "text", Content: "", Source: null, Owner: "", Group: "", Mode: "" })
 
 export const emptyVariable = (): VariableFormValues => ({ Name: "", Kind: "value", Text: "" })
+
+export const emptyVM = () => ({ Firmware: "bios" as "bios" | "uefi", DiskSizeGiB: "", ClipboardAgent: false })
 
 export function emptyDevice(): DeviceFormValues {
   return {
@@ -600,6 +613,7 @@ export function emptyDevice(): DeviceFormValues {
     Args: [],
     System: "linux",
     Hardware: "fast",
+    VM: emptyVM(),
     Bootstrap: emptyBootstrap(),
     Persistence: { Enabled: false, Debounce: "" },
     WaitReadyFile: false,
@@ -644,6 +658,7 @@ export function deviceToForm(d: NormalizedDevice): DeviceFormValues {
     Persistence: { Enabled: d.Persistence?.Enabled ?? false, Debounce: d.Persistence?.Debounce ?? "" },
     WaitReadyFile: d.WaitReadyFile ?? false,
     KernelLog: d.KernelLog ?? false,
+    VM: { Firmware: d.VM?.Firmware ?? "bios", DiskSizeGiB: d.VM?.DiskSizeGiB ? String(d.VM.DiskSizeGiB) : "", ClipboardAgent: d.VM?.ClipboardAgent ?? false },
     ConsolePorts: (d.ConsolePorts ?? []).map(consolePortToForm),
     SerialPorts: (d.SerialPorts ?? []).map(serialPortToForm),
   }
@@ -716,6 +731,23 @@ function portsToDTO(d: DeviceFormValues): Pick<DeviceDTO, "ConsolePorts" | "Seri
   }
 }
 
+function vmToDTO(vm: DeviceFormValues["VM"]): Pick<DeviceDTO, "VM"> {
+  const out = { ...(vm?.Firmware === "uefi" ? { Firmware: vm.Firmware } : {}), ...(Number(vm?.DiskSizeGiB) ? { DiskSizeGiB: Number(vm?.DiskSizeGiB) } : {}), ...(vm?.ClipboardAgent ? { ClipboardAgent: true } : {}) }
+  return Object.keys(out).length ? { VM: out } : {}
+}
+
+/**
+ * The device with another profile: what the new one cannot have is dropped, so nothing hidden is saved or refused at
+ * publication. A virtual machine has no web or terminal access, service command, ports or kept state of a container.
+ */
+export function withProfile(d: DeviceFormValues, profile: DeviceFormValues["Profile"]): DeviceFormValues {
+  const size = d.ResourcePreset.startsWith("vm-") === (profile === "vm") ? d.ResourcePreset : ""
+  if (profile === "vm") {
+    return { ...d, Profile: profile, ResourcePreset: size, Access: d.Access.filter((entry) => entry.Kind === "vnc"), Command: [], Args: [], SecurityPreset: "", Persistence: { Enabled: false, Debounce: "" }, WaitReadyFile: false, ConsolePorts: [], SerialPorts: [], KernelLog: false }
+  }
+  return { ...d, Profile: profile, ResourcePreset: size, Access: d.Access.filter((entry) => entry.Kind !== "vnc"), System: "linux", ...(profileKeepsState(profile) ? {} : { Persistence: { Enabled: false, Debounce: "" } }) }
+}
+
 function deviceToDTO(d: DeviceFormValues): DeviceDTO {
   // The device ID ALWAYS goes out (client-side uuid for new devices): Connections
   // and the conditions of a state check reference it.
@@ -742,7 +774,7 @@ function deviceToDTO(d: DeviceFormValues): DeviceDTO {
     Interfaces: d.Interfaces.map(interfaceToDTO),
     ...(d.Access.length ? { Access: d.Access.map((entry) => ({
       Kind: entry.Kind,
-      ...(entry.Kind === "terminal"
+      ...(entry.Kind === "vnc" ? {} : entry.Kind === "terminal"
         ? { ...(entry.Command ? { Command: entry.Command } : {}), ...(entry.User ? { User: entry.User } : {}) }
         : { Port: Number(entry.Port), ...(entry.Kind === "http" && entry.Protocol === "https" ? { Protocol: "https" as const } : {}) }),
     })) } : {}),
@@ -750,6 +782,7 @@ function deviceToDTO(d: DeviceFormValues): DeviceDTO {
     ...(d.Args.length ? { Args: d.Args } : {}),
     ...(d.Profile === "vm" && d.System !== "linux" ? { System: d.System } : {}),
     ...(d.Profile === "vm" && d.Hardware !== "fast" ? { Hardware: d.Hardware } : {}),
+    ...(d.Profile === "vm" ? vmToDTO(d.VM) : {}),
     ...(bootstrap ? { Bootstrap: bootstrap } : {}),
     ...(d.Profile === "container" && d.Persistence?.Enabled ? { Persistence: { Enabled: true, ...(d.Persistence.Debounce ? { Debounce: d.Persistence.Debounce } : {}) } satisfies PersistenceDTO } : {}),
     ...(d.WaitReadyFile ? { WaitReadyFile: true } : {}),

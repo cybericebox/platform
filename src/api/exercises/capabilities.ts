@@ -15,6 +15,11 @@ export type ResourcesConfig = {
   CeilingBlocks: number
   Frame: ResourceAmount
   Ceiling: ResourceAmount
+  /** The sizes of a virtual machine, with their own frame and ceiling (older servers do not send them: no virtual machines). */
+  VM?: Pick<ResourcesConfig, "Presets" | "DefaultPreset" | "Frame" | "Ceiling" | "FrameBlocks" | "CeilingBlocks"> & {
+    /** false: the platform has switched virtual machines off (the editor's own mark, from PlatformProfiles). */
+    Offered?: boolean
+  }
   MaxDevicesPerLab: number
   MaxInterfacesPerDevice: number
   MaxPortsPerSwitch: number
@@ -45,6 +50,8 @@ export type LabCapabilities = {
   VPNReverse: LabSupportValue
   /** Console ports, serial ports and console cables (older servers do not send it: nothing is said). */
   ConsoleCables?: LabSupportValue
+  /** Which profiles the platform offers at all (absent: an older server, no virtual machines). */
+  PlatformProfiles?: { container: boolean; microvm: boolean; vm: boolean }
 }
 
 export type ExerciseCapabilities = {

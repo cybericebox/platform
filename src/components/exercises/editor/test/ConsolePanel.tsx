@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useId, useRef, useState } from "react"
-import { ExternalLink, Terminal, X } from "lucide-react"
+import { ExternalLink, Monitor, Terminal, X } from "lucide-react"
 
 import { ApiError } from "@/api/client"
 import { openDeployLink } from "@/api/exercises/deploy"
@@ -28,15 +28,15 @@ type LinkState =
   | { kind: "failed"; cause: unknown }
 
 /** The console access of one device: the /_auth endpoint of the page the lab serves under its own domain, and a short-lived grant for it. */
-function useConsoleLink(deployId: string, device: string, allowed: boolean, attempt: number): LinkState {
+function useConsoleLink(deployId: string, device: string, access: "terminal" | "vnc", allowed: boolean, attempt: number): LinkState {
   // The answer belongs to the request that asked: another device or attempt reads as loading until its own answer arrives.
-  const requestId = `${deployId}|${device}|${attempt}`
+  const requestId = `${deployId}|${device}|${access}|${attempt}`
   const [result, setResult] = useState<{ requestId: string; state: LinkState } | null>(null)
   useEffect(() => {
     if (!allowed) return
     let cancelled = false
     // The port is ignored for the console.
-    openDeployLink(deployId, device, 0, "terminal").then(
+    openDeployLink(deployId, device, 0, access).then(
       (link) => { if (!cancelled) setResult({ requestId, state: isConsoleFrameUrl(link.URL, undefined, labDomainsOfPage()) ? { kind: "ready", url: link.URL, grant: link.Grant } : { kind: "refused" } }) },
       (cause) => {
         if (cancelled) return
@@ -45,7 +45,7 @@ function useConsoleLink(deployId: string, device: string, allowed: boolean, atte
       },
     )
     return () => { cancelled = true }
-  }, [deployId, device, allowed, requestId])
+  }, [deployId, device, access, allowed, requestId])
   if (!allowed) return { kind: "none" }
   return result?.requestId === requestId ? result.state : { kind: "loading" }
 }
@@ -61,7 +61,7 @@ export function isHttpsUrl(link: string): boolean {
 }
 
 /** Opens the console in a tab of its own. The tab is opened inside the click, so the browser lets it through. */
-export function useOpenConsoleTab(deployId: string) {
+export function useOpenConsoleTab(deployId: string, access: "terminal" | "vnc" = "terminal") {
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const open = useCallback((device: string) => {
@@ -71,7 +71,7 @@ export function useOpenConsoleTab(deployId: string) {
     tab.opener = null
     setBusy(true)
     setError(null)
-    openDeployLink(deployId, device, 0, "terminal").then(
+    openDeployLink(deployId, device, 0, access).then(
       (link) => {
         // Only an https /_auth endpoint is ever posted to: anything else (javascript:, data:, http:, another path) is refused
         // and the blank tab closed. The grant goes in a form body into the named tab, never in a URL.
@@ -80,7 +80,7 @@ export function useOpenConsoleTab(deployId: string) {
       },
       (cause) => { tab.close(); setError(cause) },
     ).finally(() => setBusy(false))
-  }, [deployId])
+  }, [deployId, access])
   return { open, busy, error, clear: () => setError(null) }
 }
 
@@ -91,9 +91,11 @@ export function useOpenConsoleTab(deployId: string) {
  * when it cannot (blocked, no console in the lab, the link refused) the panel says so with a way to the new tab, never a
  * blank frame.
  */
-export function ConsolePanel({ deployId, device, allowed, reason, onClose, className }: {
+export function ConsolePanel({ deployId, device, access = "terminal", allowed, reason, onClose, className }: {
   deployId: string
   device: string
+  /** The browser terminal of a device, or the screen of a virtual machine. */
+  access?: "terminal" | "vnc"
   /** The laboratories can run a console at all (the capabilities); false: no link is asked for. */
   allowed: boolean
   /** Why not, when `allowed` is false. */
@@ -102,8 +104,11 @@ export function ConsolePanel({ deployId, device, allowed, reason, onClose, class
   className?: string
 }) {
   const [attempt, setAttempt] = useState(0)
-  const link = useConsoleLink(deployId, device, allowed, attempt)
-  const tab = useOpenConsoleTab(deployId)
+  const link = useConsoleLink(deployId, device, access, allowed, attempt)
+  const tab = useOpenConsoleTab(deployId, access)
+  // The same panel says «screen» for a virtual machine.
+  const text = (key: string, vars?: Record<string, string>) => t(`ed.d.${access === "vnc" ? "screen" : "console"}.${key}`, vars)
+  const Icon = access === "vnc" ? Monitor : Terminal
   const url = link.kind === "ready" ? link.url : null
   const grant = link.kind === "ready" ? link.grant : null
   const frameName = `cib-console-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
@@ -129,16 +134,16 @@ export function ConsolePanel({ deployId, device, allowed, reason, onClose, class
   }, [url])
 
   const retry = () => setAttempt((n) => n + 1)
-  const newTab = <Button type="button" variant="outline" busy={tab.busy} busyLabel={t("ed.d.console.opening")} onClick={() => tab.open(device)}>
-    <ExternalLink aria-hidden="true" size={16} className="mr-1.5" />{t("ed.d.console.newTab")}
+  const newTab = <Button type="button" variant="outline" busy={tab.busy} busyLabel={text("opening")} onClick={() => tab.open(device)}>
+    <ExternalLink aria-hidden="true" size={16} className="mr-1.5" />{text("newTab")}
   </Button>
   const failedFrame = link.kind === "ready" && timedOut && !loaded
 
   let body: React.ReactNode
-  if (link.kind === "loading") body = <LoadingArea className="h-full" label={t("ed.d.console.loading")} message={t("ed.d.console.loading")} />
-  else if (link.kind === "none") body = <LoadError className="h-full" message={t("ed.d.console.none", { device })} help={reason || t("ed.d.console.noneHelp")} />
-  else if (link.kind === "refused") body = <LoadError className="h-full" message={t("ed.d.console.refused", { device })} help={t("ed.d.console.refusedHelp")} actions={newTab} />
-  else if (link.kind === "failed") body = <LoadError className="h-full" message={t("ed.d.console.failed", { device })} help={t("ed.d.console.failedHelp")} error={link.cause} onRetry={retry} actions={newTab} />
+  if (link.kind === "loading") body = <LoadingArea className="h-full" label={text("loading")} message={text("loading")} />
+  else if (link.kind === "none") body = <LoadError className="h-full" message={text("none", { device })} help={reason || text("noneHelp")} />
+  else if (link.kind === "refused") body = <LoadError className="h-full" message={text("refused", { device })} help={text("refusedHelp")} actions={newTab} />
+  else if (link.kind === "failed") body = <LoadError className="h-full" message={text("failed", { device })} help={text("failedHelp")} error={link.cause} onRetry={retry} actions={newTab} />
   else body = <>
     {/* sandbox: scripts and the lab's own origin (its cookies) are needed by the console page; forms carry the file upload,
         downloads the file download. No top navigation, no popups, no modals. clipboard-*: copy and paste in the terminal.
@@ -146,33 +151,33 @@ export function ConsolePanel({ deployId, device, allowed, reason, onClose, class
         origin, which the lab checks against its list of allowed ancestors. */}
     {/* eslint-disable-next-line @eslint-react/dom-no-unsafe-iframe-sandbox -- the console page is served from the labs domain, a
         different origin from this site, so allow-same-origin only keeps its own cookies and storage; it cannot reach this page. */}
-    <iframe title={t("ed.d.console.frame", { device })} name={frameName} sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"
+    <iframe title={text("frame", { device })} name={frameName} sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"
       allow="clipboard-read; clipboard-write" referrerPolicy="origin" onLoad={(event) => { if (posted.current === url && !isEmptyFrame(event.currentTarget)) setFrame({ url, loaded: true, timedOut: false }) }}
       className={failedFrame ? "hidden" : "h-full w-full border-0 bg-background"} />
-    {!loaded && !timedOut && <LoadingArea className="absolute inset-0 bg-background" label={t("ed.d.console.loading")} message={t("ed.d.console.loading")} />}
-    {failedFrame && <LoadError className="h-full" message={t("ed.d.console.blocked", { device })} help={t("ed.d.console.blockedHelp")} onRetry={retry} actions={newTab} />}
+    {!loaded && !timedOut && <LoadingArea className="absolute inset-0 bg-background" label={text("loading")} message={text("loading")} />}
+    {failedFrame && <LoadError className="h-full" message={text("blocked", { device })} help={text("blockedHelp")} onRetry={retry} actions={newTab} />}
   </>
 
-  return <section aria-label={t("ed.d.console.region", { device })} className={className ?? "flex min-w-0 flex-col overflow-hidden rounded-lg border border-border"}>
+  return <section aria-label={text("region", { device })} className={className ?? "flex min-w-0 flex-col overflow-hidden rounded-lg border border-border"}>
     <header className="flex items-center gap-2 border-b border-border px-3 py-2">
-      <Terminal aria-hidden="true" size={16} className="shrink-0 text-muted-foreground" />
+      <Icon aria-hidden="true" size={16} className="shrink-0 text-muted-foreground" />
       <h3 className="min-w-0 flex-1 truncate font-mono text-sm font-semibold text-foreground">{device}</h3>
-      <HoverTooltip text={t("ed.d.console.newTab")}>
-        <span><Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("ed.d.console.newTab")} disabled={tab.busy || !allowed} onClick={() => tab.open(device)}><ExternalLink aria-hidden="true" size={16} /></Button></span>
+      <HoverTooltip text={text("newTab")}>
+        <span><Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={text("newTab")} disabled={tab.busy || !allowed} onClick={() => tab.open(device)}><ExternalLink aria-hidden="true" size={16} /></Button></span>
       </HoverTooltip>
-      <HoverTooltip text={t("ed.d.console.close")}>
-        <Button ref={closeRef} type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("ed.d.console.close")} onClick={onClose}><X aria-hidden="true" size={16} /></Button>
+      <HoverTooltip text={text("close")}>
+        <Button ref={closeRef} type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={text("close")} onClick={onClose}><X aria-hidden="true" size={16} /></Button>
       </HoverTooltip>
     </header>
     <div className="relative h-[26rem] min-h-0 md:h-[32rem]">{body}</div>
     {/* A frame the laboratory refuses to be embedded in still "loads" (the browser shows its own error page inside), and a page
         of another origin cannot be inspected: so the way out is always at hand, not only when a failure is detected. */}
     {link.kind === "ready" && <p className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground">
-      <span>{t("ed.d.console.notShown")}</span>
-      <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={tab.busy || !allowed} onClick={() => tab.open(device)}>{t("ed.d.console.newTab")}</Button>
+      <span>{text("notShown")}</span>
+      <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={tab.busy || !allowed} onClick={() => tab.open(device)}>{text("newTab")}</Button>
     </p>}
     {tab.error !== null && <p role="alert" className="border-t border-border px-3 py-2 text-xs text-destructive">
-      {tab.error instanceof Error && tab.error.message === "popup" ? t("ed.d.console.popup") : tab.error instanceof Error && tab.error.message === "link" ? t("ed.d.console.refusedHelp") : t("ed.d.console.failedHelp")}
+      {tab.error instanceof Error && tab.error.message === "popup" ? text("popup") : tab.error instanceof Error && tab.error.message === "link" ? text("refusedHelp") : text("failedHelp")}
     </p>}
   </section>
 }

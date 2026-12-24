@@ -45,6 +45,14 @@ describe("ConsolePanel", () => {
     expect(screen.queryByText(t("ed.d.console.blocked", { device: "r1" }))).toBeNull()
   })
 
+  it("shows the screen of a virtual machine through the same panel", async () => {
+    vi.mocked(openDeployLink).mockResolvedValue(link)
+    render(<ConsolePanel {...props} device="win" access="vnc" />)
+    expect(await screen.findByTitle(t("ed.d.screen.frame", { device: "win" }))).toBeTruthy()
+    expect(openDeployLink).toHaveBeenCalledWith("d1", "win", 0, "vnc")
+    expect(screen.getByRole("button", { name: t("ed.d.screen.close") })).toBeTruthy()
+  })
+
   it("closes from its header", async () => {
     vi.mocked(openDeployLink).mockResolvedValue(link)
     render(<ConsolePanel {...props} />)

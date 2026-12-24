@@ -12,7 +12,7 @@ import type { BootstrapFormValues, DeviceFormValues } from "@/lib/editor/schemas
  * compile error until it is placed here (and the table test checks the sections are real).
  */
 export const DEVICE_FIELD_SECTION: Record<keyof DeviceFormValues, DeviceSection> = {
-  ID: "main", ClientKey: "main", Name: "main", Type: "main", Profile: "main", SecurityPreset: "main", Image: "main", ResourcePreset: "main", System: "main", Hardware: "main",
+  ID: "main", ClientKey: "main", Name: "main", Type: "main", Profile: "main", SecurityPreset: "main", Image: "main", ResourcePreset: "main", System: "main", Hardware: "main", VM: "main",
   Interfaces: "network",
   Bootstrap: "init",
   Command: "service", Args: "service", Persistence: "service", WaitReadyFile: "service",
@@ -27,7 +27,9 @@ export const BOOTSTRAP_FIELD_SECTION: Record<keyof BootstrapFormValues, DeviceSe
   Env: "service", Files: "init", Script: "init", Interpreter: "init", Timeout: "init",
 }
 
-export function deviceSectionOf(field: unknown, subfield?: unknown): DeviceSection {
+export function deviceSectionOf(field: unknown, subfield?: unknown, profile?: string): DeviceSection {
+  // A virtual machine's variables stand in “Initialization”: it has no “Service” section.
+  if (profile === "vm" && field === "Bootstrap") return "init"
   if (field === "Bootstrap") return BOOTSTRAP_FIELD_SECTION[subfield as keyof BootstrapFormValues] ?? DEVICE_FIELD_SECTION.Bootstrap
   return DEVICE_FIELD_SECTION[field as keyof DeviceFormValues] ?? "main"
 }
@@ -74,7 +76,7 @@ export function positionForDraftIssue(
   next.topologySection = device ? `device:${device.ID}` : "diagram"
   next.infraView = "diagram"
   next.openNode = device?.ID ?? ""
-  const section = deviceSectionOf(path[5], path[6])
+  const section = deviceSectionOf(path[5], path[6], device?.Profile)
   if (path[5] === "Interfaces") {
     next.devicePanel = "interfaces"
     next.interface = typeof path[6] === "number" ? path[6] : 0

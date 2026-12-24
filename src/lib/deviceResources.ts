@@ -9,7 +9,7 @@ import type { ResourcesConfig } from "@/api/exercises/capabilities"
 import { t } from "@/i18n/t"
 
 export type Amount = { CPUMillicores: number; MemoryBytes: number }
-type DeviceLike = { ResourcePreset: string }
+type DeviceLike = { ResourcePreset: string; Profile?: string }
 export type Preset = ResourcesConfig["Presets"][number]
 
 const MIB = 1024 ** 2
@@ -32,14 +32,20 @@ export function presetById(config: ResourcesConfig, id: string): Preset | null {
   return config.Presets.find((candidate) => candidate.ID === id) ?? null
 }
 
+/** The sizes a device of this profile is chosen from: a virtual machine has its own, with its own frame. */
+export function resourcesFor(profile: string | undefined, config: ResourcesConfig): ResourcesConfig {
+  return profile === "vm" && config.VM ? { ...config, ...config.VM } : config
+}
+
 /** The preset the device uses: its own, else the default one; null when the platform offers neither. */
 export function devicePreset(device: DeviceLike, config: ResourcesConfig): Preset | null {
-  return presetById(config, device.ResourcePreset) ?? presetById(config, config.DefaultPreset)
+  const sizes = resourcesFor(device.Profile, config)
+  return presetById(sizes, device.ResourcePreset) ?? presetById(sizes, sizes.DefaultPreset)
 }
 
 /** The preset id the picker shows as chosen. */
 export function selectedPreset(device: DeviceLike, config: ResourcesConfig): string {
-  return device.ResourcePreset || config.DefaultPreset
+  return device.ResourcePreset || resourcesFor(device.Profile, config).DefaultPreset
 }
 
 /** What the device reserves. */

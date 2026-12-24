@@ -8,12 +8,11 @@ import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import type { DeviceSection } from "@/lib/editorPosition"
 import { deliveriesOfTask } from "@/lib/editor/refs"
-import { devicePreset } from "@/lib/deviceResources"
+import { devicePreset, outsideFrame, resourcesFor } from "@/lib/deviceResources"
 import { amountLabel, blocksLabel } from "@/lib/presetLabels"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { gatewayKindOf, isGatewayType } from "@/lib/gatewayTypes"
 import { shortForwardingPort } from "@/lib/topologyPorts"
-import { outsideFrame } from "@/lib/deviceResources"
 import { parsePlatformRef } from "../../ImageUpload"
 import { useResourcesConfig } from "../../ResourcesConfigContext"
 import { profileKeepsState } from "@/lib/editor/schemas/infra"
@@ -76,7 +75,7 @@ export function NodePanel({ variantIndex, nodeKey, readOnly, readOnlyReason, onC
     const init = [device.Bootstrap.Files.length ? t("ed.c.panel.files", { n: device.Bootstrap.Files.length }) : "", device.Bootstrap.Script ? t("ed.c.panel.script") : ""].filter(Boolean)
     const service = [device.Command.length ? t("ed.c.panel.ownCommand") : t("ed.c.panel.imageCommand"), device.Bootstrap.Env.length ? t("ed.c.panel.vars", { n: device.Bootstrap.Env.length }) : t("ed.c.panel.noVars"),
       [device.WaitReadyFile ? t("ed.c.panel.readySignal") : "", profileKeepsState(device.Profile) && device.Persistence?.Enabled ? t("ed.c.panel.persist") : ""].filter(Boolean).join(", ")].filter(Boolean)
-    const access = device.Access.map((entry) => entry.Kind === "http" ? t("ed.c.panel.accessWeb", { protocol: entry.Protocol, port: entry.Port }) : entry.Kind === "terminal" ? t("ed.c.panel.accessTerminal") : entry.Kind.toUpperCase())
+    const access = device.Access.map((entry) => entry.Kind === "http" ? t("ed.c.panel.accessWeb", { protocol: entry.Protocol, port: entry.Port }) : entry.Kind === "terminal" ? t("ed.c.panel.accessTerminal") : entry.Kind === "vnc" ? t("ed.c.vm.screen") : entry.Kind.toUpperCase())
     const related = tasks.flatMap((task, index) => {
       if (!task.Key && task.Check?.Kind !== "state") return []
       const parts: string[] = []
@@ -90,7 +89,7 @@ export function NodePanel({ variantIndex, nodeKey, readOnly, readOnlyReason, onC
       { key: "image", label: t("ed.c.panel.image"), onSelect: open("main"), value: image ? <span className="font-mono text-[13px]">{platform?.name ?? image}</span> : muted(t("ed.c.panel.imageEmpty")) },
       { key: "profile", label: t("ed.c.panel.profile"), onSelect: open("main"), value: t(`ed.c.profile.${device.Profile}`) },
       { key: "resources", label: t("ed.c.panel.resources"), onSelect: open("main"), value: preset && config
-        ? <>{t(`exercises.res.preset.${preset.ID}`)}, {blocksLabel(preset.Blocks)} · {amountLabel(preset.CPUMillicores, preset.MemoryBytes)}{outsideFrame(preset.Blocks, config) && <span className="ml-1 text-[var(--ib-warn)]">{t("exercises.res.tag.approval")}</span>}</>
+        ? <>{t(`exercises.res.preset.${preset.ID}`)}, {blocksLabel(preset.Blocks)} · {amountLabel(preset.CPUMillicores, preset.MemoryBytes)}{outsideFrame(preset.Blocks, resourcesFor(device.Profile, config)) && <span className="ml-1 text-[var(--ib-warn)]">{t("exercises.res.tag.approval")}</span>}</>
         : device.ResourcePreset ? t("admin.exTopo.resourcesPreset", { preset: device.ResourcePreset }) : muted(t("admin.exTopo.resourcesDefault")) },
       { key: "interfaces", label: t("ed.c.panel.interfaces"), onSelect: open("network"), value: device.Interfaces.length
         ? <>{device.Interfaces.map((iface) => <span key={iface.Name} className="block"><span className="font-mono text-[13px]">{iface.Name}</span> {ifaceWords(iface.IP)}</span>)}</> : muted(t("ed.c.panel.none")) },

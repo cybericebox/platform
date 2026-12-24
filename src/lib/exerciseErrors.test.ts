@@ -18,7 +18,7 @@ import {
   ERR_EXERCISE_IN_USE,
   archiveErrorDetail,
   ARCHIVE_CONTENT_ERROR_CODES,
-  deviceImageErrorTarget,
+  deviceErrorTarget,
 } from './exerciseErrors'
 
 function apiError(status: number, code: number, message: string): ApiError {
@@ -157,15 +157,27 @@ describe('test lab reservation errors', () => {
   })
 })
 
-describe('deviceImageErrorTarget', () => {
+describe('deviceErrorTarget', () => {
   const variants = [{ Topology: { Devices: [{ Name: 'web' }] } }, { Topology: { Devices: [{ Name: 'db' }, { Name: 'web' }] } }]
   const error = (context: Record<string, unknown>, code = 22831) => new ApiError(400, { Status: { Code: code, Message: 'bad image', Context: context } }, 'bad image')
   it('points at the device image named by its 1-based variant and device name', () => {
-    expect(deviceImageErrorTarget(error({ variant: 2, device: 'web' }), variants)).toEqual({ variantIndex: 1, deviceIndex: 1 })
+    expect(deviceErrorTarget(error({ variant: 2, device: 'web' }), variants)).toEqual({ variantIndex: 1, deviceIndex: 1, field: "Image" })
   })
   it('gives nothing for another error or an unknown place', () => {
-    expect(deviceImageErrorTarget(error({ variant: 2, device: 'web' }, 20916), variants)).toBeNull()
-    expect(deviceImageErrorTarget(error({ variant: 3, device: 'web' }), variants)).toBeNull()
-    expect(deviceImageErrorTarget(error({ variant: 1, device: 'cache' }), variants)).toBeNull()
+    expect(deviceErrorTarget(error({ variant: 2, device: 'web' }, 20916), variants)).toBeNull()
+    expect(deviceErrorTarget(error({ variant: 3, device: 'web' }), variants)).toBeNull()
+    expect(deviceErrorTarget(error({ variant: 1, device: 'cache' }), variants)).toBeNull()
+  })
+})
+
+describe("a refused launch setting", () => {
+  const variants = [{ Topology: { Devices: [{ Name: "win" }] } }]
+  const refused = (context: Record<string, string>) => new ApiError(400, { Status: { Code: 23506, Context: context } }, "x")
+
+  it("points at the field the server names, in the only variant when it names none", () => {
+    expect(deviceErrorTarget(refused({ device: "win", field: "bootstrap", reason: "windows_no_delivery" }), variants)).toEqual({ variantIndex: 0, deviceIndex: 0, field: "Bootstrap.Script" })
+    expect(deviceErrorTarget(refused({ device: "win", field: "access[1].kind", reason: "vm_web" }), variants)?.field).toBe("Access")
+    expect(deviceErrorTarget(refused({ device: "win", field: "vm.firmware" }), variants)?.field).toBe("VM.Firmware")
+    expect(deviceErrorTarget(refused({ device: "gone", field: "image" }), variants)).toBeNull()
   })
 })

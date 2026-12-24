@@ -30,6 +30,23 @@ export function lexical(text: string) {
 
 const iface = (Name: string, IP: Record<string, unknown>) => ({ Name, IP })
 
+const GIB = 1024 ** 3
+
+/** The sizes of a virtual machine, as the capabilities give them. */
+export function FIXTURE_VM_RESOURCES(containers: { Block: { CPUMillicores: number; MemoryBytes: number } }) {
+  const size = (ID: string, cpu: number) => ({ ID, Blocks: cpu * 8, CPUMillicores: cpu * 1000, MemoryBytes: cpu * 2 * GIB })
+  return { Presets: [size("vm-small", 1), size("vm-medium", 2), size("vm-large", 4), size("vm-max", 8)], DefaultPreset: "vm-medium", Frame: containers.Block, Ceiling: containers.Block, FrameBlocks: 32, CeilingBlocks: 64 }
+}
+
+/** Adds the machine «win», wired to the switch, to every variant. */
+export function withVirtualMachine(draft: ReturnType<typeof buildDraft>) {
+  for (const variant of draft.Variants) {
+    const win = { ID: "d0000000-0000-4000-8000-0000000000f1", Name: "win", Type: "node", Profile: "vm", System: "windows", Image: "platform/windows-server:2022", ResourcePreset: "vm-large", Interfaces: [iface("eth0", { Type: "dhcp" })], Access: [{ Kind: "vnc" }], VM: { Firmware: "uefi", DiskSizeGiB: 40, ClipboardAgent: true } }
+    variant.Topology.Devices.push(win as never)
+    variant.Topology.Connections.push({ Endpoints: [{ Kind: "device", DeviceID: D.sw1, Interface: "GigabitEthernet0/3" }, { Kind: "device", DeviceID: win.ID, Interface: "eth0" }] } as never)
+  }
+}
+
 function topology() {
   return {
     Variables: [{ Name: "admin_password", Template: "[a-z0-9]{12}" }, { Name: "app_title", Value: "Internal portal" }],
@@ -75,7 +92,7 @@ function topology() {
       { Endpoints: [{ Kind: "device", DeviceID: D.hub1, Interface: "GigabitEthernet0/2" }, { Kind: "device", DeviceID: D.sw1, Interface: "GigabitEthernet0/1" }] },
       { Endpoints: [{ Kind: "device", DeviceID: D.sw1, Interface: "GigabitEthernet0/2" }, { Kind: "device", DeviceID: D.out, Interface: "eth0" }] },
     ],
-    VisualRender: { icons: { [D.r1]: "router", [D.r2]: "router" }, positions: { [D.attack]: { x: 0.08, y: 0.2 }, [D.r1]: { x: 0.26, y: 0.2 }, [D.r2]: { x: 0.44, y: 0.2 }, [D.srv]: { x: 0.62, y: 0.2 }, [D.hub1]: { x: 0.44, y: 0.55 }, [D.sw1]: { x: 0.62, y: 0.55 }, [D.out]: { x: 0.62, y: 0.85 } } },
+    VisualRender: { icons: { [D.r1]: "router", [D.r2]: "router", [D.srv]: "web", [D.sw1]: "switch-l3" }, positions: { [D.attack]: { x: 0.08, y: 0.2 }, [D.r1]: { x: 0.26, y: 0.2 }, [D.r2]: { x: 0.44, y: 0.2 }, [D.srv]: { x: 0.62, y: 0.2 }, [D.hub1]: { x: 0.44, y: 0.55 }, [D.sw1]: { x: 0.62, y: 0.55 }, [D.out]: { x: 0.62, y: 0.85 } } },
   }
 }
 

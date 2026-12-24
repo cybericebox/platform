@@ -30,7 +30,7 @@ export function updateSharedTask(form: Form, taskIndex: number, change: (task: T
 
 /** The first node device of a variant (the default device of a new condition), or "". */
 export function firstNodeDeviceId(form: Form, variantIndex: number): string {
-  return form.getValues(`Variants.${variantIndex}.Topology.Devices`)?.find((device) => device.Type === "node")?.ID ?? ""
+  return form.getValues(`Variants.${variantIndex}.Topology.Devices`)?.find((device) => device.Type === "node" && device.Profile !== "vm")?.ID ?? ""
 }
 
 export type CheckChoice = "flag" | "text" | "one" | "many" | "match" | "state"

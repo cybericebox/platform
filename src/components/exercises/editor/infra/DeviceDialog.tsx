@@ -49,8 +49,13 @@ export function DeviceDialog({ variantIndex, deviceIndex, section, onSection, on
   const name = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}.Name` })
   const newVariable = useNewVariable(variantIndex)
   const props = { variantIndex, deviceIndex, disabled: readOnly }
-  const kind = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}`, compute: (device) => ({ Type: device?.Type ?? "node", System: device?.System ?? "linux", ports: (device?.ConsolePorts?.length ?? 0) + (device?.SerialPorts?.length ?? 0) }) })
-  const sections = DEVICE_SECTIONS.filter((item) => item.id !== "ports" || canHavePorts(kind) || kind.ports > 0)
+  const kind = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices.${deviceIndex}`, compute: (device) => ({ Type: device?.Type ?? "node", Profile: device?.Profile ?? "container", System: device?.System ?? "linux", bootstrap: (device?.Bootstrap?.Files?.length ?? 0) + (device?.Bootstrap?.Env?.length ?? 0) + (device?.Bootstrap?.Script ? 1 : 0), ports: (device?.ConsolePorts?.length ?? 0) + (device?.SerialPorts?.length ?? 0) }) })
+  // A virtual machine has no service command or ports of ours; a Windows one gets no files or script (the section stays while
+  // some are left to remove).
+  const vm = kind.Profile === "vm"
+  const sections = DEVICE_SECTIONS.filter((item) => item.id === "ports" ? !vm && (canHavePorts(kind) || kind.ports > 0)
+    : item.id === "service" ? !vm
+    : item.id !== "init" || !vm || kind.System !== "windows" || kind.bootstrap > 0)
   const current = sections.find((item) => item.id === section) ?? sections[0]
 
   return <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
@@ -79,7 +84,7 @@ export function DeviceDialog({ variantIndex, deviceIndex, section, onSection, on
           {current.id === "main" && <MainSection {...props} linkedBaseIndex={linkedBaseIndex} imageDisabled={imageEditable ? false : undefined} />}
           {current.id === "network" && <NetworkSection {...props} />}
           {current.id === "ports" && <PortsSection {...props} />}
-          {current.id === "init" && <InitSection {...props} requestVariable={newVariable.request} />}
+          {current.id === "init" && <InitSection {...props} requestVariable={newVariable.request} onOpenVariables={onOpenVariables} />}
           {current.id === "service" && <ServiceSection {...props} onOpenVariables={onOpenVariables} requestVariable={newVariable.request} />}
           {current.id === "access" && <AccessSection {...props} />}
         </div>

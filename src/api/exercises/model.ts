@@ -182,6 +182,11 @@ export type AccessDTO = {
 export type DeviceProfile = "container" | "microvm" | "vm"
 export type DeviceSystem = "linux" | "windows"
 export type DeviceHardware = "fast" | "compatible"
+export type DeviceFirmware = "bios" | "uefi"
+/** The settings of a virtual machine (vm profile only); an absent key is its default: BIOS, 20 GiB, no clipboard. */
+export type DeviceVMDTO = { Firmware?: DeviceFirmware; DiskSizeGiB?: number; ClipboardAgent?: boolean }
+export const MAX_VM_DISK_GIB = 1024
+export const MAX_VM_INTERFACES = 8
 
 export type EnvVarDTO = {
   Name: string
