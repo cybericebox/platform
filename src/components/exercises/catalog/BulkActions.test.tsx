@@ -14,7 +14,7 @@ import { bulkArchive, bulkUnarchive } from "@/api/exercises/bulk"
 import { toast } from "@/components/ui/toast"
 import { BulkActions } from "./BulkActions"
 
-const RIGHTS: ExercisePermissions = { CanRead: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
+const RIGHTS: ExercisePermissions = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
 
 function row(id: string, patch: Partial<ExerciseListItem> = {}): ExerciseListItem {
   return {
@@ -44,7 +44,7 @@ describe("catalog bulk actions", () => {
     expect(screen.queryByRole("button", { name: "exercises.bulk.access.action" })).not.toBeInTheDocument()
     unmount()
 
-    setup([row("v", { Permissions: { ...RIGHTS, CanEdit: false, CanManageAccess: false, CanExport: false } })], false)
+    setup([row("v", { Permissions: { ...RIGHTS, CanEdit: false, CanArchive: false, CanManageAccess: false, CanExport: false } })], false)
     for (const name of ["exercises.bulk.archive.action", "exercises.bulk.unarchive.action", "exercises.bulk.access.action", "admin.ex.selection.export"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
     }
@@ -105,7 +105,7 @@ describe("catalog bulk actions", () => {
 
   it("archives only the tasks the user may edit and counts the rest as skipped with their reasons", async () => {
     vi.mocked(bulkArchive).mockImplementation(async (ids) => ids.map((ID) => ({ ID, Exercise: card(ID, "2026-10-19T10:00:00Z"), Code: 0 })))
-    setup([row("a"), row("b", { Permissions: { ...RIGHTS, CanEdit: false } }), row("c", { ArchivedAt: "2026-10-01T00:00:00Z", Status: "archived" })])
+    setup([row("a"), row("b", { Permissions: { ...RIGHTS, CanEdit: false, CanArchive: false } }), row("c", { ArchivedAt: "2026-10-01T00:00:00Z", Status: "archived" })])
     fireEvent.click(screen.getByRole("button", { name: "exercises.bulk.archive.action" }))
     const dialog = screen.getByRole("dialog")
     expect(within(dialog).getByText('exercises.bulk.archive.title {"count":1}')).toBeInTheDocument()
@@ -117,7 +117,7 @@ describe("catalog bulk actions", () => {
   })
 
   it("hides an action no selected task allows in its state", () => {
-    setup([row("a", { ArchivedAt: "2026-10-01T00:00:00Z", Permissions: { ...RIGHTS, CanEdit: false } }), row("b")])
+    setup([row("a", { ArchivedAt: "2026-10-01T00:00:00Z", Permissions: { ...RIGHTS, CanEdit: false, CanArchive: false } }), row("b")])
     expect(screen.getByRole("button", { name: "exercises.bulk.archive.action" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "exercises.bulk.unarchive.action" })).not.toBeInTheDocument()
   })

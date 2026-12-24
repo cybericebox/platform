@@ -59,6 +59,7 @@ import { useExerciseLeaveGuard } from "@/lib/useExerciseLeaveGuard"
 import { useRole } from "@/lib/useRole"
 import { useExerciseAccess } from "@/components/shell/AccessContext"
 import { getExercise } from "@/api/exercises/catalog"
+import { FileDownloadsContext } from "./AttachmentDownload"
 import { ApiError } from "@/api/client"
 import { toastApiError } from "@/components/ui/toastApiError"
 import { headerStatus } from "@/lib/catalogList"
@@ -100,7 +101,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   }
   const [loadedExercise, setLoadedExercise] = useState<Exercise | null>(null)
   const rights = editorPermissions(loadedExercise, access, can)
-  const permissions = { write: rights.write, publish: rights.publish, delete: rights.delete, export: rights.export }
+  const permissions = { write: rights.write, publish: rights.publish, delete: rights.delete, export: rights.export, archive: rights.archive }
   const [justDone, setJustDone] = useState<"created" | "published" | null>(null)
   const isVersion = versionId !== null
   const userId = me?.ID ?? null
@@ -304,7 +305,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   }
 
 
-  const testBookings = useTestBookings(permissions.write && Boolean(exerciseId))
+  const testBookings = useTestBookings(rights.test && Boolean(exerciseId))
   const [dropping, setDropping] = useState<Booking | null>(null)
   const [dropBusy, setDropBusy] = useState(false)
   const [dropError, setDropError] = useState("")
@@ -368,7 +369,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     : exercise ? { kind: exerciseBadgeKind({ ...exercise, HasChanges: !readOnly && unpublishedWork }) } : null
 
   const resourcesButton = infraAllowed ? <TopologyResourcesButton form={editor.draftForm} exerciseId={exercise?.ID ?? null} resources={editor.version?.Resources ?? null} elevation={editor.version?.Elevation ?? null}
-    config={resourcesConfig} canRequest={editing} canPublish={permissions.publish}
+    config={resourcesConfig} canRequest={editing && rights.requestResources} canPublish={permissions.publish}
     flush={() => editor.autosave.flush()} onRequested={editor.setElevation} onPickBlock={pickDeviceBlock}
     isVm={(issue) => editor.draftForm.getValues("Variants").some((variant) => variant.Topology.Devices.some((device) => device.ID === issue.DeviceID && device.Profile === "vm"))} /> : undefined
   const pageData = {
@@ -380,7 +381,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     viewing: !editing && Boolean(exercise),
   }
 
-  return <ExerciseIdProvider value={exercise?.ID ?? exerciseId}><DevicePersistenceProvider value={devicePersistence}><ResourcesConfigProvider value={resourcesConfig}><ResourcesConfigLoadingProvider value={permissions.write && !isVersion && !capabilitiesDone}><EditorPositionProvider position={position} onChange={updatePosition}>
+  return <FileDownloadsContext.Provider value={rights.downloadFiles}><ExerciseIdProvider value={exercise?.ID ?? exerciseId}><DevicePersistenceProvider value={devicePersistence}><ResourcesConfigProvider value={resourcesConfig}><ResourcesConfigLoadingProvider value={permissions.write && !isVersion && !capabilitiesDone}><EditorPositionProvider position={position} onChange={updatePosition}>
     <LabCapabilitiesProvider value={labCapabilities}><GatewayLimitProvider value={maxGateways}><ConsoleCablesAvailableProvider value={consoleCables}><KernelLogAvailableProvider value={kernelLog}>
     <EditorProvider form={editor.draftForm} exerciseId={exercise?.ID ?? null} disabled={!editing || actions.busy} infrastructureBlocked={!infraAllowed} showNotes={showNotes}
       resources={resourcesButton} page={pageData} onGoToField={goToField} apiRef={editorApi}>
@@ -398,7 +399,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         revertable={Boolean(exercise?.PublishedVersionID && exercise.HasChanges)}
         busy={actions.busy || editor.replacementActive}
         running={actions.running}
-        testAvailable={permissions.write}
+        testAvailable={rights.test}
         usageEvents={actions.usageEvents.map((event) => event.Name)}
         onRetrySave={() => void editor.autosave.flush()}
         onCancelNew={(event) => {
@@ -445,7 +446,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         </div>
       )}
       {editor.replacementActive && <div className="exercise-import-strip" role="status"><span><Spinner size="sm" />{replacementError ? t(replacementError) : (editor.replacementRecovery?.state === "unknown" || editor.replacementRecovery?.jobID && !replacementJob ? t("admin.exImport.update.unknown") : replacementJob?.state === "running" ? importStageText(replacementJob) : t("admin.exImport.update.fenced"))}</span><Button type="button" variant="outline" size="sm" onClick={() => { setReplacementError(null); setDialog("import") }}>{t("admin.exImport.update.reopen")}</Button></div>}
-      {readOnly && <ReadOnlyBanner returnUrl={returnUrl} />}
+      {readOnly && <ReadOnlyBanner returnUrl={returnUrl} hasEvents={access === null || access.Events.length > 0} />}
       {returnUrl && justDone && <EventReturnCallout returnUrl={returnUrl} kind={justDone} />}
       {!infraAllowed && !readOnly && <InfrastructureBlockedNote />}
       {isVersion && version && exercise && <VersionBanner
@@ -455,7 +456,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         onBack={() => void actions.openVersion(null)}
         onRestore={() => { actions.clearConfirmError(); setDialog("restore") }} />}
       {!isVersion && editor.conflict && <DraftConflictBanner conflict={editor.conflict} onReload={() => { setReloadError(""); setDialog("reload") }} />}
-      {!isVersion && archived && <ArchivedBanner canUnarchive={permissions.write} busy={actions.busy} unarchiving={actions.running === "unarchive"} onUnarchive={() => void actions.unarchive()} />}
+      {!isVersion && archived && <ArchivedBanner canUnarchive={permissions.archive} busy={actions.busy} unarchiving={actions.running === "unarchive"} onUnarchive={() => void actions.unarchive()} />}
       <Form {...editor.draftForm}>
         {/* Image uploads live here, above the device cards: collapsing or switching panels never stops one; leaving the editor does. */}
         <ImageUploadsProvider canWrite={permissions.write && !readOnly} flush={() => editor.autosave.flush()} onNeedName={showNameField}>
@@ -526,5 +527,5 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
       onConfirm={() => { setLeaveOffline(false); leave.finishLeave() }} />
     </EditorProvider>
     </KernelLogAvailableProvider></ConsoleCablesAvailableProvider></GatewayLimitProvider></LabCapabilitiesProvider>
-  </EditorPositionProvider></ResourcesConfigLoadingProvider></ResourcesConfigProvider></DevicePersistenceProvider></ExerciseIdProvider>
+  </EditorPositionProvider></ResourcesConfigLoadingProvider></ResourcesConfigProvider></DevicePersistenceProvider></ExerciseIdProvider></FileDownloadsContext.Provider>
 }

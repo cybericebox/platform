@@ -24,6 +24,15 @@ export type ExercisePermissions = {
   CanPublish: boolean
   CanDelete: boolean
   CanManageAccess: boolean
+  /** What the person holds on this module. */
+  CanViewFlags: boolean
+  CanCopy: boolean
+  CanArchive: boolean
+  CanTest: boolean
+  CanViewUsage: boolean
+  CanUse: boolean
+  CanRequestResources: boolean
+  CanDownloadFiles: boolean
   CanPropose: boolean
   CanExport: boolean
 }

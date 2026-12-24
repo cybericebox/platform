@@ -680,6 +680,15 @@ describe('exercises catalog — W4 scope, rights and badges', () => {
     expect(screen.queryByRole('button', { name: /^exercises\.filter\.infra/ })).not.toBeInTheDocument()
   })
 
+  it('lists every storage for a person whose only right is a granted module, with no create or import', async () => {
+    h.access = { ...manager, Events: [], CanImport: false, CanCreateCatalog: false, HasModuleGrants: true }
+    render(<Page />)
+    await screen.findByText('SQLi basics')
+    expect(mockList.mock.calls.at(-1)![0]).not.toHaveProperty('scope')
+    expect(screen.queryByRole('button', { name: 'exercises.catalog.create' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'exercises.catalog.importTip' })).toBeNull()
+  })
+
   it('names the event of an event module, shows one short status per row and the infrastructure icon', async () => {
     mockList.mockResolvedValue({ Items: [
       { ...item, ID: 'e1', Name: 'Event one', Scope: 'event', OwnerEventID: 'ev1', OwnerEventName: 'Winter CTF', Infrastructure: true, HasPublished: true, HasDraft: true },
@@ -737,7 +746,7 @@ describe('exercises catalog — W4 scope, rights and badges', () => {
 
   it('gives moderators their events, event scope by default, import into them and export of their own tasks only', async () => {
     h.access = manager
-    const rights = { CanRead: true, CanEdit: false, CanPublish: false, CanDelete: false, CanManageAccess: false, CanPropose: false, CanExport: false }
+    const rights = { CanRead: true, CanViewFlags: false, CanCopy: true, CanArchive: false, CanTest: false, CanViewUsage: true, CanUse: true, CanRequestResources: false, CanDownloadFiles: true, CanEdit: false, CanPublish: false, CanDelete: false, CanManageAccess: false, CanPropose: false, CanExport: false }
     mockList.mockResolvedValue({ Items: [
       { ...item, ID: 'own', Name: 'Own task', Scope: 'event', OwnerEventID: 'ev1', Permissions: { ...rights, CanEdit: true, CanExport: true } },
       { ...item, ID: 'cat', Name: 'Catalog task', Permissions: rights },

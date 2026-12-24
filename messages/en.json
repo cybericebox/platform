@@ -1080,6 +1080,7 @@
   "exercises.propose.noteTooLong": "Up to 2000 characters",
   "exercises.propose.submit": "Send",
   "exercises.propose.sent": "Proposal sent",
+  "exercises.readOnly.published": "A catalog module, its published version.",
   "exercises.readOnly.banner": "Catalog module, published version. To adapt it, use “Create an event copy” on the event “Modules” page.",
   "exercises.readOnly.toEvent": "Open event modules",
   "exercises.return.created": "Module created. Publish it to add it to the event.",

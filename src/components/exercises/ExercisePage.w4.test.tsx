@@ -48,10 +48,11 @@ import { listModuleGrants, setModuleAuthor } from "@/api/exercises/grants"
 import { ApiError } from "@/api/client"
 import { getDraft, getVersion, listVersions, saveDraft } from "@/api/exercises/versions"
 import { OWNERSHIP } from "@/test/exerciseFixtures"
+import { MODULE_ROLE_PERMISSIONS } from "@/test/modulePermissions"
 import { ExercisePage } from "./ExercisePage"
 
-const all = { CanRead: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
-const managerRights = { CanRead: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: false, CanPropose: true, CanExport: false }
+const all = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
+const managerRights = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: false, CanPropose: true, CanExport: false }
 const base: Exercise = {
   ...OWNERSHIP,
   ID: "ex-1", Name: "Web 101", Description: "", Tags: [], DraftVersionID: null, PublishedVersionID: "pub-1",
@@ -64,11 +65,11 @@ const version: Version = {
   Topology: { Variables: [], Devices: [], Connections: [], VisualRender: null } }],
 }
 const managerAccess: ExerciseAccess = {
-  IsAdmin: false, CanCreateCatalog: false, CanPublish: false, CanDelete: false, CanExport: true, CanImport: true,
+  IsAdmin: false, CanCreateCatalog: false, CanPublish: false, CanDelete: false, CanExport: true, CanImport: true, HasModuleGrants: false,
   Events: [{ ID: "ev1", Name: "Winter CTF", Tag: "winter", CanWrite: true, InfrastructureAllowed: false },
     { ID: "ev2", Name: "Spring Cup", Tag: "spring", CanWrite: true, InfrastructureAllowed: true }],
 }
-const adminAccess: ExerciseAccess = { IsAdmin: true, CanCreateCatalog: true, CanPublish: true, CanDelete: true, CanExport: true, CanImport: true, Events: [] }
+const adminAccess: ExerciseAccess = { IsAdmin: true, CanCreateCatalog: true, CanPublish: true, CanDelete: true, CanExport: true, CanImport: true, HasModuleGrants: false, Events: [] }
 
 beforeEach(() => {
   vi.useRealTimers()
@@ -208,6 +209,31 @@ describe("exercise editor — W4 rights", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "exercises.grants.handOver" }))
     await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/"))
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ["module_owner", { edit: true, test: true, archive: true, export: true, access: true }],
+    ["catalog_editor", { edit: true, test: true, archive: true, export: false, access: false }],
+    ["catalog_reader", { edit: false, test: false, archive: false, export: false, access: false }],
+    ["module_uses", { edit: false, test: false, archive: false, export: false, access: false }],
+  ] as const)("shows a person with only %s on the module what that role allows", async (role, shown) => {
+    h.access = { ...adminAccess, IsAdmin: false, CanCreateCatalog: false, CanImport: false, CanExport: false, HasModuleGrants: true, Events: [] }
+    vi.mocked(getExercise).mockResolvedValue({ ...base, Permissions: MODULE_ROLE_PERMISSIONS[role] })
+    render(<ExercisePage exerciseId="ex-1" versionId={null} />)
+    await screen.findByRole("heading", { level: 1 })
+    await waitFor(() => expect(Boolean(screen.queryByRole("button", { name: "admin.exPage.action.edit" }))).toBe(shown.edit))
+    expect(Boolean(screen.queryByRole("button", { name: "admin.exPage.action.test" }))).toBe(shown.test)
+    const more = screen.queryByRole("button", { name: "admin.exPage.action.more" })
+    expect(Boolean(more)).toBe(shown.edit)
+    if (!more) {
+      expect(screen.getByText("exercises.readOnly.published")).toBeInTheDocument()
+      return
+    }
+    fireEvent.keyDown(more, { key: "ArrowDown" })
+    await screen.findByRole("menu")
+    expect(Boolean(screen.queryByRole("menuitem", { name: "admin.exPage.action.archive" }))).toBe(shown.archive)
+    expect(Boolean(screen.queryByRole("menuitem", { name: "admin.exPage.action.export" }))).toBe(shown.export)
+    expect(Boolean(screen.queryByRole("menuitem", { name: "exercises.grants.menu" }))).toBe(shown.access)
   })
 
   it("lets full access open the access list of a catalog module it did not write", async () => {

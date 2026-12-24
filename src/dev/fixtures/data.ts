@@ -182,7 +182,7 @@ export function buildExercise() {
     CreatedAt: NOW, CreatedBy: "u-fixture", AuthorName: "Test Author", UpdatedAt: NOW, UpdatedBy: "u-fixture", UpdatedByName: "Test Author",
     Scope: "catalog", OwnerEventID: null, OwnerEventName: "", OwnerEvent: null,
     OriginEventID: null, ForkedFrom: null, Infrastructure: true, UsesConsole: true, ResourceHeavy: false, PendingProposalID: null,
-    Permissions: { CanRead: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true },
+    Permissions: { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true },
   }
 }
 

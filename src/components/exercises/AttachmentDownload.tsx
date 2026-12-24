@@ -1,7 +1,7 @@
 "use client"
 
 import { useLang, useT } from "@/i18n/useT"
-import { useRef, useState } from "react"
+import { createContext, useContext, useRef, useState } from "react"
 import { Download } from "lucide-react"
 import { apiGetBlob } from "@/api/client"
 import { downloadBlob } from "@/lib/downloadBlob"
@@ -10,6 +10,9 @@ import { formatBytes } from "@/lib/formatBytes"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/utils/cn"
+
+/** Whether the person may download the files of the module on screen; without it a file is only named. */
+export const FileDownloadsContext = createContext(true)
 
 /** Downloads an attachment under its name in the task (cookie-auth blob); busy and error for the caller to show. */
 export function useAttachmentDownload(file: { FileID: string; Name: string }) {
@@ -33,6 +36,8 @@ export function useAttachmentDownload(file: { FileID: string; Name: string }) {
 export function AttachmentDownload({ file, size, className }: { file: { FileID: string; Name: string }; size?: number; className?: string }) {
   const t = useT()
   const { download, busy, error } = useAttachmentDownload(file)
+  const allowed = useContext(FileDownloadsContext)
+  if (!allowed) return <p className={cn("min-w-0 flex-1 truncate py-2 text-sm", className)}>{file.Name}</p>
   return <div className={cn("min-w-0 flex-1", className)}>
     <HoverTooltip text={t("admin.exFiles.download")} className="flex"><button type="button" onClick={() => void download()} disabled={busy} aria-busy={busy || undefined}
       aria-label={t(busy ? "admin.exFiles.downloading" : "admin.exTest.downloadFile", { name: file.Name })}

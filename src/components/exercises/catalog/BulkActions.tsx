@@ -36,7 +36,7 @@ export function summarize(items: BulkItem[], local: { reason: string; count: num
   return { changed: items.filter((item) => item.Exercise).length, skipped: reasons.reduce((sum, item) => sum + item.count, 0), reasons }
 }
 
-const canEdit = (item: ExerciseListItem) => Boolean(item.Permissions?.CanEdit)
+const canArchive = (item: ExerciseListItem) => Boolean(item.Permissions?.CanArchive)
 
 /**
  * The bar over the catalog table for the selected tasks: export, “Archive”, “Unarchive”.
@@ -52,7 +52,7 @@ export function localSkips(kind: Kind, selected: ExerciseListItem[]): { reason: 
   const inState = (item: ExerciseListItem) => Boolean(item.ArchivedAt) !== archiving
   return [
     { reason: t(archiving ? "exercises.bulk.reason.alreadyArchived" : "exercises.bulk.reason.notArchived"), count: count((item) => !inState(item)) },
-    { reason: noRights, count: count((item) => inState(item) && !canEdit(item)) },
+    { reason: noRights, count: count((item) => inState(item) && !canArchive(item)) },
   ]
 }
 
@@ -70,8 +70,8 @@ export function BulkActions({ selected, canExport, atLimit, onExport, onClear, o
   const [dialog, setDialog] = useState<Kind | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [summary, setSummary] = useState<Summary | null>(null)
-  const toArchive = selected.filter((item) => !item.ArchivedAt && canEdit(item))
-  const toUnarchive = selected.filter((item) => item.ArchivedAt && canEdit(item))
+  const toArchive = selected.filter((item) => !item.ArchivedAt && canArchive(item))
+  const toUnarchive = selected.filter((item) => item.ArchivedAt && canArchive(item))
   const showExport = selected.every((item) => item.Permissions ? item.Permissions.CanExport : canExport)
   const label = t("admin.ex.selection.count", { count: selected.length })
 
