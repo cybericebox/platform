@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 )
@@ -29,10 +28,10 @@ type CatalogTask struct {
 
 // TaskCatalog reads the catalog tasks used by the events that start in
 // [from, to), most used first (at most limit) and the size of the whole
-// result. An empty category or level means no filter.
-func (r *Repository) TaskCatalog(ctx context.Context, from, to time.Time, category, level string, limit int32) (rows []CatalogTask, total int64, err error) {
+// result. An empty list means no filter.
+func (r *Repository) TaskCatalog(ctx context.Context, from, to time.Time, categories, levels []string, limit int32) (rows []CatalogTask, total int64, err error) {
 	list, err := r.q.ListPlatformAnalyticsTaskCatalog(ctx, postgres.ListPlatformAnalyticsTaskCatalogParams{
-		FromAt: from, ToAt: to, Category: taskFilterText(category), Level: taskFilterText(level), RowLimit: limit,
+		FromAt: from, ToAt: to, Categories: filterList(categories), Levels: filterList(levels), RowLimit: limit,
 	})
 	if err != nil {
 		return nil, 0, err
@@ -60,4 +59,5 @@ func (r *Repository) TaskCategories(ctx context.Context, from, to time.Time) ([]
 	return r.q.ListPlatformAnalyticsTaskCategories(ctx, postgres.ListPlatformAnalyticsTaskCategoriesParams{FromAt: from, ToAt: to})
 }
 
-func taskFilterText(value string) pgtype.Text { return pgtype.Text{String: value, Valid: value != ""} }
+// filterList is never NULL: an empty filter is an empty array.
+func filterList(values []string) []string { return append([]string{}, values...) }

@@ -251,6 +251,59 @@ func (q *Queries) GetNotificationBroadcast(ctx context.Context, id uuid.UUID) (G
 	return i, err
 }
 
+const listBroadcastAudienceNames = `-- name: ListBroadcastAudienceNames :many
+SELECT 'event'::text AS kind, e.id::text AS key, e.name::text AS name, true AS live
+FROM events e
+WHERE e.id = ANY($1::uuid[])
+UNION ALL
+SELECT 'group', g.id::text, g.name::text, g.archived_at IS NULL
+FROM access_groups g
+WHERE g.id = ANY($2::uuid[])
+UNION ALL
+SELECT 'role', r.key, r.name::text, true
+FROM access_roles r
+WHERE r.event_id IS NULL AND r.key = ANY($3::text[])
+`
+
+type ListBroadcastAudienceNamesParams struct {
+	EventIds []uuid.UUID `json:"event_ids"`
+	GroupIds []uuid.UUID `json:"group_ids"`
+	Roles    []string    `json:"roles"`
+}
+
+type ListBroadcastAudienceNamesRow struct {
+	Kind string `json:"kind"`
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	Live bool   `json:"live"`
+}
+
+// The names of the events, groups and platform roles an audience points at. live = it can still be chosen.
+func (q *Queries) ListBroadcastAudienceNames(ctx context.Context, arg ListBroadcastAudienceNamesParams) ([]ListBroadcastAudienceNamesRow, error) {
+	rows, err := q.db.Query(ctx, listBroadcastAudienceNames, arg.EventIds, arg.GroupIds, arg.Roles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBroadcastAudienceNamesRow{}
+	for rows.Next() {
+		var i ListBroadcastAudienceNamesRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.Key,
+			&i.Name,
+			&i.Live,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBroadcastDeliveries = `-- name: ListBroadcastDeliveries :many
 SELECT d.id                             AS dispatch_id,
        d.recipient_user_id,
@@ -580,14 +633,37 @@ WHERE status = 'active'
                 WHERE h.user_id = users.id AND h.event_id IS NULL AND h.role_key = ANY($2::text[]))
         OR ('user' = ANY($2::text[])
             AND NOT EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = users.id AND h.event_id IS NULL))))
-    OR ($1::text = 'users' AND id = ANY($3::uuid[])))
+    OR ($1::text = 'users' AND id = ANY($3::uuid[]))
+    OR ($1::text = 'filter'
+        AND (cardinality($4::uuid[]) = 0
+            OR ($5::text IN ('participants', 'everyone') AND EXISTS (
+                SELECT 1 FROM event_participants p
+                WHERE p.user_id = users.id AND p.event_id = ANY($4::uuid[]) AND p.status = 2))
+            OR ($5::text IN ('staff', 'everyone') AND EXISTS (
+                SELECT 1 FROM access_holdings h
+                WHERE h.user_id = users.id AND h.event_id = ANY($4::uuid[]))))
+        AND (cardinality($2::text[]) = 0
+            OR EXISTS (SELECT 1 FROM access_holdings h
+                       WHERE h.user_id = users.id AND h.event_id IS NULL AND h.role_key = ANY($2::text[]))
+            OR ('user' = ANY($2::text[])
+                AND NOT EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = users.id AND h.event_id IS NULL)))
+        AND (cardinality($6::uuid[]) = 0
+            OR EXISTS (SELECT 1 FROM access_group_members m
+                                JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                       WHERE m.user_id = users.id AND m.group_id = ANY($6::uuid[])))
+        AND ($7::int = 0
+            OR last_seen >= now() - make_interval(days => $7::int))))
 ORDER BY id
 `
 
 type ListPlatformBroadcastAudienceParams struct {
-	Kind    string      `json:"kind"`
-	Roles   []string    `json:"roles"`
-	UserIds []uuid.UUID `json:"user_ids"`
+	Kind       string      `json:"kind"`
+	Roles      []string    `json:"roles"`
+	UserIds    []uuid.UUID `json:"user_ids"`
+	EventIds   []uuid.UUID `json:"event_ids"`
+	EventPart  string      `json:"event_part"`
+	GroupIds   []uuid.UUID `json:"group_ids"`
+	ActiveDays int32       `json:"active_days"`
 }
 
 type ListPlatformBroadcastAudienceRow struct {
@@ -597,9 +673,18 @@ type ListPlatformBroadcastAudienceRow struct {
 	LastName  string    `json:"last_name"`
 }
 
-// kind: all | roles | users. Only active, non-deleted accounts with an email.
+// kind: all | roles | users | filter. Only active, non-deleted accounts with an email. A filter narrows by every field
+// that is set; the values of one field are alternatives.
 func (q *Queries) ListPlatformBroadcastAudience(ctx context.Context, arg ListPlatformBroadcastAudienceParams) ([]ListPlatformBroadcastAudienceRow, error) {
-	rows, err := q.db.Query(ctx, listPlatformBroadcastAudience, arg.Kind, arg.Roles, arg.UserIds)
+	rows, err := q.db.Query(ctx, listPlatformBroadcastAudience,
+		arg.Kind,
+		arg.Roles,
+		arg.UserIds,
+		arg.EventIds,
+		arg.EventPart,
+		arg.GroupIds,
+		arg.ActiveDays,
+	)
 	if err != nil {
 		return nil, err
 	}

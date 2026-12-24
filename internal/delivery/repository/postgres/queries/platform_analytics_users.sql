@@ -124,6 +124,12 @@ WITH joined AS (
     LEFT JOIN solved s ON s.user_id = u.id
     WHERE (sqlc.arg(search)::text = '' OR u.email ILIKE '%' || sqlc.arg(search)::text || '%'
            OR (u.first_name || ' ' || u.last_name) ILIKE '%' || sqlc.arg(search)::text || '%')
+      -- A role given on everything, directly or through a group; "user" is an account with none.
+      AND (COALESCE(cardinality(sqlc.arg(roles)::text[]), 0) = 0
+           OR EXISTS (SELECT 1 FROM access_granted g
+                      WHERE g.user_id = u.id AND g.event_id IS NULL AND g.role_key = ANY (sqlc.arg(roles)::text[]))
+           OR ('user' = ANY (sqlc.arg(roles)::text[])
+               AND NOT EXISTS (SELECT 1 FROM access_granted g WHERE g.user_id = u.id AND g.event_id IS NULL)))
 )
 SELECT p.id, p.first_name, p.last_name, p.email, p.role, p.events_joined, p.solves, p.last_seen,
        count(*) OVER ()::bigint AS total
@@ -143,3 +149,7 @@ ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'lastSeen' AND sqlc.arg(sort_dir)::text = 'desc' THEN p.last_seen END DESC,
   p.events_joined DESC, p.last_seen DESC NULLS LAST, p.id
 LIMIT sqlc.arg(limit_val) OFFSET sqlc.arg(offset_val);
+
+-- name: ListPlatformAnalyticsRoleKeys :many
+-- The platform roles the people can be filtered by.
+SELECT key FROM access_roles WHERE event_id IS NULL;

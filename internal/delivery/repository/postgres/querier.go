@@ -1195,7 +1195,8 @@ type Querier interface {
 	// Every grant of a group (platform, event and module), newest first, with the names of the role and of the object.
 	ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListAccessGroupGrantsRow, error)
 	ListAccessGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListAccessGroupMembersRow, error)
-	ListAccessGroups(ctx context.Context, includeArchived bool) ([]ListAccessGroupsRow, error)
+	// roles: the keys of the roles the group holds now, on everything, at an event or at a module.
+	ListAccessGroups(ctx context.Context, arg ListAccessGroupsParams) ([]ListAccessGroupsRow, error)
 	// The changes of the grants, newest first; before_id is the last entry of the page before.
 	ListAccessJournal(ctx context.Context, arg ListAccessJournalParams) ([]ListAccessJournalRow, error)
 	// What the access screens read: the roles of one person, the journal of the grants and the names of the objects.
@@ -1261,6 +1262,8 @@ type Querier interface {
 	ListAssistantStatsTeamFacts(ctx context.Context, arg ListAssistantStatsTeamFactsParams) ([]ListAssistantStatsTeamFactsRow, error)
 	// The random ids teams already have in the statistics of these events.
 	ListAssistantStatsTeamRefs(ctx context.Context, eventIds []uuid.UUID) ([]ListAssistantStatsTeamRefsRow, error)
+	// The names of the events, groups and platform roles an audience points at. live = it can still be chosen.
+	ListBroadcastAudienceNames(ctx context.Context, arg ListBroadcastAudienceNamesParams) ([]ListBroadcastAudienceNamesRow, error)
 	// One row per recipient and channel target of the broadcast (recipients still
 	// waiting for their first attempt have a NULL channel). status_filter is
 	// '' (all), 'error', 'done' or 'waiting' (no attempt yet).
@@ -2015,6 +2018,8 @@ type Querier interface {
 	// effective finish is the earlier of the scheduled and the manual finish
 	// (the epoch when there is none).
 	ListPlatformAnalyticsEventsPage(ctx context.Context, arg ListPlatformAnalyticsEventsPageParams) ([]ListPlatformAnalyticsEventsPageRow, error)
+	// The platform roles the people can be filtered by.
+	ListPlatformAnalyticsRoleKeys(ctx context.Context) ([]string, error)
 	// Platform analytics "Task catalog" (docs/EVENT-ANALYTICS.md §8). Usage and
 	// calibration of catalog tasks across the events that start in the period
 	// [from_at, to_at). The catalog is the exercises table (scope 0); a task is
@@ -2036,7 +2041,8 @@ type Querier interface {
 	// The next events by start date (scheduled, not started and not withdrawn),
 	// with the registrations so far. Not bound to the period.
 	ListPlatformAnalyticsUpcomingEvents(ctx context.Context, arg ListPlatformAnalyticsUpcomingEventsParams) ([]ListPlatformAnalyticsUpcomingEventsRow, error)
-	// kind: all | roles | users. Only active, non-deleted accounts with an email.
+	// kind: all | roles | users | filter. Only active, non-deleted accounts with an email. A filter narrows by every field
+	// that is set; the values of one field are alternatives.
 	ListPlatformBroadcastAudience(ctx context.Context, arg ListPlatformBroadcastAudienceParams) ([]ListPlatformBroadcastAudienceRow, error)
 	ListPlatformGroupAllocations(ctx context.Context) ([]EventTeamGroupAllocation, error)
 	// Capacity over time from the agents' capacity observations, downsampled to buckets of

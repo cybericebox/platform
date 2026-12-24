@@ -9,7 +9,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/testhelpers"
 	"github.com/gofrs/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/require"
 )
 
@@ -71,7 +70,7 @@ func TestAnalyticsAggregatesOneTaskAcrossPinnedMetadataVersions(t *testing.T) {
 		{"web", older.Name, "Z older subtask", 540},
 		{"crypto", newer.Name, "A newer subtask", 120},
 	} {
-		params.Category = pgtype.Text{String: tc.category, Valid: true}
+		params.Categories = []string{tc.category}
 		filtered, queryErr := db.Queries.ListPlatformAnalyticsTaskCatalog(ctx, params)
 		require.NoError(t, queryErr)
 		require.Len(t, filtered, 1)

@@ -49,6 +49,7 @@ GET    /api/analytics/overview/export.csv | gate: analytics.read | layers: - | k
 GET    /api/analytics/tasks | gate: analytics.read | layers: - | keys: analytics.read @ platform
 GET    /api/analytics/tasks/export.csv | gate: analytics.read | layers: - | keys: analytics.read @ platform
 GET    /api/analytics/tasks/table | gate: analytics.read | layers: - | keys: analytics.read @ platform
+GET    /api/analytics/tasks/unsolved | gate: analytics.read | layers: - | keys: analytics.read @ platform
 GET    /api/analytics/users | gate: analytics.read | layers: - | keys: analytics.read @ platform
 GET    /api/analytics/users/export.csv | gate: analytics.read | layers: - | keys: analytics.read @ platform
 GET    /api/analytics/users/people | gate: analytics.users.read | layers: - | keys: analytics.users.read @ platform

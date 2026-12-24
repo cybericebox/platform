@@ -12,7 +12,6 @@ import (
 
 	notificationModel "github.com/cybericebox/backend/internal/model/notification"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
-	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
 // Status is the lifecycle of a broadcast.
@@ -31,9 +30,12 @@ type AudienceKind string
 
 const (
 	// Platform scope.
-	KindAll   AudienceKind = "all"
+	KindAll AudienceKind = "all"
+	// KindRoles is read in stored broadcasts only; new ones use KindFilter.
 	KindRoles AudienceKind = "roles"
 	KindUsers AudienceKind = "users"
+	// KindFilter narrows the platform's accounts by the fields of the audience.
+	KindFilter AudienceKind = "filter"
 	// Event scope.
 	KindAllParticipants AudienceKind = "all_participants"
 	KindApproved        AudienceKind = "approved"
@@ -47,6 +49,26 @@ const (
 // MaxSelected bounds a hand-picked audience (users, teams, participants).
 const MaxSelected = 1000
 
+// EventPart is who of the named events a filter takes.
+type EventPart string
+
+const (
+	// PartParticipants are the approved participants of the events.
+	PartParticipants EventPart = "participants"
+	// PartStaff are those who hold a role at the events.
+	PartStaff    EventPart = "staff"
+	PartEveryone EventPart = "everyone"
+)
+
+// RoleNone stands in a filter for the accounts that hold no role on everything.
+const RoleNone = "user"
+
+// MaxActiveDays bounds the "seen lately" window of a filter.
+const MaxActiveDays = 365
+
+// FieldFilter names the field of a refusal that is about the whole filter.
+const FieldFilter = "Audience"
+
 // MaxTextLen bounds the subject and the in-app title.
 const MaxTextLen = 200
 
@@ -56,6 +78,41 @@ type Audience struct {
 	Roles   []string     `json:"roles,omitempty"`
 	UserIDs []uuid.UUID  `json:"user_ids,omitempty"`
 	TeamIDs []uuid.UUID  `json:"team_ids,omitempty"`
+	// The fields of a filter: they narrow together, the values of one field widen it, an empty field does nothing.
+	EventIDs   []uuid.UUID `json:"event_ids,omitempty"`
+	EventPart  EventPart   `json:"event_part,omitempty"`
+	GroupIDs   []uuid.UUID `json:"group_ids,omitempty"`
+	ActiveDays int         `json:"active_days,omitempty"`
+}
+
+// AudienceNames are the names of what an audience points at, each list in the order of its IDs; a name is empty for
+// what is gone, and for RoleNone.
+type AudienceNames struct {
+	Events []string
+	Groups []string
+	Roles  []string
+}
+
+// validateFilter checks the shape of a filter; that what it names exists is for the use case.
+func (a Audience) validateFilter() error {
+	refuse := func(field, msg string) error {
+		return notificationModel.ErrBroadcastInvalid.WithMessage(msg).WithPublicContext("field", field).Err()
+	}
+	switch {
+	case len(a.EventIDs) == 0 && len(a.Roles) == 0 && len(a.GroupIDs) == 0 && a.ActiveDays == 0:
+		return refuse(FieldFilter, "Set at least one filter")
+	case len(a.EventIDs) > MaxSelected:
+		return refuse("EventIDs", "Too many events")
+	case len(a.GroupIDs) > MaxSelected:
+		return refuse("GroupIDs", "Too many groups")
+	case len(a.Roles) > MaxSelected:
+		return refuse("Roles", "Too many roles")
+	case len(a.EventIDs) > 0 && a.EventPart != PartParticipants && a.EventPart != PartStaff && a.EventPart != PartEveryone:
+		return refuse("EventPart", "Choose who of the events to write to")
+	case a.ActiveDays < 0 || a.ActiveDays > MaxActiveDays:
+		return refuse("ActiveDays", "The days of activity are from 0 to 365")
+	}
+	return nil
 }
 
 // Validate checks the audience against the scope it is sent in.
@@ -79,15 +136,11 @@ func (a Audience) Validate(eventScoped bool) error {
 	}
 	switch a.Kind {
 	case KindAll:
+	case KindFilter:
+		return a.validateFilter()
 	case KindRoles:
-		if len(a.Roles) == 0 {
-			return invalid("Select at least one role")
-		}
-		for _, role := range a.Roles {
-			if !rbac.ValidRole(role) {
-				return invalid("Unknown role")
-			}
-		}
+		// Stored broadcasts keep it; a new one says the same with a filter.
+		return invalid("The audience by roles is replaced by the filter")
 	case KindUsers:
 		if len(a.UserIDs) == 0 || len(a.UserIDs) > MaxSelected {
 			return invalid("Select at least one user")
@@ -158,13 +211,15 @@ func (c Content) HasChannel(ch notificationTypes.NotificationChannel) bool {
 
 // Broadcast is a stored broadcast with its delivery counters.
 type Broadcast struct {
-	ID             uuid.UUID
-	ScopeEventID   *uuid.UUID
-	EventName      string
-	CreatedBy      *uuid.UUID
-	CreatedByName  string
-	Content        Content
-	Audience       Audience
+	ID            uuid.UUID
+	ScopeEventID  *uuid.UUID
+	EventName     string
+	CreatedBy     *uuid.UUID
+	CreatedByName string
+	Content       Content
+	Audience      Audience
+	// AudienceNames is filled for what is shown.
+	AudienceNames  AudienceNames
 	RecipientCount int32
 	SentCount      int64
 	FailedCount    int64

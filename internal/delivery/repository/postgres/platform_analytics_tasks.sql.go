@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const listPlatformAnalyticsTaskCatalog = `-- name: ListPlatformAnalyticsTaskCatalog :many
@@ -31,8 +30,9 @@ WITH evs AS (
     JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND ee.open_mode <> 4 AND ec.task_type <> 6
     WHERE ee.event_id IN (SELECT id FROM evs)
       AND ee.status <> 2
-      AND ($4::text IS NULL OR $4::text = ANY (pinned.tags))
-      AND ($5::text IS NULL OR ec.snapshot ->> 'difficulty' = $5::text)
+      -- A filter with several values takes a task that has any of them.
+      AND (COALESCE(cardinality($4::text[]), 0) = 0 OR pinned.tags && $4::text[])
+      AND (COALESCE(cardinality($5::text[]), 0) = 0 OR ec.snapshot ->> 'difficulty' = ANY ($5::text[]))
 ), attempts AS (
     SELECT tc.event_challenge_id AS challenge_id, a.event_team_id AS team_id,
            count(*) AS attempts, min(a.received_at) AS first_at
@@ -135,11 +135,11 @@ LIMIT $1
 `
 
 type ListPlatformAnalyticsTaskCatalogParams struct {
-	RowLimit int32       `json:"row_limit"`
-	FromAt   time.Time   `json:"from_at"`
-	ToAt     time.Time   `json:"to_at"`
-	Category pgtype.Text `json:"category"`
-	Level    pgtype.Text `json:"level"`
+	RowLimit   int32     `json:"row_limit"`
+	FromAt     time.Time `json:"from_at"`
+	ToAt       time.Time `json:"to_at"`
+	Categories []string  `json:"categories"`
+	Levels     []string  `json:"levels"`
 }
 
 type ListPlatformAnalyticsTaskCatalogRow struct {
@@ -178,8 +178,8 @@ func (q *Queries) ListPlatformAnalyticsTaskCatalog(ctx context.Context, arg List
 		arg.RowLimit,
 		arg.FromAt,
 		arg.ToAt,
-		arg.Category,
-		arg.Level,
+		arg.Categories,
+		arg.Levels,
 	)
 	if err != nil {
 		return nil, err

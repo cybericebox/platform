@@ -47,6 +47,7 @@ GET /analytics/overview/export.csv | analytics.view | all: admin,admin_viewer,su
 GET /analytics/tasks | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/tasks/export.csv | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/tasks/table | analytics.view | all: admin,admin_viewer,super_admin
+GET /analytics/tasks/unsolved | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/users | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/users/export.csv | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/users/people | analytics.people | all: super_admin
@@ -572,10 +573,10 @@ POST /notifications/site-banners | broadcast.send | all: admin,super_admin
 DELETE /notifications/site-banners/:bannerID | broadcast.delete | all: super_admin
 PUT /notifications/site-banners/:bannerID | broadcast.send | all: admin,super_admin
 GET /notifications/stats | mail.view | all: super_admin
-GET /notifications/templates/custom | templates.view | all: admin_viewer,super_admin
+GET /notifications/templates/custom | templates.view or broadcast.send | all: admin,admin_viewer,super_admin
 POST /notifications/templates/custom | templates.edit | all: super_admin
 DELETE /notifications/templates/custom/:templateID | templates.delete | all: super_admin
-GET /notifications/templates/custom/:templateID | templates.view | all: admin_viewer,super_admin
+GET /notifications/templates/custom/:templateID | templates.view or broadcast.send | all: admin,admin_viewer,super_admin
 PUT /notifications/templates/custom/:templateID | templates.edit | all: super_admin
 GET /notifications/templates/email | templates.view | all: admin_viewer,super_admin
 POST /notifications/templates/email | templates.edit | all: super_admin
@@ -592,8 +593,8 @@ PUT /notifications/templates/email/block-presets/:id | templates.edit | all: sup
 GET /notifications/templates/email/brand/logo | templates.view | all: admin_viewer,super_admin
 POST /notifications/templates/email/images | templates.edit | all: super_admin
 GET /notifications/templates/email/images/:fileID | templates.view | all: admin_viewer,super_admin
-GET /notifications/templates/email/latest | templates.view | all: admin_viewer,super_admin
-POST /notifications/templates/email/preview | templates.edit | all: super_admin
+GET /notifications/templates/email/latest | templates.view or broadcast.send | all: admin,admin_viewer,super_admin
+POST /notifications/templates/email/preview | templates.edit or broadcast.send | all: admin,super_admin
 GET /notifications/templates/inapp | templates.view | all: admin_viewer,super_admin
 POST /notifications/templates/inapp | templates.edit | all: super_admin
 DELETE /notifications/templates/inapp/:id | templates.delete | all: super_admin
@@ -601,7 +602,7 @@ GET /notifications/templates/inapp/:id | templates.view | all: admin_viewer,supe
 PUT /notifications/templates/inapp/:id | templates.edit | all: super_admin
 POST /notifications/templates/inapp/:id/publish | templates.edit | all: super_admin
 POST /notifications/templates/inapp/:id/rollback | templates.edit | all: super_admin
-GET /notifications/templates/inapp/latest | templates.view | all: admin_viewer,super_admin
+GET /notifications/templates/inapp/latest | templates.view or broadcast.send | all: admin,admin_viewer,super_admin
 POST /notifications/test | templates.edit | all: super_admin
 GET /notifications/types | templates.view | all: admin_viewer,super_admin
 GET /notifications/types/:type | templates.view | all: admin_viewer,super_admin

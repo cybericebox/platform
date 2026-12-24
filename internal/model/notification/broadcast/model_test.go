@@ -20,7 +20,7 @@ func TestAudienceValidate(t *testing.T) {
 		ok    bool
 	}{
 		{"platform all", false, broadcastModel.Audience{Kind: broadcastModel.KindAll}, true},
-		{"platform roles", false, broadcastModel.Audience{Kind: broadcastModel.KindRoles, Roles: []string{"admin"}}, true},
+		{"platform roles are no longer sent", false, broadcastModel.Audience{Kind: broadcastModel.KindRoles, Roles: []string{"admin"}}, false},
 		{"platform roles need a role", false, broadcastModel.Audience{Kind: broadcastModel.KindRoles}, false},
 		{"platform unknown role", false, broadcastModel.Audience{Kind: broadcastModel.KindRoles, Roles: []string{"root"}}, false},
 		{"platform users", false, broadcastModel.Audience{Kind: broadcastModel.KindUsers, UserIDs: []uuid.UUID{id}}, true},

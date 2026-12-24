@@ -24,7 +24,11 @@ type fakeUC struct {
 }
 
 func (f *fakeUC) note(s string) { f.calls = append(f.calls, s) }
-func (f *fakeUC) ListGroups(context.Context, bool) ([]accessGroupUseCase.Group, error) {
+func (f *fakeUC) ListGroups(_ context.Context, filter accessGroupUseCase.Filter) ([]accessGroupUseCase.Group, error) {
+	if filter.MemberID != nil {
+		f.note("list of " + filter.MemberID.String())
+		return nil, f.err
+	}
 	f.note("list")
 	return nil, f.err
 }
@@ -79,6 +83,7 @@ func TestEveryRouteReachesItsUseCase(t *testing.T) {
 		call               string
 	}{
 		{http.MethodGet, "", "", "list"},
+		{http.MethodGet, "?member=" + u, "", "list of " + u},
 		{http.MethodGet, "/" + g, "", "get"},
 		{http.MethodGet, "/" + g + "/grants", "", "grants"},
 		{http.MethodPost, "", `{"Name":"Jury"}`, "create Jury"},
