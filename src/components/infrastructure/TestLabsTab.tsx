@@ -13,6 +13,7 @@ import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
 import type { FilterDef } from "@/components/table/filters"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
 import { errorOr } from "@/i18n/apiError"
@@ -42,7 +43,7 @@ export function TestLabsTab({ canWrite, onDetails }: { canWrite: boolean; onDeta
     { key: "status", label: t("admin.labs.testLabs.col.status"), type: "choice", single: true, ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.labs.testLabs.statusFilter.${value}`) })) },
   ], [t])
   const list = useIndexList<TestLab>({
-    table: "admin.labs.testLabs", columns, identity: IDENTITY, defs, defaultSort: { key: "createdAt", dir: "desc" },
+    table: "admin.labs.test-labs", columns, identity: IDENTITY, defs, defaultSort: { key: "createdAt", dir: "desc" },
     fetch: listTestLabsIndex, rowId: (lab) => lab.ID, selectLimit: BULK_LIMIT,
   })
   usePolling(async () => { list.reload() }, true)
@@ -69,11 +70,11 @@ export function TestLabsTab({ canWrite, onDetails }: { canWrite: boolean; onDeta
     <IndexTable<TestLab>
       bare list={list} columns={columns} identity={IDENTITY} facets={(def) => getTestLabFacets(def.key, { search: list.request.search, bag: list.bag })} title={t("admin.labs.testLabs.title")} rowId={(lab) => lab.ID} rowLabel={(lab) => `${lab.ExerciseName} · ${testLabAuthor(lab)}`}
       defs={defs} searchLabel={t("admin.labs.testLabs.search")} emptyLabel={t("admin.labs.testLabs.emptyFiltered")} emptyInitialLabel={t("admin.labs.testLabs.empty")} errorLabel={t("admin.labs.error.testLabs")}
-      actionsLabel={t("admin.labs.testLabs.col.actions")} actionsWidth={canWrite ? 220 : 64}
+      actionsLabel={t("admin.labs.testLabs.col.actions")} actionsWidth={canWrite ? 104 : 64}
       bulk={canWrite ? <Button type="button" variant="outline" size="sm" onClick={() => { setError(null); setBulk(true) }}><Power aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{t("admin.labs.testLabs.terminate")}</Button> : undefined}
       rowActions={(lab) => <span className="flex items-center justify-end gap-1">
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.labs.actionOnPair", { action: t("admin.labs.detail.open"), name: lab.ExerciseName, who: testLabAuthor(lab) })} onClick={() => onDetails(lab)}><Info aria-hidden="true" className="h-4 w-4" /></Button>
-        {canWrite && <Button type="button" variant="outline" size="sm" className="min-w-max" onClick={() => { setError(null); setTarget(lab) }}><Power aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{t("admin.labs.testLabs.terminate")}</Button>}
+        {canWrite && <HoverTooltip text={t("admin.labs.testLabs.terminate")}><Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("admin.labs.actionOnPair", { action: t("admin.labs.testLabs.terminate"), name: lab.ExerciseName, who: testLabAuthor(lab) })} onClick={() => { setError(null); setTarget(lab) }}><Power aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>}
       </span>}
     />
     <ConfirmDialog open={target !== null || bulk} onCancel={() => { if (!busy) { setTarget(null); setBulk(false) } }} tone="danger" busy={busy} busyLabel={t("busy.finishing")} error={error}

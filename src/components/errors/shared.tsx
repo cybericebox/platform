@@ -10,6 +10,12 @@ import { cn } from "@/utils/cn"
 export const kindLabel = (kind: string) => hasMessage(`admin.errors.kind.${kind}`) ? t(`admin.errors.kind.${kind}`) : t("admin.errors.kind.other", { kind })
 export const statusLabel = (status: string) => t(`admin.errors.status.${status}`)
 
+/** What went wrong, without the place in the code the server puts in front; the whole text stays in the tooltip and on the page of the error. */
+export function errorTitle(title: string): string {
+  const text = title.replace(/^(?:\([^)]*\.go:[^)]*\)\s*#*\s*)+/, "").replace(/^'([^']+)'/, "$1").trim()
+  return text || title
+}
+
 export const errorGroupHref = (id: string, ref?: string) => `/errors/?group=${encodeURIComponent(id)}${ref ? `&ref=${encodeURIComponent(ref)}` : ""}`
 
 export const STATUS_TONE: Record<ErrorStatus, string> = {

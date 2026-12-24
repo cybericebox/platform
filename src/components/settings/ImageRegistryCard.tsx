@@ -30,11 +30,11 @@ function failureText(err: unknown): string {
   return failure.token ? t("admin.imageRegistry.failedToken", { reason, token: t(`admin.imageRegistry.token.${failure.token}`) }) : t("admin.imageRegistry.failed", { reason })
 }
 
-function Field({ id, label, help, children }: { id?: string; label: string; help?: string; children: React.ReactNode }) {
+function Field({ id, label, help, optional, children }: { id?: string; label: string; help?: string; optional?: boolean; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-1.5">
-        <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+        <label htmlFor={id} className="block text-sm font-medium">{label}{!optional && <span aria-hidden="true" className="ml-1 text-destructive">*</span>}</label>
         {help && <FieldHelp text={help} />}
       </div>
       {children}
@@ -200,7 +200,7 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
               placeholder={settings.PushTokenSet && sameAccount ? t("admin.imageRegistry.tokenSet") : t("admin.imageRegistry.tokenPlaceholder")}
               onChange={(event) => edit(() => setPushToken(event.target.value))} />
           </Field>
-          <Field id="registry-pull-token" label={t("admin.imageRegistry.pullToken")} help={t("admin.imageRegistry.pullTokenHelp")}>
+          <Field optional id="registry-pull-token" label={t("admin.imageRegistry.pullToken")} help={t("admin.imageRegistry.pullTokenHelp")}>
             <PasswordInput writeOnly id="registry-pull-token" value={pullToken} disabled={disabled || clearPull} autoComplete="off" data-1p-ignore data-lpignore="true" spellCheck={false}
               placeholder={settings.PullTokenSet && sameAccount && !clearPull ? t("admin.imageRegistry.tokenSet") : t("admin.imageRegistry.tokenPlaceholder")}
               onChange={(event) => edit(() => setPullToken(event.target.value))} />

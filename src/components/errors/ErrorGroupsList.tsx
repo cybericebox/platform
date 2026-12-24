@@ -26,7 +26,7 @@ import { createStatusQueue } from "@/lib/statusQueue"
 import { useErrorStream } from "@/lib/errorStream"
 import { useDebounced } from "@/lib/useDebounced"
 import { useRole } from "@/lib/useRole"
-import { errorGroupHref, KindBadge, kindLabel, StatusSelect } from "./shared"
+import { errorGroupHref, errorTitle, KindBadge, kindLabel, StatusSelect } from "./shared"
 
 export const PERIODS = { hour: 3_600_000, day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 } as const
 const PERIOD_KEYS = Object.keys(PERIODS) as (keyof typeof PERIODS)[]
@@ -117,7 +117,7 @@ export function ErrorGroupsList() {
     if (sortField === "lastSeen" && sortDir === "desc") return items
     const factor = sortDir === "asc" ? 1 : -1
     const pick = (g: (typeof items)[number]): string | number =>
-      sortField === "kind" ? kindLabel(g.Kind) : sortField === "title" ? g.Title : sortField === "status" ? g.Status : sortField === "occurrences" ? g.Occurrences : sortField === "firstSeen" ? g.FirstSeenAt : g.LastSeenAt
+      sortField === "kind" ? kindLabel(g.Kind) : sortField === "title" ? errorTitle(g.Title) : sortField === "status" ? g.Status : sortField === "occurrences" ? g.Occurrences : sortField === "firstSeen" ? g.FirstSeenAt : g.LastSeenAt
     return [...items].sort((a, b) => {
       const x = pick(a), y = pick(b)
       return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * factor
@@ -144,7 +144,7 @@ export function ErrorGroupsList() {
   const cell = (group: (typeof items)[number], column: string) => {
     switch (column) {
       case "title": return <span className="block min-w-0">
-        <Link href={errorGroupHref(group.ID, request)} data-overflow-tip={group.Title} className="block truncate font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{group.Title}</Link>
+        <Link href={errorGroupHref(group.ID, request)} data-overflow-tip={group.Title} className="block truncate font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{errorTitle(group.Title)}</Link>
         {group.Source && <span className="block truncate font-mono text-xs text-muted-foreground" data-overflow-tip={group.Source}>{group.Source}</span>}
       </span>
       case "kind": return <KindBadge kind={group.Kind} />

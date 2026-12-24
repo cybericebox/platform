@@ -1,4 +1,6 @@
 "use client"
+import { hasMessage } from "@/i18n/hasMessage"
+import { t } from "@/i18n/t"
 import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -45,14 +47,17 @@ const toInstant = (local: string, endOfMinute = false) => {
 type Shown = { key: string; rows: AuditRecord[]; next: string; total: number | null }
 const COLUMNS = ["time", "actor", "what", "target", "outcome"] as const
 
-/** What a request changed: "field: was → now"; a secret or an unlisted field shows only its name. */
+const fieldName = (field: string) => hasMessage(`admin.audit.field.${field}`) ? t(`admin.audit.field.${field}`) : field
+
+/** What a request changed: "field: was → now"; what was removed or only just made shows its one value, a secret only its name. */
 function AuditChanges({ changes }: { changes: AuditRecord["Changes"] }) {
   const t = useT()
   if (!changes || changes.length === 0) return <span className="text-muted-foreground">—</span>
   return <ul className="flex flex-col gap-0.5">{changes.map((change) => <li key={change.Field} className="whitespace-normal">
-    <span className="font-medium text-foreground">{change.Field}</span>{": "}
+    <span className="font-medium text-foreground">{fieldName(change.Field)}</span>{": "}
     {change.Redacted ? <span className="text-muted-foreground">{t("admin.audit.changes.hidden")}</span>
-      : <><span className="text-muted-foreground line-through">{change.Before || t("admin.audit.changes.empty")}</span>{" → "}<span className="text-foreground">{change.After || t("admin.audit.changes.empty")}</span></>}
+      : change.Before && change.After ? <><span className="text-muted-foreground line-through">{change.Before}</span>{" → "}<span className="text-foreground">{change.After}</span></>
+      : <span className="text-foreground">{change.Before || change.After || t("admin.audit.changes.empty")}</span>}
   </li>)}</ul>
 }
 

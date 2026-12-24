@@ -52,7 +52,7 @@ function problems(agent: Agent): string[] {
 
 const IDENTITY = "name"
 const COLUMNS = [
-  { key: IDENTITY, width: 260 }, { key: "state", width: 190 }, { key: "enabled", width: 120 }, { key: "capacity", width: 180 }, { key: "groups", width: 150 },
+  { key: IDENTITY, width: 260 }, { key: "state", width: 240 }, { key: "enabled", width: 120 }, { key: "capacity", width: 180 }, { key: "groups", width: 190 },
   { key: "priority", width: 130 }, { key: "cert", width: 220 }, { key: "source", width: 170 }, { key: "features", width: 380 },
 ]
 const rowKey = (agent: Agent) => agent.ID
