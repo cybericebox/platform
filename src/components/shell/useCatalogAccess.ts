@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import { apiGet } from "@/api/client"
 import { catalogAllowed } from "@/components/user-menus/accountLinks"
 
-/** The catalog's own rule (GET /exercises/access): the right to read it, or staff of an event. Asked again for
+/** The catalog's own rule (GET /exercises/access): the right to read it, staff of an event, or a module held. Asked again for
  *  another account or other rights; the answer is kept with the one it is about. */
 export function useCatalogAccess(identity: string | undefined): boolean {
   const [answer, setAnswer] = useState<{ identity: string | undefined; allowed: boolean } | null>(null)
