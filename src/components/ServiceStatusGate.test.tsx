@@ -39,6 +39,21 @@ describe("ServiceStatusGate", () => {
     expect(screen.getByRole("button", { name: "serviceGate.retryNow" })).toHaveFocus()
   })
 
+  it("covers only the content under the site's bar, which stays usable", () => {
+    reportServiceUnavailable()
+    confirmServiceUnavailable()
+    const { unmount } = render(<><div data-app-root><header className="ib-topbar"><button>bell</button></header><main id="main">page</main></div><ServiceStatusGate /></>)
+    const main = screen.getByRole("main")
+    expect(main).toHaveAttribute("inert")
+    expect(main).toHaveClass("ib-service-down-behind")
+    expect(screen.getByRole("banner")).not.toHaveAttribute("inert")
+    expect(document.querySelector("[data-app-root]")).not.toHaveAttribute("inert")
+    expect(screen.getByRole("alertdialog")).not.toHaveAttribute("aria-modal")
+    const overlay = document.querySelector<HTMLElement>("[data-ib-service-down]")!
+    expect(overlay.style.zIndex).toBe("calc(var(--ib-z-header, 40) - 1)")
+    unmount()
+  })
+
   it("shows nothing when the API is back before the first probe (10 s)", async () => {
     vi.useFakeTimers()
     const fetch = vi.fn().mockResolvedValue(new Response("{}", { status: 401 }))

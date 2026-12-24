@@ -28,7 +28,7 @@ export function ExercisesShell({ children }: { children: React.ReactNode }) {
 
   // The session check failed (5xx / network): the error page with the reference, never an endless loader.
   if (error) {
-    return <ErrorPage mode="page" status={500} error={error} onRetry={retry} />
+    return <AccessProvider><FramedShell owner="error"><ErrorPage mode="block" status={500} error={error} onRetry={retry} /></FramedShell></AccessProvider>
   }
 
   // Not authenticated (401) → straight to the id sign-in with return_to, behind the loader.
@@ -59,11 +59,12 @@ function AccessGate({ children }: { children: React.ReactNode }) {
   const owner = `${identity}:${version}`
   const pathname = usePathname()
   // The rights did not load (5xx, network): an error with a retry, not the no-access screen.
-  if (error) return <ErrorPage mode="page" status={500} error={error} onRetry={retry} />
+  if (error) return <FramedShell owner="error"><ErrorPage mode="block" status={500} error={error} onRetry={retry} /></FramedShell>
   if (loading || !access) return <Waiting pathname={pathname} />
 
   // Neither admin nor an event member (403) → the no-access screen (do NOT loop to sign-in).
-  if (!hasCatalogAccess(access)) return <NoAccessScreen />
+  // The bar stays, so the person can sign out or go to another site; the sidebar's sections are not theirs to open.
+  if (!hasCatalogAccess(access)) return <FramedShell owner={owner} bare><NoAccessScreen /></FramedShell>
 
   // The lab testing page is full-screen on its own: none of the catalog chrome.
   if (pathname.startsWith("/test")) {
@@ -75,10 +76,15 @@ function AccessGate({ children }: { children: React.ReactNode }) {
     )
   }
 
-  return <ReturnContextProvider><CatalogLayout owner={owner}>{children}</CatalogLayout></ReturnContextProvider>
+  return <FramedShell owner={owner}>{children}</FramedShell>
 }
 
-function CatalogLayout({ owner, children }: { owner: string; children: React.ReactNode }) {
+/** The catalog's frame: banners, sidebar and top bar around the page. `bare` leaves the sidebar out. */
+export function FramedShell({ owner, bare, children }: { owner: string; bare?: boolean; children: React.ReactNode }) {
+  return <ReturnContextProvider><CatalogLayout owner={owner} bare={bare}>{children}</CatalogLayout></ReturnContextProvider>
+}
+
+function CatalogLayout({ owner, bare, children }: { owner: string; bare?: boolean; children: React.ReactNode }) {
   useScrollMemory()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -91,11 +97,11 @@ function CatalogLayout({ owner, children }: { owner: string; children: React.Rea
   return <>
     <SkipLink />
     <div className="flex h-dvh overflow-hidden bg-background">
-      {desktop && <Sidebar />}
-      {!desktop && <MobileDrawer open={menuOpen} onOpenChange={setMenuOpen} anchor={menuButton} onReturnFocus={() => menuButton.current?.focus()} />}
+      {!bare && desktop && <Sidebar />}
+      {!bare && !desktop && <MobileDrawer open={menuOpen} onOpenChange={setMenuOpen} anchor={menuButton} onReturnFocus={() => menuButton.current?.focus()} />}
       <div className="flex min-w-0 flex-1 flex-col bg-[var(--ib-surface)]">
         <SiteBanners />
-        <TopBar onMenuClick={() => setMenuOpen(true)} menuButtonRef={menuButton} />
+        <TopBar bare={bare} onMenuClick={() => setMenuOpen(true)} menuButtonRef={menuButton} />
         <main key={owner} id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-auto bg-[var(--ib-surface)] p-4 md:p-6 [&>*]:shrink-0">{children}</main>
       </div>
     </div>

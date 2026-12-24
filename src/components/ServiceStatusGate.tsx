@@ -1,7 +1,7 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 
 import { ServerDownPicture } from "@/components/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
@@ -17,8 +17,46 @@ function backoff(attempt: number): number {
   return BACKOFF_S[Math.min(attempt, BACKOFF_S.length - 1)] * 1000
 }
 
-// The app root that stays rendered, dimmed and inert behind the overlay (set in app/layout.tsx).
-const BEHIND = "[data-app-root]"
+// The app root that stays rendered (set in app/layout.tsx), and the bar of its frame.
+const APP_ROOT = "[data-app-root]"
+const BAR = "header.ib-topbar"
+
+// What the overlay covers, dimmed and inert. Under the site's bar (beside the sidebar) only the content: the bar and the
+// sidebar stay in view and usable, their menus above the overlay. A screen without a bar is covered as a whole.
+function useCover(): CSSProperties | undefined {
+  const [area, setArea] = useState<{ top: number; left: number } | null>(null)
+  useEffect(() => {
+    let covered: HTMLElement | null = null
+    const release = () => {
+      covered?.classList.remove("ib-service-down-behind")
+      covered?.removeAttribute("inert")
+    }
+    const cover = () => {
+      const bar = document.querySelector<HTMLElement>(BAR)
+      const content = bar && document.querySelector<HTMLElement>("main#main")
+      const target = content || document.querySelector<HTMLElement>(APP_ROOT)
+      if (target !== covered) {
+        release()
+        covered = target
+        covered?.classList.add("ib-service-down-behind")
+        covered?.setAttribute("inert", "")
+      }
+      const next = content ? { top: bar.getBoundingClientRect().bottom, left: content.getBoundingClientRect().left } : null
+      setArea((previous) => (previous?.top === next?.top && previous?.left === next?.left ? previous : next))
+    }
+    cover()
+    // the page behind may still change under the overlay (the sidebar works), and so may the window
+    const changes = new MutationObserver(cover)
+    changes.observe(document.body, { childList: true, subtree: true })
+    window.addEventListener("resize", cover)
+    return () => {
+      changes.disconnect()
+      window.removeEventListener("resize", cover)
+      release()
+    }
+  }, [])
+  return area ? { ...area, zIndex: "calc(var(--ib-z-header, 40) - 1)" } : undefined
+}
 
 function OutageOverlay({ onCheck }: { onCheck: () => Promise<void> }) {
   const t = useT()
@@ -47,17 +85,8 @@ function OutageOverlay({ onCheck }: { onCheck: () => Promise<void> }) {
     }
   }, [onCheck])
 
-  // The page behind stays in the DOM, dimmed and inert; focus lives on the card.
-  useEffect(() => {
-    const behind = document.querySelector<HTMLElement>(BEHIND)
-    behind?.classList.add("ib-service-down-behind")
-    behind?.setAttribute("inert", "")
-    buttonRef.current?.focus()
-    return () => {
-      behind?.classList.remove("ib-service-down-behind")
-      behind?.removeAttribute("inert")
-    }
-  }, [])
+  const style = useCover()
+  useEffect(() => { buttonRef.current?.focus() }, [])
 
   useEffect(() => {
     if (checking) return
@@ -70,9 +99,9 @@ function OutageOverlay({ onCheck }: { onCheck: () => Promise<void> }) {
   }, [checking, deadline, check])
 
   const seconds = Math.max(1, Math.ceil((deadline - now) / 1000))
-  // Not dismissable: Esc does nothing and Tab stays on the only control.
-  return <div className="ib-service-down" data-ib-service-down onKeyDown={(event) => { if (event.key === "Tab") { event.preventDefault(); buttonRef.current?.focus() } }}>
-    <div className="ib-service-down__card" role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={textId} tabIndex={-1}>
+  // Not dismissable: Esc does nothing. Not modal: the bar and the sidebar stay reachable.
+  return <div className="ib-service-down" data-ib-service-down style={style}>
+    <div className="ib-service-down__card" role="alertdialog" aria-labelledby={titleId} aria-describedby={textId} tabIndex={-1}>
       <ServerDownPicture />
       <h2 className="ib-service-down__title" id={titleId}>{t("serviceGate.title")}</h2>
       <p className="ib-service-down__text" id={textId}>{t("serviceGate.body")}</p>
@@ -85,7 +114,7 @@ function OutageOverlay({ onCheck }: { onCheck: () => Promise<void> }) {
 /**
  * App-wide «server unavailable» overlay (DS patterns/service-down), the same as the event site's. API calls report network
  * failures and 5xx into the status store; one probe 15 s after the first failure confirms before the
- * modal shows. The page stays rendered, dimmed and inert underneath; the overlay cannot be
+ * card shows. The content stays rendered, dimmed and inert underneath (the bar stays usable); the overlay cannot be
  * dismissed, retries on a 3/5/10/20/30 s backoff or on “Try now”, and
  * closes by itself once the API answers.
  */
