@@ -21,7 +21,7 @@ export function GuidePage({ slug, html, lead, llmText }: { slug: GuidePageSlug; 
           <h1 className="min-w-0 break-words text-xl sm:text-2xl font-semibold text-foreground">{t(`exercises.guide.title.${slug}`)}</h1>
           {overview && llmText && <CopyButton text={llmText} label={t("exercises.guide.copyLlm")} icon={<Sparkles aria-hidden="true" />} />}
         </div>
-        {lead && <p className="g-lead">{lead}</p>}
+        {lead && <p className="g-lead" lang="uk">{lead}</p>}
         <GuideProse html={html} />
         {!overview && <GuidePager slug={slug} />}
       </article>
