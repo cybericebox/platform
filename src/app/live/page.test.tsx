@@ -5,6 +5,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {defaultLiveLayout} from "@/api/manageLive";
 
 const start = vi.hoisted(() => vi.fn());
+vi.mock("next/headers", () => ({cookies: async () => ({get: () => undefined})}));
 vi.mock("@/api/liveScreenServer", () => ({getLiveScreenStart: start}));
 vi.mock("@/components/event/live/LiveQR", () => ({LiveQR: () => null}));
 

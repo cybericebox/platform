@@ -7,6 +7,7 @@ import {PlatformCredit} from "./PlatformCredit";
 import {EventRichTextView} from "./content/EventRichTextView";
 import {richTextHasContent, type ContentRichText} from "./content/richTextState";
 import {ThemeToggle} from "./ThemeToggle";
+import {LanguageSwitch} from "./LanguageSwitch";
 
 // The event site footer: platform credit and cookie settings on the left, the theme switch on the right
 // (the same placement as the platform and ID footers).
@@ -15,6 +16,7 @@ export function EventFooter({eventName, signature, showTheme = true}: {eventName
         <div className="ib-footer__org">{richTextHasContent(signature) ? <div className="ib-footer__signature"><EventRichTextView value={signature} /></div> : <PlatformCredit />}</div>
         <div className="ib-footer__end">
             <nav className="ib-footer__links" aria-label={t("shell.footerLinks")}><CookieSettingsLink /><FeedbackLink app={eventName ? t("feedback.appEvent", {name: eventName}) : undefined} /></nav>
+            <LanguageSwitch />
             {showTheme && <ThemeToggle />}
         </div>
     </div></div></footer>;

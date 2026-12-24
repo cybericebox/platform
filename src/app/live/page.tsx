@@ -2,7 +2,7 @@ import type {CSSProperties} from "react";
 import type {Metadata} from "next";
 import {getLiveScreenStart} from "@/api/liveScreenServer";
 import {LiveBootstrap} from "@/components/event/live/LiveBootstrap";
-import {t} from "@/i18n/t";
+import {serverT} from "@/i18n/serverT";
 
 // Every request renders anew and nothing is stored anywhere: a screen link
 // page is for its screen only (the response headers are set in proxy.ts).
@@ -23,7 +23,7 @@ export async function generateMetadata({searchParams}: Props): Promise<Metadata>
     const base: Metadata = {referrer: "no-referrer", robots: {index: false, follow: false}};
     if (!token) return base;
     const start = await getLiveScreenStart(token);
-    return start.kind === "ok" ? {...base, title: t("live.documentTitle", {name: start.screen.Event.Name})} : base;
+    return start.kind === "ok" ? {...base, title: (await serverT())("live.documentTitle", {name: start.screen.Event.Name})} : base;
 }
 
 // Staff under their own session, or a projector PC with a screen link

@@ -1,4 +1,7 @@
 {
+  "lang.label": "Мова",
+  "lang.uk": "Українська",
+  "lang.en": "English",
   "challenges.answers.chooseOne": "Оберіть одну відповідь",
   "challenges.answers.chooseMany": "Оберіть усі правильні варіанти",
   "challenges.answers.item": "Пункт",

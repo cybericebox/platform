@@ -12,6 +12,7 @@ import "@/styles/event-task.css";
 import "@/styles/event-theory.css";
 import "@/styles/event-manage-now.css";
 import "@/styles/footer.css";
+import "@/styles/event-language.css";
 import "@/styles/cfg.css";
 import "@/styles/content-blocks.css";
 import "@/styles/hero.css";
@@ -94,14 +95,15 @@ import {getCommonManifest, readContext, RenderReadError} from "@/api/commonPage"
 import {commonPageSlug} from "@/utils/commonPagePath";
 import {EventReadSession} from "@/components/event/common/EventReadSession";
 import {apiOrigin} from "@/utils/origins";
-import {t} from "@/i18n/t";
+import {LanguageProvider} from "@/i18n/LanguageProvider";
+import {requestLang, serverT} from "@/i18n/serverT";
 import {PageScrollbar} from "@/components/ui/PageScrollbar";
 import {IdentityConfirmDialog} from "@/components/event/IdentityConfirmDialog";
 import {nonceScript} from "@/utils/csp";
 
-const FALLBACK_TITLE = t("meta.brand");
-
 export async function generateMetadata(): Promise<Metadata> {
+    const t = await serverT();
+    const FALLBACK_TITLE = t("meta.brand");
     // Robustness: an unreachable backend (or empty response) must not crash the render of
     // every route. On any failure fall back to a static title.
     try {
@@ -142,6 +144,8 @@ export default async function RootLayout({
     const serverPath = requestHeaders.get("x-event-pathname") ?? "/";
     // Only hides staff UI in the first HTML; the backend and the preview grant decide access.
     const jar = await cookies();
+    const lang = await requestLang();
+    const t = await serverT();
     const previewCookie = parsePreviewCookie(jar.get(PREVIEW_COOKIE)?.value);
     const signedIn = jar.get("cib_signed_in")?.value === "1";
     const commonPage = commonPageSlug(serverPath);
@@ -194,7 +198,7 @@ export default async function RootLayout({
         "--ev-accent-live": theme.AccentLive,
     } as React.CSSProperties : undefined;
     return (
-        <html lang="uk" className={`${GeistSans.variable} ${GeistMono.variable}`} style={themeStyle} {...settingsAttrs()} suppressHydrationWarning>
+        <html lang={lang} className={`${GeistSans.variable} ${GeistMono.variable}`} style={themeStyle} {...settingsAttrs()} suppressHydrationWarning>
         <head>
             {/* The libraries that add their own <style> (toasts, the scroll lock of dialogs) sign it with the page nonce. */}
             <script nonce={nonce} dangerouslySetInnerHTML={{__html: nonceScript(nonce)}} />
@@ -204,6 +208,7 @@ export default async function RootLayout({
         </head>
         <body className="event-root">
         <ChunkRecovery />
+        <LanguageProvider lang={lang}>
         <Providers>
             <EventBrandProvider logoURL={brandUnknown ? null : known?.LogoURL ?? ""} faviconURL={known?.FaviconURL} name={known?.Name ?? ""} persist={!event && !!known}>
             <AppShell signedIn={signedIn} previewCookie={previewCookie} event={event} privateEvent={privateEvent ?? undefined} unavailable={unavailable} failure={failure}>
@@ -221,6 +226,7 @@ export default async function RootLayout({
         </Providers>
         {/* the consent panel is always mounted (“Cookie settings”); GA loads only when configured */}
         <Analytics gaId={process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID} nonce={nonce} />
+        </LanguageProvider>
         </body>
         </html>
     );

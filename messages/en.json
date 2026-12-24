@@ -1,4 +1,7 @@
 {
+  "lang.label": "Language",
+  "lang.uk": "Українська",
+  "lang.en": "English",
   "challenges.answers.chooseOne": "Choose one option",
   "challenges.answers.chooseMany": "Choose all that apply",
   "challenges.answers.item": "Item",

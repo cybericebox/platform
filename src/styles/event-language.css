@@ -1,0 +1,7 @@
+/* The language of the site in the event footer, «Українська · English» (components/event/LanguageSwitch): the current one reads as text. */
+.ib-footer__lang{display:flex;align-items:center;gap:var(--ib-2);font-size:var(--ib-fs-14)}
+.ib-footer__lang button{min-height:24px;padding:0;border:0;background:none;color:var(--ib-dim);font:inherit;cursor:pointer;border-radius:2px}
+.ib-footer__lang button[aria-pressed="true"]{color:var(--ib-ink);font-weight:var(--ib-w-medium);cursor:default}
+.ib-footer__lang button:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
+@media (pointer:coarse){.ib-footer__lang button{min-height:44px}}
+@media (hover:hover) and (pointer:fine){.ib-footer__lang button:hover{color:var(--ib-ink)}}
