@@ -28,6 +28,9 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
   const files = useWatch({ control: form.control, name: `${base}.Attachments` }) ?? []
   const blocks = useWatch({ control: form.control, name: `${base}.Content` }) ?? []
   const listError = useFieldError(`${base}.Content`)
+  // The only task has nothing to open after; a module that is viewed shows the rule only when there is one.
+  const requires = useWatch({ control: form.control, name: `${base}.Requires` }) ?? []
+  const taskCount = (useWatch({ control: form.control, name: `Variants.${variantIndex}.Tasks` }) ?? []).length
   const taskKey = useWatch({ control: form.control, name: `${base}.Key` })
   const errors = useErrorsAt(`${base}.Content`)
   const textErrors = blocks.flatMap((block, index) => (block.Type === "text" && get(errors, `${base}.Content.${index}.Doc`) ? [index] : []))
@@ -64,7 +67,6 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
       <FieldError path={`${base}.Content`} />
     </section>
     {files.length > 0 && <><Separator /><AttachmentList ref={attachments} variantIndex={variantIndex} taskIndex={taskIndex} disabled={disabled} /></>}
-    <Separator />
-    <RequiresSection variantIndex={variantIndex} taskIndex={taskIndex} disabled={lock} />
+    {(requires.length > 0 || (!reading && taskCount > 1)) && <><Separator /><RequiresSection variantIndex={variantIndex} taskIndex={taskIndex} disabled={lock} /></>}
   </div>
 }

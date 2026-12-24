@@ -1,5 +1,6 @@
 "use client"
 
+import { useBrainUse } from "@/lib/useBrainUse"
 import { useT } from "@/i18n/useT"
 import { appPath } from "@/lib/language"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -171,6 +172,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   const infraAllowed = infrastructureAllowed(access, ownerEventId)
   const publishedIdRef = useRef<string | null | undefined>(undefined)
   const archived = Boolean(exercise?.ArchivedAt)
+  const brain = useBrainUse()
   const editing = !editor.replacementActive && !isVersion && !archived && mode === "edit" && permissions.write && !readOnly && (exercise !== null || owner !== null)
   const replacementJob = useImportJob(editor.replacementRecovery?.jobID ?? null)
   const [replacementError, setReplacementError] = useState<string | null>(null)
@@ -413,7 +415,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         revertable={Boolean(exercise?.PublishedVersionID && exercise.HasChanges)}
         busy={actions.busy || editor.replacementActive}
         running={actions.running}
-        testAvailable={rights.test}
+        testAvailable={rights.test && !archived}
         usageEvents={actions.usageEvents.map((event) => event.Name)}
         onRetrySave={() => void editor.autosave.flush()}
         onCancelNew={(event) => {
@@ -434,6 +436,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         onSnapshot={() => setDialog("snapshot")}
         onRevert={() => { actions.clearConfirmError(); setDialog("revert") }}
         onImportUpdate={exercise && permissions.write && !archived && !isVersion && !readOnly && !editor.replacementActive ? () => setDialog("import") : undefined}
+        onAssistant={brain && exercise && permissions.write && !archived && !isVersion && !readOnly ? () => router.push(`/assistant/?from=${encodeURIComponent(exercise.ID)}`) : undefined}
         onExport={() => setDialog("export")}
         onArchive={() => { actions.clearConfirmError(); setDialog("archive") }}
         onUnarchive={() => void actions.unarchive()}

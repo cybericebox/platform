@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { getLocale } from "@/lib/language"
 import Link from "next/link"
 import {
+  BrainCircuit,
   Archive, ArchiveRestore, ArrowLeft, BookOpen, Camera, Copy, Check, CircleAlert, Download, Ellipsis, Eye, FileCode, History, Pencil, Play,
   RotateCcw, Send, ShieldCheck, Trash2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -71,6 +72,8 @@ export type ExerciseHeaderProps = {
   onAccess?: () => void
   /** Managers, published event exercises: propose to the catalog. */
   onPropose?: () => void
+  /** Goes on with the module in a conversation with Cyber Brain. */
+  onAssistant?: () => void
   /** Whoever may create modules and reads this one in full: copy it. */
   onDuplicate?: () => void
   /** Whoever may test: walk through the module as a participant reads it, without its laboratory. */
@@ -142,7 +145,7 @@ function MoreMenu(props: ExerciseHeaderProps) {
   const snapshot = permissions.write && !archived
   const revert = permissions.write && revertable && !archived
   const access = Boolean(props.onAccess || props.onPropose)
-  const transfer = Boolean(props.onDuplicate) || permissions.export || (permissions.write && !archived && props.onImportUpdate)
+  const transfer = Boolean(props.onDuplicate || props.onAssistant) || permissions.export || (permissions.write && !archived && props.onImportUpdate)
   const lifecycle = permissions.archive || permissions.write || permissions.delete
   const inUse = usageEvents.length > 0
   return <DropdownMenu>
@@ -178,6 +181,7 @@ function MoreMenu(props: ExerciseHeaderProps) {
       {transfer && <>
         <DropdownMenuSeparator />
         <DropdownMenuGroup aria-label={t("admin.exGeneral.transfer")}>
+          {props.onAssistant && <DropdownMenuItem className="gap-2" onSelect={props.onAssistant}><BrainCircuit aria-hidden="true" className={ICON} />{t("exercises.assistant.improve")}</DropdownMenuItem>}
           {permissions.write && !archived && props.onImportUpdate && <DropdownMenuItem className="gap-2" onSelect={props.onImportUpdate}><Upload aria-hidden="true" className={ICON} />{t("admin.exGeneral.importUpdate")}</DropdownMenuItem>}
           {props.onDuplicate && <DropdownMenuItem className="gap-2" onSelect={props.onDuplicate}><Copy aria-hidden="true" className={ICON} />{t("exercises.duplicate.action")}</DropdownMenuItem>}
           {permissions.export && <DropdownMenuItem className="gap-2" onSelect={props.onExport}><Download aria-hidden="true" className={ICON} />{t("admin.exPage.action.export")}</DropdownMenuItem>}

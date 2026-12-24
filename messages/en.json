@@ -2282,5 +2282,6 @@
   "exercises.assistant.step.configure": "Setting up live",
   "exercises.assistant.step.snapshot": "Saving the state",
   "exercises.assistant.specReady": "The module description is ready. Check it and press “Create the module”, or write what to change.",
-  "exercises.assistant.failure.export": "Cyber Brain cannot add modules with machines to the catalog yet."
+  "exercises.assistant.failure.export": "Cyber Brain cannot add modules with machines to the catalog yet.",
+  "exercises.assistant.improve": "Improve with Cyber Brain"
 }
