@@ -3771,5 +3771,6 @@
   "admin.audit.target.page": "Page",
   "admin.audit.target.screen": "Screen",
   "admin.audit.target.registry-secret": "Registry token",
-  "admin.audit.target.brain": "Cyber Brain"
+  "admin.audit.target.brain": "Cyber Brain",
+  "admin.table.op.all": "all of"
 }

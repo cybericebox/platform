@@ -3771,5 +3771,6 @@
   "admin.audit.target.page": "Сторінка",
   "admin.audit.target.screen": "Екран",
   "admin.audit.target.registry-secret": "Токен реєстру",
-  "admin.audit.target.brain": "Cyber Brain"
+  "admin.audit.target.brain": "Cyber Brain",
+  "admin.table.op.all": "усі з"
 }

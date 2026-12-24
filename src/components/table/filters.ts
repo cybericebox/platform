@@ -17,7 +17,8 @@ export type FilterDef = {
   /** The operators the backend of the page understands; defaults by type. */
   ops?: Op[]
 }
-export type Op = "in" | "not_in" | "contains" | "is" | "gt" | "gte" | "lt" | "eq" | "after" | "before" | "between" | "empty" | "not_empty"
+/** all: every chosen value at once (tags). */
+export type Op = "in" | "not_in" | "all" | "contains" | "is" | "gt" | "gte" | "lt" | "eq" | "after" | "before" | "between" | "empty" | "not_empty"
 export type Cond = { op: Op; v: string[] }
 export type FilterBag = Record<string, Cond>
 
@@ -30,7 +31,7 @@ export const OPS_BY_TYPE: Record<FilterType, Op[]> = {
   person: ["in"],
 }
 const VALUELESS = new Set<Op>(["empty", "not_empty"])
-const ALL_OPS = new Set<Op>(Object.values(OPS_BY_TYPE).flat())
+const ALL_OPS = new Set<Op>([...Object.values(OPS_BY_TYPE).flat(), "all"])
 
 export const opsOf = (def: FilterDef): Op[] => def.ops ?? OPS_BY_TYPE[def.type]
 export const defaultOp = (def: FilterDef): Op => opsOf(def)[0]
@@ -102,10 +103,10 @@ export function chipParts(def: FilterDef, cond: Cond | undefined, opLabel: (op: 
   if (VALUELESS.has(cond.op)) return { key, op: opLabel(cond.op), value: "" }
   if (cond.op === "between") return { key, op: opLabel("between"), value: `${v[0]} – ${v[1] ?? ""}` }
   if (def.type === "boolean") return { key, op: opLabel("is"), value: v[0] === "true" ? yes : no }
-  if (cond.op === "in" || cond.op === "not_in") {
+  if (cond.op === "in" || cond.op === "not_in" || cond.op === "all") {
     const labels = v.map((x) => labelOf(def, x))
     const shown = labels.length > 2 ? `${labels.slice(0, 2).join(", ")} +${labels.length - 2}` : labels.join(", ")
-    return { key, op: opLabel(cond.op === "in" && labels.length === 1 ? "is" : cond.op), value: shown }
+    return { key, op: opLabel(cond.op !== "not_in" && labels.length === 1 ? "is" : cond.op), value: shown }
   }
   return { key, op: opLabel(cond.op), value: v[0] }
 }

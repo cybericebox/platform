@@ -26,11 +26,13 @@ export type ColumnDef<Row> = {
 export type ListQuery = { search: string; bag: FilterBag; page: number; pageSize: number; sortBy: string; sortDir: "asc" | "desc" }
 export type ListPage<Row> = { Items?: Row[] | null; Total?: number }
 
-export function useIndexList<Row>({ table, scope = "", columns, identity, defs, defaultSort, fetch, rowId, selectable = () => true, selectLimit = 200 }: {
+export function useIndexList<Row>({ table, scope = "", hidden, columns, identity, defs, defaultSort, fetch, rowId, selectable = () => true, selectLimit = 200 }: {
   table: string
   /** The object the rows belong to, for a table on an object's page. */
   scope?: string
   columns: readonly { key: string; width: number }[]
+  /** Columns off until the person switches them on; a constant of the page. */
+  hidden?: readonly string[]
   identity: string
   defs: readonly FilterDef[]
   defaultSort: { key: string; dir: "asc" | "desc" }
@@ -41,7 +43,8 @@ export function useIndexList<Row>({ table, scope = "", columns, identity, defs, 
   selectLimit?: number
 }) {
   const allKeys = useMemo(() => columns.map((c) => c.key), [columns])
-  const { view, cols, update, reset, changed, serverView } = useTableView({ table, allKeys, identity, defaultCols: allKeys })
+  const defaultCols = useMemo(() => hidden ? allKeys.filter((key) => !hidden.includes(key)) : allKeys, [allKeys, hidden])
+  const { view, cols, update, reset, changed, serverView } = useTableView({ table, allKeys, identity, defaultCols })
   const filterDefaults = Object.fromEntries(defs.map((def) => [urlKey(def.key), ""]))
   const [query, setQuery] = useUrlState({ q: "", page: "1", size: view.size ?? "50", sort: view.sort ?? defaultSort.key, dir: view.dir ?? defaultSort.dir, ...filterDefaults })
 
