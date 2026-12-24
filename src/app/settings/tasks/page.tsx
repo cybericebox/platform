@@ -23,7 +23,7 @@ export default function Page() {
   return (
     <RequirePermission perm="platform.settings.read" fallback={<NoAccess message={t("admin.settings.noAccess")} />}>
       <div className="flex min-h-full flex-col gap-5">
-        <PageHeader title={t("admin.settings.tasks.title")} sub={t("admin.settings.tasks.description")} />
+        <PageHeader title={t("admin.settings.tasks.title")} />
         <SettingsTabs />
         <ImageRegistrySection />
         <LimitSettingsCard card="archive-limits" title={t("admin.limits.card.archive.title")} description={t("admin.limits.card.archive.description")}

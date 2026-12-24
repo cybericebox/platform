@@ -15,7 +15,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
-import { SaveButton } from "@/components/ui/save-button"
+import { CardActions } from "@/components/settings/CardActions"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { toast } from "@/components/ui/toast"
 import { RegistryCheckLine } from "@/components/settings/RegistryCheckLine"
@@ -88,6 +88,14 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
     setError("")
     setInfo("")
     if (resetRepository) { target.current += 1; setRepositories(null); setRepository(""); setClearPull(false) }
+  }
+
+  function cancel() {
+    edit(() => {
+      setProvider(settings.Provider || "dockerhub"); setAccount(settings.Account); setRepository(settings.Repository)
+      setPushToken(""); setPullToken(""); setClearPull(false); setRepositories(null)
+    })
+    target.current += 1
   }
 
   async function list() {
@@ -163,12 +171,10 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t("admin.imageRegistry.title")}</CardTitle>
+        <CardTitle className="flex items-center gap-1.5 text-base">{t("admin.imageRegistry.title")}<FieldHelp text={t("admin.imageRegistry.note")} /></CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
         {settings.SecretsKeyMissing && <Alert variant="warning">{t("admin.imageRegistry.secretsKeyMissing")}</Alert>}
-        <p className="text-sm text-muted-foreground">{t("admin.imageRegistry.note")}</p>
-
         {settings.Configured && pullToken === "" && !(settings.PullTokenSet && sameAccount && !clearPull) && (
           <Alert variant="warning">{t("admin.imageRegistry.noPullTokenWarning")}</Alert>
         )}
@@ -237,12 +243,11 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
         {info && <Alert variant="info">{info}</Alert>}
 
         {canWrite && (
-          <div className="flex flex-wrap items-center gap-3">
-            <SaveButton dirty={dirty && canSave} busy={saveBusy} onClick={() => void save()}>{t("admin.imageRegistry.save")}</SaveButton>
+          <CardActions dirty={dirty} canSave={canSave} busy={saveBusy} saveLabel={t("admin.imageRegistry.save")} onSave={() => void save()} onCancel={cancel}>
             {settings.Configured && (
               <Button type="button" variant="outline" onClick={() => { setDisconnectError(""); setDisconnecting(true) }}>{t("admin.imageRegistry.disconnect")}</Button>
             )}
-          </div>
+          </CardActions>
         )}
       </CardContent>
 

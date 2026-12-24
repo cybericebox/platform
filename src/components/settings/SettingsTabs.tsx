@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation"
 import { useScrollActiveTab } from "@/components/ui/useScrollActiveTab"
 
 const TABS = [
-  { href: "/settings", labelKey: "admin.settings.tab.general" },
   { href: "/settings/mail", labelKey: "admin.settings.tab.mail" },
   { href: "/settings/tasks", labelKey: "admin.settings.tab.tasks" },
   { href: "/settings/data-retention", labelKey: "admin.settings.tab.dataRetention" },
