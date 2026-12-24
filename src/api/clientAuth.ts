@@ -73,6 +73,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 const exerciseAccessSchema = z.object({
     IsAdmin: z.boolean().nullish().transform(value => value ?? false),
     Events: z.array(z.unknown()).nullish(),
+    HasModuleGrants: z.boolean().nullish().transform(value => value ?? false),
 });
 
 // GET /exercises/access: whether the exercise catalog opens for this user.
