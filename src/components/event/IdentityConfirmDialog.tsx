@@ -26,7 +26,7 @@ export function IdentityConfirmDialog() {
 
     const answer = useCallback((yes: boolean) => {settle.current?.(yes); settle.current = null;}, []);
 
-    const {state, status, start, open: openWindow, stop} = useConfirmWindow({
+    const {state, status, link, start, openTab, stop} = useConfirmWindow({
         url: () => confirmWindowURL(stepUpPage(idOrigin), window.location.href),
         getStatus: getStepUpStatus,
         isFresh: stepUpFresh,
@@ -55,12 +55,13 @@ export function IdentityConfirmDialog() {
     const kind = !status ? null : status.Passkeys > 0 ? "passkey" : status.TOTPEnabled ? "totp" : "password";
 
     return <ConfirmDialog open={open} onCancel={cancel} title={t("stepUp.title")}
-        confirmLabel={t(state === "blocked" ? "stepUp.submit" : "stepUp.windowAgain")} busyLabel={t("stepUp.confirming")} busy={confirmed}
-        onConfirm={openWindow}>
+        confirmLabel={t("stepUp.windowFullScreen")} busyLabel={t("stepUp.confirming")} busy={confirmed}
+        onConfirm={openTab}>
         {open && <div className="event-confirm__identity">
             {kind && <ConfirmPicture kind={kind} ok={confirmed} />}
             {state === "waiting" && <EventLoading compact message={t("stepUp.windowWaiting")} />}
-            {(state === "blocked" || state === "closed") && <p className="event-confirm__hint" role="status">{t(state === "blocked" ? "stepUp.windowBlocked" : "stepUp.windowClosed")}</p>}
+            {state !== null && state !== "waiting" && <p role="status" className="event-confirm__hint">{t(state === "unseen" ? "stepUp.windowUnseen" : state === "closed" ? "stepUp.windowClosed" : "stepUp.windowBlocked")}</p>}
+            {state === "link" && <p><a href={link} target="_blank" rel="noopener" className="ib-link">{t("stepUp.windowLink")}</a></p>}
         </div>}
     </ConfirmDialog>;
 }
