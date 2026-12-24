@@ -26,8 +26,7 @@ ${ul([
 <h2>Export</h2>
 <p>The “Export” item of the “…” menu opens the “Export module” window.</p>
 ${table(["Option", "What it does"], [
-  ["Format", "A .zip archive or the document only."],
-  ["With images", "Device images go into the archive. The archive becomes very large and takes longer to prepare. Not available for the document only."],
+  ["With images", "Device images go into the archive. The archive becomes very large and takes longer to prepare."],
   ["Include secrets", "Secret variables of devices go into the archive. A password and its confirmation are then required: the whole archive is encrypted with the password. Such an archive cannot be opened without it, so keep it safe."],
 ])}
 ${note("warn", `<strong>Export without a password.</strong> Answers, files for devices and the initialization script lie in the archive <strong>in the open</strong>. Secret variables do not get into such an archive: after import their values will be empty. A secret value is allowed only in a password-protected archive; in an unprotected one it is rejected.`)}
@@ -55,10 +54,10 @@ ${table(["What", "How it is matched", "If not found"], [
 <p>A matched task takes the saved key, and references of the document to its key (${c("requires")}, ${c("{{task.<key>}}")}) are rewritten. If the saved key is already taken by another task of the document, the task keeps the document's key and the warning ${c("task_key_conflict")} appears.</p>
 <h3>The check report</h3>
 ${table(["Part of the report", "What it says", "What it blocks"], [
-  ["What will change", "For every variant: kept, added or removed; and in it tasks and devices: kept, added, removed.", "Nothing."],
-  ["Problems", "Errors because of which the result cannot be <strong>published</strong>: version errors, then those of every variant, then platform requirements (node profiles, infrastructure, resources). Each has a code, a message and a place in the document.", "Publishing only. A draft with problems is still imported."],
+  ["What happens to the variants", "For every variant: kept, added or removed; and in it tasks and devices: kept, added, removed.", "Nothing."],
+  ["Blocks publishing", "Errors because of which the result cannot be <strong>published</strong>: version errors, then those of every variant, then platform requirements (node profiles, infrastructure, resources). Each has a code, a message and a place in the document.", "Publishing only. A draft with problems is still imported."],
   ["Warnings", `${c("no_exercise_id")}, ${c("task_key_conflict")}, ${c("used_by_events")} (the module is connected to events), ${c("removed_task_has_attempts")}, ${c("running_labs")} (there are running laboratories).`, "Nothing."],
-  ["Usage", "Events that use the target (archived ones too): whether they are tied to the published version, how many laboratories are running, which tasks an event will <strong>lose</strong> and which it will <strong>gain</strong> if the draft is published and the organiser updates the connection. Next to a lost task you see the number of attempts and solves.", `A blocked mark means the event will not be able to move over: a removed task has attempts or the event's variant will not exist. It does not stop the import; it blocks updating the event.`],
+  ["Events that use the module", "Events that use the target (archived ones too): whether they are tied to the published version, how many laboratories are running, which tasks an event will <strong>lose</strong> and which it will <strong>gain</strong> if the draft is published and the organiser updates the connection. Next to a lost task you see the number of attempts and solves.", `The mark “moving the event to the new version would be refused” means the event will not be able to move over: a removed task has attempts or the event's variant will not exist. It does not stop the import; it blocks updating the event.`],
 ])}
 <p><strong>Import changes nothing at events.</strong> An event keeps its pinned version until the organiser updates it. Errors of the document itself (a broken key, an unknown field, a wrong schema, a secret in an unprotected archive, an initialization file that is too large) stop the import at once and point to the place in the document: ${c("versions[1].variants[2]")}. The list: “<a href="/guide/pomylky/">Common errors</a>”.</p>
 <h2 id="examples">Full example</h2>

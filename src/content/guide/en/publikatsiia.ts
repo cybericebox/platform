@@ -22,7 +22,7 @@ ${ul([
   "<strong>Draft</strong> is the working copy. Import always creates a draft; the status in the document decides nothing.",
   "<strong>A published version</strong> is fixed. It cannot be changed; changes go into the next draft.",
   "<strong>A previous publication</strong> stays while events refer to it.",
-  "The list of versions is in “History” of the “…” menu: the current copy, the current publication, previous publications and snapshots.",
+  "The list of versions is in “Version history” of the “…” menu: the current copy, the current publication, previous publications and snapshots.",
 ])}
 <h2>What an event receives</h2>
 <p>An event is tied to <strong>one version</strong> of a module. A new publication and an import into the module change nothing at the event: it works on the version it is tied to until the organiser updates the connection to the new published version with the “Update” action.</p>

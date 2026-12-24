@@ -20,7 +20,7 @@ ${table(["Way", "What comes out"], [
   ["“By pattern”", "A new value is created from the pattern for every participant."],
   ["Empty (Flag only)", "A random flag is created for every instance."],
 ])}
-${note("warn", "<strong>Several values, a pattern and a random flag must be passed into the laboratory.</strong> Otherwise the participant cannot learn which value is theirs. If the answer does not reach the laboratory, leave one value. The editor checks this and asks you to pass several values or a pattern into the laboratory.")}
+${note("warn", "<strong>Several values, a pattern and a random flag must be passed into the laboratory.</strong> Otherwise the participant cannot learn which value is theirs. If the answer does not reach the laboratory, leave one value. The editor checks this and reports “The value does not reach the lab”.")}
 <h3>Pattern grammar</h3>
 <p>A flag pattern is written like this: ${c("ICE{\\d\\d[A-C]}")} (an example value is ICE{47B}). For text the pattern is written without “ICE{}”. At least one random position is needed.</p>
 ${table(["Notation", "Meaning"], [
