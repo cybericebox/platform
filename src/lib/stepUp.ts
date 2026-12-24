@@ -10,6 +10,15 @@ export function factorStepUpFresh(status: SecondFactorStatus | null, now = Date.
 }
 
 /**
+ * The session is confirmed for an action and the confirmation still counts. An account with a second factor counts only
+ * a factor: after a recovery code or a password the server would refuse the request again.
+ */
+export function stepUpFresh(status: SecondFactorStatus, now = Date.now()): boolean {
+  if (!status.StepUpMethod || !status.StepUpExpiresAt || !(Date.parse(status.StepUpExpiresAt) > now)) return false
+  return !status.HasSecondFactor || status.StepUpMethod === "totp" || status.StepUpMethod === "passkey"
+}
+
+/**
  * How this person can confirm: their factors (the authenticator first, then a passkey the browser can use), or the
  * password when the account has no second factor. Empty when the only factor is a passkey this browser cannot use.
  */

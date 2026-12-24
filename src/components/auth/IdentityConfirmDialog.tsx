@@ -11,19 +11,25 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { useT, useTextState } from "@/i18n/useT"
-import { redirectToSignInAgain } from "@/lib/auth"
+import { confirmWindowURL, useConfirmWindow } from "@/lib/confirmWindow"
 import { registerIdentityConfirm } from "@/lib/identityConfirm"
+import { appPath } from "@/lib/language"
 import { passkeysSupported } from "@/lib/passkey"
-import { confirmMethods } from "@/lib/stepUp"
+import { confirmMethods, factorStepUpFresh, stepUpFresh } from "@/lib/stepUp"
 
 type Loaded = { status: SecondFactorStatus; hasPassword: boolean }
 
 /** How long the confirmed picture stays before the dialog closes; the held request goes on at once. */
 export const CONFIRMED_MS = 700
 
+const stepUpURL = () => confirmWindowURL(`${window.location.origin}${appPath("/step-up/")}`, window.location.href)
+// A new sign-in in the window, then the /step-up page confirms and closes it.
+const signInAgainURL = () => `${window.location.origin}${appPath("/sign-in/")}?reauth=1&return_to=${encodeURIComponent(`${stepUpURL()}&signed=1`)}`
+
 /**
  * "Confirm it is you", over whatever the person was doing: any request the backend answers with STEP_UP_REQUIRED opens it
- * (lib/identityConfirm) and goes on by itself after the confirmation. Mounted once, in the root layout.
+ * (lib/identityConfirm) and goes on by itself after the confirmation. Mounted once, in the root layout. The page is never
+ * left: what needs a new sign-in (an account without a password, a recovery code) happens in the confirmation window.
  */
 export function IdentityConfirmDialog() {
   const t = useT()
@@ -35,10 +41,46 @@ export function IdentityConfirmDialog() {
   const [confirmed, setConfirmed] = useState(false)
   const closingRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [formError, setFormError] = useTextState()
+  // The window waits for a recovery code: that confirms a change of the factors only.
+  const recovering = useRef(false)
 
   const methods = data ? confirmMethods(data.status, passkeysSupported()) : []
   const form = useConfirmForm(methods, data?.hasPassword ?? false)
   const { reset } = form
+
+  // The request that was waiting goes on; the dialog stays for a moment to show that it is done.
+  const done = () => {
+    settle.current?.(true)
+    settle.current = null
+    setBusy(true)
+    setConfirmed(true)
+    closingRef.current = setTimeout(() => { setBusy(false); close(true) }, CONFIRMED_MS)
+  }
+
+  const { state: windowState, start: startWindow, open: openWindow, stop: stopWindow } = useConfirmWindow({
+    url: () => (recovering.current ? signInAgainURL() : stepUpURL()),
+    getStatus: getSecondFactorStatus,
+    isFresh: (status) => (recovering.current ? factorStepUpFresh(status) : stepUpFresh(status)),
+    onConfirmed: done,
+  })
+  const inWindow = windowState !== null
+
+  const openInWindow = (recovery: boolean) => {
+    recovering.current = recovery
+    setFormError(null)
+    setBusy(false)
+    startWindow()
+  }
+
+  // closing forgets what was typed (the password, a code)
+  const close = (confirmed: boolean) => {
+    stopWindow()
+    setOpen(false)
+    reset()
+    setFormError(null)
+    settle.current?.(confirmed)
+    settle.current = null
+  }
 
   const load = useCallback(async () => {
     setLoadError(null)
@@ -54,6 +96,7 @@ export function IdentityConfirmDialog() {
   useEffect(() => {
     start.current = () => {
       // every time from nothing: the factors may have changed since, and a typed code is good once
+      stopWindow()
       setData(null)
       setFormError(null)
       reset()
@@ -69,17 +112,8 @@ export function IdentityConfirmDialog() {
       settle.current = resolve
       start.current()
     }))
-    return () => { unregister(); clearTimeout(closingRef.current); settle.current?.(false); settle.current = null }
-  }, [])
-
-  // closing forgets what was typed (the password, a code)
-  const close = (confirmed: boolean) => {
-    setOpen(false)
-    reset()
-    setFormError(null)
-    settle.current?.(confirmed)
-    settle.current = null
-  }
+    return () => { unregister(); stopWindow(); clearTimeout(closingRef.current); settle.current?.(false); settle.current = null }
+  }, [stopWindow])
 
   // The field to type in takes the focus once it is there. Only then: a later change of method leaves the focus on the
   // radio, so the arrow keys keep working.
@@ -100,14 +134,10 @@ export function IdentityConfirmDialog() {
     form.setFieldError(null)
     try {
       await form.confirm()
-      // the request that was waiting goes on; the dialog stays for a moment to show that it is done
-      settle.current?.(true)
-      settle.current = null
-      setConfirmed(true)
-      closingRef.current = setTimeout(() => { setBusy(false); close(true) }, CONFIRMED_MS)
+      done()
     } catch (err) {
       if (err instanceof ApiError && err.code === REAUTH_REQUIRED) {
-        redirectToSignInAgain(err.signInUrl, window.location.href)
+        openInWindow(false)
         return
       }
       const place = confirmErrorPlace(err, method)
@@ -117,28 +147,35 @@ export function IdentityConfirmDialog() {
     }
   }
 
+  const windowLabel = windowState === "blocked" ? t("stepUp.submit") : t("stepUp.windowAgain")
+  const methodLabel = method === "passkey" ? t("stepUp.submitPasskey") : t("stepUp.submit")
+
   return (
     <ConfirmDialog
       open={open}
       onCancel={() => close(false)}
       title={t("stepUp.title")}
-      confirmLabel={method === "passkey" ? t("stepUp.submitPasskey") : t("stepUp.submit")}
+      confirmLabel={inWindow ? windowLabel : methodLabel}
       busyLabel={t("common.busy.confirming")}
       busy={busy}
-      disabled={!loaded || !form.ready}
+      disabled={!inWindow && (!loaded || !form.ready)}
       error={formError}
-      onConfirm={() => { void submit() }}
+      onConfirm={() => { if (inWindow) openWindow(); else void submit() }}
     >
       <div ref={body} className="flex min-h-52 flex-col justify-center gap-4">
         {data && method && <ConfirmPicture kind={method} ok={confirmed} />}
-        {data ? (
+        {windowState === "waiting" ? (
+          <LoadingArea message={t("stepUp.windowWaiting")} />
+        ) : windowState !== null ? (
+          <p role="status" className="text-center text-sm text-dim">{t(windowState === "blocked" ? "stepUp.windowBlocked" : "stepUp.windowClosed")}</p>
+        ) : data ? (
           <ConfirmFields
             idPrefix="identity"
             methods={methods}
             form={form}
             hasPassword={data.hasPassword}
             disabled={busy}
-            returnTo={typeof window === "undefined" ? undefined : window.location.href}
+            onRecovery={() => openInWindow(true)}
           />
         ) : loadError ? (
           <LoadError message={t("stepUp.loadError")} error={loadError} onRetry={() => { void load() }} />

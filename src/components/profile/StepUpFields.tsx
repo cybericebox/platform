@@ -79,7 +79,9 @@ const METHOD_LABEL: Record<ConfirmMethod, string> = {
  * factors, then the authenticator code, the passkey prompt or the password. Errors render beside their field.
  * Wherever a second factor is asked for, a link offers the recovery code to someone who lost it.
  */
-export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, returnTo }: {
+export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, returnTo, onRecovery }: {
+  /** Given where the page must not be left: the recovery sign-in is then opened by the caller. */
+  onRecovery?: () => void
   /** Where the recovery sign-in goes back to; without it, to Sign-in and security. */
   returnTo?: string
   idPrefix: string
@@ -94,9 +96,13 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, 
   // this page's query, misses reauth=1 and sends the person straight back.
   const recovery = (
     <p>
-      <a href={`${appPath("/sign-in/")}?reauth=1&return_to=${encodeURIComponent(returnTo ?? `https://${hosts().id}${appPath("/profile/")}?tab=security`)}`} className={authLinkClass}>
-        {t("stepUp.useRecoveryCode")}
-      </a>
+      {onRecovery ? (
+        <button type="button" className={authLinkClass} onClick={onRecovery}>{t("stepUp.useRecoveryCode")}</button>
+      ) : (
+        <a href={`${appPath("/sign-in/")}?reauth=1&return_to=${encodeURIComponent(returnTo ?? `https://${hosts().id}${appPath("/profile/")}?tab=security`)}`} className={authLinkClass}>
+          {t("stepUp.useRecoveryCode")}
+        </a>
+      )}
     </p>
   )
   if (methods.length === 0) return <div className="space-y-3"><p className="text-sm text-dim">{t("stepUp.noMethod")}</p>{recovery}</div>
