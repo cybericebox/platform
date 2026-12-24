@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ExerciseAccess } from '@/api/exercises/access'
 import {
-  accessFromRbac, canCreateExercise, defaultOwner, editorPermissions, infrastructureAllowed,
+  accessFromRbac, canCreateExercise, defaultOwner, editorPermissions, hasCatalogAccess, infrastructureAllowed,
   isReadOnlyCatalogView, ownerOptions,
 } from './exerciseRights'
 
@@ -12,7 +12,21 @@ const viewer: ExerciseAccess = { ...manager, Events: [ev('b', false)] }
 const allow = () => true
 const deny = () => false
 
+const none: ExerciseAccess = { IsAdmin: false, CanCreateCatalog: false, CanPublish: false, CanDelete: false, CanExport: false, CanImport: false, HasModuleGrants: false, Events: [] }
+
 describe('exercise rights', () => {
+  it('keeps the catalog closed without a single right about modules', () => {
+    expect(hasCatalogAccess(none)).toBe(false)
+  })
+
+  it.each(['IsAdmin', 'CanCreateCatalog', 'CanPublish', 'CanDelete', 'CanExport', 'CanImport', 'HasModuleGrants'] as const)('opens the catalog for %s alone', (right) => {
+    expect(hasCatalogAccess({ ...none, [right]: true })).toBe(true)
+  })
+
+  it('opens the catalog for a place in an event, also one that only reads', () => {
+    expect(hasCatalogAccess({ ...none, Events: [ev('a', false)] })).toBe(true)
+  })
+
   it('derives admin rights from RBAC when /access is unavailable', () => {
     expect(accessFromRbac((p) => p === 'exercises.read')).toMatchObject({ IsAdmin: true, CanCreateCatalog: false, Events: [] })
   })

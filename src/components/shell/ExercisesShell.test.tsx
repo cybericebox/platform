@@ -93,13 +93,27 @@ describe("exercises shell", () => {
     expect(announcements.compareDocumentPosition(navigation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it("opens for any signed-in person, also one with no role and no event", async () => {
-    role.value = { role: "user", isLoading: false, error: null, retry: () => {}, me: { Email: "a@b.test" }, can: () => false }
-    rights.value = { ...rights.value, IsAdmin: false, Events: [] }
+  const nothing = { IsAdmin: false, CanCreateCatalog: false, CanPublish: false, CanDelete: false, CanExport: false, CanImport: false, Events: [] }
+  const person = { role: "user", isLoading: false, error: null, retry: () => {}, me: { Email: "a@b.test" }, can: () => false }
+
+  it("shows the no-access screen to a person without a single right about modules", async () => {
+    role.value = person
+    rights.value = nothing
+    render(<ExercisesShell><span>content</span></ExercisesShell>)
+    expect(await screen.findByText("auth.noAccess.body")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "auth.noAccess.switch" })).toBeInTheDocument()
+    expect(screen.queryByText("content")).not.toBeInTheDocument()
+    // the bar stays (sign out, other sites), the side menu's sections do not
+    expect(screen.getByText("top")).toBeInTheDocument()
+    expect(screen.queryByText("side")).not.toBeInTheDocument()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it.each(["CanCreateCatalog", "CanImport"] as const)("opens for a person whose only right is %s", async (right) => {
+    role.value = person
+    rights.value = { ...nothing, [right]: true }
     render(<ExercisesShell><span>content</span></ExercisesShell>)
     expect(await screen.findByText("content")).toBeInTheDocument()
-    expect(screen.queryByText("auth.noAccess.body")).not.toBeInTheDocument()
-    expect(replace).not.toHaveBeenCalled()
   })
 
   it("redirects a visitor without a session straight to the sign-in, with the loader and no button", () => {
