@@ -3400,7 +3400,7 @@
   "admin.access.subject.user": "Person",
   "admin.access.subject.group": "Group",
   "admin.access.journal.person": "Whom: name or e-mail",
-  "admin.nav.usersAndAccess": "Users and access",
+  "admin.nav.usersAndAccess": "People and access",
   "admin.nav.groups": "Groups",
   "admin.nav.roles": "Roles",
   "admin.nav.accessJournal": "Access journal",
@@ -3457,5 +3457,6 @@
   "admin.access.journal.system": "System",
   "admin.access.journal.deletedEvent": "Deleted event",
   "admin.access.journal.deletedModule": "Deleted module",
-  "admin.access.journal.invitation": "Invitation"
+  "admin.access.journal.invitation": "Invitation",
+  "admin.nav.journal": "Journal"
 }

@@ -3400,7 +3400,7 @@
   "admin.access.subject.user": "Людина",
   "admin.access.subject.group": "Група",
   "admin.access.journal.person": "Кому: імʼя або пошта",
-  "admin.nav.usersAndAccess": "Користувачі й доступ",
+  "admin.nav.usersAndAccess": "Люди й доступ",
   "admin.nav.groups": "Групи",
   "admin.nav.roles": "Ролі",
   "admin.nav.accessJournal": "Журнал доступу",
@@ -3457,5 +3457,6 @@
   "admin.access.journal.system": "Система",
   "admin.access.journal.deletedEvent": "Видалений захід",
   "admin.access.journal.deletedModule": "Видалений модуль",
-  "admin.access.journal.invitation": "Запрошення"
+  "admin.access.journal.invitation": "Запрошення",
+  "admin.nav.journal": "Журнал"
 }

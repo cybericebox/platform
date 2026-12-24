@@ -64,7 +64,7 @@ describe("admin sidebar", () => {
     expect(screen.queryByText("admin.nav.section.content")).not.toBeInTheDocument()
     const nav = container.querySelector("nav")!
     const rows = Array.from(nav.querySelectorAll<HTMLElement>(":scope > a, :scope > section > button"))
-    // Overview, Events, Catalog + the groups Users and access / Analytics / Notifications / Platform.
+    // Overview, Events, Catalog + the groups People and access / Analytics / Notifications / Platform.
     expect(rows.map((row) => row.textContent)).toEqual(["admin.nav.dashboard", "admin.nav.events", "admin.nav.exercises", "admin.nav.usersAndAccess", "admin.nav.analytics", "admin.nav.notifications", "admin.nav.section.platform"])
     for (const row of rows) {
       expect(row).toHaveClass("ib-admin-side__item")
@@ -204,13 +204,13 @@ describe("admin sidebar", () => {
     render(<Sidebar />)
     // A server without the access model: the list of users alone.
     expect(screen.getByRole("link", { name: "admin.nav.users" })).toHaveAttribute("aria-current", "page")
-    for (const name of ["admin.nav.groups", "admin.nav.roles", "admin.nav.accessJournal"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument()
+    for (const name of ["admin.nav.groups", "admin.nav.roles", "admin.nav.journal"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument()
     cleanup()
     accessRights.held = new Set(["groups.manage", "roles.view", "audit.view"])
     nav.path = "/access/role/"
     render(<Sidebar />)
     expect(screen.getByRole("link", { name: "admin.nav.groups" })).toHaveAttribute("href", "/access/groups")
-    expect(screen.getByRole("link", { name: "admin.nav.accessJournal" })).toHaveAttribute("href", "/access/journal")
+    expect(screen.getByRole("link", { name: "admin.nav.journal" })).toHaveAttribute("href", "/access/journal")
     expect(screen.getByRole("link", { name: "admin.nav.roles" })).toHaveAttribute("aria-current", "page")
     expect(screen.getByRole("link", { name: "admin.nav.groups" })).not.toHaveAttribute("aria-current")
   })
