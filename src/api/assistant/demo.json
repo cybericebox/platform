@@ -1,0 +1,61 @@
+{
+  "ideas": [
+    { "id": "notes", "kind": "web", "title": "Сервіс нотаток", "text": "Вебзастосунок з нотатками, де можна прочитати чужу нотатку, якщо знати її номер." },
+    { "id": "invoice", "kind": "web", "title": "Кабінет постачальника", "text": "Кабінет з рахунками-фактурами: звіт формується за назвою файлу, яку надсилає користувач." },
+    { "id": "logs", "kind": "forensics", "title": "Журнал вебсервера", "text": "Архів журналів за добу. Треба знайти запит, після якого сервіс почав віддавати чужі дані." },
+    { "id": "cipher", "kind": "crypto", "title": "Листування двома ключами", "text": "Два повідомлення зашифровано одним і тим самим ключем потокового шифру." }
+  ],
+  "replies": [
+    "Гарна основа. Щоб завдання не розвʼязувалось за одну дію, пропоную два варіанти:\n\n- **Номер у відкритому вигляді.** Нотатки нумеруються підряд, чужу видно за сусіднім номером. Просто, рівень *easy*.\n- **Номер у токені.** Номер схований у підписаному токені, але підпис перевіряється не завжди. Потрібно два кроки, рівень *medium*.\n\nЯкий ближчий до того, що ви хочете перевірити в учасників?",
+    "Домовились: другий варіант, рівень *medium*.\n\nСюжет: невелика компанія веде службові нотатки у власному сервісі. Учасник має звичайний обліковий запис і мусить дістатися до нотатки адміністратора.\n\nОпис завдання готовий, перегляньте картку праворуч. Якщо все так, запускайте створення: я напишу застосунок, зберу його, перевірю та виміряю складність."
+  ],
+  "spec": {
+    "name": "Службові нотатки",
+    "story": "Компанія веде службові нотатки у власному сервісі. Учасник зі звичайним обліковим записом має прочитати нотатку адміністратора.",
+    "kind": "dynamic",
+    "category": "web",
+    "difficulty": "medium",
+    "tags": ["web", "access-control", "token"]
+  },
+  "logs": {
+    "app": ["створюю структуру застосунку", "app.py: маршрути /login, /notes, /notes/<id>", "templates/: 4 файли", "requirements.txt: 3 залежності", "застосунок запускається локально"],
+    "condition": ["додаю навчальну умову в один модуль", "звичайні сценарії працюють як раніше"],
+    "environment": ["FROM python:3.13-slim", "COPY requirements.txt .", "RUN pip install -r requirements.txt", "COPY . .", "образ зібрано: 142 МБ", "контейнер відповідає на порту 8000"],
+    "check": ["еталонний розвʼязок відтворено", "без навчальної умови розвʼязок не проходить"],
+    "archive": ["exercise.yaml", "files/: 0", "images/: 1", "src/: 9 файлів", "manifest.json"]
+  },
+  "failLog": ["FROM python:3.13-slim", "COPY requirements.txt .", "RUN pip install -r requirements.txt", "ERROR: No matching distribution found for flask-sesion", "збірку зупинено"],
+  "failError": "Образ не зібрався: у requirements.txt є пакет, якого не існує.",
+  "runs": [
+    [
+      { "summary": "GET / → 200", "deadEnd": false, "thought": "дивлюсь, що є на головній" },
+      { "summary": "POST /login → 302", "deadEnd": false, "thought": "входжу виданим обліковим записом" },
+      { "summary": "GET /notes → 200", "deadEnd": false, "thought": "список власних нотаток" },
+      { "summary": "GET /notes/1 → 403", "deadEnd": true, "thought": "сусідній номер закрито" },
+      { "summary": "GET /notes/2 → 403", "deadEnd": true },
+      { "summary": "GET /account → 200", "deadEnd": false, "thought": "шукаю, де зберігається номер" },
+      { "summary": "GET /notes?view=shared → 200", "deadEnd": false },
+      { "summary": "GET /notes/open → 200", "deadEnd": false, "thought": "відповідь містить шукане значення" }
+    ],
+    [
+      { "summary": "GET / → 200", "deadEnd": false },
+      { "summary": "POST /login → 302", "deadEnd": false },
+      { "summary": "GET /notes/1 → 403", "deadEnd": true },
+      { "summary": "GET /admin → 404", "deadEnd": true, "thought": "такого розділу немає" },
+      { "summary": "GET /robots.txt → 404", "deadEnd": true },
+      { "summary": "GET /account → 200", "deadEnd": false },
+      { "summary": "GET /notes?view=shared → 200", "deadEnd": false },
+      { "summary": "GET /notes/open → 400", "deadEnd": true },
+      { "summary": "GET /notes/open → 400", "deadEnd": true },
+      { "summary": "GET /notes/open → 400", "deadEnd": true, "thought": "повторюю те саме, зупиняюсь" }
+    ],
+    [
+      { "summary": "GET / → 200", "deadEnd": false },
+      { "summary": "POST /login → 302", "deadEnd": false },
+      { "summary": "GET /account → 200", "deadEnd": false, "thought": "одразу дивлюсь на токен" },
+      { "summary": "GET /notes?view=shared → 200", "deadEnd": false },
+      { "summary": "GET /notes/open → 200", "deadEnd": false }
+    ]
+  ],
+  "verdicts": ["solved", "stalled", "solved"]
+}

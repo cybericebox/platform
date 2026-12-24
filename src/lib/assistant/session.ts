@@ -1,0 +1,140 @@
+import type { AssistantEvent, Attachment, Measure, RunVerdict, SessionStatus, StepKey, StepStatus, TaskSpec } from "@/api/assistant/types"
+
+export interface ChatMessage {
+  id: string
+  role: "user" | "assistant"
+  text: string
+  /** The assistant is still writing this message. */
+  writing: boolean
+}
+
+export interface StepState {
+  key: StepKey
+  status: StepStatus
+  startedAt: number | null
+  endedAt: number | null
+  error: string | null
+}
+
+export interface TestAction {
+  n: number
+  summary: string
+  deadEnd: boolean
+  thought: string | null
+}
+
+export interface TestRun {
+  run: number
+  total: number
+  verdict: RunVerdict | null
+  actions: TestAction[]
+}
+
+export interface SessionState {
+  /** The last event applied; a new subscription asks for what comes after it. */
+  seq: number
+  status: SessionStatus
+  expiresAt: string | null
+  messages: ChatMessage[]
+  spec: TaskSpec | null
+  steps: StepState[]
+  logs: Partial<Record<StepKey, string[]>>
+  runs: TestRun[]
+  measure: Measure | null
+  archive: { name: string; size: number } | null
+  attachments: Attachment[]
+  /** The catalog id of the task once it has been saved there. */
+  savedExerciseId: string | null
+  /** A failure of the session itself, not of one stage. */
+  error: string | null
+}
+
+/** A log keeps its tail: a long build must not grow the page without bound. */
+export const LOG_LIMIT = 2000
+
+export const EMPTY_SESSION: SessionState = {
+  seq: 0, status: "talking", expiresAt: null, messages: [], spec: null, steps: [], logs: {}, runs: [],
+  measure: null, archive: null, attachments: [], savedExerciseId: null, error: null,
+}
+
+function upsertRun(runs: TestRun[], run: number, total: number, change: (current: TestRun) => TestRun): TestRun[] {
+  const found = runs.some((item) => item.run === run)
+  const list = found ? runs : [...runs, { run, total, verdict: null, actions: [] }]
+  return list.map((item) => item.run === run ? change({ ...item, total: total || item.total }) : item)
+}
+
+/** Applies one event. Events at or below the current sequence number are repeats and change nothing. */
+export function applyEvent(state: SessionState, event: AssistantEvent): SessionState {
+  if (event.seq <= state.seq) return state
+  const next = { ...state, seq: event.seq }
+  switch (event.type) {
+    case "status":
+      return { ...next, status: event.status, expiresAt: event.expiresAt ?? next.expiresAt }
+    case "message":
+      return { ...next, messages: [...next.messages.filter((item) => item.id !== event.id), { id: event.id, role: event.role, text: event.text, writing: false }] }
+    case "delta": {
+      const known = next.messages.some((item) => item.id === event.id)
+      const messages = known
+        ? next.messages.map((item) => item.id === event.id ? { ...item, text: item.text + event.text, writing: true } : item)
+        : [...next.messages, { id: event.id, role: "assistant" as const, text: event.text, writing: true }]
+      return { ...next, messages }
+    }
+    case "message_end":
+      return { ...next, messages: next.messages.map((item) => item.id === event.id ? { ...item, writing: false } : item) }
+    case "spec":
+      return { ...next, spec: event.spec }
+    case "plan":
+      // A new plan is a new attempt: what the previous one produced no longer describes the task.
+      return {
+        ...next, logs: {}, runs: [], measure: null, archive: null, savedExerciseId: null,
+        steps: event.steps.map((key) => ({ key, status: "pending" as const, startedAt: null, endedAt: null, error: null })),
+      }
+    case "step":
+      return {
+        ...next,
+        steps: next.steps.map((step) => step.key !== event.key ? step : {
+          ...step, status: event.status, error: event.error ?? null,
+          startedAt: event.status === "running" ? event.at : step.startedAt,
+          endedAt: event.status === "running" || event.status === "pending" ? null : event.at,
+        }),
+      }
+    case "log": {
+      const lines = [...(next.logs[event.key] ?? []), event.line]
+      return { ...next, logs: { ...next.logs, [event.key]: lines.length > LOG_LIMIT ? lines.slice(lines.length - LOG_LIMIT) : lines } }
+    }
+    case "run":
+      return { ...next, runs: upsertRun(next.runs, event.run, event.total, (run) => ({ ...run, verdict: event.verdict ?? run.verdict })) }
+    case "action":
+      return {
+        ...next,
+        runs: upsertRun(next.runs, event.run, 0, (run) => ({
+          ...run, actions: [...run.actions.filter((item) => item.n !== event.n), { n: event.n, summary: event.summary, deadEnd: event.deadEnd, thought: event.thought ?? null }],
+        })),
+      }
+    case "measure":
+      return { ...next, measure: event.measure }
+    case "archive":
+      return { ...next, archive: { name: event.name, size: event.size } }
+    case "attachments":
+      return { ...next, attachments: event.files }
+    case "saved":
+      return { ...next, savedExerciseId: event.exerciseId }
+    case "error":
+      return { ...next, error: event.message }
+  }
+}
+
+/** The assistant is writing a reply, or the page is waiting for one after the author's message. */
+export function assistantBusy(state: SessionState): boolean {
+  const last = state.messages[state.messages.length - 1]
+  return state.status === "talking" && last !== undefined && (last.role === "user" || last.writing)
+}
+
+export function canSend(state: SessionState): boolean {
+  return (state.status === "talking" || state.status === "ready" || state.status === "done" || state.status === "failed" || state.status === "stopped") && !assistantBusy(state)
+}
+
+export function stepDuration(step: StepState, now: number): number | null {
+  if (step.startedAt === null) return null
+  return Math.max(0, (step.endedAt ?? now) - step.startedAt)
+}

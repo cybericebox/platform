@@ -16,7 +16,7 @@ export function TopBar({ bare, onMenuClick, menuButtonRef }: { bare?: boolean; o
   const pathname = usePathname()
   // the 404 page belongs to no section: the bar carries the name of the site there
   const lost = useSelectedLayoutSegment() === "/_not-found"
-  const section = lost ? "app.brand" : pathname.startsWith("/proposals") ? "exercises.nav.proposals" : pathname.startsWith("/guide") ? "exercises.guide.section" : "exercises.nav.catalog"
+  const section = lost ? "app.brand" : pathname.startsWith("/proposals") ? "exercises.nav.proposals" : pathname.startsWith("/guide") ? "exercises.guide.section" : pathname.startsWith("/assistant") ? "exercises.nav.assistant" : "exercises.nav.catalog"
   return (
     <header className="ib-topbar sticky top-0 z-(--ib-z-header) justify-between max-md:px-4!">
       <div className="flex min-w-0 flex-1 items-center gap-3">

@@ -4,10 +4,11 @@ import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useSelectedLayoutSegment } from "next/navigation"
-import { ArrowLeft, BookOpen, ClipboardList, PanelLeftClose, PanelLeftOpen, Puzzle, X } from "lucide-react"
+import { ArrowLeft, BookOpen, BrainCircuit, ClipboardList, PanelLeftClose, PanelLeftOpen, Puzzle, X } from "lucide-react"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { functionalAllowed } from "@/lib/consent"
 import { STORAGE_SIDE_COLLAPSED } from "@/lib/storageKeys"
+import { useBrainUse } from "@/lib/useBrainUse"
 import { RunningTestsMenu } from "./RunningTestsMenu"
 import { ShellAccount } from "./ShellAccount"
 import { Logo } from "@/components/brand/Logo"
@@ -39,6 +40,7 @@ export function Sidebar({ onNavigate, onClose, account = false }: { onNavigate?:
   // The 404 page stands in the same shell: it belongs to no section, whatever the address says.
   const lost = useSelectedLayoutSegment() === "/_not-found"
   const { access } = useExerciseAccess()
+  const brain = useBrainUse()
   const [returnTo, setReturnTo] = useState<string | null>(null)
   useEffect(() => {
     const search = new URLSearchParams(window.location.search)
@@ -48,7 +50,8 @@ export function Sidebar({ onNavigate, onClose, account = false }: { onNavigate?:
   const back = useBackLink(returnTo)
   const leads = back && (back.kind === "admin" || back.kind === "event") ? { href: back.href, kind: back.kind } : null
   const items = [
-    { href: "/", label: "exercises.nav.catalog", icon: Puzzle, active: !lost && !pathname.startsWith("/proposals") && !pathname.startsWith("/guide") },
+    { href: "/", label: "exercises.nav.catalog", icon: Puzzle, active: !lost && !pathname.startsWith("/proposals") && !pathname.startsWith("/guide") && !pathname.startsWith("/assistant") },
+    ...(brain ? [{ href: "/assistant/", label: "exercises.nav.assistant", icon: BrainCircuit, active: !lost && pathname.startsWith("/assistant") }] : []),
     { href: "/guide/", label: "exercises.nav.guide", icon: BookOpen, active: !lost && pathname.startsWith("/guide") },
     ...(access?.IsAdmin ? [{ href: "/proposals", label: "exercises.nav.proposals", icon: ClipboardList, active: !lost && pathname.startsWith("/proposals") }] : []),
   ]
