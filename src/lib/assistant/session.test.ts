@@ -45,10 +45,10 @@ describe("applyEvent", () => {
       { type: "step", key: "solve", status: "running", at: 4 },
       { type: "run", run: 1, total: 2, verdict: "stalled", actions: 20 },
       { type: "step", key: "solve", status: "done", at: 5 },
-      { type: "step", key: "author", status: "running", at: 6, attempt: 2, attempts: 3 },
+      { type: "step", key: "author", status: "running", at: 6, attempt: 2, attempts: 3, reason: "the solver found no flag" },
     ])
     expect(state.steps.map((step) => [step.key, step.status, step.startedAt])).toEqual([["author", "running", 6], ["build", "pending", null], ["solve", "pending", null]])
-    expect(state.steps[0].attempt).toEqual({ n: 2, of: 3 })
+    expect(state.steps[0].attempt).toEqual({ n: 2, of: 3, reason: "the solver found no flag" })
     expect(state.runs).toEqual([])
   })
 

@@ -82,13 +82,13 @@ export interface Idea {
 
 export type AssistantEvent = { seq: number } & (
   | { type: "status"; status: SessionStatus; expiresAt?: string }
-  | { type: "message"; id: string; role: "user" | "assistant"; text: string }
+  | { type: "message"; id: string; role: "user" | "assistant"; text: string; code?: string }
   /** A piece of an assistant message that is still being written. */
   | { type: "delta"; id: string; text: string }
   | { type: "message_end"; id: string }
   | { type: "spec"; spec: TaskSpec }
   | { type: "plan"; steps: StepKey[] }
-  | { type: "step"; key: StepKey; status: StepStatus; at: number; error?: string; attempt?: number; attempts?: number }
+  | { type: "step"; key: StepKey; status: StepStatus; at: number; error?: string; attempt?: number; attempts?: number; reason?: string }
   | { type: "log"; key: StepKey; line: string }
   | { type: "run"; run: number; total: number; verdict?: RunVerdict; actions?: number }
   | { type: "action"; run: number; n: number; summary: string; deadEnd: boolean; thought?: string }
@@ -98,7 +98,7 @@ export type AssistantEvent = { seq: number } & (
   | { type: "attachments"; files: Attachment[] }
   /** The task is in the catalog. */
   | { type: "saved"; exerciseId: string }
-  | { type: "error"; message: string }
+  | { type: "error"; message: string; code?: string }
 )
 
 export type AssistantEventBody = AssistantEvent extends infer E ? (E extends { seq: number } ? Omit<E, "seq"> : never) : never

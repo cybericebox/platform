@@ -1,9 +1,12 @@
+import { failureText } from "./failure"
 import type { AssistantEvent, Attachment, Measure, RunVerdict, SessionStatus, StepKey, StepStatus, TaskSpec } from "@/api/assistant/types"
 
 export interface ChatMessage {
   id: string
   role: "user" | "assistant"
   text: string
+  /** A line the service always says in the same words: the page says it in its own language. */
+  code?: string
   /** The assistant is still writing this message. */
   writing: boolean
 }
@@ -15,7 +18,7 @@ export interface StepState {
   endedAt: number | null
   error: string | null
   /** Which try of how many this is, when the service says it; the first one is not worth a word. */
-  attempt: { n: number; of: number } | null
+  attempt: { n: number; of: number; reason: string | null } | null
 }
 
 export interface TestAction {
@@ -75,7 +78,7 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
     case "status":
       return { ...next, error: event.status === "working" ? null : next.error, status: event.status, expiresAt: event.expiresAt ?? next.expiresAt }
     case "message":
-      return { ...next, error: event.role === "user" ? null : next.error, messages: [...next.messages.filter((item) => item.id !== event.id), { id: event.id, role: event.role, text: event.text, writing: false }] }
+      return { ...next, error: event.role === "user" ? null : next.error, messages: [...next.messages.filter((item) => item.id !== event.id), { id: event.id, role: event.role, text: event.text, code: event.code, writing: false }] }
     case "delta": {
       const known = next.messages.some((item) => item.id === event.id)
       const messages = known
@@ -110,7 +113,7 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
             ...step, status: event.status, error: event.error ?? null,
             startedAt: event.status === "running" ? event.at : waiting ? null : step.startedAt,
             endedAt: event.status === "running" || waiting ? null : event.at,
-            attempt: event.attempt && event.attempts && event.attempt > 1 ? { n: event.attempt, of: event.attempts } : event.attempt === 1 ? null : step.attempt,
+            attempt: event.attempt && event.attempts && event.attempt > 1 ? { n: event.attempt, of: event.attempts, reason: event.reason ?? null } : event.attempt === 1 ? null : step.attempt,
           }
         }),
       }
@@ -137,7 +140,7 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
     case "saved":
       return { ...next, savedExerciseId: event.exerciseId }
     case "error":
-      return { ...next, error: event.message }
+      return { ...next, error: failureText(event.message, event.code) }
   }
 }
 
