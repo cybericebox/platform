@@ -61,7 +61,7 @@ export function MailJournal() {
     const typeOptions = [{value: all, label: t("manage.mail.journal.allTypes")}, ...mailJournalTypes(Object.keys(signalLabels())).map(type => ({value: type, label: typeTitle(type)}))];
     const transportOptions = [{value: all, label: t("manage.mail.journal.allTransports")}, ...Object.entries(mailTransportLabels()).map(([value, label]) => ({value, label}))];
     const statusOptions = [{value: all, label: t("manage.mail.journal.allStatuses")}, ...mailDispatchStatuses.map(value => ({value, label: t(`manage.mail.journal.status.${value}`)}))];
-    const resultOptions = [{value: all, label: t("manage.mail.journal.allResults")}, ...(["done", "error", "deferred"] as const).map(value => ({value, label: mailResultLabels()[value]}))];
+    const resultOptions = [{value: all, label: t("manage.mail.journal.allResults")}, ...(["done", "skipped", "error", "deferred"] as const).map(value => ({value, label: mailResultLabels()[value]}))];
 
     const head = (column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={sort} onSort={table.setSort} />;
 
@@ -97,9 +97,9 @@ export function MailJournal() {
                     <td><MailRecipient {...targetRecipient(item, target)} /></td>
                     <td>{item.BroadcastID ? <Link className="ib-link" href={`/manage/broadcasts/${item.BroadcastID}`}>{typeTitle(item.NotificationType)}</Link> : typeTitle(item.NotificationType)}{item.NotificationType === mailTestType && <> <span className="event-manage-participants__status is-1">{t("manage.mail.journal.testBadge")}</span></>}</td>
                     <td><div className="event-participants-table__person">
-                        <span className={`event-manage-participants__status ${status === "done" ? "is-2" : status === "error" ? "is-3" : "is-1"}`}>{status ? mailResultLabels()[status] : t("manage.mail.journal.pending")}</span>
-                        {target?.Error && (status === "deferred" ? <small>{target.Error}</small> : <MailErrorText className="event-manage-mail__error event-mail-note" kind={target.ErrorKind} code={target.ErrorCode} raw={target.Error} />)}
-                        {target?.FallbackError && <MailErrorText className="event-mail-note" kind={target.FallbackErrorKind} code={target.FallbackErrorCode} raw={target.FallbackError} wrapKey="manage.mail.journal.fallbackError" />}
+                        <span className={`event-manage-participants__status ${status === "done" ? "is-2" : status === "error" ? "is-3" : status === "skipped" ? "" : "is-1"}`}>{status ? mailResultLabels()[status] : t("manage.mail.journal.pending")}</span>
+                        {target?.Error && <MailErrorText className={status === "deferred" || status === "skipped" ? "event-mail-note" : "event-manage-mail__error event-mail-note"} reason={target.ReasonCode} kind={target.ErrorKind} code={target.ErrorCode} raw={target.Error} />}
+                        {target?.FallbackError && <MailErrorText className="event-mail-note" reason={target.FallbackReasonCode} kind={target.FallbackErrorKind} code={target.FallbackErrorCode} raw={target.FallbackError} wrapKey="manage.mail.journal.fallbackError" />}
                     </div></td>
                     {email && <td className="event-manage-table__nowrap">{target?.Transport ? mailTransportLabel(target.Transport) : <span className="event-manage-table__dim">—</span>}</td>}
                     <td className="ib-num">{target ? target.Attempts : <span className="event-manage-table__dim">—</span>}</td>
@@ -120,14 +120,15 @@ export function MailJournal() {
                 {detail.Targets.length === 0 ? <p className="event-manage-table__dim">{t("manage.mail.journal.detail.noTargets")}</p>
                     : <ul>{detail.Targets.map(target => <li key={target.Channel}>
                         <div className="event-mail-detail__head"><strong>{t(target.Channel === "email" ? "manage.mail.channel.email" : "manage.mail.channel.inApp")}</strong>
-                            <span className={`event-manage-participants__status ${target.Status === "done" ? "is-2" : target.Status === "error" ? "is-3" : "is-1"}`}>{targetResult(target) ? mailResultLabels()[targetResult(target)!] : t("manage.mail.journal.pending")}</span></div>
+                            <span className={`event-manage-participants__status ${target.Status === "done" ? "is-2" : target.Status === "error" ? "is-3" : target.Status === "skipped" ? "" : "is-1"}`}>{targetResult(target) ? mailResultLabels()[targetResult(target)!] : t("manage.mail.journal.pending")}</span></div>
                         <dl className="event-mail-detail__facts">
                             <div><dt>{t("manage.mail.journal.col.attempts")}</dt><dd>{target.Attempts}</dd></div>
                             {target.Transport && <div><dt>{t("manage.mail.journal.col.transport")}</dt><dd>{mailTransportLabel(target.Transport)}</dd></div>}
                             <div><dt>{t("manage.mail.journal.detail.updated")}</dt><dd><time dateTime={target.UpdatedAt}>{formatDateTime(target.UpdatedAt)}</time></dd></div>
                         </dl>
-                        {target.Error && (target.Status === "deferred" ? <p>{t("manage.mail.journal.detail.reason", {reason: target.Error})}</p> : <MailErrorText className="event-manage-mail__error" kind={target.ErrorKind} code={target.ErrorCode} raw={target.Error} wrapKey="manage.mail.journal.detail.error" />)}
-                        {target.FallbackError && <MailErrorText kind={target.FallbackErrorKind} code={target.FallbackErrorCode} raw={target.FallbackError} wrapKey="manage.mail.journal.fallbackError" />}
+                        {target.Error && <MailErrorText className={target.Status === "deferred" || target.Status === "skipped" ? undefined : "event-manage-mail__error"} reason={target.ReasonCode} kind={target.ErrorKind} code={target.ErrorCode} raw={target.Error}
+                            wrapKey={target.Status === "deferred" || target.Status === "skipped" ? "manage.mail.journal.detail.reason" : "manage.mail.journal.detail.error"} />}
+                        {target.FallbackError && <MailErrorText reason={target.FallbackReasonCode} kind={target.FallbackErrorKind} code={target.FallbackErrorCode} raw={target.FallbackError} wrapKey="manage.mail.journal.fallbackError" />}
                     </li>)}</ul>}
             </div>}
         </DialogModal>

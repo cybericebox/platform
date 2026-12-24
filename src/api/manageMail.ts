@@ -14,7 +14,7 @@ export type MailTLSMode = "starttls" | "tls";
 // An event knows two routes: its own SMTP and the platform. The server-config
 // fallback is not an event concept: the backend reports it as the platform.
 export type MailTransport = "event" | "platform";
-export type MailResult = "done" | "error" | "deferred";
+export type MailResult = "done" | "skipped" | "error" | "deferred";
 
 export const tlsModeOptions: {value: MailTLSMode; label: string}[] = [
     {value: "starttls", label: "STARTTLS (587)"},
@@ -22,7 +22,7 @@ export const tlsModeOptions: {value: MailTLSMode; label: string}[] = [
 ];
 export const defaultPortByTLSMode: Record<MailTLSMode, number> = {starttls: 587, tls: 465};
 export const mailTransportLabels = (): Record<MailTransport, string> => ({event: t("manage.mail.transport.event"), platform: t("manage.mail.transport.platform")});
-export const mailResultLabels = (): Record<MailResult, string> => ({done: t("manage.mail.result.done"), error: t("manage.mail.result.error"), deferred: t("manage.mail.result.deferred")});
+export const mailResultLabels = (): Record<MailResult, string> => ({done: t("manage.mail.result.done"), skipped: t("manage.mail.result.skipped"), error: t("manage.mail.result.error"), deferred: t("manage.mail.result.deferred")});
 
 export function mailTransportLabel(value: string): string {
     if (value === "env") return mailTransportLabels().platform;
@@ -68,6 +68,8 @@ const targetSchema = z.object({
     Transport: z.string().nullish().transform(value => value ?? ""), Recipient: z.string().nullish().transform(value => value ?? ""), FallbackError: z.string().nullish().transform(value => value ?? ""),
     // Machine class of the SMTP failure and its reply code; "" for old rows and non-SMTP errors.
     ErrorKind: text, ErrorCode: text, FallbackErrorKind: text, FallbackErrorCode: text,
+    // The platform's own reason of a skipped, put off or failed target; "" from an older server and for a server reply.
+    ReasonCode: text, FallbackReasonCode: text,
     // For in-app targets Recipient is the user's email and RecipientName their name.
     RecipientName: text,
     UpdatedAt: z.string(),
@@ -198,7 +200,7 @@ export function mailJournalTypes(signalTypes: string[]): string[] {
 
 // Delivery result of a journal target: sent, failed or waiting for a send limit.
 export function targetResult(target: MailJournalTarget | null): MailResult | null {
-    return target?.Status === "done" || target?.Status === "error" || target?.Status === "deferred" ? target.Status : null;
+    return target?.Status === "done" || target?.Status === "skipped" || target?.Status === "error" || target?.Status === "deferred" ? target.Status : null;
 }
 
 export const mailDispatchStatuses = ["pending", "started", "done", "error"] as const;
@@ -235,6 +237,29 @@ export function smtpErrorLine(kind: string, code: string, raw: string): {text: s
     if (!(smtpErrorKinds as readonly string[]).includes(kind)) return {text: raw, technical: ""};
     const key = kind === "smtp_other" ? (code ? "manage.mail.journal.smtpError.otherCode" : "manage.mail.journal.smtpError.other") : `manage.mail.journal.smtpError.${kind.slice(5)}`;
     return {text: t(key, {code}), technical: raw};
+}
+
+// The platform's own reasons (ReasonCode of a journal target).
+export const mailReasonCodes = [
+    "skipped_reserved_domain",
+    "deferred_quota",
+    "deferred_rate",
+    "no_template",
+    "event_deleted",
+    "template_render_failed",
+    "inline_images_too_large",
+    "event_sender_invalid",
+    "mail_not_configured",
+    "smtp_password_unreadable",
+    "smtp_destination_blocked",
+] as const;
+// Their stored text adds nothing to the code (and is Ukrainian whatever the language shown).
+const silentReasons: readonly string[] = ["skipped_reserved_domain", "deferred_quota", "deferred_rate", "no_template", "event_deleted"];
+
+// The line of a journal error: the platform's reason when its code is known, else what the SMTP kind or the raw text says.
+export function deliveryErrorLine(reason: string, kind: string, code: string, raw: string): {text: string; technical: string} {
+    if (!(mailReasonCodes as readonly string[]).includes(reason)) return smtpErrorLine(kind, code, raw);
+    return {text: t(`manage.mail.journal.reasonCode.${reason}`), technical: silentReasons.includes(reason) ? "" : raw};
 }
 
 // The kind and reply code of a raw SMTP error, as the daemon classifies journal errors
