@@ -149,7 +149,7 @@ export function ModuleWizard({ access, eventId, userId, brain, canImport, onImpo
         <div className="sm:col-span-2"><FieldLabel as="span" className="mb-1" text={t("exercises.create.kind")} helpText={t("exercises.create.kindHelp")} />
           <Segmented ariaLabel={t("exercises.create.kind")} value={kind} onChange={(value) => setKind(value as TaskKind)} options={(["practice", "theory"] as const).map((value) => ({ value, label: t(`exercises.create.kind.${value}`) }))} /></div>
         {kind === "practice" && <div className="sm:col-span-2"><FieldLabel htmlFor={`${ids}-flag`} text={t("ed.b.kind.flag")} helpText={t("exercises.create.flagHelp")} />
-          <Input id={`${ids}-flag`} className="font-mono" placeholder="ICE{…}" spellCheck={false} autoComplete="off" value={flag} {...invalid("Flag")} onChange={(event) => { settle("Flag"); setFlag(event.target.value) }} />{message("Flag")}</div>}
+          <Input id={`${ids}-flag`} className="font-mono" placeholder={t("ed.b.answer.inputHint.phFlag")} spellCheck={false} autoComplete="off" value={flag} {...invalid("Flag")} onChange={(event) => { settle("Flag"); setFlag(event.target.value) }} />{message("Flag")}</div>}
         {kind === "practice" && labAllowed && <label className="flex cursor-pointer sm:col-span-2 items-start gap-3 rounded-lg border border-border p-4">
         <Switch checked={lab} onCheckedChange={setLab} aria-label={t("exercises.create.lab")} className="mt-0.5" />
         <span className="min-w-0"><span className="block text-sm font-medium text-foreground">{t("exercises.create.lab")}</span><span className="mt-0.5 block text-sm text-muted-foreground">{t("exercises.create.labHelp")}</span></span>

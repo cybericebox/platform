@@ -272,10 +272,11 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const consoleSupport = support({ access: "terminal" })
   const screenSupport = support({ access: "vnc" })
   const openWindow = useCallback((id: string) => {
-    setWindows((current) => current.includes(id) || current.length >= MAX_WINDOWS ? current : [...current, id])
+    // A narrow screen shows one window, so a fifth one takes the place of the oldest; a wide one asks the person to close one.
+    setWindows((current) => current.includes(id) ? current : current.length < MAX_WINDOWS ? [...current, id] : wide ? current : [...current.slice(1), id])
     setNarrowWindow(id)
     setSheetOpen(false)
-  }, [])
+  }, [wide])
   const closeWindow = useCallback((id: string) => {
     setWindows((current) => current.filter((entry) => entry !== id))
     setFullWindow((current) => current === id ? null : current)
