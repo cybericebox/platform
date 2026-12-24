@@ -594,9 +594,7 @@ type variableDTO struct {
 	Template string `json:"Template,omitempty"`
 }
 
-// persistenceDTO keeps a container device's writable layer across an unplanned restart (a crash, an
-// eviction, a node loss). Debounce is a Go duration ("5s", 1s to 24h) of quiet before a snapshot; empty
-// takes the platform default. Set at creation of a lab and immutable. Allowed on container devices only.
+// vmDTO are the settings of a vm node.
 type vmDTO struct {
 	// Firmware is bios (the default when empty) or uefi.
 	Firmware string `json:"Firmware,omitempty" enums:"bios,uefi"`
@@ -605,6 +603,9 @@ type vmDTO struct {
 	ClipboardAgent bool  `json:"ClipboardAgent,omitempty"`
 }
 
+// persistenceDTO keeps a container device's writable layer across an unplanned restart (a crash, an
+// eviction, a node loss). Debounce is a Go duration ("5s", 1s to 24h) of quiet before a snapshot; empty
+// takes the platform default. Set at creation of a lab and immutable. Allowed on container devices only.
 type persistenceDTO struct {
 	Enabled  bool   `json:"Enabled"`
 	Debounce string `json:"Debounce,omitempty"`

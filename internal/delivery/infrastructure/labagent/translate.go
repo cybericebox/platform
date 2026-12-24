@@ -354,8 +354,7 @@ func buildDevice(d exerciseModel.Device, labName string) labDevice {
 	return out
 }
 
-// buildConsoleCable maps a console cable to its entry of spec.consoleCables: the end on a serial port is the serial end, whatever
-// the order of the endpoints (the topology was validated, so one end is a serial port and the other a console port).
+// buildVM maps the settings of a vm device.
 func buildVM(d exerciseModel.Device) *labVM {
 	out := &labVM{OS: string(exerciseModel.SystemLinux), Firmware: string(d.VM.Firmware), DiskSizeGi: d.VM.DiskSizeGiB}
 	if d.System != "" {
@@ -367,6 +366,8 @@ func buildVM(d exerciseModel.Device) *labVM {
 	return out
 }
 
+// buildConsoleCable maps a console cable to its entry of spec.consoleCables: the end on a serial port is the serial end, whatever
+// the order of the endpoints (the topology was validated, so one end is a serial port and the other a console port).
 func buildConsoleCable(c exerciseModel.Connection, byID map[string]exerciseModel.Device, nameByID map[string]string) labConsoleCable {
 	var out labConsoleCable
 	for _, ep := range c.Endpoints {
