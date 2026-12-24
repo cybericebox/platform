@@ -1,57 +1,67 @@
 "use client"
 import { useT } from "@/i18n/useT"
-import { useCallback, useEffect, useState } from "react"
+import { Suspense, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { listRoles, type AccessRole } from "@/api/access"
-import { TableState, TableWrap, Th } from "@/components/common/DsTable"
-import { PageHeader } from "@/components/ui/page-header"
+import { RoleWizard } from "@/components/access/RoleWizard"
+import type { FilterDef } from "@/components/table/filters"
+import { IndexTable } from "@/components/table/IndexTable"
+import { localFacets, localPage, matchChoice, matchNumber, type LocalSpec } from "@/components/table/localList"
+import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
 import { Button } from "@/components/ui/button"
-import { SearchInput } from "@/components/ui/search-input"
+import { LoadingArea } from "@/components/ui/spinner"
 import { useAccess } from "@/lib/access"
-import { roleName, sortRoles } from "@/lib/accessModel"
-import { useCachedState } from "@/lib/pageCache"
+import { carries, rightLabel, roleName, sortRoles } from "@/lib/accessModel"
+
+const COLUMNS = [{ key: "name", width: 320 }, { key: "kind", width: 160 }, { key: "rights", width: 120 }, { key: "people", width: 120 }, { key: "groups", width: 120 }] as const
+const nameOf = (role: AccessRole) => roleName(role.Key, role.Name)
+
+function Roles() {
+  const t = useT()
+  const router = useRouter()
+  const { has, act, rights, reload } = useAccess()
+  const [creating, setCreating] = useState(false)
+  const rightsOf = (role: AccessRole) => role.Builtin ? rights.length : role.Rights.length
+  const spec: LocalSpec<AccessRole> = {
+    search: nameOf,
+    // The usual order: by what the role acts on, the ready-made ones first.
+    sort: { name: nameOf, rights: rightsOf, people: (role) => role.HoldersPeople, groups: (role) => role.HoldersGroups },
+    match: {
+      right: (role, cond) => matchChoice(rights.map((r) => r.Right).filter((right) => carries(role, right)), cond),
+      kind: (role, cond) => matchChoice([role.Kind], cond),
+      people: (role, cond) => matchNumber(role.HoldersPeople, cond),
+    },
+  }
+  const defs = useMemo<FilterDef[]>(() => [
+    { key: "right", label: t("admin.access.groups.filter.right"), type: "choice", options: rights.map((r) => ({ value: r.Right, label: rightLabel(r.Right) })) },
+    { key: "kind", label: t("admin.access.roles.kind"), type: "choice", ops: ["in"], options: ["platform", "event", "module"].map((kind) => ({ value: kind, label: t(`admin.access.kind.${kind}`) })) },
+    { key: "people", label: t("admin.access.roles.peopleCount"), type: "number", ops: ["gt", "lt", "eq"] },
+  ], [t, rights])
+  const list = useIndexList<AccessRole>({
+    table: "admin.roles", columns: COLUMNS, identity: "name", defs, defaultSort: { key: "usual", dir: "asc" }, rowId: (role) => role.Key,
+    fetch: async (query) => localPage(sortRoles(await listRoles()), query, spec),
+  })
+  const columns: ColumnDef<AccessRole>[] = [
+    { key: "name", label: t("admin.access.roles.name"), sort: "name", width: 320, text: nameOf, cell: (role) => <Link href={`/access/role?key=${encodeURIComponent(role.Key)}`} className="ib-table__name block py-1 hover:underline">{nameOf(role)}</Link> },
+    { key: "kind", label: t("admin.access.roles.kind"), width: 160, dim: true, text: (role) => t(`admin.access.kind.${role.Kind}`), cell: (role) => t(`admin.access.kind.${role.Kind}`) },
+    { key: "rights", label: t("admin.access.tab.rights"), sort: "rights", firstDesc: true, width: 120, text: (role) => String(rightsOf(role)), cell: rightsOf },
+    { key: "people", label: t("admin.access.roles.people"), sort: "people", firstDesc: true, width: 120, text: (role) => String(role.HoldersPeople), cell: (role) => role.HoldersPeople },
+    { key: "groups", label: t("admin.access.roles.groups"), sort: "groups", firstDesc: true, width: 120, text: (role) => String(role.HoldersGroups), cell: (role) => role.HoldersGroups },
+  ]
+  return (
+    <div className="ib-index">
+      <IndexTable list={list} columns={columns} identity="name" title={t("admin.nav.roles")} rowId={(role) => role.Key} rowLabel={nameOf} defs={defs}
+        facets={async (def, others) => localFacets(await listRoles(), def, others, spec)}
+        searchLabel={t("admin.access.roles.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t(has("roles.manage") ? "admin.access.roles.empty" : "admin.access.roles.emptyReadonly")} errorLabel={t("admin.access.roles.loadError")}
+        actionsLabel={t("admin.users.col.actions")} exportName="roles"
+        actions={has("roles.manage") ? <Button className="shrink-0" onClick={() => act("roles.manage", () => setCreating(true))}>{t("admin.access.roles.create")}</Button> : undefined} />
+      {creating && <RoleWizard onClose={() => setCreating(false)} onCreated={(key) => { reload(); router.push(`/access/role?key=${encodeURIComponent(key)}`) }} />}
+    </div>
+  )
+}
 
 export function RolesList() {
   const t = useT()
-  const router = useRouter()
-  const { has, act } = useAccess()
-  const [roles, setRoles] = useCachedState<AccessRole[] | null>("access:roles", null)
-  const [error, setError] = useState<{ cause: unknown } | null>(null)
-  const [reload, setReload] = useState(0)
-
-  useEffect(() => {
-    let active = true
-    listRoles().then((list) => { if (active) { setRoles(list); setError(null) } }).catch((cause) => { if (active) setError({ cause }) })
-    return () => { active = false }
-  }, [reload, setRoles])
-
-  const retry = useCallback(() => { setError(null); setReload((n) => n + 1) }, [])
-  const [search, setSearch] = useState("")
-  const needle = search.trim().toLocaleLowerCase()
-  const shown = sortRoles(roles ?? []).filter((role) => roleName(role.Key, role.Name).toLocaleLowerCase().includes(needle))
-  const state = error && !roles ? "error" : !roles ? "loading" : shown.length === 0 ? "empty" : null
-
-  return (
-    <div className="ib-index">
-      <PageHeader title={t("admin.nav.roles")} actions={has("roles.manage") ? <Button className="shrink-0" onClick={() => act("roles.manage", () => router.push("/access/role?new=1"))}>{t("admin.access.roles.create")}</Button> : undefined} />
-      <TableWrap fill label={t("admin.nav.roles")} rows={10} className="min-h-0"
-        toolbar={<SearchInput value={search} onChange={setSearch} label={t("admin.access.roles.search")} />}
-        footer={roles ? <span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: shown.length })}</span> : null}>
-        <table aria-label={t("admin.nav.roles")} className="ib-table ib-table--cards">
-          <thead><tr><Th>{t("admin.access.roles.name")}</Th><Th>{t("admin.access.roles.kind")}</Th><Th className="ib-table__num">{t("admin.access.roles.people")}</Th><Th className="ib-table__num">{t("admin.access.roles.groups")}</Th></tr></thead>
-          {state ? <TableState colSpan={4} kind={state} message={t(state === "error" ? "admin.access.roles.loadError" : needle ? "admin.table.nothingFound" : has("roles.manage") ? "admin.access.roles.empty" : "admin.access.roles.emptyReadonly")} picture={needle ? "search" : "table"} onReset={needle ? () => setSearch("") : undefined} error={error?.cause} onRetry={retry} /> : (
-            <tbody>{shown.map((role) => (
-              <tr key={role.Key}>
-                <td className="ib-table__primary"><Link href={`/access/role?key=${encodeURIComponent(role.Key)}`} className="ib-table__name block py-1 hover:underline">{roleName(role.Key, role.Name)}</Link></td>
-                <td className="ib-table__dim" data-label={t("admin.access.roles.kind")}>{t(`admin.access.kind.${role.Kind}`)}</td>
-                <td className="ib-table__num" data-label={t("admin.access.roles.people")}>{role.HoldersPeople}</td>
-                <td className="ib-table__num" data-label={t("admin.access.roles.groups")}>{role.HoldersGroups}</td>
-              </tr>
-            ))}</tbody>
-          )}
-        </table>
-      </TableWrap>
-    </div>
-  )
+  return <Suspense fallback={<LoadingArea className="h-full" label={t("admin.loading")} />}><Roles /></Suspense>
 }

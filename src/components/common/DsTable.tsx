@@ -38,7 +38,7 @@ export function TableWrap({ label, rows = 6, minHeight, fill, scrollRef, classNa
 }) {
   // With `minHeight` the whole block (header + state) keeps that height, the state cell takes the rest.
   const style = { "--ib-state-h": minHeight ? `${Math.max(120, minHeight - HEAD_H)}px` : `${rows * ROW_H}px`, minHeight } as React.CSSProperties
-  if (footer !== undefined || toolbar !== undefined) return <div className={cn("flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card", fill && "ib-table-frame--fill", className)}>
+  if (footer !== undefined || toolbar !== undefined) return <div className={cn("ib-table-frame flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card", fill && "ib-table-frame--fill", className)}>
     {toolbar && <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-3">{toolbar}</div>}
     <div ref={scrollRef} data-scroll-memory onScroll={markScrolled} role="region" tabIndex={0} aria-label={label} style={style} className={cn("ib-table-wrap min-h-0 [container-type:inline-size]", fill && "ib-table-wrap--fill")}>{children}</div>
     {footer && <div className="shrink-0 border-t border-border bg-[var(--ib-table-head)] px-3 py-2">{footer}</div>}

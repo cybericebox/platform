@@ -1,42 +1,48 @@
 "use client"
 import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useState } from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { addMember, archiveGroup, getGroup, listGroupGrants, removeMember, updateGroup, type GroupDetail as Detail, type GroupMember } from "@/api/access"
-import { GrantsSection, type GrantRow } from "@/components/access/GrantsSection"
+import { Archive, Pencil, Plus } from "lucide-react"
+import { addMember, archiveGroup, getGroup, removeMember, updateGroup, type GroupDetail as Detail, type GroupMember } from "@/api/access"
+import { GrantsTable } from "@/components/access/GrantsTable"
 import { GroupDialog } from "@/components/access/GroupDialog"
-import { TableState, TableWrap, Th } from "@/components/common/DsTable"
 import { NotFoundBlock } from "@/components/ErrorPage"
 import { UserPicker, type PickedUser } from "@/components/notifications/broadcast/UserPicker"
-import { Button } from "@/components/ui/button"
+import { IndexTable } from "@/components/table/IndexTable"
+import { localPage, type LocalSpec } from "@/components/table/localList"
+import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
+import { Button, dangerIconClass } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { LoadError } from "@/components/ui/load-error"
 import { PageHeader } from "@/components/ui/page-header"
+import { PageMenu } from "@/components/ui/page-menu"
+import { PageTabs, usePageTab } from "@/components/ui/page-tabs"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
+import { PersonRow, personName } from "@/components/users/PersonRow"
 import { errorOr } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
+import { formatListDateTime } from "@/lib/locale"
+import { useCachedState } from "@/lib/pageCache"
 import { useRole } from "@/lib/useRole"
 
 const crumb = () => ({ label: t("admin.nav.groups"), href: "/access/groups" })
-const memberName = (m: GroupMember) => `${m.FirstName ?? ""} ${m.LastName ?? ""}`.trim() || m.Email
+const TABS = ["members", "rights"] as const
+const KEEP = ["id"]
 
+/** One group: who is in it and what it may do. */
 export function GroupDetail({ groupID }: { groupID: string }) {
   const t = useT()
   const router = useRouter()
   const { me } = useRole()
   const { has, act } = useAccess()
-  const [group, setGroup] = useState<Detail | null>(null)
+  const [group, setGroup] = useCachedState<Detail | null>(`group:${groupID}`, null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reload, setReload] = useState(0)
-  const [grants, setGrants] = useState<GrantRow[] | null>(null)
-  const [grantsError, setGrantsError] = useState<unknown>(null)
-  const [grantsReload, setGrantsReload] = useState(0)
-  const [dialog, setDialog] = useState<"rename" | "add" | "archive" | null>(null)
-  const [removing, setRemoving] = useState<GroupMember | null>(null)
+  const [tab, setTab] = usePageTab(TABS, KEEP)
+  const [dialog, setDialog] = useState<"rename" | "add" | "archive" | "grant" | null>(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -44,21 +50,7 @@ export function GroupDetail({ groupID }: { groupID: string }) {
     let active = true
     getGroup(groupID).then((value) => { if (active) { setGroup(value); setError(null) } }).catch((cause) => { if (active) setError({ cause }) })
     return () => { active = false }
-  }, [groupID, reload])
-
-  useEffect(() => {
-    let active = true
-    void (async () => {
-      try {
-        const list = await listGroupGrants(groupID)
-        if (active) { setGrants(list.map((g) => ({ ID: g.ID, Role: g.Role, RoleName: g.RoleName, EventID: g.EventID, ModuleID: g.ModuleID, ObjectName: g.ObjectName, ExpiresAt: g.ExpiresAt }))); setGrantsError(null) }
-      } catch (cause) {
-        if (active) setGrantsError(cause)
-      }
-    })()
-    return () => { active = false }
-  }, [groupID, grantsReload])
-
+  }, [groupID, reload, setGroup])
   const refresh = useCallback(() => setReload((n) => n + 1), [])
 
   async function run(work: () => Promise<unknown>, done: string, after: () => void) {
@@ -68,7 +60,6 @@ export function GroupDetail({ groupID }: { groupID: string }) {
       await work()
       toast.success(done)
       setDialog(null)
-      setRemoving(null)
       after()
     } catch (err) {
       setActionError(errorOr(err, t("admin.access.saveError")))
@@ -76,7 +67,7 @@ export function GroupDetail({ groupID }: { groupID: string }) {
       setBusy(false)
     }
   }
-  const open = (next: "rename" | "add" | "archive") => act("groups.manage", () => { setActionError(null); setDialog(next) })
+  const open = (right: string, next: "rename" | "add" | "archive" | "grant") => act(right, () => { setActionError(null); setDialog(next) })
 
   if (error && !group) {
     const missing = (error.cause as { status?: number } | null)?.status === 404
@@ -89,41 +80,23 @@ export function GroupDetail({ groupID }: { groupID: string }) {
   // Nobody changes their own rights: a group one is in is changed by someone else.
   const own = members.some((m) => m.UserID === me?.ID)
   const canManage = has("groups.manage") && !own
+  const canGrant = has("roles.grant") && !own
 
   return (
-    <div className="space-y-6">
-      {/* the wrapper keeps the page's own gap under the header */}
-      <div>
-        <PageHeader onTitleLine title={group.Name} crumbs={[crumb(), { label: group.Name }]} sub={own ? t("admin.access.groups.own") : group.Description || undefined}
-          actions={canManage ? <>
-            <Button variant="outline" onClick={() => open("rename")}>{t("admin.access.groups.rename")}</Button>
-            <Button variant="outline" onClick={() => open("archive")}>{t("admin.access.groups.archive")}</Button>
-          </> : undefined} />
-      </div>
-
-      <section aria-labelledby="group-members" className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="group-members" className="text-base font-semibold text-foreground">{t("admin.access.groups.members")}</h2>
-          {canManage && <Button variant="outline" size="sm" onClick={() => open("add")}>{t("admin.access.groups.addMember")}</Button>}
-        </div>
-        <TableWrap label={t("admin.access.groups.members")} rows={3}>
-          <table aria-labelledby="group-members" className="ib-table ib-table--cards">
-            <thead><tr><Th>{t("admin.users.col.user")}</Th><Th>{t("admin.users.col.email")}</Th><Th className="ib-table__actions"><span className="sr-only">{t("admin.users.col.actions")}</span></Th></tr></thead>
-            {members.length === 0 ? <TableState colSpan={3} kind="empty" message={t("admin.access.groups.noMembers")} /> : (
-              <tbody>{members.map((member) => (
-                <tr key={member.UserID}>
-                  <td className="ib-table__primary"><Link href={`/users/detail?id=${encodeURIComponent(member.UserID)}`} className="ib-table__name block py-1 hover:underline">{memberName(member)}</Link></td>
-                  <td className="ib-table__dim" data-label={t("admin.users.col.email")}>{member.Email}</td>
-                  <td className="ib-table__actions">{canManage && <Button variant="outline" size="sm" onClick={() => act("groups.manage", () => { setActionError(null); setRemoving(member) })}>{t("admin.access.groups.remove")}</Button>}</td>
-                </tr>
-              ))}</tbody>
-            )}
-          </table>
-        </TableWrap>
-      </section>
-
-      <GrantsSection headingID="group-roles" subject={{ type: "group", id: groupID }} rows={grants} error={grantsError} ownID={own}
-        onRetry={() => { setGrantsError(null); setGrantsReload((n) => n + 1) }} onChanged={() => setGrantsReload((n) => n + 1)} />
+    <div className="ib-index">
+      <PageHeader onTitleLine="always" title={group.Name} crumbs={[crumb(), { label: group.Name }]} sub={own ? t("admin.access.groups.own") : group.Description || undefined}
+        actions={canManage || canGrant ? <>
+          <PageMenu items={[
+            canManage && { label: t("admin.access.groups.rename"), icon: Pencil, onSelect: () => open("groups.manage", "rename") },
+            canManage && { label: t("admin.access.groups.archive"), icon: Archive, danger: true, onSelect: () => open("groups.manage", "archive") },
+          ]} />
+          {tab === "members" ? canManage && <Button onClick={() => open("groups.manage", "add")}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.access.groups.addMember")}</Button>
+            : canGrant && <Button onClick={() => open("roles.grant", "grant")}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.access.grants.add")}</Button>}
+        </> : undefined} />
+      <PageTabs value={tab} onChange={setTab} label={t("admin.access.groups.tabs")} tabs={[
+        { value: "members", label: t("admin.access.groups.members"), content: <Members key={reload} groupID={groupID} canManage={canManage} onChanged={refresh} /> },
+        { value: "rights", label: t("admin.access.tab.rights"), content: <GrantsTable subject={{ type: "group", id: groupID }} own={own} adding={dialog === "grant"} onAdding={(next) => setDialog(next ? "grant" : null)} /> },
+      ]} />
 
       {dialog === "rename" && <GroupDialog title={t("admin.access.groups.rename")} submitLabel={t("admin.access.groups.save")} busyLabel={t("busy.saving")}
         initial={group} onClose={() => setDialog(null)} onSubmit={async (values) => { await updateGroup(groupID, values); setDialog(null); refresh() }} />}
@@ -132,11 +105,54 @@ export function GroupDetail({ groupID }: { groupID: string }) {
       <ConfirmDialog open={dialog === "archive"} tone="danger" busy={busy} busyLabel={t("busy.archiving")} error={actionError}
         title={t("admin.access.groups.archiveTitle", { name: group.Name })} description={t("admin.access.groups.archiveBody")} confirmLabel={t("admin.access.groups.archive")}
         onCancel={() => { if (!busy) setDialog(null) }} onConfirm={() => void run(() => archiveGroup(groupID), t("admin.access.groups.archived"), () => router.push("/access/groups"))} />
-      <ConfirmDialog open={removing !== null} tone="danger" busy={busy} busyLabel={t("busy.removing")} error={actionError}
-        title={removing ? t("admin.access.groups.removeTitle", { name: memberName(removing) }) : ""} description={t("admin.access.groups.removeBody")} confirmLabel={t("admin.access.groups.remove")}
-        onCancel={() => { if (!busy) setRemoving(null) }} onConfirm={() => removing && void run(() => removeMember(groupID, removing.UserID), t("admin.access.groups.removed"), refresh)} />
     </div>
   )
+}
+
+const MEMBER_COLUMNS = [{ key: "name", width: 420 }, { key: "added", width: 180 }] as const
+const asPerson = (m: GroupMember) => ({ ID: m.UserID, FirstName: m.FirstName, LastName: m.LastName, Email: m.Email })
+const MEMBERS: LocalSpec<GroupMember> = {
+  search: (m) => `${m.FirstName} ${m.LastName} ${m.Email}`,
+  sort: { name: (m) => personName(asPerson(m)), added: (m) => m.AddedAt },
+}
+
+function Members({ groupID, canManage, onChanged }: { groupID: string; canManage: boolean; onChanged: () => void }) {
+  const t = useT()
+  const { act } = useAccess()
+  const [removing, setRemoving] = useState<GroupMember | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const list = useIndexList<GroupMember>({
+    table: "admin.group.members", scope: groupID, columns: MEMBER_COLUMNS, identity: "name", defs: [], defaultSort: { key: "name", dir: "asc" }, rowId: (m) => m.UserID,
+    fetch: async (query) => localPage((await getGroup(groupID)).Members ?? [], query, MEMBERS),
+  })
+  const columns: ColumnDef<GroupMember>[] = [
+    { key: "name", label: t("admin.users.col.user"), sort: "name", width: 420, cell: (m) => <PersonRow link size="sm" person={asPerson(m)} /> },
+    { key: "added", label: t("admin.access.groups.addedAt"), sort: "added", firstDesc: true, width: 180, dim: true, cell: (m) => <time dateTime={m.AddedAt}>{formatListDateTime(m.AddedAt)}</time> },
+  ]
+  async function remove() {
+    if (!removing) return
+    setBusy(true)
+    setError(null)
+    try {
+      await removeMember(groupID, removing.UserID)
+      toast.success(t("admin.access.groups.removed"))
+      setRemoving(null)
+      onChanged()
+    } catch (err) {
+      setError(errorOr(err, t("admin.access.saveError")))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <>
+    <IndexTable bare list={list} columns={columns} identity="name" title={t("admin.access.groups.members")} rowId={(m) => m.UserID} rowLabel={(m) => personName(asPerson(m))} defs={[]}
+      searchLabel={t("admin.users.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t("admin.access.groups.noMembers")} errorLabel={t("admin.access.groups.loadError")} actionsLabel={t("admin.users.col.actions")}
+      rowActions={canManage ? (m) => <Button variant="outline" size="sm" className={dangerIconClass} onClick={() => act("groups.manage", () => { setError(null); setRemoving(m) })}>{t("admin.access.groups.remove")}</Button> : undefined} />
+    <ConfirmDialog open={removing !== null} tone="danger" busy={busy} busyLabel={t("busy.removing")} error={error}
+      title={removing ? t("admin.access.groups.removeTitle", { name: personName(asPerson(removing)) }) : ""} description={t("admin.access.groups.removeBody")} confirmLabel={t("admin.access.groups.remove")}
+      onCancel={() => { if (!busy) setRemoving(null) }} onConfirm={() => void remove()} />
+  </>
 }
 
 function AddMembersDialog({ taken, busy, error, onClose, onAdd }: { taken: ReadonlySet<string>; busy: boolean; error: string | null; onClose: () => void; onAdd: (users: PickedUser[]) => void }) {

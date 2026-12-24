@@ -26,8 +26,10 @@ export type ColumnDef<Row> = {
 export type ListQuery = { search: string; bag: FilterBag; page: number; pageSize: number; sortBy: string; sortDir: "asc" | "desc" }
 export type ListPage<Row> = { Items?: Row[] | null; Total?: number }
 
-export function useIndexList<Row>({ table, columns, identity, defs, defaultSort, fetch, rowId, selectable = () => true, selectLimit = 200 }: {
+export function useIndexList<Row>({ table, scope = "", columns, identity, defs, defaultSort, fetch, rowId, selectable = () => true, selectLimit = 200 }: {
   table: string
+  /** The object the rows belong to, for a table on an object's page. */
+  scope?: string
   columns: readonly { key: string; width: number }[]
   identity: string
   defs: readonly FilterDef[]
@@ -65,7 +67,7 @@ export function useIndexList<Row>({ table, columns, identity, defs, defaultSort,
   const requestKey = JSON.stringify(request)
   // The same request opened again shows its rows at once and refreshes them quietly. A request not read before
   // keeps the previous rows under the loading state, as a change of filters always did.
-  const cacheKey = `table:${table}:${requestKey}`
+  const cacheKey = `table:${table}${scope && `:${scope}`}:${requestKey}`
   const [{ rows, total }, setKept] = useCachedState<{ rows: Row[]; total: number }>(cacheKey, { rows: [], total: 0 }, true)
   const [loading, setLoading] = useState(() => !hasCached(cacheKey))
   const [error, setError] = useState<{ cause: unknown } | null>(null)

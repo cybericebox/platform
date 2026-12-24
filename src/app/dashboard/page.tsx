@@ -60,7 +60,7 @@ export default function Page() {
     <PageHeader title={t("admin.dashboard.title")} actions={<>
       <RefreshIndicator updatedAt={updatedAt} refreshing={refreshing} />
       {canInvite && <Button asChild variant="outline"><Link href="/users?invite=1">{t("admin.dashboard.action.invite")}</Link></Button>}
-      {canEvent && <Button asChild><Link href="/events/new">{t("admin.dashboard.action.createEvent")}</Link></Button>}
+      {canEvent && <Button asChild><Link href="/events?new=1">{t("admin.dashboard.action.createEvent")}</Link></Button>}
     </>} />
     {!summary && !error ? <LoadingArea className="flex-1" label={t("admin.loading")} />
       : !summary ? <LoadError message={t("admin.dashboard.loadError")} error={error?.cause} onRetry={() => void refresh(true)} className="flex-1" />

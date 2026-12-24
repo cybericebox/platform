@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input"
 import { CONTROL_SHAPE } from "@/components/ui/control"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { t } from "@/i18n/t"
+import { useUserNames } from "@/lib/userNames"
+import { PersonSearch } from "./PersonSearch"
 import { bagSignature, chipParts, defaultOp, isComplete, isValueless, opsOf, orderFacetOptions, withoutKey, type Cond, type FilterBag, type FilterDef, type Op } from "./filters"
 
 export type Facets = Record<string, number> | null
@@ -44,18 +46,25 @@ function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Co
   const [dates, setDates] = useState<string[]>(cond?.v ?? [])
   const setDate = (index: number, value: string) => { const next = [...dates]; next[index] = value; setDates(next); apply({ op, v: next }) }
   const counts = useFacets(def, bag, facets, true)
+  // A long list of values gets its own search.
+  const [find, setFind] = useState("")
+  const long = (def.options?.length ?? 0) > 10
+  const options = orderFacetOptions(def.options ?? [], counts).filter((option) => option.label.toLowerCase().includes(find.trim().toLowerCase()))
   const values = cond?.v ?? []
   const apply = (next: Cond | undefined) => onChange(next && isComplete(next) ? next : undefined)
   return <div className="flex w-72 max-w-full flex-col gap-3">
     {ops.length > 1 && <SelectMenu value={op} onChange={(next) => { const o = next as Op; apply({ op: o, v: isValueless(o) ? [] : values }) }} ariaLabel={t("admin.table.filterOperator")}
       options={ops.map((o) => ({ value: o, label: opText(o) }))} className="text-sm" />}
+    {def.type === "person" && <PersonSearch value={values[0] ?? ""} label={def.label} onPick={(id) => apply({ op: "is", v: [id] })} />}
+    {!isValueless(op) && def.type === "choice" && long && <Input type="search" value={find} onChange={(event) => setFind(event.target.value)} placeholder={t("admin.table.valueSearch")} aria-label={t("admin.table.valueSearch")} />}
     {!isValueless(op) && def.type === "choice" && <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto">
-      {orderFacetOptions(def.options ?? [], counts).map((option) => <li key={option.value} className="flex items-center justify-between gap-3">
+      {options.length === 0 && <li className="py-3 text-sm text-muted-foreground">{t("admin.table.nothingFound")}</li>}
+      {options.map((option) => <li key={option.value} className="flex items-center justify-between gap-3">
         <Checkbox checked={values.includes(option.value)} label={option.label} onChange={() => {
           const next = def.single ? (values.includes(option.value) ? [] : [option.value]) : values.includes(option.value) ? values.filter((x) => x !== option.value) : [...values, option.value]
           apply({ op, v: next })
         }} />
-        <span className={`text-xs tabular-nums text-muted-foreground ${option.count === 0 ? "opacity-50" : ""}`}>{countText(option.count)}</span>
+        {facets && <span className={`text-xs tabular-nums text-muted-foreground ${option.count === 0 ? "opacity-50" : ""}`}>{countText(option.count)}</span>}
       </li>)}
     </ul>}
     {!isValueless(op) && def.type === "boolean" && <div role="radiogroup" className="flex gap-2">
@@ -93,6 +102,7 @@ export function FilterBar({ defs, bag, onChange, pinned, onPinned, facets }: {
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState("")
   const byKey = useMemo(() => new Map(defs.map((d) => [d.key, d])), [defs])
+  const people = useUserNames(defs.filter((def) => def.type === "person").map((def) => bag[def.key]?.v[0]))
   const chipKeys = [...new Set([...pinned, ...Object.keys(bag), ...pending])].filter((key) => byKey.has(key))
   const addable = defs.filter((d) => !chipKeys.includes(d.key) && d.label.toLowerCase().includes(search.trim().toLowerCase()))
 
@@ -115,6 +125,7 @@ export function FilterBar({ defs, bag, onChange, pinned, onPinned, facets }: {
       const def = byKey.get(key)!
       const cond = bag[key]
       const parts = chipParts(def, cond, opText, t("admin.table.yes"), t("admin.table.no"), t("admin.table.any"))
+      if (def.type === "person" && cond) parts.value = people[cond.v[0]]?.name ?? cond.v[0].slice(0, 8)
       const isPinned = pinned.includes(key)
       return <Popover.Root key={key} open={open === key} onOpenChange={(next) => setOpen(next ? key : null)}>
         <span className={`inline-flex items-center overflow-hidden ${CONTROL_SHAPE}${cond ? " !border-[var(--ib-action)] !bg-[var(--ib-soft)]" : ""}`} data-filter={key}>

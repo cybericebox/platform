@@ -185,3 +185,8 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 
 /* The panel is a working tool: its body text is one step smaller than on the public sites. */
 :root { --ib-fs-14: 13px; }
+/* One look of a table everywhere: numbers stand under their header like any other value, in the text font. */
+.ib-table .ib-table__num { text-align: left; font-family: inherit; font-variant-numeric: tabular-nums; }
+.ib-table th.ib-table__num .ib-table__sort { flex-direction: row; }
+/* A titled block with a table: the frame of the table is the card. */
+.ib-block:has(.ib-table-frame) { border: 0; background: none; padding: 0; }

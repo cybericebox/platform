@@ -2,6 +2,7 @@
 import { useT } from "@/i18n/useT"
 import { Suspense, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
 import { LayoutDashboard, MoreHorizontal, Plus } from "lucide-react"
 import { tPlural } from "@/i18n/plural"
 import { errorOr } from "@/i18n/apiError"
@@ -10,6 +11,7 @@ import {
   bulkArchiveEvents, getEventFacets, listEventOrganizers, listEventsIndex, type EventOrganizer, type EventRow,
 } from "@/api/events/catalog"
 import { EventActionDialog, EventActionItems, type Confirming } from "@/components/events/EventLifecycle"
+import { EventWizard } from "@/components/events/EventWizard"
 import { displayStatus, EventStatusBadge, type DisplayStatus } from "@/components/events/EventStatusBadge"
 import { EventSiteLink } from "@/components/events/EventSiteLink"
 import { useEventSiteAddress } from "@/lib/eventSite"
@@ -59,6 +61,14 @@ function EventsList() {
   const t = useT()
   const { can } = useRole()
   const writable = can("events.write")
+  const router = useRouter()
+  // The start page opens the wizard by the address.
+  const asked = useSearchParams()?.get("new") === "1"
+  const [creating, setCreating] = useState(asked)
+  function stopCreating() {
+    setCreating(false)
+    if (asked) router.replace("/events")
+  }
   const [organizers, setOrganizers] = useState<EventOrganizer[]>([])
   useEffect(() => {
     let active = true
@@ -120,12 +130,14 @@ function EventsList() {
 
   return (
     <div className="ib-index">
+      {/* An event with infrastructure needs its resources: the card opens with the reservation editor. */}
+      {writable && creating && <EventWizard onClose={stopCreating} onCreated={(event) => router.push(`/events/detail?id=${encodeURIComponent(event.ID)}${event.InfrastructureAllowed && can("infrastructure.write") ? "&reserve=1" : ""}`)} />}
       <IndexTable<EventRow>
         list={list} columns={columns} identity={IDENTITY} title={t("admin.nav.events")} rowId={(ev) => ev.ID} rowLabel={eventName}
         defs={defs} facets={facets} searchLabel={t("admin.events.search")}
         emptyLabel={t("admin.events.empty")} emptyInitialLabel={t(writable ? "admin.events.emptyInitial" : "admin.events.emptyInitialReadonly")} errorLabel={t("admin.events.loadError")}
         exportName="events"
-        actions={writable ? <Button className="shrink-0" asChild><Link href="/events/new"><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.events.create.button")}</Link></Button> : undefined}
+        actions={writable ? <Button className="shrink-0" onClick={() => setCreating(true)}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.events.create.button")}</Button> : undefined}
         actionsLabel={t("admin.events.col.actions")} actionsWidth={writable ? 100 : 56}
         selectable={(ev) => ev.Status !== "archived"}
         bulk={writable ? <Button type="button" variant="outline" size="sm" onClick={() => { setConfirmError(null); setBulkArchive(true) }}>{t("admin.events.bulk.archive")}</Button> : undefined}

@@ -3,6 +3,7 @@ import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { errorOr, localizedError } from "@/i18n/apiError"
 
@@ -45,13 +46,13 @@ export function GroupDialog({ title, submitLabel, busyLabel, initial, onClose, o
         <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="grid gap-4">
           <div className="space-y-1.5">
-            <label htmlFor="group-name" className="text-sm font-medium">{t("admin.access.groups.name")}</label>
+            <FieldLabel htmlFor="group-name" required>{t("admin.access.groups.name")}</FieldLabel>
             <Input id="group-name" value={name} maxLength={100} disabled={busy} aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "group-name-error" : undefined}
               onChange={(event) => { setName(event.target.value); setNameError("") }} />
             {nameError && <p id="group-name-error" role="alert" className="text-xs font-medium text-destructive">{nameError}</p>}
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="group-description" className="text-sm font-medium">{t("admin.access.groups.description")}</label>
+            <FieldLabel htmlFor="group-description" help={t("admin.access.groups.descriptionHelp")}>{t("admin.access.groups.description")}</FieldLabel>
             <Input id="group-description" value={description} maxLength={300} disabled={busy} onChange={(event) => setDescription(event.target.value)} />
           </div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

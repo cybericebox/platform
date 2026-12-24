@@ -2,18 +2,17 @@
 
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
-import { ChevronDown, ChevronRight, Download } from "lucide-react"
+import { ChevronDown, ChevronRight } from "lucide-react"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { KpiTile } from "@/components/analytics/KpiTile"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { PageMenu } from "@/components/ui/page-menu"
+import { saveFile } from "@/lib/csv"
 import { SearchInput } from "@/components/ui/search-input"
-import { toast } from "@/components/ui/toast"
 import { apiGetBlob } from "@/api/client"
 import { getEventAnalyticsUsage, isForbidden, usageExportPath, type UsageUser } from "@/api/events/analytics"
 import { t } from "@/i18n/t"
-import { errorOr } from "@/i18n/apiError"
 import { formatBytes, formatCount, formatDateTime, formatDuration } from "./eventAnalyticsFormat"
 import { useEventReport } from "./useEventReport"
 
@@ -72,29 +71,10 @@ function Detail({ user }: { user: UsageUser }) {
 }
 
 function ExportButton({ eventID, disabled }: { eventID: string; disabled: boolean }) {
-  const t = useT()
-  const [busy, setBusy] = useState(false)
-  async function download() {
-    setBusy(true)
-    try {
-      const { blob, filename } = await apiGetBlob(usageExportPath(eventID))
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement("a")
-      link.href = url
-      link.download = filename ?? "analytics-usage.csv"
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      toast.error(errorOr(err, t("admin.platformAnalytics.csv.failed")))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return <Button type="button" variant="outline" size="sm" disabled={disabled} busy={busy} busyLabel={t("busy.exporting")} onClick={() => void download()}>
-    {!busy && <Download aria-hidden="true" className="mr-2 h-4 w-4" />}{t("admin.platformAnalytics.csv.export")}
-  </Button>
+  return <PageMenu disabled={disabled} onExport={async () => {
+    const { blob, filename } = await apiGetBlob(usageExportPath(eventID))
+    saveFile(blob, filename ?? "analytics-usage.csv")
+  }} />
 }
 
 /**

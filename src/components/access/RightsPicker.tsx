@@ -7,15 +7,16 @@ import type { ObjectClass, RightInfo, RoleKind } from "@/api/access"
 import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyState } from "@/components/ui/empty-state"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
+import { Segmented } from "@/components/ui/segmented"
 import { Switch } from "@/components/ui/switch"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TableWrap } from "@/components/common/DsTable"
 import { fitsKind, groupRights, rightLabel, withRight, withoutRight } from "@/lib/accessModel"
 
 const CLASSES: ObjectClass[] = ["platform", "event", "module"]
 
 /**
- * The rights of a role: a tab per kind of object, sections that fold, search and the ones that need a second factor.
+ * The rights of a role: a switch per kind of object, sections that fold, search and the ones that need a second factor.
  * Only the sections with something chosen start open; a search opens what it finds.
  */
 export function RightsPicker({ kind, catalogue, chosen, held, readOnly, onChange }: {
@@ -46,22 +47,19 @@ export function RightsPicker({ kind, catalogue, chosen, held, readOnly, onChange
   const fold = (block: string) => setOpen((now) => { const next = new Set(now); if (!next.delete(block)) next.add(block); return next })
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("admin.access.rights.search")} aria-label={t("admin.access.rights.search")} className="max-w-sm" />
-        <span className="flex items-center gap-2 text-sm">
+    <TableWrap fill label={t("admin.access.tab.rights")} rows={8}
+      toolbar={<>
+        <SearchInput value={search} onChange={setSearch} label={t("admin.access.rights.search")} />
+        {classes.length > 1 && <Segmented<ObjectClass> small label={t("admin.access.tabs")} value={current} onChange={setTab}
+          options={classes.map((c) => ({ value: c, label: `${t(`admin.access.class.${c}`)}${filtering ? ` · ${found(c)}` : ""}` }))} />}
+        <span className="ml-auto flex items-center gap-2 text-sm">
           <Switch id="rights-factor-only" checked={factorOnly} onCheckedChange={setFactorOnly} />
           <label htmlFor="rights-factor-only">{t("admin.access.rights.secondFactorOnly")}</label>
         </span>
-      </div>
-
-      <Tabs value={current} onValueChange={(value) => setTab(value as ObjectClass)}>
-        {classes.length > 1 && <TabsList aria-label={t("admin.access.tabs")}>
-          {classes.map((c) => <TabsTrigger key={c} value={c}>{t(`admin.access.class.${c}`)}{filtering && ` · ${found(c)}`}</TabsTrigger>)}
-        </TabsList>}
-        <TabsContent value={current} tabIndex={-1}>
-          {!found(current) ? <EmptyState picture="search" message={t("admin.access.rights.empty")} /> : (
-            <div className="divide-y divide-border rounded-lg border border-border bg-card">
+      </>}
+      footer={<span className="text-sm text-muted-foreground">{t("admin.access.rights.chosen", { chosen: fitting.filter((r) => chosen.has(r.Right)).length, total: fitting.length })}</span>}>
+      {!found(current) ? <EmptyState className="h-full min-h-60" picture="search" message={t("admin.access.rights.empty")} /> : (
+            <div className="divide-y divide-border">
               {groupRights(fitting.filter((r) => r.Object === current)).map((group) => {
                 const visible = group.rights.filter((r) => shown.includes(r))
                 if (!visible.length) return null
@@ -104,9 +102,7 @@ export function RightsPicker({ kind, catalogue, chosen, held, readOnly, onChange
                 )
               })}
             </div>
-          )}
-        </TabsContent>
-      </Tabs>
-    </div>
+      )}
+    </TableWrap>
   )
 }

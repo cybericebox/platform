@@ -10,9 +10,10 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
+import { PersonRow } from "@/components/users/PersonRow"
 
 export type PickedUser = { id: string; name: string; email: string }
-type UserRow = { ID: string; FirstName: string; LastName: string; Email: string }
+type UserRow = { ID: string; FirstName: string; LastName: string; Email: string; Picture?: string }
 
 const PAGE_SIZE = 20
 
@@ -22,9 +23,11 @@ function displayName(user: UserRow): string {
 
 // Search picker over the platform users list (GET /api/users?search=). Selected users stay
 // visible as chips while the search changes.
-export function UserPicker({ value, onChange, selection = "user", maxSelected, showSelected = true }: {
+export function UserPicker({ value, onChange, selection = "user", maxSelected, showSelected = true, fill }: {
   value: PickedUser[]; onChange: (users: PickedUser[]) => void;
   selection?: "user" | "email"; maxSelected?: number; showSelected?: boolean;
+  /** Takes the height of the block it stands in (a step of a wizard). */
+  fill?: boolean;
 }) {
   const t = useT()
   const [search, setSearch] = useState("")
@@ -63,7 +66,7 @@ export function UserPicker({ value, onChange, selection = "user", maxSelected, s
   }
 
   return (
-    <div className="space-y-3">
+    <div className={fill ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-3"}>
       <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("admin.notif.broadcast.users.search")} aria-label={t("admin.notif.broadcast.users.search")} />
       {showSelected && value.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label={t("admin.notif.broadcast.users.selected", { count: value.length })}>
@@ -77,7 +80,7 @@ export function UserPicker({ value, onChange, selection = "user", maxSelected, s
           ))}
         </ul>
       )}
-      <div className="flex h-56 flex-col overflow-auto rounded-md border border-border" aria-busy={loading}>
+      <div className={`flex ${fill ? "min-h-56 flex-1" : "h-56"} flex-col overflow-auto rounded-md border border-border`} aria-busy={loading}>
         {error ? (
           <LoadError message={t("admin.notif.broadcast.users.loadError")} error={error.cause} compact className="flex-1" onRetry={() => setReload((n) => n + 1)} />
         ) : loading ? (
@@ -94,7 +97,7 @@ export function UserPicker({ value, onChange, selection = "user", maxSelected, s
               <li key={row.ID} className="border-b border-border/50 px-3 py-2 last:border-b-0">
                 <Checkbox checked={checked} disabled={unavailable || !checked && maxSelected !== undefined && selected.size >= maxSelected} onChange={() => toggle(row)}
                   label={selection === "email" ? <span className="grid min-w-0 gap-0.5 [overflow-wrap:anywhere]"><span>{displayName(row)}</span><span className="text-xs text-muted-foreground">{email || t("admin.errors.settings.userNoEmail")}</span></span>
-                    : <span>{displayName(row)} <span className="text-muted-foreground">{row.Email}</span></span>} />
+                    : <PersonRow size="sm" person={row} />} />
               </li>
               )
             })}

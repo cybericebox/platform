@@ -2,7 +2,8 @@
 // A page describes its fields once as FilterDefs. A filter bag is { [key]: { op, v: string[] } }; every value is a
 // string so the bag round-trips through the address (`f.<key>=op:v1,v2`) and a saved view unchanged.
 
-export type FilterType = "choice" | "text" | "number" | "boolean" | "date"
+/** "person" keeps the id of one person; the chip and the editor show the name. */
+export type FilterType = "choice" | "text" | "number" | "boolean" | "date" | "person"
 export type FilterOption = { value: string; label: string }
 export type FilterDef = {
   key: string
@@ -24,6 +25,7 @@ export const OPS_BY_TYPE: Record<FilterType, Op[]> = {
   number: ["gt", "gte", "lt", "eq", "empty", "not_empty"],
   boolean: ["is"],
   date: ["after", "before", "between"],
+  person: ["is"],
 }
 const VALUELESS = new Set<Op>(["empty", "not_empty"])
 const ALL_OPS = new Set<Op>(Object.values(OPS_BY_TYPE).flat())

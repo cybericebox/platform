@@ -18,8 +18,9 @@ export type PersonGrant = {
   ID: string; EventID: string | null; ModuleID: string | null; ObjectName: string; Role: string; RoleName: string
   ExpiresAt: string | null; GrantedAt: string; GroupID: string | null; GroupName: string
 }
-export type Group = { ID: string; Name: string; Description: string; MemberCount: number }
-export type GroupMember = { UserID: string; Email: string; FirstName: string; LastName: string }
+/** Roles: the keys of the roles the group holds now, on anything. */
+export type Group = { ID: string; Name: string; Description: string; MemberCount: number; Roles: string[] | null }
+export type GroupMember = { UserID: string; Email: string; FirstName: string; LastName: string; AddedAt: string }
 export type GroupDetail = Group & { Members: GroupMember[] | null }
 export type GroupGrant = { ID: string; Scope: string; EventID: string | null; ModuleID: string | null; ObjectName: string; Role: string; RoleName: string; ExpiresAt: string | null }
 /** Action: grant, revoke, update (the end), invite, invite.withdraw, role.create/update/delete, group.* and member.*. */
@@ -50,7 +51,8 @@ export const takeGrant = (grantID: string, eventID?: string | null, moduleID?: s
     : `/api/access/grants/${id(grantID)}`)
 export const listPersonGrants = (userID: string) => apiGet<PersonGrant[]>(`/api/users/${id(userID)}/grants`)
 
-export const listGroups = (archived = false) => apiGet<Group[]>(`/api/access/groups${archived ? "?archived=true" : ""}`)
+/** The groups; with a person only the ones they are in. */
+export const listGroups = (memberID?: string) => apiGet<Group[]>(`/api/access/groups${memberID ? `?member=${id(memberID)}` : ""}`)
 export const getGroup = (groupID: string) => apiGet<GroupDetail>(`/api/access/groups/${id(groupID)}`)
 export const createGroup = (group: { Name: string; Description: string }) => apiPost<Group>("/api/access/groups", group)
 export const updateGroup = (groupID: string, group: { Name: string; Description: string }) => apiPatch<Group>(`/api/access/groups/${id(groupID)}`, group)

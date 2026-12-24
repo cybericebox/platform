@@ -5,6 +5,8 @@ import Link from "next/link"
 import { Fragment, useMemo, useState, type ReactNode } from "react"
 import { SortTh, TableState, TableWrap, Th } from "@/components/common/DsTable"
 import type { EmptyKind } from "@/components/state-pictures/StatePicture"
+import { ColumnsMenu } from "@/components/table/ColumnsMenu"
+import { useTableView } from "@/components/table/view"
 
 export type Column<Row> = {
   key: string
@@ -21,9 +23,10 @@ export type Column<Row> = {
  * Table of a section (DS ib-table): typed columns, sortable headers (client-side, or controlled with
  * `sort` / `onSort`), optional whole-row link. The header stays in every state; loading (crest), error
  * (LoadError) and empty (EmptyState) are one centred body cell, and the block keeps `minHeight`, so it
- * does not jump. Wide tables scroll inside a focusable region.
+ * does not jump. Wide tables scroll inside a focusable region. The frame is the one of every table: search, filters and
+ * the columns menu on top, the count or the pages at the bottom.
  */
-export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, toolbar, footer }: {
+export function DataTable<Row>({ columns: all, rows, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, toolbar, footer }: {
   columns: Column<Row>[]
   rows: Row[] | undefined
   rowKey: (row: Row) => string
@@ -49,6 +52,12 @@ export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false
   renderDetail?: (row: Row) => ReactNode
 }) {
   const t = useT()
+  const signature = all.map((column) => column.key).join(".")
+  const allKeys = useMemo(() => signature.split("."), [signature])
+  const { cols, update, reset, changed } = useTableView({ table: `data.${signature}`, allKeys, identity: allKeys[0], defaultCols: allKeys, remote: false })
+  const columns = cols.map((key) => all.find((column) => column.key === key)!)
+  // A table of two or three columns has nothing to choose from.
+  const menu = all.length > 3 && <span className="ml-auto"><ColumnsMenu cols={cols} allKeys={allKeys} identity={allKeys[0]} label={(key) => all.find((column) => column.key === key)?.header ?? key} onChange={(next) => update({ cols: next })} onReset={reset} resettable={changed} /></span>
   const [own, setOwn] = useState(defaultSort ?? { field: "", direction: "asc" as const })
   const active = sort ?? own
   const failed = error !== undefined && error !== null && error !== false
@@ -58,7 +67,7 @@ export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false
   }
   const sorted = useMemo(() => {
     if (!rows) return []
-    const column = columns.find((c) => c.key === active.field)
+    const column = all.find((c) => c.key === active.field)
     if (!column?.sortValue || onSort) return rows
     const pick = column.sortValue
     const factor = active.direction === "asc" ? 1 : -1
@@ -69,10 +78,11 @@ export function DataTable<Row>({ columns, rows, rowKey, rowHref, loading = false
       if (y == null) return -1
       return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * factor
     })
-  }, [rows, columns, active.field, active.direction, onSort])
+  }, [rows, all, active.field, active.direction, onSort])
 
   const state = loading ? "loading" : failed ? "error" : !rows || rows.length === 0 ? "empty" : "ready"
-  return <TableWrap label={ariaLabel} minHeight={minHeight} toolbar={toolbar} footer={footer}>
+  return <TableWrap label={ariaLabel} minHeight={minHeight} toolbar={toolbar || menu ? <>{toolbar}{menu}</> : undefined}
+    footer={footer ?? <span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: rows?.length ?? 0 })}</span>}>
     <table aria-label={ariaLabel} aria-busy={loading} className="ib-table">
       <thead>
         <tr>{columns.map((column) => column.sortValue
