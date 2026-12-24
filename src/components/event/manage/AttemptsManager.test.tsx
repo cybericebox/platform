@@ -51,8 +51,8 @@ describe("Attempts log", () => {
         renderManager();
         const table = screen.getByRole("table");
         expect(within(table).getByRole("columnheader", {name: "Бали"})).toBeTruthy();
-        await waitFor(() => expect(within(table).getByText("Спроб поки немає.")).toBeTruthy());
-        expect(within(table).getByText("Спроб поки немає.").closest("tbody")).toBeTruthy();
+        await waitFor(() => expect(within(table).getByText(/^Спроб поки немає\./)).toBeTruthy());
+        expect(within(table).getByText(/^Спроб поки немає\./).closest("tbody")).toBeTruthy();
         expect(screen.getByText("Сторінка 1 з 1")).toBeTruthy();
         expect(screen.getByRole("button", {name: "Фільтри"})).toBeTruthy();
     });

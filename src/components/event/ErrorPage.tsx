@@ -8,6 +8,7 @@ import crest from "@/styles/assets/crest-128.png";
 import {BRAND} from "@/i18n/brand";
 import {FeedbackLink} from "@/components/FeedbackLink";
 import {EventBrandLogo, useEventBrandName, useEventBrandUnknown} from "./EventBrandLogo";
+import {LoadErrorPicture, NoAccessPicture, NotFoundPicture} from "@/components/state-pictures/StatePicture";
 import "@/styles/error-page.css";
 
 // The platform error code an API error carries (its numeric Status.Code, not the HTTP status).
@@ -16,7 +17,7 @@ export function platformErrorCode(error: unknown): number | undefined {
     return typeof code === "number" ? code : undefined;
 }
 
-// The one layout of every error and not-found state (DS error-page): a big muted status code, a title
+// The one layout of every error and not-found state (DS error-page): the state picture of the status, a title
 // (two lines when `title` is a pair), one line, the actions and, for an error that carries a platform
 // code, the faint “Error code” line.
 //   page:  the app shell could not render; centered in the viewport with the thin footer. The footer
@@ -49,7 +50,7 @@ export function ErrorPage({mode, code, title, text, children, refCode, ticket, r
     const lines = typeof title === "string" ? title : title.map((line, i) => <Fragment key={line}>{i > 0 && " "}<span className="ib-error__line">{line}</span></Fragment>);
     const Heading = mode === "page" ? "h1" : "h2";
     const column = <>
-        <p className="ib-error__code" aria-hidden="true">{code}</p>
+        {code === 404 ? <NotFoundPicture /> : code === 403 ? <NoAccessPicture /> : <LoadErrorPicture />}
         <Heading className="ib-error__title">{lines}</Heading>
         {text && <p className="ib-error__text">{text}</p>}
         {children && <div className="ib-error__actions">{children}</div>}

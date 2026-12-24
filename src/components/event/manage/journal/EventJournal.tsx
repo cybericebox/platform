@@ -76,7 +76,7 @@ export function EventJournal({fixed = {}, bar = true, initial = {}}: {fixed?: Pa
     </> : undefined;
 
     return <ManageTable event={event} state={state} fit busy={query.isFetching && !query.isFetchingNextPage && !!query.data} cards label={t("manage.eventJournal.title")}
-        loadingLabel={t("manage.eventJournal.loading")} emptyMessage={filtered ? t("manage.eventJournal.emptyFiltered") : t("manage.eventJournal.empty")} errorMessage={t("manage.eventJournal.loadFailed")} onRetry={() => void query.refetch()} error={query.error}
+        loadingLabel={t("manage.eventJournal.loading")} emptyMessage={filtered ? t("manage.eventJournal.emptyFiltered") : t("manage.eventJournal.empty")} emptyPicture={filtered ? undefined : "table"} errorMessage={t("manage.eventJournal.loadFailed")} onRetry={() => void query.refetch()} error={query.error}
         toolbar={toolbar}
         head={<tr>
             <th scope="col">{t("manage.eventJournal.col.time", {offset})}</th>

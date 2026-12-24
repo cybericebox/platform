@@ -24,7 +24,7 @@ describe("EventUnavailableScreen", () => {
         const {container} = render(<QueryClientProvider client={new QueryClient()}><EventUnavailableScreen /></QueryClientProvider>);
         expect(screen.getByRole("heading", {name: "Захід не знайдено або у вас немає доступу"})).toBeTruthy();
         expect(container.querySelectorAll(".ib-error__line")).toHaveLength(2);
-        expect(container.querySelector(".ib-error__code")?.textContent).toBe("404");
+        expect(container.querySelector('[data-state-picture="notfound"]')).not.toBeNull();
         expect(container.querySelector(".ib-error--page main#main")).toBeTruthy();
         expect(screen.queryByTestId("event-logo")).toBeNull();
         expect(screen.queryByText("Кубок CTF")).toBeNull();

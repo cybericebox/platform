@@ -20,7 +20,7 @@ export function PartWaiting({startsAt, waiting, onZero}: {startsAt: string | nul
     useEffect(() => {
         if (target !== null && now >= target && !fired.current) { fired.current = true; onZero(); }
     }, [now, target, onZero]);
-    if (target === null) return <EmptyState message={waiting ? t("challenges.part.waiting") : t("challenges.emptyMessage")} />;
+    if (target === null) return <EmptyState picture="cards" message={waiting ? t("challenges.part.waiting") : t("challenges.emptyMessage")} />;
     const clock = waitingClock(Math.max(0, target - now));
     return <div className="event-waiting">
         <p className="event-waiting__line">{t("challenges.part.countdown")}</p>

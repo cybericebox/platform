@@ -34,7 +34,7 @@ describe("error pages", () => {
     it("error boundary is the block inside the shell: code, no footer, no brand", () => {
         const html = renderToStaticMarkup(<EventBrandProvider logoURL="https://cdn.example/logo.png" name="Кубок CTF"><ErrorPage error={error} retry={noop} /></EventBrandProvider>);
         expect(html).toContain("ib-error--block");
-        expect(html).toContain(">500<");
+        expect(html).toContain('data-state-picture="torn"');
         expect(html).not.toContain("ib-error__footer");
         expect(html).not.toContain("logo.png");
         expect(html).toContain("ib-btn ib-btn--primary");

@@ -9,7 +9,7 @@ describe("ErrorPage", () => {
         const html = renderToStaticMarkup(<ErrorPage mode="page" code={404} title="Не знайдено" text="Текст"><button type="button">Дія</button></ErrorPage>);
         expect(html).toContain("ib-error--page");
         expect(html).toContain('<main class="ib-error__main"');
-        expect(html).toContain(">404<");
+        expect(html).toContain('data-state-picture="notfound"');
         expect(html).toContain("<h1");
         expect(html).toContain("ib-error__footer");
         expect(html).toContain("Cyber ICE Box");

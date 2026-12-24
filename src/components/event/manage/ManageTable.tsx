@@ -9,6 +9,7 @@ import {EventBrandLogo} from "@/components/event/EventBrandLogo";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventSelect} from "@/components/ui/EventSelect";
+import type {EmptyKind} from "@/components/state-pictures/StatePicture";
 import "./manageTable.css";
 
 // The admin table pattern for manage lists: a toolbar, a fixed-height scroll
@@ -46,11 +47,13 @@ export type ManageTableState = "loading" | "error" | "empty" | "ready";
 
 // The table, its header row and the footer always render; loading, error and
 // empty states fill the body area under the header, centered.
-export function ManageTable({event, state, loadingLabel, emptyMessage, errorMessage, onRetry, error, busy = false, cards = false, fit = false, label, toolbar, footer, head, children}: {
+export function ManageTable({event, state, loadingLabel, emptyMessage, emptyPicture, errorMessage, onRetry, error, busy = false, cards = false, fit = false, label, toolbar, footer, head, children}: {
     event: PublicEventInfo;
     state: ManageTableState;
     loadingLabel: string;
     emptyMessage: string;
+    // A whole section with nothing in it yet; leave out for a search or filter without results.
+    emptyPicture?: EmptyKind;
     errorMessage: string;
     onRetry: () => void;
     error?: unknown;
@@ -130,7 +133,7 @@ export function ManageTable({event, state, loadingLabel, emptyMessage, errorMess
                 {ready ? children : <tbody><tr><td className="event-manage-table__state" colSpan={1000}><div className="event-manage-table__state-view">
                     {state === "loading" ? <EventLoading event={event} label={loadingLabel} />
                         : state === "error" ? <EventLoadError message={errorMessage} onRetry={onRetry} error={error} />
-                            : <EmptyState message={emptyMessage} />}
+                            : <EmptyState message={emptyMessage} picture={emptyPicture} />}
                 </div></td></tr></tbody>}
             </table>
         </div>

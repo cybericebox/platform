@@ -10,6 +10,7 @@ import {registerIdentityConfirm} from "@/lib/identityConfirm";
 import {idOrigin} from "@/utils/origins";
 import {EventLoadError} from "./EventLoadError";
 import {EventLoading} from "./EventLoading";
+import {ConfirmPicture} from "@/components/state-pictures/StatePicture";
 
 // Detail codes. A sign-in too old for an account without a password: only a new one confirms.
 const REAUTH_REQUIRED = 429;
@@ -17,6 +18,9 @@ const REAUTH_REQUIRED = 429;
 const FIELD_ERRORS = [410, 3802, 3808, 3811];
 
 type Loaded = Awaited<ReturnType<typeof loadStepUp>>;
+
+/** How long the confirmed picture stays before the dialog closes; the held request goes on at once. */
+export const CONFIRMED_MS = 700;
 
 /**
  * "Confirm it is you", over whatever the person was doing: a request answered with STEP_UP_REQUIRED opens it
@@ -32,6 +36,8 @@ export function IdentityConfirmDialog() {
     const [error, setError] = useState<{text: string; field: boolean} | null>(null);
     const [busy, setBusy] = useState(false);
     const settle = useRef<((confirmed: boolean) => void) | null>(null);
+    const [confirmed, setConfirmed] = useState(false);
+    const closingRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
     // closing forgets what was typed
     const close = useCallback((confirmed: boolean) => {
@@ -42,6 +48,15 @@ export function IdentityConfirmDialog() {
         settle.current = null;
     }, []);
     const cancel = useCallback(() => close(false), [close]);
+
+    // The request that was waiting goes on; the dialog stays for a moment to show that it is done.
+    const done = useCallback(() => {
+        settle.current?.(true);
+        settle.current = null;
+        setBusy(true);
+        setConfirmed(true);
+        closingRef.current = setTimeout(() => {setBusy(false); close(true);}, CONFIRMED_MS);
+    }, [close]);
 
     const load = useCallback(async () => {
         setLoadError(null);
@@ -56,19 +71,22 @@ export function IdentityConfirmDialog() {
             setChosen(null);
             setValue("");
             setError(null);
+            clearTimeout(closingRef.current);
+            setConfirmed(false);
+            setBusy(false);
             setOpen(true);
             void load();
         }));
-        return () => {unregister(); settle.current?.(false); settle.current = null;};
+        return () => {unregister(); clearTimeout(closingRef.current); settle.current?.(false); settle.current = null;};
     }, [load]);
 
     // Confirmed in another tab (the passkey): back here, go on by itself.
     useEffect(() => {
         if (!open) return;
-        const check = () => {getStepUpStatus().then(status => {if (settle.current && stepUpFresh(status)) close(true);}, () => undefined);};
+        const check = () => {getStepUpStatus().then(status => {if (settle.current && stepUpFresh(status)) done();}, () => undefined);};
         window.addEventListener("focus", check);
         return () => window.removeEventListener("focus", check);
-    }, [open, close]);
+    }, [open, done]);
 
     const methods = data ? confirmMethods(data.status) : [];
     const method = chosen && methods.includes(chosen) ? chosen : methods[0] ?? null;
@@ -85,7 +103,7 @@ export function IdentityConfirmDialog() {
         setError(null);
         try {
             await stepUp(method, value);
-            close(true);
+            done();
         } catch (cause) {
             const code = cause instanceof StepUpError ? cause.code : undefined;
             if (code === REAUTH_REQUIRED) {
@@ -93,7 +111,8 @@ export function IdentityConfirmDialog() {
                 return;
             }
             setError({text: apiErrorText(cause), field: FIELD_ERRORS.includes(code ?? 0)});
-        } finally {setBusy(false);}
+            setBusy(false);
+        }
     }
 
     const fieldError = error?.field ? error.text : null;
@@ -108,6 +127,7 @@ export function IdentityConfirmDialog() {
         {open && (loadError ? <EventLoadError compact message={t("stepUp.loadError")} error={loadError} onRetry={() => {void load();}} />
             : !data ? <EventLoading compact />
             : <form className="event-confirm__identity" onSubmit={event => {event.preventDefault(); void submit();}}>
+                {method && <ConfirmPicture kind={method} ok={confirmed} />}
                 {methods.length > 1 && <div className="event-confirm__methods" role="radiogroup" aria-label={t("stepUp.methods")}>
                     {methods.map(m => <label key={m}><input type="radio" name="identity-method" checked={method === m} disabled={busy} onChange={() => {setChosen(m); setValue(""); setError(null);}} /><span>{t(`stepUp.method.${m}`)}</span></label>)}
                 </div>}

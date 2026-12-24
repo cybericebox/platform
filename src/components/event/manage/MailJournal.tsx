@@ -76,7 +76,7 @@ export function MailJournal() {
 
     return <div className="event-manage-settings event-journal">
         <header className="event-manage-heading"><div><h1>{t("manage.mailJournal.title")}</h1><p>{t("manage.mailJournal.subtitle")}</p></div></header>
-        <ManageTable cards event={event} state={state} busy={busy} loadingLabel={t("manage.mail.journal.loading")} emptyMessage={t(filtered ? "manage.mail.journal.emptyFiltered" : "manage.mail.journal.empty")}
+        <ManageTable cards event={event} state={state} busy={busy} loadingLabel={t("manage.mail.journal.loading")} emptyMessage={t(filtered ? "manage.mail.journal.emptyFiltered" : "manage.mail.journal.empty")} emptyPicture={filtered ? undefined : "table"}
             errorMessage={t("manage.mail.journal.loadError")} onRetry={() => void query.refetch()} error={query.error} toolbar={toolbar}
             head={<tr>
                 {head("time", t("manage.mail.journal.col.time", {zone: zoneOffset()}))}

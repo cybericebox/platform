@@ -45,7 +45,7 @@ function QuestionCard({question, event, respondents}: {question: AnalyticsQuesti
                 {question.Buckets.length === 0 && <EmptyState message={question.Distinct > 0 ? t("manage.analytics.people.answers.noRepeats", {count: question.Distinct}) : t("manage.analytics.people.answers.noAnswers")} />}
                 {question.Buckets.map(bucket => <li key={bucket.Label}><span>{bucketLabel(question, bucket)}</span><strong>{number().format(bucket.Count)}</strong></li>)}
             </ul>
-            : <AnalyticsChart event={event} state={questionHasData(question) ? "ready" : "empty"} option={questionHasData(question) ? questionChartOption(question) : undefined} height={220}
+            : <AnalyticsChart event={event} state={questionHasData(question) ? "ready" : "empty"} option={questionHasData(question) ? questionChartOption(question) : undefined} height={220} emptyPicture="columns"
                 ariaLabel={question.Label} loadingLabel={t("manage.analytics.chart.loading")} errorMessage={t("manage.analytics.chart.loadFailed")} emptyMessage={t("manage.analytics.people.answers.noAnswers")} />}
     </article>;
 }

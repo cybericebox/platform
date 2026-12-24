@@ -153,7 +153,7 @@ export function ParticipantsSections({tiles}: {tiles: boolean}) {
             <AnalyticsBlock title={t("manage.analytics.people.funnel.title")} subtitle={t("manage.analytics.people.funnel.subtitle")} hint={t("manage.analytics.people.funnel.hint")}
                 actions={<AnalyticsTableExport eventID={eventID} section="participants" table="funnel" period={period} disabled={!data} />}>
                 <AnalyticsChart event={event} state={chartState(query.isPending, data, !!data && funnelHasData(funnel))} option={data && funnelHasData(funnel) ? funnelChartOption(funnel) : undefined}
-                    height={340} ariaLabel={t("manage.analytics.people.funnel.title")} emptyMessage={t("manage.analytics.people.funnel.empty")} {...chartLabels} />
+                    height={340} emptyPicture="bars" ariaLabel={t("manage.analytics.people.funnel.title")} emptyMessage={t("manage.analytics.people.funnel.empty")} {...chartLabels} />
             </AnalyticsBlock>
             <AnalyticsBlock title={t("manage.analytics.people.registrations.title")} subtitle={t("manage.analytics.people.registrations.subtitle")} hint={t("manage.analytics.people.registrations.hint")}
                 actions={<AnalyticsTableExport eventID={eventID} section="participants" table="registrations" period={period} disabled={!data} />}>
@@ -166,7 +166,7 @@ export function ParticipantsSections({tiles}: {tiles: boolean}) {
             actions={<AnalyticsTableExport eventID={eventID} section="participants" table="teams" period={period} disabled={!data || data.Teams.Incomplete.length === 0} />}>
             <div className="event-analytics-fill">
                 <AnalyticsChart event={event} state={chartState(query.isPending, data, !!data && fillHasData(data.Teams))} option={data && fillHasData(data.Teams) ? fillChartOption(data.Teams) : undefined}
-                    height={320} ariaLabel={t("manage.analytics.people.fill.title")} emptyMessage={t("manage.analytics.people.fill.empty")} {...chartLabels} />
+                    height={320} emptyPicture="columns" ariaLabel={t("manage.analytics.people.fill.title")} emptyMessage={t("manage.analytics.people.fill.empty")} {...chartLabels} />
                 <IncompleteTeamsTable data={data?.Teams} state={blockState} onRetry={retry} error={query.error} />
             </div>
             {data && <p className="event-analytics-people__note event-analytics-people__body">{t("manage.analytics.people.fill.summary", {pending: data.Teams.PendingInvitees, withoutTeam: data.Teams.WithoutTeam})}</p>}

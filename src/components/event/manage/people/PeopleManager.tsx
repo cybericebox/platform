@@ -219,9 +219,12 @@ export function PeopleManager() {
         return null;
     }
 
+    // Nothing in the section at all, not a search or a filter that found nothing.
+    const wholeEmpty = !text && filter === "all" ? "table" as const : undefined;
+
     function peopleTable(list: Person[]) {
         const compact = panelOpen;
-        if (list.length === 0) return <div className="people-box"><div className="people-fill"><EmptyState message={t("manage.people.empty.people")} compact /></div></div>;
+        if (list.length === 0) return <div className="people-box"><div className="people-fill"><EmptyState message={t("manage.people.empty.people")} picture={wholeEmpty} compact={!wholeEmpty} /></div></div>;
         return <div className="people-box"><table className={`people-table${compact ? " is-compact" : ""}`}>
             <thead><tr>
                 <th scope="col">{t("manage.people.col.person")}</th>
@@ -239,7 +242,7 @@ export function PeopleManager() {
     }
 
     function teamsTable(list: Team[]) {
-        if (list.length === 0) return <div className="people-box"><div className="people-fill"><EmptyState message={t("manage.people.empty.teams")} compact /></div></div>;
+        if (list.length === 0) return <div className="people-box"><div className="people-fill"><EmptyState message={t("manage.people.empty.teams")} picture={wholeEmpty} compact={!wholeEmpty} /></div></div>;
         return <div className="people-box"><table className={`people-table${panelOpen ? " is-compact" : ""}`}>
             <thead><tr>
                 <th scope="col">{t("manage.people.col.team")}</th>

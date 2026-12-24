@@ -73,7 +73,7 @@ export function StaffPage() {
             <div><h1>{t("manage.staff.title")}</h1>{list?.JuryDecides && <p className="staff-note">{t("manage.staff.juryDecides")}</p>}</div>
             {list?.CanChange && roles.length > 0 && <button className="ib-btn ib-btn--primary" type="button" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />{t("manage.staff.add")}</button>}
         </header>
-        <ManageTable event={event} fit cards state={state} loadingLabel={t("manage.staff.loading")} emptyMessage={t("manage.staff.empty")} errorMessage={t("manage.staff.loadFailed")} error={staff.error} onRetry={() => void staff.refetch()} label={t("manage.staff.title")}
+        <ManageTable event={event} fit cards state={state} loadingLabel={t("manage.staff.loading")} emptyMessage={t("manage.staff.empty")} emptyPicture="table" errorMessage={t("manage.staff.loadFailed")} error={staff.error} onRetry={() => void staff.refetch()} label={t("manage.staff.title")}
             head={<tr><th scope="col">{t("manage.staff.col.who")}</th><th scope="col">{t("manage.staff.col.role")}</th><th scope="col">{t("manage.staff.col.until")}</th><th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.staff.col.actions")}</span></th></tr>}>
             <tbody>{(list?.Items ?? []).map(item => {
                 const who = whoOf(item);

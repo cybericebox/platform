@@ -130,7 +130,7 @@ export function RegistrySecretsPanel() {
         {!canManage && <p className="event-manage-notice">{t("common.viewOnly")}</p>}
         <section className="event-manage-section" aria-labelledby="registries-title">
             <div className="event-manage-section__head"><h2 id="registries-title">{t("manage.registries.list.title")}</h2></div>
-            {secrets.length === 0 ? <EmptyState compact message={t("manage.registries.empty")} /> : <ul className="event-registry-list" aria-label={t("manage.registries.list.title")}>
+            {secrets.length === 0 ? <EmptyState picture="list" message={t(canManage ? "manage.registries.emptyEditable" : "manage.registries.empty")} /> : <ul className="event-registry-list" aria-label={t("manage.registries.list.title")}>
                 {secrets.map(secret => <li key={secret.ID} className="event-registry-list__row">
                     <div className="event-registry-list__main">
                         <strong>{secret.Host}</strong>

@@ -18,7 +18,7 @@ describe("NotFoundScreen", () => {
         expect(html).toContain(">На головну<");
         expect(html).toContain(">Назад<");
         expect(html).toContain("ib-error--page");
-        expect(html).toContain(">404<");
+        expect(html).toContain('data-state-picture="notfound"');
     });
 
     it("falls back to the crest and the wordmark when the event is unknown", () => {
