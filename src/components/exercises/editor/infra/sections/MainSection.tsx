@@ -88,7 +88,7 @@ export function MainSection({ variantIndex, deviceIndex, disabled, linkedBaseInd
     const lab = support({ profile: value })
     // A machine is offered where the platform has sizes for it and has not switched it off.
     const off = value === "vm" && value !== profile && (!config?.VM || config.VM.Offered === false)
-    const reason = off ? t("ed.c.profile.notOffered") : lab.state === "disabled" ? (value === "vm" ? t("ed.c.profile.noKvm") : lab.reason) : ""
+    const reason = off ? t("ed.c.profile.notOffered") : lab.state === "disabled" ? lab.reason : ""
     const description = reason || (lab.state === "warn" ? `${t(`ed.c.profile.${value}Help`)} ${lab.reason}` : t(`ed.c.profile.${value}Help`))
     return { value, label: t(`ed.c.profile.${value}`), description, disabled: Boolean(reason) && value !== profile }
   })

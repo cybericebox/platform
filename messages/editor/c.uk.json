@@ -373,7 +373,6 @@
   "ed.c.vm.clipboard": "Буфер обміну",
   "ed.c.vm.clipboardHelp": "Копіювання тексту між браузером і машиною.",
   "ed.c.vm.windowsNote": "У Windows змінні та скрипт поки не доставляються, тому прапор лише статичний.",
-  "ed.c.profile.noKvm": "Немає вузлів із KVM",
   "ed.c.profile.notOffered": "Вимкнено на платформі",
   "ed.c.val.diskSize": "Ціле число від 0 до {max} ГіБ",
   "ed.c.val.vmInterfaces": "Не більше {max} інтерфейсів",

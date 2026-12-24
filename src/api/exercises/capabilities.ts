@@ -50,13 +50,13 @@ export type LabCapabilities = {
   VPNReverse: LabSupportValue
   /** Console ports, serial ports and console cables (older servers do not send it: nothing is said). */
   ConsoleCables?: LabSupportValue
+  /** Which profiles the platform offers at all (absent: an older server, no virtual machines). */
+  PlatformProfiles?: { container: boolean; microvm: boolean; vm: boolean }
 }
 
 export type ExerciseCapabilities = {
   /** Older servers do not send it: then nothing is disabled. */
   LabCapabilities?: LabCapabilities
-  /** Which profiles the platform offers at all; absent: as the laboratories say. */
-  PlatformProfiles?: { vm?: boolean }
   Laboratories: boolean
   /** How many test labs one user may run at once (older servers: one). */
   MaxActiveTestDeploys?: number

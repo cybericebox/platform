@@ -186,7 +186,7 @@ export function installFixtures(): void {
     if (path === "/api/exercises/access") return json(FIXTURE_ACCESS)
     if (path === "/api/exercises/capabilities") {
       const caps = buildCapabilities(sw.labs, sw.maxGateways)
-      const lab = caps.LabCapabilities && machine ? { ...caps.LabCapabilities, Profiles: { ...caps.LabCapabilities.Profiles, vm: machineMode === "nokvm" ? "none" as const : "all" as const }, Access: { ...caps.LabCapabilities.Access, vnc: "all" as const } } : caps.LabCapabilities
+      const lab = caps.LabCapabilities && machine ? { ...caps.LabCapabilities, Profiles: { ...caps.LabCapabilities.Profiles, vm: machineMode === "nokvm" ? "none" as const : "all" as const }, PlatformProfiles: { container: true, microvm: true, vm: true }, Access: { ...caps.LabCapabilities.Access, vnc: "all" as const } } : caps.LabCapabilities
       if (machine) Object.assign(caps, { LabCapabilities: lab, Resources: { ...caps.Resources, VM: FIXTURE_VM_RESOURCES(caps.Resources) } })
       return json({
         ...caps, ConsoleCablesAvailable: sw.cables !== "unavailable",

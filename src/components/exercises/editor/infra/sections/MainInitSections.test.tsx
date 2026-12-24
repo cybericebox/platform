@@ -119,7 +119,7 @@ describe("a virtual machine", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: /ed.c.main.profile/ }), { key: "ArrowDown" })
     const vm = screen.getByRole("menuitemradio", { name: /ed.c.profile.vm/ })
     expect(vm).toHaveAttribute("aria-disabled", "true")
-    expect(vm).toHaveTextContent("ed.c.profile.noKvm")
+    expect(vm).toHaveTextContent("ed.ui.lab.none")
   })
 })
 

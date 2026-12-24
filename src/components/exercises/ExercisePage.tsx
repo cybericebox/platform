@@ -209,7 +209,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   }
 
   // Virtual machines switched off on the platform: their sizes stay (a device that holds one shows it), no new one is offered.
-  const resourcesOf = ({ Resources, PlatformProfiles }: ExerciseCapabilities) => Resources?.VM && PlatformProfiles?.vm === false ? { ...Resources, VM: { ...Resources.VM, Offered: false } } : Resources ?? null
+  const resourcesOf = ({ Resources, LabCapabilities: lab }: ExerciseCapabilities) => Resources?.VM && lab?.PlatformProfiles?.vm !== true ? { ...Resources, VM: { ...Resources.VM, Offered: false } } : Resources ?? null
 
   useEffect(() => {
     if (!permissions.write || isVersion) return

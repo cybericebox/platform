@@ -373,7 +373,6 @@
   "ed.c.vm.clipboard": "Clipboard",
   "ed.c.vm.clipboardHelp": "Copy text between the browser and the machine.",
   "ed.c.vm.windowsNote": "Windows does not receive variables or the script yet, so the flag can only be static.",
-  "ed.c.profile.noKvm": "No nodes with KVM",
   "ed.c.profile.notOffered": "Switched off on the platform",
   "ed.c.val.diskSize": "A whole number from 0 to {max} GiB",
   "ed.c.val.vmInterfaces": "At most {max} interfaces",
