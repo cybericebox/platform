@@ -13,7 +13,7 @@ import { openConsentSettings } from "@/lib/consent"
 import { COOKIE_POLICY_HREF } from "@/components/consent/cookiePolicyHref"
 import { adminOrigin, idOrigin } from "@/lib/origins"
 import { initials } from "@/lib/initials"
-import { Menu } from "lucide-react"
+import { Menu, User as UserIcon } from "lucide-react"
 import { Wordmark } from "@/components/brand/Wordmark"
 
 // Sign out from this origin so the API clears the session, then go straight to
@@ -53,7 +53,8 @@ export function TopBar({ bare, onMenuClick, menuButtonRef }: { bare?: boolean; o
           name={me ? `${me.FirstName} ${me.LastName}`.trim() || me.Email : ""}
           detail={me?.Email}
           picture={me?.Picture ? mediaUrl(me.Picture) : undefined}
-          initials={initials(me?.FirstName, me?.LastName, me?.Email)}
+          /* an account not read shows the neutral person of the loading frame, never a «?» */
+          initials={me ? initials(me.FirstName, me.LastName, me.Email) : <UserIcon size={16} aria-hidden="true" />}
           links={accountLinks("exercises", { adminTier: Boolean(role) && role !== "user", catalog: true, returnTo }, { id: idOrigin, admin: adminOrigin, exercises: "" })}
           feedback={<FeedbackLink />}
           cookiesHref={COOKIE_POLICY_HREF}
