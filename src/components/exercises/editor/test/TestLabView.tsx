@@ -38,13 +38,16 @@ import { useDossier } from "@/lib/useDossier"
 import { humanAttacks } from "@/lib/labConsole"
 import { cn } from "@/utils/cn"
 import { LabCapabilitiesProvider, useLabSupport } from "../labCapabilities"
-import { ConsolePanel } from "./ConsolePanel"
+import { AccessBar } from "./AccessBar"
 import { type DeviceActions, ResetDeviceDialog } from "./DeviceList"
 import { LabDock, type DockTab } from "./LabDock"
 import { LabHeader } from "./LabHeader"
 import { hasIntro, ModuleIntro } from "./ModuleIntro"
 import { ParticipantTask, taskKindKey } from "./ParticipantTask"
 import { SchemaFull } from "./SchemaView"
+import { SplitHandle } from "./SplitHandle"
+import { WindowGrid } from "./WindowGrid"
+import { accessId, labAccess, layoutsFor, MAX_WINDOWS, type LabAccess, type WindowKind, type WindowLayout } from "./windows"
 import { INTRO, TaskRail, TaskSwitcher, type RailTask } from "./TaskRail"
 import { CONSOLE_PORT, participantValues, PENDING_STATUS, STATIC_STATUS } from "./taskValues"
 import { functionalAllowed } from "@/lib/consent"
@@ -63,6 +66,8 @@ class DeployGoneError extends Error {}
 const ENDING_SOON_MS = 5 * 60000
 /** The panel sits beside the task from this width up; below it, it slides over the page. */
 const WIDE_QUERY = "(min-width: 1100px)"
+/** From this width up the list of tasks keeps its names beside the open windows; below it, only the numbers stay. */
+const ROOMY_QUERY = "(min-width: 1700px)"
 const DOCK_SHOWN_KEY = STORAGE_LAB_DOCK_SHOWN
 
 function useMedia(query: string): boolean {
@@ -133,11 +138,20 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const [schemaSelected, setSchemaSelected] = useState<string | null>(null)
   const [schemaFull, setSchemaFull] = useState(false)
   const [resetDevice, setResetDevice] = useState<string | null>(null)
-  const [consoleDevice, setConsoleDevice] = useState<string | null>(null)
-  // The panel beside the task shows a terminal or the screen of a virtual machine.
-  const [panelAccess, setPanelAccess] = useState<"terminal" | "vnc">("terminal")
-  const consoleRef = useRef<HTMLDivElement>(null)
+  // The windows into the lab, in the order they were opened; the task beside them and its share of the width.
+  const [windows, setWindows] = useState<readonly string[]>([])
+  const [taskShown, setTaskShown] = useState(true)
+  const [taskShare, setTaskShare] = useState(38)
+  const [layouts, setLayouts] = useState<Readonly<Record<string, WindowLayout>>>({})
+  const [fullWindow, setFullWindow] = useState<string | null>(null)
+  // A narrow screen shows the task or one window at a time.
+  const [narrowWindow, setNarrowWindow] = useState<string | null>(null)
+  // The lab panel gives its room to the windows; the person may still open it beside them.
+  const [dockBeside, setDockBeside] = useState(false)
+  const [railOpen, setRailOpen] = useState<boolean | null>(null)
   const wide = useMedia(WIDE_QUERY)
+  const roomy = useMedia(ROOMY_QUERY)
+  const stageRef = useRef<HTMLDivElement>(null)
   // The hook's methods are stable; the whole object changes on every state change.
   const { start, attach } = deploy
 
@@ -257,18 +271,22 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   // The console: the placeholder in the task text and the buttons on a device open the same panel.
   const consoleSupport = support({ access: "terminal" })
   const screenSupport = support({ access: "vnc" })
-  const openPanel = useCallback((device: string, access: "terminal" | "vnc") => {
-    setPanelAccess(access)
-    setConsoleDevice(device)
+  const openWindow = useCallback((id: string) => {
+    setWindows((current) => current.includes(id) || current.length >= MAX_WINDOWS ? current : [...current, id])
+    setNarrowWindow(id)
     setSheetOpen(false)
-    window.setTimeout(() => consoleRef.current?.scrollIntoView?.({ block: "nearest" }), 0)
+  }, [])
+  const closeWindow = useCallback((id: string) => {
+    setWindows((current) => current.filter((entry) => entry !== id))
+    setFullWindow((current) => current === id ? null : current)
+    setNarrowWindow((current) => current === id ? null : current)
   }, [])
 
-  const openConsole = useCallback((device: string) => openPanel(device, "terminal"), [openPanel])
+  const openConsole = useCallback((device: string) => openWindow(accessId("terminal", device)), [openWindow])
 
   const actions: DeviceActions = {
-    openScreen: (device) => openPanel(device, "vnc"),
-    openWeb: (device, port) => deploy.openLink(device, port),
+    openScreen: (device) => openWindow(accessId("vnc", device)),
+    openWeb: (device, port) => openWindow(accessId("http", device, port)),
     openConsole,
     askReset: setResetDevice,
     openingKey: deploy.link === "opening" ? deploy.linkKey : null,
@@ -329,8 +347,29 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const failedList = failedDevices(status?.Devices)
   const initFailedList = (status?.Devices ?? []).filter((device) => device.Bootstrap?.Phase === "failed")
   const showDock = !isStatic && !labFailed && !expired && !startFailed && Boolean(deploy.deployId || deploy.busy || status)
-  const dockOpen = wide ? dockShown : sheetOpen
-  const toggleDock = () => (wide ? setDockShown(!dockShown) : setSheetOpen(!sheetOpen))
+  const access = isStatic ? [] : labAccess(variant.Topology, status)
+  // A window lives as long as its device is a part of the lab.
+  const openWindows = labFailed || expired ? [] : windows.flatMap((id) => access.find((item) => item.id === id) ?? [])
+  const beside = openWindows.length > 0
+  const showTask = !beside || taskShown
+  const layoutKey = `${openWindows.length}:${showTask}`
+  const layoutChoices = layoutsFor(openWindows.length, showTask)
+  const layout = layouts[layoutKey] ?? layoutChoices[0]
+  const inView = narrowWindow !== null && openWindows.some((item) => item.id === narrowWindow) ? narrowWindow : null
+  const railCompact = railOpen === null ? beside && !roomy : !railOpen
+  const windowSupport = (kind: WindowKind) => {
+    const state = kind === "http" ? support({ access: "http" }) : kind === "vnc" ? screenSupport : consoleSupport
+    return { allowed: state.state !== "disabled", reason: state.state === "disabled" ? state.reason : "" }
+  }
+  function toggleWindow(item: LabAccess) {
+    const open = windows.includes(item.id)
+    if (!wide) { if (open) setNarrowWindow(item.id); else openWindow(item.id); return }
+    if (open) closeWindow(item.id); else openWindow(item.id)
+  }
+  const dockWide = beside ? dockBeside : dockShown
+  const dockOpen = wide ? dockWide : sheetOpen
+  const setDockWide = (shown: boolean) => (beside ? setDockBeside(shown) : setDockShown(shown))
+  const toggleDock = () => (wide ? setDockWide(!dockWide) : setSheetOpen(!sheetOpen))
   const canEnd = Boolean(deploy.deployId)
   const askEnd = () => { setEndError(""); setEndOpen(true) }
 
@@ -355,7 +394,7 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
     solvedIds={solvedIds} expanded={expanded} onToggleDevice={(name) => setExpanded((current) => { const next = new Set(current); if (!next.delete(name)) next.add(name); return next })}
     actions={actions} schemaSelected={schemaSelected} onSchemaSelect={selectNode} onFull={() => setSchemaFull(true)} author={authorShown} sheet={!wide}
     dossier={dossier} schemaHidden={humanAttacks(variant)}
-    onClose={() => (wide ? setDockShown(false) : setSheetOpen(false))} />
+    onClose={() => (wide ? setDockWide(false) : setSheetOpen(false))} />
 
   return <div className="flex h-dvh flex-col bg-background" onKeyDown={(event) => { if (event.key === "Escape" && sheetOpen && !wide) setSheetOpen(false) }}>
     <LabHeader title={load.meta.exercise.Name} subtitle={t("ed.d.header.subtitle", { variant: t("admin.exDraft.variantN", { n: load.meta.variantNumber }) })} backHref={exerciseHref(exerciseId)}
@@ -385,12 +424,17 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
         <EmptyState picture="list" className="min-h-0 flex-1" message={t("ed.d.noTasks")} />
       ) : (
         <div className="flex min-h-0 flex-1">
-          <TaskRail tasks={railTasks} intro={withIntro} selectedId={intro ? INTRO : task?.ID ?? null} onSelect={setSelected} />
+          <TaskRail tasks={railTasks} intro={withIntro} selectedId={intro ? INTRO : task?.ID ?? null} onSelect={(id) => { setSelected(id); setTaskShown(true) }} compact={railCompact} onCompact={(compact) => setRailOpen(!compact)} />
           <div className="flex min-w-0 flex-1 flex-col">
-            <TaskSwitcher tasks={railTasks} intro={withIntro} selectedId={intro ? INTRO : task?.ID ?? null} onSelect={setSelected} />
-            <section id="lab-task" aria-label={t("ed.d.task.region")} tabIndex={-1} className="@container min-h-0 flex-1 overflow-y-auto p-4 lg:p-6">
-              <div className={cn("flex flex-col gap-6", consoleDevice && "@[980px]:flex-row @[980px]:items-start")}>
-                <div className="min-w-0 flex-1 space-y-6">
+            {access.length > 0 && deploy.deployId && <AccessBar items={access} open={new Set(wide ? openWindows.map((item) => item.id) : inView ? [inView] : [])} taskShown={wide ? showTask : inView === null} narrow={!wide}
+              layouts={layoutChoices} layout={layout} onLayout={(next) => setLayouts((current) => ({ ...current, [layoutKey]: next }))} onToggle={toggleWindow}
+              onTask={() => (wide ? setTaskShown(!taskShown) : setNarrowWindow(null))} />}
+            {(wide || inView === null) && <TaskSwitcher tasks={railTasks} intro={withIntro} selectedId={intro ? INTRO : task?.ID ?? null} onSelect={setSelected} />}
+            <div ref={stageRef} className="flex min-h-0 min-w-0 flex-1">
+            <section id="lab-task" aria-label={t("ed.d.task.region")} tabIndex={-1} style={wide && beside ? { width: `${taskShare}%` } : undefined}
+              className={cn("@container min-h-0 overflow-y-auto bg-card p-4 lg:p-6", wide && beside ? "shrink-0" : "flex-1", (wide ? !showTask : inView !== null) && "hidden")}>
+              <div className="mx-auto max-w-[56rem]">
+                <div className="min-w-0 space-y-6">
                   {/* The module's intro is its own first screen, as on the event site: cover, legend, files. */}
                   {intro && meta && <ModuleIntro narrative={meta.narrative} drawn={meta.cover} name={meta.exercise.Name} status={resolveStatus} labReady={labReadyForCheck && !isStatic} openingKey={openingKey}
                     onStart={tasks[0] ? () => setSelected(tasks[0].ID) : undefined}
@@ -403,14 +447,15 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
                     revealed={revealed} onReveal={(id) => setRevealed((current) => new Set(current).add(id))} onGoTo={(key) => { const target = taskIdByKey.get(key); if (target) setSelected(target.ID) }}
                     prev={step(index - 1, "prev")} next={step(index + 1, "next")} />}
                 </div>
-                {consoleDevice && deploy.deployId && <div ref={consoleRef} className="min-w-0 @[980px]:sticky @[980px]:top-0 @[980px]:w-[46%] @[980px]:shrink-0">
-                  <ConsolePanel key={`${panelAccess}:${consoleDevice}`} deployId={deploy.deployId} device={consoleDevice} access={panelAccess} allowed={(panelAccess === "vnc" ? screenSupport : consoleSupport).state !== "disabled"} reason={(panelAccess === "vnc" ? screenSupport : consoleSupport).state === "disabled" ? (panelAccess === "vnc" ? screenSupport : consoleSupport).reason : ""}
-                    onClose={() => setConsoleDevice(null)} className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background" />
-                </div>}
               </div>
             </section>
+            {wide && beside && showTask && <SplitHandle share={taskShare} onShare={setTaskShare} container={stageRef} label={t("ed.d.win.split")} />}
+            {beside && deploy.deployId && <div className={cn("min-h-0 min-w-0 flex-1 bg-[var(--ib-table-head)]", !wide && inView === null && "hidden")}>
+              <WindowGrid deployId={deploy.deployId} windows={openWindows} layout={layout} full={wide ? fullWindow : null} only={wide ? undefined : inView} onFull={setFullWindow} onClose={closeWindow} support={windowSupport} />
+            </div>}
+            </div>
           </div>
-          {showDock && wide && dockShown && <div className={cn("hidden min-h-0 shrink-0 border-l border-border min-[1100px]:flex", tab === "schema" || tab === "dossier" ? "w-[30rem]" : "w-96")}>{dock}</div>}
+          {showDock && wide && dockWide && <div className={cn("hidden min-h-0 shrink-0 border-l border-border min-[1100px]:flex", tab === "schema" || tab === "dossier" ? "w-[30rem]" : "w-96")}>{dock}</div>}
         </div>
       ))}
 

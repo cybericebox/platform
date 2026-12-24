@@ -2,7 +2,7 @@
 
 import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
-import { ExternalLink, Monitor, Terminal, X } from "lucide-react"
+import { ExternalLink, Maximize2, Minimize2, RotateCw, X } from "lucide-react"
 
 import { ApiError } from "@/api/client"
 import { openDeployLink } from "@/api/exercises/deploy"
@@ -13,6 +13,8 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { isConsoleFrameUrl } from "@/lib/consoleFrame"
 import { labDomainsOfPage } from "@/lib/labDomains"
 import { newGrantTabName, submitGrant } from "@/lib/submitGrant"
+import { KIND_ICON } from "./AccessBar"
+import type { WindowKind } from "./windows"
 
 /** The console page of a lab device did not show within this long: the frame is treated as blocked. */
 export const CONSOLE_FRAME_TIMEOUT_MS = 15000
@@ -28,15 +30,15 @@ type LinkState =
   | { kind: "failed"; cause: unknown }
 
 /** The console access of one device: the /_auth endpoint of the page the lab serves under its own domain, and a short-lived grant for it. */
-function useConsoleLink(deployId: string, device: string, access: "terminal" | "vnc", allowed: boolean, attempt: number): LinkState {
+function useConsoleLink(deployId: string, device: string, access: WindowKind, port: number, allowed: boolean, attempt: number): LinkState {
   // The answer belongs to the request that asked: another device or attempt reads as loading until its own answer arrives.
-  const requestId = `${deployId}|${device}|${access}|${attempt}`
+  const requestId = `${deployId}|${device}|${access}|${port}|${attempt}`
   const [result, setResult] = useState<{ requestId: string; state: LinkState } | null>(null)
   useEffect(() => {
     if (!allowed) return
     let cancelled = false
-    // The port is ignored for the console.
-    openDeployLink(deployId, device, 0, access).then(
+    // The port is ignored for a terminal and a screen.
+    openDeployLink(deployId, device, port, access).then(
       (link) => { if (!cancelled) setResult({ requestId, state: isConsoleFrameUrl(link.URL, undefined, labDomainsOfPage()) ? { kind: "ready", url: link.URL, grant: link.Grant } : { kind: "refused" } }) },
       (cause) => {
         if (cancelled) return
@@ -45,7 +47,7 @@ function useConsoleLink(deployId: string, device: string, access: "terminal" | "
       },
     )
     return () => { cancelled = true }
-  }, [deployId, device, access, allowed, requestId])
+  }, [deployId, device, access, port, allowed, requestId])
   if (!allowed) return { kind: "none" }
   return result?.requestId === requestId ? result.state : { kind: "loading" }
 }
@@ -61,7 +63,7 @@ export function isHttpsUrl(link: string): boolean {
 }
 
 /** Opens the console in a tab of its own. The tab is opened inside the click, so the browser lets it through. */
-export function useOpenConsoleTab(deployId: string, access: "terminal" | "vnc" = "terminal") {
+export function useOpenConsoleTab(deployId: string, access: WindowKind = "terminal", port = 0) {
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const open = useCallback((device: string) => {
@@ -71,7 +73,7 @@ export function useOpenConsoleTab(deployId: string, access: "terminal" | "vnc" =
     tab.opener = null
     setBusy(true)
     setError(null)
-    openDeployLink(deployId, device, 0, access).then(
+    openDeployLink(deployId, device, port, access).then(
       (link) => {
         // Only an https /_auth endpoint is ever posted to: anything else (javascript:, data:, http:, another path) is refused
         // and the blank tab closed. The grant goes in a form body into the named tab, never in a URL.
@@ -80,36 +82,41 @@ export function useOpenConsoleTab(deployId: string, access: "terminal" | "vnc" =
       },
       (cause) => { tab.close(); setError(cause) },
     ).finally(() => setBusy(false))
-  }, [deployId, access])
+  }, [deployId, access, port])
   return { open, busy, error, clear: () => setError(null) }
 }
 
 /**
- * The console of a device inside the page: a frame with a header (device name, “Open in a new tab”, close). The
- * console page itself, its terminal and its file upload and download, belong to the laboratory; here it is only embedded.
+ * A window into a device inside the page: a frame with a header (device name, reload, “Open in a new tab”, the whole screen, close). What
+ * is in the frame (the terminal, the screen of a machine, a web page of the task) belongs to the laboratory; here it is only embedded.
  * It loads only when the laboratory allows this site as an ancestor of the frame and both share the registrable domain;
  * when it cannot (blocked, no console in the lab, the link refused) the panel says so with a way to the new tab, never a
  * blank frame.
  */
-export function ConsolePanel({ deployId, device, access = "terminal", allowed, reason, onClose, className }: {
+export function ConsolePanel({ deployId, device, port = 0, access = "terminal", allowed, reason, full = false, onFull, onClose, className }: {
   deployId: string
   device: string
-  /** The browser terminal of a device, or the screen of a virtual machine. */
-  access?: "terminal" | "vnc"
+  /** The web port of the device. */
+  port?: number
+  /** The browser terminal of a device, the screen of a virtual machine or a web page. */
+  access?: WindowKind
   /** The laboratories can run a console at all (the capabilities); false: no link is asked for. */
   allowed: boolean
   /** Why not, when `allowed` is false. */
   reason: string
+  /** The window covers the whole laboratory. */
+  full?: boolean
+  onFull?: () => void
   onClose: () => void
   className?: string
 }) {
   const t = useT()
   const [attempt, setAttempt] = useState(0)
-  const link = useConsoleLink(deployId, device, access, allowed, attempt)
-  const tab = useOpenConsoleTab(deployId, access)
-  // The same panel says «screen» for a virtual machine.
-  const text = (key: string, vars?: Record<string, string>) => t(`ed.d.${access === "vnc" ? "screen" : "console"}.${key}`, vars)
-  const Icon = access === "vnc" ? Monitor : Terminal
+  const link = useConsoleLink(deployId, device, access, port, allowed, attempt)
+  const tab = useOpenConsoleTab(deployId, access, port)
+  // The same window says «screen» for a virtual machine and «page» for a web device.
+  const text = (key: string, vars?: Record<string, string>) => t(`ed.d.${access === "vnc" ? "screen" : access === "http" ? "web" : "console"}.${key}`, vars)
+  const Icon = KIND_ICON[access]
   const url = link.kind === "ready" ? link.url : null
   const grant = link.kind === "ready" ? link.grant : null
   const frameName = `cib-console-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
@@ -160,23 +167,24 @@ export function ConsolePanel({ deployId, device, access = "terminal", allowed, r
   </>
 
   return <section aria-label={text("region", { device })} className={className ?? "flex min-w-0 flex-col overflow-hidden rounded-lg border border-border"}>
-    <header className="flex items-center gap-2 border-b border-border px-3 py-2">
+    <header className="flex h-10 shrink-0 items-center gap-1 border-b border-border pl-3 pr-1">
       <Icon aria-hidden="true" size={16} className="shrink-0 text-muted-foreground" />
-      <h3 className="min-w-0 flex-1 truncate font-mono text-sm font-semibold text-foreground">{device}</h3>
+      <h3 className="ml-1 min-w-0 flex-1 truncate font-mono text-sm font-semibold text-foreground">{device}</h3>
+      <HoverTooltip text={text("reload")}>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={text("reload")} disabled={!allowed} onClick={retry}><RotateCw aria-hidden="true" size={16} /></Button>
+      </HoverTooltip>
       <HoverTooltip text={text("newTab")}>
         <span><Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={text("newTab")} disabled={tab.busy || !allowed} onClick={() => tab.open(device)}><ExternalLink aria-hidden="true" size={16} /></Button></span>
       </HoverTooltip>
+      {onFull && <HoverTooltip text={t(full ? "ed.d.win.restore" : "ed.d.win.full")}>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t(full ? "ed.d.win.restore" : "ed.d.win.full")} aria-pressed={full} onClick={onFull}>
+          {full ? <Minimize2 aria-hidden="true" size={16} /> : <Maximize2 aria-hidden="true" size={16} />}</Button>
+      </HoverTooltip>}
       <HoverTooltip text={text("close")}>
         <Button ref={closeRef} type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={text("close")} onClick={onClose}><X aria-hidden="true" size={16} /></Button>
       </HoverTooltip>
     </header>
-    <div className="relative h-[26rem] min-h-0 md:h-[32rem]">{body}</div>
-    {/* A frame the laboratory refuses to be embedded in still "loads" (the browser shows its own error page inside), and a page
-        of another origin cannot be inspected: so the way out is always at hand, not only when a failure is detected. */}
-    {link.kind === "ready" && <p className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground">
-      <span>{text("notShown")}</span>
-      <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={tab.busy || !allowed} onClick={() => tab.open(device)}>{text("newTab")}</Button>
-    </p>}
+    <div className="relative min-h-0 flex-1">{body}</div>
     {tab.error !== null && <p role="alert" className="border-t border-border px-3 py-2 text-xs text-destructive">
       {tab.error instanceof Error && tab.error.message === "popup" ? text("popup") : tab.error instanceof Error && tab.error.message === "link" ? text("refusedHelp") : text("failedHelp")}
     </p>}
