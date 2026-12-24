@@ -4,7 +4,7 @@
 // and the browser stores/sends the host-scoped session cookie. No silent-auth
 // bootstrap — a plain credentialed fetch is authoritative.
 
-import { confirmIdentity } from "@/lib/identityConfirm"
+import { actionToConfirm, confirmIdentity } from "@/lib/identityConfirm"
 import { appPath, barePath } from "@/lib/language"
 import { apiOrigin } from "@/lib/origins"
 import { isNetworkOutage, isUnreachableResponse, reportServiceUnavailable } from "@/lib/serviceStatus"
@@ -159,7 +159,7 @@ async function request<T>(
   // A step-up request is no dead session: the person confirms it is them and the same request goes again, once.
   const code401 = res.status === 401 && parsed && typeof parsed === "object"
     ? (parsed as { Status?: { Code?: number } }).Status?.Code : undefined
-  if (code401 === STEP_UP_REQUIRED && !confirmed && !path.startsWith(STEP_UP_PATH) && await confirmIdentity()) {
+  if (code401 === STEP_UP_REQUIRED && !confirmed && !path.startsWith(STEP_UP_PATH) && await confirmIdentity(actionToConfirm(parsed))) {
     const again = opts.freshBody ? { ...init, body: JSON.stringify(await opts.freshBody()) } : init
     return request<T>(path, again, opts, true)
   }

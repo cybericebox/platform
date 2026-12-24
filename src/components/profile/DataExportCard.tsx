@@ -39,7 +39,7 @@ export function DataExportCard({ account }: { account: Account }) {
       if (!(err instanceof ApiError && err.code === STEP_UP_REQUIRED)) throw err
       // The confirmation may lead to a new sign-in, which leaves the page: the wish is kept for the way back.
       rememberExport(account.ID)
-      const confirmed = await confirmIdentity()
+      const confirmed = await confirmIdentity("account.export")
       takeExport(account.ID)
       if (!confirmed) throw err
       return downloadMyData()
