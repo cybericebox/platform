@@ -133,8 +133,8 @@ function Page({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
 function Lamp({ vb, x, y }: { vb: string; x: number; y: number }) {
   return (
     <Ly vb={vb} className="lamp">
-      {C(x, y, 4, "redfill")}
-      {C(x, y, 9, "red")}
+      {C(x, y, 5, "redfill")}
+      {C(x, y, 11, "red2")}
     </Ly>
   )
 }
@@ -151,7 +151,8 @@ export function ServerDownPicture({ className }: { className?: string }) {
           {L(0, 214, 360, 214, "hair")}
         </Ly>
         <Ly><Rack x={232} y={42} w={104} unit={40} /></Ly>
-        <Ly className="req">{C(128, 112, 5, "fill2")}</Ly>
+        <Ly className="req">{L(98, 112, 110, 112, "trail far")}{L(108, 112, 120, 112, "trail")}{C(122, 112, 8, "fill2")}</Ly>
+        <Ly className="burst">{C(176, 112, 17, "red2")}{L(176, 84, 176, 92, "red2")}{L(176, 132, 176, 140, "red2")}{L(196, 92, 190, 98, "red2")}{L(190, 126, 196, 132, "red2")}</Ly>
         <Ly className="hitx">{L(166, 105, 180, 119, "red2")}{L(180, 105, 166, 119, "red2")}</Ly>
         <Lamp vb={FULL} x={246} y={110} />
       </Picture>
@@ -162,7 +163,8 @@ export function ServerDownPicture({ className }: { className?: string }) {
           {L(0, 326, 260, 326, "hair")}
         </Ly>
         <Ly vb={TALL}><Rack x={50} y={178} w={160} unit={36} /></Ly>
-        <Ly vb={TALL} className="req">{C(130, 96, 6, "fill2")}</Ly>
+        <Ly vb={TALL} className="req">{L(130, 68, 130, 80, "trail far")}{L(130, 78, 130, 90, "trail")}{C(130, 94, 8, "fill2")}</Ly>
+        <Ly vb={TALL} className="burst">{C(130, 132, 17, "red2")}{L(102, 132, 110, 132, "red2")}{L(150, 132, 158, 132, "red2")}{L(110, 112, 116, 118, "red2")}{L(144, 146, 150, 152, "red2")}</Ly>
         <Ly vb={TALL} className="hitx">{L(123, 125, 137, 139, "red2")}{L(137, 125, 123, 139, "red2")}</Ly>
         <Lamp vb={TALL} x={64} y={240} />
       </Picture>
