@@ -188,6 +188,7 @@ func TestPreviewDynamicStartIsIdempotentAndQuotaErrorsPropagate(t *testing.T) {
 			quota := errors.New("quota refused")
 			if refuse {
 				f.labs.startErr = quota
+				f.allowClaimRelease()
 			}
 			first, err := f.uc.StartPreviewRun(ctx, f.event, f.user, f.selection, 0)
 			if refuse {
@@ -332,14 +333,34 @@ type previewFailSave struct{}
 func (previewFailSave) Save() error    { return errors.New("commit failed") }
 func (previewFailSave) Restore() error { return nil }
 
-type previewFailWorker struct{ repo event.IRepository }
+// previewFailWorker fails the commit of one unit of work: failAt counts from one.
+type previewFailWorker struct {
+	repo          event.IRepository
+	opened, failAt *int
+}
 
 func (w previewFailWorker) UnitOfWork(ctx context.Context) (context.Context, event.IRepository, postgres.UoW, error) {
-	return ctx, w.repo, previewFailSave{}, nil
+	*w.opened++
+	if *w.opened == *w.failAt {
+		return ctx, w.repo, previewFailSave{}, nil
+	}
+	return ctx, w.repo, &testUoW{}, nil
 }
+
+// allowClaimRelease lets a failed start drop the row that held its place.
+func (f *previewFixture) allowClaimRelease() {
+	f.q.EXPECT().DeleteEventPreviewRun(gomock.Any(), postgres.DeleteEventPreviewRunParams{EventID: f.event, UserID: f.user, SelectionID: f.selection}).DoAndReturn(func(context.Context, postgres.DeleteEventPreviewRunParams) error {
+		f.row = nil
+		return nil
+	})
+}
+
+// The second unit of work writes the deployed laboratory down: when that fails, the laboratory is removed again.
 func TestPreviewRollbackCleansCreatedLaboratory(t *testing.T) {
 	f := newPreviewFixture(t, true)
-	f.uc = event.NewEventUseCase(event.Dependencies{Repo: f.q, UoW: previewFailWorker{repo: f.q}, PreviewLabs: f.labs})
+	f.allowClaimRelease()
+	opened, failAt := 0, 2
+	f.uc = event.NewEventUseCase(event.Dependencies{Repo: f.q, UoW: previewFailWorker{repo: f.q, opened: &opened, failAt: &failAt}, PreviewLabs: f.labs})
 	if _, err := f.uc.StartPreviewRun(f.ctx(), f.event, f.user, f.selection, 0); err == nil {
 		t.Fatal("commit failure hidden")
 	}
@@ -355,6 +376,9 @@ func TestPreviewResetCleansRemovedSelectionsAndOnlyOwnedRows(t *testing.T) {
 	}
 	removed := uuid.Must(uuid.NewV7())
 	f.row.SelectionID = removed
+	f.q.EXPECT().GetEventPreviewRun(gomock.Any(), postgres.GetEventPreviewRunParams{EventID: f.event, UserID: f.user, SelectionID: removed}).DoAndReturn(func(context.Context, postgres.GetEventPreviewRunParams) (postgres.EventPreviewRun, error) {
+		return *f.row, nil
+	}).AnyTimes()
 	f.q.EXPECT().ListEventPreviewRuns(gomock.Any(), postgres.ListEventPreviewRunsParams{EventID: f.event, UserID: f.user}).Return([]postgres.EventPreviewRun{*f.row}, nil)
 	f.q.EXPECT().DeleteEventPreviewRun(gomock.Any(), postgres.DeleteEventPreviewRunParams{EventID: f.event, UserID: f.user, SelectionID: removed}).Return(nil)
 	if err := f.uc.EndPreviewRuns(ctx, f.event, f.user); err != nil {

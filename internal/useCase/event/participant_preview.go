@@ -30,6 +30,7 @@ import (
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
 	"github.com/cybericebox/backend/pkg/labaccess"
 	"github.com/gofrs/uuid"
+	"github.com/rs/zerolog/log"
 )
 
 // PreviewTestLabs grants only the existing owned test-lab operations. The public
@@ -592,8 +593,6 @@ func previewTask(variant exerciseModel.Variant, id uuid.UUID) (exerciseModel.Tas
 	return exerciseModel.Task{}, previewUnavailable()
 }
 
-// withPreviewRun serializes one event/user's mutations across daemon replicas.
-// The existing laboratory engine owns its independent lease even if this transaction fails.
 // previewLeaseEnd is when a run's lab really ends: the test lease counts only while the lab runs, so the engine may
 // have moved it later than the run row says. A run without a lab, or a lab the engine no longer lists, keeps its row.
 func (u *EventUseCase) previewLeaseEnd(ctx context.Context, user uuid.UUID, run preview.Run) time.Time {
@@ -618,6 +617,51 @@ func (u *EventUseCase) previewLeaseEnd(ctx context.Context, user uuid.UUID, run 
 	return run.ExpiresAt
 }
 
+// A laboratory is deployed and removed outside every transaction: it takes long and needs connections of its own, so
+// one held over it could leave the pool with none. A deploy is claimed in the run row first (preview.Run.Starting),
+// done with nothing held, and written down by a second short transaction that looks whether the claim is still there.
+const (
+	// previewDeployTimeout ends a deploy before its claim runs out.
+	previewDeployTimeout = 90 * time.Second
+	// previewClaimLease frees the place of a start that never came back.
+	previewClaimLease = 2 * time.Minute
+)
+
+// inPreviewTx runs fn in a short transaction under the lock of one person's runs in one event, which serializes their
+// changes across daemon replicas. fn reads and writes with the use case and the store bound to the transaction and
+// calls nothing outside the database.
+func (u *EventUseCase) inPreviewTx(ctx context.Context, event, user uuid.UUID, fn func(context.Context, *EventUseCase, *participantPreviewRepo.Repository) error) error {
+	txCtx, repo, tx, err := u.uow.UnitOfWork(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Restore()
+	store := participantPreviewRepo.New(repo)
+	if err = store.Lock(txCtx, event, user); err != nil {
+		return previewFailure(err)
+	}
+	if err = fn(txCtx, u.withTx(repo), store); err != nil {
+		return err
+	}
+	if err = tx.Save(); err != nil {
+		return previewFailure(err)
+	}
+	return nil
+}
+
+// ownRun reads a run; found is false when there is none.
+func ownRun(ctx context.Context, store *participantPreviewRepo.Repository, event, user, selection uuid.UUID) (run preview.Run, found bool, err error) {
+	run, err = store.Get(ctx, event, user, selection)
+	if repositoryTools.IsObjectNotFoundError(err) {
+		return preview.Run{}, false, nil
+	}
+	if err != nil {
+		return preview.Run{}, false, previewFailure(err)
+	}
+	return run, true, nil
+}
+
+// withPreviewRun finds or makes the run of a selection and lets fn change it.
 func (u *EventUseCase) withPreviewRun(ctx context.Context, event, user, selection uuid.UUID, create bool, length time.Duration, fn func(context.Context, *preview.Run, exerciseModel.Variant) error) (PreviewRunView, error) {
 	item, variant, err := u.selectedPreview(ctx, event, user, selection)
 	if err != nil {
@@ -626,114 +670,171 @@ func (u *EventUseCase) withPreviewRun(ctx context.Context, event, user, selectio
 	if err = u.RequireEventWritable(ctx, event); err != nil {
 		return PreviewRunView{}, err
 	}
-	txCtx, repo, tx, err := u.uow.UnitOfWork(ctx)
+	dynamic := variant.Topology.HasLab()
+
+	// What the laboratory is asked about the run there is now comes first.
+	seen, found, err := ownRun(ctx, participantPreviewRepo.New(u.repo), event, user, selection)
 	if err != nil {
 		return PreviewRunView{}, err
 	}
-	defer tx.Restore()
-	store := participantPreviewRepo.New(repo)
-	if err = store.Lock(txCtx, event, user); err != nil {
-		return PreviewRunView{}, previewFailure(err)
-	}
-	// A selection may have been removed while this request waited for the owner lock.
-	if _, _, err = u.selectedPreview(txCtx, event, user, selection); err != nil {
-		return PreviewRunView{}, err
-	}
-	run, err := store.Get(txCtx, event, user, selection)
-	missing := repositoryTools.IsObjectNotFoundError(err)
-	if err != nil && !missing {
-		return PreviewRunView{}, previewFailure(err)
-	}
-	now := time.Now()
-	dynamic := variant.Topology.HasLab()
-	if !missing {
-		run.ExpiresAt = u.previewLeaseEnd(txCtx, user, run)
-	}
-	if !missing && !run.ExpiresAt.After(now) {
+	var leaseEnd time.Time
+	if found {
+		leaseEnd = u.previewLeaseEnd(ctx, user, seen)
 		// Cleanup the old lease before reserving a replacement; cleanup remains owned.
-		if run.DeployID.Valid && u.previewLabs != nil {
-			if err = u.destroyOwnedPreviewLab(txCtx, user, run.DeployID.UUID); err != nil {
+		if !leaseEnd.After(time.Now()) && seen.DeployID.Valid && u.previewLabs != nil {
+			if err = u.destroyOwnedPreviewLab(ctx, user, seen.DeployID.UUID); err != nil {
 				return PreviewRunView{}, err
 			}
 		}
-		missing = true
 	}
-	var createdDeploy uuid.UUID
-	committed := false
-	defer func() {
-		if !committed && createdDeploy != uuid.Nil && u.previewLabs != nil {
-			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
-			defer cancel()
-			_ = u.destroyOwnedPreviewLab(cleanup, user, createdDeploy)
+
+	var run preview.Run
+	claimed := false
+	err = u.inPreviewTx(ctx, event, user, func(ctx context.Context, tx *EventUseCase, store *participantPreviewRepo.Repository) error {
+		// A selection may have been removed while this request waited for the owner lock.
+		if _, _, e := tx.selectedPreview(ctx, event, user, selection); e != nil {
+			return e
 		}
-	}()
-	if missing {
-		if dynamic && !create {
-			return PreviewRunView{}, preview.ErrStartRequired.Err()
+		current, exists, e := ownRun(ctx, store, event, user, selection)
+		if e != nil {
+			return e
 		}
-		run = preview.NewRun(event, user, selection, now)
-		for _, task := range variant.Tasks {
-			// A lab pins the value of every answer task itself (the test lab checks them); a state task has none.
-			// An answer judged by what the task lists has no value either.
-			if task.Check.Answer == nil || !task.Check.Answer.Pinned() || dynamic {
-				continue
-			}
-			flag, e := task.Check.Answer.Resolve(u.flagRandomBytes, rand.Reader)
-			if e != nil {
-				return PreviewRunView{}, previewFailure(e)
-			}
-			run.Flags[task.ID.String()] = flag
+		now := time.Now()
+		if exists && current.DeployID.Valid && current.DeployID == seen.DeployID {
+			current.ExpiresAt = leaseEnd
 		}
-		if dynamic {
-			if u.previewLabs == nil {
-				return PreviewRunView{}, infraUnavailable()
+		if exists && current.ExpiresAt.After(now) {
+			if current.Starting {
+				return preview.ErrStarting.Err()
 			}
-			handle, e := u.previewLabs.DeployEventPreviewVariantTest(txCtx, event, user, item.ExerciseVersionID, item.VariantID, length)
-			if e != nil {
-				return PreviewRunView{}, e
+			run = current
+		} else {
+			// An ended run of a laboratory nobody has asked to remove yet came in between: the next press takes it.
+			if exists && current.DeployID.Valid && current.DeployID != seen.DeployID {
+				return previewUnavailable()
 			}
-			id, e := uuid.FromString(handle.Group)
-			if e != nil {
-				return PreviewRunView{}, previewFailure(e)
+			if dynamic && !create {
+				return preview.ErrStartRequired.Err()
 			}
-			createdDeploy = id
-			run.DeployID = uuid.NullUUID{UUID: id, Valid: true}
-			// Match the engine lease (the starting staff member's test run).
-			if leases, ok := u.previewLabs.(interface {
-				ListTestDeploys(context.Context, uuid.UUID, uuid.UUID) ([]exerciseModel.TestDeploy, error)
-			}); ok {
-				rows, e := leases.ListTestDeploys(txCtx, user, uuid.Nil)
+			run = preview.NewRun(event, user, selection, now)
+			for _, task := range variant.Tasks {
+				// A lab pins the value of every answer task itself (the test lab checks them); a state task has none.
+				// An answer judged by what the task lists has no value either.
+				if task.Check.Answer == nil || !task.Check.Answer.Pinned() || dynamic {
+					continue
+				}
+				flag, e := task.Check.Answer.Resolve(tx.flagRandomBytes, rand.Reader)
 				if e != nil {
-					return PreviewRunView{}, e
+					return previewFailure(e)
 				}
-				found := false
-				for _, deploy := range rows {
-					if deploy.ID == id {
-						found = true
-						if deploy.ExpiresAt.Before(run.ExpiresAt) {
-							run.ExpiresAt = deploy.ExpiresAt
-						}
-					}
+				run.Flags[task.ID.String()] = flag
+			}
+			if dynamic {
+				if tx.previewLabs == nil {
+					return infraUnavailable()
 				}
-				if !found || !run.ExpiresAt.After(now) {
-					return PreviewRunView{}, previewUnavailable()
+				claim := run
+				claim.Starting, claim.ExpiresAt = true, now.Add(previewClaimLease)
+				claimed = true
+				if e = store.Save(ctx, claim); e != nil {
+					return previewFailure(e)
 				}
+				return nil
 			}
 		}
+		if fn != nil {
+			if e = fn(ctx, &run, variant); e != nil {
+				return e
+			}
+		}
+		if e = store.Save(ctx, run); e != nil {
+			return previewFailure(e)
+		}
+		return nil
+	})
+	if err != nil {
+		return PreviewRunView{}, err
 	}
-	if fn != nil {
-		if err = fn(txCtx, &run, variant); err != nil {
+	if claimed {
+		if run, err = u.deployClaimedRun(ctx, run, item, length); err != nil {
 			return PreviewRunView{}, err
 		}
 	}
-	if err = store.Save(txCtx, run); err != nil {
-		return PreviewRunView{}, previewFailure(err)
-	}
-	if err = tx.Save(); err != nil {
-		return PreviewRunView{}, previewFailure(err)
-	}
-	committed = true
 	return PreviewRunView{ID: run.ID, SelectionID: selection, ExpiresAt: run.ExpiresAt, Dynamic: dynamic}, nil
+}
+
+// deployClaimedRun deploys the laboratory of a claimed run and writes it down. When the claim is gone by then (the run
+// was ended, or it ran out and another start took the place), or anything fails, the laboratory is removed again.
+func (u *EventUseCase) deployClaimedRun(ctx context.Context, run preview.Run, item PreviewSelection, length time.Duration) (_ preview.Run, err error) {
+	var deployed uuid.UUID
+	defer func() {
+		if err == nil {
+			return
+		}
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+		defer cancel()
+		if deployed != uuid.Nil {
+			_ = u.destroyOwnedPreviewLab(cleanup, run.UserID, deployed)
+		}
+		if released := u.inPreviewTx(cleanup, run.EventID, run.UserID, func(ctx context.Context, _ *EventUseCase, store *participantPreviewRepo.Repository) error {
+			current, exists, e := ownRun(ctx, store, run.EventID, run.UserID, run.SelectionID)
+			if e != nil || !exists || current.ID != run.ID {
+				return e
+			}
+			return store.Delete(ctx, run.EventID, run.UserID, run.SelectionID)
+		}); released != nil {
+			log.Warn().Err(released).Stringer("event_id", run.EventID).Msg("preview: the claim of a failed start stays until it runs out")
+		}
+	}()
+
+	deployCtx, cancel := context.WithTimeout(ctx, previewDeployTimeout)
+	defer cancel()
+	handle, err := u.previewLabs.DeployEventPreviewVariantTest(deployCtx, run.EventID, run.UserID, item.ExerciseVersionID, item.VariantID, length)
+	if err != nil {
+		return run, err
+	}
+	id, err := uuid.FromString(handle.Group)
+	if err != nil {
+		return run, previewFailure(err)
+	}
+	deployed = id
+	run.DeployID = uuid.NullUUID{UUID: id, Valid: true}
+	// Match the engine lease (the starting staff member's test run).
+	if leases, ok := u.previewLabs.(interface {
+		ListTestDeploys(context.Context, uuid.UUID, uuid.UUID) ([]exerciseModel.TestDeploy, error)
+	}); ok {
+		rows, e := leases.ListTestDeploys(deployCtx, run.UserID, uuid.Nil)
+		if e != nil {
+			return run, e
+		}
+		found := false
+		for _, deploy := range rows {
+			if deploy.ID == id {
+				found = true
+				if deploy.ExpiresAt.Before(run.ExpiresAt) {
+					run.ExpiresAt = deploy.ExpiresAt
+				}
+			}
+		}
+		if !found || !run.ExpiresAt.After(time.Now()) {
+			return run, previewUnavailable()
+		}
+	}
+	// The laboratory is up: a caller who went away must not leave it unrecorded.
+	err = u.inPreviewTx(context.WithoutCancel(ctx), run.EventID, run.UserID, func(ctx context.Context, _ *EventUseCase, store *participantPreviewRepo.Repository) error {
+		current, exists, e := ownRun(ctx, store, run.EventID, run.UserID, run.SelectionID)
+		if e != nil {
+			return e
+		}
+		if !exists || current.ID != run.ID {
+			return previewUnavailable()
+		}
+		if e = store.Save(ctx, run); e != nil {
+			return previewFailure(e)
+		}
+		return nil
+	})
+	return run, err
 }
 
 // StartPreviewRun starts (or reuses) the organizer's preview run; length is the run length of its test laboratory
@@ -746,7 +847,11 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 		return SubmitChallengeResult{}, challengeAttempt.ErrAnswerInvalid.Err()
 	}
 	var result SubmitChallengeResult
-	_, err := u.withPreviewRun(ctx, event, user, selection, false, 0, func(ctx context.Context, run *preview.Run, variant exerciseModel.Variant) error {
+	checked, labCorrect, err := u.checkPreviewFlagInLab(ctx, event, user, selection, taskID, flag)
+	if err != nil {
+		return SubmitChallengeResult{}, err
+	}
+	_, err = u.withPreviewRun(ctx, event, user, selection, false, 0, func(ctx context.Context, run *preview.Run, variant exerciseModel.Variant) error {
 		task, e := previewTask(variant, taskID)
 		if e != nil {
 			return e
@@ -776,11 +881,11 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 				result.FirstSolve = run.MarkSolved(taskID, time.Now())
 			}
 		} else if run.DeployID.Valid {
-			result.Correct, e = u.previewLabs.CheckTestFlag(ctx, user, run.DeployID.UUID, taskID, flag)
-			if e != nil {
-				return e
+			// The answer of the laboratory holds for the run it was asked about only.
+			if run.DeployID != checked {
+				return previewUnavailable()
 			}
-			if result.Correct {
+			if result.Correct = labCorrect; result.Correct {
 				result.FirstSolve = run.MarkSolved(taskID, time.Now())
 			}
 		} else {
@@ -793,6 +898,35 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 	})
 	return result, err
 }
+// checkPreviewFlagInLab asks the laboratory of the running preview about an answer that only it knows. checked names
+// the laboratory that was asked; it is empty when the answer needs none, or there is no running one.
+func (u *EventUseCase) checkPreviewFlagInLab(ctx context.Context, event, user, selection, taskID uuid.UUID, flag string) (checked uuid.NullUUID, correct bool, err error) {
+	_, variant, err := u.selectedPreview(ctx, event, user, selection)
+	if err != nil {
+		return checked, false, err
+	}
+	task, err := previewTask(variant, taskID)
+	if err != nil || task.IsTheory() {
+		return checked, false, err
+	}
+	key, err := eventChallengeModel.AnswerKeyFor(task)
+	if err != nil {
+		return checked, false, previewFailure(err)
+	}
+	if key != nil || u.previewLabs == nil {
+		return checked, false, nil
+	}
+	if err = u.RequireEventWritable(ctx, event); err != nil {
+		return checked, false, err
+	}
+	run, found, err := ownRun(ctx, participantPreviewRepo.New(u.repo), event, user, selection)
+	if err != nil || !found || !run.DeployID.Valid || !u.previewLeaseEnd(ctx, user, run).After(time.Now()) {
+		return checked, false, err
+	}
+	correct, err = u.previewLabs.CheckTestFlag(ctx, user, run.DeployID.UUID, taskID, flag)
+	return run.DeployID, correct, err
+}
+
 func previewHints(task exerciseModel.Task, run *preview.Run) []OwnHintView {
 	out := make([]OwnHintView, 0, len(task.Hints))
 	for _, hint := range task.Hints {
@@ -873,7 +1007,7 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 		if e == nil {
 			run.ExpiresAt = u.previewLeaseEnd(ctx, user, run)
 		}
-		if e == nil && run.ExpiresAt.After(out.ServerNow) {
+		if e == nil && !run.Starting && run.ExpiresAt.After(out.ServerNow) {
 			active = &run
 		} else if e != nil && !repositoryTools.IsObjectNotFoundError(e) {
 			return PreviewBoard{}, previewFailure(e)
@@ -936,7 +1070,7 @@ func (u *EventUseCase) ownedPreviewRun(ctx context.Context, event, user, selecti
 		return preview.Run{}, err
 	}
 	run, err := participantPreviewRepo.New(u.repo).Get(ctx, event, user, selection)
-	if repositoryTools.IsObjectNotFoundError(err) || err == nil && !run.ExpiresAt.After(time.Now()) {
+	if repositoryTools.IsObjectNotFoundError(err) || err == nil && (run.Starting || !run.ExpiresAt.After(time.Now())) {
 		return preview.Run{}, previewUnavailable()
 	}
 	if err != nil {
@@ -977,37 +1111,56 @@ func (u *EventUseCase) PreviewProxyLink(ctx context.Context, event, user, select
 	}
 	return u.previewLabs.OpenTestDeployLink(ctx, user, run.DeployID.UUID, device, port)
 }
+// EndPreviewRun removes the laboratory of a run and then the run.
 func (u *EventUseCase) EndPreviewRun(ctx context.Context, event, user, selection uuid.UUID) error {
 	// Selection authorization intentionally omitted: removing a selection must not prevent owned cleanup.
 	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return err
 	}
-	txCtx, repo, tx, err := u.uow.UnitOfWork(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Restore()
-	store := participantPreviewRepo.New(repo)
-	if err = store.Lock(txCtx, event, user); err != nil {
-		return previewFailure(err)
-	}
-	run, err := store.Get(txCtx, event, user, selection)
-	if repositoryTools.IsObjectNotFoundError(err) {
-		return nil
-	}
-	if err != nil {
-		return previewFailure(err)
-	}
-	if run.DeployID.Valid && u.previewLabs != nil {
-		if err = u.destroyOwnedPreviewLab(txCtx, user, run.DeployID.UUID); err != nil {
+	return u.endPreviewRun(ctx, event, user, selection, false)
+}
+
+// endPreviewRun ends one run. A run whose laboratory changed while the old one was being removed is taken again.
+// needLabs refuses to drop the run of a laboratory that cannot be removed here.
+func (u *EventUseCase) endPreviewRun(ctx context.Context, event, user, selection uuid.UUID, needLabs bool) error {
+	for range 3 {
+		run, found, err := ownRun(ctx, participantPreviewRepo.New(u.repo), event, user, selection)
+		if err != nil || !found {
+			return err
+		}
+		if run.DeployID.Valid {
+			if u.previewLabs == nil && needLabs {
+				return infraUnavailable()
+			}
+			if u.previewLabs != nil {
+				if err = u.destroyOwnedPreviewLab(ctx, user, run.DeployID.UUID); err != nil {
+					return err
+				}
+			}
+		}
+		ended := false
+		err = u.inPreviewTx(ctx, event, user, func(ctx context.Context, _ *EventUseCase, store *participantPreviewRepo.Repository) error {
+			current, exists, e := ownRun(ctx, store, event, user, selection)
+			if e != nil || !exists {
+				ended = e == nil
+				return e
+			}
+			if current.DeployID != run.DeployID {
+				return nil
+			}
+			if e = store.Delete(ctx, event, user, selection); e != nil {
+				return previewFailure(e)
+			}
+			ended = true
+			return nil
+		})
+		if err != nil || ended {
 			return err
 		}
 	}
-	if err = store.Delete(txCtx, event, user, selection); err != nil {
-		return previewFailure(err)
-	}
-	return tx.Save()
+	return preview.ErrStarting.Err()
 }
+
 func (u *EventUseCase) PreviewSolves(ctx context.Context, event, user, selection, taskID uuid.UUID) (ChallengeSolvesPage, error) {
 	_, variant, err := u.selectedPreview(ctx, event, user, selection)
 	if err != nil {
@@ -1126,33 +1279,16 @@ func (u *EventUseCase) EndPreviewRuns(ctx context.Context, event, user uuid.UUID
 	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return err
 	}
-	txCtx, repo, tx, err := u.uow.UnitOfWork(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Restore()
-	store := participantPreviewRepo.New(repo)
-	if err = store.Lock(txCtx, event, user); err != nil {
-		return previewFailure(err)
-	}
-	runs, err := store.List(txCtx, event, user)
+	runs, err := participantPreviewRepo.New(u.repo).List(ctx, event, user)
 	if err != nil {
 		return previewFailure(err)
 	}
 	for _, run := range runs {
-		if run.DeployID.Valid {
-			if u.previewLabs == nil {
-				return infraUnavailable()
-			}
-			if err = u.destroyOwnedPreviewLab(txCtx, user, run.DeployID.UUID); err != nil {
-				return err
-			}
-		}
-		if err = store.Delete(txCtx, event, user, run.SelectionID); err != nil {
-			return previewFailure(err)
+		if err = u.endPreviewRun(ctx, event, user, run.SelectionID, true); err != nil {
+			return err
 		}
 	}
-	return tx.Save()
+	return nil
 }
 
 // StopOwnTestLab ends one of the caller's own test labs (a studio test lab or a preview lab) from the event site, so
@@ -1161,33 +1297,26 @@ func (u *EventUseCase) StopOwnTestLab(ctx context.Context, event, user, deployID
 	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
 		return err
 	}
-	txCtx, repo, tx, err := u.uow.UnitOfWork(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Restore()
-	store := participantPreviewRepo.New(repo)
-	if err = store.Lock(txCtx, event, user); err != nil {
-		return previewFailure(err)
-	}
 	if u.previewLabs == nil {
 		return infraUnavailable()
 	}
-	if err = u.previewLabs.DestroyDeployTest(txCtx, user, deployID); err != nil {
+	if err := u.previewLabs.DestroyDeployTest(ctx, user, deployID); err != nil {
 		return err
 	}
-	runs, err := store.List(txCtx, event, user)
-	if err != nil {
-		return previewFailure(err)
-	}
-	for _, run := range runs {
-		if run.DeployID.Valid && run.DeployID.UUID == deployID {
-			if err = store.Delete(txCtx, event, user, run.SelectionID); err != nil {
-				return previewFailure(err)
+	return u.inPreviewTx(ctx, event, user, func(ctx context.Context, _ *EventUseCase, store *participantPreviewRepo.Repository) error {
+		runs, err := store.List(ctx, event, user)
+		if err != nil {
+			return previewFailure(err)
+		}
+		for _, run := range runs {
+			if run.DeployID.Valid && run.DeployID.UUID == deployID {
+				if err = store.Delete(ctx, event, user, run.SelectionID); err != nil {
+					return previewFailure(err)
+				}
 			}
 		}
-	}
-	return tx.Save()
+		return nil
+	})
 }
 
 func previewVariantPosition(version exerciseModel.ExerciseVersion, id uuid.UUID) int {
