@@ -1,0 +1,59 @@
+# Title: Variables, a story with an address and dependent tasks
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: змінні та історія"
+  description: "Спільні значення лабораторії, історія з адресою й завдання одне за одним."
+  tags: [приклад, веб]
+versions:
+  - narrative:
+      story: |
+        Звіти відділу лежать на сервері {{server}}. Хтось залишив там зайвий файл.
+      # The story takes placeholders, never {{task.…}} or {{var.…}}.
+      placeholders:
+        - {key: server, kind: ip, ip_reference: gateway, gateway: vpn-1, last_octet: 10}
+    variants:
+      - tasks:
+          - key: note
+            name: "Знайди файл налаштувань"
+            description: "Відкрий {{site}}. Поруч зі сторінкою лежить config.txt: знайди в ньому прапор."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: site, kind: external.link, device_name: web, access: http}
+          - key: who
+            name: "Чий це обліковий запис"
+            description: "Від чийого імені працює звіт? Напиши назву облікового запису."
+            difficulty: elementary
+            requires: [note]
+            check: {answer: {type: text, values: ["report"], ignore_case: true}}
+            hints:
+              - {text: "Подивіться у той самий файл.", level: nudge}
+        topology:
+          # One value for the whole laboratory: every instance gets its own password.
+          variables:
+            - {name: db_user, value: report}
+            - {name: db_password, template: '[a-z0-9]{12}'}
+          devices:
+            - {name: vpn-1, type: vpn_gateway}
+            - name: web
+              type: node
+              image: nginx:1.27
+              command: [nginx, -g, "daemon off;"]
+              access: [{kind: http, port: 80, protocol: http}]
+              interfaces:
+                - {name: eth0, ip: {type: static, address_ref: {gateway: vpn-1, host: 10}}}
+              bootstrap:
+                env:
+                  - {name: DB_USER, value: "{{var.db_user}}"}
+                  # A secret variable (a licence key, say) is written with an empty value and typed by the author
+                  # in the editor; until then the module cannot be published:
+                  # - {name: LICENSE_KEY, value: "", secret: true}
+                files:
+                  - path: /usr/share/nginx/html/config.txt
+                    content: |
+                      user={{var.db_user}}
+                      password={{var.db_password}}
+                      token={{task.note}}
+                    mode: "0444"
+          connections:
+            - endpoints: [{kind: device, device: vpn-1, interface: eth0}, {kind: device, device: web, interface: eth0}]

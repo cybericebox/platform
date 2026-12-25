@@ -35,6 +35,8 @@ var exampleNames = []string{
 	"linux-vm",
 	"windows-vm",
 	"linked-variants",
+	"theory-and-answers",
+	"variables",
 }
 
 var moduleName = regexp.MustCompile(`(?m)^exercise:\n  name: "?([^"\n]+)`)
