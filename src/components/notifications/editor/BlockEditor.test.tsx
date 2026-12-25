@@ -36,6 +36,7 @@ import { uploadEmailImage } from '@/api/notifications/emailTemplates'
 
 // Import after mocks
 import { BlockEditor } from './BlockEditor'
+import { CREST_SRC } from '@/components/brand/Logo'
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -72,6 +73,9 @@ const samplePreset: BlockPreset = {
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
+
+// A picture of the block itself: a button that can be busy keeps the crest loaded in its hidden face.
+const BLOCK_PICTURE = `img:not([src="${CREST_SRC}"])`
 
 describe('BlockEditor', () => {
   let onChange: Mock<(blocks: EmailBodyBlock[]) => void>
@@ -691,9 +695,9 @@ describe('BlockEditor', () => {
     await waitFor(() => {
       const items = screen.getAllByTestId('block-item')
       // Block A (image), now at index 1, got the uploaded thumbnail.
-      expect(items[1].querySelector('img')?.getAttribute('src')).toContain('file-123-reorder')
+      expect(items[1].querySelector(BLOCK_PICTURE)?.getAttribute('src')).toContain('file-123-reorder')
       // Block B (button), now at index 0, is untouched — no thumbnail leaked onto it.
-      expect(items[0].querySelector('img')).toBeNull()
+      expect(items[0].querySelector(BLOCK_PICTURE)).toBeNull()
     })
     // Block A's own edits (its alt text) traveled with it to the new position.
     expect(screen.getByDisplayValue('Block A')).toBeInTheDocument()
@@ -731,7 +735,7 @@ describe('BlockEditor', () => {
       expect(screen.getByDisplayValue('Edited during upload')).toBeInTheDocument()
     })
     // ...and the upload result still landed on the same block.
-    expect(document.querySelector('img')?.getAttribute('src')).toContain('file-456')
+    expect(document.querySelector(BLOCK_PICTURE)?.getAttribute('src')).toContain('file-456')
   })
 
   it('deleting the block while an upload is in flight does not crash and applies no stray update', async () => {

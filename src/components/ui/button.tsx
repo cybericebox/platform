@@ -12,9 +12,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-[var(--ib-action-hover)]",
+          "btn-on-fill bg-primary text-primary-foreground hover:bg-[var(--ib-action-hover)]",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-[color-mix(in_srgb,var(--ib-danger)_88%,var(--ib-ink))] active:bg-[color-mix(in_srgb,var(--ib-danger)_80%,var(--ib-ink))]",
+          "btn-on-fill bg-destructive text-destructive-foreground hover:bg-[color-mix(in_srgb,var(--ib-danger)_88%,var(--ib-ink))] active:bg-[color-mix(in_srgb,var(--ib-danger)_80%,var(--ib-ink))]",
         outline:
           "border border-border bg-card hover:bg-accent hover:text-accent-foreground",
         secondary:
@@ -49,13 +49,13 @@ export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
     asChild?: boolean
   }
 
-// The crest of a busy button: decorative, the busy label names the operation. Idle, an empty box of the same size
-// keeps the hidden busy face as wide as when it shows.
+// The crest of a busy button: decorative, the busy label names the operation. Idle, the same picture waits in the
+// hidden busy face, in a box of the same size: it is loaded before the button becomes busy (the same element is then
+// shown, so there is never a gap), and the face is as wide as when it shows.
 function BusyMark({ idle }: { idle?: boolean }) {
-  if (idle) return <span aria-hidden="true" className="mr-2 inline-block h-[1em] shrink-0 aspect-[375/368] text-[20px]" />
-  return <span aria-hidden="true" className="crest-loader crest-loader-sm mr-2 shrink-0">
+  return <span aria-hidden="true" className={cn("mr-2 shrink-0", idle ? "inline-block h-[1em] aspect-[375/368] text-[20px]" : "crest-loader crest-loader-sm")}>
     {/* eslint-disable-next-line @next/next/no-img-element -- static export, unoptimized images */}
-    <img src={CREST_SRC} alt="" />
+    <img src={CREST_SRC} alt="" className="h-full w-full object-contain" />
   </span>
 }
 

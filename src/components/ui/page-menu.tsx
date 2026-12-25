@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Download, MoreHorizontal, type LucideIcon } from "lucide-react"
+import { CREST_SRC } from "@/components/brand/Logo"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
@@ -24,7 +25,11 @@ export function PageMenu({ onExport, disabled, items = [] }: { onExport?: () => 
   const shown = items.filter((item): item is PageMenuItem => !!item)
   if (!onExport && shown.length === 0) return null
   if (busy) return <Button type="button" variant="outline" disabled className="gap-2"><Spinner size="sm" label={t("busy.exporting")} />{t("busy.exporting")}</Button>
-  return <DropdownMenu>
+  return <>
+  {/* The export turns this menu into a busy button: its crest is loaded beforehand, so it is there at once. */}
+  {/* eslint-disable-next-line @next/next/no-img-element -- static export, unoptimized images */}
+  {onExport && <img src={CREST_SRC} alt="" hidden />}
+  <DropdownMenu>
     <DropdownMenuTrigger asChild>
       <Button type="button" variant="outline" size="icon" aria-label={t("ui.pageMenu")}><MoreHorizontal aria-hidden="true" className="h-4 w-4" /></Button>
     </DropdownMenuTrigger>
@@ -35,4 +40,5 @@ export function PageMenu({ onExport, disabled, items = [] }: { onExport?: () => 
       {onExport && <DropdownMenuItem disabled={disabled} onSelect={() => void run()}><Download aria-hidden="true" className="mr-2 h-4 w-4 text-muted-foreground" />{t("ui.pageMenu.export")}</DropdownMenuItem>}
     </DropdownMenuContent>
   </DropdownMenu>
+  </>
 }
