@@ -86,7 +86,7 @@ func (u *ExerciseUseCase) PreviewArchiveImport(ctx context.Context, actor Actor,
 		return ArchiveImportPreview{}, err
 	}
 	lim := u.ArchiveLimits(ctx)
-	if err = checkArchiveSize(size, lim.WithImagesBytes()); err != nil {
+	if err = CheckArchiveSize(size, lim.WithImagesBytes()); err != nil {
 		return ArchiveImportPreview{}, err
 	}
 	entries, protected, err := openZipAt(reader, size, in.Password, lim)

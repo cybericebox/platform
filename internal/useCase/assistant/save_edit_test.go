@@ -33,7 +33,7 @@ func TestSaveOfAnEditedTaskUpdatesTheTaskItCameFromAndRestoresItsSecrets(t *test
 	require.NoError(t, err)
 	assert.True(t, done)
 	assert.NotContains(t, s.line.list(), "import", "no new task is made")
-	assert.Equal(t, []string{"brain:archive", "upload", "preview", "commit", "discard", "brain:save"}, s.line.list())
+	assert.Equal(t, []string{"brain:archive", "upload", "preview", "commit", "brain:save", "discard"}, s.line.list())
 	source := exerciseUseCase.PreviewArchiveInput{FileID: fileID, FixedExerciseID: editedTask}
 	assert.Equal(t, source, s.importer.previewIn)
 	assert.Equal(t, source, s.importer.commitIn.PreviewArchiveInput)
@@ -100,7 +100,7 @@ func TestSaveRefusesAnArchiveThatCarriesASecretValue(t *testing.T) {
 			s.importer.carriesValue = true
 			_, err := s.save(t)
 			require.ErrorIs(t, err, assistantModel.ErrAssistantSecretValue.Err())
-			assert.Equal(t, []string{"brain:archive"}, s.line.list(), "nothing is imported or claimed")
+			assert.Equal(t, []string{"brain:archive", "upload", "discard"}, s.line.list(), "nothing is imported or claimed")
 			assert.Empty(t, s.savedBodies())
 			_, found, _ := s.saves.Get(t.Context(), "s1", userOne)
 			assert.False(t, found, "no claim is left behind")
@@ -214,7 +214,7 @@ func TestTheStoredArchiveOfAnEditIsRemovedWhenNothingUsesIt(t *testing.T) {
 }
 
 // The finished task is the edit of a task the user may no longer edit, that is gone or archived: the save is refused with its own
-// code before anything is stored or claimed, never saved as a new task.
+// code before anything is claimed, never saved as a new task.
 func TestSaveOfAnEditOfATaskNoLongerEditableIsRefused(t *testing.T) {
 	for name, c := range map[string]struct{ from, want error }{
 		"forbidden": {exerciseModel.ErrExerciseForbidden.Err(), assistantModel.ErrAssistantEditForbidden.Err()},
@@ -226,7 +226,7 @@ func TestSaveOfAnEditOfATaskNoLongerEditableIsRefused(t *testing.T) {
 			s.importer.editErr = c.from
 			_, err := s.save(t)
 			require.ErrorIs(t, err, c.want)
-			assert.Equal(t, []string{"brain:archive"}, s.line.list(), "nothing is stored, imported or claimed")
+			assert.Equal(t, []string{"brain:archive", "upload", "discard"}, s.line.list(), "nothing is imported or claimed, and the stored archive is removed")
 			_, found, _ := s.saves.Get(t.Context(), "s1", userOne)
 			assert.False(t, found)
 		})
