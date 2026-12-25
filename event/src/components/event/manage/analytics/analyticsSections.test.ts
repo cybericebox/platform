@@ -103,7 +103,8 @@ describe("the links from a flagged solve", () => {
     it("opens the integrity page on the team and task", () => {
         const href = integrityPageHref({TeamID: team, ChallengeID: challenge});
         const params = new URL(href, "https://event.test").searchParams;
-        expect(href.startsWith("/manage/analytics/integrity?")).toBe(true);
+        expect(href.startsWith("/manage/fairplay?")).toBe(true);
+        expect(params.get("tab")).toBe("signals");
         expect(params.get("teamId")).toBe(team);
         expect(params.get("challengeId")).toBe(challenge);
     });

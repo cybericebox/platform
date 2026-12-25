@@ -149,7 +149,8 @@ describe("Attempts log: integrity mark", () => {
         const icon = flagged()[0];
         expect(icon.getAttribute("aria-label")).toBe("Є підозрілі сигнали для цього розвʼязку: Розвʼязано швидше за поріг рівня складності; Кілька розвʼязань за дуже короткий час");
         const href = new URL(icon.getAttribute("href")!, "https://event.test");
-        expect(href.pathname).toBe("/manage/analytics/integrity");
+        expect(href.pathname).toBe("/manage/fairplay");
+        expect(href.searchParams.get("tab")).toBe("signals");
         expect(href.searchParams.get("teamId")).toBe(ids.team);
         expect(href.searchParams.get("challengeId")).toBe(ids.challenge);
         expect(icon.closest("tr")).toBe(within(table).getAllByRole("row")[1]);

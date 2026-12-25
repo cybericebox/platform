@@ -75,8 +75,8 @@ export function Empty({ message }: { message: string }) {
 export function LoadFailed({ message, onRetry }: { message: string; error: unknown; onRetry: () => void }) {
   return <EventLoadError compact message={message} onRetry={onRetry} />
 }
-export function Tooltip({ content, children }: { content: string; children: ReactElement<{ "aria-describedby"?: string }> }) {
-  return <EventTooltip content={content}>{(id) => cloneElement(children, { "aria-describedby": id })}</EventTooltip>
+export function Tooltip({ content, children, below = false, off = false }: { content: string; children: ReactElement<{ "aria-describedby"?: string }>; below?: boolean; off?: boolean }) {
+  return <EventTooltip content={content} placement={below ? "bottom" : "top"} className={off ? "is-dismissed" : undefined}>{(id) => cloneElement(children, { "aria-describedby": id })}</EventTooltip>
 }
 
 /** The language item of the account menu; null on a site that has one language only. */

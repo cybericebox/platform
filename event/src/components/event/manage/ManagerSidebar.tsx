@@ -23,7 +23,6 @@ import {
   ChartNoAxesCombined,
   ClipboardList,
   Gauge,
-  ShieldCheck,
   ChevronDown,
   FilePenLine,
   FileText,
@@ -60,12 +59,11 @@ import {t} from "@/i18n/t";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {readAdminReturn} from "@/utils/returnOrigin";
 import {adminOrigin} from "@/utils/origins";
-import {showIntegrity} from "@/utils/origins";
 import {functionalAllowed} from "@/utils/consent";
 import {STORAGE_SIDE_COLLAPSED} from "@/utils/storageKeys";
 
 // requires: the event key the page is declared with; without a list of keys (an older backend) whoever may manage sees it.
-type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideIcon; infrastructureOnly?: boolean; sensitiveOnly?: boolean; analyticsOnly?: boolean; soloLabel?: string; soloIcon?: LucideIcon; requires?: string};
+type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideIcon; infrastructureOnly?: boolean; sensitiveOnly?: boolean; soloLabel?: string; soloIcon?: LucideIcon; requires?: string};
 type Group = {id: string; label: string; icon: LucideIcon; items: Item[]};
 
 // The whole menu is these two lists: moving or merging an item is a change here (and of its group in
@@ -96,8 +94,6 @@ const groups = (): Group[] => [
         {href: "/manage/resources", label: t("manage.nav.resources"), icon: Cpu, infrastructureOnly: true},
         {href: "/manage/submissions", label: t("manage.nav.submissions"), icon: ListChecks},
         {href: "/manage/fairplay", label: t("manage.nav.fairplay"), icon: Scale, sensitiveOnly: true},
-        // Beside fair play, with the access it had among the analytics pages.
-        ...(showIntegrity ? [{href: "/manage/analytics/integrity", label: t("manage.nav.analytics.integrity"), icon: ShieldCheck, sensitiveOnly: true, analyticsOnly: true}] : []),
     ]},
     {id: "pages", label: t("manage.nav.pages"), icon: LayoutTemplate, items: [
         {href: "/manage/appearance", label: t("manage.nav.appearance"), icon: Palette},
@@ -191,7 +187,7 @@ export function ManagerSidebar({asideRef, drawerOpen = false, desktop = false, a
     // A juror who is no organiser sees the page of fair play only.
     const jury = isJuryView(keys);
     const readOnly = !canManage && !jury;
-    const showItem = (item: Item) => jury ? item.href === "/manage/fairplay" : (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive) && (!item.analyticsOnly || !!analytics?.Sections) && (!item.requires || (keys ? keys.includes(item.requires) : canManage));
+    const showItem = (item: Item) => jury ? item.href === "/manage/fairplay" : (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive) && (!item.requires || (keys ? keys.includes(item.requires) : canManage));
     // Set when the user came from the platform admin (a validated `?from=`, kept for the session).
     const [adminReturn, setAdminReturn] = useState<string | null>(null);
     useEffect(() => {

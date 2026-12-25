@@ -10,6 +10,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu"
 import { ChevronDown, Languages, MessageSquare, Monitor, Moon, Sun, type LucideIcon } from "lucide-react"
 
 import { ACCOUNT_MENU_ICON_PROPS, ACCOUNT_MENU_ICONS, ACCOUNT_MENU_LABELS, type AccountLink } from "./accountLinks"
+import { useCloseFocus } from "./closeFocus"
 import { useHeaderText, useLanguageChoice, useThemeChoice } from "./site"
 import "./user-menus.css"
 
@@ -124,6 +125,7 @@ export function AccountMenu({ name, detail, phoneNote, picture, initials, links,
   const { t } = useHeaderText()
   const [themeValue, setTheme] = useThemeChoice()
   const language = useLanguageChoice()
+  const closeFocus = useCloseFocus()
   // the one open list of choices: theme or language
   const [expanded, setExpanded] = useState<"theme" | "language" | null>(null)
   const current = THEMES.find((option) => option.value === themeValue) ?? THEMES[2]
@@ -167,7 +169,7 @@ export function AccountMenu({ name, detail, phoneNote, picture, initials, links,
       </button>}
     </Menu.Trigger>
     <Menu.Portal>
-      <Menu.Content align={align} side={side} sideOffset={4} collisionPadding={16} className="ib-head ib-head-menu">
+      <Menu.Content align={align} side={side} sideOffset={4} collisionPadding={16} onCloseAutoFocus={closeFocus} className="ib-head ib-head-menu">
         {name && <Menu.Label className="ib-head-menu__identity">
           <b data-overflow-tip={name}>{name}</b>
           {detail && <span data-overflow-tip={detail}>{detail}</span>}

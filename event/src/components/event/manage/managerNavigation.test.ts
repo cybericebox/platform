@@ -22,10 +22,10 @@ describe("manager location titles", () => {
         expect(managerCrumbs("/manage/notifications/custom/0190c6a4-0000-7000-8000-000000000001", [])?.at(-1)?.label).toBe("Власний шаблон");
     });
 
-    it("names the analytics pages after the participation mode, and integrity under the tasks", () => {
+    it("names the analytics pages after the participation mode, and fair play under the tasks", () => {
         expect(managerCrumbs("/manage/analytics/teams", [])?.map(crumb => crumb.label)).toEqual(["Аналітика", "Команди"]);
         expect(managerCrumbs("/manage/analytics/teams", [], false)?.map(crumb => crumb.label)).toEqual(["Аналітика", "Учасники"]);
-        expect(managerCrumbs("/manage/analytics/integrity", [])?.map(crumb => crumb.label)).toEqual(["Модулі завдань", "Доброчесність"]);
+        expect(managerCrumbs("/manage/fairplay", [])?.map(crumb => crumb.label)).toEqual(["Модулі завдань", "Чесна гра"]);
     });
 
     it("shows a top-level page as a single name", () => {
