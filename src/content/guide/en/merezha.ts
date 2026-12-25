@@ -59,9 +59,30 @@ ${terms([
   ["A service must know its neighbour", "Join both with an inner network without a gateway with your own addresses (a second interface if the first is in the perimeter) and write the address into an environment variable or a file."],
   ["You need names", "Put your own DNS server into the laboratory as part of the scenario and set the devices to ask it. Keep it in an inner network: queries that go through the Internet gateway are answered by the gateway itself."],
 ])}
-${pre(`web.eth0  an address of the perimeter (address_ref)
-web.eth1  10.10.10.10/24 ── db.eth0  10.10.10.20/24
-web: DB_HOST=10.10.10.20`)}
+<p>A complete example: the web server in the perimeter, the database in an inner network. The web server knows the database by the address 10.10.10.20, the same at every start.</p>
+${pre(`topology:
+  devices:
+    - {name: vpn-1, type: vpn_gateway}
+    - name: web
+      type: node
+      image: nginx:1.27
+      access: [{kind: http, port: 80, protocol: http}]
+      interfaces:
+        - {name: eth0, ip: {type: static, address_ref: {gateway: vpn-1, host: 10}}}
+        - {name: eth1, ip: {type: static, addresses: [10.10.10.10/24]}}
+      bootstrap:
+        env: [{name: DB_HOST, value: 10.10.10.20}]
+    - name: db
+      type: node
+      image: postgres:17
+      interfaces:
+        - {name: eth0, ip: {type: static, addresses: [10.10.10.20/24]}}
+      bootstrap:
+        env: [{name: POSTGRES_PASSWORD, value: "{{task.db_flag}}"}]
+  connections:
+    - endpoints: [{kind: device, device: vpn-1, interface: eth0}, {kind: device, device: web, interface: eth0}]
+    - endpoints: [{kind: device, device: web, interface: eth1}, {kind: device, device: db, interface: eth0}]`)}
+<p>The participant opens the web server by its link or by the perimeter address with host number 10. The database is not seen directly: it is not in the perimeter and has no access entry. The flag of the database differs for every team and appears in it at the start.</p>
 <h2 id="reach">Who reaches whom</h2>
 ${table(["From → to", "Possible", "On what condition"], [
   ["Participant → perimeter", "Yes: any port, TCP, UDP, ping.", "VPN. The participant gets a route to the gateway subnet only."],

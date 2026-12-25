@@ -103,6 +103,28 @@ ${pre(`bootstrap:
     - {path: /srv/secret/flag.txt, content: "{{task.secret}}", owner: www-data, mode: "0400"}
   script: |
     echo "admin:{{var.admin_password}}" > /etc/app/users`)}
+<h3 id="when">When and how initialization runs</h3>
+${terms([
+  ["When", "At the start of the laboratory, not when the image is built: at the first start, a reset and a restart without saved state. The image does not change."],
+  ["Who and with what", "The script runs as root by the interpreter from the directory /. The default time limit is 5 minutes."],
+  ["What is already there", "The files are written, the interfaces have their static and dhcp-preset addresses and routes, the environment variables are the ones the service gets. Neighbour devices may not be ready yet. A “DHCP in the image” address appears only with the client of the image."],
+  ["Output", "Kept nowhere. A failure is reported only as an exit code or a time limit."],
+  ["Failure", "Three attempts with pauses of 10 and 30 seconds. After that the service does not start and the laboratory does not become ready. A virtual machine has one attempt and reports no state."],
+])}
+<h3 id="files-or-image">A file in initialization or in the image</h3>
+${terms([
+  [`${c("content")}`, "Text in the document itself. Only here (and in env and the script) do {{task.…}} and {{var.…}} work."],
+  [`${c("source")}`, "A file of the module archive, byte for byte, without substitutions."],
+  ["Owner and mode", "By default root and 0644; missing directories are created."],
+  ["Into the image", "What is the same for everybody and large or needs packages. Do not write values that differ between teams into an image."],
+])}
+<h3 id="flag">How a flag gets into a device</h3>
+${table(["Way", "What a participant with access to the device sees"], [
+  [`An ${c("env")} variable`, "Always: the service and its child processes see it."],
+  ["A file", "Only what the owner and mode of the file allow."],
+  ["The script", "Only where the script put it. The script itself is not in the device."],
+])}
+<p>A device may carry no answer, one or several. The value is written in at the start and stays the same for one team.</p>
 <h2>Service</h2>
 ${fieldTable([
   [field("Service command"), `${c("devices[].command")}, ${c("args")}`, lines("The command that starts the service. By default it is taken from the image (shown as coming from the image); “Own command” replaces it, “Arguments” are added.", "If a device has initialization or an own command, a service command is needed. The image provides it; if the image does not know it, give your own, otherwise the start is rejected with the name of the device."), "Up to 32 command items and 64 arguments."],
@@ -121,6 +143,7 @@ ${ol([
 ])}
 <p>A device without any such condition is ready as soon as it has started. A “Browser terminal” entry adds no conditions.</p>
 <h2>Access</h2>
+<p>An access entry is only the participant’s way through the browser. Devices inside the laboratory need no entries: they reach one another over the network. A device without entries is seen by the participant only by VPN, if it is in the perimeter, or from another device.</p>
 <p>How the participant reaches the device in the browser, without VPN.</p>
 ${ul([
   "It is a list of entries, at most one of each kind per device. If an entry exists, the kind is on.",

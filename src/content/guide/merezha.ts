@@ -59,9 +59,30 @@ ${terms([
   ["Сервіс має знати сусіда", "Зʼєднайте обидва внутрішньою мережею без шлюзу зі своїми адресами (другим інтерфейсом, якщо перший у периметрі) і впишіть адресу в змінну середовища чи файл."],
   ["Потрібні назви", "Поставте в лабораторію власний DNS-сервер як частину сценарію і налаштуйте пристрої звертатися до нього. Тримайте його у внутрішній мережі: запити, що йдуть через Інтернет-шлюз, відповідає сам шлюз."],
 ])}
-${pre(`web.eth0  адреса з периметра (address_ref)
-web.eth1  10.10.10.10/24 ── db.eth0  10.10.10.20/24
-web: DB_HOST=10.10.10.20`)}
+<p>Повний приклад: веб у периметрі, база у внутрішній мережі. Веб знає базу за адресою 10.10.10.20, яка в кожному запуску та сама.</p>
+${pre(`topology:
+  devices:
+    - {name: vpn-1, type: vpn_gateway}
+    - name: web
+      type: node
+      image: nginx:1.27
+      access: [{kind: http, port: 80, protocol: http}]
+      interfaces:
+        - {name: eth0, ip: {type: static, address_ref: {gateway: vpn-1, host: 10}}}
+        - {name: eth1, ip: {type: static, addresses: [10.10.10.10/24]}}
+      bootstrap:
+        env: [{name: DB_HOST, value: 10.10.10.20}]
+    - name: db
+      type: node
+      image: postgres:17
+      interfaces:
+        - {name: eth0, ip: {type: static, addresses: [10.10.10.20/24]}}
+      bootstrap:
+        env: [{name: POSTGRES_PASSWORD, value: "{{task.db_flag}}"}]
+  connections:
+    - endpoints: [{kind: device, device: vpn-1, interface: eth0}, {kind: device, device: web, interface: eth0}]
+    - endpoints: [{kind: device, device: web, interface: eth1}, {kind: device, device: db, interface: eth0}]`)}
+<p>Учасник відкриває веб за посиланням або за адресою периметра з номером 10. Базу він напряму не бачить: вона не в периметрі й не має запису доступу. Прапор бази різний у кожної команди й зʼявляється в ній під час запуску.</p>
 <h2 id="reach">Хто кого досягає</h2>
 ${table(["Звідки → куди", "Чи можна", "За якої умови"], [
   ["Учасник → периметр", "Так: будь-який порт, TCP, UDP, ping.", "VPN. Учасник отримує маршрут лише до підмережі шлюзу."],
