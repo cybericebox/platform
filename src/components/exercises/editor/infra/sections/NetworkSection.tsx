@@ -15,6 +15,7 @@ import type { SelectMenuOption } from "@/components/ui/select-menu"
 import { type NetworkIPRefDTO, type NetworkSubnetRefDTO } from "@/api/exercises/versions"
 import { isGatewayType } from "@/lib/gatewayTypes"
 import { emptyInterface, interfaceNameError, isConsoleCable } from "@/lib/editor/schemas/infra"
+import { dhcpUnserved, inPlatformRange, PLATFORM_RANGE } from "@/lib/editor/schemaWarnings"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { shortForwardingPort } from "@/lib/topologyPorts"
 import { pluralKey } from "@/lib/presetLabels"
@@ -202,6 +203,9 @@ function InterfaceForm({ base, index, deviceId, disabled, gateways, links, other
     setDraft(null)
   }
 
+  const devices = useWatch({ control, name: `Variants.${variantIndex}.Topology.Devices` }) ?? []
+  const connections = useWatch({ control, name: `Variants.${variantIndex}.Topology.Connections` }) ?? []
+  const noServer = (ipType === "dhcp" || ipType === "dhcp-preset") && dhcpUnserved({ Devices: devices, Connections: connections }, deviceId, name)
   const previousType = useRef<string>(ipType)
   useEffect(() => { previousType.current = ipType }, [ipType])
 
@@ -230,6 +234,7 @@ function InterfaceForm({ base, index, deviceId, disabled, gateways, links, other
       <SelectField name={`${path}.IP.Type`} label={t("ed.c.net.mode")} required options={typeOptions} disabled={disabled} menuClassName="w-[30rem] max-w-[90vw]" onValue={changeType}
         help={{ intro: t("ed.c.h.ifMode"), items: IP_TYPES.map((type) => ({ term: t(type.label), text: t(MODE_HELP[type.value]) })) }} />
     </div>
+    {noServer && <p role="note" data-dhcp-warning className="text-xs leading-5 text-[var(--ib-warn)]">{t("ed.c.warn.dhcpNoServer")}</p>}
     {ipType === "static" && <StaticFields path={path} disabled={disabled} gateways={gateways} />}
     <InputField name={`${path}.MAC`} label={t("ed.c.net.mac")} mono disabled={disabled} placeholder={t("admin.exTopo.macPlaceholder")} className=""
       help={{ intro: t("ed.c.h.mac"), default: t("ed.c.h.macDefault") }} />
@@ -253,6 +258,7 @@ function StaticFields({ path, disabled, gateways }: { path: `Variants.${number}.
   const addressError = firstOf(useFieldError(`${path}.IP.Addresses`), useFieldError(`${path}.IP.Addresses.0`), useFieldError(`${path}.IP.AddressRef`))
   const gatewayError = firstOf(useFieldError(`${path}.IP.Gateway`), useFieldError(`${path}.IP.GatewayRef`))
   const addressPath = `${path}.IP.Addresses.0`
+  const typed = useWatch({ control, name: `${path}.IP.Addresses` })?.[0] ?? ""
   const gatewayPath = `${path}.IP.Gateway`
   const { fields, append, remove } = useFieldArray({ control, name: `${path}.IP.Routes` })
 
@@ -265,6 +271,7 @@ function StaticFields({ path, disabled, gateways }: { path: `Variants.${number}.
           manualInput={<Controller control={control} name={`${path}.IP.Addresses`} render={({ field }) => <Input {...fieldProps(addressPath, addressError)} value={field.value[0] ?? ""} onChange={(event) => field.onChange([event.target.value])} disabled={disabled} placeholder="10.0.0.2/24" className="font-mono text-[13px]" autoComplete="off" />} />}
           onChange={(ref) => { refField.onChange(ref); setValue(`${path}.IP.Addresses`, ref ? [] : [""], { shouldDirty: true }) }} />} />
         {overlap && <p role="note" data-ip-warning className="mt-1 text-xs leading-5 text-[var(--ib-warn)]">{t("admin.exTopo.ref.dhcpOverlap")}</p>}
+        {!addressRef && inPlatformRange(typed) && <p role="note" data-range-warning className="mt-1 text-xs leading-5 text-[var(--ib-warn)]">{t("ed.c.warn.platformRange", { range: PLATFORM_RANGE })}</p>}
         <FieldError path={addressPath} message={addressError} />
       </div>
       <div className="min-w-0">

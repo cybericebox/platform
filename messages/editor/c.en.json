@@ -732,5 +732,16 @@
   "ed.c.h.kernelLog2": "The microvm profile only; shown on the first console port with a program, beside it (the login by default).",
   "ed.c.h.kernelLogDefault": "Off by default. The microvm profile only.",
   "ed.c.port.val.kernelLogProfile": "Only a device with the microvm profile has the kernel log: switch it off or change the profile",
-  "ed.c.port.cableNote": "A console cable runs from the serial port of one device to the console port of another."
+  "ed.c.port.cableNote": "A console cable runs from the serial port of one device to the console port of another.",
+  "ed.c.layout.title": "The diagram names what is not there",
+  "ed.c.layout.section.icons": "icon",
+  "ed.c.layout.section.positions": "place on the diagram",
+  "ed.c.layout.section.labelOffsets": "label shift",
+  "ed.c.layout.section.portLabelOffsets": "port label shift",
+  "ed.c.layout.device": "There is no device “{device}” ({what})",
+  "ed.c.layout.port": "Device “{device}” has no port {port} ({what})",
+  "ed.c.layout.icon": "Icon “{icon}” does not fit device “{device}”",
+  "ed.c.layout.remove": "Remove: {entry}",
+  "ed.c.warn.platformRange": "An address from {range}, where the platform takes lab networks from: it may meet one the platform gives out.",
+  "ed.c.warn.dhcpNoServer": "No gateway in this network gives addresses over DHCP."
 }

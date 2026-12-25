@@ -826,7 +826,7 @@ function domainVertex(devices: { ID: string; Type: string }[], end: PortEnd): st
 }
 
 /** Union-find over the connections: the broadcast domains of the topology ("networks"). */
-function networkRoots(topology: Pick<TopologyFormValues, "Devices" | "Connections">, extra?: [PortEnd, PortEnd]): (end: PortEnd) => string {
+export function networkRoots(topology: Pick<TopologyFormValues, "Devices" | "Connections">, extra?: [PortEnd, PortEnd]): (end: PortEnd) => string {
   const parent = new Map<string, string>()
   const find = (v: string): string => {
     let root = v

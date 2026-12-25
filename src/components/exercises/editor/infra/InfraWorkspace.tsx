@@ -32,6 +32,7 @@ import { ActionsSlotContext } from "./ActionsSlot"
 import { CableSwatch, ConnectionsTable } from "./ConnectionsTable"
 import { DeviceDialog } from "./DeviceDialog"
 import { DevicesTable } from "./DevicesTable"
+import { LayoutProblems } from "./LayoutProblems"
 import { GatewayDialog } from "./GatewayDialog"
 import { NodePanel } from "./NodePanel"
 import { VariablesTable } from "./VariablesTable"
@@ -393,6 +394,8 @@ export function InfraWorkspace() {
         </HoverTooltip>}
       </ViewToolbar>}
       {usesConsoleLines && activeView !== "vars" && <ConsoleLinesNotice className="mb-2" />}
+
+      {canvasView && <LayoutProblems variantIndex={variantIndex} readOnly={readOnly} />}
 
       {canvasView && <div data-testid="topology-canvas-layout" className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden xl:flex-row xl:gap-2">
         <div data-testid="topology-canvas-surface" className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card", !fullscreen && "rounded-lg border border-border")}>

@@ -732,5 +732,16 @@
   "ed.c.h.kernelLog2": "Лише для профілю microvm; показується на першому консольному порту з програмою, поруч із нею (типово вхід у систему).",
   "ed.c.h.kernelLogDefault": "Типово вимкнено. Лише для профілю microvm.",
   "ed.c.port.val.kernelLogProfile": "Журнал ядра є лише в пристрою з профілем microvm: вимкніть його або змініть профіль",
-  "ed.c.port.cableNote": "Консольний кабель веде з послідовного порту одного пристрою в консольний порт іншого."
+  "ed.c.port.cableNote": "Консольний кабель веде з послідовного порту одного пристрою в консольний порт іншого.",
+  "ed.c.layout.title": "Схема називає те, чого немає",
+  "ed.c.layout.section.icons": "значок",
+  "ed.c.layout.section.positions": "місце на схемі",
+  "ed.c.layout.section.labelOffsets": "зсув підпису",
+  "ed.c.layout.section.portLabelOffsets": "зсув підпису порту",
+  "ed.c.layout.device": "Пристрою «{device}» немає ({what})",
+  "ed.c.layout.port": "Пристрій «{device}» не має порту {port} ({what})",
+  "ed.c.layout.icon": "Значок «{icon}» не підходить пристрою «{device}»",
+  "ed.c.layout.remove": "Прибрати: {entry}",
+  "ed.c.warn.platformRange": "Адреса з діапазону {range}, з якого платформа видає мережі лабораторій: вона може збігтися з виданою.",
+  "ed.c.warn.dhcpNoServer": "У цій мережі жоден шлюз не видає адреси через DHCP."
 }
