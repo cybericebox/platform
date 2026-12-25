@@ -29,8 +29,8 @@ describe("CheckSection: kind of check", () => {
     choose("ed.b.kind.text")
     expect(values().Variants.map((variant) => [variant.Tasks[0].Check.Kind, variant.Tasks[0].Check.Answer.Type])).toEqual([["answer", "text"], ["answer", "text"]])
     choose("ed.b.kind.state")
-    // A state task starts with one condition on the first node device of each variant.
-    expect(values().Variants.map((variant) => [variant.Tasks[0].Check.Kind, variant.Tasks[0].Check.State.Conditions.map((c) => c.DeviceID)])).toEqual([["state", ["d1"]], ["state", ["d2"]]])
+    // A state task starts with one condition, its device not chosen of each variant.
+    expect(values().Variants.map((variant) => [variant.Tasks[0].Check.Kind, variant.Tasks[0].Check.State.Conditions.map((c) => c.DeviceID)])).toEqual([["state", [""]], ["state", [""]]])
     expect(screen.getByTestId("state-pane")).toBeInTheDocument()
     choose("ed.b.kind.flag")
     expect(values().Variants[0].Tasks[0].Check.Answer.Values).toEqual(["ICE{one}"])

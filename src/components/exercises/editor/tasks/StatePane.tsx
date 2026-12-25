@@ -21,7 +21,7 @@ import { ConditionFields, withKind } from "./ConditionForm"
 import { conditionSummary } from "./conditionSummary"
 import { KIND_SPEC } from "./conditionSpec"
 import { useLabSupport } from "../labCapabilities"
-import { firstNodeDeviceId, lowerFirst } from "./taskShared"
+import { lowerFirst } from "./taskShared"
 
 /**
  * “State” — the lab checks the devices itself, the participant types nothing. Mode, “Check interval” and the manual run
@@ -43,7 +43,7 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
   const conditionsPath = `${base}.Conditions` as `Variants.${number}.Tasks.${number}.Check.State.Conditions`
   const write = (next: ConditionFormValues[]) => setValue(conditionsPath, next, { shouldDirty: true })
   const add = () => {
-    const condition = emptyCondition("file", firstNodeDeviceId(form, variantIndex))
+    const condition = emptyCondition("file")
     const next = [...getValues(conditionsPath), condition]
     write(next)
     setOpen((current) => new Set(current).add(next.length - 1))
