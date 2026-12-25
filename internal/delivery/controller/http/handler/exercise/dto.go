@@ -40,7 +40,6 @@ type exerciseResponse struct {
 	exerciseScopeResponse
 }
 
-// exerciseScopeResponse is the W4 ownership block of cards and list items.
 // exerciseSourcesResponse says that a module keeps the source code it was built from: the number of files and their
 // size.
 type exerciseSourcesResponse struct {
@@ -55,6 +54,7 @@ func sourcesToResponse(v *exerciseUseCase.SourcesView) *exerciseSourcesResponse 
 	return &exerciseSourcesResponse{Files: v.Files, Size: v.Size}
 }
 
+// exerciseScopeResponse is the W4 ownership block of cards and list items.
 type exerciseScopeResponse struct {
 	// Sources is present only for whoever may edit a module that keeps sources.
 	Sources        *exerciseSourcesResponse `json:"Sources,omitempty"`
