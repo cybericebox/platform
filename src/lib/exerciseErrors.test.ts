@@ -138,6 +138,10 @@ describe('archiveErrorDetail image reasons', () => {
     expect(archiveErrorDetail(image(72830, { reason: 'invalid_image' }))).toBe('admin.exImport.imageReason.invalid_image')
     expect(archiveErrorDetail(image(72830, { reason: 'upload_missing' }))).toBe('admin.exImport.imageReason.upload_missing')
   })
+  it('keeps the words of a reason that is not about an image', () => {
+    const reason = 'unknown key "device" in versions[1].variants[1].tasks[2].placeholders[1]'
+    expect(archiveErrorDetail(image(20980, { reason }))).toBe(reason)
+  })
   it('falls back to the generic image reason for an unknown one', () => {
     expect(archiveErrorDetail(image(72830, { reason: 'zzz' }))).toBe('exercises.image.reason.unknown')
   })

@@ -177,6 +177,11 @@ export function assistantBusy(state: SessionState): boolean {
   return state.status === "talking" && last !== undefined && (last.role === "user" || last.writing)
 }
 
+/** The sources of an existing module never opened: there is no conversation to go on with. */
+export function neverOpened(state: SessionState): boolean {
+  return state.status === "failed" && state.messages.length === 0 && state.steps.length === 0
+}
+
 export function canSend(state: SessionState): boolean {
   return (state.status === "talking" || state.status === "ready" || state.status === "done" || state.status === "failed" || state.status === "stopped") && !assistantBusy(state)
 }

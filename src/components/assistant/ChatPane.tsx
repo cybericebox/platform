@@ -65,7 +65,7 @@ function Ideas({ state, onRetry, onPick }: { state: IdeasState; onRetry: () => v
   </div>
 }
 
-export function ChatPane({ messages, failure = null, attachments, attaching, ideas, onRetryIdeas, busy, canSend, closed, specReady = false, opening = false, onSend, onStop, onAttach, onDetach, className }: {
+export function ChatPane({ messages, failure = null, attachments, attaching, ideas, onRetryIdeas, busy, canSend, closed, specReady = false, opening = false, silent = false, onSend, onStop, onAttach, onDetach, className }: {
   messages: ChatMessage[]
   attachments: Attachment[]
   /** A file is being uploaded. */
@@ -81,6 +81,8 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
   specReady?: boolean
   /** The sources of an existing module are being handed over. */
   opening?: boolean
+  /** There is nothing to talk about: the module could not be opened, so no field is shown. */
+  silent?: boolean
   closed: boolean
   onSend: (text: string) => void
   onStop: () => void
@@ -173,7 +175,7 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
             {failure && <li><FailureNote text={failure} /></li>}
           </ol>}
       </div>
-    <div className="mx-auto w-full max-w-3xl shrink-0 pt-3">
+    {!silent && <div className="mx-auto w-full max-w-3xl shrink-0 pt-3">
       <form onSubmit={(event) => { event.preventDefault(); send() }} aria-invalid={tooLong || undefined}
         className="rounded-xl border border-border bg-card transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40 aria-[invalid=true]:border-destructive">
         {attachments.length > 0 && <ul aria-label={t("exercises.assistant.attach.list")} className="flex flex-wrap gap-1.5 px-2 pt-2">
@@ -204,6 +206,6 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
       {tooLong && <p id="assistant-field-error" className="mt-1 text-xs text-destructive">{t("exercises.assistant.tooLong", { limit: MESSAGE_LIMIT })}</p>}
       {fileError && <p id="assistant-file-error" role="alert" className="mt-1 text-xs text-destructive">{fileError}</p>}
       <p className="mt-2 text-center text-xs text-muted-foreground">{t("exercises.assistant.notice")}</p>
-    </div>
+    </div>}
   </section>
 }

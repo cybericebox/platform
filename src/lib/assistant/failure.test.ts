@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import en from "../../../messages/en.json"
 import uk from "../../../messages/uk.json"
-import { failure } from "./failure"
+import { failure, failureText } from "./failure"
 
 const KNOWN: [string, string][] = [
   ["the assistant is unavailable", "unavailable"],
@@ -35,5 +35,9 @@ describe("assistant failure", () => {
       expect(uk).toHaveProperty([key])
       expect(en).toHaveProperty([key])
     }
+  })
+
+  it("says that a module with several variants is not changed here", () => {
+    expect(failure(failureText("whatever the service says", "several_variants"))).toEqual({ key: "exercises.assistant.failure.variants", detail: null })
   })
 })

@@ -20,7 +20,7 @@ import { Badge } from "@/components/ui/badge"
 import { LoadingArea } from "@/components/ui/spinner"
 import { NoAccessScreen } from "@/components/shell/NoAccessScreen"
 import { useBrainUse } from "@/lib/useBrainUse"
-import { applyEvent, assistantBusy, canSend, EMPTY_SESSION, type SessionState } from "@/lib/assistant/session"
+import { applyEvent, assistantBusy, canSend, EMPTY_SESSION, neverOpened, type SessionState } from "@/lib/assistant/session"
 import { downloadBlob } from "@/lib/downloadBlob"
 import { cn } from "@/utils/cn"
 import { ChatPane } from "./ChatPane"
@@ -214,7 +214,7 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
           <div className={cn("grid min-h-0 flex-1 gap-4", shown && "lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)]")}>
             <ChatPane className={cn(shown && "hidden lg:flex")} messages={state.messages} failure={state.steps.some((step) => step.status === "failed") ? null : state.error} attachments={state.attachments} attaching={pending === "attach"}
               specReady={state.status === "ready" && state.spec !== null} ideas={ideas} onRetryIdeas={() => setIdeasKey((key) => key + 1)}
-              opening={state.status === "loading"} busy={busy} canSend={!closed && canSend(state)} closed={closed}
+              opening={state.status === "loading"} busy={busy} canSend={!closed && canSend(state)} closed={closed} silent={neverOpened(state)}
               onSend={(text) => void send(text)} onStop={() => void run("stop", (id) => source.stop(id))}
               onAttach={(file) => void run("attach", (id) => source.attach(id, file))}
               onDetach={(attachmentId) => void run("attach", (id) => source.detach(id, attachmentId))} />

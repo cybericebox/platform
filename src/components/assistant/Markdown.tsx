@@ -63,7 +63,7 @@ export function parseBlocks(source: string): Block[] {
 }
 
 export function Markdown({ text }: { text: string }) {
-  return <div className="flex min-w-0 flex-col gap-2 break-words text-sm leading-6 text-[var(--ib-body)]">
+  return <div className="flex min-w-0 max-w-full flex-col gap-2 break-words text-sm leading-6 text-[var(--ib-body)]">
     {parseBlocks(text).map((block, index) => {
       if (block.kind === "code") return <pre key={index} className="overflow-x-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-xs leading-5 text-foreground">{block.lines.join("\n")}</pre>
       if (block.kind === "list") {
