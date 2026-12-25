@@ -25,7 +25,7 @@ func TestMigration0311ReconcilesTheOldRoles(t *testing.T) {
 	}
 	run := func(direction string) error { return exec("0311_access_mirrors_removed." + direction) }
 	// 0327 dropped the old places: its way down brings them back first.
-	if err := exec("0313_access_old_columns_removed.down"); err != nil {
+	if err := exec("0327_access_old_columns_removed.down"); err != nil {
 		t.Fatalf("0327 down: %v", err)
 	}
 	if err := run("down"); err != nil {
@@ -99,7 +99,7 @@ func TestMigration0311ReconcilesTheOldRoles(t *testing.T) {
 		t.Fatalf("up again: %v", err)
 	}
 	agExec(t, db, `INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'super_admin')`, second)
-	if err := exec("0313_access_old_columns_removed.up"); err != nil {
+	if err := exec("0327_access_old_columns_removed.up"); err != nil {
 		t.Fatalf("0327 up: %v", err)
 	}
 	if n := agScalar(t, db, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'role'`) +
@@ -109,7 +109,7 @@ func TestMigration0311ReconcilesTheOldRoles(t *testing.T) {
 	if n := agScalar(t, db, `SELECT count(*) FROM pg_proc WHERE prosrc ~* 'event_managers|users\.role'`); n != 0 {
 		t.Errorf("a function of the database still names the old places: %d", n)
 	}
-	if err := exec("0313_access_old_columns_removed.down"); err != nil {
+	if err := exec("0327_access_old_columns_removed.down"); err != nil {
 		t.Fatalf("0327 down again: %v", err)
 	}
 	if n := agScalar(t, db, `SELECT count(*) FROM users WHERE id = $1 AND role = 'super_admin'`, second); n != 1 {
