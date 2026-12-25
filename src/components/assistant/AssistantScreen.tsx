@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ApiError } from "@/api/client"
+import { catalogError, localizedError } from "@/i18n/apiError"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Segmented } from "@/components/ui/segmented"
 import { toastApiError } from "@/components/ui/toastApiError"
@@ -31,7 +32,7 @@ const SCENARIOS: DemoScenario[] = ["static", "auto", "live", "fail", "trivial"]
 /** How long to wait before reading a lost stream again; the wait grows with every failure in a row. */
 const RETRY_MS = [1000, 2000, 5000, 10_000]
 
-type Pending = "start" | "stop" | "download" | "save" | "attach" | "close" | "open"
+type Pending = "start" | "stop" | "download" | "attach" | "close" | "open"
 
 function reduce(state: SessionState, event: AssistantEvent): SessionState {
   return applyEvent(state, event)
@@ -106,7 +107,7 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
   // in it: the description, the start of the work, its result.
   const [pane, setPane] = useState<WorkView | null>("module")
   const moment = state.status === "working" ? "steps" : state.status === "done" ? "module" : state.spec ? "module" : null
-  const phase = `${state.status === "working" || state.status === "done" ? state.status : state.spec ? "spec" : ""}`
+  const phase = `${state.status === "working" || state.status === "done" ? state.status : state.spec ? "spec" : ""}${state.saveFailure ? `:${state.saveFailure.seq}` : ""}`
   const [seen, setSeen] = useState(phase)
   if (seen !== phase) { setSeen(phase); if (moment) setPane(moment) }
 
@@ -152,6 +153,30 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
       setPending(null)
     }
   }
+
+  // The save the author asked for: it lasts until the service says how it ended, which for a module with device images is
+  // long after the request was answered. refused is why the request itself was turned down.
+  const [tried, setTried] = useState<{ archive: SessionState["archive"]; seq: number; refused: { reason: string | null } | null } | null>(null)
+
+  async function save() {
+    const attempt = { archive: state.archive, seq: state.seq, refused: null }
+    setTried(attempt)
+    try {
+      await source.save(await ensureSession())
+    } catch (error) {
+      const reason = localizedError(error)
+      setTried({ ...attempt, refused: { reason: reason === t("error.generic") ? null : reason } })
+    }
+  }
+
+  // A new build makes another archive: what was asked and said about the old one no longer holds.
+  const current = tried && tried.archive === state.archive ? tried : null
+  const failedEvent = state.saveFailure && state.saveFailure.seq > (tried?.seq ?? 0) ? state.saveFailure : null
+  const saved = state.savedExerciseId !== null
+  const saving = current !== null && current.refused === null && failedEvent === null && !saved && state.status !== "closed"
+  const saveProblem = !saved && (current?.refused || failedEvent)
+    ? { editing: state.messages.some((message) => message.code === "edit_loaded"), reason: current?.refused ? current.refused.reason : catalogError(new ApiError(0, null, undefined, undefined, Number(failedEvent?.code) || undefined)) }
+    : null
 
   async function openSeeded(from: SessionSeed) {
     setPending("open")
@@ -229,10 +254,11 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
               onAttach={(file) => void run("attach", (id) => source.attach(id, file))}
               onDetach={(attachmentId) => void run("attach", (id) => source.detach(id, attachmentId))} />
             {shown && <WorkPane view={shown} state={state}
-              starting={pending === "start"} stopping={pending === "stop"} downloading={pending === "download"} saving={pending === "save"}
+              starting={pending === "start"} stopping={pending === "stop"} downloading={pending === "download"} saving={saving}
               onStart={() => { void run("start", (id) => source.start(id)) }}
               onStop={() => void run("stop", (id) => source.stop(id))}
-              onSave={() => void run("save", (id) => source.save(id))}
+              saveProblem={saveProblem}
+              onSave={() => void save()}
               onDownload={() => void run("download", async (id) => { const file = await source.download(id); downloadBlob(file.blob, file.filename) })} />}
           </div>
         </>}

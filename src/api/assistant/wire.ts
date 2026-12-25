@@ -88,6 +88,8 @@ function body(type: string, w: Wire): AssistantEventBody | null {
     }
     case "saved":
       return text(w.exercise_id) ? { type, exerciseId: text(w.exercise_id) } : null
+    case "save_failed":
+      return { type, code: text(w.code) }
     case "error":
       return { type, message: text(w.message), code: text(w.code) || undefined }
     default:

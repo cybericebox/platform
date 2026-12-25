@@ -10,6 +10,7 @@ import { useT } from "@/i18n/useT"
 import { hasMessage } from "@/i18n/hasMessage"
 import { categoryName, levelName } from "@/lib/assistant/category"
 import { FailureNote } from "./FailureNote"
+import { SaveFailureNote, type SaveProblem } from "./FailureNote"
 import { stepDuration, type SessionState, type StageAction, type StepState, type TestRun } from "@/lib/assistant/session"
 import { KIND_ICON } from "@/components/exercises/editor/tasks/TaskRail"
 import { exerciseHref } from "@/lib/exerciseRoutes"
@@ -195,7 +196,7 @@ function StepRow({ step, index, state, now }: { step: StepState; index: number; 
 /** What the pane beside the conversation shows: the module (its description and the result) or how the work goes. */
 export type WorkView = "module" | "steps"
 
-export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, starting, stopping, downloading, saving, className }: {
+export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, starting, stopping, downloading, saving, saveProblem = null, className }: {
   state: SessionState
   view: WorkView
   onStart: () => void
@@ -206,6 +207,7 @@ export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, sta
   stopping: boolean
   downloading: boolean
   saving: boolean
+  saveProblem?: SaveProblem | null
   className?: string
 }) {
   const t = useT()
@@ -250,7 +252,8 @@ export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, sta
           <span>{t(editing ? "exercises.assistant.edit.saved" : "exercises.assistant.saved")}</span>
           <Link href={exerciseHref(state.savedExerciseId)} className="font-medium underline underline-offset-2">{t("exercises.assistant.saved.open")}</Link>
         </p>
-        : <Button onClick={onSave} busy={saving} busyLabel={t("exercises.assistant.saving")}>{t(editing ? "exercises.assistant.edit.save" : "exercises.assistant.save")}</Button>}
+        : <Button onClick={onSave} busy={saving} busyLabel={t(editing ? "exercises.assistant.edit.saving" : "exercises.assistant.saving")}>{t(editing ? "exercises.assistant.edit.save" : "exercises.assistant.save")}</Button>}
+      {!state.savedExerciseId && saveProblem && <SaveFailureNote problem={saveProblem} />}
       <Button variant="outline" onClick={onDownload} busy={downloading} busyLabel={t("exercises.assistant.downloading")}>{t("exercises.assistant.download")}</Button>
     </section>}
     {view === "steps" && state.steps.length > 0 && <section aria-label={t("exercises.assistant.steps")} className="rounded-lg border border-border bg-card px-3">

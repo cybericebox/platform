@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createMockSource } from "@/api/assistant/mockSource"
 import type { AssistantEvent, AssistantSource } from "@/api/assistant/types"
 import { ApiError } from "@/api/client"
+import { catalogError } from "@/i18n/apiError"
 
 const nav = vi.hoisted(() => ({ search: "", replace: vi.fn() }))
 const access = vi.hoisted(() => ({ use: true as boolean | null }))
@@ -87,6 +88,69 @@ describe("AssistantScreen", () => {
     const save = await screen.findByRole("button", { name: "exercises.assistant.save" }, { timeout: 4000 })
     fireEvent.click(save)
     expect(await screen.findByRole("link", { name: "exercises.assistant.saved.open" }, { timeout: 3000 })).toBeInTheDocument()
+  })
+
+  /** A session with a finished module, the save replaced; emit sends the page an event after all of the session's. */
+  async function toSave(save: AssistantSource["save"]) {
+    const source = fastSource()
+    let emit: (event: Record<string, unknown>) => void = () => {}
+    let last = 0
+    service.source = {
+      ...source, save: vi.fn(save),
+      subscribe: (id, after, onEvent, onDrop) => {
+        emit = (event) => act(() => onEvent({ ...event, seq: last + 100 } as AssistantEvent))
+        return source.subscribe(id, after, (event) => { last = event.seq; onEvent(event) }, onDrop)
+      },
+    }
+    const id = await source.open()
+    await source.send(id, "first")
+    await source.send(id, "second")
+    nav.search = `session=${id}`
+    render(<AssistantScreen />)
+    fireEvent.click(await screen.findByRole("button", { name: "exercises.assistant.start" }, { timeout: 3000 }))
+    const button = await screen.findByRole("button", { name: "exercises.assistant.save" }, { timeout: 4000 })
+    return { button, emit: (event: Record<string, unknown>) => emit(event) }
+  }
+
+  const reason = catalogError(new ApiError(409, null, undefined, undefined, 20102))!
+
+  const saveButton = () => screen.getByRole("button", { name: /exercises\.assistant\.(save|saving)$/ })
+
+  it("says why a refused save failed once, by the button, until the next try", async () => {
+    let refuse = true
+    const { button } = await toSave(async () => { if (refuse) throw new ApiError(409, null, undefined, undefined, 20102) })
+    fireEvent.click(button)
+    await waitFor(() => expect(screen.getAllByText(reason)).toHaveLength(1))
+    expect(screen.getByRole("alert")).toHaveTextContent("exercises.assistant.saveFailed")
+    expect(saveButton()).toBeEnabled()
+    refuse = false
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(screen.queryByText(reason)).toBeNull())
+  })
+
+  it("keeps the button busy while the import goes on, and takes no second press", async () => {
+    const { button, emit } = await toSave(async () => {})
+    fireEvent.click(button)
+    await waitFor(() => expect(service.source!.save).toHaveBeenCalled())
+    await act(async () => {})
+    expect(saveButton()).toBeDisabled()
+    expect(saveButton()).toHaveTextContent("exercises.assistant.saving")
+    fireEvent.click(saveButton())
+    expect(service.source!.save).toHaveBeenCalledTimes(1)
+    emit({ type: "saved", exerciseId: "00000000-0000-4000-8000-000000000001" })
+    expect(await screen.findByRole("link", { name: "exercises.assistant.saved.open" })).toBeInTheDocument()
+  })
+
+  it("frees the button and says why when the import fails", async () => {
+    const { button, emit } = await toSave(async () => {})
+    fireEvent.click(button)
+    await waitFor(() => expect(service.source!.save).toHaveBeenCalled())
+    emit({ type: "save_failed", code: "20102" })
+    await waitFor(() => expect(screen.getAllByText(reason)).toHaveLength(1))
+    expect(saveButton()).toBeEnabled()
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(screen.queryByText(reason)).toBeNull())
+    expect(saveButton()).toBeDisabled()
   })
 
   it("puts the pane beside the conversation away and brings it back", async () => {
