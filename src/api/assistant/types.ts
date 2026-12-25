@@ -23,6 +23,15 @@ export type StepStatus = "pending" | "queued" | "running" | "done" | "failed" | 
  */
 export type SessionStatus = "loading" | "talking" | "ready" | "working" | "done" | "failed" | "stopped" | "closed"
 
+/** One task of a module as the description lists it; the answers themselves are never sent. */
+export interface SpecTask {
+  kind: "theory" | "practice"
+  name: string
+  /** How a practice task is checked; empty when the service does not say. */
+  answer: string
+  difficulty: string
+}
+
 export interface TaskSpec {
   name: string
   story: string
@@ -31,6 +40,8 @@ export interface TaskSpec {
   /** The level the author asked for; the measured level comes with the measurement. */
   difficulty: string
   tags: string[]
+  /** The tasks of a module, in order; absent for a single exercise. */
+  tasks?: SpecTask[]
 }
 
 /**

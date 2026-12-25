@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Check, ChevronDown, Minus, TriangleAlert, X } from "lucide-react"
 import Link from "next/link"
-import type { Measure } from "@/api/assistant/types"
+import type { Measure, SpecTask } from "@/api/assistant/types"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useT } from "@/i18n/useT"
@@ -11,6 +11,7 @@ import { hasMessage } from "@/i18n/hasMessage"
 import { categoryName, levelName } from "@/lib/assistant/category"
 import { FailureNote } from "./FailureNote"
 import { stepDuration, type SessionState, type StageAction, type StepState, type TestRun } from "@/lib/assistant/session"
+import { KIND_ICON } from "@/components/exercises/editor/tasks/TaskRail"
 import { exerciseHref } from "@/lib/exerciseRoutes"
 import { cn } from "@/utils/cn"
 
@@ -28,6 +29,26 @@ function Chip({ children }: { children: string }) {
   return <span className="rounded-md border border-border px-1.5 py-0.5 text-xs text-muted-foreground">{children}</span>
 }
 
+/** The tasks a module will have, so the author sees them before the work starts. */
+function TaskList({ tasks }: { tasks: SpecTask[] }) {
+  const t = useT()
+  return <ol aria-label={t("exercises.assistant.tasks")} className="flex flex-col border-t border-border pt-1">
+    {tasks.map((task, index) => {
+      const choice = task.kind === "theory" ? "theory" : hasMessage(`ed.b.kind.${task.answer}`) ? task.answer : "practice"
+      const Icon = KIND_ICON[choice as keyof typeof KIND_ICON] ?? KIND_ICON.flag
+      return <li key={index} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 py-1.5 text-sm">
+        <span className="text-right font-mono text-xs leading-5 text-muted-foreground">{index + 1}</span>
+        <span className="min-w-0">
+          <span className="block break-words text-foreground">{task.name}</span>
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{[t(`ed.b.kind.${choice}`), task.difficulty && levelName(task.difficulty)].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+      </li>
+    })}
+  </ol>
+}
+
 function SpecCard({ state }: { state: SessionState }) {
   const t = useT()
   const spec = state.spec
@@ -36,11 +57,12 @@ function SpecCard({ state }: { state: SessionState }) {
     <h2 className="text-sm font-semibold text-foreground">{spec.name}</h2>
     <p className="text-sm text-muted-foreground">{spec.story}</p>
     <div className="flex flex-wrap gap-1.5">
-      <Chip>{categoryName(spec.category)}</Chip>
+      {spec.category && <Chip>{categoryName(spec.category)}</Chip>}
       {hasMessage(`exercises.assistant.kind.${spec.kind}`) && <Chip>{t(`exercises.assistant.kind.${spec.kind}`)}</Chip>}
-      <Chip>{t("exercises.assistant.declared", { level: levelName(spec.difficulty) })}</Chip>
+      {spec.difficulty && <Chip>{t("exercises.assistant.declared", { level: levelName(spec.difficulty) })}</Chip>}
       {spec.tags.filter((tag) => tag.toLowerCase() !== categoryName(spec.category).toLowerCase()).map((tag) => <Chip key={tag}>{tag}</Chip>)}
     </div>
+    {spec.tasks && <TaskList tasks={spec.tasks} />}
   </section>
 }
 
@@ -226,7 +248,6 @@ export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, sta
         </p>
         : <Button onClick={onSave} busy={saving} busyLabel={t("exercises.assistant.saving")}>{t(editing ? "exercises.assistant.edit.save" : "exercises.assistant.save")}</Button>}
       <Button variant="outline" onClick={onDownload} busy={downloading} busyLabel={t("exercises.assistant.downloading")}>{t("exercises.assistant.download")}</Button>
-      {!editing && <p className="text-xs text-muted-foreground">{t("exercises.assistant.result.hint")}</p>}
     </section>}
     {view === "steps" && state.steps.length > 0 && <section aria-label={t("exercises.assistant.steps")} className="rounded-lg border border-border bg-card px-3">
       <p className="flex items-center justify-between gap-2 border-b border-border py-2 text-xs text-muted-foreground">
