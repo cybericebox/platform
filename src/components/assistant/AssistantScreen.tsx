@@ -118,12 +118,20 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
     return `/assistant/${text ? `?${text}` : ""}`
   }, [scenario])
 
+  const opening = useRef<Promise<string> | null>(null)
   /** The session to act on; the first action of a new conversation opens it. */
   async function ensureSession(): Promise<string> {
     if (sessionId) return sessionId
-    const id = await source.open()
-    router.replace(href(id))
-    return id
+    // Several files chosen at once ask for it together: they all wait for one opening.
+    opening.current ??= source.open()
+    try {
+      const id = await opening.current
+      router.replace(href(id))
+      return id
+    } catch (error) {
+      opening.current = null
+      throw error
+    }
   }
 
   async function send(text: string) {

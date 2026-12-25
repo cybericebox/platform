@@ -52,6 +52,17 @@ describe("AssistantScreen", () => {
     for (const name of ["static", "auto", "live", "trivial"]) expect(screen.getByRole("radio", { name: `exercises.assistant.demo.${name}` })).not.toBeChecked()
   })
 
+  it("opens one session for several files chosen at once", async () => {
+    const attach = vi.fn(async () => {})
+    service.source = { ...fastSource(), attach }
+    const { container } = render(<AssistantScreen />)
+    const files = [new File(["a"], "a.mp4"), new File(["b"], "b.txt")]
+    fireEvent.change(container.querySelector("input[type=file]")!, { target: { files } })
+    await waitFor(() => expect(attach).toHaveBeenCalledTimes(2))
+    expect(service.source!.open).toHaveBeenCalledTimes(1)
+    expect(new Set(attach.mock.calls.map((call) => (call as unknown[])[0])).size).toBe(1)
+  })
+
   it("opens a session with the first message and puts it in the address", async () => {
     render(<AssistantScreen />)
     const field = screen.getByRole("textbox", { name: "exercises.assistant.field" })
