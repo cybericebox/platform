@@ -126,7 +126,8 @@ function partBlock(keys: string[], links: Map<string, string[]>, graph: Graph): 
   const reach = (key: string) => Math.max(...distances(key, links).values())
   const forwarding = (key: string) => graph.byKey.get(key)!.kind === "forwarding" ? 1 : 0
   const root = [...(inner.length ? inner : keys)].sort((a, b) => reach(a) - reach(b) || links.get(b)!.length - links.get(a)!.length
-    || forwarding(a) - forwarding(b) || order.get(a)! - order.get(b)!)[0]
+    // A switch with a single machine is the network, the machine hangs below it.
+    || (inner.length ? forwarding(a) - forwarding(b) : forwarding(b) - forwarding(a)) || order.get(a)! - order.get(b)!)[0]
 
   const depth = distances(root, links)
   const parent = new Map<string, string>()
