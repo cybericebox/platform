@@ -630,6 +630,7 @@ GET /api/exercises/files/:fileID/chunks/:index | refused
 GET /api/exercises/files/:fileID/inline | refused
 GET /api/exercises/files/:fileID/meta | refused
 GET /api/exercises/flag-policy | refused
+GET /api/exercises/format-guide | refused
 POST /api/exercises/import | refused
 GET /api/exercises/import/example | refused
 GET /api/exercises/import/example/document | refused

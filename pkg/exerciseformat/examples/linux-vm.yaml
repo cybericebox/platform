@@ -1,0 +1,33 @@
+# Title: A Linux virtual machine
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: машина Linux"
+  description: "Повноцінна машина з диска."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - tasks:
+          - key: machine
+            name: "Дістань прапор з машини"
+            description: "Машина має адресу {{address}}. Прапор у /root/flag.txt."
+            difficulty: easy
+            check: {answer: {type: flag}}
+            placeholders:
+              - {key: address, kind: ip, ip_reference: gateway, gateway: vpn-1, last_octet: 10}
+        topology:
+          devices:
+            - {name: vpn-1, type: vpn_gateway}
+            - name: server
+              type: node
+              profile: vm
+              system: linux
+              # Not a public image: build the disk image yourself (recipes: hack/vm-images of the laboratory repository).
+              image: registry.example.com/vm/ubuntu-2404:1
+              resource_preset: vm-medium
+              access: [{kind: vnc}]
+              interfaces:
+                - {name: eth0, ip: {type: static, address_ref: {gateway: vpn-1, host: 10}}}
+              bootstrap:
+                files: [{path: /root/flag.txt, content: "{{task.machine}}", mode: "0400"}]
+          connections:
+            - endpoints: [{kind: device, device: vpn-1, interface: eth0}, {kind: device, device: server, interface: eth0}]

@@ -629,6 +629,7 @@ GET    /api/exercises/files/:fileID/chunks/:index | gate: self | layers: - | key
 GET    /api/exercises/files/:fileID/inline | gate: self | layers: middleware.SameSiteResource | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file)
 GET    /api/exercises/files/:fileID/meta | gate: self | layers: - | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file)
 GET    /api/exercises/flag-policy | gate: self | layers: exercise.requireAuthor | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+GET    /api/exercises/format-guide | gate: self | layers: - | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog
 POST   /api/exercises/import | gate: self | layers: download.LongOperation.func | keys: anyOf(exercises.create,event.exercises.create,exercises.update,event.exercises.update) @ catalog
 GET    /api/exercises/import/example | gate: self | layers: - | keys: anyOf(exercises.create,event.exercises.create) @ catalog
 GET    /api/exercises/import/example/document | gate: self | layers: - | keys: anyOf(exercises.create,event.exercises.create) @ catalog

@@ -1,0 +1,45 @@
+# Title: A machine with Internet access
+schema: cib-exercise/2.0
+exercise:
+  name: "Приклад: вихід в Інтернет"
+  description: "Пристрій дістається публічних сайтів через Інтернет-шлюз."
+  tags: [приклад, мережа]
+versions:
+  - variants:
+      - tasks:
+          - key: status
+            name: "Яка відповідь публічного сайту"
+            description: "Відкрий {{checker}} і назви код відповіді сайту."
+            difficulty: elementary
+            check: {answer: {type: text, values: ["200"]}}
+            placeholders:
+              - {key: checker, kind: external.link, device_name: checker, access: http}
+        topology:
+          devices:
+            # The gateway lets out HTTP and HTTPS to public names only.
+            - {name: internet-1, type: internet_gateway, dhcp: true, dhcp_ranges: [{start: 100, end: 200}], dns: "1.1.1.1"}
+            - name: checker
+              type: node
+              image: python:3.13-alpine
+              command: [python, /app/status.py]
+              access: [{kind: http, port: 8080, protocol: http}]
+              interfaces:
+                # DHCP of the gateway gives the address and the default route.
+                - {name: eth0, ip: {type: dhcp-preset}}
+              bootstrap:
+                files:
+                  - path: /app/status.py
+                    content: |
+                      import http.server, urllib.request
+                      class Page(http.server.BaseHTTPRequestHandler):
+                          def do_GET(self):
+                              try:
+                                  body = str(urllib.request.urlopen("https://example.com", timeout=10).status).encode()
+                              except Exception as error:
+                                  body = str(error).encode()
+                              self.send_response(200)
+                              self.end_headers()
+                              self.wfile.write(body)
+                      http.server.ThreadingHTTPServer(("", 8080), Page).serve_forever()
+          connections:
+            - endpoints: [{kind: device, device: internet-1, interface: eth0}, {kind: device, device: checker, interface: eth0}]

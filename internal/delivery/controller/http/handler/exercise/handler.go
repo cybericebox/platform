@@ -203,6 +203,8 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		ex.GET("tags", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesList, authz.EventExercisesList).Or(authz.RelAuthor), self), h.listTags)
 		ex.GET("authors", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesList, authz.EventExercisesList).Or(authz.RelAuthor), self), h.listAuthors)
 		ex.GET("access", h.prot.Route(authz.Related(authz.SourceObject("rights"), authz.RelOwner), self), h.access)
+		// the document format as one text, for a language model: open to whoever may open the catalog
+		ex.GET("format-guide", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesList, authz.EventExercisesList).Or(authz.RelAuthor), self), h.formatGuide)
 		// the caller's own catalog table columns (order and visibility)
 		ex.GET("preferences/catalog-columns", h.prot.Route(authz.Related(authz.SourceObject("preferences"), authz.RelOwner), self), h.catalogColumns)
 		ex.PUT("preferences/catalog-columns", h.prot.Route(authz.Related(authz.SourceObject("preferences"), authz.RelOwner), self), h.setCatalogColumns)
