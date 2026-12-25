@@ -11,10 +11,12 @@ import { openConsentSettings } from "@/lib/consent"
 import { COOKIE_POLICY_HREF } from "@/components/consent/cookiePolicyHref"
 import { adminOrigin, idOrigin } from "@/lib/origins"
 import { initials } from "@/lib/initials"
+import { sweepExpiredDrafts } from "@/lib/pendingExpiry"
 
 // Sign out from this origin so the API clears the session, then go straight to
 // the id sign-in page (same flow as the admin app).
 async function signOutAndRedirect(): Promise<void> {
+  sweepExpiredDrafts()
   try {
     await apiPost("/api/auth/sign-out", {}, undefined, { required: false })
   } catch {

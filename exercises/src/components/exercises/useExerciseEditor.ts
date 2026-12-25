@@ -18,10 +18,11 @@ import {
 } from "@/lib/exerciseSchemas"
 import {
   applyPendingSecrets, clearPendingChanges, collectPendingSecrets, flushPendingSealing, hasDraftContent, lostSecrets, markPendingBaseline, mergePendingDraft, movePendingChanges, openPendingSecrets, pendingBufferKey,
-  pendingSecretFills, pendingWriteLosesSecrets, readPendingChanges, sweepPendingChanges, writePendingChanges, type OpenedSecrets, type PendingChanges,
+  pendingSecretFills, pendingWriteLosesSecrets, readPendingChanges, writePendingChanges, type OpenedSecrets, type PendingChanges,
 } from "@/lib/exercisePendingBuffer"
 import { clientKeyFills, ensureClientKeys } from "@/lib/clientKeys"
 import { currentDraftKey, draftKeyState, startDraftKey, subscribeDraftKey } from "@/lib/draftKey"
+import { sweepExpiredDrafts } from "@/lib/pendingExpiry"
 import { capturedDraftIds, savedSecretUpdates, serverIdUpdates } from "@/lib/serverIdUpdates"
 import { withLinkedMirrorMuted } from "@/lib/linkedMirrorMute"
 import type { ArchiveCommitInput } from "@/api/exercises/archiveImport"
@@ -274,11 +275,11 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
     toast.warning(t(paths.length ? "admin.ex.restore.secretsLost" : "admin.ex.restore.secretsCheck"))
   }, [draftForm, t])
 
-  // The editor opened: this tab fetches its draft key (kept in memory only) and drops the user's expired browser drafts.
+  // The editor opened: expired browser drafts go (anybody's), and a writer's tab fetches its draft key (kept in memory only).
   useEffect(() => {
+    sweepExpiredDrafts()
     if (!userId || !canWrite) return
     startDraftKey()
-    sweepPendingChanges(userId)
   }, [userId, canWrite])
 
   const save = useCallback(async (): Promise<boolean> => {

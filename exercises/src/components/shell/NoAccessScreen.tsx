@@ -9,6 +9,7 @@ import { t } from "@/i18n/t"
 import { signInURL } from "@/lib/origins"
 import { cfg } from "@/lib/settings"
 import { SignInRedirect } from "./SignInRedirect"
+import { sweepExpiredDrafts } from "@/lib/pendingExpiry"
 
 // A page the signed-in account has no rights for (403): a card under the top bar with a
 // lock picture, the account, and two ways out: another account (sign out, then sign in
@@ -23,6 +24,7 @@ export function NoAccessScreen({ title = t("auth.noAccess.title"), mode = "page"
   async function switchAccount() {
     setWorking(true)
     setFailed(false)
+    sweepExpiredDrafts()
     try {
       await apiPost("/api/auth/sign-out", {}, undefined, { required: false })
       const target = signInURL(window.location.href)

@@ -8,8 +8,9 @@ import { fetchDraftKey } from "@/api/me/draftKey"
 import { draftKeyState, getDraftKey, resetDraftKeyForTests } from "@/lib/draftKey"
 import {
   clearPendingChanges, flushPendingSealing, markPendingBaseline, mergePendingDraft, movePendingChanges, openPendingSecrets, pendingBufferKey, lostSecrets, pendingWriteLosesSecrets,
-  PENDING_MAX_AGE_MS, pendingSecretFills, readPendingChanges, resetPendingBufferForTests, sweepPendingChanges, writePendingChanges, type PendingSecrets,
+  PENDING_MAX_AGE_MS, pendingSecretFills, readPendingChanges, resetPendingBufferForTests, writePendingChanges, type PendingSecrets,
 } from "./exercisePendingBuffer"
+import { sweepExpiredDrafts } from "@/lib/pendingExpiry"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 
 const mockFetchDraftKey = vi.mocked(fetchDraftKey)
@@ -628,7 +629,7 @@ describe("exercise pending buffer: sealed secret values", () => {
     await expect(opened).resolves.toEqual({ status: "later" })
   })
 
-  it("deletes a draft older than two days on read, and the sweep deletes every expired draft of the user", () => {
+  it("deletes a draft older than two days on read, and the sweep deletes every expired draft of every user", () => {
     const old = Date.now() - PENDING_MAX_AGE_MS - 1
     writePendingChanges(E1, identity, emptyDraft())
     storage.set(E1, JSON.stringify({ ...JSON.parse(storage.get(E1)!), updatedAt: old }))
@@ -639,10 +640,10 @@ describe("exercise pending buffer: sealed secret values", () => {
     const foreign = pendingBufferKey("u2", "e2")
     for (const key of [...mine, fresh, foreign]) writePendingChanges(key, identity, emptyDraft())
     for (const key of [...mine, foreign]) storage.set(key, JSON.stringify({ ...JSON.parse(storage.get(key)!), updatedAt: old }))
-    sweepPendingChanges("u1")
+    sweepExpiredDrafts()
     expect(mine.map((key) => storage.has(key))).toEqual([false, false])
     expect(storage.has(fresh)).toBe(true)
-    expect(storage.has(foreign)).toBe(true)
+    expect(storage.has(foreign)).toBe(false)
   })
 
   it("keeps reading version 2 entries (no sealed part)", async () => {
