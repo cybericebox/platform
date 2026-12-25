@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 import { afterEach, describe, expect, it } from "vitest"
 import { checkRelease, releaseOf, contentPolicy, HEADERS, hash, headersFile, inlineScripts, pinnedNode, prepare, withPolicy } from "../scripts/cloudflare-assets.mjs"
 
@@ -106,6 +107,29 @@ describe("cloudflare assets", () => {
     commit("three")
     expect(releaseOf(dir).version).toBeNull()
     expect(checkRelease(dir, {}).version).toBeNull()
+  })
+
+  it("builds a shallow clone without tags only with ALLOW_UNRELEASED, and a release of the platform without it", () => {
+    const origin = exportDir({ "a.txt": "one" })
+    const git = (dir: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd: dir, stdio: "pipe" })
+    git(origin, "init", "-q")
+    git(origin, "add", "-A")
+    git(origin, "commit", "-qm", "one")
+    git(origin, "tag", "id/v9.0.0")
+    const clone = () => {
+      const dir = exportDir({})
+      git(origin, "clone", "-q", "--depth=1", "--no-tags", pathToFileURL(origin).href, dir)
+      return dir
+    }
+    const ci = { WORKERS_CI: "1" }
+    const bare = clone()
+    expect(() => checkRelease(bare, ci)).toThrow(/is not released/)
+    expect(checkRelease(bare, { ...ci, ALLOW_UNRELEASED: "1" }).version).toBeNull()
+    git(origin, "tag", "v2.22.0")
+    expect(checkRelease(clone(), ci).version).toBe("v2.22.0")
+    rmSync(origin, { recursive: true, force: true })
+    expect(() => checkRelease(bare, ci)).toThrow(/could not be read/)
+    expect(checkRelease(bare, { ...ci, ALLOW_UNRELEASED: "1" }).version).toBeNull()
   })
 
   it("pins one wrangler", () => {
