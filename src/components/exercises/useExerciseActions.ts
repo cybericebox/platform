@@ -116,7 +116,11 @@ export function useExerciseActions({
       const missingDescriptions = values.Variants.flatMap((variant, vi) => variant.Tasks.flatMap((task, ti) =>
         task.Kind === "theory" || richTextHasContent(task.Description) ? [] : [`Variants.${vi}.Tasks.${ti}.Description` as const]))
       for (const path of missingDescriptions) editor.draftForm.setError(path, { type: "required", message: t("admin.ex.err.taskDescriptionRequired") })
-      if (!valid || missingDescriptions.length > 0) {
+      const missingDifficulties = values.Variants.flatMap((variant, vi) => variant.Tasks.flatMap((task, ti) =>
+        task.Kind === "theory" || task.Difficulty ? [] : [`Variants.${vi}.Tasks.${ti}.Difficulty` as const]))
+      for (const path of missingDifficulties) editor.draftForm.setError(path, { type: "required", message: t("ed.b.val.difficultyRequired") })
+      const missing = [...missingDifficulties, ...missingDescriptions]
+      if (!valid || missing.length > 0) {
         if (canWrite) setMode("edit")
         const issues = draftIssues(values)
         if (onIssues && issues.length > 0) {
@@ -125,7 +129,7 @@ export function useExerciseActions({
           return false
         }
         const parsed = draftSchema.safeParse(values)
-        const issue = parsed.success ? missingDescriptions[0] ? { path: missingDescriptions[0].split(".").map((part) => /^\d+$/.test(part) ? Number(part) : part) } : null : parsed.error.issues[0]
+        const issue = parsed.success ? missing[0] ? { path: missing[0].split(".").map((part) => /^\d+$/.test(part) ? Number(part) : part) } : null : parsed.error.issues[0]
         setPosition((current) => issue ? positionForDraftIssue(current, values, issue.path) : { ...current, tab: "variants" })
         if (issue) focusField(issue.path)
         toast.error(t("admin.exPage.toast.invalid"))

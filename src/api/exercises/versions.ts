@@ -290,7 +290,8 @@ export type NormalizedTask = {
   Key: string
   Name: string
   Description: LexicalDoc | null
-  Difficulty: Difficulty
+  /** "" = the author has not chosen one. */
+  Difficulty: Difficulty | ""
   /** Present on a theory task only. */
   Kind?: TaskKind
   Content?: ContentDTO[]
@@ -449,8 +450,8 @@ function normalizeTask(raw: TaskDTO): NormalizedTask {
     Key: raw.Key ?? "",
     Name: raw.Name,
     Description: raw.Description ?? null,
-    // A theory task has none; the form keeps one so that nothing else has to care.
-    Difficulty: raw.Difficulty || "easy",
+    // Never filled for the author: a theory task has none, a practice task may not have one yet.
+    Difficulty: raw.Difficulty || "",
     ...(raw.Kind === "theory" ? { Kind: "theory" as const, Content: raw.Content ?? [] } : {}),
     Requires: raw.Requires ?? [],
     Check: normalizeCheck(raw.Check),

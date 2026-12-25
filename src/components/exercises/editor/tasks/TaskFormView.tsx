@@ -68,10 +68,15 @@ function PracticeForm({ variantIndex, taskIndex }: { variantIndex: number; taskI
         <Field path={`${base}.Name`} label={t("admin.exTask.name")} required help={{ intro: t("ed.b.name.help"), default: t("ed.b.name.default") }}>
           <TextControl path={`${base}.Name`} ariaLabel={t("admin.exTask.name")} disabled={lock} maxLength={60} onValue={(value) => setSharedTaskValue(form, taskIndex, "Name", value)} />
         </Field>
-        <Field path={`${base}.Difficulty`} label={t("admin.exTask.difficulty")} help={{ intro: t("ed.b.difficulty.help"), items: DIFFICULTIES.map((value) => ({ term: t(`admin.ex.difficulty.${value}`), text: t(`admin.ex.difficultyHelp.${value}`) })), default: t("ed.b.difficulty.default") }}>
+        <Field path={`${base}.Difficulty`} label={t("admin.exTask.difficulty")} required help={{ intro: t("ed.b.difficulty.help"), items: DIFFICULTIES.map((value) => ({ term: t(`admin.ex.difficulty.${value}`), text: t(`admin.ex.difficultyHelp.${value}`) })), default: t("ed.b.difficulty.default") }}>
           <ChoiceControl path={`${base}.Difficulty`} ariaLabel={t("admin.exTask.difficulty")} disabled={lock}
             options={DIFFICULTIES.map((value) => ({ value, label: t(`admin.ex.difficulty.${value}`) }))}
-            onChoose={(value) => setSharedTaskValue(form, taskIndex, "Difficulty", value as Difficulty)} />
+            placeholder={t("ed.b.difficulty.none")}
+            onChoose={(value) => {
+              setSharedTaskValue(form, taskIndex, "Difficulty", value as Difficulty)
+              // One value for every variant: the «required» marks go with it.
+              form.getValues("Variants").forEach((_, index) => clearErrors(`Variants.${index}.Tasks.${taskIndex}.Difficulty`))
+            }} />
         </Field>
       </div>
       <div className="space-y-1.5">

@@ -290,6 +290,8 @@
   "ed.b.description.default": "Required to publish. Placeholders show values of the lab.",
   "ed.b.description.help": "What the participant has to do or find.",
   "ed.b.difficulty.default": "The same in every variant of the module.",
+  "ed.b.difficulty.none": "Not chosen",
+  "ed.b.val.difficultyRequired": "Choose the difficulty",
   "ed.b.difficulty.help": "How hard the task is.",
   "ed.b.files": "Files for participants",
   "ed.b.files.default": "A file can be dropped anywhere on the task form.",
