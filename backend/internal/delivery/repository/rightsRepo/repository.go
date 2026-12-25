@@ -63,6 +63,12 @@ func (r *Repository) State(ctx context.Context, userID uuid.UUID) (guard.State, 
 	return guard.State{Version: row.AccessVersion, InUse: row.InUse}, nil
 }
 
+// InTransaction implements guard.Source.
+func (r *Repository) InTransaction(ctx context.Context) bool {
+	_, open := postgres.QueriesOfTransaction(ctx)
+	return open
+}
+
 // Grants implements rights.Store.
 func (r *Repository) Grants(ctx context.Context, userID uuid.UUID) (rights.Grants, error) {
 	rows, err := r.queries(ctx).ListUserRoleGrants(ctx, userID)

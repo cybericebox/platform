@@ -33,6 +33,7 @@ func (signedIn) OpenSession(string) (authUseCase.SessionPass, error) {
 func (signedIn) LoadCaller(context.Context, authUseCase.SessionPass) (authModel.AuthClaims, error) {
 	return authModel.AuthClaims{UserID: matrixUser, SessionID: matrixUser, Role: "user"}, nil
 }
+func (signedIn) SessionAlive(authUseCase.SessionPass) bool                        { return true }
 func (signedIn) ReissueCookie(authUseCase.SessionPass) (string, bool)             { return "", false }
 func (signedIn) SignOut(context.Context, uuid.UUID) error                         { return nil }
 func (signedIn) RecordAdminAction(context.Context, adminAuditUseCase.Entry) error { return nil }

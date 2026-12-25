@@ -43,6 +43,17 @@ func (u *AuthUseCase) OpenSession(cookieValue string) (SessionPass, error) {
 	return SessionPass{Ticket: ticket}, nil
 }
 
+// SessionAlive reports whether the session of a request that passed OpenSession still counts, for a connection that
+// stays open: not revoked and not past its absolute end. The expiry of the cookie itself is not asked: an active person
+// has been given newer ones since.
+func (u *AuthUseCase) SessionAlive(pass SessionPass) bool {
+	if !u.rt.Revocations.Healthy() || u.rt.Revocations.Revoked(pass.Ticket.SessionID) {
+		return false
+	}
+	limit := u.lifetimes().Absolute
+	return limit <= 0 || time.Now().Before(pass.Ticket.SignedInAt.Add(limit))
+}
+
 // LoadCaller is step 4: the one query that loads the caller's global role and status. A blocked or removed
 // account is refused with the 401 of a dead session (and its cookie is cleared by the middleware).
 func (u *AuthUseCase) LoadCaller(ctx context.Context, pass SessionPass) (authModel.AuthClaims, error) {

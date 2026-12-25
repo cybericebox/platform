@@ -7,6 +7,8 @@ package guard
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
 )
 
 // MaxAge is how long a caller answers from what was loaded before looking again.
@@ -22,8 +25,12 @@ const MaxAge = 30 * time.Second
 // ErrNoCaller: the context says nothing about who calls. The answer is no; it is a fault of the caller of the use case.
 var ErrNoCaller = errors.New("access: no caller on the context")
 
-// ErrNotAPerson: the caller is not a person, so there is no own object or own row to look for.
+// ErrNotAPerson: there is no person whose own object or own row could be looked for: nobody signed in, the platform,
+// a session that is over, or an account that is not in use.
 var ErrNotAPerson = errors.New("access: the caller is not a person")
+
+// ErrEventSession: the session of a sign-in code knows the person only inside its event; ask Own with the event.
+var ErrEventSession = fmt.Errorf("%w outside the event of the session", ErrNotAPerson)
 
 // State tells whether what was loaded for a person is still theirs.
 type State struct {
@@ -37,6 +44,8 @@ type State struct {
 type Source interface {
 	rights.Store
 	State(ctx context.Context, userID uuid.UUID) (State, error)
+	// InTransaction: what is read on this context comes from a transaction that is still open.
+	InTransaction(ctx context.Context) bool
 }
 
 // Via is the door a person came through.
@@ -79,6 +88,8 @@ type Caller struct {
 	// person
 	userID uuid.UUID
 	via    Via
+	// event is the one event of a sign-in code session.
+	event uuid.UUID
 	// alive reports whether the session still counts; nil: there is no session to lose.
 	alive func() bool
 
@@ -97,6 +108,16 @@ type Caller struct {
 // Person is a signed-in person, or the person a job works for.
 func (g *Guard) Person(userID uuid.UUID, via Via, alive func() bool) *Caller {
 	return &Caller{kind: KindPerson, guard: g, userID: userID, via: via, alive: alive}
+}
+
+// EventSession is a person signed in with the code of one event: nothing outside that event is theirs.
+func (g *Guard) EventSession(userID, eventID uuid.UUID, alive func() bool) *Caller {
+	return &Caller{kind: KindPerson, guard: g, userID: userID, via: ViaEventCode, event: eventID, alive: alive}
+}
+
+// inside: the object is one this caller may ask about at all.
+func (c *Caller) inside(eventID uuid.UUID) bool {
+	return c.via != ViaEventCode || (eventID != uuid.Nil && eventID == c.event)
 }
 
 // Anonymous is a request without a session: it holds nothing.
@@ -151,8 +172,9 @@ func caller(ctx context.Context) (*Caller, error) {
 	return nil, ErrNoCaller
 }
 
-// Can reports whether the caller may use the right on the object, now. A right that is held and sleeps for the lack of
-// a second factor is refused with secondFactorModel.ErrSecondFactorNeeded. Every other refusal is false with no error.
+// Can reports whether the caller may use the right on the object, now: the question to refuse with. A right that is held
+// and sleeps for the lack of a second factor is refused with secondFactorModel.ErrSecondFactorNeeded, so that the person
+// is told; every other refusal is false with no error.
 func Can(ctx context.Context, r rights.Right, on rights.Object) (bool, error) {
 	c, err := caller(ctx)
 	if err != nil {
@@ -162,6 +184,9 @@ func Can(ctx context.Context, r rights.Right, on rights.Object) (bool, error) {
 	case KindPlatform:
 		return c.own.Has(r), nil
 	case KindPerson:
+		if !c.inside(on.EventID()) {
+			return false, nil
+		}
 		checker, userID, err := c.checker(ctx)
 		if err != nil || checker == nil {
 			return false, err
@@ -171,7 +196,18 @@ func Can(ctx context.Context, r rights.Right, on rights.Object) (bool, error) {
 	return false, nil
 }
 
-// Where returns where the caller may use the right, for lists.
+// Holds is Can as the question to narrow an answer with (a column to mask, a button to hide): a right that waits for a
+// second factor is a plain no.
+func Holds(ctx context.Context, r rights.Right, on rights.Object) (bool, error) {
+	held, err := Can(ctx, r, on)
+	if errors.Is(err, secondFactorModel.ErrSecondFactorNeeded.Err()) {
+		return false, nil
+	}
+	return held, err
+}
+
+// Where returns where the caller may use the right, to narrow a list: a right that waits for a second factor is held
+// nowhere.
 func Where(ctx context.Context, r rights.Right) (rights.Scopes, error) {
 	c, err := caller(ctx)
 	if err != nil {
@@ -185,18 +221,63 @@ func Where(ctx context.Context, r rights.Right) (rights.Scopes, error) {
 		if err != nil || checker == nil {
 			return rights.Scopes{}, err
 		}
-		return checker.Scopes(ctx, userID, r)
+		scopes, err := checker.Scopes(ctx, userID, r)
+		switch {
+		case errors.Is(err, secondFactorModel.ErrSecondFactorNeeded.Err()):
+			return rights.Scopes{}, nil
+		case err != nil:
+			return rights.Scopes{}, err
+		case c.via == ViaEventCode:
+			if c.event != uuid.Nil && (scopes.All || slices.Contains(scopes.Events, c.event)) {
+				return rights.Scopes{Events: []uuid.UUID{c.event}}, nil
+			}
+			return rights.Scopes{}, nil
+		}
+		return scopes, nil
 	}
 	return rights.Scopes{}, nil
 }
 
-// Person returns the person who calls, for their own objects and own rows.
+// Person returns the person who calls, for their own objects and own rows anywhere. A session of a sign-in code is
+// refused (ErrEventSession): it has own rows only inside its event.
 func Person(ctx context.Context) (uuid.UUID, error) {
+	return person(ctx, func(c *Caller) error {
+		if c.via == ViaEventCode {
+			return ErrEventSession
+		}
+		return nil
+	})
+}
+
+// Own returns the person who calls, for their own rows of one event.
+func Own(ctx context.Context, eventID uuid.UUID) (uuid.UUID, error) {
+	return person(ctx, func(c *Caller) error {
+		if !c.inside(eventID) {
+			return ErrEventSession
+		}
+		return nil
+	})
+}
+
+func person(ctx context.Context, admits func(*Caller) error) (uuid.UUID, error) {
 	c, err := caller(ctx)
 	if err != nil {
 		return uuid.Nil, err
 	}
 	if c.kind != KindPerson || (c.alive != nil && !c.alive()) {
+		return uuid.Nil, ErrNotAPerson
+	}
+	if err = admits(c); err != nil {
+		return uuid.Nil, err
+	}
+	// The account may have been blocked or removed since the request or the job began.
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now, err := c.snapshot(ctx)
+	switch {
+	case err != nil:
+		return uuid.Nil, err
+	case !now.state.InUse:
 		return uuid.Nil, ErrNotAPerson
 	}
 	return c.userID, nil
@@ -212,57 +293,73 @@ func Reload(ctx context.Context) {
 	}
 }
 
-// checker answers from the loaded snapshot; nil when the session no longer counts.
+// checker answers from a snapshot; nil when the session no longer counts.
 func (c *Caller) checker(ctx context.Context) (*rights.Checker, uuid.UUID, error) {
 	if c.alive != nil && !c.alive() {
 		return nil, uuid.Nil, nil
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err := c.refresh(ctx); err != nil {
+	now, err := c.snapshot(ctx)
+	if err != nil {
 		return nil, uuid.Nil, err
 	}
-	return rights.NewChecker(held(c.grants), factorOf{c}, c.guard.now), c.userID, nil
+	return rights.NewChecker(held(now.grants), factorOf{c, now.kept}, c.guard.now), c.userID, nil
 }
 
-// refresh loads the snapshot, or looks whether an old one is still right. The state is read before the grants: a change
-// between the two reads is then seen by the next look.
-func (c *Caller) refresh(ctx context.Context) error {
+// snapshot is what a person holds as one question sees it.
+type snapshot struct {
+	state  State
+	grants rights.Grants
+	// kept: it is remembered for the next question.
+	kept bool
+}
+
+// snapshot loads what the person holds, or looks whether what is remembered is still right; the lock is held. The state
+// is read before the grants: a change between the two reads is then seen by the next look. What is read inside an open
+// transaction is used and not remembered: it may hold changes that are rolled back.
+func (c *Caller) snapshot(ctx context.Context) (snapshot, error) {
 	now := c.guard.now()
 	if c.loaded && now.Sub(c.loadedAt) < c.guard.maxAge {
-		return nil
+		return snapshot{c.state, c.grants, true}, nil
 	}
 	state, err := c.guard.source.State(ctx, c.userID)
 	if err != nil {
-		return err
+		return snapshot{}, err
 	}
+	out := snapshot{state: state, grants: c.grants}
 	if !c.loaded || state != c.state {
-		grants := rights.Grants{}
+		out.grants = rights.Grants{}
 		if state.InUse {
-			if grants, err = c.guard.source.Grants(ctx, c.userID); err != nil {
-				return err
+			if out.grants, err = c.guard.source.Grants(ctx, c.userID); err != nil {
+				return snapshot{}, err
 			}
 		}
-		c.grants, c.state = grants, state
 	}
-	c.loaded, c.loadedAt, c.factor = true, now, nil
-	return nil
+	if !c.guard.source.InTransaction(ctx) {
+		c.state, c.grants, c.loaded, c.loadedAt, c.factor, out.kept = out.state, out.grants, true, now, nil, true
+	}
+	return out, nil
 }
 
-// held is the snapshot as the checker reads it.
+// held is a snapshot as the checker reads it.
 type held rights.Grants
 
 func (h held) Grants(context.Context, uuid.UUID) (rights.Grants, error) { return rights.Grants(h), nil }
 
-// factorOf asks once per snapshot whether the person has a second factor.
-type factorOf struct{ c *Caller }
+// factorOf asks once per remembered snapshot whether the person has a second factor.
+type factorOf struct {
+	c    *Caller
+	keep bool
+}
 
 func (f factorOf) HasSecondFactor(ctx context.Context, userID uuid.UUID) (bool, error) {
-	f.c.mu.Lock()
-	known := f.c.factor
-	f.c.mu.Unlock()
-	if known != nil {
-		return *known, nil
+	if f.keep {
+		f.c.mu.Lock()
+		defer f.c.mu.Unlock()
+		if f.c.factor != nil {
+			return *f.c.factor, nil
+		}
 	}
 	if f.c.guard.factors == nil {
 		return false, nil
@@ -271,8 +368,8 @@ func (f factorOf) HasSecondFactor(ctx context.Context, userID uuid.UUID) (bool, 
 	if err != nil {
 		return false, err
 	}
-	f.c.mu.Lock()
-	f.c.factor = &has
-	f.c.mu.Unlock()
+	if f.keep {
+		f.c.factor = &has
+	}
 	return has, nil
 }

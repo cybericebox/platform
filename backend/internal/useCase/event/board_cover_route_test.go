@@ -37,6 +37,7 @@ func (p participantSession) OpenSession(string) (authUseCase.SessionPass, error)
 func (p participantSession) LoadCaller(context.Context, authUseCase.SessionPass) (authModel.AuthClaims, error) {
 	return authModel.AuthClaims{UserID: p.id, SessionID: p.id, Role: "user"}, nil
 }
+func (participantSession) SessionAlive(authUseCase.SessionPass) bool            { return true }
 func (participantSession) ReissueCookie(authUseCase.SessionPass) (string, bool) { return "", false }
 func (participantSession) SignOut(context.Context, uuid.UUID) error             { return nil }
 func (participantSession) RecordAdminAction(context.Context, adminAuditUseCase.Entry) error {

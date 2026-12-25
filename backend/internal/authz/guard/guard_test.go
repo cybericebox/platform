@@ -25,6 +25,11 @@ func (s *source) State(context.Context, uuid.UUID) (State, error) {
 	return s.state, s.failState
 }
 
+type inTx struct{}
+
+// InTransaction: the test says so on the context.
+func (s *source) InTransaction(ctx context.Context) bool { return ctx.Value(inTx{}) != nil }
+
 func (s *source) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
 	s.loads++
 	return s.grants, s.fails
@@ -34,7 +39,7 @@ type factor bool
 
 func (f factor) HasSecondFactor(context.Context, uuid.UUID) (bool, error) { return bool(f), nil }
 
-var person = uuid.Must(uuid.NewV4())
+var somebody = uuid.Must(uuid.NewV4())
 
 func onAll(rs ...rights.Right) rights.Grants {
 	return rights.Grants{All: []rights.Grant{{Rights: rs}}}
@@ -67,7 +72,7 @@ func TestNoCallerIsRefused(t *testing.T) {
 
 func TestLoadsOnceAndLooksAgainAfterMaxAge(t *testing.T) {
 	s, g, now := setup(onAll(rights.ModuleList))
-	ctx := With(context.Background(), g.Person(person, ViaSite, nil))
+	ctx := With(context.Background(), g.Person(somebody, ViaSite, nil))
 	require.Equal(t, 0, s.loads, "nothing is read before the first question")
 	require.True(t, can(t, ctx, rights.ModuleList))
 	require.True(t, can(t, ctx, rights.ModuleList))
@@ -91,7 +96,7 @@ func TestLoadsOnceAndLooksAgainAfterMaxAge(t *testing.T) {
 
 func TestABlockedAccountHoldsNothing(t *testing.T) {
 	s, g, now := setup(onAll(rights.ModuleList))
-	ctx := With(context.Background(), g.Person(person, ViaSite, nil))
+	ctx := With(context.Background(), g.Person(somebody, ViaSite, nil))
 	require.True(t, can(t, ctx, rights.ModuleList))
 	s.state.InUse = false
 	*now = now.Add(MaxAge)
@@ -100,7 +105,7 @@ func TestABlockedAccountHoldsNothing(t *testing.T) {
 
 func TestReloadForgets(t *testing.T) {
 	s, g, _ := setup(rights.Grants{})
-	ctx := With(context.Background(), g.Person(person, ViaSite, nil))
+	ctx := With(context.Background(), g.Person(somebody, ViaSite, nil))
 	require.False(t, can(t, ctx, rights.ModuleList))
 	s.grants = onAll(rights.ModuleList)
 	require.False(t, can(t, ctx, rights.ModuleList))
@@ -112,7 +117,7 @@ func TestExpiryIsJudgedAtTheTimeOfTheQuestion(t *testing.T) {
 	_, g, now := setup(rights.Grants{})
 	s := g.source.(*source)
 	s.grants = rights.Grants{All: []rights.Grant{{Rights: []rights.Right{rights.ModuleList}, ExpiresAt: now.Add(time.Second)}}}
-	ctx := With(context.Background(), g.Person(person, ViaSite, nil))
+	ctx := With(context.Background(), g.Person(somebody, ViaSite, nil))
 	require.True(t, can(t, ctx, rights.ModuleList))
 	*now = now.Add(2 * time.Second)
 	require.False(t, can(t, ctx, rights.ModuleList))
@@ -121,7 +126,7 @@ func TestExpiryIsJudgedAtTheTimeOfTheQuestion(t *testing.T) {
 func TestALostSessionHoldsNothing(t *testing.T) {
 	_, g, _ := setup(onAll(rights.ModuleList))
 	alive := true
-	ctx := With(context.Background(), g.Person(person, ViaSite, func() bool { return alive }))
+	ctx := With(context.Background(), g.Person(somebody, ViaSite, func() bool { return alive }))
 	require.True(t, can(t, ctx, rights.ModuleList))
 	alive = false
 	require.False(t, can(t, ctx, rights.ModuleList))
@@ -131,7 +136,7 @@ func TestALostSessionHoldsNothing(t *testing.T) {
 
 func TestAFailedReadRefuses(t *testing.T) {
 	s, g, now := setup(onAll(rights.ModuleList))
-	ctx := With(context.Background(), g.Person(person, ViaSite, nil))
+	ctx := With(context.Background(), g.Person(somebody, ViaSite, nil))
 	require.True(t, can(t, ctx, rights.ModuleList))
 	s.failState = errors.New("database is away")
 	*now = now.Add(MaxAge)
@@ -163,8 +168,71 @@ func TestThePlatformHoldsWhatItNamesAndNothingElse(t *testing.T) {
 func TestARightThatWaitsForASecondFactorSaysSo(t *testing.T) {
 	_, g, _ := setup(onAll(rights.UsersView, rights.UsersDelete))
 	g.factors = factor(false)
-	ctx := With(context.Background(), g.Person(person, ViaSite, nil))
+	ctx := With(context.Background(), g.Person(somebody, ViaSite, nil))
 	ok, err := Can(ctx, rights.UsersDelete, rights.All())
 	require.False(t, ok)
 	require.ErrorIs(t, err, secondFactorModel.ErrSecondFactorNeeded.Err())
+}
+
+func TestWhatIsReadInATransactionIsNotRemembered(t *testing.T) {
+	s, g, _ := setup(rights.Grants{})
+	ctx := With(context.Background(), g.Person(somebody, ViaSite, nil))
+	open := context.WithValue(ctx, inTx{}, true)
+	// Granted by the transaction, seen inside it.
+	s.grants = onAll(rights.ModuleList)
+	require.True(t, can(t, open, rights.ModuleList))
+	// Rolled back.
+	s.grants = rights.Grants{}
+	require.False(t, can(t, ctx, rights.ModuleList))
+}
+
+func TestASessionOfASignInCodeStaysInItsEvent(t *testing.T) {
+	event, other := uuid.Must(uuid.NewV4()), uuid.Must(uuid.NewV4())
+	_, g, _ := setup(onAll(rights.ModuleList))
+	ctx := With(context.Background(), g.EventSession(somebody, event, nil))
+	for _, c := range []struct {
+		on    rights.Object
+		holds bool
+	}{{rights.All(), false}, {rights.Event(other), false}, {rights.Module(uuid.Must(uuid.NewV4()), uuid.Nil), false},
+		{rights.Event(event), true}, {rights.Module(uuid.Must(uuid.NewV4()), event), true}} {
+		ok, err := Can(ctx, rights.ModuleList, c.on)
+		require.NoError(t, err)
+		require.Equal(t, c.holds, ok, "%+v", c.on)
+	}
+	scopes, err := Where(ctx, rights.ModuleList)
+	require.NoError(t, err)
+	require.Equal(t, rights.Scopes{Events: []uuid.UUID{event}}, scopes)
+	_, err = Person(ctx)
+	require.ErrorIs(t, err, ErrEventSession)
+	_, err = Own(ctx, other)
+	require.ErrorIs(t, err, ErrNotAPerson)
+	id, err := Own(ctx, event)
+	require.NoError(t, err)
+	require.Equal(t, somebody, id)
+}
+
+func TestABlockedPersonHasNothingOfTheirOwn(t *testing.T) {
+	s, g, now := setup(rights.Grants{})
+	ctx := With(context.Background(), g.Person(somebody, ViaJob, nil))
+	id, err := Person(ctx)
+	require.NoError(t, err)
+	require.Equal(t, somebody, id)
+	s.state.InUse = false
+	*now = now.Add(MaxAge)
+	_, err = Person(ctx)
+	require.ErrorIs(t, err, ErrNotAPerson)
+	_, err = Own(ctx, uuid.Must(uuid.NewV4()))
+	require.ErrorIs(t, err, ErrNotAPerson)
+}
+
+func TestHoldsIsQuietAboutTheSecondFactor(t *testing.T) {
+	_, g, _ := setup(onAll(rights.UsersView, rights.UsersDelete))
+	g.factors = factor(false)
+	ctx := With(context.Background(), g.Person(somebody, ViaSite, nil))
+	ok, err := Holds(ctx, rights.UsersDelete, rights.All())
+	require.NoError(t, err)
+	require.False(t, ok)
+	scopes, err := Where(ctx, rights.UsersDelete)
+	require.NoError(t, err)
+	require.Equal(t, rights.Scopes{}, scopes)
 }

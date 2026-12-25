@@ -38,6 +38,8 @@ type IUseCase interface {
 	LoadCaller(ctx context.Context, pass authUseCase.SessionPass) (authModel.AuthClaims, error)
 	// ReissueCookie returns a new cookie once 1% of the idle TTL has passed since this one was issued.
 	ReissueCookie(pass authUseCase.SessionPass) (string, bool)
+	// SessionAlive reports whether the session of a request that passed still counts: not revoked, not past its end.
+	SessionAlive(pass authUseCase.SessionPass) bool
 	SignOut(ctx context.Context, sessionID uuid.UUID) error
 	RecordAdminAction(ctx context.Context, entry adminAuditUseCase.Entry) error
 	// SnapshotTargets reads the names of what an audited request is about to change.
@@ -382,7 +384,7 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 		return p.refuse(ctx, refusal)
 	}
 	ctx.Request = ctx.Request.WithContext(rbac.ContextWithCurrentUserSession(ctx.Request.Context(), claims))
-	p.withCaller(ctx, claims, cookie)
+	p.withCaller(ctx, claims, pass)
 	if value, ok := p.useCase.ReissueCookie(pass); ok {
 		setCookie(ctx, authModel.SessionCookie, value, http.SameSiteStrictMode, p.ttl)
 		// The hint tells the other sites that somebody is signed in; an event-only session does not work there.
@@ -393,20 +395,18 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 	return true
 }
 
-// withCaller names the signed-in person as the caller of the use cases. The session is asked again with each question,
-// so a connection that stays open stops answering once it is signed out.
-func (p *Protection) withCaller(ctx *gin.Context, claims authModel.AuthClaims, cookie string) {
+// withCaller names the signed-in person as the caller of the use cases. Whether the session still counts is asked again
+// with each question, so a connection that stays open stops answering once it is signed out or reaches its end; the
+// expiry of the cookie it started with does not end it, the cookie of an active person is re-issued meanwhile.
+func (p *Protection) withCaller(ctx *gin.Context, claims authModel.AuthClaims, pass authUseCase.SessionPass) {
 	if p.guard == nil {
 		return
 	}
-	via := guard.ViaSite
+	alive := func() bool { return p.useCase.SessionAlive(pass) }
+	caller := p.guard.Person(claims.UserID, guard.ViaSite, alive)
 	if claims.EventID != uuid.Nil {
-		via = guard.ViaEventCode
+		caller = p.guard.EventSession(claims.UserID, claims.EventID, alive)
 	}
-	caller := p.guard.Person(claims.UserID, via, func() bool {
-		_, err := p.useCase.OpenSession(cookie)
-		return err == nil
-	})
 	ctx.Request = ctx.Request.WithContext(guard.With(ctx.Request.Context(), caller))
 }
 

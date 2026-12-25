@@ -40,6 +40,7 @@ func (s lookupSession) OpenSession(string) (authUseCase.SessionPass, error) {
 func (s lookupSession) LoadCaller(context.Context, authUseCase.SessionPass) (authModel.AuthClaims, error) {
 	return authModel.AuthClaims{UserID: s.id, SessionID: s.id, Role: "user"}, nil
 }
+func (lookupSession) SessionAlive(authUseCase.SessionPass) bool                        { return true }
 func (lookupSession) ReissueCookie(authUseCase.SessionPass) (string, bool)             { return "", false }
 func (lookupSession) SignOut(context.Context, uuid.UUID) error                         { return nil }
 func (lookupSession) RecordAdminAction(context.Context, adminAuditUseCase.Entry) error { return nil }
