@@ -22,7 +22,7 @@ func TestArchiveVersionMetadataRoundTripAndSourceIdentity(t *testing.T) {
 	var document archiveDocV2
 	require.NoError(t, json.Unmarshal(data, &document))
 	require.Equal(t, id.String(), document.Exercise.ID, "a new export carries the task id for safe auto-match")
-	parsed, err := document.toParsed(nil)
+	parsed, err := toParsed(document, nil)
 	require.NoError(t, err)
 	for i, expected := range versions {
 		require.Equal(t, expected.Name, parsed.Versions[i].Name)
@@ -34,7 +34,7 @@ func TestArchiveVersionMetadataRoundTripAndSourceIdentity(t *testing.T) {
 func TestArchiveLegacyMetadataFallsBackForEveryVersion(t *testing.T) {
 	var document archiveDocV2
 	require.NoError(t, json.Unmarshal([]byte(`{"schema":"cib-exercise/1.0","exercise":{"name":"Known baseline","description":"Known description","tags":["web"]},"versions":[{"status":"draft","variants":[]},{"status":"published","variants":[]}]}`), &document))
-	parsed, err := document.toParsed(nil)
+	parsed, err := toParsed(document, nil)
 	require.NoError(t, err)
 	for _, version := range parsed.Versions {
 		require.Equal(t, "Known baseline", version.Name)

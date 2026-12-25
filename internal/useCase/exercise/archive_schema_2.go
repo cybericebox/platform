@@ -1,6 +1,6 @@
 package exercise
 
-//go:generate go run ../../../tools/archiveschema -schema 2.0 -o ../../../testdata/brain/schema/cib-exercise-2.0.schema.json
+//go:generate go run ../../../tools/archiveschema -schema 2.0 -o ../../../pkg/exercisecheck/cib-exercise-2.0.schema.json
 
 import (
 	"bytes"

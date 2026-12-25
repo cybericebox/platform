@@ -57,7 +57,7 @@ func (u *ExerciseUseCase) CommitArchiveImport(ctx context.Context, actor Actor, 
 		return ArchiveImportStart{}, err
 	}
 	lim := u.ArchiveLimits(ctx)
-	if err = checkArchiveSize(size, lim.WithImagesBytes()); err != nil {
+	if err = CheckArchiveSize(size, lim.WithImagesBytes()); err != nil {
 		return ArchiveImportStart{}, err
 	}
 	entries, protected, err := openZipAt(r, size, in.Password, lim)

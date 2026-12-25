@@ -64,11 +64,18 @@ type fakeImporter struct {
 	input   exerciseUseCase.ImportExerciseInput
 	authErr error
 	queued  exerciseUseCase.QueueImportInput
-	job     exerciseUseCase.ImportJobView // what the job is now
-	jobErr  error
-	delay   time.Duration
+	// queueErr refuses the queued import, inspectErr the archive.
+	queueErr, inspectErr error
+	job                  exerciseUseCase.ImportJobView // what the job is now
+	jobErr               error
+	delay                time.Duration
 	// during runs while the import is in progress (the row must already be claimed).
 	during func()
+	// hasImages and tasks describe the archive as InspectArchive finds it; inspected are the bytes it read.
+	hasImages bool
+	inspected []byte
+	// limit is the archive limit without images (zero: 1 MiB).
+	limit int64
 	// The edit of an existing task (uuid.Nil in editTarget: the archive is a new task).
 	editTarget   uuid.UUID
 	editBase     exerciseUseCase.EditBase // what the edit started from
@@ -82,17 +89,21 @@ type fakeImporter struct {
 	commitIn     exerciseUseCase.CommitArchiveInput
 }
 
-func (f *fakeImporter) EditedArchiveTarget(context.Context, exerciseUseCase.Actor, []byte, exerciseModel.ArchiveLimits) (exerciseUseCase.EditTarget, error) {
+func (f *fakeImporter) InspectArchive(r io.ReaderAt, size int64, _ exerciseModel.ArchiveLimits) (exerciseUseCase.InspectedArchive, error) {
+	body, err := io.ReadAll(io.NewSectionReader(r, 0, size))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.inspected = body
+	return exerciseUseCase.InspectedArchive{HasImages: f.hasImages, CarriesSecretValue: f.carriesValue}, errors.Join(err, f.inspectErr)
+}
+
+func (f *fakeImporter) EditedArchiveTarget(context.Context, exerciseUseCase.Actor, exerciseUseCase.InspectedArchive) (exerciseUseCase.EditTarget, error) {
 	return exerciseUseCase.EditTarget{ExerciseID: f.editTarget, Base: f.editBase}, f.editErr
 }
 
 func (f *fakeImporter) StaleDraftError(context.Context, uuid.UUID) error {
 	f.line.add("stale")
 	return exerciseModel.ErrDraftModified.Err()
-}
-
-func (f *fakeImporter) ArchiveCarriesSecretValue([]byte, exerciseModel.ArchiveLimits) (bool, error) {
-	return f.carriesValue, nil
 }
 
 func (f *fakeImporter) PreviewArchiveImport(_ context.Context, _ exerciseUseCase.Actor, in exerciseUseCase.PreviewArchiveInput) (exerciseUseCase.ArchiveImportPreview, error) {
@@ -117,6 +128,9 @@ func (f *fakeImporter) AuthorizeImport(context.Context, exerciseUseCase.Actor, *
 }
 
 func (f *fakeImporter) ArchiveLimits(context.Context) exerciseModel.ArchiveLimits {
+	if f.limit > 0 {
+		return exerciseModel.ArchiveLimits{ArchiveBytes: f.limit}
+	}
 	return exerciseModel.ArchiveLimits{ArchiveBytes: 1 << 20}
 }
 
@@ -138,7 +152,7 @@ func (f *fakeImporter) QueueArchiveImport(_ context.Context, in exerciseUseCase.
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.queued = in
-	return jobID, nil
+	return jobID, f.queueErr
 }
 
 func (f *fakeImporter) ArchiveImportJob(context.Context, uuid.UUID, uuid.UUID) (exerciseUseCase.ImportJobView, error) {
@@ -151,25 +165,51 @@ func (f *fakeImporter) ArchiveImportJob(context.Context, uuid.UUID, uuid.UUID) (
 func (f *fakeImporter) setJob(v exerciseUseCase.ImportJobView) { f.mu.Lock(); f.job = v; f.mu.Unlock() }
 
 type fakeFiles struct {
+	mu   sync.Mutex
 	line *timeline
 	body []byte
 	// owner is who the stored file belongs to (zero: the author of the test).
 	owner uuid.UUID
 	// discarded are the stored files removed again.
 	discarded []uuid.UUID
+	// maxBytes is the cap the last upload asked for; full overrides it, to fill the storage's cap with a small body.
+	maxBytes, full int64
 }
 
 // DiscardFile records that the stored file was removed again.
 func (f *fakeFiles) DiscardFile(_ context.Context, id, _ uuid.UUID) error {
 	f.line.add("discard")
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.discarded = append(f.discarded, id)
 	return nil
 }
 
-func (f *fakeFiles) UploadFile(_ context.Context, _, _ string, r io.Reader, _ uuid.UUID) (mediaModel.File, error) {
+// UploadLargeFile stores as the media use case does: a body that breaks off or is over the cap stores nothing.
+func (f *fakeFiles) UploadLargeFile(_ context.Context, _, _ string, r io.Reader, _ uuid.UUID, maxBytes int64) (mediaModel.File, error) {
 	f.line.add("upload")
-	f.body, _ = io.ReadAll(r)
-	return mediaModel.File{ID: fileID}, nil
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.maxBytes = maxBytes
+	if f.full > 0 {
+		maxBytes = f.full
+	}
+	body, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
+	if err != nil {
+		return mediaModel.File{}, err
+	}
+	if int64(len(body)) > maxBytes {
+		return mediaModel.File{}, mediaModel.ErrFileTooLarge.Err()
+	}
+	f.body = body
+	sum := sha256.Sum256(body)
+	return mediaModel.File{ID: fileID, SizeBytes: int64(len(body)), ContentHash: hex.EncodeToString(sum[:])}, nil
+}
+
+func (f *fakeFiles) OpenFileAt(context.Context, uuid.UUID) (io.ReaderAt, mediaModel.File, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return bytes.NewReader(f.body), mediaModel.File{ID: fileID}, nil
 }
 
 // GetFile is the record of the stored file: its owner and the SHA-256 of its bytes.
@@ -325,12 +365,12 @@ func newSaveRig(t *testing.T, images bool) *saveRig {
 	t.Helper()
 	line := &timeline{}
 	imp := &fakeImporter{line: line, start: exerciseUseCase.ArchiveImportStart{Exercises: []exerciseUseCase.ExerciseView{{ID: taskID}}}}
+	imp.hasImages = images
 	files := &fakeFiles{line: line}
 	s := &saveRig{line: line, importer: imp, files: files, saves: &memSaves{rows: map[string]assistantModel.Save{}, hash: map[string]string{}}, audit: &auditLog{}}
 	s.rig = enrolledRig(t, func(d *assistant.Dependencies) {
 		d.Saves, d.Audit = s.saves, s.audit.record
 		d.Importer, d.Files = imp, files
-		d.NamesImages = func([]byte, exerciseModel.ArchiveLimits) bool { return images }
 	})
 	s.archive = func(w http.ResponseWriter) {
 		w.Header().Set("Content-Type", "application/zip")
@@ -404,7 +444,7 @@ func TestSaveFetchesImportsThenTellsTheBrainTheExerciseID(t *testing.T) {
 	if err != nil || !done {
 		t.Fatalf("done=%v err=%v", done, err)
 	}
-	if got := s.line.list(); len(got) != 4 || got[0] != "brain:archive" || got[1] != "authorize" || got[2] != "import" || got[3] != "brain:save" {
+	if got := s.line.list(); len(got) != 6 || got[0] != "brain:archive" || got[1] != "upload" || got[2] != "authorize" || got[3] != "import" || got[4] != "brain:save" || got[5] != "discard" {
 		t.Fatalf("order: %v", got)
 	}
 	if id := bodyID(t, s.savedBodies()[0]); id != taskID.String() {
@@ -430,7 +470,7 @@ func TestSaveDoesNotTellTheBrainWhenTheImportFails(t *testing.T) {
 	if !errors.Is(err, exerciseModel.ErrExerciseForbidden.Err()) {
 		t.Fatalf("the import's own error must come back, got %v", err)
 	}
-	if got := s.line.list(); len(got) != 4 || got[2] != "import" || got[3] != "brain:save_failed" || len(s.savedBodies()) != 0 {
+	if got := s.line.list(); len(got) != 6 || got[3] != "import" || got[4] != "brain:save_failed" || got[5] != "discard" || len(s.savedBodies()) != 0 {
 		t.Fatalf("the brain is told of the failure, not of a task: %v", got)
 	}
 	if r, _ := s.saves.row("s1"); r.State != assistantModel.SaveFailed || r.ExerciseID != uuid.Nil {
@@ -504,7 +544,7 @@ func TestRepeatedSaveSkipsFetchAndImportAndTellsTheBrainTheStoredID(t *testing.T
 			t.Fatalf("done=%v err=%v", done, err)
 		}
 	}
-	if got := s.line.list(); len(got) != 5 || got[0] != "brain:archive" || got[1] != "authorize" || got[2] != "import" || got[3] != "brain:save" || got[4] != "brain:save" {
+	if got := s.line.list(); len(got) != 7 || got[0] != "brain:archive" || got[1] != "upload" || got[2] != "authorize" || got[3] != "import" || got[4] != "brain:save" || got[5] != "discard" || got[6] != "brain:save" {
 		t.Fatalf("order: %v", got)
 	}
 	saved := s.savedBodies()
@@ -670,7 +710,7 @@ func TestSaveWithImagesQueuesTheImportAndReturnsAtOnce(t *testing.T) {
 	if err != nil || d {
 		t.Fatalf("queued: done=%v err=%v", d, err)
 	}
-	if got := s.line.list(); len(got) != 4 || got[0] != "brain:archive" || got[1] != "authorize" || got[2] != "upload" || got[3] != "queue" {
+	if got := s.line.list(); len(got) != 4 || got[0] != "brain:archive" || got[1] != "upload" || got[2] != "authorize" || got[3] != "queue" {
 		t.Fatalf("order: %v", got)
 	}
 	if !bytes.Equal(s.files.body, archive) || s.importer.queued.CreatedBy != userOne || s.importer.queued.OwnerEventID != nil || s.importer.queued.SourceID != fileID {
@@ -779,8 +819,9 @@ func TestSaveWithImagesNeedsImportRights(t *testing.T) {
 	if _, err := s.save(t); !errors.Is(err, exerciseModel.ErrExerciseForbidden.Err()) {
 		t.Fatalf("got %v", err)
 	}
-	if s.line.count("upload") != 0 || s.line.count("queue") != 0 {
-		t.Fatal("an unauthorized caller reached the upload or the queue")
+	// The archive is stored to be read before the rights are known; a refusal removes it and nothing imports it.
+	if s.line.count("queue") != 0 || s.line.count("discard") != 1 {
+		t.Fatalf("an unauthorized caller reached the queue or left a file: %v", s.line.list())
 	}
 	if _, ok := s.saves.row("s1"); ok {
 		t.Fatal("a refused import leaves no claim behind")

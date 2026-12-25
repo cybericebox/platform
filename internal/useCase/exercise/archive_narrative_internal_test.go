@@ -35,7 +35,7 @@ const narrativeDocument = `{"schema":"cib-exercise/1.0","exercise":{"name":"Inci
 func TestImportReadsTextChecksAndTheNarrative(t *testing.T) {
 	cover := pngBytes(t)
 	doc := mustDecodeV2(t, narrativeDocument)
-	parsed, err := doc.toParsed(map[string][]byte{"cover.png": cover})
+	parsed, err := toParsed(doc, map[string][]byte{"cover.png": cover})
 	if err != nil {
 		t.Fatalf("toParsed: %v", err)
 	}
@@ -65,7 +65,7 @@ func TestImportReadsTextChecksAndTheNarrative(t *testing.T) {
 
 func TestExportWritesWhatImportReadsOfTextChecksAndTheNarrative(t *testing.T) {
 	cover := pngBytes(t)
-	parsed, err := mustDecodeV2(t, narrativeDocument).toParsed(map[string][]byte{"cover.png": cover})
+	parsed, err := toParsed(mustDecodeV2(t, narrativeDocument), map[string][]byte{"cover.png": cover})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestExportWritesWhatImportReadsOfTextChecksAndTheNarrative(t *testing.T) {
 	if again.Versions[0].Narrative == nil || again.Versions[0].Narrative.Cover != "files/v1/cover/cover.png" {
 		t.Fatalf("the export lost the cover: %+v", again.Versions[0].Narrative)
 	}
-	reparsed, err := again.toParsed(map[string][]byte{"files/v1/cover/cover.png": cover})
+	reparsed, err := toParsed(again, map[string][]byte{"files/v1/cover/cover.png": cover})
 	if err != nil {
 		t.Fatalf("import the export: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestTheFilesOfAModuleTravelThroughImportAndExport(t *testing.T) {
 	document := `{"schema":"cib-exercise/2.0","exercise":{"name":"Incident day"},"versions":[{"narrative":{"files":[{"file":"files/map.txt","name":"network.txt"}]},
 	 "variants":[{"tasks":[{"name":"Flag","difficulty":"easy","check":{"answer":{"type":"flag","values":["ICE{x}"]}}}]}]}]}`
 	body := []byte("10.0.0.1 gateway")
-	parsed, err := mustDecodeV2(t, document).toParsed(map[string][]byte{"files/map.txt": body})
+	parsed, err := toParsed(mustDecodeV2(t, document), map[string][]byte{"files/map.txt": body})
 	require.NoError(t, err)
 	version := parsed.Versions[0]
 	require.Len(t, version.Narrative.Files, 1)
@@ -115,7 +115,7 @@ func TestTheFilesOfAModuleTravelThroughImportAndExport(t *testing.T) {
 	again, err := decodeArchiveV2(out)
 	require.NoError(t, err)
 	require.Equal(t, "cib-exercise/2.0", again.Schema, "files of a module need 2.0")
-	reparsed, err := again.toParsed(map[string][]byte{"files/v1/shared/network.txt": body})
+	reparsed, err := toParsed(again, map[string][]byte{"files/v1/shared/network.txt": body})
 	require.NoError(t, err)
 	require.Equal(t, "network.txt", reparsed.Versions[0].Narrative.Files[0].Name)
 
@@ -142,7 +142,7 @@ func TestImportRefusesABadNarrativeOrCheck(t *testing.T) {
 			if err != nil {
 				t.Fatalf("decode: %v", err)
 			}
-			if _, err = doc.toParsed(tc.files); err == nil {
+			if _, err = toParsed(doc, tc.files); err == nil {
 				t.Fatal("the import must refuse it")
 			}
 		})
@@ -159,7 +159,7 @@ func TestImportRefusesABadNarrativeOrCheck(t *testing.T) {
 
 func TestImportMapsATextStoryToADocument(t *testing.T) {
 	doc := mustDecodeV2(t, `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"story":"One.\n\nTwo."},"variants":[]}]}`)
-	parsed, err := doc.toParsed(nil)
+	parsed, err := toParsed(doc, nil)
 	if err != nil {
 		t.Fatalf("toParsed: %v", err)
 	}

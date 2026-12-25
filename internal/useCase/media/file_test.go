@@ -9,6 +9,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
@@ -167,6 +168,23 @@ func TestUploadFile_TooLarge(t *testing.T) {
 		bytes.NewReader(bytes.Repeat([]byte("x"), 9)), uuid.Nil)
 	if !errors.Is(err, mediaModel.ErrFileTooLarge.Err()) {
 		t.Fatalf("want ErrFileTooLarge, got %v", err)
+	}
+}
+
+// A stream that breaks off leaves neither an object nor a file record.
+func TestUploadLargeFile_BrokenStreamLeavesNothing(t *testing.T) {
+	q := postgresMocks.NewMockQuerier(gomock.NewController(t)) // CreateFile must NOT be called
+	st := newFakeStorage()
+	uc := media.NewMediaUseCase(media.Dependencies{Repo: q, Storage: st, FilesSealer: testSealer(t)})
+
+	broken := io.MultiReader(bytes.NewReader([]byte("half")), iotest.ErrReader(io.ErrUnexpectedEOF))
+	_, err := uc.UploadLargeFile(context.Background(), "task.zip", "application/zip", broken, uuid.Nil, 1024)
+
+	if err == nil {
+		t.Fatal("a cut stream must not be stored as a whole file")
+	}
+	if len(st.objects) != 0 {
+		t.Fatalf("nothing may be left stored, got %d objects", len(st.objects))
 	}
 }
 

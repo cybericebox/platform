@@ -22,7 +22,7 @@ func parseDoc(t *testing.T, doc string) (ParsedExerciseArchive, error) {
 	if err != nil {
 		return ParsedExerciseArchive{}, err
 	}
-	return decoded.toParsed(nil)
+	return toParsed(decoded, nil)
 }
 
 const webTopology = `{"devices":[{"name":"web","type":"node"}]}`
@@ -337,7 +337,7 @@ func TestExportThenParse_EveryKeyOfTheDocumentSurvives(t *testing.T) {
 	decoded, err := decodeArchiveV2(document)
 	require.NoError(t, err)
 	files := map[string][]byte{"files/b.cfg": []byte("cfg")}
-	parsed, err := decoded.toParsed(files)
+	parsed, err := toParsed(decoded, files)
 	require.NoError(t, err)
 	back := parsed.Versions[0].Variants[0]
 	original := version.Variants[0]
@@ -413,7 +413,7 @@ func TestToParsed_BootstrapSourceSize(t *testing.T) {
 	decode := func(source string, size int) (ParsedExerciseArchive, error) {
 		decoded, err := decodeArchiveV2([]byte(doc(source)))
 		require.NoError(t, err)
-		return decoded.toParsed(map[string][]byte{source: make([]byte, size)})
+		return toParsed(decoded, map[string][]byte{source: make([]byte, size)})
 	}
 	_, err := decode("files/ok.bin", exerciseModel.MaxBootstrapFileBytes)
 	require.NoError(t, err)
@@ -450,7 +450,7 @@ func TestStateObservationsSurviveExportAndParse(t *testing.T) {
 	}
 	var state archiveStateV2
 	require.NoError(t, json.Unmarshal(raw, &state))
-	back, err := state.toDomain("check.state", map[string]uuid.UUID{"web": device})
+	back, err := state.ToDomain("check.state", map[string]uuid.UUID{"web": device})
 	require.NoError(t, err)
 	require.Equal(t, conditions, back.Conditions)
 }

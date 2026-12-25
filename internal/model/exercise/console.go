@@ -2,6 +2,7 @@ package exerciseModel
 
 import (
 	"fmt"
+	"iter"
 	"path"
 	"regexp"
 	"strings"
@@ -360,22 +361,29 @@ func portNameTaken(d Device, field, port string) error {
 // from becoming a network connection silently when a client drops the ports and the kind but keeps the ends. The variant is
 // named on the error.
 func ValidateConsoleLines(variants []Variant) error {
-	for vi, variant := range variants {
-		if err := variant.Topology.validateConsoleLines(); err != nil {
-			return InVariant(err, vi+1)
-		}
-	}
-	return nil
+	return firstFailure(func(f *failures) { consoleLinesFailures(f, variants) })
 }
 
-func (t Topology) validateConsoleLines() error {
+// ConsoleLineFailures is every failure of ValidateConsoleLines.
+func ConsoleLineFailures(variants []Variant) iter.Seq[error] {
+	return every(func(f *failures) { consoleLinesFailures(f, variants) })
+}
+
+func consoleLinesFailures(f *failures, variants []Variant) {
+	for vi, variant := range variants {
+		variant.Topology.consoleLineFailures(f.inVariant(vi + 1))
+	}
+}
+
+func (t Topology) consoleLineFailures(f *failures) {
 	byID := make(map[uuid.UUID]Device, len(t.Devices))
 	for _, d := range t.Devices {
 		byID[d.ID] = d
 	}
 	for ci, c := range t.Connections {
 		if err := validateConnectionKind(c, ci+1); err != nil {
-			return err
+			f.add(err)
+			continue
 		}
 		if c.IsConsole() {
 			continue
@@ -394,15 +402,14 @@ func (t Topology) validateConsoleLines() error {
 			default:
 				continue
 			}
-			return ErrConsolePortOnNetwork.WithPublicContext("connection", ci+1).
+			f.add(ErrConsolePortOnNetwork.WithPublicContext("connection", ci+1).
 				WithPublicContext("device", d.Name).
 				WithPublicContext("port", ep.Interface).
 				WithPublicContext("field", "kind").
 				WithPublicContext("reason", reason).
-				Err()
+				Err())
 		}
 	}
-	return nil
 }
 
 // validateConnectionKind is the shape rule of a connection kind (rule 7); connection is 1-based.
@@ -415,14 +422,10 @@ func validateConnectionKind(c Connection, connection int) error {
 		Err()
 }
 
-// validateConsoleCables is the graph check of the console cables (rules 9-11 and 14): each end is a port of its device, one
+// consoleCableFailures is the graph check of the console cables (rules 9-11 and 14): each end is a port of its device, one
 // serial and one console end on two devices, a port on one cable at most, and at most MaxConsoleCablesPerLab cables. The
 // network connections never resolve a port name (they resolve interfaces only), so a port is never a network end.
-func (t Topology) validateConsoleCables(byID map[uuid.UUID]Device) error {
-	type portKey struct {
-		dev  uuid.UUID
-		port string
-	}
+func (t Topology) consoleCableFailures(f *failures, byID map[uuid.UUID]Device) {
 	used := make(map[portKey]bool)
 	cables := 0
 	for ci, c := range t.Connections {
@@ -430,28 +433,31 @@ func (t Topology) validateConsoleCables(byID map[uuid.UUID]Device) error {
 			continue
 		}
 		cables++
-		if cables > MaxConsoleCablesPerLab {
-			return ErrConsoleCableLimit.WithPublicContext("connection", ci+1).
+		if len(c.Endpoints) != 2 {
+			continue // the structure rules refuse it
+		}
+		if cables == MaxConsoleCablesPerLab+1 {
+			f.add(ErrConsoleCableLimit.WithPublicContext("connection", ci+1).
 				WithPublicContext("limit", MaxConsoleCablesPerLab).
-				Err()
+				Err())
 		}
 		if reason := consoleCableEndsInvalid(c, byID); reason != "" {
-			return ErrConsoleCableEndsInvalid.WithPublicContext("connection", ci+1).
+			f.add(ErrConsoleCableEndsInvalid.WithPublicContext("connection", ci+1).
 				WithPublicContext("reason", reason).
-				Err()
+				Err())
+			continue
 		}
 		for _, ep := range c.Endpoints {
-			key := portKey{dev: ep.DeviceID, port: ep.Interface}
+			key := portKey{dev: ep.DeviceID, iface: ep.Interface}
 			if used[key] {
-				return ErrConsolePortInUse.WithPublicContext("connection", ci+1).
+				f.add(ErrConsolePortInUse.WithPublicContext("connection", ci+1).
 					WithPublicContext("device", byID[ep.DeviceID].Name).
 					WithPublicContext("port", ep.Interface).
-					Err()
+					Err())
 			}
 			used[key] = true
 		}
 	}
-	return nil
 }
 
 // consoleCableEndsInvalid says why the ends of a console cable do not make a line, "" when they do.

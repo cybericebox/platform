@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	archiveSchema2File = brainFixtures + "/schema/cib-exercise-2.0.schema.json"
+	archiveSchema2File = "../../../pkg/exercisecheck/cib-exercise-2.0.schema.json"
 	example2File       = brainFixtures + "/create/exercise-2.0.json"
 )
 

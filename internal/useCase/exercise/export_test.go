@@ -1,6 +1,7 @@
 package exercise
 
 import (
+	"bytes"
 	"context"
 	"testing"
 	"time"
@@ -25,6 +26,20 @@ var (
 
 // DefaultLimits are the default archive limits, for the tests that read or write an archive under them.
 func DefaultLimits() exerciseModel.ArchiveLimits { return exerciseModel.DefaultArchiveLimits() }
+
+// InspectBytes inspects an archive held in memory under the default limits, as the save of a brain archive does.
+func InspectBytes(u *ExerciseUseCase, archive []byte) (InspectedArchive, error) {
+	return u.InspectArchive(bytes.NewReader(archive), int64(len(archive)), DefaultLimits())
+}
+
+// EditTargetOf is EditedArchiveTarget of an archive held in memory.
+func EditTargetOf(u *ExerciseUseCase, actor Actor, archive []byte) (EditTarget, error) {
+	inspected, err := InspectBytes(u, archive)
+	if err != nil {
+		return EditTarget{}, err
+	}
+	return u.EditedArchiveTarget(context.Background(), actor, inspected)
+}
 
 // Limits are small archive limits (archive, one entry, all entries unpacked, entries), so a test needs no hundreds
 // of MiB.

@@ -1,9 +1,9 @@
 package exercise
 
 import (
-	"bytes"
 	"context"
 	"errors"
+	"io"
 
 	"github.com/gofrs/uuid"
 
@@ -26,17 +26,52 @@ type EditTarget struct {
 	Base       EditBase
 }
 
+// InspectedArchive is what the save of an archive the brain made needs to know of it.
+type InspectedArchive struct {
+	// HasImages: the archive holds device image files, so its import runs in the background.
+	HasImages bool
+	// CarriesSecretValue: it holds the value of a secret variable (an empty secret is only declared). A task made by the
+	// brain never does: the brain sets no secret value.
+	CarriesSecretValue bool
+	// SourceExerciseID is the task the document names (uuid.Nil: none), EditBase what an edit of it started from.
+	SourceExerciseID uuid.UUID
+	EditBase         EditBase
+}
+
+// InspectArchive reads the one task of an archive the brain made, where it lies. Unlike ParseExerciseArchive it accepts
+// device image files: they are only named, their bytes are not read. A broken archive is an error.
+func (u *ExerciseUseCase) InspectArchive(r io.ReaderAt, size int64, lim exerciseModel.ArchiveLimits) (InspectedArchive, error) {
+	entries, protected, err := openZipAt(r, size, "", lim)
+	if err != nil {
+		return InspectedArchive{}, err
+	}
+	read, err := readArchiveEntries(entries, protected, lim)
+	if err != nil {
+		return InspectedArchive{}, err
+	}
+	tasks, err := parseArchiveRead(read)
+	if err != nil {
+		return InspectedArchive{}, err
+	}
+	if len(tasks) != 1 {
+		return InspectedArchive{}, archiveInvalid("the archive must hold exactly one task")
+	}
+	return InspectedArchive{
+		HasImages:          len(read.images) > 0,
+		CarriesSecretValue: firstSecretValue(tasks[0].Versions) != "",
+		SourceExerciseID:   tasks[0].SourceExerciseID,
+		EditBase:           tasks[0].EditBase,
+	}, nil
+}
+
 // EditedArchiveTarget says which task an archive is the edited version of: the task its document names (it came from an
 // ExportTaskVersionForEdit), when the caller may edit that task and it is not archived. uuid.Nil is no edit: an archive that
 // names no task is a new task. The edit export of a task (the document has its "edit" base) is refused when the caller may no
 // longer edit the task or see its flags (ErrExerciseForbidden), when it is gone (ErrExerciseNotFound) or archived
 // (ErrExerciseArchived): such an edit is never saved as a new task. Any other archive that names a task the caller may not edit,
-// or that is gone, is a new task. It reads nothing else and writes nothing. A broken archive is an error.
-func (u *ExerciseUseCase) EditedArchiveTarget(ctx context.Context, actor Actor, archive []byte, lim exerciseModel.ArchiveLimits) (EditTarget, error) {
-	parsed, err := parseBrainArchive(archive, lim)
-	if err != nil {
-		return EditTarget{}, err
-	}
+// or that is gone, is a new task. It writes nothing.
+func (u *ExerciseUseCase) EditedArchiveTarget(ctx context.Context, actor Actor, parsed InspectedArchive) (EditTarget, error) {
+	var err error
 	if parsed.SourceExerciseID == uuid.Nil {
 		return EditTarget{}, nil
 	}
@@ -60,35 +95,4 @@ func (u *ExerciseUseCase) EditedArchiveTarget(ctx context.Context, actor Actor, 
 		return EditTarget{}, err
 	}
 	return EditTarget{ExerciseID: parsed.SourceExerciseID, Base: parsed.EditBase}, nil
-}
-
-// ArchiveCarriesSecretValue says whether an archive holds the value of a secret variable (an empty secret is only declared). A
-// task made by the brain never does: the brain sets no secret value. A broken archive is an error.
-func (u *ExerciseUseCase) ArchiveCarriesSecretValue(archive []byte, lim exerciseModel.ArchiveLimits) (bool, error) {
-	parsed, err := parseBrainArchive(archive, lim)
-	if err != nil {
-		return false, err
-	}
-	return firstSecretValue(parsed.Versions) != "", nil
-}
-
-// parseBrainArchive reads the one task of an archive the brain made. Unlike ParseExerciseArchive it accepts device image files
-// (their import runs in the background): they are only named here, their bytes are not read.
-func parseBrainArchive(archive []byte, lim exerciseModel.ArchiveLimits) (ParsedExerciseArchive, error) {
-	entries, protected, err := openZipAt(bytes.NewReader(archive), int64(len(archive)), "", lim)
-	if err != nil {
-		return ParsedExerciseArchive{}, err
-	}
-	read, err := readArchiveEntries(entries, protected, lim)
-	if err != nil {
-		return ParsedExerciseArchive{}, err
-	}
-	tasks, err := parseArchiveRead(read)
-	if err != nil {
-		return ParsedExerciseArchive{}, err
-	}
-	if len(tasks) != 1 {
-		return ParsedExerciseArchive{}, archiveInvalid("the archive must hold exactly one task")
-	}
-	return tasks[0], nil
 }

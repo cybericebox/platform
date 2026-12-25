@@ -18,7 +18,7 @@ import (
 
 const archiveSchemaFile = brainFixtures + "/schema/cib-exercise-1.0.schema.json"
 
-// The committed schema is exactly what the generator writes from the structs of archive_v2.go; a changed struct fails here
+// The committed schema is exactly what the generator writes from the structs of internal/exercisedoc; a changed struct fails here
 // until `go generate ./internal/useCase/exercise` (or -update-brain-fixtures) rewrites the file.
 func TestArchiveSchemaIsUpToDate(t *testing.T) {
 	got, err := exercise.ArchiveDocumentSchema()

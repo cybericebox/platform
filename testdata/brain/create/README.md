@@ -95,7 +95,7 @@ same bytes are stored once. A new task has one version, so `files/v1/...`.
 ## cib-exercise/2.0
 
 `exercise-2.0.json` is a hand-written example with every kind of task; the files it names are in `files/`. Its schema is
-`../schema/cib-exercise-2.0.schema.json` (the 1.0 schema file stays as it is).
+`pkg/exercisecheck/cib-exercise-2.0.schema.json` (the 1.0 schema file stays as it is).
 
 ### What differs from 1.0
 

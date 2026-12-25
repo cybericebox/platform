@@ -14,6 +14,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/exercisedoc"
 	"github.com/cybericebox/backend/internal/model"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
@@ -22,15 +23,10 @@ import (
 // The sources of a module travel in the reserved folder sources/ of its task folder. No document may link a file in
 // it, so none of them can reach a participant; the platform keeps them as one private zip with the version.
 const (
-	sourcesFolder   = "sources"
-	sourcesPrefix   = sourcesFolder + "/"
+	sourcesFolder   = exercisedoc.SourcesFolder
+	sourcesPrefix   = exercisedoc.SourcesPrefix
 	sourcesPackName = "sources.zip"
 )
-
-// inSources tells whether a path relative to a task folder is the reserved folder or lies in it.
-func inSources(name string) bool {
-	return name == sourcesFolder || strings.HasPrefix(name, sourcesPrefix)
-}
 
 // sourceEntries tells which archive paths are sources: those under sources/ of a task folder. A document that lies
 // there (source code may well hold an exercise.json) marks no task folder.
