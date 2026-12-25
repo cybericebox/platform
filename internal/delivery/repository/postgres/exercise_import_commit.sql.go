@@ -136,7 +136,7 @@ WITH ex AS (SELECT id, draft_version_id, published_version_id
                  -- index "one published per exercise" in the same instant,
                  -- raising a spurious 23505 even though the end state is valid.
                  AND (SELECT count(*) FROM demoted) IS NOT NULL
-             RETURNING exercise_versions.id, exercise_versions.exercise_id, exercise_versions.status, exercise_versions.admin_note, exercise_versions.variants, exercise_versions.created_at, exercise_versions.created_by, exercise_versions.published_at, exercise_versions.label, exercise_versions.name, exercise_versions.description, exercise_versions.tags, exercise_versions.updated_at, exercise_versions.updated_by, exercise_versions.narrative, exercise_versions.avg_difficulty),
+             RETURNING exercise_versions.id, exercise_versions.exercise_id, exercise_versions.status, exercise_versions.admin_note, exercise_versions.variants, exercise_versions.created_at, exercise_versions.created_by, exercise_versions.published_at, exercise_versions.label, exercise_versions.name, exercise_versions.description, exercise_versions.tags, exercise_versions.updated_at, exercise_versions.updated_by, exercise_versions.narrative, exercise_versions.avg_difficulty, exercise_versions.sources),
      pointers AS (
          UPDATE exercises
              SET published_version_id = (SELECT promoted.id FROM promoted),
@@ -146,7 +146,7 @@ WITH ex AS (SELECT id, draft_version_id, published_version_id
                  tags = (SELECT promoted.tags FROM promoted)
              WHERE exercises.id = (SELECT ex.id FROM ex)
                  AND EXISTS (SELECT 1 FROM promoted))
-SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty FROM promoted
+SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty, sources FROM promoted
 `
 
 type PublishValidatedExerciseDraftParams struct {
@@ -178,6 +178,7 @@ type PublishValidatedExerciseDraftRow struct {
 	UpdatedBy     uuid.NullUUID      `json:"updated_by"`
 	Narrative     []byte             `json:"narrative"`
 	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
+	Sources       []byte             `json:"sources"`
 }
 
 // Atomic family transition: demote the current published row, promote the
@@ -213,6 +214,7 @@ func (q *Queries) PublishValidatedExerciseDraft(ctx context.Context, arg Publish
 		&i.UpdatedBy,
 		&i.Narrative,
 		&i.AvgDifficulty,
+		&i.Sources,
 	)
 	return i, err
 }

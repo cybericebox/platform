@@ -19,6 +19,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	mediaUseCase "github.com/cybericebox/backend/internal/useCase/media"
 	appErr "github.com/cybericebox/backend/pkg/err"
@@ -27,7 +28,10 @@ import (
 type exportExercisesRequest struct {
 	IDs            []uuid.UUID `json:"IDs" binding:"required,min=1,max=100"`
 	IncludeSecrets bool        `json:"IncludeSecrets"`
-	Password       string      `json:"Password"`
+	// IncludeSources writes the source code the modules were built from into sources/. It is secret-level: the same
+	// right, confirmation and password as for secrets, with or without them.
+	IncludeSources bool   `json:"IncludeSources"`
+	Password       string `json:"Password"`
 	// IncludeImages writes the platform images of the devices into the archive (with images, up to 10 GiB): the export
 	// then runs in the background, 202 {JobID}.
 	IncludeImages bool `json:"IncludeImages"`
@@ -69,8 +73,9 @@ func (h *Handler) export(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	if req.IncludeSecrets && strings.TrimSpace(req.Password) == "" {
-		response.AbortWithBadRequest(ctx, fmt.Errorf("a password is required when exporting secrets"))
+	protected := req.IncludeSecrets || req.IncludeSources
+	if protected && strings.TrimSpace(req.Password) == "" {
+		response.AbortWithBadRequest(ctx, fmt.Errorf("a password is required when exporting secrets or sources"))
 		return
 	}
 	// Every task of the selection, before anything is read or recorded.
@@ -78,7 +83,16 @@ func (h *Handler) export(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	if req.IncludeSecrets {
+	if protected {
+		// The journal says what left beside the content.
+		var included []string
+		if req.IncludeSecrets {
+			included = append(included, "secrets")
+		}
+		if req.IncludeSources {
+			included = append(included, "sources")
+		}
+		audit.SetChanges(ctx, []adminAuditUseCase.Change{{Field: "Included", After: included}})
 		if err := h.useCase.AuthorizeExportSecrets(ctx.Request.Context(), exerciseUseCase.Actor{UserID: claims.UserID}, req.IDs); err != nil {
 			response.AbortWithError(ctx, err)
 			return
@@ -97,7 +111,7 @@ func (h *Handler) export(ctx *gin.Context) {
 			response.AbortWithError(ctx, err)
 			return
 		}
-		archive, err := h.useCase.ExportExerciseArchive(ctx, id, exerciseUseCase.ExportOptions{IncludeSecrets: req.IncludeSecrets, Password: req.Password}, lim)
+		archive, err := h.useCase.ExportExerciseArchive(ctx, id, exerciseUseCase.ExportOptions{IncludeSecrets: req.IncludeSecrets, IncludeSources: req.IncludeSources, Password: req.Password}, lim)
 		if err != nil {
 			response.AbortWithError(ctx, err)
 			return
@@ -107,7 +121,7 @@ func (h *Handler) export(ctx *gin.Context) {
 	name, contents := archiveFilename(items[0].Name), items[0].Archive
 	if len(items) > 1 {
 		password := ""
-		if req.IncludeSecrets {
+		if protected {
 			password = req.Password
 		}
 		// One zip, one folder per task, one root manifest.json.
@@ -156,7 +170,7 @@ func (h *Handler) startImageExport(ctx *gin.Context, user uuid.UUID, req exportE
 		name = "exercises.cybericebox.zip"
 	}
 	jobID, err := h.useCase.StartArchiveExport(ctx, exerciseUseCase.StartExportInput{
-		IDs: req.IDs, IncludeSecrets: req.IncludeSecrets, Password: req.Password, FileName: name, CreatedBy: user,
+		IDs: req.IDs, IncludeSecrets: req.IncludeSecrets, IncludeSources: req.IncludeSources, Password: req.Password, FileName: name, CreatedBy: user,
 	})
 	if err != nil {
 		response.AbortWithError(ctx, err)

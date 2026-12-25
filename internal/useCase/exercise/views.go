@@ -98,6 +98,8 @@ type ExerciseScopeView struct {
 	// HasMissingSecrets: the visible version has secret variables with no value yet ("created automatically, these values are
 	// still needed"); the version page lists them.
 	HasMissingSecrets bool
+	// Sources says what sources the working copy keeps; nil without them and for whoever may not edit the module.
+	Sources *SourcesView
 	// Resources is the total of the published version (min and max over its variants); zero without one.
 	// ResourceHeavy: an approved elevation holds a device of the published version above the platform frame.
 	Resources     ResourceRange
@@ -108,6 +110,12 @@ type ExerciseScopeView struct {
 	WithoutFlag       int
 	PendingProposalID *uuid.UUID
 	Permissions       ExercisePermissions
+}
+
+// SourcesView is what is shown of the sources: never their names or content.
+type SourcesView struct {
+	Files int
+	Size  int64
 }
 
 type EventRef struct {

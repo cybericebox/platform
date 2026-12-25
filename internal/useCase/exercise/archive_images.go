@@ -177,8 +177,9 @@ func readEntry(budget *archiveBudget, count int, e zipEntry) ([]byte, error) {
 // readDocuments reads the exercise.json / exercise.yaml entries.
 func readDocuments(names []string, byName map[string]zipEntry, count int, budget *archiveBudget) (map[string][]byte, error) {
 	files := map[string][]byte{}
+	isSource := sourceEntries(names)
 	for _, name := range names {
-		if !isDocumentEntry(name) {
+		if !isDocumentEntry(name) || isSource(name) {
 			continue
 		}
 		body, err := readEntry(budget, count, byName[name])

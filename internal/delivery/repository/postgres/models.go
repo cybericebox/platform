@@ -974,6 +974,7 @@ type ExerciseVersion struct {
 	UpdatedBy     uuid.NullUUID      `json:"updated_by"`
 	Narrative     []byte             `json:"narrative"`
 	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
+	Sources       []byte             `json:"sources"`
 }
 
 type File struct {

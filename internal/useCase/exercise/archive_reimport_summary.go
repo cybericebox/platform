@@ -64,6 +64,11 @@ func (u *ExerciseUseCase) importSummary(ctx context.Context, parsed ParsedExerci
 			return summary, model.ErrPlatform.WithError(err).WithMessage("Failed to compare import attachments").Err()
 		}
 	}
+	// Sources are replaced with the content. An edit export never carries them, so it cannot change them by leaving
+	// them out.
+	if (len(parsed.Sources) > 0 || parsed.EditBase.VersionID == uuid.Nil) && sourcesFingerprint(parsed.Sources) != target.SourcesHash() {
+		summary.MetadataChanged = true
+	}
 	if narrativeChanged(source.Narrative, target.Narrative, sourceHashes, targetHashes) {
 		summary.MetadataChanged = true
 	}

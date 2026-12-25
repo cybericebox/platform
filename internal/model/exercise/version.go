@@ -241,6 +241,8 @@ type ExerciseVersion struct {
 	Label string
 	// Narrative is the cover, the story and the solution text of the version (see Narrative).
 	Narrative Narrative
+	// Sources is the source code the module was built from (nil: none). Secret-level: see Sources.
+	Sources *Sources
 
 	Variants []Variant
 

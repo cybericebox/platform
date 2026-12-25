@@ -34,6 +34,9 @@ type archiveManifest struct {
 }
 type ExportOptions struct {
 	IncludeSecrets bool
+	// IncludeSources writes the sources of the working copy into sources/. They are secret-level: whoever asks needs
+	// what secret values need, and the archive is protected the same way.
+	IncludeSources bool
 	Password       string
 	// IncludeImages writes the platform images of the devices into the archive ("with images"). Up to 10 GiB, so only
 	// the background export (StartArchiveExport) takes it; ExportExerciseArchive refuses it.
@@ -41,6 +44,10 @@ type ExportOptions struct {
 	// edit is the base recorded in an export made for editing (ExportTaskVersionForEdit).
 	edit *archiveEditV2
 }
+
+// protected tells whether the archive must be encrypted with the password.
+func (o ExportOptions) protected() bool { return o.IncludeSecrets || o.IncludeSources }
+
 type exportedFile struct {
 	Name        string `json:"name"`
 	ContentType string `json:"content_type"`
@@ -56,7 +63,9 @@ type ParsedExerciseArchive struct {
 	Exercise exerciseModel.Exercise
 	Versions []exerciseModel.ExerciseVersion
 	// Files are the task folder's entries, paths relative to it.
-	Files    map[string][]byte
+	Files map[string][]byte
+	// Sources are the entries of sources/, paths relative to it.
+	Sources  map[string][]byte
 	FileMeta map[uuid.UUID]exportedFile
 	// FilePaths maps each imported file id to the first folder path linking those bytes.
 	FilePaths map[uuid.UUID]string
@@ -144,6 +153,7 @@ func parseTaskFolder(files map[string][]byte, images map[string]*archiveImageFil
 	if err != nil {
 		return ParsedExerciseArchive{}, err
 	}
+	parsed.Sources = takeSources(files)
 	for _, version := range parsed.Versions {
 		if err = contentMedia(version.Variants, archiveFiles{&parsed}); err != nil {
 			return ParsedExerciseArchive{}, err
@@ -416,6 +426,16 @@ func variantPath(variants []exerciseModel.Variant, number int, device any) strin
 }
 
 func (u *ExerciseUseCase) copyImportedAttachments(ctx context.Context, parsed *ParsedExerciseArchive, createdBy uuid.UUID) error {
+	packed, err := u.storeSources(ctx, parsed.Sources)
+	if err != nil {
+		return err
+	}
+	// Without sources in the archive a version keeps what the caller put on it (an edit that was given none).
+	for i := range parsed.Versions {
+		if packed != nil {
+			parsed.Versions[i].Sources = packed
+		}
+	}
 	needed := map[uuid.UUID]bool{}
 	for _, version := range parsed.Versions {
 		for _, id := range version.FileIDs() {
@@ -555,7 +575,7 @@ type mediaArchiveReader interface {
 	StreamFile(context.Context, uuid.UUID) (io.ReadCloser, mediaModel.File, error)
 }
 
-// ExportExerciseArchive writes one task as an archive: exercise.json (schema cib-exercise/1.0), every attachment
+// ExportExerciseArchive writes one task as an archive (with opts.IncludeSources also sources/): exercise.json (schema cib-exercise/1.0), every attachment
 // once per content (SHA-256) at the path assignExportPaths gives it under files/, and manifest.json. With
 // secrets the archive is AES-protected and secret values are written in plain text only inside it. lim are the
 // archive limits of the whole export (several tasks of one request share one set).
@@ -571,7 +591,7 @@ func (u *ExerciseUseCase) ExportExerciseArchive(ctx context.Context, id uuid.UUI
 		return nil, err
 	}
 	var archive []byte
-	if opts.IncludeSecrets {
+	if opts.protected() {
 		archive, err = BuildProtectedArchiveV1(plan.Contents, opts.Password)
 	} else {
 		archive, err = BuildArchiveV1(plan.Contents)
@@ -700,6 +720,18 @@ func (u *ExerciseUseCase) planExportVersions(ctx context.Context, id, only uuid.
 		return exportPlan{}, err
 	}
 	contents["exercise.json"] = document
+	if opts.IncludeSources {
+		// The sources of the version an import of this archive would bring.
+		if index := workingImportVersion(versions); index >= 0 && versions[index].Sources != nil {
+			sources, readErr := u.readSources(ctx, *versions[index].Sources, lim)
+			if readErr != nil {
+				return exportPlan{}, readErr
+			}
+			for name, body := range sources {
+				contents[sourcesPrefix+name] = body
+			}
+		}
+	}
 	return exportPlan{Name: e.Name, Contents: contents, Images: images}, nil
 }
 
@@ -1143,8 +1175,9 @@ func validateArchiveManifest(files map[string][]byte) (map[string][]byte, error)
 // image file is not hashed here, its checksum is kept on it for the import, which hashes it while reading it.
 func validateArchiveManifestWith(files map[string][]byte, images map[string]*archiveImageFile) (map[string][]byte, error) {
 	var manifests []string
+	isSource := sourceEntries(sortedArchiveNames(files))
 	for name := range files {
-		if isArchiveManifest(name, files) {
+		if isArchiveManifest(name, files) && !isSource(name) {
 			manifests = append(manifests, name)
 		}
 	}

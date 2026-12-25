@@ -483,7 +483,7 @@ func (u *EventUseCase) ForkEventExercise(ctx context.Context, eventID, eventExer
 	}
 	version := exerciseModel.ExerciseVersion{ID: uuid.Must(uuid.NewV7()), ExerciseID: fork.ID, Status: exerciseModel.VersionStatusPublished,
 		Name: fork.Name, Description: fork.Description, Tags: fork.Tags,
-		AdminNote: pinned.AdminNote, Narrative: pinned.Narrative, Variants: pinned.Variants, CreatedAt: now, CreatedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, PublishedAt: &now}
+		AdminNote: pinned.AdminNote, Narrative: pinned.Narrative, Sources: pinned.Sources, Variants: pinned.Variants, CreatedAt: now, CreatedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, PublishedAt: &now}
 	// The copy carries the pinned topology, so it asks for what the task asks for now; the gate still looks.
 	if err = u.requireReservedForChange(ctx, eventID, link, version, now); err != nil {
 		return EventExerciseView{}, err

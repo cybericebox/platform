@@ -36,6 +36,8 @@ import (
 
 // fakeUC satisfies exerciseHandler.IUseCase.
 type fakeUC struct {
+	// secretsErr refuses what is secret-level in an export.
+	secretsErr error
 	runChecks string
 	reimport  previewCalls
 	// deployLength is the run length the last deploy asked for.
@@ -1954,7 +1956,7 @@ func (f *fakeUC) AuthorizeImport(ctx context.Context, actor exerciseUseCase.Acto
 	return exerciseModel.ErrExerciseForbidden.Err()
 }
 func (f *fakeUC) AuthorizeExportSecrets(context.Context, exerciseUseCase.Actor, []uuid.UUID) error {
-	return nil
+	return f.secretsErr
 }
 
 func (f *fakeUC) AuthorizeExport(ctx context.Context, actor exerciseUseCase.Actor, ids []uuid.UUID) error {

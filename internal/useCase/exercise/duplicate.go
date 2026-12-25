@@ -20,7 +20,7 @@ const maxCopyNames = 20
 
 // DuplicateExercise copies a module for somebody who reads it in full and may create modules where it lives: a new
 // closed module with a draft of its content (the working copy), without access lists, history or usage. The secret
-// values travel only when the actor may change the original; otherwise the copy asks for them again, so copying never
+// values and the sources travel only when the actor may change the original; otherwise the copy asks for them again, so copying never
 // gives a reader of a module the use of its secrets.
 func (u *ExerciseUseCase) DuplicateExercise(ctx context.Context, actor Actor, id uuid.UUID, name string) (ExerciseView, error) {
 	read, err := u.AuthorizeExercise(ctx, actor, id, ActionRead)
@@ -63,11 +63,11 @@ func (u *ExerciseUseCase) DuplicateExercise(ctx context.Context, actor Actor, id
 		return ExerciseView{}, err
 	}
 	if content != nil {
-		variants := content.Variants
+		variants, sources := content.Variants, content.Sources
 		if _, writeErr := u.AuthorizeExercise(ctx, actor, id, ActionWrite); writeErr != nil {
-			variants = maskSecrets(variants)
+			variants, sources = maskSecrets(variants), nil
 		}
-		if err = u.insertCopyDraft(ctx, created, *content, variants, actor.UserID); err != nil {
+		if err = u.insertCopyDraft(ctx, created, *content, variants, sources, actor.UserID); err != nil {
 			if _, deleteErr := u.exercises.Delete(ctx, created.ID); deleteErr != nil {
 				return ExerciseView{}, errors.Join(err, deleteErr)
 			}
@@ -124,11 +124,11 @@ func numberedName(name string, n int) string {
 }
 
 // insertCopyDraft stores the content as the draft of the copy.
-func (u *ExerciseUseCase) insertCopyDraft(ctx context.Context, copyOf exerciseModel.Exercise, content exerciseModel.ExerciseVersion, variants []exerciseModel.Variant, by uuid.UUID) error {
+func (u *ExerciseUseCase) insertCopyDraft(ctx context.Context, copyOf exerciseModel.Exercise, content exerciseModel.ExerciseVersion, variants []exerciseModel.Variant, sources *exerciseModel.Sources, by uuid.UUID) error {
 	version := exerciseModel.ExerciseVersion{
 		ID: uuid.Must(uuid.NewV7()), ExerciseID: copyOf.ID, Status: exerciseModel.VersionStatusDraft,
 		Name: copyOf.Name, Description: copyOf.Description, Tags: copyOf.Tags,
-		AdminNote: content.AdminNote, Narrative: content.Narrative, Variants: variants, CreatedAt: time.Now(),
+		AdminNote: content.AdminNote, Narrative: content.Narrative, Sources: sources, Variants: variants, CreatedAt: time.Now(),
 		CreatedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil},
 	}
 	if _, err := u.exercises.InsertImportedVersion(ctx, version); err != nil {

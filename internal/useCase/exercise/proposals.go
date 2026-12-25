@@ -118,7 +118,7 @@ func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, prop
 	version := exerciseModel.ExerciseVersion{
 		ID: uuid.Must(uuid.NewV7()), ExerciseID: created.ID, Status: exerciseModel.VersionStatusPublished,
 		Name: created.Name, Description: created.Description, Tags: created.Tags,
-		AdminNote: published.AdminNote, Narrative: published.Narrative, Variants: published.Variants, CreatedAt: now,
+		AdminNote: published.AdminNote, Narrative: published.Narrative, Sources: published.Sources, Variants: published.Variants, CreatedAt: now,
 		CreatedBy: uuid.NullUUID{UUID: actor.UserID, Valid: actor.UserID != uuid.Nil}, PublishedAt: &now,
 	}
 	if _, err = u.exercises.InsertImportedVersion(ctx, version); err != nil {

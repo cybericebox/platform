@@ -90,12 +90,13 @@ func checkArchiveEntry(raw string, mode fs.FileMode, seen map[string][]byte) (na
 func splitTaskFolders(files map[string][]byte) ([]taskFolder, error) {
 	kept := make(map[string][]byte, len(files))
 	prefixes := map[string]bool{}
+	isSource := sourceEntries(sortedArchiveNames(files))
 	for name, body := range files {
 		if isArchiveLitter(name) {
 			continue
 		}
 		kept[name] = body
-		if base := path.Base(name); base == "exercise.json" || base == "exercise.yaml" {
+		if base := path.Base(name); (base == "exercise.json" || base == "exercise.yaml") && !isSource(name) {
 			dir := path.Dir(name)
 			if dir == "." {
 				dir = ""
@@ -197,6 +198,8 @@ func checkLinkPath(file string) (string, error) {
 		return "", archivePathInvalid(file, "reserved file")
 	case !safeArchivePath(clean):
 		return "", archivePathInvalid(file, "unsafe path")
+	case inSources(clean):
+		return "", archivePathInvalid(file, "reserved folder")
 	}
 	return clean, nil
 }
@@ -261,7 +264,7 @@ func (l *archiveLinks) sourceSize(ref exerciseModel.AttachmentRef) (int64, error
 // orphan reports the first (alphabetical) folder file the document does not link to.
 func (l *archiveLinks) orphan() error {
 	for _, name := range sortedArchiveNames(l.files) {
-		if name == "exercise.json" || name == "exercise.yaml" || l.linked[name] {
+		if name == "exercise.json" || name == "exercise.yaml" || l.linked[name] || strings.HasPrefix(name, sourcesPrefix) {
 			continue
 		}
 		return archiveFileUnlinked(name)
