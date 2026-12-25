@@ -1,0 +1,88 @@
+"use client"
+import { useEffect, useRef, useState } from "react"
+import { usePathname } from "next/navigation"
+import { Sidebar } from "./Sidebar"
+import { TopBar } from "./TopBar"
+import { useRole } from "@/lib/useRole"
+import { t } from "@/i18n/t"
+import { PageLoader } from "@/components/ui/spinner"
+import { ErrorPage } from "@/components/ErrorPage"
+import { SiteBannerBar } from "./SiteBanner"
+import { NoAccessScreen } from "./NoAccessScreen"
+import { SignInRedirect } from "./SignInRedirect"
+import { MobileDrawer } from "./MobileDrawer"
+import { PageTitleContext, type PageMeta } from "./PageTitle"
+import type { Crumb } from "@/components/ui/breadcrumbs"
+import { routeTitleKey } from "./routeTitles"
+import { useMediaQuery } from "./useMediaQuery"
+
+export function AdminShell({ children }: { children: React.ReactNode }) {
+  const { role, isLoading, error, retry } = useRole()
+  const pathname = usePathname()
+  const [menuOpen, setMenuOpen] = useState(false)
+  // The phone menu opens under the header: its top is the bottom edge of the top bar (banners included), read when it
+  // opens and on resize (the page behind does not scroll while it is open, so the header cannot move otherwise).
+  const topBarRef = useRef<HTMLElement>(null)
+  const [menuTop, setMenuTop] = useState(0)
+  const measureMenuTop = () => setMenuTop(Math.max(0, Math.round(topBarRef.current?.getBoundingClientRect().bottom ?? 0)))
+  useEffect(() => {
+    if (!menuOpen) return
+    window.addEventListener("resize", measureMenuTop)
+    return () => window.removeEventListener("resize", measureMenuTop)
+  }, [menuOpen])
+  const desktop = useMediaQuery("(min-width: 768px)")
+  // A page that knows its own title and trail (PageHeader with an event name) reports them; otherwise the route's section title is used.
+  const [pageMeta, setPageMeta] = useState<PageMeta | null>(null)
+  const pageTitle = pageMeta?.title ?? null
+  const sectionKey = routeTitleKey(pathname)
+  const sectionTitle = sectionKey ? t(sectionKey) : null
+  useEffect(() => {
+    const page = pageTitle ?? sectionTitle
+    document.title = page ? t("admin.title.template", { page }) : t("meta.title")
+  }, [pageTitle, sectionTitle])
+
+  // The drawer only exists on narrow screens: widening the window closes it.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reacts to the breakpoint, an external browser state
+    if (desktop) setMenuOpen(false)
+  }, [desktop])
+
+  // Top bar trail: the page's own crumbs, else just the section as plain text (a top-level page never links to itself).
+  const crumbs: readonly Crumb[] = pageMeta?.crumbs ?? [{ label: sectionTitle ?? t("admin.shell.title") }]
+
+  if (isLoading) {
+    return <PageLoader label={t("admin.loading")} />
+  }
+
+  // The session check failed (5xx / network error): never the endless loader, the 500 page with a retry.
+  if (error) {
+    return <ErrorPage mode="page" status={500} title={t("error.page.title")} text={t("error.page.body")} error={error} report onRetry={retry} />
+  }
+
+  // Not authenticated (401) → straight to the id sign-in with return_to, behind the loader.
+  if (role === null) {
+    return <SignInRedirect />
+  }
+
+  // Authenticated but unprivileged (403) → the no-access screen (do NOT loop to sign-in).
+  if (role === "user") {
+    return <NoAccessScreen />
+  }
+
+  return (
+    <PageTitleContext.Provider value={setPageMeta}>
+      <div className="flex h-dvh flex-col overflow-hidden bg-background">
+        <SiteBannerBar />
+        <div className="flex min-h-0 flex-1">
+          <a className="ib-skip" href="#main">{t("admin.shell.skip")}</a>
+          {desktop && <Sidebar />}
+          {!desktop && <MobileDrawer open={menuOpen} onOpenChange={setMenuOpen} top={menuTop} />}
+          <div className="flex min-w-0 flex-1 flex-col bg-[var(--ib-surface)]">
+            <TopBar ref={topBarRef} crumbs={crumbs} menuOpen={menuOpen} onMenuClick={() => { measureMenuTop(); setMenuOpen((open) => !open) }} />
+            <main id="main" tabIndex={-1} data-admin-scroll-root className="min-h-0 flex-1 overflow-auto bg-background p-4 md:p-6">{children}</main>
+          </div>
+        </div>
+      </div>
+    </PageTitleContext.Provider>
+  )
+}

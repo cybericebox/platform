@@ -1,0 +1,142 @@
+/* App-level additions to the design system copies in src/styles/ds (those are never edited by hand). */
+
+/* The app loads Geist through next/font. */
+:root {
+  --ib-font: var(--font-geist-sans), "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ib-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+/* Wordmark accent on the light and the brand surfaces. */
+:root, [data-theme="light"] { --ib-ice: #1070A0; }
+[data-theme="dark"] { --ib-ice: #7FD0FA; }
+:root { --ib-ice-on-brand: #7FD0FA; }
+
+/* Focus and #anchors are never hidden under the sticky top bar (DS base.css). */
+html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
+
+/* Skip link: first focusable element of the shell, the target is <main id="main" tabindex="-1"> (DS base.css). */
+.ib-skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ib-skip {
+  position: fixed; top: var(--ib-2); left: var(--ib-2); z-index: 2000; display: inline-flex; align-items: center;
+  height: var(--ib-control-h-lg); padding: 0 var(--ib-4); border: 1px solid var(--ib-line); border-radius: var(--ib-r);
+  background: var(--ib-raised); color: var(--ib-ink); font: var(--ib-w-medium) var(--ib-fs-14)/1 var(--ib-font); text-decoration: none;
+}
+[tabindex="-1"]:focus { outline: none; }
+
+/* iOS zooms the page into a text field under 16px; on touch the fields are 16px (DS input.css; contenteditable and the
+   44px tap targets are in admin-touch.css). */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), textarea, select { font-size: var(--ib-fs-16); }
+}
+
+/* Tables (DS table.css): header 13/500, rows 40px, cells 14. Base layer, so a utility class on one table still wins. */
+@layer base {
+  th { font-size: var(--ib-fs-13); font-weight: var(--ib-w-medium); }
+  td { font-size: var(--ib-fs-14); }
+  tbody tr { height: var(--ib-row-h); }
+}
+
+/* Tabs: the selected tab must stand out from the others in both themes (DS tabs.css keeps ink on dim, which is
+   too close in the dark theme). Tokens: selected text and underline are the strongest ink; the underline is 3px. */
+:root, [data-theme="light"] { --ib-tab-on: var(--ib-ink); --ib-tab-on-line: var(--ib-action); }
+[data-theme="dark"] { --ib-tab-on: #FFFFFF; --ib-tab-on-line: #FFFFFF; }
+.ib-tabs > [role="tab"][aria-selected="true"],
+.ib-tabs > a[aria-current="page"] { color: var(--ib-tab-on); border-bottom-color: var(--ib-tab-on-line); border-bottom-width: 3px; }
+
+/* Route tabs: links that look like the DS tabs (settings sub-pages). */
+.ib-tabs > a {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 44px; padding: 0; margin-bottom: -1px;
+  border-bottom: 2px solid transparent; color: var(--ib-dim); font: var(--ib-w-medium) var(--ib-fs-14)/var(--ib-lh-ui) var(--ib-font);
+  white-space: nowrap; text-decoration: none;
+  transition: color var(--ib-dur-fast) var(--ib-ease), border-color var(--ib-dur-fast) var(--ib-ease);
+}
+.ib-tabs > a:hover { color: var(--ib-ink); border-bottom-color: var(--ib-line); }
+.ib-tabs > a[aria-current="page"] { font-weight: var(--ib-w-semibold); }
+.ib-tabs > a:focus-visible { outline: 2px solid var(--ib-action); outline-offset: 2px; border-radius: var(--ib-r-sm); }
+.ib-tabs.ib-tabs--scroll > a:focus-visible { outline-offset: -2px; }
+
+/* "Back" beside the primary action of ErrorPage: the DS .ib-link look (the app has no DS link copy). */
+.ib-error__back{color:var(--ib-action);font:inherit;font-weight:var(--ib-w-medium);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 70%,transparent);background:none;border:0;padding:0;cursor:pointer;border-radius:var(--ib-r-sm)}
+.ib-error__back:hover{color:var(--ib-action-hover);text-decoration-color:currentColor}
+.ib-error__back:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
+.ib-error__copy{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-left:var(--ib-1);vertical-align:middle;color:var(--ib-dim);background:none;border:0;border-radius:var(--ib-r-sm);cursor:pointer}
+.ib-error__copy:hover{color:var(--ib-ink)}
+.ib-error__copy:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
+
+/* Row actions stay reachable on a wide table: the actions column sticks to the right edge of the scroll area (DS
+   table.css). The cell is opaque (the card fill under the row hover), so scrolled cells never show through. */
+.ib-table :is(td, th).ib-table__actions { position: sticky; right: 0; }
+.ib-table th.ib-table__actions { z-index: 2; }
+.ib-table td.ib-table__actions { background: var(--card); }
+.ib-table tbody tr:hover td.ib-table__actions { background: linear-gradient(var(--ib-table-hover), var(--ib-table-hover)), var(--card); }
+
+/* .ib-table--cards: under 768px of table width every row becomes a card (name and actions on top, then the other
+   cells with their column name from data-label); the header turns into a wrapped row of sort buttons. Above it the
+   table is a normal table that scrolls sideways in its .ib-table-wrap. */
+@container (max-width: 767px) {
+  .ib-table--cards, .ib-table--cards > :is(thead, tbody) { display: block; }
+  .ib-table--cards > thead > tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ib-1) var(--ib-4); padding: var(--ib-2) var(--ib-3); background: var(--ib-table-head); border-bottom: 1px solid var(--ib-line); }
+  .ib-table--cards > thead th { position: static; height: auto; padding: 0; border: 0; background: none; }
+  .ib-table--cards > thead th.ib-table__actions { display: none; }
+  .ib-table--cards > tbody:not(.ib-table__state) > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ib-1) var(--ib-3); height: auto; padding: var(--ib-3); border-bottom: 1px solid var(--ib-line); }
+  .ib-table--cards > tbody:not(.ib-table__state) > tr:hover { background: var(--ib-table-hover); }
+  .ib-table--cards > tbody:not(.ib-table__state) > tr > td { display: block; grid-column: 1 / -1; height: auto; padding: 0; border: 0; white-space: normal; background: none; min-width: 0; max-width: none; overflow-wrap: anywhere; }
+  .ib-table--cards > tbody:not(.ib-table__state) > tr > td.ib-table__primary { grid-column: 1; }
+  .ib-table--cards > tbody:not(.ib-table__state) > tr > td.ib-table__actions { position: static; grid-column: 2; grid-row: 1; width: auto; }
+  .ib-table--cards > tbody:not(.ib-table__state) > tr > td[data-label]::before { content: attr(data-label) " · "; color: var(--ib-dim); }
+  .ib-table--cards > tbody.ib-table__state, .ib-table--cards > tbody.ib-table__state > tr, .ib-table--cards > tbody.ib-table__state > tr > td { display: block; }
+}
+
+/* Index table (docs/specs/UI-TABLES.md): the page is a column (header, filters, selection bar, table, pagination); from md
+   up the table fills the rest of the height and is the only scroll container, its sticky header stays on top and its
+   scrollbars are always drawn (the classic ones, so a mouse can drag them), not the hiding overlay ones. */
+.ib-index { display: flex; min-width: 0; min-height: 100%; flex-direction: column; gap: var(--ib-3); }
+.ib-index > .ib-page-header { margin-bottom: 0; }
+.ib-index .ib-page-header__filters { flex-wrap: wrap; }
+.ib-table-wrap--fill { overflow: auto; }
+@supports not selector(::-webkit-scrollbar) { .ib-table-wrap--fill { scrollbar-width: auto; scrollbar-color: var(--ib-dim) var(--ib-table-head); } }
+.ib-table-wrap--fill::-webkit-scrollbar { width: 12px; height: 12px; }
+.ib-table-wrap--fill::-webkit-scrollbar-track { background: var(--ib-table-head); }
+.ib-table-wrap--fill::-webkit-scrollbar-thumb { background: var(--ib-dim); border-radius: 6px; border: 2px solid var(--ib-table-head); }
+@media (min-width: 768px) {
+  .ib-index { height: 100%; min-height: 0; }
+  .ib-table-wrap--fill { flex: 1 1 0; min-height: 0; }
+}
+.ib-table td.ib-table__actions { white-space: nowrap; }
+/* Pinned left area: the select column and the identity column stay while the rest scrolls under them; a thin border
+   (no shadow) closes the area. The cells are opaque so scrolled cells never show through. */
+.ib-table :is(th, td).ib-table__select { position: sticky; left: 0; width: 44px; min-width: 44px; max-width: 44px; padding: 0 0 0 var(--ib-3); }
+.ib-table th.ib-table__select { z-index: 3; background: var(--ib-table-head); }
+.ib-table td.ib-table__select { z-index: 1; background: var(--card); }
+.ib-table :is(th, td).ib-table__pin { position: sticky; border-right: 1px solid var(--ib-line); }
+.ib-table--selectable :is(th, td).ib-table__pin { left: 44px; }
+.ib-table:not(.ib-table--selectable) :is(th, td).ib-table__pin { left: 0; }
+.ib-table th.ib-table__pin { z-index: 3; background: var(--ib-table-head); }
+.ib-table td.ib-table__pin { z-index: 1; background: var(--card); }
+.ib-table tbody tr:hover :is(td.ib-table__select, td.ib-table__pin) { background: linear-gradient(var(--ib-table-hover), var(--ib-table-hover)), var(--card); }
+.ib-person { display: flex; min-width: 0; align-items: center; gap: var(--ib-3); }
+
+/* Phone cards: nothing is pinned; the select box takes the card's first column, the identity the second. */
+@container (max-width: 767px) {
+  .ib-table--cards :is(th, td).ib-table__select, .ib-table--cards :is(th, td).ib-table__pin { position: static; width: auto; min-width: 0; max-width: none; border-right: 0; padding: 0; }
+  .ib-table--cards > tbody:not(.ib-table__state) > tr:has(> td.ib-table__select) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .ib-table--cards > tbody:not(.ib-table__state) > tr > td.ib-table__select { grid-column: 1; grid-row: 1; }
+  .ib-table--cards > tbody:not(.ib-table__state) > tr:has(> td.ib-table__select) > td.ib-table__primary { grid-column: 2; }
+  .ib-table--cards > tbody:not(.ib-table__state) > tr:has(> td.ib-table__select) > td.ib-table__actions { grid-column: 3; }
+}
+
+/* Resizable columns: a fixed layout, widths from the view. The grip sits on the header's right edge. */
+.ib-table--fixed { table-layout: fixed; }
+.ib-table--fixed :is(th, td):not(.ib-table__actions) { overflow: hidden; text-overflow: ellipsis; }
+.ib-resize { position: absolute; top: 0; right: 0; z-index: 4; width: 8px; height: 100%; cursor: col-resize; touch-action: none; }
+.ib-resize::after { content: ""; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 1px; background: var(--ib-line); }
+.ib-resize:hover::after, .ib-resize:focus-visible::after { background: var(--ib-action); width: 2px; left: 3px; }
+.ib-resize:focus-visible { outline: none; }
+@container (max-width: 767px) {
+  .ib-table--cards.ib-table--fixed { width: auto !important; min-width: 0 !important; }
+  .ib-table--cards colgroup { display: none; }
+  .ib-resize { display: none; }
+}
+
+/* Menu badge: a count beside a menu item (requests that wait for a decision). */
+.ib-admin-side__count { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: var(--ib-r-pill); background: var(--ib-on-brand); color: var(--ib-brand); font: var(--ib-w-semibold) var(--ib-fs-12)/20px var(--ib-font); text-align: center; font-variant-numeric: tabular-nums; }

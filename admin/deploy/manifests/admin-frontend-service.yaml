@@ -1,0 +1,11 @@
+kind: Service
+apiVersion: v1
+metadata:
+  name: admin-frontend
+  namespace: cybericebox
+spec:
+  ports:
+    - port: 8080
+      targetPort: 8080
+  selector:
+    app: admin-frontend
