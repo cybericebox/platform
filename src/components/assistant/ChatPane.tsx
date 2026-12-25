@@ -43,13 +43,21 @@ function CopyReply({ text }: { text: string }) {
 function Ideas({ state, onRetry, onPick }: { state: IdeasState; onRetry: () => void; onPick: (idea: Idea) => void }) {
   const t = useT()
   const [kind, setKind] = useState("all")
-  if (state.error) return <LoadError compact message={t("exercises.assistant.ideas.loadError")} error={state.error} onRetry={onRetry} />
-  if (state.items === null) return <LoadingArea compact label={t("admin.loading")} />
+  const title = <h2 className="text-sm font-medium text-foreground">{t("exercises.assistant.ideas.title")}</h2>
+  // The block has its title and its place from the start, so it is plain what is awaited and nothing jumps.
+  if (state.error || state.items === null) return <div className="flex w-full flex-col gap-3">
+    <div className="flex min-h-[var(--ib-control-h)] items-center">{title}</div>
+    <div className="flex min-h-44 items-center justify-center">
+      {state.error
+        ? <LoadError compact message={t("exercises.assistant.ideas.loadError")} error={state.error} onRetry={onRetry} />
+        : <LoadingArea compact message={t("exercises.assistant.ideas.loading")} />}
+    </div>
+  </div>
   const kinds = [...new Set(state.items.map((idea) => idea.kind))]
   const shown = state.items.filter((idea) => kind === "all" || idea.kind === kind)
   return <div className="flex w-full flex-col gap-3">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-sm font-medium text-foreground">{t("exercises.assistant.ideas.title")}</h2>
+    <div className="flex min-h-[var(--ib-control-h)] flex-wrap items-center justify-between gap-2">
+      {title}
       {kinds.length > 1 && <Segmented value={kind} onChange={setKind} ariaLabel={t("exercises.assistant.ideas.kind")}
         options={[{ value: "all", label: t("exercises.assistant.ideas.all") }, ...kinds.map((value) => ({ value, label: categoryName(value) }))]} />}
     </div>
@@ -170,7 +178,7 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
                   {!message.writing && message.text !== "" && <CopyReply text={message.text} />}
                 </div>}
             </li>)}
-            {waiting && <li className="flex"><Spinner size="sm" label={t("exercises.assistant.replying")} /></li>}
+            {waiting && <li className="flex items-center gap-2"><Spinner size="sm" label={t("exercises.assistant.replying")} /><span aria-hidden="true" className="text-sm text-muted-foreground">{t("exercises.assistant.replying")}</span></li>}
             {specReady && last?.role === "user" && !failure && <li className="text-sm leading-6 text-foreground">{t(messages.some((message) => message.code === "edit_loaded") ? "exercises.assistant.edit.specReady" : "exercises.assistant.specReady")}</li>}
             {failure && <li><FailureNote text={failure} /></li>}
           </ol>}
@@ -187,6 +195,7 @@ export function ChatPane({ messages, failure = null, attachments, attaching, ide
             </button>
           </li>)}
         </ul>}
+        {attaching && <p role="status" className="px-3 pt-2 text-xs text-muted-foreground">{t("exercises.assistant.attach.busy")}</p>}
         <div className="flex items-end gap-1 p-1.5">
           <input ref={picker} type="file" multiple hidden tabIndex={-1} onChange={(event) => pick(event.target.files)} />
           <Button type="button" variant="ghost" size="icon" className="shrink-0" disabled={closed} busy={attaching} onClick={() => picker.current?.click()}

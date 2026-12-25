@@ -7,7 +7,7 @@ import { formTask } from "@/test/editorFixtures"
 import { fetchDraftKey } from "@/api/me/draftKey"
 import { draftKeyState, getDraftKey, resetDraftKeyForTests } from "@/lib/draftKey"
 import {
-  clearPendingChanges, flushPendingSealing, markPendingBaseline, mergePendingDraft, movePendingChanges, openPendingSecrets, pendingBufferKey,
+  clearPendingChanges, flushPendingSealing, markPendingBaseline, mergePendingDraft, movePendingChanges, openPendingSecrets, pendingBufferKey, lostSecrets, pendingWriteLosesSecrets,
   PENDING_MAX_AGE_MS, pendingSecretFills, readPendingChanges, resetPendingBufferForTests, sweepPendingChanges, writePendingChanges, type PendingSecrets,
 } from "./exercisePendingBuffer"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
@@ -582,6 +582,38 @@ describe("exercise pending buffer: sealed secret values", () => {
     ])
     shown.Variants[0].Tasks[0].Check.Answer.Values = ["ICE{author}"]
     expect(pendingSecretFills(E1, shown, secrets).map((fill) => fill.path)).toEqual(["Variants.0.Topology.Devices.0.Bootstrap.Env.0.Value"])
+  })
+
+  it("says a secret is at risk until it is sealed, and never writes it in the clear", async () => {
+    await withKey()
+    writePendingChanges(E1, identity, secretDraft())
+    expect(pendingWriteLosesSecrets(E1)).toBe(true)
+    expect(JSON.parse(storage.get(E1)!).unsealed.length).toBeGreaterThan(0)
+    await flushPendingSealing()
+    expect(pendingWriteLosesSecrets(E1)).toBe(false)
+    expect(JSON.parse(storage.get(E1)!).unsealed).toBeUndefined()
+    expect(JSON.parse(storage.get(E1)!).held.length).toBeGreaterThan(0)
+    // Nothing secret changed: nothing is at risk at once.
+    writePendingChanges(E1, { ...identity, Name: "Renamed" }, secretDraft())
+    expect(pendingWriteLosesSecrets(E1)).toBe(false)
+    expect(storage.get(E1)).not.toContain("ICE{")
+  })
+
+  it("names the fields a restore left empty", async () => {
+    await withoutKey()
+    writePendingChanges(E1, identity, secretDraft())
+    expect(pendingWriteLosesSecrets(E1)).toBe(true)
+    const unkept = readPendingChanges(E1)!
+    expect(lostSecrets(unkept.draft, unkept, false)).toEqual({ lost: true, paths: expect.arrayContaining(["Variants.0.Tasks.0.Check.Answer.Values"]) })
+    await withKey()
+    resetPendingBufferForTests()
+    writePendingChanges(E1, identity, secretDraft())
+    await flushPendingSealing()
+    const sealed = readPendingChanges(E1)!
+    expect(lostSecrets(sealed.draft, sealed, false)).toEqual({ lost: false, paths: [] })
+    expect(lostSecrets(sealed.draft, sealed, true).paths).toContain("Variants.0.Tasks.0.Check.Answer.Values")
+    // The server's values fill the fields: still said, nothing to mark.
+    expect(lostSecrets(secretDraft(), sealed, true)).toEqual({ lost: true, paths: [] })
   })
 
   it("stops waiting for the key at the restore after about five seconds", async () => {

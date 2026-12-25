@@ -17,11 +17,11 @@ import {
   type DraftFormValues, type IdentityFormValues,
 } from "@/lib/exerciseSchemas"
 import {
-  applyPendingSecrets, clearPendingChanges, hasDraftContent, markPendingBaseline, mergePendingDraft, movePendingChanges, openPendingSecrets, pendingBufferKey,
-  pendingSecretFills, readPendingChanges, sweepPendingChanges, writePendingChanges, type OpenedSecrets, type PendingChanges,
+  applyPendingSecrets, clearPendingChanges, collectPendingSecrets, flushPendingSealing, hasDraftContent, lostSecrets, markPendingBaseline, mergePendingDraft, movePendingChanges, openPendingSecrets, pendingBufferKey,
+  pendingSecretFills, pendingWriteLosesSecrets, readPendingChanges, sweepPendingChanges, writePendingChanges, type OpenedSecrets, type PendingChanges,
 } from "@/lib/exercisePendingBuffer"
 import { clientKeyFills, ensureClientKeys } from "@/lib/clientKeys"
-import { currentDraftKey, startDraftKey, subscribeDraftKey } from "@/lib/draftKey"
+import { currentDraftKey, draftKeyState, startDraftKey, subscribeDraftKey } from "@/lib/draftKey"
 import { capturedDraftIds, savedSecretUpdates, serverIdUpdates } from "@/lib/serverIdUpdates"
 import { withLinkedMirrorMuted } from "@/lib/linkedMirrorMute"
 import type { ArchiveCommitInput } from "@/api/exercises/archiveImport"
@@ -92,6 +92,10 @@ export type ExerciseEditor = {
   readOnly: boolean
   /** A new task with content but no valid name yet: it lives only in this browser. */
   hasLocalDraft: () => boolean
+  /** A reload now would lose something: unsaved, and not (wholly) kept in this browser. Writes what waits first. */
+  reloadLoses: () => boolean
+  /** Waits for the sealing under way (the moment between a secret typed and kept). */
+  settleForReload: () => Promise<void>
 }
 
 /**
@@ -101,6 +105,13 @@ export type ExerciseEditor = {
 function isLeafChange(value: unknown, type: string | undefined): boolean {
   if (Array.isArray(value)) return value.length > 0 ? value.every((item) => item === null || typeof item !== "object") : type === "change"
   return value === null || typeof value !== "object"
+}
+
+const secretsSignature = (draft: DraftFormValues) => JSON.stringify(collectPendingSecrets(draft))
+
+/** The sealed part of an entry that will not be opened: another key, damaged, or a backend that hands out no key. */
+function unreadableSecrets(pending: PendingChanges, opened: OpenedSecrets): boolean {
+  return Boolean(pending.sealed) && (opened.status === "none" || (opened.status === "later" && draftKeyState() === "unsupported"))
 }
 
 function identityOf(exercise: Exercise, version?: Version): IdentityFormValues {
@@ -237,6 +248,9 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
 
   const rememberDraftVersion = useCallback((id: string) => { draftVersionIdRef.current = isStoredVersionId(id) ? id : "" }, [])
 
+  // The secret values of the last buffer write (or load): a change to them is buffered at once.
+  const bufferedSecretsRef = useRef(secretsSignature(emptyDraft()))
+
   const applyValues = useCallback((identity: IdentityFormValues, draft: DraftFormValues) => {
     suppressRef.current = true
     identityForm.reset(identity)
@@ -244,12 +258,21 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
     draftForm.reset(ensureClientKeys(draft))
     suppressRef.current = false
     lastSignatureRef.current = signature()
+    bufferedSecretsRef.current = secretsSignature(draftForm.getValues())
   }, [identityForm, draftForm, signature])
 
   const bufferKey = useCallback(() => userId ? pendingBufferKey(userId, exerciseIdRef.current) : null, [userId])
 
   // The sealed secret values of a restored buffer that could not be opened yet (no draft key): filled in when it arrives.
   const heldSecretsRef = useRef<{ key: string; pending: PendingChanges } | null>(null)
+
+  // What a restore could not bring back: said once, the empty fields marked.
+  const reportRestore = useCallback((pending: PendingChanges, unreadable: boolean, restoredMessage: string | null) => {
+    const { lost, paths } = lostSecrets(draftForm.getValues(), pending, unreadable)
+    if (!lost) { if (restoredMessage) toast.success(restoredMessage); return }
+    for (const path of paths) draftForm.setError(path as never, { type: "manual", message: t("admin.ex.restore.enterAgain") })
+    toast.warning(t(paths.length ? "admin.ex.restore.secretsLost" : "admin.ex.restore.secretsCheck"))
+  }, [draftForm, t])
 
   // The editor opened: this tab fetches its draft key (kept in memory only) and drops the user's expired browser drafts.
   useEffect(() => {
@@ -389,8 +412,11 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
     },
     writeBuffer: () => {
       const key = bufferKey()
-      if (key) writePendingChanges(key, identityForm.getValues(), draftForm.getValues())
+      if (!key) return false
+      bufferedSecretsRef.current = secretsSignature(draftForm.getValues())
+      return writePendingChanges(key, identityForm.getValues(), draftForm.getValues())
     },
+    isUrgent: () => secretsSignature(draftForm.getValues()) !== bufferedSecretsRef.current,
     clearBuffer: () => {
       const key = bufferKey()
       if (key) clearPendingChanges(key)
@@ -427,7 +453,7 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
           const key = pendingBufferKey(knownUserId, null)
           let pending = readPendingChanges(key)
           // A visit without typing leaves a blank form behind: nothing to restore, nothing to say.
-          const blank = pending !== null && !pending.sealed && !hasDraftContent(pending.identity, pending.draft)
+          const blank = pending !== null && !pending.sealed && !pending.unsealed && !hasDraftContent(pending.identity, pending.draft)
           if (pending && (!canWrite || blank)) clearPendingChanges(key)
           if (blank) pending = null
           const opened: OpenedSecrets = pending?.sealed && canWrite ? await openPendingSecrets(key, pending) : { status: "none" }
@@ -435,7 +461,7 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
             if (opened.status === "later") heldSecretsRef.current = { key, pending }
             applyValues(pending.identity, opened.status === "open" ? applyPendingSecrets(pending.draft, opened.secrets) : pending.draft)
             markPendingBaseline(key, draftForm.getValues())
-            toast.success(t("admin.ex.create.localOmitted"))
+            reportRestore(pending, unreadableSecrets(pending, opened), t("admin.ex.create.draftRestored"))
             optionsRef.current.onPendingRestored()
             setRestored(true)
           }
@@ -488,7 +514,7 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
           if (key && apply) markPendingBaseline(key, draftForm.getValues())
           setLoadState("ready")
           if (apply) {
-            toast.success(t("admin.exPage.toast.pendingRestored"))
+            reportRestore(pending, unreadableSecrets(pending, opened), t("admin.exPage.toast.pendingRestored"))
             optionsRef.current.onPendingRestored()
             setRestored(true)
           }
@@ -529,13 +555,16 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
       if (!held || !currentDraftKey()) return
       heldSecretsRef.current = null
       void openPendingSecrets(held.key, held.pending).then((opened) => {
-        if (opened.status !== "open" || !mountedRef.current) return
+        if (!mountedRef.current) return
+        // The key came and cannot open them (signed out since): say so now. What was unkept before was said at the restore.
+        if (opened.status === "none") { reportRestore({ ...held.pending, unsealed: [] }, true, null); return }
+        if (opened.status !== "open") return
         for (const item of pendingSecretFills(held.key, draftForm.getValues(), opened.secrets)) draftForm.setValue(item.path as never, item.value as never, { shouldDirty: true })
       })
     }
     fill()
     return subscribeDraftKey(fill)
-  }, [loadState, draftForm])
+  }, [loadState, draftForm, reportRestore])
 
   useEffect(() => {
     if (restored) autosave.markChanged()
@@ -616,6 +645,17 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
     const identity = identityForm.getValues()
     return !identitySchema.shape.Name.safeParse(identity.Name).success && hasDraftContent(identity, draftForm.getValues())
   }, [identityForm, draftForm])
+
+  const reloadLoses = useCallback(() => {
+    checkPendingRef.current()
+    if (!autosave.hasUnsaved()) return false
+    const draft = draftForm.getValues()
+    // A form changed and put back to blank holds nothing to lose.
+    if (!exerciseIdRef.current && !hasDraftContent(identityForm.getValues(), draft) && secretsSignature(draft) === secretsSignature(emptyDraft())) return false
+    const stored = autosave.settleBuffer()
+    const key = bufferKey()
+    return !stored || !key || pendingWriteLosesSecrets(key)
+  }, [autosave, identityForm, draftForm, bufferKey])
 
   const reloadWorkingCopy = useCallback(async () => {
     const id = exerciseIdRef.current
@@ -741,7 +781,7 @@ export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEd
 
   return {
     replacementActive, replacementRecovery, prepareImportReplacement, cancelImportReplacement, recordImportDispatch, reconcileImportReplacement,
-    loadState, loadError, retryLoad, exercise, setExercise, version, identityForm, draftForm, autosave: editorAutosave, saveErrorIssues: () => placedIssuesRef.current, getDraftVersionId, reloadWorkingCopy, readOnly, setElevation, hasLocalDraft,
+    loadState, loadError, retryLoad, exercise, setExercise, version, identityForm, draftForm, autosave: editorAutosave, saveErrorIssues: () => placedIssuesRef.current, getDraftVersionId, reloadWorkingCopy, readOnly, setElevation, hasLocalDraft, reloadLoses, settleForReload: flushPendingSealing,
     conflict, reloadAfterConflict,
   }
 }
