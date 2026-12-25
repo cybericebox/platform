@@ -1,0 +1,49 @@
+/* Event VPN window, kept local to this independently shipped frontend. */
+.vpn-dialog{display:flex;flex-direction:column;gap:0;width:480px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);padding:0;overflow:hidden;border-radius:var(--ib-r-lg);color:var(--ib-body);font-size:var(--ib-fs-14);box-shadow:var(--ib-shadow-overlay)}
+.vpn-dialog__head{display:flex;align-items:flex-start;gap:var(--ib-3);padding:var(--ib-5) var(--ib-6) 0;flex:none}
+.vpn-dialog__title{flex:1;min-width:0;font-size:var(--ib-fs-16);line-height:var(--ib-lh-ui);color:var(--ib-ink);overflow-wrap:anywhere}
+.vpn-dialog__close{width:32px;height:32px;flex:none;margin:-4px -8px 0 0;color:var(--ib-dim)}
+.vpn-dialog__close svg{width:18px;height:18px}
+.vpn-dialog__body{display:flex;flex-direction:column;gap:var(--ib-4);padding:var(--ib-5) var(--ib-6);overflow:auto;min-height:0}
+.vpn-dialog__status{display:flex;align-items:center;gap:var(--ib-2);color:var(--ib-dim)}
+.vpn-dialog__status[data-vpn="available"]{color:var(--ib-info,#1D5CB5)}
+[data-theme="dark"] .vpn-dialog__status[data-vpn="available"]{color:var(--ib-info,#8DB9F5)}
+.vpn-dialog__status[data-vpn="connected"]{color:var(--ib-ok)}
+.vpn-dialog__status svg{width:24px;height:24px;flex:none}
+.vpn-dialog__status strong{font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold);color:var(--ib-ink)}
+.vpn-dialog__instructions{border-bottom:1px solid var(--ib-line)}
+.vpn-dialog__instructions summary{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-6);padding:var(--ib-3) 0;list-style:none;cursor:pointer;color:var(--ib-ink);font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold);line-height:var(--ib-lh-ui);border-radius:var(--ib-r-sm)}
+.vpn-dialog__instructions summary::-webkit-details-marker{display:none}
+.vpn-dialog__instructions summary::marker{content:""}
+@media(hover:hover){.vpn-dialog__instructions summary:hover{color:var(--ib-action)}}
+.vpn-dialog__instructions summary:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
+.vpn-dialog__instructions summary svg{width:18px;height:18px;flex:none;color:var(--ib-dim);transition:transform var(--ib-dur) var(--ib-ease)}
+.vpn-dialog__instructions[open] summary svg{transform:rotate(180deg)}
+.vpn-dialog__instructions-body{display:grid;gap:var(--ib-3);padding:var(--ib-1) 0 var(--ib-4);text-wrap:pretty}
+.vpn-dialog__steps{list-style:decimal;margin:0;padding-left:20px;display:grid;gap:var(--ib-2);color:var(--ib-body);line-height:var(--ib-lh-body)}
+.vpn-dialog__steps a{color:var(--ib-action);text-decoration:underline;text-underline-offset:3px}
+.vpn-dialog__steps a svg{display:inline;vertical-align:-2px;width:14px;height:14px}
+.vpn-dialog__steps code{font:var(--ib-fs-13) var(--ib-mono);color:var(--ib-ink)}
+.vpn-dialog__methods{display:grid;gap:var(--ib-3)}
+.vpn-dialog__methods p{margin:var(--ib-1) 0 0}
+.vpn-dialog__note{margin:0;font-size:var(--ib-fs-12);color:var(--ib-dim)}
+.vpn-dialog__foot{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--ib-2);padding:var(--ib-4) var(--ib-6) var(--ib-5);border-top:0;flex:none}
+@media(max-width:480px){.vpn-dialog__head{padding:var(--ib-4) var(--ib-4) 0}.vpn-dialog__body{padding:var(--ib-4)}.vpn-dialog__foot{flex-direction:column-reverse;align-items:stretch;padding:var(--ib-3) var(--ib-4) var(--ib-4)}}
+@media(prefers-reduced-motion:reduce){.vpn-dialog__instructions summary svg{transition:none}}
+
+/* Copyable VPN commands: a quiet action beside the command; ping remains inline. */
+.vpn-command{position:relative}
+.vpn-command__block{display:flex;align-items:center;gap:var(--ib-2);margin-top:var(--ib-2);padding:var(--ib-2) var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-paper);min-width:0}
+.vpn-command__block pre{flex:1;min-width:0;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.vpn-command code{font:var(--ib-fs-13)/var(--ib-lh-body) var(--ib-mono);color:var(--ib-ink)}
+.vpn-command__button{display:inline-flex;align-items:center;justify-content:center;gap:var(--ib-1);width:32px;height:32px;flex:none;padding:0;border:0;border-radius:var(--ib-r-sm);background:transparent;color:var(--ib-dim);cursor:pointer;vertical-align:middle}
+.vpn-command__button svg{width:16px;height:16px;flex:none}
+.vpn-command__button--inline{width:auto;height:auto;min-height:28px;padding:0 var(--ib-1);margin:0 calc(-1 * var(--ib-1));color:var(--ib-ink);text-align:left}
+.vpn-command__button--inline code{overflow-wrap:anywhere}
+.vpn-command__button:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
+@media(hover:hover){.vpn-command__button:hover{background:var(--ib-hover);color:var(--ib-action)}}
+.vpn-command__button.is-copied,.vpn-command__button--inline.is-copied code{color:var(--ib-ok)}
+.vpn-command__feedback{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.vpn-command__error{display:block;margin-top:var(--ib-1);font-size:var(--ib-fs-12);color:var(--ib-danger)}
+.vpn-dialog__wait{display:grid;gap:var(--ib-2);line-height:var(--ib-lh-body);text-wrap:pretty}
+.vpn-dialog__wait p{margin:0}

@@ -1,0 +1,30 @@
+{
+  "src/styles/ds-modal-motion.css": {
+    "source": "74294f535c7debe2de24894a52717725103221aedd12905ba7b1e31831d0fcae",
+    "copy": "74294f535c7debe2de24894a52717725103221aedd12905ba7b1e31831d0fcae"
+  },
+  "src/styles/ds-admin-sidebar.css": {
+    "source": "08a9d0ed7d7355283688de7cd82677494ece35d546ab394cb74d588509a9099a",
+    "copy": "08a9d0ed7d7355283688de7cd82677494ece35d546ab394cb74d588509a9099a"
+  },
+  "src/styles/ds-tokens.css": {
+    "source": "78020bef7de916a752bd8fd85fe70d9f1e0690afae37dc9cfa6101d19fdc9a7d",
+    "copy": "0119e52ee08ba58e3e736870597957a1e6c4b0aae87f31808af6d68ebee73985"
+  },
+  "public/assets/crest-64.png": {
+    "source": "744691c67475cf5245167651b762fd099b118605e3014877295f3032555029d1",
+    "copy": "744691c67475cf5245167651b762fd099b118605e3014877295f3032555029d1"
+  },
+  "public/assets/crest-128.png": {
+    "source": "7ee06ebc72cbb7afdf656ead0b86fcac60a23142750971f8156cb23bde74271a",
+    "copy": "7ee06ebc72cbb7afdf656ead0b86fcac60a23142750971f8156cb23bde74271a"
+  },
+  "src/styles/ds-error-page.css": {
+    "source": "1afdf6594613b22c79f9f54d283e4e6da79746118edb97f18d4035d64203834b",
+    "copy": "1afdf6594613b22c79f9f54d283e4e6da79746118edb97f18d4035d64203834b"
+  },
+  "src/styles/ds-service-down.css": {
+    "source": "4933539d02d2e81b8521d388008140830942e6f600074ecfade5030c09f88615",
+    "copy": "4933539d02d2e81b8521d388008140830942e6f600074ecfade5030c09f88615"
+  }
+}

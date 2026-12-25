@@ -1,0 +1,18 @@
+/** /detail?id=…[&version=…] — the one exercise page for every state. */
+export function exerciseHref(id: string, versionId?: string | null): string {
+  const params = new URLSearchParams({ id })
+  if (versionId) params.set("version", versionId)
+  return `/detail?${params}`
+}
+
+/** /test?exercise=…&deploy=… — the testing page of a running test deploy. */
+export function testLabHref(exerciseId: string, deployId: string): string {
+  return `/test?${new URLSearchParams({ exercise: exerciseId, deploy: deployId })}`
+}
+
+/** /test?exercise=…&version=…&variant=…[&minutes=…] — the testing page, which starts the deploy of that variant for the chosen run length. */
+export function testLabStartHref(exerciseId: string, versionId: string, variantId: string, leaseMinutes?: number): string {
+  const params = new URLSearchParams({ exercise: exerciseId, version: versionId, variant: variantId })
+  if (leaseMinutes) params.set("minutes", String(leaseMinutes))
+  return `/test?${params}`
+}

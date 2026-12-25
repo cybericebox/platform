@@ -1,0 +1,20 @@
+/* Import dialog: "how to prepare" disclosure with the example download at the end of the row, then the guide links. */
+.import-howto{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--ib-2, 8px) var(--ib-4, 16px)}
+.import-howto__details{flex:1 1 auto;min-width:0}
+.import-howto__details summary{display:flex;align-items:center;gap:var(--ib-2, 8px);min-height:32px;list-style:none;cursor:pointer;font-size:14px;font-weight:600;line-height:1.4}
+.import-howto__details summary::-webkit-details-marker{display:none}
+.import-howto__details summary::marker{content:""}
+.import-howto__details summary:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
+.import-howto__details summary svg{width:18px;height:18px;flex:none;opacity:.6;transition:transform .15s ease}
+.import-howto__details[open] summary svg{transform:rotate(180deg)}
+.import-howto__steps{list-style:decimal;margin:8px 0 0;padding-left:20px;display:grid;gap:8px;font-size:14px;line-height:1.5;text-wrap:pretty}
+.import-howto__steps code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.import-howto__example{flex:none;margin-left:auto}
+@media(prefers-reduced-motion:reduce){.import-howto__details summary svg{transition:none}}
+.import-howto__links{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-1, 4px) var(--ib-4, 16px);margin:0;font-size:14px;line-height:1.4}
+.import-howto__guide{display:inline-flex;align-items:center;gap:var(--ib-2, 8px);min-height:32px;font-weight:600;color:var(--ib-action, currentColor);text-decoration:underline;text-underline-offset:3px}
+.import-howto__guide svg{width:16px;height:16px;flex:none}
+.import-howto__more{color:var(--ib-dim, inherit);text-decoration:underline;text-underline-offset:3px}
+.import-howto__more:hover{color:var(--ib-ink, inherit)}
+.import-howto__links a[aria-disabled="true"]{opacity:.5;pointer-events:none}
+.import-howto__links a:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}

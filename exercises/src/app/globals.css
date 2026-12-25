@@ -1,0 +1,263 @@
+@import 'tailwindcss';
+@import '../styles/ds-tokens.css';
+@import '../styles/ds-admin-sidebar.css';
+@import '../styles/ds-error-page.css';
+@import '../styles/ds-service-down.css';
+@import '../styles/ds-modal-motion.css';
+@import '../styles/layers.css';
+@import '../styles/touch.css';
+@import '../styles/cfg.css';
+
+/* Viewing an exercise (no edit mode, a version, a read-only catalog task): the values are read, not typed, so a
+   disabled field shows them in full ink, without the dimming that makes them look empty or like placeholders. */
+.exercise-view :is(input, textarea):disabled {
+	opacity: 1;
+	cursor: default;
+	color: var(--ib-ink);
+	-webkit-text-fill-color: var(--ib-ink);
+}
+
+.exercise-view :is(input, textarea):disabled::placeholder {
+	color: transparent;
+	-webkit-text-fill-color: transparent;
+}
+
+.exercise-editor-toolbar button:not(.bg-primary):hover,
+.exercise-editor-toolbar button:not(.bg-primary):focus-visible {
+	background: var(--accent);
+	color: var(--accent-foreground);
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+}
+
+.exercise-editor-toolbar button.bg-primary:hover {
+	filter: brightness(0.94);
+}
+
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+@theme {
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-placeholder: var(--ib-placeholder);
+
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+
+	--color-accent-warm: var(--accent-warm);
+	--color-accent-warm-foreground: var(--accent-warm-foreground);
+
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+
+	--radius-lg: var(--radius);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-sm: calc(var(--radius) - 4px);
+
+	--animate-accordion-down: accordion-down 0.2s ease-out;
+	--animate-accordion-up: accordion-up 0.2s ease-out;
+
+	--font-sans: var(--font-geist-sans);
+	--font-mono: var(--font-geist-mono);
+
+	/* Type scale 12/13/14/15/16 (DS --ib-fs-*): nothing in the product is set under 12px. */
+	--text-2xs: 12px;
+	--text-2xs--line-height: 16px;
+	--text-xs: 13px;
+	--text-xs--line-height: 18px;
+	--text-sm: 14px;
+	--text-sm--line-height: 20px;
+	--text-base: 15px;
+	--text-base--line-height: 1.6;
+	--text-md: 16px;
+	--text-md--line-height: 1.35;
+}
+
+@layer base {
+	/* The «ICE» of the wordmark: ice blue of the crest, per theme (not a DS token). */
+	:root, [data-theme="light"] { --ib-ice: #1070A0; }
+	[data-theme="dark"] { --ib-ice: #7FD0FA; }
+
+	html {
+		-webkit-text-size-adjust: 100%;
+		/* focus and #anchors are never hidden under the sticky top bar */
+		scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2));
+	}
+
+	:root {
+		--background: var(--ib-paper);
+		--foreground: var(--ib-body);
+		--card: var(--ib-surface);
+		--card-foreground: var(--ib-body);
+		--popover: var(--ib-raised);
+		--popover-foreground: var(--ib-body);
+		--primary: var(--ib-action);
+		--primary-foreground: var(--ib-on-action);
+		--secondary: var(--ib-hero);
+		--secondary-foreground: var(--ib-ink);
+		--muted: var(--ib-hero);
+		--muted-foreground: var(--ib-dim);
+		--accent: var(--ib-hover);
+		--accent-foreground: var(--ib-ink);
+		--accent-warm: var(--ib-action);
+		--accent-warm-foreground: var(--ib-on-action);
+		--destructive: var(--ib-danger);
+		--destructive-foreground: var(--ib-on-action);
+		--border: var(--ib-line);
+		--input: var(--ib-control);
+		--ring: var(--ib-action);
+		--radius: var(--ib-r-lg);
+	}
+
+	*,
+	::after,
+	::before,
+	::backdrop,
+	::file-selector-button {
+		border-color: var(--color-border);
+	}
+
+	* {
+		@apply border-border;
+	}
+
+	input::placeholder,
+	textarea::placeholder {
+		color: var(--ib-placeholder);
+		opacity: 1;
+	}
+
+	/* Multi-line fields keep their height, scroll inside and resize only vertically. */
+	textarea {
+		resize: vertical;
+		overflow-y: auto;
+		max-height: 80vh;
+	}
+
+	body {
+		@apply min-h-dvh w-full flex flex-col;
+		@apply bg-background text-foreground;
+		font-family: var(--ib-font);
+	}
+
+	main {
+		@apply grow overflow-auto h-full w-full;
+	}
+
+	/* #main takes programmatic focus (skip link) only */
+	[tabindex="-1"]:focus {
+		outline: none;
+	}
+
+	body {
+		min-height: 100vh;
+	}
+}
+
+@layer components {
+  /* Skip link: first focusable element of the shell; hidden until focused, hairline only (DS base.css). */
+  .ib-skip:not(:focus) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .ib-skip {
+    position: fixed;
+    top: var(--ib-2);
+    left: var(--ib-2);
+    z-index: 2000;
+    display: inline-flex;
+    align-items: center;
+    height: var(--ib-control-h-lg);
+    padding: 0 var(--ib-4);
+    border: 1px solid var(--ib-line);
+    border-radius: var(--ib-r);
+    background: var(--ib-raised);
+    color: var(--ib-ink);
+    font: var(--ib-w-medium) var(--ib-fs-14) / 1 var(--ib-font);
+    text-decoration: none;
+  }
+
+  .frost-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: none;
+  }
+
+  /* Scroll area of a contenteditable editor: the toolbar stays above it, the content
+     scrolls inside, and the bottom-right grip resizes it vertically. Its min-height
+     (set where it is used) is also the default height; dragging sets an inline height. */
+  .editor-scroll {
+    display: flex;
+    flex-direction: column;
+    height: 0;
+    resize: vertical;
+    overflow-x: hidden;
+    overflow-y: auto;
+    max-height: 80vh;
+  }
+
+  .editor-scroll > * {
+    flex: 1 0 auto;
+  }
+
+  /* The contenteditable sits in this grid wrapper, not directly in the flex column:
+     Chrome mis-handles focus for contenteditable inside flex containers. The single
+     auto row stretches, so the editable still fills the whole scroll area. */
+  .editor-scroll__body {
+    display: grid;
+  }
+}
+
+@layer base {
+  .grid-bg {
+    background-color: var(--background);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	html {
+		scroll-behavior: smooth;
+	}
+}
+
+@keyframes draw-line {
+	from {
+		stroke-dashoffset: var(--draw-len, 600);
+	}
+}
+@keyframes notification-countdown {
+	from { transform: scaleX(1); }
+	to { transform: scaleX(0); }
+}
+
+/* Inputs under 16px zoom the page on iOS. Outside the layers, so it beats the text-* utilities. */
+@media (pointer: coarse) {
+	input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
+	textarea,
+	select {
+		font-size: var(--ib-fs-16);
+	}
+}
