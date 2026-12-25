@@ -39,6 +39,8 @@ const (
 	ReasonVMUnsupported     = "vm_unsupported"
 	ReasonVMInterfaces      = "vm_interfaces"
 	ReasonWindowsNoDelivery = "windows_no_delivery"
+	// ReasonImageMissing: a node has no image to run.
+	ReasonImageMissing = "image_missing"
 	// ReasonNotADisk: the image of a vm device is an application image, not a disk.
 	ReasonNotADisk = "not_a_disk"
 )
