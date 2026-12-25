@@ -16,7 +16,8 @@
 .ib-head.ib-head-avatar{border-radius:50%}
 .ib-head-avatar>span{display:flex;align-items:center;justify-content:center;width:32px;height:32px;overflow:hidden;border-radius:50%;background:var(--ib-brand);color:var(--ib-on-brand);font-size:12px;font-weight:600}
 .ib-head-avatar img{width:100%;height:100%;object-fit:cover}
-.ib-head.ib-head-avatar:hover,.ib-head.ib-head-avatar[aria-expanded="true"]{background:var(--ib-hover)}
+/* hover and the open menu show on the picture itself: a fill around it reads as a ring */
+.ib-head-avatar:hover>span,.ib-head-avatar[aria-expanded="true"]>span{filter:brightness(.85)}
 .ib-head-count{position:absolute;top:-2px;right:-2px;display:flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--ib-action);color:var(--ib-on-action);font-size:12px;font-weight:600;line-height:1}
 @media (pointer:coarse),(max-width:640px){
   .ib-head.ib-head-btn::after{content:"";position:absolute;top:50%;left:50%;width:44px;height:44px;transform:translate(-50%,-50%)}

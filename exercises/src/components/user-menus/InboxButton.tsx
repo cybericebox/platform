@@ -18,6 +18,7 @@ import {
   inboxQuery, isUnread, needsAction, orderForTab, parseCounts, parseOtherEvents, popInDuration, resolutionKey, resolveDefaultTab, resolverName, safeHref,
   type InboxCounts, type InboxMessage as Message, type InboxTab,
 } from "./inboxModel"
+import { useCloseFocus } from "./closeFocus"
 import { NotificationMessageCard } from "./NotificationCard"
 import { NotificationPopIn } from "./NotificationPopIn"
 import {
@@ -60,6 +61,7 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
   const guard = useLeaveGuard()
   const eventId = event?.id
   const [open, setOpen] = useState(false)
+  const closeFocus = useCloseFocus()
   const [tab, setTab] = useState<InboxTab>("all")
   const [items, setItems] = useState<Message[]>([])
   const [popIns, setPopIns] = useState<Message[]>([])
@@ -412,14 +414,16 @@ export function InboxButton({ event, enabled = true, trigger, side = "bottom", a
 
   return <>
     <Popover.Root open={open} onOpenChange={openInbox}>
-      <Popover.Trigger asChild>
-        {trigger ? trigger(label, badgeText) : <button type="button" aria-label={label} className="ib-head ib-head-btn ib-head-bell">
-          <Bell size={18} strokeWidth={2} aria-hidden="true" />
-          {badgeText && <span className="ib-head-count">{badgeText}</span>}
-        </button>}
-      </Popover.Trigger>
+      {!trigger ? <Tooltip content={t("inbox.title")} below off={open}>
+        <Popover.Trigger asChild>
+          <button type="button" aria-label={label} className="ib-head ib-head-btn ib-head-bell">
+            <Bell size={18} strokeWidth={2} aria-hidden="true" />
+            {badgeText && <span className="ib-head-count">{badgeText}</span>}
+          </button>
+        </Popover.Trigger>
+      </Tooltip> : <Popover.Trigger asChild>{trigger(label, badgeText)}</Popover.Trigger>}
       <Popover.Portal>
-        <Popover.Content align={align} side={panelSide} sideOffset={side === "bottom" ? 20 : 8} collisionPadding={12} aria-label={t("inbox.title")} className="ib-head ib-head-panel">
+        <Popover.Content align={align} side={panelSide} sideOffset={side === "bottom" ? 20 : 8} collisionPadding={12} onCloseAutoFocus={closeFocus} aria-label={t("inbox.title")} className="ib-head ib-head-panel">
           <div className="ib-head-panel__head">
             <h2><span className="ib-head-sr">{t("inbox.title")}</span><Bell size={19} strokeWidth={2} aria-hidden="true" /></h2>
             <div>

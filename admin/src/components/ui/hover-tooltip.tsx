@@ -29,11 +29,13 @@ type Props = {
   // Delegate to DOM-owned children (contentEditable pills) without rewriting serialized HTML.
   delegate?: string
   textForTarget?: (target: HTMLElement) => string
+  // Keeps the bubble away (the header bell while its window is open).
+  off?: boolean
 }
 
 // With describe (field help) the bubble stays in the DOM, hidden, so aria-describedby always points at a real node;
 // any other tooltip is mounted only while it is open.
-export function HoverTooltip({ text, content, children, className, side = "top", describe = false, truncated = false, help = false, tap = false, delegate, textForTarget }: Props) {
+export function HoverTooltip({ text, content, children, className, side = "top", describe = false, truncated = false, help = false, tap = false, delegate, textForTarget, off = false }: Props) {
   const id = useId()
   const delegated = useRef<HTMLElement | null>(null)
   const [delegatedTarget, setDelegatedTarget] = useState<HTMLElement | null>(null)
@@ -51,7 +53,7 @@ export function HoverTooltip({ text, content, children, className, side = "top",
   const leaveTimer = useRef<number | undefined>(undefined)
   const pressed = useRef(false)
   const long = text.length > 180
-  const visible = !dismissed && (hovered || focused || pinned) && position !== null
+  const visible = !off && !dismissed && (hovered || focused || pinned) && position !== null
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the portal target exists only in the browser

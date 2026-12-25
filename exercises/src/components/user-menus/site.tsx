@@ -62,8 +62,9 @@ export function Empty({ message }: { message: string }) {
 export function LoadFailed({ message, error, onRetry }: { message: string; error: unknown; onRetry: () => void }) {
   return <LoadError message={message} error={error} compact onRetry={onRetry} />
 }
-export function Tooltip({ content, children }: { content: string; children: ReactElement }) {
-  return <HoverTooltip text={content}>{children}</HoverTooltip>
+// The header's hint flips below by itself at the top of the page; `off` keeps it away while its window is open.
+export function Tooltip({ content, children, off = false }: { content: string; children: ReactElement; below?: boolean; off?: boolean }) {
+  return <HoverTooltip text={content} off={off}>{children}</HoverTooltip>
 }
 
 /** The language item of the account menu; null on a site that has one language only. */
