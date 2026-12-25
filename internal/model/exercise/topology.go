@@ -487,7 +487,8 @@ func (t Topology) graphFailures(f *failures) {
 		byID[d.ID] = d
 	}
 
-	usedPorts := make(map[portKey]bool)
+	// usedPorts is the number of the connection that has each port.
+	usedPorts := make(map[portKey]int)
 	// joined stays true while every network connection resolves: what a broken one should have joined is unknown.
 	joined := true
 	for ci, c := range t.Connections {
@@ -510,7 +511,7 @@ func (t Topology) graphFailures(f *failures) {
 }
 
 // networkConnectionFailure resolves the ends of the network connection at that position and takes their ports.
-func networkConnectionFailure(ci int, c Connection, byID map[uuid.UUID]Device, usedPorts map[portKey]bool) error {
+func networkConnectionFailure(ci int, c Connection, byID map[uuid.UUID]Device, usedPorts map[portKey]int) error {
 	for _, ep := range c.Endpoints {
 		switch ep.Kind {
 		case EndpointDevice:
@@ -536,10 +537,13 @@ func networkConnectionFailure(ci int, c Connection, byID map[uuid.UUID]Device, u
 					Err()
 			}
 			key := portKey{dev: d.ID, iface: ep.Interface}
-			if usedPorts[key] {
-				return ErrPortInUse.WithPublicContext("device", d.Name).WithPublicContext("interface", ep.Interface).Err()
+			if other := usedPorts[key]; other != 0 {
+				return ErrPortInUse.WithPublicContext("device", d.Name).WithPublicContext("interface", ep.Interface).
+					WithPublicContext("connection", ci+1).
+					WithPublicContext("other_connection", other).
+					Err()
 			}
-			usedPorts[key] = true
+			usedPorts[key] = ci + 1
 		}
 	}
 	return nil
