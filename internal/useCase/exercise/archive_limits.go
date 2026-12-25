@@ -41,8 +41,8 @@ func archiveTooLarge(reason string) error {
 
 func mib(n int64) string { return fmt.Sprintf("%d MiB", n>>20) }
 
-// checkArchiveSize refuses a zip over the archive cap.
-func checkArchiveSize(size int64, maxBytes int64) error {
+// CheckArchiveSize refuses a zip over the archive cap.
+func CheckArchiveSize(size int64, maxBytes int64) error {
 	if size > maxBytes {
 		return archiveTooLarge("the archive is over " + mib(maxBytes))
 	}
@@ -55,7 +55,7 @@ func ReadArchiveBytes(r io.Reader, maxBytes int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = checkArchiveSize(int64(len(body)), maxBytes); err != nil {
+	if err = CheckArchiveSize(int64(len(body)), maxBytes); err != nil {
 		return nil, err
 	}
 	return body, nil

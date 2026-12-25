@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"hash/crc32"
@@ -920,10 +921,11 @@ func TestArchiveNamesImages(t *testing.T) {
 func TestSaveChecksReadAnArchiveWithImageFiles(t *testing.T) {
 	f := newImportFixture(t)
 	archive := zipOf(t, map[string][]byte{"exercise.json": imageTask("I", [2]string{"web", "images/web.tar"}), "images/web.tar": webImageTar})
-	carries, err := f.uc.ArchiveCarriesSecretValue(archive, exercise.DefaultLimits())
+	inspected, err := exercise.InspectBytes(f.uc, archive)
 	require.NoError(t, err)
-	require.False(t, carries)
-	target, err := f.uc.EditedArchiveTarget(context.Background(), exercise.Actor{UserID: importer}, archive, exercise.DefaultLimits())
+	require.False(t, inspected.CarriesSecretValue)
+	require.True(t, inspected.HasImages)
+	target, err := exercise.EditTargetOf(f.uc, exercise.Actor{UserID: importer}, archive)
 	require.NoError(t, err)
 	require.Equal(t, uuid.Nil, target.ExerciseID)
 }
@@ -1094,4 +1096,31 @@ func TestSourceCommitRetainsThePlanOfAnExistingLegacyNewJob(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, legacy.JobID, current.JobID)
 	require.Len(t, f.queued, 1)
+}
+
+// The save of a brain archive reads it where it lies: the bytes of an image file are never read.
+func TestInspectArchiveLeavesTheImageFilesUnread(t *testing.T) {
+	f := newImportFixture(t)
+	image := make([]byte, 8<<20)
+	_, err := rand.Read(image) // incompressible: the entry is as large in the zip
+	require.NoError(t, err)
+	archive := zipOf(t, map[string][]byte{"exercise.json": imageTask("I", [2]string{"web", "images/web.tar"}), "images/web.tar": image})
+	counted := &countingAt{r: bytes.NewReader(archive)}
+
+	inspected, err := f.uc.InspectArchive(counted, int64(len(archive)), exercise.DefaultLimits())
+
+	require.NoError(t, err)
+	require.True(t, inspected.HasImages)
+	require.Less(t, counted.read, int64(1<<20))
+}
+
+type countingAt struct {
+	r    io.ReaderAt
+	read int64
+}
+
+func (c *countingAt) ReadAt(p []byte, off int64) (int, error) {
+	n, err := c.r.ReadAt(p, off)
+	c.read += int64(n)
+	return n, err
 }

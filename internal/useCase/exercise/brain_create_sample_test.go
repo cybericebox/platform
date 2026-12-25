@@ -2,7 +2,6 @@ package exercise_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -119,7 +118,7 @@ func TestBrainCreateSampleIsAnImportableNewTask(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newTestExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: exportFixtureMedia()})
-	target, err := uc.EditedArchiveTarget(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7())}, archive, exercise.DefaultLimits())
+	target, err := exercise.EditTargetOf(uc, exercise.Actor{UserID: uuid.Must(uuid.NewV7())}, archive)
 	require.NoError(t, err)
 	assert.True(t, target.ExerciseID.IsNil(), "it is saved as a new task")
 }

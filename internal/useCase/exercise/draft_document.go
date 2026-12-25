@@ -50,7 +50,7 @@ func (u *ExerciseUseCase) DraftDocument(ctx context.Context, exerciseID uuid.UUI
 	if err != nil {
 		return nil, err
 	}
-	return text, checkArchiveSize(int64(len(text)), MaxDraftDocumentBytes)
+	return text, CheckArchiveSize(int64(len(text)), MaxDraftDocumentBytes)
 }
 
 // draftFilePaths gives every file of the version the archive path the export would give it, without reading any bytes: the
