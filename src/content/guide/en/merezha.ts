@@ -12,6 +12,7 @@ ${pre(`participant ══VPN══ [vpn-1] ──── [switch] ──┬──
                                            └── jump.eth0
                                     jump.eth1 ──┬── db.eth0     inner network
                                                 └── files.eth0  (your own addresses)`)}
+<p><strong>Why a route of your own does not help.</strong> A participant can add a route on their computer, but WireGuard sends into the tunnel only the networks of its config file, and the VPN server forwards only into the perimeter network. The ways deeper are a proxy or a tunnel on the perimeter device, or a workstation with a console inside: <a href="/guide/pryklady/#pivot">example</a>.</p>
 <p>A network is devices connected by cables directly or through switches and hubs. A network without a gateway is an ordinary inner network.</p>
 <h2 id="addresses">Addresses of the perimeter</h2>
 <p>You cannot choose the /24 of a gateway: the laboratory assigns it at every start. Only the host numbers are known in advance.</p>
@@ -33,6 +34,7 @@ ${note("warn", `<strong>DHCP exists only on a gateway network with DHCP on.</str
 ${ul([
   "Gateway subnets and participant addresses come from 10.128.0.0/9: this is the standard of the laboratory.",
   "For your own (literal) addresses use the other private ranges: 10.0.0.0 – 10.127.255.255, 172.16.0.0/12, 192.168.0.0/16.",
+  "An own address inside 10.128.0.0/9 is allowed but may overlap a gateway or participant network.",
   "Whoever changes this standard in their laboratory has to change the documentation and the modules to match.",
   "The participant gets a route only to the gateway subnets allowed to them, so a network with your own addresses is never reached directly: only through a device that stands in both.",
   "Do not give a host number inside the DHCP range of the same gateway: DHCP may give it to someone else.",
@@ -44,7 +46,7 @@ ${terms([
   ["Hub", "Sends every frame to all ports: the traffic of neighbours shows in a capture tool (needs the “Extended” capability set)."],
   ["Cable", "Two interfaces joined directly are a network of their own too."],
 ])}
-<p>Inside one network the laboratory does not filter MAC or IP addresses: devices see each other’s broadcasts. The ports of a switch or hub are GigabitEthernet0/1 – 0/48.</p>
+<p>Inside one network this is plain layer 2: devices see each other’s broadcasts. The ports of a switch or hub are GigabitEthernet0/1 – 0/48.</p>
 <h2 id="routes">Routes and routers</h2>
 ${ul([
   `The laboratory adds the route back to the participant to every static interface on the network of a VPN gateway. You write nothing by hand.`,
@@ -121,7 +123,7 @@ ${stages([
   ["Service", "The command of the image or yours starts."],
   ["Readiness", "The web access port answers, the /run/ready file if you set it."],
 ])}
-<p>The order in which different devices start is not guaranteed: a service that needs a neighbour has to retry.</p>
+<p>The order in which different devices start cannot be set and is not guaranteed: a service that needs a neighbour has to retry.</p>
 <h2 id="restart">Restart, reset, saved state</h2>
 ${table(["What happened", "Files", "The rest"], [
   ["Restart of a device without saved state", "From the image again.", "Initialization runs once more."],
