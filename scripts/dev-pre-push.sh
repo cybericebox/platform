@@ -10,7 +10,7 @@ cd "$(git rev-parse --show-toplevel)/backend"
 
 die() { echo "error: $*" >&2; exit 1; }
 repo=cybericebox/laboratory
-local_lab=../../../laboratory
+local_lab=../../laboratory
 
 pinned() { awk -v m="github.com/$repo" '$1 == m { print $2; exit } $1 == "require" && $2 == m { print $3; exit }' go.mod; }
 

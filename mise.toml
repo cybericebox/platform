@@ -38,7 +38,7 @@ description = "feature/<name> from the fresh develop; with --line X.Y, fix/X.Y/<
 run = "scripts/dev.sh start"
 
 [tasks.dev-push]
-description = "Push, open or update the PR into its base: develop (auto-merge when green) or release/X.Y for a fix branch (merged by hand, no auto-merge). LAB= pins the commit ../../../laboratory is on, LAB=<commit|branch|vX.Y.Z> pins that, LAB absent keeps go.mod"
+description = "Push, open or update the PR into its base: develop (auto-merge when green) or release/X.Y for a fix branch (merged by hand, no auto-merge). LAB= pins the commit ../laboratory is on, LAB=<commit|branch|vX.Y.Z> pins that, LAB absent keeps go.mod"
 run = 'LAB_SET="${LAB+1}" scripts/dev.sh push'
 
 [tasks.dev-done]
