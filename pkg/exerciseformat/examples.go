@@ -24,6 +24,7 @@ var exampleNames = []string{
 	"web-machine",
 	"web-and-database",
 	"two-offices",
+	"three-networks",
 	"pivot",
 	"internet-access",
 	"reverse-connection",
