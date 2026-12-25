@@ -107,8 +107,8 @@ describe("fromWire", () => {
   })
 
   it("reads the tasks of a module, without those that have no name, and none for a single exercise", () => {
-    const event = fromWire(frame("1", "spec", { name: "HTTP", tasks: [{ kind: "theory", name: "Methods" }, { kind: "practice", name: "Codes", answer: "one", difficulty: "easy" }, { kind: "practice" }, null] }))
-    expect(event).toMatchObject({ spec: { tasks: [{ kind: "theory", name: "Methods", answer: "", difficulty: "" }, { kind: "practice", name: "Codes", answer: "one", difficulty: "easy" }] } })
+    const event = fromWire(frame("1", "spec", { name: "HTTP", tasks: [{ kind: "theory", name: "Methods" }, { kind: "practice", name: "Codes", answer: "one", difficulty: "easy", needs: ["machine", "magic"] }, { kind: "practice" }, null] }))
+    expect(event).toMatchObject({ spec: { tasks: [{ kind: "theory", name: "Methods", answer: "", difficulty: "", needs: [] }, { kind: "practice", name: "Codes", answer: "one", difficulty: "easy", needs: ["machine"] }] } })
     expect(fromWire(frame("2", "spec", { name: "Notes" }))).toMatchObject({ spec: { tasks: undefined } })
   })
 

@@ -43,6 +43,9 @@ function TaskList({ tasks }: { tasks: SpecTask[] }) {
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{[t(`ed.b.kind.${choice}`), task.difficulty && levelName(task.difficulty)].filter(Boolean).join(" · ")}
           </span>
+          {task.needs.map((need) => <span key={need} className="flex items-center gap-1 text-xs text-[var(--ib-warn)]">
+            <TriangleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t(`exercises.assistant.needs.${need}`)}
+          </span>)}
         </span>
       </li>
     })}
@@ -63,6 +66,7 @@ function SpecCard({ state }: { state: SessionState }) {
       {spec.tags.filter((tag) => tag.toLowerCase() !== categoryName(spec.category).toLowerCase()).map((tag) => <Chip key={tag}>{tag}</Chip>)}
     </div>
     {spec.tasks && <TaskList tasks={spec.tasks} />}
+    {spec.tasks?.some((task) => task.needs.length > 0) && <p role="status" className="rounded-md bg-[var(--ib-warn-bg)] px-2.5 py-2 text-xs text-[var(--ib-warn)]">{t("exercises.assistant.needs")}</p>}
   </section>
 }
 
