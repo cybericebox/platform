@@ -297,5 +297,10 @@
   "ed.a.wizard.variantN": "Варіант {n}",
   "ed.a.wizard.weight": "Вага",
   "ed.a.wizard.which": "Який варіант",
-  "ed.a.variants.ownInTask": "Відповідь задається у варіанті"
+  "ed.a.variants.ownInTask": "Відповідь задається у варіанті",
+  "ed.a.import.warn.ownAddress": "Адреса {address} ({device}, {interface}) з діапазону {range}, з якого платформа видає мережі лабораторій.",
+  "ed.a.import.warn.dhcpNoServer": "Інтерфейс {interface} пристрою «{device}» бере адресу через DHCP, але жоден шлюз його мережі її не видає.",
+  "ed.a.import.warn.layoutDevice": "Схема ({field}) називає пристрій «{device}», якого немає. Запис збережено.",
+  "ed.a.import.warn.layoutPort": "Схема ({field}) називає порт {port} пристрою «{device}», якого немає. Запис збережено.",
+  "ed.a.import.warn.layoutIcon": "Значок «{icon}» не підходить пристрою «{device}». Запис збережено."
 }
