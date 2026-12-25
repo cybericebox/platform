@@ -122,6 +122,7 @@ func TestStaticEventPreviewEligibilityNeedsNoInfrastructureOrCalendar(t *testing
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	eventID, version, variant := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	encoded, _ := json.Marshal([]exerciseModel.Variant{{ID: variant}})
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), version).Return(postgres.ExerciseVersion{ID: version, Variants: encoded}, nil)
 	u := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q})
 	allowed, err := u.CanStartEventPreview(context.Background(), eventID, version, variant)
@@ -344,6 +345,7 @@ func TestTestLabCapNamesTheRunningLabAndRemovesNothing(t *testing.T) {
 			device := exerciseModel.Device{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}
 			variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{device}}}})
 			q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, Variants: variants}, nil).AnyTimes()
+			q.EXPECT().GetExerciseByID(gomock.Any(), uuid.Nil).Return(postgres.Exercise{}, nil).AnyTimes() // the module under test is not archived
 			runningVersion, runningExercise := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().GetExerciseVersionByID(gomock.Any(), runningVersion).Return(postgres.ExerciseVersion{ID: runningVersion, ExerciseID: runningExercise}, nil).AnyTimes()
 			q.EXPECT().GetExerciseByID(gomock.Any(), runningExercise).Return(postgres.Exercise{ID: runningExercise, Name: "Running lab"}, nil).AnyTimes()

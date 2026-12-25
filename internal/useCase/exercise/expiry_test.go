@@ -45,6 +45,7 @@ func TestDeployVariantTest_SchedulesTheEndAtTheLeaseExpiry(t *testing.T) {
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID, ownerID := fixedID(1), fixedID(2), fixedID(3)
 	variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: fixedID(4), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}}}}})
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, Variants: variants}, nil)
 	var created uuid.UUID
 	q.EXPECT().CreateExerciseTestDeploy(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateExerciseTestDeployParams) (postgres.ExerciseTestDeployment, error) {
@@ -72,6 +73,7 @@ func TestDeployVariantTest_ASchedulingFailureDoesNotFailTheDeploy(t *testing.T) 
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	variantID, versionID := fixedID(1), fixedID(2)
 	variants, _ := json.Marshal([]exerciseModel.Variant{{ID: variantID, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: fixedID(4), Name: "web", Type: exerciseModel.DeviceTypeContainer, Image: "nginx"}}}}})
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, Variants: variants}, nil)
 	q.EXPECT().CreateExerciseTestDeploy(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateExerciseTestDeployParams) (postgres.ExerciseTestDeployment, error) {
 		return postgres.ExerciseTestDeployment{ID: p.ID, GroupName: p.GroupName, CreatedBy: p.CreatedBy}, nil
@@ -214,6 +216,7 @@ func TestDeployVariantTest_AnExpiredLabDoesNotCountAgainstTheLimit(t *testing.T)
 	owner := fixedID(3)
 	dead := postgres.ExerciseTestDeployment{ID: fixedID(5), ExpiresAt: now.Add(-time.Minute)}
 	q.EXPECT().ListOwnedExerciseTestDeploys(gomock.Any(), owner).Return([]postgres.ExerciseTestDeployment{dead}, nil).AnyTimes()
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), gomock.Any()).Return(postgres.ExerciseVersion{}, errors.New("gone")).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
 	uc.SetClock(func() time.Time { return now })

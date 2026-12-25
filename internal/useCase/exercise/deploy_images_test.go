@@ -91,6 +91,7 @@ func imageFixture(t *testing.T, exerciseID uuid.UUID, image string) (*postgresMo
 		},
 	)
 	require.NoError(t, err)
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, ExerciseID: exerciseID, Variants: variants}, nil).AnyTimes()
 	return q, variantID, versionID, ownerID
 }
@@ -202,6 +203,7 @@ func TestDeployVariantTest_LinkedVariantRunsItsOwnImage(t *testing.T) {
 	require.NoError(t, version.SyncLinkedVariants())
 	variants, err := json.Marshal(version.Variants)
 	require.NoError(t, err)
+	expectLiveModule(q)
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{ID: versionID, ExerciseID: exerciseID, Variants: variants}, nil).AnyTimes()
 	createdDeploy(q)
 	infra := &fakeInfra{}
