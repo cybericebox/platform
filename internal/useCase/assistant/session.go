@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gofrs/uuid"
+
 	"github.com/cybericebox/backend/internal/delivery/infrastructure/brain"
 	"github.com/cybericebox/backend/internal/model"
 	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
@@ -23,10 +25,11 @@ const (
 	maxOpenAnswer = 64 << 10
 )
 
-// SessionStore remembers where the brain serves each session.
+// SessionStore remembers where the brain serves each session and whose it is. A session belongs to the author who opened
+// it; for anybody else, whatever their rights, it does not exist.
 type SessionStore interface {
-	Endpoint(ctx context.Context, session string) (endpoint string, found bool, err error)
-	Create(ctx context.Context, session, endpoint string, at, expiredBefore time.Time) error
+	Endpoint(ctx context.Context, author uuid.UUID, session string) (endpoint string, found bool, err error)
+	Create(ctx context.Context, author uuid.UUID, session, endpoint string, at, expiredBefore time.Time) error
 }
 
 // sessionClients are the clients of the session proxies of one connection, made on first use.
@@ -73,13 +76,13 @@ func sessionOf(path string) string {
 }
 
 // clientFor is the client of the call: a session is served where the brain said when it was opened, everything else by the
-// controller, the address of the connection.
-func (u *UseCase) clientFor(ctx context.Context, c *clients, path string) (*brain.Client, error) {
+// controller, the address of the connection. A session of another author is not found.
+func (u *UseCase) clientFor(ctx context.Context, c *clients, user uuid.UUID, path string) (*brain.Client, error) {
 	id := sessionOf(path)
 	if id == "" || u.sessions == nil {
 		return c.http, nil
 	}
-	endpoint, found, err := u.sessions.Endpoint(ctx, id)
+	endpoint, found, err := u.sessions.Endpoint(ctx, user, id)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read where the assistant session is served").Err()
 	}
@@ -93,9 +96,9 @@ func (u *UseCase) clientFor(ctx context.Context, c *clients, path string) (*brai
 	return client, nil
 }
 
-// opened reads the answer to the opening of a session, remembers where the session is served and gives the answer on
+// opened reads the answer to the opening of a session, remembers where the session is served and whose it is, and gives the answer on
 // without that address, which is no business of the page.
-func (u *UseCase) opened(ctx context.Context, resp *http.Response) error {
+func (u *UseCase) opened(ctx context.Context, user uuid.UUID, resp *http.Response) error {
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxOpenAnswer))
 	_ = resp.Body.Close()
 	if err != nil {
@@ -111,7 +114,7 @@ func (u *UseCase) opened(ctx context.Context, resp *http.Response) error {
 		return assistantModel.ErrAssistantUpstream.WithMessage("Cyber-brain opened a session without its address").Err()
 	}
 	now := u.now().UTC()
-	if err = u.sessions.Create(ctx, id, endpoint, now, now.Add(-sessionKept)); err != nil {
+	if err = u.sessions.Create(ctx, user, id, endpoint, now, now.Add(-sessionKept)); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to remember the assistant session").Err()
 	}
 	delete(answer, "endpoint")
