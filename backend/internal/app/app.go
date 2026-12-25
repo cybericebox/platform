@@ -329,7 +329,7 @@ func Run(cfg *config.Config) {
 			ErrorJournal:         ucs.Journal,
 			Rights:               rightsRepo.New(repo.Queries),
 			Factors:              factorsOf(cfg.Auth, ucs),
-			Access:               guard.New(rightsRepo.New(repo.Queries), factorsOf(cfg.Auth, ucs)),
+			Access:               accessGuard(cfg.Auth, rightsRepo.New(repo.Queries), ucs),
 		},
 	)
 	ctrl.Start()

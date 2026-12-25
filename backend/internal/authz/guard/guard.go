@@ -75,6 +75,8 @@ type Guard struct {
 	factors rights.Factors
 	maxAge  time.Duration
 	now     func() time.Time
+	// report receives the differences of the comparison (CompareTo); nil: off.
+	report func(Disagreement)
 }
 
 // New builds a guard; factors says who has a second factor (nil: nobody).

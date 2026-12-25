@@ -36,6 +36,7 @@ type SaveDraftInput struct {
 // in PublishDraft. Kept secrets are merged and fresh ones encrypted, then the
 // draft slot is upserted in one CTE. Route gate: exercises.write.
 func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, in SaveDraftInput) (VersionView, error) {
+	u.observeModule(ctx, "SaveDraft", exerciseID)
 	expected, err := exerciseModel.ParseRevision(in.Revision)
 	if err != nil {
 		return VersionView{}, err
@@ -284,6 +285,7 @@ func (u *ExerciseUseCase) secretMergeSource(ctx context.Context, e exerciseModel
 // PublishDraft promotes the draft after the full publish validation via the
 // atomic Publish CTE (Task 6). Route gate: exercises.publish.
 func (u *ExerciseUseCase) PublishDraft(ctx context.Context, exerciseID uuid.UUID) (VersionView, error) {
+	u.observeModule(ctx, "PublishDraft", exerciseID)
 	e, err := u.loadEditable(ctx, exerciseID)
 	if err != nil {
 		return VersionView{}, err
@@ -348,6 +350,7 @@ func (u *ExerciseUseCase) requirePublishable(ctx context.Context, e exerciseMode
 // DiscardDraft deletes the draft slot; the exercise's draft pointer clears via
 // FK (Discard CTE, Task 6). Route gate: exercises.publish.
 func (u *ExerciseUseCase) DiscardDraft(ctx context.Context, exerciseID uuid.UUID, revision string) error {
+	u.observeModule(ctx, "DiscardDraft", exerciseID)
 	expected, err := exerciseModel.ParseRevision(revision)
 	if err != nil {
 		return err
@@ -419,6 +422,7 @@ func (u *ExerciseUseCase) withdrawMootAfterDiscard(ctx context.Context, e exerci
 // RollbackToVersion clones a historical version into a fresh draft via the
 // CreateDraftFrom CTE (Task 6). Route gate: exercises.publish.
 func (u *ExerciseUseCase) RollbackToVersion(ctx context.Context, exerciseID, versionID, by uuid.UUID) (VersionView, error) {
+	u.observeModule(ctx, "RollbackToVersion", exerciseID)
 	return u.restoreVersionAtomically(ctx, exerciseID, versionID, by, true)
 }
 
@@ -452,6 +456,7 @@ func (u *ExerciseUseCase) rollbackToVersion(ctx context.Context, exerciseID, ver
 // label never touches AdminNote (working-copy content). Frequent autosaves
 // never call this method. Route gate: exercises.write.
 func (u *ExerciseUseCase) CreateCheckpoint(ctx context.Context, exerciseID, by uuid.UUID, label string) (VersionView, error) {
+	u.observeModule(ctx, "CreateCheckpoint", exerciseID)
 	if _, err := u.loadEditable(ctx, exerciseID); err != nil {
 		return VersionView{}, err
 	}
@@ -475,6 +480,7 @@ func (u *ExerciseUseCase) CreateCheckpoint(ctx context.Context, exerciseID, by u
 // Stored JSON is copied server-side, so encrypted secret values are not
 // accidentally encrypted again or exposed to the browser.
 func (u *ExerciseUseCase) RestoreToVersion(ctx context.Context, exerciseID, versionID, by uuid.UUID) (VersionView, error) {
+	u.observeModule(ctx, "RestoreToVersion", exerciseID)
 	return u.restoreVersionAtomically(ctx, exerciseID, versionID, by, false)
 }
 
@@ -557,6 +563,7 @@ func (u *ExerciseUseCase) restoreToVersion(ctx context.Context, exerciseID, vers
 // GetVersion returns one version's content with secrets masked. Route gate:
 // exercises.read.
 func (u *ExerciseUseCase) GetVersion(ctx context.Context, exerciseID, versionID uuid.UUID) (VersionView, error) {
+	u.observeModule(ctx, "GetVersion", exerciseID)
 	v, err := u.exercises.GetVersion(ctx, versionID)
 	if err != nil || v.ExerciseID != exerciseID {
 		if err != nil && !repositoryTools.IsObjectNotFoundError(err) {
@@ -573,6 +580,7 @@ func (u *ExerciseUseCase) GetVersion(ctx context.Context, exerciseID, versionID 
 // — the first SaveDraft turns it into a draft row; otherwise an empty copy
 // (uuid.Nil ID, Status "draft", no variants). Route gate: exercises.read.
 func (u *ExerciseUseCase) GetWorkingCopy(ctx context.Context, exerciseID uuid.UUID) (VersionView, error) {
+	u.observeModule(ctx, "GetWorkingCopy", exerciseID)
 	e, err := u.exercises.GetByID(ctx, exerciseID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -613,6 +621,7 @@ func (u *ExerciseUseCase) GetWorkingCopy(ctx context.Context, exerciseID uuid.UU
 // ListVersions returns the exercise's version history (no content payload).
 // Route gate: exercises.read.
 func (u *ExerciseUseCase) ListVersions(ctx context.Context, exerciseID uuid.UUID) ([]VersionListItem, error) {
+	u.observeModule(ctx, "ListVersions", exerciseID)
 	versions, err := u.exercises.ListVersions(ctx, exerciseID)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list versions").Err()

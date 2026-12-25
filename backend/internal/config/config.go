@@ -377,6 +377,9 @@ type (
 		// SecondFactorRequired (AUTHZ_SECOND_FACTOR_REQUIRED): rights that need a second factor (a passkey or an
 		// authenticator app) sleep until the person adds one. It can be turned off in development only.
 		SecondFactorRequired bool `env:"SECOND_FACTOR_REQUIRED" envDefault:"true"`
+		// Compare (AUTHZ_COMPARE): the use cases that are moving to the one check also ask it and log where it would
+		// answer otherwise than the gates, which still decide. It costs queries, so it is for test environments.
+		Compare bool `env:"COMPARE" envDefault:"false"`
 	}
 
 	// OAuthConfig keeps the historical flat env names (GOOGLE_CLIENT_ID,

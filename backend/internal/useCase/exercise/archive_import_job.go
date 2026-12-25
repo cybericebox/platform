@@ -242,6 +242,7 @@ func (u *ExerciseUseCase) importArchiveBundle(ctx context.Context, contents []by
 // registry not configured: the upload refusal, nothing recorded. The queued job checks the archive against the
 // limits in force when it runs (RunArchiveImport reads them once for the whole import), not those of this request.
 func (u *ExerciseUseCase) QueueArchiveImport(ctx context.Context, in QueueImportInput) (uuid.UUID, error) {
+	u.observeAt(ctx, "QueueArchiveImport", in.OwnerEventID)
 	if u.archiveImages == nil || u.importQueue == nil {
 		return uuid.Nil, model.ErrPlatform.WithMessage("Image import is not wired").Err()
 	}

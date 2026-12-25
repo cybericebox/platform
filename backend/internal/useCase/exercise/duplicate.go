@@ -23,6 +23,7 @@ const maxCopyNames = 20
 // values and the sources travel only when the actor may change the original; otherwise the copy asks for them again, so copying never
 // gives a reader of a module the use of its secrets.
 func (u *ExerciseUseCase) DuplicateExercise(ctx context.Context, actor Actor, id uuid.UUID, name string) (ExerciseView, error) {
+	u.observeModule(ctx, "DuplicateExercise", id)
 	read, err := u.AuthorizeExercise(ctx, actor, id, ActionRead)
 	if err != nil {
 		return ExerciseView{}, err
@@ -44,6 +45,7 @@ func (u *ExerciseUseCase) DuplicateExercise(ctx context.Context, actor Actor, id
 		}
 		owner = &source.OwnerEventID.UUID
 	}
+	u.observeAt(ctx, "DuplicateDestination", owner)
 	if err = u.requireCreateScope(ctx, actor, owner); err != nil {
 		return ExerciseView{}, err
 	}

@@ -1,0 +1,3 @@
+# Written by TestCatalogCheckAgainstTheGates (-update-catalog-access). Empty means they agree.
+refused DeployVariantTest in POST /exercises/:id/versions/:versionID/variants/:variantID/deploy [catalog] | custom-editor
+observed DeployVariantTest in POST /exercises/:id/versions/:versionID/variants/:variantID/deploy [catalog] | custom-editor
