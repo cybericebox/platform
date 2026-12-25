@@ -102,9 +102,9 @@ type BrainClient interface {
 	// back on StartRun. The brain owns the
 	// harness; the client owns the lab, so each fills only what it knows. ---
 	GetOpponent(ctx context.Context, in *GetOpponentRequest, opts ...grpc.CallOption) (*OpponentSpec, error)
-	// --- Statistics ingest: per-task aggregates (+ full per-team records) the brain calibrates on. A hard
-	// dependency — the brain cannot learn without it. Upsert by (task_ref, version, as_of); the ack lists
-	// per-item rejections. ---
+	// --- Statistics ingest: per-task aggregates (figures and percentiles over all teams, no per-team rows).
+	// Upsert by (task_ref, version, as_of); the ack lists per-item rejections. ---
+	// deprecated: Brain pulls through ProvideData over Requests; removed in the next major. The wire and the field numbers are unchanged.
 	PushData(ctx context.Context, in *PushDataRequest, opts ...grpc.CallOption) (*PushDataAck, error)
 	// --- Task archive for editing (resolves a provide_task outbox request). Client-streamed: first chunk
 	// carries {request_id, size, sha256}, then bytes. AlreadyExists = already delivered (success). On
@@ -294,9 +294,9 @@ type BrainServer interface {
 	// back on StartRun. The brain owns the
 	// harness; the client owns the lab, so each fills only what it knows. ---
 	GetOpponent(context.Context, *GetOpponentRequest) (*OpponentSpec, error)
-	// --- Statistics ingest: per-task aggregates (+ full per-team records) the brain calibrates on. A hard
-	// dependency — the brain cannot learn without it. Upsert by (task_ref, version, as_of); the ack lists
-	// per-item rejections. ---
+	// --- Statistics ingest: per-task aggregates (figures and percentiles over all teams, no per-team rows).
+	// Upsert by (task_ref, version, as_of); the ack lists per-item rejections. ---
+	// deprecated: Brain pulls through ProvideData over Requests; removed in the next major. The wire and the field numbers are unchanged.
 	PushData(context.Context, *PushDataRequest) (*PushDataAck, error)
 	// --- Task archive for editing (resolves a provide_task outbox request). Client-streamed: first chunk
 	// carries {request_id, size, sha256}, then bytes. AlreadyExists = already delivered (success). On

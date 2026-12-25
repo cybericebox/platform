@@ -259,6 +259,9 @@ var allowedKeys = map[string]bool{
 	"wrong_submissions_per_team": true, "wrong_submissions_per_nonsolver": true, "egress_enabled": true, "egress_share": true,
 	"lab_health": true, "ready_time_s": true, "restarts_per_team": true, "broken_share": true,
 	"vpn_bytes_per_team": true, "devices_touched_per_team": true, "console_minutes_per_team": true,
+	// the percentiles of the task (p50, p90, p95) and the marker of a figure left out because too few teams contribute
+	"percentiles": true, "min_n": true, "time_to_solve_s": true, "attempts_per_team": true, "hints_used_per_team": true,
+	"p50": true, "p90": true, "p95": true, "suppressed": true, "time_to_pass_percentiles": true,
 }
 
 var identifying = regexp.MustCompile(`(?i)user|team_id|team_name|member|captain|participant|email|name|ip|addr|client|session|account|login|login`)
@@ -353,7 +356,8 @@ func TestTheAggregateTypeHasOnlyTheDocumentedFields(t *testing.T) {
 	for _, tag := range strings.Fields(`source task_ref version image solves attempts solve_rate time median p25 p75 hints_used hints teams
 		task_kind as_of teams_engaged state_checks subtask_ref teams_passed time_to_pass_s wrong_submissions_per_team
 		wrong_submissions_per_nonsolver egress_enabled lab_health ready_time_s restarts_per_team broken_share egress_share
-		vpn_bytes_per_team devices_touched_per_team console_minutes_per_team`) {
+		vpn_bytes_per_team devices_touched_per_team console_minutes_per_team
+		percentiles min_n time_to_solve_s attempts_per_team hints_used_per_team p50 p90 p95 suppressed time_to_pass_percentiles`) {
 		want[tag] = true
 	}
 	got := map[string]bool{}

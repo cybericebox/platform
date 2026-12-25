@@ -220,6 +220,12 @@ func versionVariants(
 // teams the laboratory reported, and stay null when none were. Nothing of a team stays in the result: the aggregate is figures over
 // all teams, never a row of one team (no id, no key, no per-team record, not even an anonymous one).
 func BuildAggregates(facts []assistantStatsRepo.Fact, variants map[uuid.UUID][]byte, asOf time.Time) []assistantModel.Aggregate {
+	return BuildAggregatesWithMinN(facts, variants, asOf, assistantModel.MinTeamsForPercentiles)
+}
+
+// BuildAggregatesWithMinN is BuildAggregates with the fewest teams a percentile may be told over given (0: no minimum). The platform builds with
+// assistantModel.MinTeamsForPercentiles, which is 0 until the owner decides on a minimum; the tests give their own.
+func BuildAggregatesWithMinN(facts []assistantStatsRepo.Fact, variants map[uuid.UUID][]byte, asOf time.Time, minN int) []assistantModel.Aggregate {
 	type acc struct {
 		ref      assistantModel.TaskRef
 		kind     string
@@ -274,7 +280,7 @@ func BuildAggregates(facts []assistantStatsRepo.Fact, variants map[uuid.UUID][]b
 		for _, n := range counts {
 			a.HintsUsed = append(a.HintsUsed, assistantModel.HintBucket{Hints: int(n), Teams: g.hints[n]})
 		}
-		fillLabSignals(&a, g.facts)
+		fillLabSignals(&a, g.facts, minN)
 		out = append(out, a)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -302,7 +308,7 @@ func distribution(values []float64) *assistantModel.Distribution {
 }
 
 // fillLabSignals sets the wrong-submission, state-check, lab-health and activity figures of one task from its teams' facts.
-func fillLabSignals(a *assistantModel.Aggregate, facts []assistantStatsRepo.Fact) {
+func fillLabSignals(a *assistantModel.Aggregate, facts []assistantStatsRepo.Fact, minN int) {
 	var wrongSolvers, wrongOthers, ready []float64
 	var restarts float64
 	var labTeams, broken int64
@@ -368,6 +374,7 @@ func fillLabSignals(a *assistantModel.Aggregate, facts []assistantStatsRepo.Fact
 		a.WrongSubmissionsPerTeam = distribution(wrongSolvers)
 		a.WrongSubmissionsPerNonsolver = distribution(wrongOthers)
 	}
+	a.Percentiles = taskPercentiles(facts, stateOnly, minN)
 	slices.Sort(stateOrder)
 	for _, ref := range stateOrder {
 		s := states[ref]
@@ -375,6 +382,7 @@ func fillLabSignals(a *assistantModel.Aggregate, facts []assistantStatsRepo.Fact
 		if d := distribution(s.times); d != nil {
 			sc.TimeToPassS = *d
 		}
+		sc.TimeToPassPercentiles = percentilesOf(s.times, minN)
 		a.StateChecks = append(a.StateChecks, sc)
 	}
 	if labTeams > 0 {
@@ -389,6 +397,37 @@ func fillLabSignals(a *assistantModel.Aggregate, facts []assistantStatsRepo.Fact
 	a.VPNBytesPerTeam, a.DevicesTouchedPerTeam, a.ConsoleMinutesPerTeam = distribution(vpn), distribution(devices), distribution(console)
 }
 
+// percentilesOf is the p50, p90 and p95 of values, or the marker that there are too few (fewer than minN; 0: no minimum, nothing is left out).
+func percentilesOf(values []float64, minN int) assistantModel.Percentiles {
+	if len(values) == 0 {
+		return assistantModel.Percentiles{} // no team contributes: no figure (with a minimum on, that is below it)
+	}
+	if len(values) < minN {
+		return assistantModel.Percentiles{Suppressed: assistantModel.SuppressedBelowMinN}
+	}
+	p50, p90, p95 := percentile(values, 0.5), percentile(values, 0.9), percentile(values, 0.95)
+	return assistantModel.Percentiles{P50: &p50, P90: &p90, P95: &p95}
+}
+
+// taskPercentiles are the percentiles of one task over its teams' facts (see assistantModel.TaskPercentiles).
+func taskPercentiles(facts []assistantStatsRepo.Fact, stateOnly bool, minN int) assistantModel.TaskPercentiles {
+	var solveTimes, attempts, wrong, hints []float64
+	for _, f := range facts {
+		if solvedAll(f) && f.HasSolveSeconds {
+			solveTimes = append(solveTimes, f.SolveSeconds)
+		}
+		attempts = append(attempts, float64(f.Attempts))
+		wrong = append(wrong, float64(f.WrongSubmissions))
+		hints = append(hints, float64(f.Hints))
+	}
+	out := assistantModel.TaskPercentiles{MinN: minN, TimeToSolveS: percentilesOf(solveTimes, minN), HintsUsedPerTeam: percentilesOf(hints, minN)}
+	if !stateOnly {
+		at, wr := percentilesOf(attempts, minN), percentilesOf(wrong, minN)
+		out.AttemptsPerTeam, out.WrongSubmissionsPerTeam = &at, &wr
+	}
+	return out
+}
+
 // percentile is the continuous percentile (linear between the two nearest values, like percentile_cont); 0 for no data.
 func percentile(values []float64, p float64) float64 {
 	if len(values) == 0 {
@@ -396,10 +435,11 @@ func percentile(values []float64, p float64) float64 {
 	}
 	sorted := slices.Clone(values)
 	slices.Sort(sorted)
-	pos := p * float64(len(sorted)-1)
+	// The conversions round each product, so no architecture fuses it with the next sum (FMA): the figure is the same everywhere.
+	pos := float64(p * float64(len(sorted)-1))
 	lower := int(math.Floor(pos))
 	upper := int(math.Ceil(pos))
-	return sorted[lower] + (sorted[upper]-sorted[lower])*(pos-float64(lower))
+	return sorted[lower] + float64((sorted[upper]-sorted[lower])*(pos-float64(lower)))
 }
 
 // imageAndKind reads the variants of a version: the fingerprint of its device images (sha256 over the sorted,

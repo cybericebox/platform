@@ -24,12 +24,44 @@ type Distribution struct {
 	P75    float64 `json:"p75"`
 }
 
+// MinTeamsForPercentiles is the fewest teams a percentile may be told over: a figure over fewer is left out (SuppressedBelowMinN), because with
+// two or three teams a percentile is nearly a team's own value. 0 switches the suppression OFF, which is what it is until the owner decides on a
+// minimum group size (an earlier decision says there is none): then every figure with at least one contributing team is told. The mechanism
+// is built and tested with a minimum given by the test (BuildAggregatesWithMinN).
+const MinTeamsForPercentiles = 0
+
+// SuppressedBelowMinN is the marker of a percentile object that is left out because fewer than MinTeamsForPercentiles teams contribute.
+const SuppressedBelowMinN = "below_min_n"
+
+// Percentiles is the p50, p90 and p95 of a figure over the teams that contribute to it (linear between the two nearest values). With fewer than
+// the minimum of teams (MinTeamsForPercentiles, when it is on) there are no figures and Suppressed says why. With no contributing team there are
+// none either and the object is empty: "no figure" is never a zero.
+type Percentiles struct {
+	P50        *float64 `json:"p50,omitempty"`
+	P90        *float64 `json:"p90,omitempty"`
+	P95        *float64 `json:"p95,omitempty"`
+	Suppressed string   `json:"suppressed,omitempty"`
+}
+
+// TaskPercentiles are the percentiles of a task over teams, for the brain that pulls them. MinN is the fewest contributing teams of any of them (0: no minimum).
+// Each figure says over which teams it is: TimeToSolveS over the teams that solved (with a solve time), AttemptsPerTeam, WrongSubmissionsPerTeam and
+// HintsUsedPerTeam over every team that engaged. The attempts and wrong submissions are left out (nil) for a task that is only state-checked: it has none.
+type TaskPercentiles struct {
+	MinN                    int          `json:"min_n"`
+	TimeToSolveS            Percentiles  `json:"time_to_solve_s"`
+	AttemptsPerTeam         *Percentiles `json:"attempts_per_team,omitempty"`
+	WrongSubmissionsPerTeam *Percentiles `json:"wrong_submissions_per_team,omitempty"`
+	HintsUsedPerTeam        Percentiles  `json:"hints_used_per_team"`
+}
+
 // StateCheck is the figure of one state-checked subtask (no answer is submitted for it, so this is the only human-time
 // signal): how many teams passed it, and the seconds from the lab being ready to the pass over those teams.
 type StateCheck struct {
 	SubtaskRef  string       `json:"subtask_ref"`
 	TeamsPassed int64        `json:"teams_passed"`
 	TimeToPassS Distribution `json:"time_to_pass_s"`
+	// TimeToPassPercentiles are the same seconds as p50, p90 and p95, over the teams that passed (suppressed below MinTeamsForPercentiles).
+	TimeToPassPercentiles Percentiles `json:"time_to_pass_percentiles"`
 }
 
 // LabHealth is the noise filter: how the labs of the task's teams behaved. ReadyTimeS is over the team-instances whose lab
@@ -80,6 +112,8 @@ type Aggregate struct {
 	VPNBytesPerTeam       *Distribution `json:"vpn_bytes_per_team"`
 	DevicesTouchedPerTeam *Distribution `json:"devices_touched_per_team"`
 	ConsoleMinutesPerTeam *Distribution `json:"console_minutes_per_team"`
+	// Percentiles are the p50, p90 and p95 of the task over teams, each left out with a marker when too few teams contribute.
+	Percentiles TaskPercentiles `json:"percentiles"`
 }
 
 // Unavailable stands in the answer of a pull request for a task whose statistics are not collected: the code says so, so
