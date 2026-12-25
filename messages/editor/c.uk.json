@@ -385,6 +385,7 @@
   "ed.c.vm.err.vm_unsupported": "Віртуальна машина цього не вміє",
   "ed.c.vm.err.vm_interfaces": "Забагато інтерфейсів для віртуальної машини",
   "ed.c.vm.err.windows_no_delivery": "Windows не отримує змінні та скрипт",
+  "ed.c.vm.err.image_missing": "У пристрою немає образу",
   "ed.c.vm.err.not_a_disk": "Образ не є диском віртуальної машини",
   "ed.c.profile.vm": "Віртуальна машина",
   "ed.c.profile.vmHelp": "Повноцінна віртуальна машина з власною системою.",

@@ -178,6 +178,12 @@ describe("a refused launch setting", () => {
   const variants = [{ Topology: { Devices: [{ Name: "win" }] } }]
   const refused = (context: Record<string, string>) => new ApiError(400, { Status: { Code: 23506, Context: context } }, "x")
 
+  it("says that a device has no image and points at the image field", () => {
+    const missing = refused({ device: "win", field: "image", reason: "image_missing" })
+    expect(deviceErrorTarget(missing, variants)).toEqual({ variantIndex: 0, deviceIndex: 0, field: "Image" })
+    expect(exerciseErrorMessage(missing)).toBe("ed.c.vm.err.image_missing")
+  })
+
   it("points at the field the server names, in the only variant when it names none", () => {
     expect(deviceErrorTarget(refused({ device: "win", field: "bootstrap", reason: "windows_no_delivery" }), variants)).toEqual({ variantIndex: 0, deviceIndex: 0, field: "Bootstrap.Script" })
     expect(deviceErrorTarget(refused({ device: "win", field: "access[1].kind", reason: "vm_web" }), variants)?.field).toBe("Access")
