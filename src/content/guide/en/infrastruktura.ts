@@ -42,6 +42,17 @@ ${ul([
   `A gateway has one port ${c("eth0")}, used in one connection.`,
   "Interfaces, an image and other node settings on a gateway are an error.",
 ])}
+${note("warn", "<strong>A gateway has one port: one connection.</strong> Two devices plugged straight into the eth0 of a gateway are an error. With several devices in the perimeter put a switch between the gateway and them: <a href=\"/guide/pryklady/#three-networks\">An example with two devices in the perimeter</a>.")}
+${pre(`vpn-1.eth0 ── sw1 ──┬── web.eth0
+                   └── jump.eth0`)}
+${pre(`devices:
+  - {name: vpn-1, type: vpn_gateway}
+  - {name: sw1, type: unmanaged-switch}
+  # web, jump ...
+connections:
+  - endpoints: [{kind: device, device: vpn-1, interface: eth0}, {kind: device, device: sw1, interface: GigabitEthernet0/1}]
+  - endpoints: [{kind: device, device: web, interface: eth0}, {kind: device, device: sw1, interface: GigabitEthernet0/2}]
+  - endpoints: [{kind: device, device: jump, interface: eth0}, {kind: device, device: sw1, interface: GigabitEthernet0/3}]`)}
 ${fieldTable([
   [field("Name"), c("devices[].name"), "The name of the gateway on the diagram and in references to it: addresses, default gateways and interface routes, task placeholders.", lines("Lower case Latin letters, digits, hyphens; does not repeat names of other devices.", "vpn-1, vpn-2, internet-1 by default.", "Renaming updates all references to the gateway.")],
   [field("DHCP server"), c("devices[].dhcp"), "The gateway gives IP, mask and gateway to interfaces in DHCP mode. When off, addresses are set by hand.", "On by default for a new gateway."],

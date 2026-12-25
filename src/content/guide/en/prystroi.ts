@@ -85,7 +85,7 @@ ${fieldTable([
   [field("Files", "“Add files”"), c("bootstrap.files[]"), "Files written to the device without any script.", lines("Up to 32 files.", "A file up to 256 KiB; all files and the script of a device together up to 512 KiB.", "Text in the field up to 64 KiB.")],
   [field("Path on the device", "File"), c("files[].path"), "The full path the file is written to. Absolute, unique.", "Required."],
   [field("File content", "File: “Text” or “File”"), `${c("files[].content")} or ${c("files[].source")}`, items("Where the content comes from:", "“Text”: you type or paste it", `“File”: an uploaded file; in the module file it is the path to a file in the archive (${c("source: files/config.yaml")})`), "Exactly one of the two."],
-  [field("File owner, file group, permissions", "File"), `${c("owner")}, ${c("group")}, ${c("mode")}`, "Owner, group and permissions (octal: 0400).", "Optional."],
+  [field("File owner, file group, permissions", "File"), `${c("owner")}, ${c("group")}, ${c("mode")}`, "Owner, group and permissions (octal: 0400).", "Optional. By default root, root, 0644."],
   [field("Script"), c("bootstrap.script"), "Setup commands run as root.", "Up to 64 KiB."],
   [field("Interpreter"), c("bootstrap.interpreter"), "What runs the script.", `${c("/bin/sh")} by default.`],
   [field("Time limit"), c("bootstrap.timeout"), "The longest initialization may run. Format: 60s.", "From 1s to 10m."],
@@ -115,7 +115,7 @@ ${terms([
 ${terms([
   [`${c("content")}`, "Text in the document itself. Only here (and in env and the script) do {{task.…}} and {{var.…}} work."],
   [`${c("source")}`, "A file of the module archive, byte for byte, without substitutions."],
-  ["Owner and mode", "By default root and 0644; missing directories are created."],
+  ["Owner and mode", "By default owner root, group root (an owner without a group gives group root too), permissions 0644; missing directories are created as 0755 root. Owner and group must be in the image: files are placed before the script, so an owner the script creates is an initialization error. Use chown in the script then."],
   ["Into the image", "What is the same for everybody and large or needs packages. Do not write values that differ between teams into an image."],
 ])}
 <h3 id="flag">How a flag gets into a device</h3>
@@ -124,6 +124,7 @@ ${table(["Way", "What a participant with access to the device sees"], [
   ["A file", "Only what the owner and mode of the file allow."],
   ["The script", "Only where the script put it. The script itself is not in the device."],
 ])}
+${note("warn", "<strong>A flag file without strict permissions is read by anyone with a shell.</strong> The default 0644 opens the file to every user of the device: set the owner and permissions, for example 0400.")}
 <p>A device may carry no answer, one or several. The value is written in at the start and stays the same for one team.</p>
 <h2>Service</h2>
 ${fieldTable([
@@ -150,10 +151,24 @@ ${ul([
 ])}
 ${fieldTable([
   [field("Web access", "Switch"), `${c("access: {kind: http, port, protocol}")}`, "Publishes the port of the device's web service as a laboratory link. The port is part of the readiness conditions.", lines("“Port” 1–65535.", `“Protocol”: ${c("http")} or ${c("https")}; ${c("http")} by default.`)],
-  [field("Browser terminal", "Switch"), `${c("access: {kind: terminal, command, user}")}`, `The command line of the device on the laboratory page. Fields “Command” (${c("/bin/sh")} by default) and “User” (empty means the user of the image; if the image names none, root).`, "If the image has no shell, the terminal does not open and shows an error, so check it in a test."],
+  [field("Browser terminal", "Switch"), `${c("access: {kind: terminal, command, user}")}`, `The command line of the device on the laboratory page. Fields “Command” (${c("/bin/sh")} by default) and “User” (empty: see <a href="/guide/prystroi/#console-user">below</a>).`, "If the image has no shell, the terminal does not open and shows an error, so check it in a test."],
   [field("Screen", "Virtual machine only"), c("kind: vnc"), "The machine's screen in the browser. See <a href=\"/guide/prystroi/#vm\">Virtual machine</a>.", "No port. Other kinds of access are forbidden for a machine."],
   [field("RDP"), c("kind: rdp"), "Reserved: saved, but not started.", "Do not use it."],
 ])}
+<h3 id="console-user">Which user the console opens as</h3>
+${ul([
+  "An empty “User” field: if the device has initialization files or a script, an own command, arguments or ports, the console opens as <strong>root</strong>. Without them as the user of the image (root if the image names none).",
+  "For privilege escalation always set a user other than root. Such a console has no kernel capabilities, while sudo and setuid programs work.",
+  "A name or uid[:gid]. The name is looked up in /etc/passwd of the device only when the console is opened, so the initialization script may create the user.",
+  "If there is no such name the console does not open; the laboratory still becomes ready, so check it in a test.",
+])}
+${pre(`access: [{kind: terminal, command: /bin/sh, user: player}]
+command: [sleep, infinity]
+bootstrap:
+  script: |
+    adduser -D player
+  files:
+    - {path: /root/flag.txt, content: "{{task.root}}", mode: "0400"}`)}
 ${ul([
   "Everyone who has the right to use a laboratory can use every enabled kind of access of any of its devices. There are no separate rights per device.",
   "An enabled kind can be inserted into a task description as a link: the “External link to a device” placeholder with the kind of access chosen.",
