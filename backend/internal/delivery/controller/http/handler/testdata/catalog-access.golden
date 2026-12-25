@@ -1,0 +1,388 @@
+# Written by TestCatalogAccessBaseline (-update-catalog-access). Callers who are let in, per route and module.
+route GET /exercises | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises | author super_admin admin event_owner event_manager event_moderator event_task_author catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route DELETE /exercises/:id [catalog] | author super_admin admin catalog_manager
+route DELETE /exercises/:id [archived] | author super_admin admin catalog_manager
+route DELETE /exercises/:id [own-event] | super_admin admin event_owner event_manager event_moderator catalog_manager
+route DELETE /exercises/:id [other-event] | super_admin admin catalog_manager
+route GET /exercises/:id [catalog] | author super_admin admin admin_viewer sysadmin module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager group-editor admin-without-factor
+route GET /exercises/:id [archived] | author super_admin admin admin_viewer sysadmin catalog_manager admin-without-factor
+route GET /exercises/:id [own-event] | super_admin admin admin_viewer event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route GET /exercises/:id [other-event] | super_admin admin admin_viewer catalog_manager admin-without-factor
+route PATCH /exercises/:id [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route PATCH /exercises/:id [archived] | author super_admin admin catalog_manager admin-without-factor
+route PATCH /exercises/:id [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route PATCH /exercises/:id [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/archive [catalog] | author super_admin admin catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/archive [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/archive [own-event] | super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route POST /exercises/:id/archive [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/checkpoints [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/checkpoints [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/checkpoints [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route POST /exercises/:id/checkpoints [other-event] | super_admin admin catalog_manager admin-without-factor
+route DELETE /exercises/:id/draft [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route DELETE /exercises/:id/draft [archived] | author super_admin admin catalog_manager admin-without-factor
+route DELETE /exercises/:id/draft [own-event] | super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route DELETE /exercises/:id/draft [other-event] | super_admin admin catalog_manager admin-without-factor
+route GET /exercises/:id/draft [catalog] | author super_admin admin admin_viewer catalog_reader catalog_author catalog_editor module_export catalog_manager group-editor admin-without-factor
+route GET /exercises/:id/draft [archived] | author super_admin admin admin_viewer catalog_manager admin-without-factor
+route GET /exercises/:id/draft [own-event] | super_admin admin admin_viewer event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route GET /exercises/:id/draft [other-event] | super_admin admin admin_viewer catalog_manager admin-without-factor
+route PUT /exercises/:id/draft [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route PUT /exercises/:id/draft [archived] | author super_admin admin catalog_manager admin-without-factor
+route PUT /exercises/:id/draft [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route PUT /exercises/:id/draft [other-event] | super_admin admin catalog_manager admin-without-factor
+route GET /exercises/:id/draft/document [catalog] | author super_admin admin admin_viewer catalog_reader catalog_author catalog_editor module_export catalog_manager group-editor admin-without-factor
+route GET /exercises/:id/draft/document [archived] | author super_admin admin admin_viewer catalog_manager admin-without-factor
+route GET /exercises/:id/draft/document [own-event] | super_admin admin admin_viewer event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route GET /exercises/:id/draft/document [other-event] | super_admin admin admin_viewer catalog_manager admin-without-factor
+route POST /exercises/:id/duplicate [catalog] | author super_admin
+route POST /exercises/:id/duplicate [archived] | author super_admin
+route POST /exercises/:id/duplicate [own-event] | super_admin event_owner event_manager event_moderator
+route POST /exercises/:id/duplicate [other-event] | super_admin
+route GET /exercises/:id/elevation [catalog] | author super_admin admin admin_viewer catalog_reader catalog_author catalog_editor module_export catalog_manager group-editor admin-without-factor
+route GET /exercises/:id/elevation [archived] | author super_admin admin admin_viewer catalog_manager admin-without-factor
+route GET /exercises/:id/elevation [own-event] | super_admin admin admin_viewer event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route GET /exercises/:id/elevation [other-event] | super_admin admin admin_viewer catalog_manager admin-without-factor
+route POST /exercises/:id/elevation [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/elevation [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/elevation [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route POST /exercises/:id/elevation [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/files/lookup [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/files/lookup [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/files/lookup [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route POST /exercises/:id/files/lookup [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/images [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/images [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/images [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route POST /exercises/:id/images [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/images/blobs [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/images/blobs [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/images/blobs [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route POST /exercises/:id/images/blobs [other-event] | super_admin admin catalog_manager admin-without-factor
+route GET /exercises/:id/images/blobs/:digest [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route GET /exercises/:id/images/blobs/:digest [archived] | author super_admin admin catalog_manager admin-without-factor
+route GET /exercises/:id/images/blobs/:digest [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route GET /exercises/:id/images/blobs/:digest [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/images/blobs/missing [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/images/blobs/missing [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/images/blobs/missing [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route POST /exercises/:id/images/blobs/missing [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/images/check [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/images/check [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/images/check [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route POST /exercises/:id/images/check [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/images/service [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/images/service [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/images/service [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route POST /exercises/:id/images/service [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/proposals [catalog] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/proposals [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/proposals [own-event] | super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route POST /exercises/:id/proposals [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/publish [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/publish [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/publish [own-event] | super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route POST /exercises/:id/publish [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/unarchive [catalog] | author super_admin admin catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/unarchive [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/unarchive [own-event] | super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route POST /exercises/:id/unarchive [other-event] | super_admin admin catalog_manager admin-without-factor
+route GET /exercises/:id/usage [catalog] | author super_admin admin admin_viewer catalog_manager admin-without-factor
+route GET /exercises/:id/usage [archived] | author super_admin admin admin_viewer catalog_manager admin-without-factor
+route GET /exercises/:id/usage [own-event] | super_admin admin admin_viewer event_owner event_manager event_moderator catalog_manager admin-without-factor
+route GET /exercises/:id/usage [other-event] | super_admin admin admin_viewer catalog_manager admin-without-factor
+route GET /exercises/:id/variant-stats [catalog] | author super_admin admin admin_viewer catalog_manager admin-without-factor
+route GET /exercises/:id/variant-stats [archived] | author super_admin admin admin_viewer catalog_manager admin-without-factor
+route GET /exercises/:id/variant-stats [own-event] | super_admin admin admin_viewer event_owner event_manager event_moderator catalog_manager admin-without-factor
+route GET /exercises/:id/variant-stats [other-event] | super_admin admin admin_viewer catalog_manager admin-without-factor
+route GET /exercises/:id/versions [catalog] | author super_admin admin admin_viewer catalog_reader catalog_author catalog_editor module_export catalog_manager group-editor admin-without-factor
+route GET /exercises/:id/versions [archived] | author super_admin admin admin_viewer catalog_manager admin-without-factor
+route GET /exercises/:id/versions [own-event] | super_admin admin admin_viewer event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route GET /exercises/:id/versions [other-event] | super_admin admin admin_viewer catalog_manager admin-without-factor
+route GET /exercises/:id/versions/:versionID [catalog] | author super_admin admin admin_viewer sysadmin module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager group-editor admin-without-factor
+route GET /exercises/:id/versions/:versionID [archived] | author super_admin admin admin_viewer sysadmin catalog_manager admin-without-factor
+route GET /exercises/:id/versions/:versionID [own-event] | super_admin admin admin_viewer event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route GET /exercises/:id/versions/:versionID [other-event] | super_admin admin admin_viewer catalog_manager admin-without-factor
+route POST /exercises/:id/versions/:versionID/restore [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/versions/:versionID/restore [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/versions/:versionID/restore [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route POST /exercises/:id/versions/:versionID/restore [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/versions/:versionID/rollback [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/versions/:versionID/rollback [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/versions/:versionID/rollback [own-event] | super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route POST /exercises/:id/versions/:versionID/rollback [other-event] | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/versions/:versionID/variants/:variantID/deploy [catalog] | author super_admin admin catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/:id/versions/:versionID/variants/:variantID/deploy [archived] | author super_admin admin catalog_manager admin-without-factor
+route POST /exercises/:id/versions/:versionID/variants/:variantID/deploy [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+route POST /exercises/:id/versions/:versionID/variants/:variantID/deploy [other-event] | super_admin admin catalog_manager admin-without-factor
+route GET /exercises/access | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises/answer-check | author super_admin admin event_owner event_manager event_moderator event_task_author catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route GET /exercises/authors | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises/bulk/archive | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises/bulk/unarchive | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route GET /exercises/capabilities | author super_admin admin event_owner event_manager event_moderator event_task_author catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route GET /exercises/deploys | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route DELETE /exercises/deploys/:deployID | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route GET /exercises/deploys/:deployID | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises/deploys/:deployID/check | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises/deploys/:deployID/devices/:device/rescue | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises/deploys/:deployID/devices/:device/reset | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route GET /exercises/deploys/:deployID/dossier | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises/deploys/:deployID/extend | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises/deploys/:deployID/link | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises/deploys/:deployID/tasks/:taskID/run-checks | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route GET /exercises/elevations | super_admin sysadmin
+route GET /exercises/elevations/:elevationID | super_admin sysadmin
+route POST /exercises/elevations/:elevationID/approve | super_admin sysadmin
+route POST /exercises/elevations/:elevationID/reject | super_admin sysadmin
+route GET /exercises/elevations/pending-count | super_admin sysadmin
+route POST /exercises/export [catalog] | author super_admin module_export
+route POST /exercises/export [catalog] with secrets | super_admin
+route POST /exercises/export [archived] | author super_admin
+route POST /exercises/export [archived] with secrets | super_admin
+route POST /exercises/export [own-event] | super_admin event_owner event_manager event_moderator
+route POST /exercises/export [own-event] with secrets | super_admin
+route POST /exercises/export [other-event] | super_admin
+route POST /exercises/export [other-event] with secrets | super_admin
+route GET /exercises/export/jobs/:jobID | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises/files | author super_admin admin event_owner event_manager event_moderator event_task_author catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route GET /exercises/files/:fileID [catalog] | author super_admin admin admin_viewer sysadmin module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager group-editor admin-without-factor | support=not-found event_owner=not-found event_manager=not-found event_moderator=not-found event_jury=not-found event_teams=not-found event_content=not-found event_lab_operator=not-found event_communications=not-found event_observer=not-found event_analyst=not-found event_task_author=not-found cyberbrain_user=not-found expired-editor=not-found blocked-admin=not-found nobody=not-found
+route GET /exercises/files/:fileID/chunks/:index [catalog] | author super_admin admin admin_viewer sysadmin module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager group-editor admin-without-factor | support=not-found event_owner=not-found event_manager=not-found event_moderator=not-found event_jury=not-found event_teams=not-found event_content=not-found event_lab_operator=not-found event_communications=not-found event_observer=not-found event_analyst=not-found event_task_author=not-found cyberbrain_user=not-found expired-editor=not-found blocked-admin=not-found nobody=not-found
+route GET /exercises/files/:fileID/inline [catalog] | author super_admin admin admin_viewer sysadmin module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager group-editor admin-without-factor | support=not-found event_owner=not-found event_manager=not-found event_moderator=not-found event_jury=not-found event_teams=not-found event_content=not-found event_lab_operator=not-found event_communications=not-found event_observer=not-found event_analyst=not-found event_task_author=not-found cyberbrain_user=not-found expired-editor=not-found blocked-admin=not-found nobody=not-found
+route GET /exercises/files/:fileID/meta [catalog] | author super_admin admin admin_viewer sysadmin module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager group-editor admin-without-factor | support=not-found event_owner=not-found event_manager=not-found event_moderator=not-found event_jury=not-found event_teams=not-found event_content=not-found event_lab_operator=not-found event_communications=not-found event_observer=not-found event_analyst=not-found event_task_author=not-found cyberbrain_user=not-found expired-editor=not-found blocked-admin=not-found nobody=not-found
+route GET /exercises/flag-policy | author super_admin admin event_owner event_manager event_moderator event_task_author catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route GET /exercises/format-guide | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises/import | author super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route GET /exercises/import/example | author super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route GET /exercises/import/example/document | author super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route GET /exercises/import/jobs | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route DELETE /exercises/import/jobs/:jobID | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route GET /exercises/import/jobs/:jobID | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route POST /exercises/import/preview | author super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route GET /exercises/import/targets | author super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route POST /exercises/import/upload | author super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route POST /exercises/import/uploaded | author super_admin admin event_owner event_manager event_moderator catalog_manager admin-without-factor
+route GET /exercises/preferences/catalog-columns | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route PUT /exercises/preferences/catalog-columns | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route GET /exercises/proposals | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/proposals/:proposalID/approve | super_admin admin catalog_manager admin-without-factor
+route POST /exercises/proposals/:proposalID/reject | super_admin admin catalog_manager admin-without-factor
+route GET /exercises/tags | author super_admin admin admin_viewer sysadmin support event_owner event_manager event_moderator event_jury event_teams event_content event_lab_operator event_communications event_observer event_analyst event_task_author module_uses catalog_reader catalog_author catalog_editor module_export catalog_manager cyberbrain_user group-editor expired-editor blocked-admin admin-without-factor nobody
+route GET /exercises/test-runs/lengths | author super_admin admin event_owner event_manager event_moderator event_task_author catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/uploads | author super_admin admin event_owner event_manager event_moderator event_task_author catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route DELETE /exercises/uploads/:uploadID | author super_admin admin event_owner event_manager event_moderator event_task_author catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route GET /exercises/uploads/:uploadID | author super_admin admin event_owner event_manager event_moderator event_task_author catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route PUT /exercises/uploads/:uploadID/chunks/:index | author super_admin admin event_owner event_manager event_moderator event_task_author catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+route POST /exercises/uploads/:uploadID/complete | author super_admin admin event_owner event_manager event_moderator event_task_author catalog_author catalog_editor catalog_manager group-editor admin-without-factor
+list author | catalog
+listonly author | archived
+summary author | CanExport,HasModuleGrants 
+permissions author [catalog] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanManageAccess,CanExport,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanUse,CanRequestResources,CanDownloadFiles inactive=
+permissions author [archived] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanManageAccess,CanExport,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanUse,CanRequestResources,CanDownloadFiles inactive=
+permissions author [own-event] |  inactive=
+permissions author [other-event] |  inactive=
+list super_admin | catalog other-event own-event
+listonly super_admin | archived
+summary super_admin | IsAdmin,CanCreateCatalog,CanPublish,CanDelete,CanExport,CanImport 
+permissions super_admin [catalog] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanExport,CanViewFlags,CanCopy,CanArchive,CanTest,CanViewUsage,CanUse,CanRequestResources,CanDownloadFiles inactive=
+permissions super_admin [archived] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanExport,CanViewFlags,CanCopy,CanArchive,CanTest,CanViewUsage,CanUse,CanRequestResources,CanDownloadFiles inactive=
+permissions super_admin [own-event] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanPropose,CanExport,CanViewFlags,CanCopy,CanArchive,CanTest,CanViewUsage,CanUse,CanRequestResources,CanDownloadFiles inactive=
+permissions super_admin [other-event] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanPropose,CanExport,CanViewFlags,CanCopy,CanArchive,CanTest,CanViewUsage,CanUse,CanRequestResources,CanDownloadFiles inactive=
+list admin | catalog other-event own-event
+listonly admin | archived
+summary admin | IsAdmin,CanCreateCatalog,CanPublish,CanDelete,CanImport 
+permissions admin [catalog] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanRequestResources,CanDownloadFiles inactive=
+permissions admin [archived] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanRequestResources,CanDownloadFiles inactive=
+permissions admin [own-event] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanPropose,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanRequestResources,CanDownloadFiles inactive=
+permissions admin [other-event] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanPropose,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanRequestResources,CanDownloadFiles inactive=
+list admin_viewer | catalog other-event own-event
+listonly admin_viewer | archived
+summary admin_viewer | IsAdmin 
+permissions admin_viewer [catalog] | CanRead,CanViewDraft,CanViewUsage inactive=
+permissions admin_viewer [archived] | CanRead,CanViewDraft,CanViewUsage inactive=
+permissions admin_viewer [own-event] | CanRead,CanViewDraft,CanViewUsage inactive=
+permissions admin_viewer [other-event] | CanRead,CanViewDraft,CanViewUsage inactive=
+list sysadmin | catalog other-event own-event
+listonly sysadmin | archived
+summary sysadmin |  
+permissions sysadmin [catalog] |  inactive=
+permissions sysadmin [archived] |  inactive=
+permissions sysadmin [own-event] |  inactive=
+permissions sysadmin [other-event] |  inactive=
+list support | 
+listonly support | 
+summary support |  
+permissions support [catalog] |  inactive=
+permissions support [archived] |  inactive=
+permissions support [own-event] |  inactive=
+permissions support [other-event] |  inactive=
+list event_owner | own-event
+listonly event_owner | 
+summary event_owner | CanExport,CanImport own(write=true infrastructure=true)
+permissions event_owner [catalog] |  inactive=
+permissions event_owner [archived] |  inactive=
+permissions event_owner [own-event] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanPropose,CanExport,CanViewFlags,CanCopy,CanArchive,CanTest,CanViewUsage,CanUse,CanRequestResources,CanDownloadFiles inactive=
+permissions event_owner [other-event] |  inactive=
+list event_manager | own-event
+listonly event_manager | 
+summary event_manager | CanExport,CanImport own(write=true infrastructure=true)
+permissions event_manager [catalog] |  inactive=
+permissions event_manager [archived] |  inactive=
+permissions event_manager [own-event] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanPropose,CanExport,CanViewFlags,CanCopy,CanArchive,CanTest,CanViewUsage,CanUse,CanRequestResources,CanDownloadFiles inactive=
+permissions event_manager [other-event] |  inactive=
+list event_moderator | own-event
+listonly event_moderator | 
+summary event_moderator | CanExport,CanImport own(write=true infrastructure=true)
+permissions event_moderator [catalog] |  inactive=
+permissions event_moderator [archived] |  inactive=
+permissions event_moderator [own-event] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanPropose,CanExport,CanViewFlags,CanCopy,CanArchive,CanTest,CanViewUsage,CanUse,CanRequestResources,CanDownloadFiles inactive=
+permissions event_moderator [other-event] |  inactive=
+list event_jury | 
+listonly event_jury | 
+summary event_jury |  
+permissions event_jury [catalog] |  inactive=
+permissions event_jury [archived] |  inactive=
+permissions event_jury [own-event] |  inactive=
+permissions event_jury [other-event] |  inactive=
+list event_teams | 
+listonly event_teams | 
+summary event_teams |  
+permissions event_teams [catalog] |  inactive=
+permissions event_teams [archived] |  inactive=
+permissions event_teams [own-event] |  inactive=
+permissions event_teams [other-event] |  inactive=
+list event_content | 
+listonly event_content | 
+summary event_content |  
+permissions event_content [catalog] |  inactive=
+permissions event_content [archived] |  inactive=
+permissions event_content [own-event] |  inactive=
+permissions event_content [other-event] |  inactive=
+list event_lab_operator | 
+listonly event_lab_operator | 
+summary event_lab_operator |  
+permissions event_lab_operator [catalog] |  inactive=
+permissions event_lab_operator [archived] |  inactive=
+permissions event_lab_operator [own-event] |  inactive=
+permissions event_lab_operator [other-event] |  inactive=
+list event_communications | 
+listonly event_communications | 
+summary event_communications |  
+permissions event_communications [catalog] |  inactive=
+permissions event_communications [archived] |  inactive=
+permissions event_communications [own-event] |  inactive=
+permissions event_communications [other-event] |  inactive=
+list event_observer | 
+listonly event_observer | 
+summary event_observer |  
+permissions event_observer [catalog] |  inactive=
+permissions event_observer [archived] |  inactive=
+permissions event_observer [own-event] |  inactive=
+permissions event_observer [other-event] |  inactive=
+list event_analyst | 
+listonly event_analyst | 
+summary event_analyst |  
+permissions event_analyst [catalog] |  inactive=
+permissions event_analyst [archived] |  inactive=
+permissions event_analyst [own-event] |  inactive=
+permissions event_analyst [other-event] |  inactive=
+list event_task_author | own-event
+listonly event_task_author | 
+summary event_task_author |  own(write=true infrastructure=true)
+permissions event_task_author [catalog] |  inactive=
+permissions event_task_author [archived] |  inactive=
+permissions event_task_author [own-event] | CanRead,CanViewDraft,CanEdit,CanViewFlags,CanTest,CanUse,CanDownloadFiles inactive=
+permissions event_task_author [other-event] |  inactive=
+list module_uses | catalog
+listonly module_uses | 
+summary module_uses | HasModuleGrants 
+permissions module_uses [catalog] | CanUse inactive=
+permissions module_uses [archived] |  inactive=
+permissions module_uses [own-event] |  inactive=
+permissions module_uses [other-event] |  inactive=
+list catalog_reader | catalog
+listonly catalog_reader | 
+summary catalog_reader | HasModuleGrants 
+permissions catalog_reader [catalog] | CanRead,CanViewDraft,CanUse inactive=
+permissions catalog_reader [archived] |  inactive=
+permissions catalog_reader [own-event] |  inactive=
+permissions catalog_reader [other-event] |  inactive=
+list catalog_author | catalog
+listonly catalog_author | 
+summary catalog_author | HasModuleGrants 
+permissions catalog_author [catalog] | CanRead,CanViewDraft,CanEdit,CanPublish,CanViewFlags,CanTest,CanRequestResources,CanDownloadFiles inactive=
+permissions catalog_author [archived] |  inactive=
+permissions catalog_author [own-event] |  inactive=
+permissions catalog_author [other-event] |  inactive=
+list catalog_editor | catalog
+listonly catalog_editor | 
+summary catalog_editor | HasModuleGrants 
+permissions catalog_editor [catalog] | CanRead,CanViewDraft,CanEdit,CanPublish,CanViewFlags,CanArchive,CanTest,CanUse,CanRequestResources,CanDownloadFiles inactive=
+permissions catalog_editor [archived] |  inactive=
+permissions catalog_editor [own-event] |  inactive=
+permissions catalog_editor [other-event] |  inactive=
+list module_export | catalog
+listonly module_export | 
+summary module_export | CanExport,HasModuleGrants 
+permissions module_export [catalog] | CanRead,CanViewDraft,CanExport,CanViewFlags inactive=
+permissions module_export [archived] |  inactive=
+permissions module_export [own-event] |  inactive=
+permissions module_export [other-event] |  inactive=
+list catalog_manager | catalog other-event own-event
+listonly catalog_manager | archived
+summary catalog_manager | IsAdmin,CanCreateCatalog,CanPublish,CanDelete,CanImport 
+permissions catalog_manager [catalog] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanRequestResources,CanDownloadFiles inactive=
+permissions catalog_manager [archived] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanRequestResources,CanDownloadFiles inactive=
+permissions catalog_manager [own-event] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanPropose,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanRequestResources,CanDownloadFiles inactive=
+permissions catalog_manager [other-event] | CanRead,CanViewDraft,CanEdit,CanPublish,CanDelete,CanPropose,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanRequestResources,CanDownloadFiles inactive=
+list cyberbrain_user | 
+listonly cyberbrain_user | 
+summary cyberbrain_user |  
+permissions cyberbrain_user [catalog] |  inactive=
+permissions cyberbrain_user [archived] |  inactive=
+permissions cyberbrain_user [own-event] |  inactive=
+permissions cyberbrain_user [other-event] |  inactive=
+list group-editor | catalog
+listonly group-editor | 
+summary group-editor | HasModuleGrants 
+permissions group-editor [catalog] | CanRead,CanViewDraft,CanEdit,CanPublish,CanViewFlags,CanArchive,CanTest,CanUse,CanRequestResources,CanDownloadFiles inactive=
+permissions group-editor [archived] |  inactive=
+permissions group-editor [own-event] |  inactive=
+permissions group-editor [other-event] |  inactive=
+list expired-editor | 
+listonly expired-editor | 
+summary expired-editor |  
+permissions expired-editor [catalog] |  inactive=
+permissions expired-editor [archived] |  inactive=
+permissions expired-editor [own-event] |  inactive=
+permissions expired-editor [other-event] |  inactive=
+list blocked-admin | 
+listonly blocked-admin | 
+summary blocked-admin |  
+permissions blocked-admin [catalog] |  inactive=
+permissions blocked-admin [archived] |  inactive=
+permissions blocked-admin [own-event] |  inactive=
+permissions blocked-admin [other-event] |  inactive=
+list admin-without-factor | catalog other-event own-event
+listonly admin-without-factor | archived
+summary admin-without-factor | IsAdmin,CanCreateCatalog,CanPublish,CanImport 
+permissions admin-without-factor [catalog] | CanRead,CanViewDraft,CanEdit,CanPublish,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanRequestResources,CanDownloadFiles inactive=CanDelete
+permissions admin-without-factor [archived] | CanRead,CanViewDraft,CanEdit,CanPublish,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanRequestResources,CanDownloadFiles inactive=CanDelete
+permissions admin-without-factor [own-event] | CanRead,CanViewDraft,CanEdit,CanPublish,CanPropose,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanRequestResources,CanDownloadFiles inactive=CanDelete
+permissions admin-without-factor [other-event] | CanRead,CanViewDraft,CanEdit,CanPublish,CanPropose,CanViewFlags,CanArchive,CanTest,CanViewUsage,CanRequestResources,CanDownloadFiles inactive=CanDelete
+list nobody | 
+listonly nobody | 
+summary nobody |  
+permissions nobody [catalog] |  inactive=
+permissions nobody [archived] |  inactive=
+permissions nobody [own-event] |  inactive=
+permissions nobody [other-event] |  inactive=
+create [catalog] | super_admin admin catalog_manager admin-without-factor
+create [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+create [other-event] | super_admin admin catalog_manager admin-without-factor
+duplicate [catalog] | super_admin admin catalog_manager admin-without-factor
+duplicate [archived] | super_admin admin catalog_manager admin-without-factor
+duplicate [own-event] | super_admin admin event_owner event_manager event_moderator event_task_author catalog_manager admin-without-factor
+duplicate [other-event] | super_admin admin catalog_manager admin-without-factor
