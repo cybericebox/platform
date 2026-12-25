@@ -14,7 +14,7 @@
  */
 import { z } from "zod"
 import { t } from "@/i18n/t"
-import { linkedFlagConflicts, ownImages } from "@/lib/linkedVariants"
+import { linkedAnswerMode, linkedFlagConflicts, ownImages } from "@/lib/linkedVariants"
 import { hintsAligned } from "@/lib/hintSync"
 import { MAX_STORY_BYTES, type LexicalDoc, type NormalizedVariant, type OpponentDTO, type SaveDraftInput, type VariantDTO, type Version } from "@/api/exercises/versions"
 import { richTextHasContent } from "@/lib/hintText"
@@ -203,12 +203,12 @@ export function toDraftFormValues(version: Version | null): DraftFormValues {
   })
 }
 
-/** How a short text is given (spellings or a value per team) is the base's choice; a linked variant with no answer of its
- *  own yet carries nothing that tells, so it is taken from the base. */
+/** A linked variant's answer with nothing of its own carries nothing that tells how a short text is given (spellings or a
+ *  value per team), so that is taken from the base; an own answer keeps its own way. */
 function withBaseModes(draft: DraftFormValues): DraftFormValues {
   for (const variant of draft.Variants) {
     const base = draft.Variants.find((candidate) => candidate.ID !== "" && candidate.ID === variant.LinkedTo)
-    if (base) variant.Tasks.forEach((task, index) => { const from = base.Tasks[index]; if (from) task.Check.Answer.Mode = from.Check.Answer.Mode })
+    if (base) variant.Tasks.forEach((task, index) => { const from = base.Tasks[index]; if (from) task.Check.Answer.Mode = linkedAnswerMode(task.Check.Answer, from.Check.Answer.Mode) })
   }
   return draft
 }

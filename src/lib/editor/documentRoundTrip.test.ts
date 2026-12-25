@@ -24,6 +24,7 @@ async function roundTrip() {
   const form = toDraftFormValues(await getDraft("e"))
   return { form, sent: toSaveDraftInput(form) }
 }
+import { syncLinkedVariants } from "@/lib/linkedVariants"
 import { topologyIconFor } from "@/lib/topologyIcons"
 
 /*
@@ -66,20 +67,44 @@ describe("a hand-written module opened and saved by the editor", () => {
   })
 })
 
-describe("what the editor changes in a file that the example does not exercise", () => {
-  async function save(change: (body: ReturnType<typeof response>) => void) {
-    const body = response()
-    change(body)
-    answer.value = { ID: "v", ExerciseID: "e", Status: "draft", ...body }
-    return toSaveDraftInput(toDraftFormValues(await getDraft("e")))
-  }
+async function open(body: ReturnType<typeof response>) {
+  answer.value = { ID: "v", ExerciseID: "e", Status: "draft", ...structuredClone(body) }
+  return toDraftFormValues(await getDraft("e"))
+}
 
-  it("drops a linked variant's own text value when the base lists spellings", async () => {
-    const sent = await save((body) => { body.Variants[1].Tasks[6].Check = { Answer: { Type: "text", Values: ["own"] } } })
-    // The import accepts that file; the editor takes the answer mode from the base and leaves Values out.
-    expect(sent.Variants[1].Tasks[6].Check?.Answer?.Values).toBeUndefined()
+async function save(change: (body: ReturnType<typeof response>) => void) {
+  const body = response()
+  change(body)
+  return toSaveDraftInput(await open(body))
+}
+
+describe("a linked variant that gives a short text its own way", () => {
+  const directions = [
+    ["its own value under a base that lists spellings", { Type: "text", Accept: ["ARP"] }, { Type: "text", Values: ["own"] }],
+    ["its own spellings under a base with a value per team", { Type: "text", Values: ["base"] }, { Type: "text", Accept: ["own"], Pattern: "(?i)own" }],
+  ] as const
+
+  it.each(directions)("keeps %s through saves and a rebuild from the base", async (_, base, own) => {
+    const body = response()
+    body.Variants[0].Tasks[6].Check = { Answer: structuredClone(base) as never }
+    body.Variants[1].Tasks[6].Check = { Answer: structuredClone(own) as never }
+    const form = await open(body)
+    const first = toSaveDraftInput(form)
+    expect(first.Variants[1].Tasks[6].Check?.Answer).toEqual(own)
+    // What a base edit does to the linked variants before the next save.
+    expect(toSaveDraftInput({ ...form, Variants: syncLinkedVariants(form.Variants) }).Variants[1].Tasks[6].Check?.Answer).toEqual(own)
+    const again = toSaveDraftInput(await open({ ...body, Variants: first.Variants }))
+    expect(again.Variants[1].Tasks[6].Check?.Answer).toEqual(own)
   })
 
+  it("follows the base while it has nothing of its own", async () => {
+    const form = await open(response())
+    expect(form.Variants[1].Tasks[6].Check.Answer.Mode).toBe(form.Variants[0].Tasks[6].Check.Answer.Mode)
+    expect(form.Variants[1].Tasks[6].Check.Answer.Mode).toBe("accept")
+  })
+})
+
+describe("what the editor changes in a file that the example does not exercise", () => {
   it("renumbers the variants by position", async () => {
     const sent = await save((body) => { body.Variants[0].Index = 7 })
     expect(sent.Variants[0].Index).toBe(1)
