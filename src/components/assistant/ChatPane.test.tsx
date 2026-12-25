@@ -24,6 +24,12 @@ const file = (name: string, size: number) => {
 }
 
 describe("ChatPane", () => {
+  it("shows no field when the module could not be opened", () => {
+    render(<ChatPane messages={[]} failure="boom" silent attachments={[]} attaching={false} ideas={{ items: [], error: null }} onRetryIdeas={vi.fn()} busy={false} canSend closed={false} onSend={vi.fn()} onStop={vi.fn()} onAttach={vi.fn()} onDetach={vi.fn()} />)
+    expect(screen.queryByRole("textbox")).toBeNull()
+    expect(screen.getByRole("alert")).toBeInTheDocument()
+  })
+
   it("sends on Enter, keeps a new line on Shift+Enter and clears the field", () => {
     const { props, field } = setup()
     fireEvent.change(field, { target: { value: "  make a task  " } })

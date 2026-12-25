@@ -248,10 +248,13 @@ const DOCUMENT_FIELDS: Record<string, DeviceErrorField> = { image: "Image", acce
 const IMAGE_FILE_REASONS = new Set(["gzip", "not_tar", "no_image", "multi_image", "no_amd64", "too_large", "digest_mismatch", "invalid_image", "upload_missing"])
 const REGISTRY_REASONS = new Set(["needs_event_secret", "credential_conflict", "not_configured", "unreachable", "unauthorized", "not_found", "invalid_reference", "rate_limited"])
 
-function reasonText(reason: string): string {
+// The codes whose reason is about an image; any other archive error words its reason itself (a key, a place in the document).
+const IMAGE_REASON_CODES = new Set([22829, 72830])
+
+function reasonText(reason: string): string | null {
   if (IMAGE_FILE_REASONS.has(reason)) return t(`admin.exImport.imageReason.${reason}`)
   if (REGISTRY_REASONS.has(reason)) return t(`exercises.image.reason.${reason}`)
-  return t("exercises.image.reason.unknown")
+  return null
 }
 
 /** Which file, field, key... an archive error is about, from its context; "" when it has none. */
@@ -265,7 +268,7 @@ export function archiveErrorDetail(e: unknown): string {
   if (c.device) parts.push(c.device)
   if (c.devices) parts.push(c.devices)
   if (c.expected) parts.push(c.expected)
-  if (c.reason) parts.push(reasonText(c.reason))
+  if (c.reason) parts.push(reasonText(c.reason) ?? (IMAGE_REASON_CODES.has(exerciseErrorCode(e) ?? 0) ? t("exercises.image.reason.unknown") : c.reason))
   return parts.join(", ")
 }
 

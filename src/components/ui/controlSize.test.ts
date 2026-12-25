@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest"
 // nobody sets another beside them.
 const SRC = join(process.cwd(), "src")
 const files = (readdirSync(SRC, { recursive: true }) as string[]).filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
-const CONTROL = /<(Button|Input|SelectMenu|CheckMenu|RefField|TagInput)\b(?:[^<>]|=>|<[^>]*>)*?>/g
+const CONTROL = /<(Button|DateTimePicker|Input|SelectMenu|CheckMenu|RefField|TagInput)\b(?:[^<>]|=>|<[^>]*>)*?>/g
 const OTHER_HEIGHT = /(?<![\w:-])(?:min-)?h-(?:[5-7]|9|1[0-2]|\[)/
 
 /** Controls inside one composed field: the frame has the common height, they fill it. */
