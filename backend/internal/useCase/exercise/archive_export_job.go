@@ -168,6 +168,7 @@ func (u *ExerciseUseCase) RunArchiveExport(ctx context.Context, args jobsModel.E
 	if job.State != exerciseModel.ImportJobRunning {
 		return nil
 	}
+	ctx = u.asJobOf(ctx, job.CreatedBy)
 	file, runErr := u.runArchiveExport(ctx, job, args)
 	if runErr != nil {
 		log.Warn().Err(runErr).Str("job", job.ID.String()).Msg("archive export failed")

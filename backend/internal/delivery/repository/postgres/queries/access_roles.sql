@@ -1,3 +1,10 @@
+-- name: GetAccessState :one
+-- Whether what was loaded for a person is still theirs: the version of their roles and groups, and whether the account
+-- is in use.
+SELECT u.access_version, (u.status = 'active' AND u.deleted_at IS NULL)::boolean AS in_use
+FROM users u
+WHERE u.id = sqlc.arg(user_id)::uuid;
+
 -- name: ListUserRoleGrants :many
 -- Every role a person holds, their own and through groups (an archived group gives nothing), on all objects (both
 -- ids null), on single events and on single modules, with what each role holds. Expired ones are included: the checker

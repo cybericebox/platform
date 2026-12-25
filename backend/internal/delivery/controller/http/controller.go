@@ -11,6 +11,7 @@ import (
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 
+	"github.com/cybericebox/platform/backend/internal/authz/guard"
 	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	"github.com/cybericebox/platform/backend/internal/config"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/clientaddr"
@@ -48,6 +49,8 @@ type (
 		Rights protection.RightsStore
 		// Factors says who has a second factor.
 		Factors rights.Factors
+		// Access puts on every gated request who calls, for the checks of the use cases.
+		Access *guard.Guard
 	}
 )
 
@@ -110,6 +113,7 @@ func NewController(deps Dependencies) *Controller {
 		Limiter: limiter,
 		Rights:  deps.Rights,
 		Factors: deps.Factors,
+		Access:  deps.Access,
 	})
 
 	// This service answers on exactly one host, api.<domain> — every other

@@ -5945,6 +5945,21 @@ func (mr *MockQuerierMockRecorder) GetAccessRole(ctx, key any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAccessRole", reflect.TypeOf((*MockQuerier)(nil).GetAccessRole), ctx, key)
 }
 
+// GetAccessState mocks base method.
+func (m *MockQuerier) GetAccessState(ctx context.Context, userID uuid.UUID) (postgres.GetAccessStateRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAccessState", ctx, userID)
+	ret0, _ := ret[0].(postgres.GetAccessStateRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAccessState indicates an expected call of GetAccessState.
+func (mr *MockQuerierMockRecorder) GetAccessState(ctx, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAccessState", reflect.TypeOf((*MockQuerier)(nil).GetAccessState), ctx, userID)
+}
+
 // GetActiveChannels mocks base method.
 func (m *MockQuerier) GetActiveChannels(ctx context.Context, arg postgres.GetActiveChannelsParams) ([]string, error) {
 	m.ctrl.T.Helper()

@@ -36,6 +36,8 @@ import (
 // expired or revoked cookie), otherwise LoadCaller answers with loadErr or the claims of sessionResult. calls
 // records the order of the steps.
 type fakeUseCase struct {
+	// over: the sessions no longer count.
+	over              bool
 	sessionResult     *authUseCase.SessionAuthResult
 	sessionErr        error
 	loadErr           error
@@ -72,6 +74,9 @@ func (f *fakeUseCase) LoadCaller(_ context.Context, _ authUseCase.SessionPass) (
 	}
 	return f.sessionResult.Claims, nil
 }
+
+// SessionAlive: the test says which sessions are over.
+func (f *fakeUseCase) SessionAlive(authUseCase.SessionPass) bool { return !f.over }
 
 func (f *fakeUseCase) ReissueCookie(_ authUseCase.SessionPass) (string, bool) {
 	return f.reissue, f.reissue != ""

@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 
+	"github.com/cybericebox/platform/backend/internal/authz/guard"
 	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	"github.com/cybericebox/platform/backend/internal/config"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http"
@@ -30,6 +31,8 @@ type (
 		// Rights reads the grants the routes ask for; Factors says who has a second factor.
 		Rights  protection.RightsStore
 		Factors rights.Factors
+		// Access puts on every gated request who calls, for the checks of the use cases.
+		Access *guard.Guard
 	}
 )
 
@@ -45,6 +48,7 @@ func NewController(deps Dependencies) *Controller {
 				ErrorJournal: deps.ErrorJournal,
 				Rights:       deps.Rights,
 				Factors:      deps.Factors,
+				Access:       deps.Access,
 			},
 		),
 	}

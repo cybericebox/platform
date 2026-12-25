@@ -50,6 +50,7 @@ func (s plainSession) OpenSession(string) (authUseCase.SessionPass, error) {
 func (s plainSession) LoadCaller(context.Context, authUseCase.SessionPass) (authModel.AuthClaims, error) {
 	return authModel.AuthClaims{UserID: s.id, SessionID: s.id, Role: "user"}, nil
 }
+func (plainSession) SessionAlive(authUseCase.SessionPass) bool                        { return true }
 func (plainSession) ReissueCookie(authUseCase.SessionPass) (string, bool)             { return "", false }
 func (plainSession) SignOut(context.Context, uuid.UUID) error                         { return nil }
 func (plainSession) RecordAdminAction(context.Context, adminAuditUseCase.Entry) error { return nil }
