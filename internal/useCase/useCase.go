@@ -366,6 +366,19 @@ func NewUseCase(deps Dependencies) *UseCase {
 	// account replaces its old one, finishing the setup spends it.
 	setupTokens := authUseCase.NewSetupTokenStore(deps.Repo, deps.Token)
 
+	statsRepo := assistantStatsRepo.New(deps.Repo)
+	// The activity reports of the laboratory (contract 2.5): pulled by the leader, read by the statistics and the grader runs.
+	// Without infrastructure, or with an agent that lacks the call, nothing is pulled and the figures stay "not reported".
+	var activityAgent labActivityUseCase.Agent
+	if a, ok := deps.LabAgent.(labActivityUseCase.Agent); ok {
+		activityAgent = a
+	}
+	labActivityUC := labActivityUseCase.New(labActivityUseCase.Dependencies{Agent: activityAgent, Store: labActivityRepo.New(deps.Repo), Modes: statsRepo, ConsoleMaxLifetime: deps.Brain.ConsoleMaxLifetime})
+	// Keeps the anonymous task statistics of an event before it is deleted or its logs are purged.
+	statsKeeper := assistantUseCase.StatsKeeper{
+		Exclusion: assistantUseCase.NoExclusion{}, Activity: labActivityUC,
+		UoW: postgres.NewUnitOfWorker[assistantStatsRepo.Queries](deps.Repo.UoWFactory()),
+	}
 	eventUC := eventUseCase.NewEventUseCase(
 		eventUseCase.Dependencies{
 			AutoRecreate:             autoRecreateRepo.New(deps.Repo.Pool()),
@@ -401,6 +414,8 @@ func NewUseCase(deps Dependencies) *UseCase {
 			Elevations:               exerciseRepo.New(deps.Repo),
 		},
 	)
+
+	eventUC.SetStatsKeeper(statsKeeper)
 
 	// The resource calendar: reservations of lab resources over time, placed over the agents by packing. It plans
 	// from the event's resource plan, reads the agents' recorded capacity and tells the platform admins through the
@@ -581,6 +596,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 	// Inactive accounts leave through the same cascade as a deletion request.
 	retentionUC := retentionUseCase.New(retentionUseCase.Dependencies{
 		Store:     retentionRepo.New(deps.Repo),
+		Stats:     statsKeeper,
 		Notifier:  notificationDispatcher,
 		Accounts:  authUC,
 		Policies:  platformSettingsUC,
@@ -622,14 +638,6 @@ func NewUseCase(deps Dependencies) *UseCase {
 	})
 
 	adminAuditUC := adminAuditUseCase.New(deps.Repo)
-	statsRepo := assistantStatsRepo.New(deps.Repo)
-	// The activity reports of the laboratory (contract 2.5): pulled by the leader, read by the statistics and the grader runs.
-	// Without infrastructure, or with an agent that lacks the call, nothing is pulled and the figures stay "not reported".
-	var activityAgent labActivityUseCase.Agent
-	if a, ok := deps.LabAgent.(labActivityUseCase.Agent); ok {
-		activityAgent = a
-	}
-	labActivityUC := labActivityUseCase.New(labActivityUseCase.Dependencies{Agent: activityAgent, Store: labActivityRepo.New(deps.Repo), Modes: statsRepo, ConsoleMaxLifetime: deps.Brain.ConsoleMaxLifetime})
 	assistantUC := assistantUseCase.New(assistantUseCase.Dependencies{
 		Store: brainConnectionRepo.New(deps.Repo), Cipher: deps.PlatformCipher,
 		Config:     assistantUseCase.Config{Endpoint: deps.Brain.Endpoint, GRPCEndpoint: deps.Brain.GRPCEndpoint, EnrollmentToken: deps.Brain.EnrollmentToken, CAFile: deps.Brain.CAFile},
