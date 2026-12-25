@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 vi.mock("@/i18n/t", () => ({ t: (key: string, vars?: Record<string, unknown>) => (vars ? `${key}${JSON.stringify(vars)}` : key) }))
 
 import { OBSERVATION_KINDS, type ObservationKind } from "@/api/exercises/model"
-import { emptyCheck, emptyCondition, emptyTask, nextTaskKey, taskSchema, taskToDTO, type ConditionFormValues, type TaskFormValues } from "@/lib/editor/schemas/task"
+import { conditionToDTO, conditionToForm, emptyCheck, emptyCondition, emptyTask, nextTaskKey, taskSchema, taskToDTO, type ConditionFormValues, type TaskFormValues } from "@/lib/editor/schemas/task"
 import { deliveryPlaces } from "./deliveryPlaces"
 import { eligibleRequires } from "./taskShared"
 import { conditionSummary } from "./conditionSummary"
@@ -143,6 +143,15 @@ describe("the kind of a condition and its messages", () => {
 describe("one summary line per kind", () => {
   it.each(OBSERVATION_KINDS)("%s has a summary that starts with its kind", (kind) => {
     expect(conditionSummary(emptyCondition(kind, "d1"))).toMatch(/^ed\.b\.sum\.[a-z]+/)
+  })
+
+  it("a condition that came without an observation gets none chosen for it", () => {
+    const form = conditionToForm({ DeviceID: "d1" })
+    expect(form.Kind).toBe("")
+    expect(conditionSummary(form)).toBe("ed.b.cond.kind.notChosen")
+    expect(conditionToDTO(form)).toEqual({ DeviceID: "d1" })
+    const result = taskSchema.safeParse(stateTask(form))
+    expect(result.error?.issues.map((issue) => issue.message)).toContain("ed.b.val.observationRequired")
   })
 
   it("lists only what is set", () => {

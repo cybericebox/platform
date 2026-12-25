@@ -106,10 +106,10 @@ describe("StatePane: conditions", () => {
     expect(within(rows[1]).queryByLabelText("ed.b.cond.port.port")).toBeNull()
   })
 
-  it("adds a condition on the first node device and opens it; moves and removes", () => {
+  it("adds a condition with no device chosen and opens it; moves and removes", () => {
     const { values } = renderState()
     fireEvent.click(screen.getByRole("button", { name: "ed.b.state.addCondition" }))
-    expect(conditions(values).map((c) => [c.DeviceID, c.Kind])).toEqual([["d1", "file"], ["d1", "file"]])
+    expect(conditions(values).map((c) => [c.DeviceID, c.Kind])).toEqual([["d1", "file"], ["", "file"]])
     expect(screen.getAllByRole("listitem")).toHaveLength(2)
     expect(screen.getAllByLabelText("ed.b.cond.file.path")).toHaveLength(2)
     fireEvent.click(within(screen.getAllByRole("listitem")[1]).getAllByRole("button", { name: "ed.b.state.conditionRemove" })[0])

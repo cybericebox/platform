@@ -26,6 +26,12 @@ export function warningText(warning: ImportWarning): string {
     case "removed_task_has_attempts": return t("ed.a.import.warn.removedHasAttempts", { event: String(context.event ?? ""), task: String(context.task ?? ""), attempts: Number(context.attempts ?? 0), solves: Number(context.solves ?? 0) })
     case "running_labs": return t(pluralKey("ed.a.import.warn.runningLabs", Number(context.labs ?? 0)), { count: Number(context.labs ?? 0) })
     case "attachments_in_some_variants": return publishWarningText({ Code: warning.Code, Task: warning.Task ?? "", WithFiles: warning.WithFiles ?? [], WithoutFiles: warning.WithoutFiles ?? [] })
+    case "own_address_in_platform_range": return t("ed.a.import.warn.ownAddress", { device: String(context.device ?? ""), interface: String(context.interface ?? ""), address: String(context.address ?? ""), range: String(context.range ?? "") })
+    case "dhcp_without_server": return t("ed.a.import.warn.dhcpNoServer", { device: String(context.device ?? ""), interface: String(context.interface ?? "") })
+    case "layout_unknown_name": {
+      const vars = { device: String(context.device ?? ""), field: String(context.field ?? ""), port: String(context.interface ?? ""), icon: String(context.icon ?? "") }
+      return t(context.icon ? "ed.a.import.warn.layoutIcon" : context.interface ? "ed.a.import.warn.layoutPort" : "ed.a.import.warn.layoutDevice", vars)
+    }
     default: return t("ed.a.import.warn.other", { code: warning.Code })
   }
 }

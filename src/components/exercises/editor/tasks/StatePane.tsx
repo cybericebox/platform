@@ -21,7 +21,7 @@ import { ConditionFields, withKind } from "./ConditionForm"
 import { conditionSummary } from "./conditionSummary"
 import { KIND_SPEC } from "./conditionSpec"
 import { useLabSupport } from "../labCapabilities"
-import { firstNodeDeviceId, lowerFirst } from "./taskShared"
+import { lowerFirst } from "./taskShared"
 
 /**
  * “State” — the lab checks the devices itself, the participant types nothing. Mode, “Check interval” and the manual run
@@ -43,7 +43,7 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
   const conditionsPath = `${base}.Conditions` as `Variants.${number}.Tasks.${number}.Check.State.Conditions`
   const write = (next: ConditionFormValues[]) => setValue(conditionsPath, next, { shouldDirty: true })
   const add = () => {
-    const condition = emptyCondition("file", firstNodeDeviceId(form, variantIndex))
+    const condition = emptyCondition("file")
     const next = [...getValues(conditionsPath), condition]
     write(next)
     setOpen((current) => new Set(current).add(next.length - 1))
@@ -147,7 +147,7 @@ function ConditionRow({ variantIndex, taskIndex, index, count, condition, open, 
         ? <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm" onClick={(event) => event.stopPropagation()}>
           <span className="subtasks-num order-1 shrink-0" aria-hidden="true">{n}</span>
           <span className="order-2 min-w-32 flex-1 sm:min-w-40 sm:max-w-56"><ChoiceControl path={`${base}.DeviceID`} ariaLabel={t("ed.b.cond.deviceN", { n })} disabled={disabled} options={deviceOptions} /></span>
-          <span className="order-4 min-w-40 flex-[1_1_calc(100%-2.5rem)] sm:order-3 sm:flex-1 sm:max-w-64"><ChoiceControl path={`${base}.Kind`} ariaLabel={t("ed.b.cond.kindN", { n })} disabled={disabled} options={kindOptions} menuClassName="w-80" value={condition.Kind}
+          <span className="order-4 min-w-40 flex-[1_1_calc(100%-2.5rem)] sm:order-3 sm:flex-1 sm:max-w-64"><ChoiceControl path={`${base}.Kind`} ariaLabel={t("ed.b.cond.kindN", { n })} disabled={disabled} options={kindOptions} menuClassName="w-80" value={condition.Kind} placeholder={t("ed.b.cond.kind.notChosen")}
             onChoose={(kind) => setValue(base as never, withKind(getValues(base as never) as unknown as ConditionFormValues, kind as ConditionFormValues["Kind"]) as never, { shouldDirty: true })} /></span>
           <span className="order-5 sm:order-4"><FieldHelp help={{
             intro: [t("ed.b.cond.kind.help"), t("ed.b.cond.device.help"), t("ed.b.cond.kind.readOnly")],

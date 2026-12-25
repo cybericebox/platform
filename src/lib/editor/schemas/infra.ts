@@ -45,11 +45,15 @@ export function containerNameError(name: string): string | null {
 }
 /** Inline error for the name of a gateway (a device of its own kind: the device rule, no reserved names), or null. */
 export const gatewayNameError = containerNameError
-/** Interface name: filled in, at most 15 characters, letters, digits and . _ -, unique on the device. Empty string = valid. */
+/** Names the platform (eda, and accessport, its former name) and the kernel keep for themselves. */
+const RESERVED_INTERFACES = ["lo", "eda", "accessport"]
+/** Interface name as the laboratory takes it: a lowercase latin letter, then letters, digits and hyphens, at most 15
+ *  characters, not reserved, unique on the device. Empty string = valid. */
 export function interfaceNameError(name: string, others: string[]): string {
   if (name === "") return t("ed.c.val.ifaceRequired")
   if (name.length > 15) return t("ed.c.val.ifaceLength")
-  if (!/^[A-Za-z0-9._-]+$/.test(name)) return t("ed.c.val.ifaceChars")
+  if (!/^[a-z][a-z0-9-]*$/.test(name)) return t("ed.c.val.ifaceChars")
+  if (RESERVED_INTERFACES.includes(name)) return t("ed.c.val.ifaceReserved")
   if (others.includes(name)) return t("ed.c.val.ifaceDuplicate")
   return ""
 }
@@ -822,7 +826,7 @@ function domainVertex(devices: { ID: string; Type: string }[], end: PortEnd): st
 }
 
 /** Union-find over the connections: the broadcast domains of the topology ("networks"). */
-function networkRoots(topology: Pick<TopologyFormValues, "Devices" | "Connections">, extra?: [PortEnd, PortEnd]): (end: PortEnd) => string {
+export function networkRoots(topology: Pick<TopologyFormValues, "Devices" | "Connections">, extra?: [PortEnd, PortEnd]): (end: PortEnd) => string {
   const parent = new Map<string, string>()
   const find = (v: string): string => {
     let root = v

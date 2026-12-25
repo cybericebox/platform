@@ -60,6 +60,10 @@ run = "heavy -- npm run lint"
 description = "npm run sync:errors: node scripts/sync-error-catalog.mjs"
 run = "npm run sync:errors"
 
+[tasks."sync:icons"]
+description = "npm run sync:icons: node scripts/sync-topology-icons.mjs"
+run = "npm run sync:icons"
+
 [tasks."sync:ds"]
 description = "npm run sync:ds: node scripts/ds-sync.mjs"
 run = "npm run sync:ds"

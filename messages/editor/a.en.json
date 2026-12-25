@@ -297,5 +297,10 @@
   "ed.a.wizard.variantN": "Variant {n}",
   "ed.a.wizard.weight": "Weight",
   "ed.a.wizard.which": "Which variant",
-  "ed.a.variants.ownInTask": "The answer is set in the variant"
+  "ed.a.variants.ownInTask": "The answer is set in the variant",
+  "ed.a.import.warn.ownAddress": "Address {address} ({device}, {interface}) is from {range}, where the platform takes lab networks from.",
+  "ed.a.import.warn.dhcpNoServer": "Interface {interface} of device “{device}” takes its address over DHCP, but no gateway of its network gives one.",
+  "ed.a.import.warn.layoutDevice": "The diagram ({field}) names device “{device}”, which is not there. The entry is kept.",
+  "ed.a.import.warn.layoutPort": "The diagram ({field}) names port {port} of device “{device}”, which is not there. The entry is kept.",
+  "ed.a.import.warn.layoutIcon": "Icon “{icon}” does not fit device “{device}”. The entry is kept."
 }

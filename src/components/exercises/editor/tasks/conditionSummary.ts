@@ -7,6 +7,7 @@ const quoted = (value: string) => `«${value}»`
 /** One line for a closed condition (the collapsed row). The command's own text is shown as typed. */
 export function conditionSummary(c: ConditionFormValues): string {
   switch (c.Kind) {
+    case "": return t("ed.b.cond.kind.notChosen")
     case "custom": return t("ed.b.sum.custom", { run: c.Custom.Run.trim().split("\n")[0] || t("ed.b.sum.notSet") })
     case "directory": {
       const o = c.Directory

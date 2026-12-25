@@ -80,7 +80,9 @@ describe("names", () => {
     expect(interfaceNameError("a".repeat(16), [])).toBe("ed.c.val.ifaceLength")
     expect(interfaceNameError("eth 0", [])).toBe("ed.c.val.ifaceChars")
     expect(interfaceNameError("eth0", ["eth0"])).toBe("ed.c.val.ifaceDuplicate")
-    expect(interfaceNameError("br-lan.10_a", ["eth0"])).toBe("")
+    expect(interfaceNameError("br-lan-10", ["eth0"])).toBe("")
+    for (const name of ["Eth0", "0eth", "eth.1", "eth_1"]) expect(interfaceNameError(name, []), name).toBe("ed.c.val.ifaceChars")
+    for (const name of ["lo", "eda", "accessport"]) expect(interfaceNameError(name, []), name).toBe("ed.c.val.ifaceReserved")
   })
 
   it("reports an interface name error and a duplicate device name at their own fields", () => {

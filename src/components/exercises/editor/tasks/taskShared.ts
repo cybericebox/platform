@@ -28,11 +28,6 @@ export function updateSharedTask(form: Form, taskIndex: number, change: (task: T
   }
 }
 
-/** The first node device of a variant (the default device of a new condition), or "". */
-export function firstNodeDeviceId(form: Form, variantIndex: number): string {
-  return form.getValues(`Variants.${variantIndex}.Topology.Devices`)?.find((device) => device.Type === "node" && device.Profile !== "vm")?.ID ?? ""
-}
-
 export type CheckChoice = "flag" | "text" | "one" | "many" | "match" | "state"
 
 /** What the rail shows of a task: its kind of check, or that it is read only. */
@@ -44,10 +39,10 @@ export function checkChoiceOf(task: Pick<TaskFormValues, "Check">): CheckChoice 
 
 /** Switches the kind of check of a task in every variant; both halves stay in the form, so nothing typed is lost. */
 export function setCheckChoice(form: Form, taskIndex: number, choice: CheckChoice): void {
-  updateSharedTask(form, taskIndex, (task, variantIndex) => {
+  updateSharedTask(form, taskIndex, (task) => {
     if (choice === "state") {
       const conditions = task.Check.State.Conditions
-      return { ...task, Check: { ...task.Check, Kind: "state", State: conditions.length ? task.Check.State : { ...task.Check.State, Conditions: [emptyCondition("file", firstNodeDeviceId(form, variantIndex))] } } }
+      return { ...task, Check: { ...task.Check, Kind: "state", State: conditions.length ? task.Check.State : { ...task.Check.State, Conditions: [emptyCondition("file")] } } }
     }
     const answer = task.Check.Answer
     // A choice or a matching table opens with its two empty rows; what was typed before stays.

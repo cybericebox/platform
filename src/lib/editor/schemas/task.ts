@@ -63,7 +63,8 @@ export type CustomObservationForm = { Run: string; Interpreter: string; User: st
 export type ConditionFormValues = {
   DeviceID: string
   Timeout: string
-  Kind: ObservationKind
+  /** "": not chosen (a condition that came without an observation); publishing asks for it. */
+  Kind: ObservationKind | ""
   File: FileObservationForm
   Directory: DirectoryObservationForm
   Process: ProcessObservationForm
@@ -236,7 +237,7 @@ const textSchema = z.string()
 const conditionSchema = z.object({
   DeviceID: z.string(),
   Timeout: z.string(),
-  Kind: z.enum(OBSERVATION_KINDS),
+  Kind: z.enum(["", ...OBSERVATION_KINDS]),
   File: z.object({ Path: textSchema, Exists: triSchema, Type: z.enum(["", "file", "directory", "symlink"]), Contains: textSchema, Matches: textSchema, Checksum: textSchema, Mode: textSchema, Owner: textSchema, Group: textSchema }),
   Directory: z.object({ Path: textSchema, Exists: triSchema, Mode: textSchema, Owner: textSchema, Group: textSchema, HasEntries: z.array(z.string()), LacksEntries: z.array(z.string()) }),
   Process: z.object({ Name: textSchema, Matches: textSchema, User: textSchema, Running: triSchema }),
@@ -248,6 +249,11 @@ const conditionSchema = z.object({
 }).superRefine((condition, ctx) => {
   const at = (path: (string | number)[], message: string) => ctx.addIssue({ code: "custom", path, message })
   const kind = condition.Kind
+  if (condition.DeviceID === "") at(["DeviceID"], t("ed.b.val.deviceRequired"))
+  if (kind === "") {
+    at(["Kind"], t("ed.b.val.observationRequired"))
+    return
+  }
   const o = condition[kindKey(kind)] as Record<string, unknown>
   const text = (key: string) => String(o[key] ?? "")
   const absPath = (key: string) => {
@@ -260,7 +266,6 @@ const conditionSchema = z.object({
     if (!value) at([kindKey(kind), key], t("ed.b.val.portRequired"))
     else if (!(Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 65535)) at([kindKey(kind), key], t("ed.b.val.portRange"))
   }
-  if (condition.DeviceID === "") at(["DeviceID"], t("ed.b.val.deviceRequired"))
   if (condition.Timeout.trim()) {
     const seconds = durationSeconds(condition.Timeout)
     if (seconds === null || seconds < 1 || seconds > 60) at(["Timeout"], t("ed.b.val.conditionTimeout"))
@@ -492,6 +497,8 @@ export function conditionToForm(dto: ConditionDTO): ConditionFormValues {
   else if (dto.Request) { out.Kind = "request"; out.Request = { Protocol: dto.Request.Protocol, Host: s(dto.Request.Host), Port: n(dto.Request.Port), Method: dto.Request.Method ?? "", Path: s(dto.Request.Path), Status: n(dto.Request.Status), BodyContains: s(dto.Request.BodyContains), BodyMatches: s(dto.Request.BodyMatches) } }
   else if (dto.Permission) { out.Kind = "permission"; out.Permission = { User: s(dto.Permission.User), Path: s(dto.Permission.Path), Read: b(dto.Permission.Read), Write: b(dto.Permission.Write), Execute: b(dto.Permission.Execute) } }
   else if (dto.Custom) { out.Kind = "custom"; out.Custom = { Run: s(dto.Custom.Run), Interpreter: s(dto.Custom.Interpreter), User: s(dto.Custom.User), OutputContains: s(dto.Custom.OutputContains), OutputMatches: s(dto.Custom.OutputMatches) } }
+  // Nothing to check was chosen: none is chosen for the author.
+  else out.Kind = ""
   return out
 }
 
@@ -578,6 +585,7 @@ export function conditionToDTO(c: ConditionFormValues): ConditionDTO {
   // No device yet: the id is left out ("" is not a UUID and the server would refuse the whole working copy).
   const base: ConditionDTO = { ...str("DeviceID", c.DeviceID), ...str("Timeout", c.Timeout.trim()) }
   switch (c.Kind) {
+    case "": return base
     case "file": { const o = c.File; return { ...base, File: { Path: o.Path, ...flag("Exists", o.Exists), ...str("Type", o.Type), ...str("Contains", o.Contains), ...str("Matches", o.Matches), ...str("Checksum", o.Checksum), ...str("Mode", o.Mode), ...str("Owner", o.Owner), ...str("Group", o.Group) } } }
     case "directory": { const o = c.Directory; return { ...base, Directory: { Path: o.Path, ...flag("Exists", o.Exists), ...str("Mode", o.Mode), ...str("Owner", o.Owner), ...str("Group", o.Group), ...(o.HasEntries.length ? { HasEntries: o.HasEntries } : {}), ...(o.LacksEntries.length ? { LacksEntries: o.LacksEntries } : {}) } } }
     case "process": { const o = c.Process; return { ...base, Process: { ...str("Name", o.Name), ...str("Matches", o.Matches), ...str("User", o.User), ...flag("Running", o.Running) } } }

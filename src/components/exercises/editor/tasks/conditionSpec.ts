@@ -120,7 +120,7 @@ export const KIND_SPEC: Record<ObservationKind, KindSpec> = Object.fromEntries(K
 
 /** The sub-object of the condition that holds a kind's fields. */
 export function kindObject(condition: ConditionFormValues): Record<string, unknown> {
-  const key = { file: "File", directory: "Directory", process: "Process", port: "Port", kernelParam: "KernelParam", request: "Request", permission: "Permission", custom: "Custom" }[condition.Kind] as keyof ConditionFormValues
+  const key = { file: "File", directory: "Directory", process: "Process", port: "Port", kernelParam: "KernelParam", request: "Request", permission: "Permission", custom: "Custom" }[condition.Kind || "file"] as keyof ConditionFormValues
   return condition[key] as unknown as Record<string, unknown>
 }
 
