@@ -3,7 +3,7 @@
 import { useT } from "@/i18n/useT"
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
-import { ChevronDown, Maximize2, Minimize2, Plus, Trash2 } from "lucide-react"
+import { ChevronDown, LayoutGrid, Maximize2, Minimize2, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -86,6 +86,8 @@ export function InfraWorkspace() {
   const [expandedConnection, setExpandedConnection] = useState<number | null>(null)
   const [pendingRemoval, setPendingRemoval] = useState<string | null>(null)
   const [pendingEdgeRemoval, setPendingEdgeRemoval] = useState<number | null>(null)
+  const [confirmArrange, setConfirmArrange] = useState(false)
+  const [arranged, setArranged] = useState(0)
   const [connectMode, setConnectMode] = useState(false)
   // What the connect mode makes: a network link between two NICs, or a console cable between a serial and a console port.
   const [connectKind, setConnectKind] = useState<"network" | "console">("network")
@@ -130,6 +132,30 @@ export function InfraWorkspace() {
     const visual = getValues(`${base}.VisualRender`) ?? {}
     const current = visual[key] && typeof visual[key] === "object" && !Array.isArray(visual[key]) ? visual[key] as Record<string, unknown> : {}
     setValue(`${base}.VisualRender`, { ...visual, version: 1, [key]: { ...current, [id]: value } }, { shouldDirty: true })
+  }
+
+  function pinPositions(positions: Record<string, { x: number; y: number }>, canvas: { width: number; height: number }) {
+    for (const [id, position] of Object.entries(positions)) visualPatch("positions", id, position)
+    setValue(`${base}.VisualRender`, { ...getValues(`${base}.VisualRender`), canvas }, { shouldDirty: true })
+  }
+
+  /** Forgets every place set by hand (devices, names, port labels): the schema is drawn from its cables again. */
+  function arrange() {
+    const visual = { ...getValues(`${base}.VisualRender`) }
+    if (hasOwnPlaces()) {
+      delete visual.positions
+      delete visual.labelOffsets
+      delete visual.portLabelOffsets
+      delete visual.canvas
+      setValue(`${base}.VisualRender`, visual, { shouldDirty: true })
+    }
+    setConfirmArrange(false)
+    setArranged((count) => count + 1)
+  }
+
+  function hasOwnPlaces(): boolean {
+    const visual = getValues(`${base}.VisualRender`) ?? {}
+    return ["positions", "labelOffsets", "portLabelOffsets"].some((key) => Object.keys((visual[key] ?? {}) as object).length > 0)
   }
 
   function addDevice(type: DeviceType, position?: { x: number; y: number }) {
@@ -397,10 +423,16 @@ export function InfraWorkspace() {
               onCanvasSelect={() => { if (!connectMode) { setSelected(null); setSelectedEdge(null) } }}
               onCanvasAddNode={readOnly ? undefined : (kind, position) => kind === "vpn" ? addGateway("vpn_gateway", position) : kind === "internet" ? addGateway("internet_gateway", position) : addDevice(kind, position)}
               onCanvasLinkStart={readOnly ? undefined : () => startConnect()}
-              controlsPosition="top-right" toolbarExtra={fullscreen ? <HoverTooltip text={t(fullscreen ? "admin.exTopo.collapseCanvasTip" : "admin.exTopo.expandCanvasTip")}>
-                <Button type="button" variant="ghost" size="icon" onClick={toggleFullscreen} aria-label={t(fullscreen ? "admin.exTopo.collapseCanvas" : "admin.exTopo.expandCanvas")} className="h-8 w-8">
-                  <Minimize2 aria-hidden="true" className="h-4 w-4" />
-                </Button></HoverTooltip> : undefined} />}
+              controlsPosition="top-right" arranged={arranged} onPositionsPin={readOnly ? undefined : pinPositions} toolbarExtra={<>
+                {!readOnly && devices.length > 0 && <HoverTooltip text={t("ed.c.arrange.action")}>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => hasOwnPlaces() ? setConfirmArrange(true) : arrange()} aria-label={t("ed.c.arrange.action")} className="h-8 w-8">
+                    <LayoutGrid aria-hidden="true" className="h-4 w-4" />
+                  </Button></HoverTooltip>}
+                {fullscreen && <HoverTooltip text={t("admin.exTopo.collapseCanvasTip")}>
+                  <Button type="button" variant="ghost" size="icon" onClick={toggleFullscreen} aria-label={t("admin.exTopo.collapseCanvas")} className="h-8 w-8">
+                    <Minimize2 aria-hidden="true" className="h-4 w-4" />
+                  </Button></HoverTooltip>}
+              </>} />}
           </div>
         </div>
         {panelOpen && <div className={cn("absolute inset-x-0 bottom-0 z-10 flex max-h-[70%] min-h-0 min-w-0 flex-col xl:relative xl:inset-auto xl:max-h-none xl:flex-none", PANEL_WIDTH)}>
@@ -444,6 +476,8 @@ export function InfraWorkspace() {
       <ConfirmDialog open={pendingRemoval !== null} onCancel={() => setPendingRemoval(null)} tone="danger" title={removalTitle} description={removalDescription}
         cancelLabel={t("admin.exTopo.canvasCancel")} confirmLabel={pendingGateway ? t("ed.c.remove.gateway") : t("admin.exTopo.removeDevice")}
         busyLabel={t("ed.c.remove.busy")} onConfirm={confirmRemoval} />
+      <ConfirmDialog open={confirmArrange} onCancel={() => setConfirmArrange(false)} tone="danger" title={t("ed.c.arrange.title")}
+        description={t("ed.c.arrange.description")} confirmLabel={t("ed.c.arrange.confirm")} onConfirm={arrange} />
       <ConfirmDialog open={pendingEdgeRemoval !== null} onCancel={() => setPendingEdgeRemoval(null)} tone="danger" title={t("admin.exTopo.removeConnectionTitle")}
         description={pendingEdgeRemoval !== null ? t("admin.exTopo.removeConnectionConfirm", connectionName(pendingEdgeRemoval)) : undefined}
         cancelLabel={t("admin.exTopo.canvasCancel")} confirmLabel={t("admin.exTopo.removeConnection")} onConfirm={confirmEdgeRemoval} />

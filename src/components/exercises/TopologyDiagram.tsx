@@ -12,6 +12,7 @@ import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { MAX_DEVICE_NAME_LEN, type TopologyFormValues } from "@/lib/exerciseSchemas"
 import { gatewayKindOf, isGatewayType } from "@/lib/gatewayTypes"
 import { shortForwardingPort } from "@/lib/topologyPorts"
+import { autoLayout, nameHalfWidth, NODE_NAME_DROP, placeBeside, type LayoutNode } from "@/lib/topologyLayout"
 import { topologyIconFor, type TopologyIconKey } from "@/lib/topologyIcons"
 import { fitViewport, initialTopologyViewport, pointInWorld, TOPOLOGY_VIEWPORT_DEFAULT, zoomViewportAt, type TopologyViewport } from "@/lib/topologyViewport"
 import { TopologyGlyph, type TopologyGlyphKind } from "./TopologyGlyph"
@@ -21,9 +22,9 @@ import { TopologyContextMenu, type TopologyMenuEntry } from "./TopologyContextMe
  * TopologyDiagram — topology canvas. Positions are stored in VisualRender while
  * the device/connection form remains the authoritative topology model.
  *
- * Form values are the source of truth. Automatic positions follow the network
- * reading order (uplinks → forwarding devices → containers); editor positions
- * override them. No external graph library or second topology model.
+ * Form values are the source of truth. Automatic positions follow the cables
+ * (lib/topologyLayout); stored positions override them. No external graph
+ * library or second topology model.
  */
 
 /** The stage of a node in a running lab (the test lab view): shown as an outline and a mark with a title, so it reads without colour. */
@@ -59,18 +60,12 @@ const GLYPH_BOUNDS: Record<TopologyGlyphKind, { halfX: number; halfY: number; ra
 /** The shield of the VPN pictogram on its 24-unit grid. */
 const SHIELD_PATH = "M12 2.5 20 5.5v5.5c0 5-3.2 8.3-8 10.5-4.8-2.2-8-5.5-8-10.5V5.5Z"
 const OUTLINE_GAP = 4
-const LABEL_GAP = 17
+const LABEL_GAP = NODE_NAME_DROP - ICON_SIZE / 2
 const PORT_LABEL_DISTANCE = 32
 const PORT_LABEL_SIDE_GAP = -9
-const MIN_X = 70
-const MIN_Y = 48
 
 function isMenuKey(event: { key: string; shiftKey: boolean }): boolean {
   return event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")
-}
-
-function clampPoint(point: Point, width: number, height: number): Point {
-  return { x: Math.max(MIN_X, Math.min(width - MIN_X, point.x)), y: Math.max(MIN_Y, Math.min(height - MIN_Y, point.y)) }
 }
 
 function storedPosition(visual: Record<string, unknown> | null, key: string, width: number, height: number): Point | null {
@@ -81,6 +76,12 @@ function storedPosition(visual: Record<string, unknown> | null, key: string, wid
   const { x, y } = candidate as Record<string, unknown>
   return typeof x === "number" && Number.isFinite(x) && typeof y === "number" && Number.isFinite(y)
     ? { x: x * width, y: y * height } : null
+}
+
+/** The least size the canvas of kept automatic places had (VisualRender.canvas); zero when nothing was kept. */
+function storedCanvas(visual: Record<string, unknown> | null): { width: number; height: number } {
+  const { width, height } = (visual?.canvas ?? {}) as Record<string, unknown>
+  return { width: typeof width === "number" && Number.isFinite(width) ? width : 0, height: typeof height === "number" && Number.isFinite(height) ? height : 0 }
 }
 
 function storedLabelOffset(visual: Record<string, unknown> | null, key: string): Point {
@@ -107,37 +108,13 @@ function storedPortLabelOffset(visual: Record<string, unknown> | null, key: stri
     ? { x, y } : { x: 0, y: 0 }
 }
 
-function rowGeometry(nodes: DiagramNode[], width: number) {
+/** The least height of a canvas with stored positions: they are fractions of it, so it follows the devices, not the cables. */
+function minimumCanvasHeight(nodes: DiagramNode[], width: number): number {
   const hasGateway = nodes.some((node) => node.kind === "vpn" || node.kind === "internet")
   const forwardingRows = Math.ceil(nodes.filter((node) => node.kind === "forwarding").length / 4)
-  const containerColumns = width < 800 ? 4 : 5
-  const containerRows = Math.ceil(nodes.filter((node) => node.kind === "device").length / containerColumns)
+  const containerRows = Math.ceil(nodes.filter((node) => node.kind === "device").length / (width < 800 ? 4 : 5))
   const forwardingStart = hasGateway ? 260 : 120
   const containerStart = forwardingRows ? forwardingStart + (forwardingRows - 1) * 105 + 155 : hasGateway ? 260 : 120
-  return { forwardingRows, containerRows, containerColumns, forwardingStart, containerStart }
-}
-
-function layout(nodes: DiagramNode[], visual: Record<string, unknown> | null, width: number, height: number): Map<string, Point> {
-  const pos = new Map<string, Point>()
-  const gateways = nodes.filter((node) => node.kind === "vpn" || node.kind === "internet")
-  const forwarding = nodes.filter((node) => node.kind === "forwarding")
-  const containers = nodes.filter((node) => node.kind === "device")
-  const { containerColumns, forwardingStart, containerStart } = rowGeometry(nodes, width)
-  const place = (group: DiagramNode[], y: number, rowSize = 5) => group.forEach((node, index) => {
-    const row = Math.floor(index / rowSize)
-    const count = Math.min(rowSize, group.length - row * rowSize)
-    const column = index % rowSize
-    const x = ((column + 1) * width) / (count + 1)
-    pos.set(node.key, storedPosition(visual, node.key, width, height) ?? clampPoint({ x, y: y + row * 105 }, width, height))
-  })
-  place(gateways, 105, 2)
-  place(forwarding, forwardingStart, 4)
-  place(containers, containerStart, containerColumns)
-  return pos
-}
-
-function minimumCanvasHeight(nodes: DiagramNode[], width: number): number {
-  const { forwardingRows, containerRows, forwardingStart, containerStart } = rowGeometry(nodes, width)
   const lastRowY = containerRows ? containerStart + (containerRows - 1) * 105
     : forwardingRows ? forwardingStart + (forwardingRows - 1) * 105 : 105
   return Math.max(DEFAULT_SIZE.height, lastRowY + 100)
@@ -170,7 +147,7 @@ type LabelBox = { x: number; y: number; halfWidth: number; halfHeight: number }
 /** Where a node's name sits (centre and half size), so default port labels can keep clear of it. */
 function nodeNameBox(node: DiagramNode | undefined, point: Point, offset: Point): LabelBox {
   return { x: point.x + offset.x, y: point.y + ICON_SIZE / 2 + LABEL_GAP + offset.y - 5,
-    halfWidth: Math.max(16, Math.min(node?.label.length ?? 0, 20) * 3.8 + 3), halfHeight: 11 }
+    halfWidth: nameHalfWidth(node?.label ?? ""), halfHeight: 11 }
 }
 
 function portLabelPosition(own: Point, other: Point, offset: Point, avoid?: LabelBox): Point {
@@ -190,11 +167,15 @@ function portLabelPosition(own: Point, other: Point, offset: Point, avoid?: Labe
   return label
 }
 
-export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNodeSettings, onNodeLinkStart, onNodeRemove,
+export function TopologyDiagram({ topology, onPositionChange, onPositionsPin, arranged, onNodeSelect, onNodeSettings, onNodeLinkStart, onNodeRemove,
   onCanvasAddNode, onCanvasLinkStart, onCanvasSelect, onEdgeSelect, onEdgeSettings, onEdgeRemove, edgeStatus, linkUnavailableReason = null, gatewayAddBlockedReason = null, onLabelOffsetChange, onPortLabelOffsetChange, onNodeRename, onNodeRenameStart, selectedNodes = [], selectedConnectionIndex = null,
   unavailableConnectionNodes = [], connectionMode = false, toolbarExtra, controlsPosition = "bottom-right", nodeSettingsLabel, nodeSettingsBlocked, nodeStatus, minPortLabelScale }: {
   topology: TopologyFormValues
   onPositionChange?: (key: string, position: Point) => void
+  /** Keeps the automatic places (fractions, by node key) of the others when one device is placed by hand. */
+  onPositionsPin?: (positions: Record<string, Point>, canvas: { width: number; height: number }) => void
+  /** Changes when the schema was arranged again: the view fits it, whatever the zoom was. */
+  arranged?: number
   onLabelOffsetChange?: (key: string, offset: Point) => void
   onPortLabelOffsetChange?: (key: string, offset: Point) => void
   onNodeRename?: (key: string, name: string) => string | null
@@ -257,9 +238,8 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
   const touches = useRef(new Map<number, Point>())
   const pinch = useRef<{ distance: number; mid: Point; initial: TopologyViewport } | null>(null)
   const pointerInside = useRef(false)
-  // World size (node positions are fractions of it) and the visible box (screen space of the svg). The world may be
-  // larger than the box; the view moves over it by the viewport transform, never by scrolling the canvas element.
-  const W = Math.max(size.width, 680)
+  // The visible box (screen space of the svg). The world (W × H, node positions are fractions of it) may be larger
+  // than the box; the view moves over it by the viewport transform, never by scrolling the canvas element.
   const VW = size.width
   const VH = size.height
   const ignoreClick = useRef(false)
@@ -360,8 +340,28 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
     return { nodes, edges }
   }, [topology, t])
 
-  const H = Math.max(size.height, minimumCanvasHeight(nodes, W))
-  const pos = useMemo(() => layout(nodes, topology.VisualRender, W, H), [nodes, topology.VisualRender, W, H])
+  const cables = useMemo(() => edges.map(({ a, b, console }) => ({ a, b, console })), [edges])
+  const layoutNodes = useMemo(() => nodes.map(({ key, label, kind }): LayoutNode => ({ key, label, kind: kind === "vpn" || kind === "internet" ? "gateway" : kind })), [nodes])
+  const auto = useMemo(() => autoLayout(layoutNodes, cables), [layoutNodes, cables])
+  const hasStored = nodes.some((node) => storedPosition(topology.VisualRender, node.key, 1, 1))
+  // The least size of the canvas: what the automatic picture takes, or what it took when its places were kept
+  // (VisualRender.canvas). A smaller box pans and fits the picture, it never squeezes it.
+  const kept = storedCanvas(topology.VisualRender)
+  const least = hasStored ? kept : { width: auto.width, height: auto.height }
+  const W = Math.max(size.width, 680, least.width)
+  /** The height of the canvas with stored positions whose picture takes at least this much. */
+  const storedHeight = (atLeast: number) => Math.max(size.height, minimumCanvasHeight(nodes, W), atLeast)
+  const H = hasStored ? storedHeight(kept.height) : Math.max(size.height, DEFAULT_SIZE.height, auto.height)
+  const pos = useMemo(() => {
+    const stored = new Map<string, Point>()
+    for (const node of nodes) {
+      const point = storedPosition(topology.VisualRender, node.key, W, H)
+      if (point) stored.set(node.key, point)
+    }
+    if (stored.size) return placeBeside(layoutNodes, cables, stored, W)
+    const dx = (W - auto.width) / 2
+    return new Map([...auto.points].map(([key, point]) => [key, { x: point.x + dx, y: point.y }]))
+  }, [nodes, layoutNodes, cables, auto, topology.VisualRender, W, H])
   const nodeByKey = useMemo(() => new Map(nodes.map((node) => [node.key, node])), [nodes])
   if (drag?.kind === "node") pos.set(drag.key, drag.point)
 
@@ -377,7 +377,7 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
       const offset = storedLabelOffset(topology.VisualRender, node.key)
       const labelX = point.x + offset.x
       const labelY = point.y + ICON_SIZE / 2 + LABEL_GAP + offset.y
-      addBox(labelX, labelY - 5, Math.max(16, Math.min(node.label.length, 20) * 3.8 + 3), 11)
+      addBox(labelX, labelY - 5, nameHalfWidth(node.label), 11)
     }
     for (const edge of edges) {
       const a = pos.get(edge.a)!
@@ -396,10 +396,12 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
     return bounds
   }, [nodes, pos, edges, nodeByKey, topology.VisualRender])
 
+  useLayoutEffect(() => { viewportTouched.current = false }, [arranged])
+
   useLayoutEffect(() => {
     if (!measured || viewportTouched.current) return
     setViewport(initialTopologyViewport(fitContentPoints(), Math.min(W, size.width), Math.min(H, size.height)))
-  }, [measured, size.width, size.height, W, H, fitContentPoints])
+  }, [measured, size.width, size.height, W, H, fitContentPoints, arranged])
 
   useEffect(() => {
     const svg = svgRef.current
@@ -470,8 +472,25 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
     setTimeout(() => { ignoreClick.current = false }, 0)
   }
 
+  /** A point as it is stored: fractions of the canvas, of the given height. */
+  function fraction(point: Point, height = H): Point {
+    return { x: Number((point.x / W).toFixed(4)), y: Number((point.y / height).toFixed(4)) }
+  }
+
+  /** Before one device is placed by hand, the automatic places of the others are kept, so none of them jumps. */
+  function pinOthers(key?: string): number {
+    const free = nodes.filter((node) => node.key !== key && !storedPosition(topology.VisualRender, node.key, 1, 1))
+    if (!free.length || !onPositionsPin) return H
+    const canvas = { width: Math.max(least.width, auto.width), height: Math.max(kept.height, auto.height) }
+    const height = storedHeight(canvas.height)
+    onPositionsPin(Object.fromEntries(free.map((node) => [node.key, fraction(pos.get(node.key)!, height)])), canvas)
+    return height
+  }
+
   function commitPosition(key: string, point: Point) {
-    onPositionChange?.(key, { x: Number((point.x / W).toFixed(4)), y: Number((point.y / H).toFixed(4)) })
+    if (!onPositionChange) return
+    const height = pinOthers(key)
+    onPositionChange(key, fraction(point, height))
   }
 
   function commitLabelOffset(key: string, offset: Point) {
@@ -512,7 +531,7 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
         ] as const).map(([kind, label, glyph]) => ({ kind: "item", key: kind, label: t(label),
           icon: <TopologyGlyph kind={glyph} className="h-5 w-5 shrink-0" />,
           disabled: (kind === "vpn" || kind === "internet") && !!gatewayAddBlockedReason, reason: (kind === "vpn" || kind === "internet") ? gatewayAddBlockedReason ?? undefined : undefined,
-          onSelect: () => addNode(kind, menu.position) }) as const)),
+          onSelect: () => addNode(kind, fraction({ x: menu.position.x * W, y: menu.position.y * H }, pinOthers())) }) as const)),
       ] : []),
       ...(onCanvasLinkStart ? [{ kind: "item", key: "link", label: t("admin.exTopo.addConnection"), icon: <Cable className="h-5 w-5 shrink-0 p-0.5" />, separated: !!addNode,
         disabled: !!linkUnavailableReason, reason: linkUnavailableReason ?? undefined, onSelect: onCanvasLinkStart }] as const : []),
@@ -570,7 +589,7 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
         const position = pointInWorld(canvasPoint(event.clientX, event.clientY, event.currentTarget), viewport)
         setHint(null)
         setContext({ kind: "canvas", x: event.clientX, y: event.clientY, trigger: null,
-          position: { x: Number((position.x / W).toFixed(4)), y: Number((position.y / H).toFixed(4)) } })
+          position: fraction(position) })
       }}
       onPointerMove={(event) => {
         if (event.pointerType === "touch" && touches.current.has(event.pointerId)) touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -881,7 +900,7 @@ export function TopologyDiagram({ topology, onPositionChange, onNodeSelect, onNo
             >
               {node.label.length > 20 ? `${node.label.slice(0, 19)}…` : node.label}
             </text>
-            {onNodeRename && <Pencil aria-hidden="true" x={labelX + Math.max(16, Math.min(node.label.length, 20) * 3.8 + 3) + 4}
+            {onNodeRename && <Pencil aria-hidden="true" x={labelX + nameHalfWidth(node.label) + 4}
               y={labelY - 12} width={12} height={12}
               className="pointer-events-none text-muted-foreground opacity-0 transition-opacity group-hover/label:opacity-100 group-focus-within/label:opacity-100" />}
             </g>}
