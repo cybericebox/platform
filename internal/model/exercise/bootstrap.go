@@ -259,7 +259,7 @@ func validateDeviceRuntime(d Device) error {
 		if len(d.Command) > 0 || len(d.Args) > 0 || d.System != "" || d.Hardware != "" ||
 			!d.Bootstrap.IsZero() ||
 			len(d.Access) > 0 {
-			return ErrDeviceTypeInvalid.WithContext("device", d.Name).Err()
+			return ErrDeviceTypeInvalid.WithPublicContext("device", d.Name).Err()
 		}
 		return nil
 	}
