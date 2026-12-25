@@ -297,8 +297,9 @@ type Querier interface {
 	CreateAdminAuditLog(ctx context.Context, arg CreateAdminAuditLogParams) error
 	// A run that is starting. The partial unique index refuses a second active run of the variant.
 	CreateAssistantRun(ctx context.Context, arg CreateAssistantRunParams) error
-	// Remembers where a new session is served and forgets those opened before the cutoff.
-	CreateAssistantSession(ctx context.Context, arg CreateAssistantSessionParams) error
+	// Remembers where a new session is served and whose it is, and forgets those opened before the cutoff. No row is written
+	// when the id is already somebody else's session.
+	CreateAssistantSession(ctx context.Context, arg CreateAssistantSessionParams) (int64, error)
 	// Gives the user a pseudonym on first use. Two requests at once: the first row stays (0 rows for the second).
 	CreateAssistantSubject(ctx context.Context, arg CreateAssistantSubjectParams) (int64, error)
 	// A connection enrolled at start-up. Two replicas enrolling at once: the first row stays (0 rows for the second).
@@ -735,8 +736,8 @@ type Querier interface {
 	// The save of this session by this author: its state, the task (empty until done), the import job, whether the brain
 	// was told and when it was claimed.
 	GetAssistantSave(ctx context.Context, arg GetAssistantSaveParams) (GetAssistantSaveRow, error)
-	// Where the session is served.
-	GetAssistantSessionEndpoint(ctx context.Context, sessionID string) (string, error)
+	// Where the session is served, for its author only: somebody else's session is the same as none.
+	GetAssistantSessionEndpoint(ctx context.Context, arg GetAssistantSessionEndpointParams) (string, error)
 	// The user's pseudonym at the brain.
 	GetAssistantSubject(ctx context.Context, userID uuid.UUID) (uuid.UUID, error)
 	// The user a pseudonym belongs to (the brain's requests name the pseudonym only).

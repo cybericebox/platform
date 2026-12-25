@@ -8,45 +8,60 @@ package postgres
 import (
 	"context"
 	"time"
+
+	"github.com/gofrs/uuid"
 )
 
-const createAssistantSession = `-- name: CreateAssistantSession :exec
+const createAssistantSession = `-- name: CreateAssistantSession :execrows
 WITH expired AS (
-    DELETE FROM assistant_sessions AS old WHERE old.created_at < $4
+    DELETE FROM assistant_sessions AS old WHERE old.created_at < $5
 )
-INSERT INTO assistant_sessions (session_id, endpoint, created_at)
-VALUES ($1, $2, $3)
+INSERT INTO assistant_sessions (session_id, user_id, endpoint, created_at)
+VALUES ($1, $2, $3, $4)
 ON CONFLICT (session_id) DO UPDATE SET endpoint   = EXCLUDED.endpoint,
                                        created_at = EXCLUDED.created_at
+WHERE assistant_sessions.user_id = EXCLUDED.user_id
 `
 
 type CreateAssistantSessionParams struct {
 	SessionID     string    `json:"session_id"`
+	UserID        uuid.UUID `json:"user_id"`
 	Endpoint      string    `json:"endpoint"`
 	CreatedAt     time.Time `json:"created_at"`
 	ExpiredBefore time.Time `json:"expired_before"`
 }
 
-// Remembers where a new session is served and forgets those opened before the cutoff.
-func (q *Queries) CreateAssistantSession(ctx context.Context, arg CreateAssistantSessionParams) error {
-	_, err := q.db.Exec(ctx, createAssistantSession,
+// Remembers where a new session is served and whose it is, and forgets those opened before the cutoff. No row is written
+// when the id is already somebody else's session.
+func (q *Queries) CreateAssistantSession(ctx context.Context, arg CreateAssistantSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createAssistantSession,
 		arg.SessionID,
+		arg.UserID,
 		arg.Endpoint,
 		arg.CreatedAt,
 		arg.ExpiredBefore,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getAssistantSessionEndpoint = `-- name: GetAssistantSessionEndpoint :one
 SELECT endpoint
 FROM assistant_sessions
 WHERE session_id = $1
+  AND user_id = $2
 `
 
-// Where the session is served.
-func (q *Queries) GetAssistantSessionEndpoint(ctx context.Context, sessionID string) (string, error) {
-	row := q.db.QueryRow(ctx, getAssistantSessionEndpoint, sessionID)
+type GetAssistantSessionEndpointParams struct {
+	SessionID string    `json:"session_id"`
+	UserID    uuid.UUID `json:"user_id"`
+}
+
+// Where the session is served, for its author only: somebody else's session is the same as none.
+func (q *Queries) GetAssistantSessionEndpoint(ctx context.Context, arg GetAssistantSessionEndpointParams) (string, error) {
+	row := q.db.QueryRow(ctx, getAssistantSessionEndpoint, arg.SessionID, arg.UserID)
 	var endpoint string
 	err := row.Scan(&endpoint)
 	return endpoint, err

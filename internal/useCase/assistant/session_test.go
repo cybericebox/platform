@@ -9,31 +9,37 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofrs/uuid"
+
 	assistantModel "github.com/cybericebox/backend/internal/model/assistant"
 	"github.com/cybericebox/backend/internal/useCase/assistant"
 )
 
 type memSessions struct {
-	mu   sync.Mutex
-	rows map[string]string
+	mu      sync.Mutex
+	rows    map[string]string
+	authors map[string]uuid.UUID
 }
 
-func (s *memSessions) Endpoint(_ context.Context, session string) (string, bool, error) {
+func (s *memSessions) Endpoint(_ context.Context, author uuid.UUID, session string) (string, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	endpoint, ok := s.rows[session]
+	if s.authors[session] != author {
+		return "", false, nil
+	}
 	return endpoint, ok, nil
 }
 
-func (s *memSessions) Create(_ context.Context, session, endpoint string, _, _ time.Time) error {
+func (s *memSessions) Create(_ context.Context, author uuid.UUID, session, endpoint string, _, _ time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.rows[session] = endpoint
+	s.rows[session], s.authors[session] = endpoint, author
 	return nil
 }
 
 func TestASessionIsServedWhereTheBrainSaid(t *testing.T) {
-	store := &memSessions{rows: map[string]string{}}
+	store := &memSessions{rows: map[string]string{}, authors: map[string]uuid.UUID{}}
 	r := enrolledRig(t, func(d *assistant.Dependencies) { d.Sessions = store })
 	ctx := context.Background()
 	announced := r.fake.Endpoint()
@@ -61,6 +67,19 @@ func TestASessionIsServedWhereTheBrainSaid(t *testing.T) {
 	_ = resp.Body.Close()
 	if len(paths) != 2 || paths[1] != send.Path {
 		t.Fatalf("calls: %v", paths)
+	}
+
+	// The session is its author's alone: for somebody else every route of it answers "not found" and the brain is not asked.
+	for _, foreign := range []assistant.Call{
+		send,
+		{Method: http.MethodGet, Path: "/v1/assistant/sessions/s1/events"},
+		{Method: http.MethodGet, Path: "/v1/assistant/sessions/s1/archive"},
+		{Method: http.MethodPost, Path: "/v1/assistant/sessions/s1/stop"},
+		{Method: http.MethodDelete, Path: "/v1/assistant/sessions/s1"},
+	} {
+		if _, err = r.uc.Proxy(ctx, userTwo, foreign); !errors.Is(err, assistantModel.ErrAssistantNotFound.Err()) || len(paths) != 2 {
+			t.Fatalf("%s %s by another person: %v %v", foreign.Method, foreign.Path, err, paths)
+		}
 	}
 
 	// Another place is followed too: nothing answers there, and the controller is not asked instead.

@@ -2294,11 +2294,12 @@ func (mr *MockQuerierMockRecorder) CreateAssistantRun(ctx, arg any) *gomock.Call
 }
 
 // CreateAssistantSession mocks base method.
-func (m *MockQuerier) CreateAssistantSession(ctx context.Context, arg postgres.CreateAssistantSessionParams) error {
+func (m *MockQuerier) CreateAssistantSession(ctx context.Context, arg postgres.CreateAssistantSessionParams) (int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CreateAssistantSession", ctx, arg)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // CreateAssistantSession indicates an expected call of CreateAssistantSession.
@@ -6020,18 +6021,18 @@ func (mr *MockQuerierMockRecorder) GetAssistantSave(ctx, arg any) *gomock.Call {
 }
 
 // GetAssistantSessionEndpoint mocks base method.
-func (m *MockQuerier) GetAssistantSessionEndpoint(ctx context.Context, sessionID string) (string, error) {
+func (m *MockQuerier) GetAssistantSessionEndpoint(ctx context.Context, arg postgres.GetAssistantSessionEndpointParams) (string, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAssistantSessionEndpoint", ctx, sessionID)
+	ret := m.ctrl.Call(m, "GetAssistantSessionEndpoint", ctx, arg)
 	ret0, _ := ret[0].(string)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetAssistantSessionEndpoint indicates an expected call of GetAssistantSessionEndpoint.
-func (mr *MockQuerierMockRecorder) GetAssistantSessionEndpoint(ctx, sessionID any) *gomock.Call {
+func (mr *MockQuerierMockRecorder) GetAssistantSessionEndpoint(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAssistantSessionEndpoint", reflect.TypeOf((*MockQuerier)(nil).GetAssistantSessionEndpoint), ctx, sessionID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAssistantSessionEndpoint", reflect.TypeOf((*MockQuerier)(nil).GetAssistantSessionEndpoint), ctx, arg)
 }
 
 // GetAssistantSubject mocks base method.

@@ -40,7 +40,7 @@ func (u *UseCase) Proxy(ctx context.Context, user uuid.UUID, call Call) (*http.R
 	if err != nil {
 		return nil, err
 	}
-	client, err := u.clientFor(ctx, c, call.Path)
+	client, err := u.clientFor(ctx, c, user, call.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func (u *UseCase) Proxy(ctx context.Context, user uuid.UUID, call Call) (*http.R
 		return nil, mapError(err)
 	}
 	if call.Method == http.MethodPost && call.Path == sessionsPath && u.sessions != nil {
-		if err = u.opened(ctx, resp); err != nil {
+		if err = u.opened(ctx, user, resp); err != nil {
 			release()
 			return nil, err
 		}
