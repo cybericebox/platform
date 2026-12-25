@@ -19,9 +19,9 @@ describe("laboratory examples", () => {
   })
   afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-  it("have the same fourteen places in both languages", async () => {
+  it("have the same sixteen places in both languages", async () => {
     const uk = await names("uk")
-    expect(uk).toHaveLength(14)
+    expect(uk).toHaveLength(16)
     expect(await names("en")).toEqual(uk)
   })
 

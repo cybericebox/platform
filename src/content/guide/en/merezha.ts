@@ -71,7 +71,7 @@ ${note("note", `<strong>A container as a router.</strong> In the standard labora
 <p>There are no device names on the network and no substitution that writes an address into the settings of a device. The gateway subnet is different every time.</p>
 ${terms([
   ["A service must know its neighbour", "Join both with an inner network without a gateway with your own addresses (a second interface if the first is in the perimeter) and write the address into an environment variable or a file."],
-  ["You need names", "Put your own DNS server into the laboratory as part of the scenario and set the devices to ask it. Keep it in an inner network: queries that go through the Internet gateway are answered by the gateway itself."],
+  ["You need names", "Put your own DNS server into the laboratory as part of the scenario and set the devices to ask it. Keep it in an inner network: queries that go through the Internet gateway are answered by the gateway itself. <a href=\"/guide/pryklady/#own-dns\">Example</a>."],
 ])}
 <p>A complete example: the web server in the perimeter, the database in an inner network. The web server knows the database by the address 10.10.10.20, the same at every start.</p>
 ${pre(`topology:
@@ -135,7 +135,7 @@ ${stages([
 ])}
 <p>By default the order in which different devices start is not guaranteed. If one device needs others, set “Start after” on it: it starts when the chosen ones are ready.</p>
 ${terms([
-  ["What “ready” means", "A container and a microVM: their readiness conditions hold, and without conditions they are ready once started. A virtual machine: the machine itself runs; the guest may still be booting."],
+  ["What “ready” means", "A container and a microVM: their readiness conditions hold, and without conditions they are ready once started. A virtual machine: the machine itself runs; the guest and the service inside may still be booting: a container that needs its service waits for it itself."],
   ["When the order holds", "Only at the start of the whole laboratory. A restart, reset or crash of one device waits for nothing, so a service still has to retry."],
   ["Failure", "If a chosen device does not start, the dependent one is not started and says because of which; in a chain the first cause is named. If that one becomes ready after all, the dependent starts."],
   ["Switching off by hand", "A dependent that still waits says at once because of which device it did not start (the same if the laboratory was started with that device off). Once it is switched on and ready, the dependent starts. The ones already started are not touched."],
