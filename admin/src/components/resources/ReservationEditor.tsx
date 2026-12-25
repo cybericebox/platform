@@ -14,6 +14,7 @@ import { useSavedDraft } from "@/lib/useSavedDraft"
 import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { FieldHelp } from "@/components/ui/field-help"
+import { FieldLabel } from "@/components/ui/field-label"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { LoadError } from "@/components/ui/load-error"
 import { NumberInput } from "@/components/ui/number-input"
@@ -89,8 +90,8 @@ export function inputFromForm(form: EditorForm): ReservationInput | "window" | n
 export const needsWindow = (schedule: { Configured: boolean; FinishAt: string | null } | null) => schedule !== null && !(schedule.Configured && schedule.FinishAt)
 
 function Field({ label, help, required, children }: { label: string; help?: string; required?: boolean; children: React.ReactNode }) {
-  return <div className="space-y-1.5">
-    <span className="flex items-center gap-1.5 text-sm font-medium">{label}{required && <span aria-hidden="true" className="-ml-1 text-sm text-destructive">*</span>}{help && <FieldHelp text={help} />}</span>
+  return <div className="space-y-1">
+    <FieldLabel required={required} help={help}>{label}</FieldLabel>
     {children}
   </div>
 }

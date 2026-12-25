@@ -222,20 +222,20 @@ export function AddVariantWizard({ onClose }: { onClose: () => void }) {
   const dependent = (id: PresetId) => {
     if (id !== preset) return null
     if (linked) return <>{!blocked && <div className="ed-wz-dep" id="wz-deps">
-      <div className="min-w-0 w-[340px] max-w-full"><FieldLabel className="pointer-coarse:min-h-8" text={t("ed.a.wizard.base")} required htmlFor="wz-base" help={fieldHelp("base")} />
+      <div className="min-w-0 w-[340px] max-w-full"><FieldLabel text={t("ed.a.wizard.base")} required htmlFor="wz-base" help={fieldHelp("base")} />
         <SelectMenu id="wz-base" ariaLabel={t("ed.a.wizard.base")} className="w-full" value={String(base)} onChange={(value) => chooseBase(Number(value))}
           options={candidates.map((index) => ({ value: String(index), label: t("ed.a.wizard.variantN", { n: index + 1 }), description: variants[index].Note || undefined }))} /></div>
-      <div className="w-[190px] max-w-full"><FieldLabel className="pointer-coarse:min-h-8" text={t("ed.a.wizard.count")} required htmlFor="wz-count" help={fieldHelp("count")} />
+      <div className="w-[190px] max-w-full"><FieldLabel text={t("ed.a.wizard.count")} required htmlFor="wz-count" help={fieldHelp("count")} />
         <Input id="wz-count" type="number" inputMode="numeric" min={1} max={WIZARD_MAX_COUNT} value={countText} aria-invalid={countError ? true : undefined} aria-describedby={countError ? "wz-count-error" : undefined}
           onChange={(event) => { setCountText(event.target.value); const parsed = parseCount(event.target.value); if (parsed !== null) setFills((current) => syncFill(baseVariant, own, parsed, current).map((fill, index) => ({ ...fill, weight: current[index]?.weight }))) }} />
         {countError && <p id="wz-count-error" role="alert" className="mt-1 text-xs text-destructive">{countError}</p>}</div>
-      <div className="w-[190px] max-w-full"><FieldLabel className="pointer-coarse:min-h-8" text={t("ed.a.wizard.weight")} required htmlFor="wz-weight" help={{ intro: t("ed.a.wizard.help.weight.intro"), items: [{ term: t("ed.a.wizard.help.weight.allowed"), text: t("ed.a.wizard.help.weight.allowedText") }], default: t("ed.a.wizard.help.weight.default") }} />
+      <div className="w-[190px] max-w-full"><FieldLabel text={t("ed.a.wizard.weight")} required htmlFor="wz-weight" help={{ intro: t("ed.a.wizard.help.weight.intro"), items: [{ term: t("ed.a.wizard.help.weight.allowed"), text: t("ed.a.wizard.help.weight.allowedText") }], default: t("ed.a.wizard.help.weight.default") }} />
         <Input id="wz-weight" type="number" inputMode="numeric" min={1} max={100} value={weightText} aria-invalid={weightError ? true : undefined} aria-describedby={weightError ? "wz-weight-error" : undefined}
           onChange={(event) => setWeightText(event.target.value)} />
         {weightError && <p id="wz-weight-error" role="alert" className="mt-1 text-xs text-destructive">{weightError}</p>}</div>
     </div>}{answersNotice && <div className="ed-wz-dep">{answersNotice}</div>}</>
     if (id === "copy") return <div className="ed-wz-dep" id="wz-deps">
-      <div className="min-w-0 w-[340px] max-w-full"><FieldLabel className="pointer-coarse:min-h-8" text={t("ed.a.wizard.source")} htmlFor="wz-src" help={fieldHelp("source")} />
+      <div className="min-w-0 w-[340px] max-w-full"><FieldLabel text={t("ed.a.wizard.source")} htmlFor="wz-src" help={fieldHelp("source")} />
         <SelectMenu id="wz-src" ariaLabel={t("ed.a.wizard.source")} className="w-full" value={String(src)} onChange={(value) => setSrc(Number(value))}
           options={variants.map((variant, index) => ({ value: String(index), label: t("ed.a.wizard.variantN", { n: index + 1 }), description: variant.LinkedTo ? t("ed.a.variants.basedOn", { base: variants.findIndex((candidate) => candidate.ID !== "" && candidate.ID === variant.LinkedTo) + 1 }) : variant.Note || undefined }))} /></div>
     </div>
@@ -382,7 +382,7 @@ export function AddVariantWizard({ onClose }: { onClose: () => void }) {
       </Button>)}
     </div>}
     {paste !== null && <div role="group" aria-label={t("ed.a.wizard.pasteTitle")} className="flex flex-col gap-2 rounded-md border border-border p-3">
-      <FieldLabel text={t("ed.a.wizard.pasteFor", { name: baseVariant.Tasks[paste].Name })} htmlFor="wz-paste-in" />
+      <FieldLabel className="-mb-1" text={t("ed.a.wizard.pasteFor", { name: baseVariant.Tasks[paste].Name })} htmlFor="wz-paste-in" />
       <FromFile value={pasteText} onText={setPasteText} maxBytes={MAX_LIST_FILE_BYTES} accept=".txt,.csv" convert={(text, name) => name.toLowerCase().endsWith(".csv") ? firstColumn(text) : text}>
         <Textarea id="wz-paste-in" rows={4} value={pasteText} placeholder={t("ed.a.wizard.pastePlaceholder")} onChange={(event) => setPasteText(event.target.value)} />
       </FromFile>

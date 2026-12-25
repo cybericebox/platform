@@ -28,7 +28,7 @@ export function ExerciseFieldLabel({ labelKey, helpKey, helpLines, help, require
     <span className="text-destructive" aria-hidden="true">*</span>
     <span className="sr-only">{t("admin.ex.field.required")}</span>
   </>}</>
-  return <div className="flex min-h-6 items-center gap-1">
+  return <div className="flex items-center gap-1">
     <FormLabel className="leading-5">{content}</FormLabel>
     {help ? <FieldHelp help={help} /> : helpLines ? <FieldHelp lines={helpLines} /> : helpKey && <FieldHelp text={t(helpKey)} />}
   </div>

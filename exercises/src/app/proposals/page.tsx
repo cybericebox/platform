@@ -64,7 +64,7 @@ function ApproveDialog({ proposal, onClose, onDone }: { proposal: Proposal; onCl
           <Field label={t("exercises.proposals.name")} required error={nameError ?? (touched && !nameValid ? t("admin.ex.err.nameInvalid") : undefined)}>
             {(control) => <Input {...control} value={name} onChange={(event) => { setName(event.target.value); setNameError(null) }} onBlur={() => setTouched(true)} disabled={busy} />}
           </Field>
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <Label htmlFor="approve-note">{t("exercises.proposals.decisionNote")}</Label>
             <Textarea id="approve-note" rows={2} value={note} onChange={(event) => setNote(event.target.value)} disabled={busy} />
           </div>
@@ -100,7 +100,7 @@ function RejectDialog({ proposal, onClose, onDone }: { proposal: Proposal; onClo
     <ConfirmDialog open onCancel={onClose} tone="danger" busy={busy} error={error}
       title={t("exercises.proposals.rejectTitle")} description={`${proposal.ExerciseName} · ${proposal.EventName}`}
       cancelLabel={t("admin.exPage.dialog.cancel")} confirmLabel={t("exercises.proposals.reject")} busyLabel={t("exercises.proposals.rejecting")} onConfirm={() => void reject()}>
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <Label htmlFor="reject-note">{t("exercises.proposals.rejectNote")}</Label>
         <Textarea id="reject-note" rows={3} value={note} onChange={(event) => setNote(event.target.value)} disabled={busy} />
       </div>

@@ -22,6 +22,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { FieldHelp } from "@/components/ui/field-help"
+import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { NumberInput, parseNumberInput } from "@/components/ui/number-input"
 import { PasswordInput } from "@/components/ui/password-input"
@@ -479,8 +480,8 @@ function ProviderDialog({ provider, onClose, onSaved, onTested }: {
             <Field error={fields.Port} id="mail-port" label={t("admin.mail.port")} required>
               <Input id="mail-port" type="number" min={1} max={65535} value={form.Port} onChange={(event) => change("Port", event.target.value)} />
             </Field>
-            <div className="space-y-1.5">
-              <span className="block text-sm font-medium">{t("admin.mail.encryption")}</span>
+            <div className="space-y-1">
+              <FieldLabel>{t("admin.mail.encryption")}</FieldLabel>
               <SelectMenu
                 value={form.TLSMode}
                 onChange={(value) => {
@@ -499,7 +500,7 @@ function ProviderDialog({ provider, onClose, onSaved, onTested }: {
           </Field>
           <Field error={fields.Password} id="mail-password" label={t("admin.mail.password")}>
             {form.ClearPassword ? (
-              <div className="flex h-10 items-center justify-between gap-3 rounded-md border border-border bg-secondary px-3 text-sm">
+              <div className="flex h-8 pointer-coarse:h-11 items-center justify-between gap-3 rounded-md border border-border bg-secondary px-3 text-sm">
                 <span className="text-muted-foreground">{t("admin.mail.passwordWillClear")}</span>
                 <Button type="button" variant="ghost" onClick={() => change("ClearPassword", false)}>{t("admin.mail.cancel")}</Button>
               </div>
@@ -553,11 +554,7 @@ function ProviderDialog({ provider, onClose, onSaved, onTested }: {
 function Field({ id, label, help, required, children, error }: { id: string; label: string; help?: string; required?: boolean; children: React.ReactNode; error?: string }) {
   return (
     <div className="space-y-1">
-      <div className="flex items-center gap-1.5">
-        <label htmlFor={id} className="block text-sm font-medium">{label}</label>
-        {required && <span aria-hidden="true" className="-ml-1 text-sm text-destructive">*</span>}
-        {help && <FieldHelp text={help} />}
-      </div>
+      <FieldLabel htmlFor={id} required={required} help={help}>{label}</FieldLabel>
       <FieldValidation label={label} error={error}>{children}</FieldValidation>
     </div>
   )

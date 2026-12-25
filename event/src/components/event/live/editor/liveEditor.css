@@ -28,7 +28,7 @@
 .event-live-scene__now{position:absolute;top:50%;right:4px;width:20px;height:20px;transform:translateY(-50%);cursor:help}
 .event-live-scene__now::after{content:"";position:absolute;top:50%;left:50%;width:7px;height:7px;border-radius:50%;background:var(--ib-ok);transform:translate(-50%,-50%)}
 .event-live-editor__toolbar{display:flex;align-items:flex-start;gap:var(--ib-3);flex-wrap:wrap}
-.event-live-editor__tool{display:flex;align-items:center;gap:6px;min-width:0}
+.event-live-editor__tool{display:flex;align-items:center;gap:var(--ib-1);min-width:0}
 .event-live-editor__tool>.event-brand-field__head{flex:none;white-space:nowrap}
 .event-live-editor__tool .event-select{width:170px}
 .event-live-editor__template{align-self:start;white-space:nowrap}
@@ -124,7 +124,7 @@
 .event-live-settings{display:grid;gap:var(--ib-3);min-width:0}
 .event-live-settings h3{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-16)}
 .event-live-settings__note{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
-.event-live-field{display:grid;gap:5px;min-width:0}
+.event-live-field{display:grid;gap:var(--ib-1);min-width:0}
 .event-live-field .event-brand-field__head{display:flex;align-items:center;flex-wrap:nowrap;gap:var(--ib-1);min-width:0;font-size:var(--ib-fs-13);line-height:1.3}
 .event-live-field .event-brand-field__head>label,.event-live-field .event-brand-field__head>span:first-child{min-width:0;overflow-wrap:anywhere}
 .event-live-field .event-brand-help{flex:none}
@@ -226,7 +226,7 @@
 .event-live-links{display:grid;gap:var(--ib-4)}
 .event-live-links__create{display:flex;align-items:flex-end;gap:var(--ib-2);flex-wrap:wrap}
 .event-live-links__create .event-live-field{flex:1 1 200px}
-.event-live-links__fresh{display:grid;gap:6px;padding:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-soft)}
+.event-live-links__fresh{display:grid;gap:var(--ib-1);padding:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-soft)}
 .event-live-links__fresh small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-live-links__url{display:flex;gap:var(--ib-2)}
 .event-live-links__url input{flex:1;min-width:0;font-family:var(--font-geist-mono,ui-monospace,monospace);font-size:var(--ib-fs-12)}
