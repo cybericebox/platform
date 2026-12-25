@@ -3,7 +3,8 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { Button } from "./button"
+import { CREST_SRC } from "@/components/brand/Logo"
+import { Button, buttonVariants } from "./button"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -37,6 +38,16 @@ describe("busy button", () => {
     expect(visibleFace(button)?.querySelector(".crest-loader")).not.toBeNull()
   })
 
+  it("loads the crest before the button becomes busy and shows that same picture", () => {
+    render(false)
+    const crest = host.querySelector(".ib-btn__face--busy img")
+    expect(crest?.getAttribute("src")).toBe(CREST_SRC)
+
+    render(true)
+    expect(host.querySelector(".ib-btn__face--busy img")).toBe(crest)
+    expect(host.querySelectorAll("img")).toHaveLength(1)
+  })
+
   it("keeps both faces in the button, so its width never jumps", () => {
     render(false)
     const button = host.querySelector("button")!
@@ -45,5 +56,15 @@ describe("busy button", () => {
     // the hidden face is out of the accessible name and carries no live status
     expect(button.querySelector(".ib-btn__face--busy")?.getAttribute("aria-hidden")).toBe("true")
     expect(button.querySelector('[role="status"]')).toBeNull()
+  })
+})
+
+describe("Button on a fill", () => {
+  it.each(["default", "destructive"] as const)("marks the %s variant, so its busy crest is lightened", (variant) => {
+    expect(buttonVariants({ variant })).toContain("btn-on-fill")
+  })
+
+  it("leaves an outline button alone", () => {
+    expect(buttonVariants({ variant: "outline" })).not.toContain("btn-on-fill")
   })
 })

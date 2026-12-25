@@ -13,9 +13,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "border-action bg-action text-on-action hover:border-action-hover hover:bg-action-hover",
+          "btn-on-fill border-action bg-action text-on-action hover:border-action-hover hover:bg-action-hover",
         destructive:
-          "border-danger bg-danger text-on-action hover:bg-[color-mix(in_srgb,var(--ib-danger)_88%,var(--ib-ink))] active:bg-[color-mix(in_srgb,var(--ib-danger)_80%,var(--ib-ink))]",
+          "btn-on-fill border-danger bg-danger text-on-action hover:bg-[color-mix(in_srgb,var(--ib-danger)_88%,var(--ib-ink))] active:bg-[color-mix(in_srgb,var(--ib-danger)_80%,var(--ib-ink))]",
         outline:
           "border-control bg-transparent text-ink hover:bg-hover",
         secondary:
@@ -65,7 +65,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           <span className="ib-btn__faces">
             <span className="ib-btn__face" aria-hidden={busy || undefined}>{children}</span>
             <span className="ib-btn__face ib-btn__face--busy" aria-hidden={!busy || undefined}>
-              {busy ? <CrestMark /> : <span className="ib-btn__mark" />}
+              <CrestMark idle={!busy} />
               {busyLabel}
             </span>
           </span>

@@ -41,10 +41,11 @@ export function Spinner({
   )
 }
 
-// The crest inside a busy button: decorative, the button's busy label says what runs.
-export function CrestMark() {
+// The crest inside a busy button: decorative, the button's busy label says what runs. Idle, the same picture waits in
+// the hidden busy face (loaded before the button becomes busy, and then the same element is shown), without the pulse.
+export function CrestMark({ idle }: { idle?: boolean }) {
   return (
-    <span aria-hidden="true" className="crest-loader crest-loader-sm ib-btn__mark">
+    <span aria-hidden="true" className={idle ? "ib-btn__mark" : "crest-loader crest-loader-sm ib-btn__mark"}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={CREST_SRC} alt="" />
     </span>
