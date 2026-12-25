@@ -1,14 +1,14 @@
 # Cyber ICE Box platform
 
-A self-hosted platform for cybersecurity competitions and hands-on training: a task catalog, event sites with a
+A self-hosted platform for cybersecurity competitions and hands-on training: an exercise catalog, event sites with a
 scoreboard, and labs that participants reach from the browser or over VPN. One API server keeps the users, events and
-tasks and serves every site; each event has its own address under one base domain. The labs are run by the
+exercises and serves every site; each event has its own address under one base domain. The labs are run by the
 [Cyber ICE Box laboratory](https://github.com/cybericebox/laboratory).
 
 - [`backend`](backend): the API server and background jobs (Go, PostgreSQL). Image `cybericebox/backend`.
 - [`id`](id): sign-in and account. Image `cybericebox/id-frontend`, dev port 3001.
 - [`admin`](admin): platform administration. Image `cybericebox/admin-frontend`, dev port 3002.
-- [`exercises`](exercises): task catalog and editor. Image `cybericebox/exercises-frontend`, dev port 3005.
+- [`exercises`](exercises): exercise catalog and editor. Image `cybericebox/exercises-frontend`, dev port 3005.
 - [`event`](event): the site of each event. Image `cybericebox/event-frontend`, dev port 3003.
 
 The five parts were separate repositories before; the commits of their `develop` and `main` branches are all here, and
