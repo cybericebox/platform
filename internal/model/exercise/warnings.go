@@ -3,6 +3,7 @@ package exerciseModel
 import (
 	"iter"
 	"net/netip"
+	"slices"
 
 	"github.com/gofrs/uuid"
 )
@@ -10,9 +11,23 @@ import (
 // What is allowed and yet worth telling the author: an import report and pkg/exercisecheck carry these, and they stop
 // nothing.
 
-// PlatformAddressRange is the range the platform gives the labs their networks from by default. An address of it written
-// by hand may meet one the platform hands out. The laboratory is to report its own range later.
+// PlatformAddressRange is the range a laboratory gives the labs their networks from unless it says otherwise. An address of
+// it written by hand may meet one the laboratory hands out.
 var PlatformAddressRange = netip.MustParsePrefix("10.128.0.0/9")
+
+// LabRanges are the ranges the laboratories report as theirs (contract 3.7); the standard one when none reports a range.
+func LabRanges(reported []string) []netip.Prefix {
+	var out []netip.Prefix
+	for _, value := range reported {
+		if prefix, err := netip.ParsePrefix(value); err == nil && prefix.Addr().Is4() {
+			out = append(out, prefix.Masked())
+		}
+	}
+	if len(out) == 0 {
+		return []netip.Prefix{PlatformAddressRange}
+	}
+	return out
+}
 
 // The names of the warnings in an import report.
 const (
@@ -22,14 +37,18 @@ const (
 )
 
 // Warnings is every warning of the version: its name, and the coded failure that names its place (the variant, and the
-// device, interface and field). A linked variant has its base's topology, so it is not looked at again.
-func (v *ExerciseVersion) Warnings() iter.Seq2[string, error] {
+// device, interface and field). A linked variant has its base's topology, so it is not looked at again. ranges are those
+// of the laboratories (LabRanges); without any, the standard one.
+func (v *ExerciseVersion) Warnings(ranges ...netip.Prefix) iter.Seq2[string, error] {
+	if len(ranges) == 0 {
+		ranges = []netip.Prefix{PlatformAddressRange}
+	}
 	return func(yield func(string, error) bool) {
 		for i, variant := range v.Variants {
 			if variant.LinkedTo.Valid {
 				continue
 			}
-			if !variant.Topology.warnings(func(name string, warning error) bool { return yield(name, InVariant(warning, i+1)) }) {
+			if !variant.Topology.warnings(ranges, func(name string, warning error) bool { return yield(name, InVariant(warning, i+1)) }) {
 				return
 			}
 		}
@@ -37,7 +56,7 @@ func (v *ExerciseVersion) Warnings() iter.Seq2[string, error] {
 }
 
 // warnings passes each warning of the topology to yield; false when yield wants no more.
-func (t Topology) warnings(yield func(string, error) bool) bool {
+func (t Topology) warnings(ranges []netip.Prefix, yield func(string, error) bool) bool {
 	byID := make(map[uuid.UUID]Device, len(t.Devices))
 	for _, device := range t.Devices {
 		byID[device.ID] = device
@@ -49,12 +68,16 @@ func (t Topology) warnings(yield func(string, error) bool) bool {
 			case IPConfigTypeStatic:
 				for _, address := range iface.IP.Addresses {
 					prefix, err := netip.ParsePrefix(address)
-					if err != nil || !PlatformAddressRange.Contains(prefix.Addr()) {
+					if err != nil {
+						continue
+					}
+					at := slices.IndexFunc(ranges, func(r netip.Prefix) bool { return r.Contains(prefix.Addr()) })
+					if at < 0 {
 						continue
 					}
 					if !yield(WarnOwnAddressInPlatformRange, ErrWarnOwnAddressInPlatformRange.
 						WithPublicContext("device", device.Name).WithPublicContext("interface", iface.Name).
-						WithPublicContext("address", address).WithPublicContext("range", PlatformAddressRange.String()).Err()) {
+						WithPublicContext("address", address).WithPublicContext("range", ranges[at].String()).Err()) {
 						return false
 					}
 				}

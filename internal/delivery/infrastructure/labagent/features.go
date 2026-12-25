@@ -113,6 +113,7 @@ func FeaturesOf(r *labpb.FeaturesResponse) infraModel.AgentFeatures {
 		Activity:               activityFeatureOf(r.GetActivity()),
 		ConsoleCables:          consoleCablesFeatureOf(r.GetConsoleCables()),
 		StartOrder:             startOrderFeatureOf(r.GetStartOrder()),
+		LabBaseNetwork:         r.GetLabBaseNetwork(),
 	}
 }
 

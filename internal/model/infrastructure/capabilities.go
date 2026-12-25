@@ -1,6 +1,8 @@
 package infrastructure
 
 import (
+	"slices"
+
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 )
 
@@ -39,6 +41,8 @@ type LabCapabilities struct {
 	ConsoleCables Availability
 	// StartOrder: a device can be set to start after others.
 	StartOrder Availability
+	// LabNetworks are the ranges the reporting laboratories take their own networks from, each once; empty when none says.
+	LabNetworks []string
 	// NodeProfiles: per profile that needs special nodes (microvm, vm), how many laboratories can run it now. Filled by
 	// the fleet from the capacity reports; a profile it says nothing of is unknown.
 	NodeProfiles map[string]Availability
@@ -104,5 +108,10 @@ func CapabilitiesOf(labs []*AgentFeatures) LabCapabilities {
 	out.VPNReverse = pick(func(f *AgentFeatures) bool { return f.EnforcesVPNReverse() })
 	out.ConsoleCables = pick(func(f *AgentFeatures) bool { return f.ServesConsoleCables() })
 	out.StartOrder = pick(func(f *AgentFeatures) bool { return f.ServesStartOrder() })
+	for _, features := range reported {
+		if features.LabBaseNetwork != "" && !slices.Contains(out.LabNetworks, features.LabBaseNetwork) {
+			out.LabNetworks = append(out.LabNetworks, features.LabBaseNetwork)
+		}
+	}
 	return out
 }

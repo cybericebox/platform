@@ -127,6 +127,8 @@ type AgentFeatures struct {
 	// ConsoleCables is the console lines of the laboratory (contract 3.1): nil for an agent older than the field, which serves
 	// no console port, serial port or console cable.
 	ConsoleCables *ConsoleCablesFeature `json:"console_cables,omitempty"`
+	// LabBaseNetwork is the range the laboratory takes its own networks from (contract 3.7); empty for an older agent.
+	LabBaseNetwork string `json:"lab_base_network,omitempty"`
 	// StartOrder is nil for an agent older than contract 3.8.
 	StartOrder *StartOrderFeature `json:"start_order,omitempty"`
 	// PersistenceUnavailable and LifecycleUnavailable say why a feature the cluster is configured for is held back

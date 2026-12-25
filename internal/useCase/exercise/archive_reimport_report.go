@@ -81,7 +81,8 @@ func (u *ExerciseUseCase) importReport(
 	}
 	report.Issues = u.publishIssues(ctx, scope, version)
 	report.Publishable = len(report.Issues) == 0
-	for name, warning := range version.Warnings() {
+	// The ranges of the laboratories in use, when they say them.
+	for name, warning := range version.Warnings(exerciseModel.LabRanges(u.LabCapabilities(ctx).LabNetworks)...) {
 		issue, ok := issueFrom(warning, version.Variants, 0)
 		if !ok {
 			continue
